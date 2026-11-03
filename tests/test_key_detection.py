@@ -104,7 +104,7 @@ def test_a_chord_clears_the_contrast_floor_that_noise_does_not():
 
 def test_a_chord_buried_in_noise_keeps_its_key():
     """The floor stays under a low contrast track, and a real one measured 0.31."""
-    noise = np.random.default_rng(3).normal(0, 0.25, RATE * 8).astype(np.float32)
+    noise = np.random.default_rng(3).normal(0, 2.0, RATE * 8).astype(np.float32)
     samples = _triad(9, minor=True) + noise
     chroma = librosa.feature.chroma_cqt(y=librosa.effects.harmonic(samples, margin=4), sr=RATE)
     contrast = detect.key_contrast(chroma)
