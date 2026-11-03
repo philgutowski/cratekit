@@ -3093,7 +3093,7 @@ PINNED_LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'adopt/revert.py',
     'analysis/cli.py',
     'analysis/energy.py',
-    'analysis/rekordbox_check.py',  # 2026-10-31, U167: the Camelot wheel's twelve.
+    # 2026-11-03, U160: rekordbox_check left, the Camelot wheel's twelve moved to agreement.
     'cli/doctor.py',
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
     'cli/output.py',
