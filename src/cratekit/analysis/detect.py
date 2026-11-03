@@ -27,8 +27,25 @@ TERMINAL_UNDECODABLE = "skipped-undecodable"
 TERMINAL_UNANALYSABLE = "skipped-unanalysable"
 
 _PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-_MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
-_MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
+#: Key profiles shaped for electronic dance music, after Faraldo's key work,
+#: chosen over Krumhansl's by measured agreement with rekordbox's Key column
+#: (U160). The values are justified by that measurement, not by their source;
+#: ``docs/restart/u160.md`` holds the candidates and their counts.
+_MAJOR = (0.1652, 0.0475, 0.0829, 0.0669, 0.0999, 0.0927, 0.0529, 0.1316, 0.0522, 0.0744, 0.0694, 0.0643)
+_MINOR = (0.1724, 0.0534, 0.0761, 0.1004, 0.0562, 0.0853, 0.0498, 0.1345, 0.0746, 0.0500, 0.0599, 0.0856)
+
+#: The frames of chroma averaged into one block before compression, about four
+#: seconds at the measure rate, so a long section weighs by its length and a
+#: quiet breakdown is not drowned by its loud neighbours.
+_KEY_BLOCK_FRAMES = 172
+#: How hard each block is compressed, ``log(1 + N * chroma)``. 10, 100 and 1000
+#: measured within two tracks of each other on 531 (U160).
+_KEY_COMPRESSION = 100.0
+#: The spread of a track's mean chroma, its three strongest bins less its three
+#: weakest over the mean, below which no pitch stands out and the track is
+#: keyless rather than guessed at. White noise measured 0.03, the lowest of 531
+#: real tracks 0.31 (U160).
+_KEY_CONTRAST_FLOOR = 0.1
 _KEY_TO_CAMELOT = {
     "C major": "8B",
     "G major": "9B",
@@ -350,6 +367,48 @@ def drift_from_tempogram(
     return float(100.0 * (high - low) / middle)
 
 
+def key_profile(chroma: Any) -> Any:
+    """One twelve bin profile for a track's chroma frames, blocked and compressed."""
+    import numpy as np
+
+    frames = chroma.shape[1]
+    blocks = [
+        chroma[:, start : start + _KEY_BLOCK_FRAMES].mean(axis=1)
+        for start in range(0, frames, _KEY_BLOCK_FRAMES)
+    ]
+    return np.log1p(_KEY_COMPRESSION * np.stack(blocks)).mean(axis=0)
+
+
+def key_contrast(chroma: Any) -> float:
+    """How far a track's mean chroma stands above flat, zero when it has none."""
+    import numpy as np
+
+    mean = chroma.mean(axis=1)
+    level = float(mean.mean())
+    if level <= 0.0 or not np.isfinite(level):
+        return 0.0
+    ordered = np.sort(mean)
+    return float((ordered[-3:].mean() - ordered[:3].mean()) / level)
+
+
+def key_of(profile: Any) -> str | None:
+    """The Camelot key whose profile correlates best with the twelve bins."""
+    import numpy as np
+
+    best_corr = -2.0
+    best_key = None
+    maj = np.asarray(_MAJOR)
+    minr = np.asarray(_MINOR)
+    for tonic in range(12):
+        rotated = np.roll(profile, -tonic)
+        for mode, tmpl in (("major", maj), ("minor", minr)):
+            corr = float(np.corrcoef(rotated, tmpl)[0, 1])
+            if corr > best_corr:
+                best_corr = corr
+                best_key = f"{_PITCHES[tonic]} {mode}"
+    return _KEY_TO_CAMELOT.get(best_key or "")
+
+
 def analyse_file(
     path: Path,
     *,
@@ -402,27 +461,17 @@ def analyse_file(
         rate = int(tempo + 0.5)
         y_harm = librosa.effects.harmonic(y, margin=4)
         chroma = librosa.feature.chroma_cqt(y=y_harm, sr=sr)
-        profile = chroma.mean(axis=1)
+        profile = key_profile(chroma)
+        contrast = key_contrast(chroma)
     except Exception:
         # DECODED AND NOT ANALYSABLE IS NOT KEYLESS EITHER. A stinger too short
         # for a tempo estimate, or a signal the separation raised on, was
         # reported as atonal by the first version, the same shape as the
         # undecodable case above one step later.
         return {"path": path, "terminal": TERMINAL_UNANALYSABLE}
-    if not np.any(profile):
+    if not np.any(profile) or contrast < _KEY_CONTRAST_FLOOR:
         return None
-    best_corr = -2.0
-    best_key = None
-    maj = np.asarray(_MAJOR)
-    minr = np.asarray(_MINOR)
-    for tonic in range(12):
-        rotated = np.roll(profile, -tonic)
-        for mode, tmpl in (("major", maj), ("minor", minr)):
-            corr = float(np.corrcoef(rotated, tmpl)[0, 1])
-            if corr > best_corr:
-                best_corr = corr
-                best_key = f"{_PITCHES[tonic]} {mode}"
-    camelot = _KEY_TO_CAMELOT.get(best_key or "")
+    camelot = key_of(profile)
     if camelot is None:
         return None
     level, status = energy_from_samples(y, sr, calibration=calibration)

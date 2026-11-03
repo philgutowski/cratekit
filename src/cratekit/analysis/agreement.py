@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
 from cratekit.core import config, rb_writer
-from cratekit.core.naming import NameTemplate, is_camelot, pad_camelot, parse_head
+from cratekit.core.naming import NameTemplate, is_camelot, pad_camelot, parse_camelot, parse_head
 
 EQUAL = "equal"
 OFF_ONE_TO_THREE = "off_one_to_three"
@@ -37,6 +37,11 @@ TEMPO_BUCKETS = (EQUAL, OFF_ONE_TO_THREE, HALF_OR_DOUBLE, OTHER_LEVEL)
 
 KEY_EQUAL = "equal"
 KEY_DIFFERS = "differs"
+#: A differing key by its distance on the Camelot wheel, so a change that only
+#: trades exact for one step shows (U160).
+KEY_ONE_STEP = "one_step"
+KEY_FAR = "far"
+KEY_UNKEYED = "unkeyed"
 
 #: How far a ratio may sit from two, or from a half, and still be the same
 #: pulse read an octave away. Two percent either side of a half is one bin of
@@ -100,6 +105,27 @@ def round_half_up(value: float) -> int:
     return int(math.floor(value + 0.5))
 
 
+def key_relation(head: str | None, reference: str | None) -> str:
+    """A title key against rekordbox's, on the Camelot wheel.
+
+    One step is a neighbour: the number one either side with the same letter,
+    or the same number with the other letter (the relative major or minor).
+    Either side missing is unkeyed, which is not a disagreement.
+    """
+    one = parse_camelot(head) if head else None
+    other = parse_camelot(reference) if reference else None
+    if one is None or other is None:
+        return KEY_UNKEYED
+    if one == other:
+        return KEY_EQUAL
+    (number, letter), (other_number, other_letter) = one, other
+    if letter == other_letter and (number - other_number) % 12 in (1, 11):
+        return KEY_ONE_STEP
+    if number == other_number:
+        return KEY_ONE_STEP
+    return KEY_FAR
+
+
 def tempo_bucket(head: int, reference: float) -> str:
     """Which of the four buckets a head's tempo falls in against a reference.
 
@@ -156,6 +182,8 @@ class Agreement:
     tempo: Counter = field(default_factory=Counter)
     within_one: int = 0
     key: Counter = field(default_factory=Counter)
+    #: The differing keys again, split into one step and far.
+    key_distance: Counter = field(default_factory=Counter)
     #: Up to twelve rows from the other-level bucket, head tempo against
     #: reference, so a reader can see what the bucket holds.
     examples: list[tuple[str, int, float]] = field(default_factory=list)
@@ -169,6 +197,10 @@ class Agreement:
             "tempo": {bucket: self.tempo.get(bucket, 0) for bucket in TEMPO_BUCKETS},
             "within_one": self.within_one,
             "key": {KEY_EQUAL: self.key.get(KEY_EQUAL, 0), KEY_DIFFERS: self.key.get(KEY_DIFFERS, 0)},
+            "key_distance": {
+                KEY_ONE_STEP: self.key_distance.get(KEY_ONE_STEP, 0),
+                KEY_FAR: self.key_distance.get(KEY_FAR, 0),
+            },
             "examples": [list(example) for example in self.examples],
         }
 
@@ -238,6 +270,9 @@ def compare(
             found.unkeyed += 1
         else:
             found.key[KEY_EQUAL if head_key == reference_key else KEY_DIFFERS] += 1
+            relation = key_relation(head_key, reference_key)
+            if relation in (KEY_ONE_STEP, KEY_FAR):
+                found.key_distance[relation] += 1
     return found
 
 
@@ -369,6 +404,10 @@ def format_report(found: Agreement, *, title: str) -> str:
         count = found.key.get(bucket, 0)
         share = f"{100.0 * count / keyed:.1f}%" if keyed else "n/a"
         lines.append(f"  key {bucket}: {count} ({share})")
+    for bucket in (KEY_ONE_STEP, KEY_FAR):
+        count = found.key_distance.get(bucket, 0)
+        share = f"{100.0 * count / keyed:.1f}%" if keyed else "n/a"
+        lines.append(f"  key {bucket.replace('_', ' ')}: {count} ({share})")
     lines.append(f"  unkeyed on one side: {found.unkeyed}")
     for filename, head_tempo, reference in found.examples:
         lines.append(f"    other level: {head_tempo} against {reference:.2f}  {filename}")

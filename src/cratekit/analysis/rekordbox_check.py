@@ -50,7 +50,7 @@ from typing import Any, Iterable, Sequence
 from cratekit.analysis import agreement, detect
 from cratekit.core import analysis_store, config, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
-from cratekit.core.naming import NameTemplate, pad_camelot, parse_camelot, parse_head
+from cratekit.core.naming import NameTemplate, pad_camelot, parse_head
 from cratekit.intake import analyzed, native, refill
 
 _ORIGIN = ("analysis.rekordbox_check",)
@@ -88,10 +88,11 @@ UNREADABLE = "unreadable"
 NOT_READ = "not_read"
 
 #: The title key against rekordbox's key.
-KEY_EQUAL = "equal"
-KEY_ONE_STEP = "one_step"
-KEY_FAR = "far"
-KEY_UNKEYED = "unkeyed"
+KEY_EQUAL = agreement.KEY_EQUAL
+KEY_ONE_STEP = agreement.KEY_ONE_STEP
+KEY_FAR = agreement.KEY_FAR
+KEY_UNKEYED = agreement.KEY_UNKEYED
+key_relation = agreement.key_relation
 
 #: The My Tag value U157 writes on a row whose tempo really moves, so that row
 #: is analysed Dynamic and a variable grid on it is the right answer. The
@@ -214,27 +215,6 @@ def read_grid(path: Path | None) -> Grid:
 # ---------------------------------------------------------------------------
 # The key
 # ---------------------------------------------------------------------------
-
-
-def key_relation(head: str | None, reference: str | None) -> str:
-    """The title key against rekordbox's, on the Camelot wheel.
-
-    One step is a neighbour: the number one either side with the same letter,
-    or the same number with the other letter (the relative major or minor).
-    Either side missing is unkeyed, which is not a disagreement.
-    """
-    one = parse_camelot(head) if head else None
-    other = parse_camelot(reference) if reference else None
-    if one is None or other is None:
-        return KEY_UNKEYED
-    if one == other:
-        return KEY_EQUAL
-    (number, letter), (other_number, other_letter) = one, other
-    if letter == other_letter and (number - other_number) % 12 in (1, 11):
-        return KEY_ONE_STEP
-    if number == other_number:
-        return KEY_ONE_STEP
-    return KEY_FAR
 
 
 def head_key(row: Any, *, template: NameTemplate) -> str | None:
