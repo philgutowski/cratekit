@@ -76,12 +76,13 @@ def test_a_long_section_in_another_key_does_not_take_the_track():
 
 
 def test_blocks_are_compressed_after_averaging_not_before():
-    """A loud block counts as one block, so it cannot outvote three quiet ones."""
-    chroma = np.zeros((12, detect._KEY_BLOCK_FRAMES * 4))
-    chroma[0, : detect._KEY_BLOCK_FRAMES] = 1.0
-    chroma[7, detect._KEY_BLOCK_FRAMES :] = 0.1
+    """Frames that flicker inside a block count by their mean, the form measured."""
+    size = detect._KEY_BLOCK_FRAMES
+    chroma = np.zeros((12, size * 4))
+    chroma[0, : size][::2] = 1.0
+    chroma[7, :] = 0.01
     profile = detect.key_profile(chroma)
-    assert profile[7] > profile[0]
+    assert profile[0] > profile[7]
 
 
 def test_silence_is_keyless(tmp_path):
