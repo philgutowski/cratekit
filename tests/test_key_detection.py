@@ -102,6 +102,16 @@ def test_a_chord_clears_the_contrast_floor_that_noise_does_not():
     assert detect.key_contrast(np.zeros((12, 40))) == 0.0
 
 
+def test_a_chord_buried_in_noise_keeps_its_key():
+    """The floor stays under a low contrast track, and a real one measured 0.31."""
+    noise = np.random.default_rng(3).normal(0, 0.25, RATE * 8).astype(np.float32)
+    samples = _triad(9, minor=True) + noise
+    chroma = librosa.feature.chroma_cqt(y=librosa.effects.harmonic(samples, margin=4), sr=RATE)
+    contrast = detect.key_contrast(chroma)
+    assert detect._KEY_CONTRAST_FLOOR < contrast < 1.0
+    assert detect.key_of(detect.key_profile(chroma)) == "8A"
+
+
 def test_a_file_the_decoder_cannot_read_keeps_its_terminal(tmp_path):
     path = tmp_path / "broken.flac"
     path.write_bytes(b"not audio")
