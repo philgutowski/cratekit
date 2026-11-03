@@ -203,7 +203,7 @@ def test_the_title_key_is_equal_one_step_or_far_from_rekordbox_s(head, reference
 
 
 def test_the_key_floor_is_the_recorded_rate_less_three_standard_errors():
-    recorded = 158 / 299
+    recorded = 184 / 300
     assert rc.key_floor(0) is None
     assert rc.key_floor(100) == pytest.approx(recorded - 3 * (recorded * (1 - recorded) / 100) ** 0.5)
     # A handful of rows can never read as suspect: the floor is below zero.

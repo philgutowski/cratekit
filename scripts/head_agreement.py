@@ -13,7 +13,7 @@ rate. Writes nothing. Refuses while rekordbox or its agent is running.
     .venv/bin/python scripts/head_agreement.py --analyse 300 --step 4
 
 The recorded numbers in ``cratekit.analysis.detect`` were taken with
-``--analyse 300 --step 4`` on 2026-09-30, and are replaced by hand from this
+``--analyse 300 --step 4`` on 2026-11-03 (U160), and are replaced by hand from this
 script's output after any change to the detector.
 """
 

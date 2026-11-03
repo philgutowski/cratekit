@@ -1,0 +1,78 @@
+name = "u160"
+pass_kind = "light"
+
+[[rows]]
+id = "G1_log_compression_off"
+description = "Average the blocks without log compression"
+file = "src/cratekit/analysis/detect.py"
+surface = "user"
+old = '''return np.log1p(_KEY_COMPRESSION * np.stack(blocks)).mean(axis=0)'''
+new = '''return np.stack(blocks).mean(axis=0)'''
+
+[[rows]]
+id = "G2_compress_before_block"
+description = "Compress frames, then average, rather than blocks"
+file = "src/cratekit/analysis/detect.py"
+surface = "user"
+old = '''return np.log1p(_KEY_COMPRESSION * np.stack(blocks)).mean(axis=0)'''
+new = '''return np.log1p(_KEY_COMPRESSION * chroma).mean(axis=1)'''
+
+[[rows]]
+id = "G3_contrast_floor_off"
+description = "Key a track however flat its chroma"
+file = "src/cratekit/analysis/detect.py"
+surface = "user"
+old = '''if not np.any(profile) or contrast < _KEY_CONTRAST_FLOOR:'''
+new = '''if not np.any(profile):'''
+
+[[rows]]
+id = "G4_contrast_floor_ten_times_low"
+description = "A contrast floor that white noise clears"
+file = "src/cratekit/analysis/detect.py"
+surface = "user"
+old = '''_KEY_CONTRAST_FLOOR = 0.1
+'''
+new = '''_KEY_CONTRAST_FLOOR = 0.01
+'''
+
+[[rows]]
+id = "G5_minor_profile_is_major"
+description = "Correlate minor against the major profile"
+file = "src/cratekit/analysis/detect.py"
+surface = "user"
+old = '''minr = np.asarray(_MINOR)'''
+new = '''minr = np.asarray(_MAJOR)'''
+
+[[rows]]
+id = "G6_zero_level_not_guarded"
+description = "Key contrast answers one on silence"
+file = "src/cratekit/analysis/detect.py"
+surface = "user"
+old = '''    if level <= 0.0 or not np.isfinite(level):
+        return 0.0
+'''
+new = '''    if level <= 0.0 or not np.isfinite(level):
+        return 1.0
+'''
+
+[[rows]]
+id = "G7_far_counted_as_one_step"
+description = "Every differing key is one step in the report"
+file = "src/cratekit/analysis/agreement.py"
+surface = "user"
+old = '''            if relation in (KEY_ONE_STEP, KEY_FAR):
+                found.key_distance[relation] += 1
+'''
+new = '''            if relation in (KEY_ONE_STEP, KEY_FAR):
+                found.key_distance[KEY_ONE_STEP] += 1
+'''
+
+[[rows]]
+id = "G8_relative_is_far"
+description = "A relative major or minor reads far"
+file = "src/cratekit/analysis/agreement.py"
+surface = "user"
+old = '''    if number == other_number:
+        return KEY_ONE_STEP
+    return KEY_FAR'''
+new = '''    return KEY_FAR'''

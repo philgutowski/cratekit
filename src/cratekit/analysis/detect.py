@@ -110,18 +110,19 @@ TEMPO_PRIOR_OCTAVES = 1.0
 #: ``scripts/head_agreement.py --analyse 300 --step 4`` after any change to
 #: this module and replace every number here in the same commit.
 _HEAD_AGREEMENT: dict[str, Any] = {
-    "measured_on": date(2026, 9, 30).isoformat(),
+    "measured_on": date(2026, 11, 3).isoformat(),
     "reference": "rekordbox 7.2.19, its own analysis of the same files",
     "window": {"floor": DEFAULT_TEMPO_FLOOR, "ceiling": DEFAULT_TEMPO_CEILING},
-    "files": 299,
+    "files": 300,
     "tempo": {
-        "equal": 194,
-        "off_one_to_three": 53,
-        "half_or_double": 1,
-        "other_level": 51,
+        "equal": 177,
+        "off_one_to_three": 47,
+        "half_or_double": 4,
+        "other_level": 72,
     },
-    "within_one": 226,
-    "key": {"equal": 158, "differs": 141},
+    "within_one": 211,
+    "key": {"equal": 184, "differs": 116},
+    "key_distance": {"one_step": 42, "far": 74},
 }
 
 
