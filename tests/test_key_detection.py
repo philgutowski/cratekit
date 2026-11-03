@@ -80,9 +80,17 @@ def test_blocks_are_compressed_after_averaging_not_before():
     size = detect._KEY_BLOCK_FRAMES
     chroma = np.zeros((12, size * 4))
     chroma[0, : size][::2] = 1.0
-    chroma[7, :] = 0.01
     profile = detect.key_profile(chroma)
-    assert profile[0] > profile[7]
+    assert profile[0] == pytest.approx(np.log1p(detect._KEY_COMPRESSION * 0.5) / 4)
+
+
+def test_a_loud_block_cannot_outvote_three_quiet_ones():
+    size = detect._KEY_BLOCK_FRAMES
+    chroma = np.zeros((12, size * 4))
+    chroma[0, : size] = 1.0
+    chroma[7, size :] = 0.1
+    profile = detect.key_profile(chroma)
+    assert profile[7] > profile[0]
 
 
 def test_silence_is_keyless(tmp_path):
