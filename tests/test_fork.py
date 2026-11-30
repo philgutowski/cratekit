@@ -25,7 +25,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit import cli
-from cratekit.cli import doctor, registry
+from cratekit.cli import doctor, prompt, registry
 from cratekit.cli import fork as fork_cli
 from cratekit.core import config, library_identity, locations, preflight, restore_recovery, session
 from cratekit.core.cause import CratekitError
@@ -286,8 +286,13 @@ class Library:
 
     def fork(self, **overrides) -> fork_cli.ForkReport:
         arguments = {
-            "target": self.target, "runner": self.rclone, "identity_provider": self.identity,
+            "target": self.target, "runner": self.rclone,
+            "identity_provider": lambda path: self.identity(path),
             "mount_enumerator": lambda: (), "mount_probe": lambda _path: True,
+            # U981: the drive keeps its name unless a scenario asks otherwise, and
+            # its name is read off a stand in, never off diskutil on a Mac.
+            "drive_name": "keep", "terminal": lambda: False,
+            "volume_reader": lambda _path: fork_cli.VolumeFacts("Untitled", "apfs"),
         }
         arguments.update(overrides)
         return fork_cli.fork_library(self.cfg, **arguments)
@@ -736,6 +741,9 @@ def machine(library, monkeypatch):
 
     monkeypatch.setattr(preflight, "containing_mount", containing_mount)
     monkeypatch.setattr(backup, "subprocess_runner", library.rclone)
+    # The drives' names, never read off diskutil on a Mac (U981).
+    monkeypatch.setattr(fork_cli, "default_volume_reader",
+                        lambda _platform=None: lambda _path: fork_cli.VolumeFacts("Untitled", "apfs"))
     monkeypatch.setattr(
         doctor, "Probes", lambda: doctor_machines.green(identity_provider=library.identity)
     )
@@ -748,8 +756,8 @@ def test_setup_at_a_finished_fork_records_its_drive_though_the_configuration_nam
     """The configuration was made against the shared drive; setup pointed at the
     fork reads the fork's drive, records it, and refuses nothing (round one)."""
     out, err = io.StringIO(), io.StringIO()
-    code = cli.run(["--output", "json", "fork", "--target", str(machine.target)],
-                   stdout=out, stderr=err)
+    code = cli.run(["--output", "json", "fork", "--target", str(machine.target),
+                    "--drive-name", "keep"], stdout=out, stderr=err)
     assert code == 0, out.getvalue()
     monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(machine.target))
     _code, envelope = _setup([
@@ -1037,3 +1045,749 @@ def test_rekordbox_started_during_the_copy_leaves_the_fork_unfinished(library, m
     assert cause.reason == "rekordbox-running"
     assert not (library.target / "db" / "master.db").exists()
     assert library_identity.fork_state(library.forked) is library_identity.ForkState.IN_PROGRESS
+
+
+# ---------------------------------------------------------------------------
+# U981: what the fork's drive is called
+# ---------------------------------------------------------------------------
+
+
+class Drives:
+    """The two drives' names on a Mac that is not here: a reader answering each
+    drive's name and filesystem, and a renamer that moves the folder standing for
+    the second drive's mount where macOS would mount it under its new name, beside
+    the first drive (suffixed) when that one carries the name already."""
+
+    def __init__(self, library: Library, *, source_name="DJ", target_name="Untitled",
+                 filesystem="apfs", first_attached=True) -> None:
+        self.library = library
+        self.source_name = source_name
+        self.target_name = target_name
+        self.filesystem = filesystem
+        self.first_attached = first_attached
+        self.calls: list[tuple[Path, str]] = []
+        self.result = fork_cli.RenameResult(returncode=0, said="")
+        #: Called at the rename, before it moves anything.
+        self.at_rename = None
+        #: What the renamed drive reads back as, when not the name it was given.
+        self.reads_back: str | None = None
+
+    def read(self, path) -> fork_cli.VolumeFacts:
+        if Path(path) == self.library.target:
+            return fork_cli.VolumeFacts(self.target_name, self.filesystem)
+        return fork_cli.VolumeFacts(self.source_name, "apfs")
+
+    def rename(self, mount, name) -> fork_cli.RenameResult:
+        self.calls.append((Path(mount), name))
+        if self.at_rename is not None:
+            self.at_rename(Path(mount))
+        if self.result.returncode != 0:
+            return self.result
+        suffixed = self.first_attached and name == self.source_name
+        moved = Path(mount).parent / (f"{name} 1" if suffixed else name)
+        if moved.parent != Path(mount).parent or not name.strip():
+            # A volume's name never moves its mount out of the mount folder, and
+            # this stand in never writes outside the test's temporary folder.
+            return fork_cli.RenameResult(returncode=1, said=f"{name!r} is not a volume name")
+        Path(mount).rename(moved)
+        self.library.target = moved
+        self.target_name = self.reads_back or name
+        return self.result
+
+    def mounts(self):
+        return (self.library.root, self.library.target)
+
+    def arguments(self, **overrides) -> dict:
+        arguments = {
+            "volume_reader": self.read, "volume_renamer": self.rename,
+            "mount_enumerator": self.mounts, "platform": "darwin",
+        }
+        arguments.update(overrides)
+        return arguments
+
+
+@pytest.fixture
+def drives(library) -> Drives:
+    return Drives(library)
+
+
+def _drive_refused(library, drives, refusal: str, **overrides) -> dict:
+    """A refusal over the drive's name: nothing on either drive, no transfer."""
+    target, before = library.target, _tree(library.target)
+    cause = _refused(library.fork, **drives.arguments(**overrides))
+    assert cause.reason == "fork-refused", cause
+    assert cause.detail["refusal"] == refusal, cause
+    assert not any(command.argv[1] in {"copy", "check"} for command in library.rclone.commands)
+    if library.target == target:
+        assert _tree(library.target) == before, "a refused fork wrote onto the target"
+    else:
+        assert _tree(library.target) == {}, "a refused fork wrote onto the renamed target"
+    assert all(mount != library.root for mount, _name in drives.calls)
+    return cause
+
+
+def _record(library) -> dict:
+    document = library_identity.fork_record(library.forked)
+    assert document is not None
+    return dict(document)
+
+
+def test_keep_leaves_the_drive_its_own_name_and_renames_nothing(library, drives):
+    report = library.fork(**drives.arguments(drive_name="keep"))
+    assert drives.calls == []
+    assert report.drive == fork_cli.DriveName(
+        answer=fork_cli.DriveAnswer.KEEP, before="Untitled", after="Untitled", rename=False
+    )
+    assert _record(library)["drive"] == {
+        "answer": "keep", "before": "Untitled", "after": "Untitled", "renamed": False,
+    }
+    assert report.lasting.library.root == library.target
+
+
+def test_new_renames_the_drive_before_the_first_byte_and_lands_under_its_new_mount(
+    library, drives
+):
+    first = library.target
+
+    def before_any_byte(mount):
+        assert _tree(mount) == {}, "the rename came after a byte of the fork"
+
+    drives.at_rename = before_any_byte
+    report = library.fork(**drives.arguments(drive_name="new", new_drive_name="Bea Crates"))
+    assert drives.calls == [(first, "Bea Crates")]
+    assert library.target == first.parent / "Bea Crates" and not first.exists()
+    assert report.target == library.target
+    assert report.drive == fork_cli.DriveName(
+        answer=fork_cli.DriveAnswer.NEW, before="Untitled", after="Bea Crates", rename=True
+    )
+    # Every byte of the fork is under the final mount: music, database, state, records.
+    assert (library.target / "Music" / "Artist - Title.flac").is_file()
+    assert backup.database_target_for(library.cfg, library.target).is_file()
+    assert library_identity.fork_state(library.forked) is library_identity.ForkState.FINISHED
+    assert library_identity.recorded_volume(library.forked) == SECOND
+    assert _record(library)["drive"] == {
+        "answer": "new", "before": "Untitled", "after": "Bea Crates", "renamed": True,
+    }
+    intent = json.loads(config.state_path("routing_intents", library.forked).read_text())
+    assert intent["intents"][0]["location"] == locations.location_url(
+        library.target / "Music" / "Artist - Title.flac"
+    )
+
+
+def test_source_beside_the_attached_first_drive_records_no_suffixed_path(library, drives):
+    report = library.fork(**drives.arguments(drive_name="source"))
+    suffixed = library.target
+    assert suffixed.name == "DJ 1", "macOS mounts it beside the first drive, suffixed"
+    assert drives.calls[0][1] == "DJ"
+    assert report.target == suffixed
+    assert report.drive.after == "DJ" and report.drive.rename
+    lasting = suffixed.parent / "DJ"
+    assert report.lasting.library.root == lasting
+    assert Path(report.lasting.library.db_path).is_relative_to(lasting)
+    assert report.lasting.library.volume_id == SECOND
+    # The music landed under the mount found by identity; the paths the state
+    # stores are under where the drive mounts once the first is not attached.
+    assert (suffixed / "Music" / "Artist - Title.flac").is_file()
+    forked = fork_cli.forked_config(library.cfg, suffixed, SECOND)
+    intent = json.loads(config.state_path("routing_intents", forked).read_text())
+    assert intent["intents"][0]["location"] == locations.location_url(
+        lasting / "Music" / "Artist - Title.flac"
+    )
+    state = config.library_state_dir(forked)
+    for path in state.rglob("*"):
+        if path.is_file():
+            assert b"DJ 1" not in path.read_bytes(), path
+    payload = fork_cli._forked(report)
+    assert payload["totals"]["library_root"] == str(lasting)
+    assert "DJ 1" not in payload["totals"]["db_path"]
+
+
+def test_source_with_the_first_drive_detached_mounts_under_the_plain_name(library, drives):
+    drives.first_attached = False
+    report = library.fork(**drives.arguments(drive_name="source"))
+    assert library.target.name == "DJ"
+    assert report.lasting.library.root == library.target
+
+
+def test_a_rename_to_the_name_the_drive_has_runs_no_rename(library, drives):
+    drives.target_name = "DJ"
+    report = library.fork(**drives.arguments(drive_name="source"))
+    assert drives.calls == []
+    assert report.drive.before == report.drive.after == "DJ" and not report.drive.rename
+
+
+def test_without_the_flag_and_without_a_terminal_it_refuses_naming_the_flag(library, drives):
+    cause = _drive_refused(
+        library, drives, "drive-name-unanswered", drive_name=None, terminal=lambda: False,
+        prompter=lambda: pytest.fail("asked with nobody at a terminal"),
+    )
+    assert "--drive-name" in cause.message and cause.detail["flag"] == "--drive-name"
+    assert "'DJ'" in " ".join(cause.remediation.steps)
+    assert drives.calls == []
+
+
+def test_new_without_a_name_and_without_a_terminal_names_the_name_flag(library, drives):
+    cause = _drive_refused(library, drives, "drive-name-unanswered", drive_name="new",
+                           terminal=lambda: False)
+    assert cause.detail["flag"] == "--new-drive-name"
+
+
+def _prompter(answers: list[str], said: list[str]):
+    feed = iter(answers)
+    return lambda: prompt.Prompter(read_line=lambda: next(feed), write=said.append)
+
+
+def test_at_a_terminal_it_asks_showing_both_names(library, drives):
+    said: list[str] = []
+    report = library.fork(**drives.arguments(
+        drive_name=None, terminal=lambda: True, prompter=_prompter(["new", "Bea"], said),
+    ))
+    assert "'DJ'" in said[0] and "'Untitled'" in said[0], said
+    assert "(source, new, keep)" in said[0]
+    assert report.drive.answer is fork_cli.DriveAnswer.NEW and report.drive.after == "Bea"
+    assert drives.calls[0][1] == "Bea"
+
+
+def test_an_empty_answer_at_a_terminal_keeps_the_drives_name(library, drives):
+    report = library.fork(**drives.arguments(
+        drive_name=None, terminal=lambda: True, prompter=_prompter([""], []),
+    ))
+    assert report.drive.answer is fork_cli.DriveAnswer.KEEP and drives.calls == []
+
+
+def test_a_question_nobody_answers_refuses_naming_the_flag(library, drives):
+    def closed():
+        raise EOFError("closed")
+
+    cause = _drive_refused(
+        library, drives, "drive-name-unanswered", drive_name=None, terminal=lambda: True,
+        prompter=lambda: prompt.Prompter(read_line=closed, write=lambda _text: None),
+    )
+    assert "--drive-name" in cause.message
+
+
+def test_the_name_flag_with_another_answer_is_refused(library, drives):
+    _drive_refused(library, drives, "drive-name-conflict", drive_name="keep",
+                   new_drive_name="Bea")
+
+
+def test_the_name_flag_alone_answers_new(library, drives):
+    report = library.fork(**drives.arguments(drive_name=None, new_drive_name="Bea"))
+    assert report.drive.answer is fork_cli.DriveAnswer.NEW and drives.calls[0][1] == "Bea"
+
+
+def test_a_rehearsal_says_the_rename_and_renames_nothing(library, drives):
+    before = library.target
+    report = library.fork(**drives.arguments(
+        drive_name="new", new_drive_name="Bea", dry_run=True,
+    ))
+    assert drives.calls == [] and library.target == before and _tree(before) == {}
+    assert report.drive.rename and report.drive.after == "Bea"
+    totals = fork_cli._forked(report)["totals"]
+    assert totals["drive_rename"] is True and totals["drive_renamed"] is False
+    assert totals["drive_name_before"] == "Untitled" and totals["drive_name_after"] == "Bea"
+    assert totals["drive_answer"] == "new"
+
+
+@pytest.mark.parametrize(
+    ("name", "problem"),
+    [("Bea:Crates", "colon"), ("Sets/2026", "slash"), ("/x", "slash"), ("", "empty"), ("   ", "empty"), ("x" * 256, "255"),
+     (" Bea", "space"), ("Bea ", "space"), (".Bea", "dot"), ("Bea\tCrates", "control"),
+     ("Bea\x7fCrates", "control")],
+)
+def test_a_typed_name_that_cannot_name_the_drive_is_refused(library, drives, name, problem):
+    cause = _drive_refused(library, drives, "drive-name-invalid", drive_name="new",
+                           new_drive_name=name)
+    assert problem in cause.message
+    assert drives.calls == []
+
+
+@pytest.mark.parametrize(
+    ("name", "filesystem", "problem"),
+    [
+        ("x" * 255, "apfs", None), ("é" * 128, "apfs", "256 bytes"),
+        ("x" * 255, "hfs", None), ("x" * 256, "hfs", "255"),
+        ("x" * 11, "exfat", None), ("x" * 12, "exfat", "11"), ("a*b", "exfat", "'*'"),
+        ("é" * 11, "exfat", None),
+        ("DJ CRATES", "msdos", None), ("DJ CRATES 12", "msdos", "11"),
+        ("dj", "msdos", "capitals"), ("A.B", "msdos", "'.'"), ("DJÉ", "msdos", "ASCII"),
+        ("DJ", "ntfs", "ntfs"), ("DJ", None, "unreadable"),
+    ],
+)
+def test_the_name_rules_follow_the_drives_filesystem(name, filesystem, problem):
+    said = fork_cli.name_problem(name, filesystem)
+    if problem is None:
+        assert said is None
+    else:
+        assert said is not None and problem in said, said
+
+
+def test_the_first_drives_name_is_checked_against_the_second_drives_filesystem(
+    library, drives
+):
+    drives.filesystem, drives.source_name = "exfat", "A Very Long Drive Name"
+    _drive_refused(library, drives, "drive-name-invalid", drive_name="source")
+
+
+@pytest.mark.parametrize("answer", ["source", "new"])
+def test_another_platform_refuses_a_rename(library, drives, answer):
+    cause = _drive_refused(
+        library, drives, "drive-rename-unsupported", drive_name=answer,
+        new_drive_name="Bea" if answer == "new" else None, platform="linux",
+    )
+    assert "macOS" in cause.message
+    assert drives.calls == []
+
+
+def test_another_platform_accepts_keep(library, drives):
+    report = library.fork(**drives.arguments(drive_name="keep", platform="linux"))
+    assert report.drive.answer is fork_cli.DriveAnswer.KEEP and drives.calls == []
+    assert library_identity.fork_state(library.forked) is library_identity.ForkState.FINISHED
+
+
+def test_the_default_reader_reads_nothing_on_another_platform():
+    assert fork_cli.default_volume_reader("linux") is fork_cli.no_volume_facts
+    assert fork_cli.default_volume_reader("darwin") is fork_cli.macos_volume_facts
+    assert fork_cli.no_volume_facts(Path("/")) is None
+
+
+def test_a_resumed_fork_does_not_ask_again(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    assert library_identity.fork_state(library.forked) is library_identity.ForkState.IN_PROGRESS
+    assert _record(library)["drive"]["after"] == "Bea"
+    report = library.fork(**drives.arguments(
+        drive_name=None, terminal=lambda: True,
+        prompter=lambda: pytest.fail("a resumed fork asked again"),
+    ))
+    assert report.resumed and len(drives.calls) == 1
+    assert report.drive == fork_cli.DriveName(
+        answer=fork_cli.DriveAnswer.NEW, before="Untitled", after="Bea", rename=True
+    )
+    assert _record(library)["drive"]["renamed"] is True
+
+
+def test_a_resumed_fork_refuses_a_drive_renamed_since(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    drives.target_name = "Somebody Else"
+    library.rclone.commands.clear()
+    cause = _refused(library.fork, **drives.arguments(drive_name=None))
+    assert cause.detail["refusal"] == "drive-renamed-since", cause
+    assert cause.detail["expected"] == "Bea" and cause.detail["observed"] == "Somebody Else"
+    assert not any(command.argv[1] == "copy" for command in library.rclone.commands)
+    assert library_identity.fork_state(library.forked) is library_identity.ForkState.IN_PROGRESS
+
+
+def test_a_resumed_fork_refuses_another_answer(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    cause = _refused(library.fork, **drives.arguments(drive_name="keep"))
+    assert cause.detail["refusal"] == "drive-name-already-chosen", cause
+    cause = _refused(library.fork, **drives.arguments(drive_name=None, new_drive_name="Cy"))
+    assert cause.detail["refusal"] == "drive-name-already-chosen", cause
+
+
+def test_a_fork_begun_before_the_question_resumes_as_keep(library, drives):
+    library_identity.record_fork_started(library.forked, SOURCE)
+    report = library.fork(**drives.arguments(drive_name=None))
+    assert report.resumed and drives.calls == []
+    assert report.drive.answer is fork_cli.DriveAnswer.KEEP
+    assert report.drive.before == report.drive.after == "Untitled"
+
+
+def test_a_fork_record_whose_drive_cannot_be_read_refuses(library, drives):
+    library_identity.record_fork_started(library.forked, SOURCE, drive={"answer": "maybe"})
+    cause = _refused(library.fork, **drives.arguments(drive_name=None))
+    assert cause.detail["refusal"] == "drive-name-unreadable", cause
+
+
+def test_diskutil_exiting_non_zero_refuses_and_transfers_nothing(library, drives):
+    drives.result = fork_cli.RenameResult(returncode=1, said="Volume on disk4s1 failed")
+    cause = _drive_refused(library, drives, "drive-rename-failed", drive_name="new",
+                           new_drive_name="Bea")
+    assert cause.detail["returncode"] == 1 and "disk4s1" in cause.detail["said"]
+    assert library_identity.fork_record(library.forked) is None
+
+
+def test_a_drive_not_found_again_by_identity_refuses_before_any_transfer(library, drives):
+    cause = _drive_refused(library, drives, "drive-not-found-after-rename", drive_name="new",
+                           new_drive_name="Bea", mount_enumerator=lambda: (library.root,))
+    assert "nothing was transferred" in cause.message
+    assert library_identity.fork_record(library.forked) is None
+
+
+def test_a_drive_found_twice_by_identity_refuses(library, drives):
+    def twice():
+        return (library.root, library.target, library.target.parent / "elsewhere")
+
+    real = library.identity
+    library.identity = lambda path: (
+        SECOND if Path(path).name == "elsewhere" else real(path)
+    )
+    _drive_refused(library, drives, "drive-not-found-after-rename", drive_name="new",
+                   new_drive_name="Bea", mount_enumerator=twice,
+                   identity_provider=lambda path: library.identity(path))
+
+
+def test_a_drive_found_by_path_alone_is_not_found(library, drives):
+    """The new mount path is listed, but the identity there is another's."""
+    real = library.identity
+
+    def after_rename(path):
+        return "0000-1111" if drives.calls and Path(path) == library.target else real(path)
+
+    _drive_refused(library, drives, "drive-not-found-after-rename", drive_name="new",
+                   new_drive_name="Bea", identity_provider=after_rename)
+
+
+def test_a_name_the_drive_does_not_keep_as_given_refuses(library, drives):
+    drives.reads_back = "BEA"
+    cause = _drive_refused(library, drives, "drive-name-not-taken", drive_name="new",
+                           new_drive_name="Bea")
+    assert cause.detail["expected"] == "Bea" and cause.detail["observed"] == "BEA"
+
+
+def test_the_first_drive_is_never_passed_to_the_rename(library, drives):
+    accepted = fork_cli.Target(path=library.root, identity=SECOND, resuming=False)
+    drive = fork_cli.DriveName(fork_cli.DriveAnswer.NEW, "DJ", "Bea", True)
+    cause = _refused(
+        fork_cli.rename_target, accepted, drive, source_identity=SOURCE,
+        identity_of=library.identity, mount_enumerator=drives.mounts,
+        renamer=drives.rename, reader=drives.read,
+    )
+    assert cause.detail["refusal"] == "drive-rename-refused"
+    assert drives.calls == []
+
+
+def test_a_target_that_turns_out_to_be_the_source_is_not_renamed(library, drives):
+    accepted = fork_cli.Target(path=library.target, identity=SOURCE, resuming=False)
+    drive = fork_cli.DriveName(fork_cli.DriveAnswer.NEW, "Untitled", "Bea", True)
+    cause = _refused(
+        fork_cli.rename_target, accepted, drive, source_identity=SOURCE,
+        identity_of=lambda _path: SOURCE, mount_enumerator=drives.mounts,
+        renamer=drives.rename, reader=drives.read,
+    )
+    assert cause.detail["refusal"] == "drive-rename-refused" and drives.calls == []
+
+
+def test_diskutil_rename_runs_with_no_shell_and_reads_its_exit(monkeypatch):
+    seen = {}
+
+    def run(argv, **keywords):
+        seen["argv"], seen["keywords"] = argv, keywords
+        return SimpleNamespace(returncode=1, stdout="", stderr="  not renamed \n")
+
+    monkeypatch.setattr(fork_cli.subprocess, "run", run)
+    result = fork_cli.diskutil_rename(Path("/Volumes/<name>"), "Bea; rm -rf /")
+    assert seen["argv"] == ["/usr/sbin/diskutil", "rename", "/Volumes/<name>", "Bea; rm -rf /"]
+    assert not seen["keywords"].get("shell") and seen["keywords"]["check"] is False
+    assert result == fork_cli.RenameResult(returncode=1, said="not renamed")
+
+
+def test_diskutil_rename_that_cannot_start_reads_as_failed(monkeypatch):
+    def run(argv, **keywords):
+        raise FileNotFoundError("no diskutil")
+
+    monkeypatch.setattr(fork_cli.subprocess, "run", run)
+    result = fork_cli.diskutil_rename(Path("/Volumes/<name>"), "Bea")
+    assert result.returncode != 0 and "no diskutil" in result.said
+
+
+def test_the_volume_read_parses_diskutils_plist(monkeypatch):
+    import plistlib
+
+    answers = []
+
+    def run(argv, **keywords):
+        assert argv == ["/usr/sbin/diskutil", "info", "-plist", "/Volumes/<name>"]
+        assert not keywords.get("shell")
+        return answers.pop(0)
+
+    monkeypatch.setattr(fork_cli.subprocess, "run", run)
+    answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps(
+        {"VolumeName": "DJ", "FilesystemType": "apfs"}
+    )))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) == fork_cli.VolumeFacts("DJ", "apfs")
+    answers.append(SimpleNamespace(returncode=1, stdout=b""))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) is None
+    answers.append(SimpleNamespace(returncode=0, stdout=b"not a plist"))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) is None
+    # A drive with no label answers an empty name, which is a name.
+    answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps(
+        {"VolumeName": "", "FilesystemType": "msdos"}
+    )))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) == fork_cli.VolumeFacts(
+        "", "msdos"
+    )
+    answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps({"Other": "DJ"})))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) is None
+    answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps(["DJ"])))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) is None
+    answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps({"VolumeName": "DJ"})))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) == fork_cli.VolumeFacts("DJ", None)
+
+
+@pytest.mark.parametrize(
+    ("mount", "name", "platform", "lasting"),
+    [
+        ("/Volumes/<name> 1", "<name>", "darwin", "/Volumes/<name>"),
+        ("/Volumes/<name> 12", "<name>", "darwin", "/Volumes/<name>"),
+        ("/Volumes/<name>", "<name>", "darwin", "/Volumes/<name>"),
+        ("/Volumes/<name> 1", "<name> 1", "darwin", "/Volumes/<name> 1"),
+        ("/Volumes/<name> x", "<name>", "darwin", "/Volumes/<name> x"),
+        ("/Volumes/<name> 1", "<name>", "linux", "/Volumes/<name> 1"),
+        ("/Volumes/<name> 1", None, "darwin", "/Volumes/<name> 1"),
+        ("/Volumes/<cafe\u0301> 1", "<caf\u00e9>", "darwin", "/Volumes/<caf\u00e9>"),
+    ],
+)
+def test_only_a_suffixed_mount_is_read_back_to_the_plain_name(mount, name, platform, lasting):
+    assert fork_cli.lasting_root(Path(mount), name, platform=platform) == Path(lasting)
+
+
+def test_the_verb_refuses_without_the_flag_and_without_a_terminal(machine, monkeypatch):
+    monkeypatch.setattr(fork_cli.session_ack, "has_controlling_terminal", lambda: False)
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(["--output", "json", "fork", "--target", str(machine.target)],
+                   stdout=out, stderr=err)
+    envelope = json.loads(out.getvalue())
+    assert code != 0
+    assert envelope["cause"]["reason"] == "fork-refused"
+    assert envelope["cause"]["detail"]["refusal"] == "drive-name-unanswered"
+    assert not (machine.target / "Music").exists()
+
+
+def test_the_verb_reports_the_drives_name(machine):
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(["--output", "json", "fork", "--target", str(machine.target),
+                    "--drive-name", "keep", "--dry-run"], stdout=out, stderr=err)
+    assert code == 0, out.getvalue()
+    totals = json.loads(out.getvalue())["data"]["totals"]
+    assert totals["drive_answer"] == "keep" and totals["drive_rename"] is False
+    assert totals["library_root"] == str(machine.target)
+
+
+def test_the_fork_is_interactive_through_the_one_prompt_module():
+    entry = next(entry for entry in registry.entries() if entry.name == "fork")
+    assert entry.interactive
+    source = Path(fork_cli.__file__).read_text()
+    assert "sys.stdin" not in source and "input(" not in source
+
+
+def test_a_rehearsal_states_the_lasting_root_the_real_fork_takes(library, drives):
+    rehearsed = library.fork(**drives.arguments(
+        drive_name="new", new_drive_name="Bea", dry_run=True,
+    ))
+    real = library.fork(**drives.arguments(drive_name="new", new_drive_name="Bea"))
+    assert rehearsed.lasting.library.root == real.lasting.library.root == library.target
+    assert rehearsed.lasting.library.db_path == real.lasting.library.db_path
+    assert fork_cli._forked(rehearsed)["totals"]["library_root"] == str(library.target)
+
+
+def test_a_rehearsal_of_source_beside_the_first_drive_states_the_plain_root(library, drives):
+    rehearsed = library.fork(**drives.arguments(drive_name="source", dry_run=True))
+    assert rehearsed.lasting.library.root == library.target.parent / "DJ"
+
+
+def test_a_resumed_rehearsal_says_the_drive_was_renamed(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    report = library.fork(**drives.arguments(drive_name=None, dry_run=True))
+    assert report.resumed
+    assert fork_cli._forked(report)["totals"]["drive_renamed"] is True
+
+
+def test_a_database_half_stopped_after_a_rename_names_where_the_drive_is_now(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    cause = _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    assert str(library.target) in " ".join(cause.remediation.steps)
+    assert library.target.name == "Bea"
+
+
+def test_a_resumed_fork_whose_drive_name_cannot_be_read_says_so(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    cause = _refused(library.fork, **drives.arguments(drive_name=None, volume_reader=lambda _p: None))
+    assert cause.detail["refusal"] == "drive-name-unreadable", cause
+    assert "rename the drive back" not in " ".join(cause.remediation.steps)
+
+
+def test_keep_on_a_mac_whose_drive_name_cannot_be_read_is_refused(library, drives):
+    _drive_refused(library, drives, "drive-name-unreadable", drive_name="keep",
+                   volume_reader=lambda _path: None)
+
+
+def test_keep_beside_the_first_drive_under_its_name_stores_the_plain_root(library, drives):
+    suffixed = library.target.parent / "DJ 1"
+    library.target.rename(suffixed)
+    library.target = suffixed
+    drives.target_name = "DJ"
+    report = library.fork(**drives.arguments(drive_name="keep"))
+    assert drives.calls == []
+    assert report.lasting.library.root == suffixed.parent / "DJ"
+    forked = fork_cli.forked_config(library.cfg, suffixed, SECOND)
+    intent = json.loads(config.state_path("routing_intents", forked).read_text())
+    assert intent["intents"][0]["location"] == locations.location_url(
+        suffixed.parent / "DJ" / "Music" / "Artist - Title.flac"
+    )
+
+
+def test_an_unreadable_second_drive_refuses_a_rename(library, drives):
+    def read(path):
+        return None if Path(path) == library.target else drives.read(path)
+
+    cause = _drive_refused(library, drives, "drive-name-unreadable", drive_name="new",
+                           new_drive_name="Bea", volume_reader=read)
+    assert "could not be read" in cause.message
+
+
+def test_an_unreadable_first_drive_refuses_source(library, drives):
+    def read(path):
+        return drives.read(path) if Path(path) == library.target else None
+
+    cause = _drive_refused(library, drives, "drive-name-unreadable", drive_name="source",
+                           volume_reader=read)
+    assert "this library's drive" in cause.message
+
+
+def test_a_name_read_back_decomposed_is_the_name_typed(library, drives):
+    import unicodedata
+
+    typed = unicodedata.normalize("NFC", "Café")
+    drives.reads_back = unicodedata.normalize("NFD", typed)
+    report = library.fork(**drives.arguments(drive_name="new", new_drive_name=typed))
+    assert report.drive.after == typed and len(drives.calls) == 1
+
+
+def test_a_drive_swapped_while_the_question_waited_is_refused(library, drives):
+    real = library.identity
+
+    def answer_and_swap():
+        library.identity = lambda path: "0000-1111" if Path(path) == library.target else real(path)
+        return prompt.Prompter(read_line=lambda: "keep", write=lambda _text: None)
+
+    cause = _refused(library.fork, **drives.arguments(
+        drive_name=None, terminal=lambda: True, prompter=answer_and_swap,
+    ))
+    assert cause.reason == "fork-refused" and "0000-1111" in cause.message, cause
+    assert _tree(library.target) == {}
+    assert not any(command.argv[1] == "copy" for command in library.rclone.commands)
+
+
+def test_a_rename_landing_on_a_drive_that_already_holds_a_library_is_refused(library, drives):
+    # The volume found again by identity holds library state, as no empty second
+    # drive does: the checks are made again where it is mounted now.
+    real_rename = drives.rename
+
+    def rename(mount, name):
+        result = real_rename(mount, name)
+        state = config.library_state_dir(fork_cli.forked_config(
+            library.cfg, library.target, SECOND))
+        state.mkdir(parents=True)
+        (state / "stray.json").write_text("{}")
+        return result
+
+    cause = _refused(library.fork, **drives.arguments(
+        drive_name="new", new_drive_name="Bea", volume_renamer=rename,
+    ))
+    assert cause.reason == "fork-refused" and "already holds library state" in cause.message
+    assert not any(command.argv[1] == "copy" for command in library.rclone.commands)
+    assert library_identity.fork_record(library.forked) is None
+
+
+def test_the_digest_names_the_drives_name(library):
+    def report(after):
+        drive = fork_cli.DriveName(fork_cli.DriveAnswer.NEW, "Untitled", after, True)
+        cfg = library.forked
+        return fork_cli.ForkReport(
+            target=Path("/srv/second"), identity=SECOND, snapshot="s", music=(),
+            database=(), state=(), dry_run=True, resumed=False, drive=drive, lasting=cfg,
+        )
+
+    assert (fork_cli._forked(report("Bea"))["digest"]
+            != fork_cli._forked(report("Cy"))["digest"])
+
+
+def test_a_resume_naming_the_same_name_decomposed_is_accepted(library, drives):
+    import unicodedata
+
+    typed = unicodedata.normalize("NFC", "Café")
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name=typed))
+    report = library.fork(**drives.arguments(
+        drive_name="new", new_drive_name=unicodedata.normalize("NFD", typed),
+    ))
+    assert report.resumed and len(drives.calls) == 1
+
+
+def test_a_resume_reading_the_name_back_decomposed_is_not_renamed_since(library, drives):
+    import unicodedata
+
+    typed = unicodedata.normalize("NFC", "Café")
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name=typed))
+    drives.target_name = unicodedata.normalize("NFD", typed)
+    assert library.fork(**drives.arguments(drive_name=None)).resumed
+
+
+def test_a_drive_already_carrying_the_name_decomposed_is_not_renamed(library, drives):
+    import unicodedata
+
+    drives.target_name = unicodedata.normalize("NFD", "Café")
+    report = library.fork(**drives.arguments(
+        drive_name="new", new_drive_name=unicodedata.normalize("NFC", "Café"),
+    ))
+    assert drives.calls == [] and not report.drive.rename
+
+
+def test_a_drive_whose_identity_changes_at_the_rename_is_refused_after_it(library, drives):
+    """The checks made again after the rename pass, and the identity found is not
+    the accepted drive's: the guard after them refuses."""
+    real_check = fork_cli.assert_fork_target
+    calls = []
+
+    def check(cfg, target, **keywords):
+        accepted = real_check(cfg, target, **keywords)
+        calls.append(target)
+        if len(calls) == 3:
+            return fork_cli.Target(path=accepted.path, identity="0000-1111", resuming=False)
+        return accepted
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(fork_cli, "assert_fork_target", check)
+        cause = _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    assert cause.detail["refusal"] == "drive-not-found-after-rename", cause
+    assert len(calls) == 3
+    assert library_identity.fork_record(library.forked) is None
+    assert not any(command.argv[1] == "copy" for command in library.rclone.commands)
+
+
+def test_a_fork_begun_while_the_question_waited_is_said_as_begun(library, drives):
+    def begin_and_answer():
+        library_identity.record_fork_started(library.forked, SOURCE)
+        return prompt.Prompter(read_line=lambda: "keep", write=lambda _text: None)
+
+    cause = _refused(library.fork, **drives.arguments(
+        drive_name=None, terminal=lambda: True, prompter=begin_and_answer,
+    ))
+    assert "was begun on the drive" in cause.message, cause
+    assert not any(command.argv[1] == "copy" for command in library.rclone.commands)
+
+
+def test_the_resume_step_quotes_a_mount_holding_a_space(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    cause = _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea Crates"))
+    assert f"'{library.target}'" in " ".join(cause.remediation.steps)
+
+
+def test_a_drive_that_is_not_the_accepted_one_at_the_rename_is_not_renamed(library, drives):
+    """The drive at the target answers another identity at the rename than the
+    one the gates accepted: it is not renamed, whichever drive it is."""
+    accepted = fork_cli.Target(path=library.target, identity=SECOND, resuming=False)
+    drive = fork_cli.DriveName(fork_cli.DriveAnswer.NEW, "Untitled", "Bea", True)
+    cause = _refused(
+        fork_cli.rename_target, accepted, drive, source_identity=SOURCE,
+        identity_of=lambda _path: "0000-1111", mount_enumerator=drives.mounts,
+        renamer=drives.rename, reader=drives.read,
+    )
+    assert cause.detail["refusal"] == "drive-rename-refused" and drives.calls == []

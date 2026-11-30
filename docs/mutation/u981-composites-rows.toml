@@ -1,0 +1,16 @@
+name = "u981-composites"
+pass_kind = "light"
+
+# The one row u981-rows.toml measured zero, T1b, is measured again over the test
+# written to kill it. Its composite is F1 of the first table, the check after the
+# question that guards the same swap on every path before the rename (killed 2).
+
+[[rows]]
+id = "T1b_accepted_drive_again"
+description = "rename_target: the accepted drive's identity is not compared before the rename"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if observed is None or not preflight.same_identity(observed, accepted.identity) or ('''
+new = '''if observed is None or ('''
+

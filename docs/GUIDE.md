@@ -2081,9 +2081,35 @@ synced afterwards.
 
 ```bash
 crate backup run --check
-crate fork --target /path/to/second-drive --dry-run
-crate fork --target /path/to/second-drive
+crate fork --target /path/to/second-drive --drive-name source --dry-run
+crate fork --target /path/to/second-drive --drive-name source
 ```
+
+- **What the drive is called.** A library is the drive it lives on, so the
+  drive's name is the library's name in Finder and rekordbox. The fork asks
+  which of three, showing both drives' names: `source` gives the second drive
+  the first drive's name, so rekordbox's stored paths match on the second Mac
+  as they are and no `library.location_prefix_map` rule is needed; `new` takes
+  a name you type; `keep` leaves the drive's own name, and is what an empty
+  answer takes. Without a terminal answer with `--drive-name source`, `new`
+  with `--new-drive-name NAME`, or `keep`; a run with neither refuses before
+  anything is copied. A name is checked first against the drive's
+  filesystem: not empty, no colon, no leading dot, no space at either end, at
+  most 255 bytes on APFS and Mac OS Extended, 11 characters on exFAT and 11
+  capitals on FAT; a drive of any other filesystem refuses `source` and `new`,
+  and on a Mac a drive whose name cannot be read is refused whatever the
+  answer. The rename is `diskutil rename`, macOS only (any other platform
+  accepts `keep` alone); it runs after every check and before the first byte
+  of the fork, and the drive is then found again by its volume identity,
+  never by its path. `--dry-run` renames nothing, and its report says the
+  name the drive would take.
+  The first person's drive is never renamed. With both drives attached, a
+  drive given the first drive's name mounts beside it under a suffixed path
+  such as `/Volumes/<name> 1`; the fork writes there, while every path it stores
+  is under the plain name, `/Volumes/<name>`, where the drive mounts on the
+  second Mac once the first drive is not attached. The fork's report, read
+  with `crate --output json fork`, names the answer, the drive's name before
+  and after, whether a rename ran, and that plain root.
 
 - **What it carries.** The music and rekordbox's own `PIONEER` folder, copied
   off this drive with the backup mirror's excludes and checked by content;
@@ -2112,7 +2138,9 @@ crate fork --target /path/to/second-drive
 - **Stopped part way**, by a transfer that failed, rekordbox opened or the
   database changed while the music copied, it leaves a fork record that says so, and setup and
   every writing verb refuse that drive until `crate fork` is run again onto
-  it, which resumes. The record says finished only when everything else is
+  it, which resumes; after a rename that is the drive's new mount, which a
+  failed transfer's refusal names. A resumed fork does not ask the drive's name again: it reads
+  the answer off the fork record, and refuses a drive renamed since. The record says finished only when everything else is
   written. The source's configuration, state and backups are as they were.
 - **The second Mac.** The second person installs Cratekit as the README
   says, then runs `crate setup` against the drive. Setup records the drive's
@@ -2122,8 +2150,9 @@ crate fork --target /path/to/second-drive
   never onto the first person's drive. A rule a configuration on that Mac
   already records is left as it is, so on a Mac set up for the first library,
   remove `library.location_prefix_map` from the configuration before running
-  setup at the fork. The drive can carry any name;
-  rekordbox remaps its stored paths itself. They sign in to their own
+  setup at the fork. A drive given the first drive's name (`--drive-name
+  source`) needs no rule at all, since rekordbox's stored paths match it as
+  they are; under any other name rekordbox remaps its stored paths itself. They sign in to their own
   streaming account (`docs/adapters.md`), set their own `[backup]`
   destinations in setup, and take their first `crate backup run`. `crate
   doctor` on a fresh fork shows no pairs, no marks, no watermarks, a library

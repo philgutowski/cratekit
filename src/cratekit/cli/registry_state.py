@@ -262,6 +262,9 @@ STATE_VERBS: tuple[Entry, ...] = (
         name="fork",
         summary="make a second person their own library on a new drive, carrying no account state",
         module="cratekit.cli.fork", builder="build", handler_key="fork", feature_rows=(12,),
+        # U981: the drive's name is asked at a terminal through ``cli/prompt.py``;
+        # ``--drive-name`` keeps it scriptable.
+        interactive=True,
         emits=frozenset({"plan"}), output_schema="plan/1", writes=frozenset({"files"}),
         destructive=True,
         doctor_checks=("library.mounted", "library.identity", "rekordbox.closed"),

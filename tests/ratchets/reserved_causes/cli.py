@@ -92,11 +92,24 @@ KEBAB_LITERALS = {
         'path-permission-denied',
     ],
     'cli/fork.py': [  # 2026-11-30, U975
+        # 2026-11-30, U981: the drive name refusals, a detail under fork-refused.
+        'drive-name-already-chosen',
+        'drive-name-conflict',
+        'drive-name-invalid',
+        'drive-name-not-taken',
+        'drive-name-unanswered',
+        'drive-name-unreadable',
+        'drive-not-found-after-rename',
+        'drive-rename-failed',
+        'drive-rename-refused',
+        'drive-rename-unsupported',
+        'drive-renamed-since',
         'fork-check',
         'fork-copy',
         'fork-refused',
         'rclone-missing',
         'rekordbox-running',
+        'utf-16-le',
         'utf-8',
     ],
     'cli/gates.py': [
@@ -436,6 +449,7 @@ LITERAL_HOLDERS = {
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'cli/doctor.py',
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
+    'cli/fork.py',  # 2026-11-30, U981: a volume name's length limits.
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.
     'cli/output.py',
 })
