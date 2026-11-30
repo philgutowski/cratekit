@@ -188,7 +188,12 @@ _NOT_THIS_VOLUME: frozenset[preflight.MountState] = frozenset(
 )
 
 
-def assert_backup_record_readable(cfg: config.Config) -> preflight.MountStatus:
+def assert_backup_record_readable(
+    cfg: config.Config,
+    *,
+    identity_provider: preflight.IdentityProvider | None = None,
+    mount_enumerator: preflight.MountEnumerator | None = None,
+) -> preflight.MountStatus:
     """Refuse unless ``core.preflight``'s rule lets this run read library state (R-2096).
 
     The backup record and the acknowledgment both live on the library volume,
@@ -197,8 +202,15 @@ def assert_backup_record_readable(cfg: config.Config) -> preflight.MountStatus:
     the root's state folder where the volume mounts. The rule is the one
     doctor's backup rows and the status glance ask, with no probe of its own.
     Asked by every rule before an age is read and before anything is written.
+    The two seams are the platform's, as :func:`assert_volume_identity` takes
+    them, for a test that records a volume no disk here carries.
     """
-    status = preflight.resolve_mount_state(cfg.library.root, cfg.library.volume_id)
+    status = preflight.resolve_mount_state(
+        cfg.library.root,
+        cfg.library.volume_id,
+        identity_provider=identity_provider,
+        mount_enumerator=mount_enumerator,
+    )
     if preflight.library_state_is_readable(status):
         return status
     root = cfg.library.root
@@ -285,10 +297,13 @@ def record_acknowledgment(
     validity: timedelta = DEFAULT_ACK_VALIDITY,
     terminal: Callable[[], bool] | None = None,
     decided_by: str | None = None,
+    identity_provider: preflight.IdentityProvider | None = None,
+    mount_enumerator: preflight.MountEnumerator | None = None,
 ) -> Acknowledgment:
     """Mint the acknowledgment. A separate act from answering it, by a person.
 
-    ``terminal`` is a test seam, not an override. THERE IS NO ACTOR PARAMETER
+    ``terminal``, ``identity_provider`` and ``mount_enumerator`` are test
+    seams, not overrides. THERE IS NO ACTOR PARAMETER
     and no affirmative one, or the gate would be under the control of what it
     gates. ``decided_by`` is a rule selector (U138): an actor in
     :data:`AGES_ACTORS`, the session or the app (U962), swaps the terminal
@@ -300,7 +315,9 @@ def record_acknowledgment(
     """
 
     moment = now or datetime.now(timezone.utc)
-    assert_backup_record_readable(cfg)
+    assert_backup_record_readable(
+        cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
     if decided_by in AGES_ACTORS:
         shown = _shown_ages(cfg, moment)
         stale = _too_old_for_a_session(shown)

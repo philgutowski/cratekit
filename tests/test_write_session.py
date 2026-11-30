@@ -86,8 +86,8 @@ def volume_matches(cfg, monkeypatch):
 
 
 def acknowledge(cfg, **kwargs):
-    """Mint an acknowledgment with the terminal check answered yes."""
-    return session.record_acknowledgment(cfg, terminal=lambda: True, **kwargs)
+    """Mint an acknowledgment with the terminal check answered yes, on the volume (R-2096)."""
+    return session.record_acknowledgment(cfg, terminal=lambda: True, **open_gates(cfg), **kwargs)
 
 
 def _gates_refusal(cfg, **arguments):
@@ -714,7 +714,9 @@ def test_the_lock_left_by_another_machine_with_this_host_name_is_not_releasable(
 
 def test_an_agent_shaped_invocation_cannot_mint_the_acknowledgment(cfg):
     """The gate protecting the operation that removes files is not self-servable."""
-    cause = _refusal(session.record_acknowledgment, cfg, terminal=lambda: False)
+    cause = _refusal(
+        session.record_acknowledgment, cfg, terminal=lambda: False, **open_gates(cfg)
+    )
     assert cause.code is ExitCode.ACK_REQUIRED
     assert cause.reason == "backup-acknowledgment-no-terminal"
     assert session.read_acknowledgment(cfg) is None
@@ -1521,7 +1523,7 @@ def test_the_terminal_probe_the_mint_uses_by_default_is_the_real_one(cfg, monkey
         return False
 
     monkeypatch.setattr(session, "has_controlling_terminal", probe)
-    cause = _refusal(session.record_acknowledgment, cfg)
+    cause = _refusal(session.record_acknowledgment, cfg, **open_gates(cfg))
     assert asked, "the mint did not consult the real probe"
     assert cause.reason == "backup-acknowledgment-no-terminal"
 

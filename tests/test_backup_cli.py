@@ -304,7 +304,11 @@ def test_a_run_that_succeeded_publishes_an_age_the_session_reads_back(cfg, rclon
     assert all(entry.age == timedelta(0) for entry in after.values()), after
 
     shown = session.record_acknowledgment(
-        cfg, now=MOMENT, terminal=lambda: True
+        cfg,
+        now=MOMENT,
+        terminal=lambda: True,
+        identity_provider=lambda _path: cfg.library.volume_id,
+        mount_enumerator=lambda: (),
     ).shown
     assert {entry.portion: entry.state for entry in shown} == {
         "files": "known",
@@ -339,7 +343,11 @@ def test_a_run_whose_every_transfer_failed_publishes_no_age_at_all(cfg, rclone):
     }, after
 
     shown = session.record_acknowledgment(
-        cfg, now=MOMENT, terminal=lambda: True
+        cfg,
+        now=MOMENT,
+        terminal=lambda: True,
+        identity_provider=lambda _path: cfg.library.volume_id,
+        mount_enumerator=lambda: (),
     ).shown
     assert {entry.portion: entry.state for entry in shown} == {
         "files": "never-recorded",

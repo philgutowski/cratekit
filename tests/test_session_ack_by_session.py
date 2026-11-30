@@ -52,6 +52,12 @@ def _backed_up(cfg, **ages: timedelta) -> None:
         backup_facts.record(cfg, part, completed_at=done, destination=where)
 
 
+def on_the_volume(cfg) -> dict:
+    """The platform seams answering that the root is on the recorded volume, which
+    no disk here carries, for a test that mints over ``cfg`` directly (R-2096)."""
+    return {"identity_provider": lambda _path: cfg.library.volume_id, "mount_enumerator": lambda: ()}
+
+
 def _answered_by(actor: str) -> tuple[int, dict]:
     """Ask, answer as ``actor`` with run decide, and drive the mint."""
     refused = exited(_drive(["session", "ack"]), ExitCode.DECISION_REQUIRED)
@@ -174,11 +180,13 @@ def test_the_bound_is_strict_at_exactly_five_days(cfg, age, mints):
     for portion in backup_facts.Portion:
         backup_facts.record(cfg, portion, completed_at=now - age, destination="/backups/probe")
     if mints:
-        kept = session.record_acknowledgment(cfg, now=now, decided_by=SESSION)
+        kept = session.record_acknowledgment(
+            cfg, now=now, decided_by=SESSION, **on_the_volume(cfg)
+        )
         assert (kept.rule, kept.decided_by) == ("session-ages", SESSION)
     else:
         with pytest.raises(CratekitError) as refused:
-            session.record_acknowledgment(cfg, now=now, decided_by=SESSION)
+            session.record_acknowledgment(cfg, now=now, decided_by=SESSION, **on_the_volume(cfg))
         assert refused.value.cause.reason == "backup-acknowledgment-backup-too-old"
         assert session.read_acknowledgment(cfg) is None
 
