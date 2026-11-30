@@ -623,6 +623,88 @@ def test_the_alternative_adapter_is_checked_too(cfg, monkeypatch):
     _mismatch(refusal(source.authenticate), None)
 
 
+class _StreamripClient:
+    """A stand in shaped as streamrip 2.1.0's provider client, read from its wheel.
+
+    Its login keeps the sessions answer on ``config.user_id`` and then sets
+    ``logged_in``; every call after it is recorded, and a track call fails.
+    """
+
+    def __init__(self, account: Any = MINE, *, logs_in: bool = True) -> None:
+        self.logged_in = False
+        self.config = SimpleNamespace(user_id="", access_token="token")
+        self._account = account
+        self._logs_in = logs_in
+        self.calls: list[str] = []
+
+    def login(self) -> None:
+        if self._logs_in:
+            self.config.user_id = self._account
+            self.logged_in = True
+
+    def get(self, *args, **kwargs):
+        raise AssertionError("a track was asked for")
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        self.calls.append(name)
+        raise AssertionError(f"{name} was called after the login")
+
+
+def _streamrip_source(cfg, monkeypatch, client: Any):
+    from cratekit.acquire import streamrip
+
+    source = streamrip._StreamripSource(AdapterSettings.from_config(cfg), Path("unused"))
+    monkeypatch.setattr(
+        source, "_load", lambda: SimpleNamespace(Client=lambda config_path: client)
+    )
+    return source
+
+
+@pytest.mark.parametrize("account", [MINE, int(MINE)])
+def test_streamrip_under_the_recorded_account_goes_on_with_no_added_call(
+    cfg, monkeypatch, account
+):
+    bind(cfg, MINE)
+    client = _StreamripClient(account)
+    _streamrip_source(cfg, monkeypatch, client).authenticate()
+    assert client.calls == []
+    assert account_binding.streamrip_account_of(client) == MINE
+
+
+def test_streamrip_under_another_account_refuses_before_any_track_call(cfg, monkeypatch):
+    bind(cfg, MINE)
+    client = _StreamripClient(THEIRS)
+    _mismatch(refusal(_streamrip_source(cfg, monkeypatch, client).authenticate), THEIRS)
+    assert client.calls == []
+
+
+def test_streamrip_binds_an_unbound_library_to_its_account(cfg, monkeypatch):
+    _streamrip_source(cfg, monkeypatch, _StreamripClient(MINE)).authenticate()
+    assert recorded(cfg)["account"] == MINE
+
+
+@pytest.mark.parametrize(
+    "client",
+    [
+        _StreamripClient(MINE, logs_in=False),
+        _StreamripClient(""),
+        _StreamripClient(None),
+        _StreamripClient(True),
+        SimpleNamespace(logged_in=True, login=lambda: None),
+        SimpleNamespace(
+            logged_in="yes", config=SimpleNamespace(user_id=MINE), login=lambda: None
+        ),
+    ],
+    ids=["not-logged-in", "empty", "none", "a-bool", "no-config", "logged-in-not-true"],
+)
+def test_a_streamrip_client_that_cannot_say_is_refused_as_before(cfg, monkeypatch, client):
+    bind(cfg, MINE)
+    assert account_binding.streamrip_account_of(client) is None
+    _mismatch(refusal(_streamrip_source(cfg, monkeypatch, client).authenticate), None)
+
+
 # ── The rehearsal and the restore ───────────────────────────────────────────
 
 

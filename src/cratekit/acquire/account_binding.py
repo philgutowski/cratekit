@@ -141,6 +141,20 @@ def account_of(client: Any) -> str | None:
     return _id(getattr(getattr(client, "user", None), "id", None))
 
 
+def streamrip_account_of(client: Any) -> str | None:
+    """The account a streamrip client's login answered with, off the client, with no call.
+
+    Measured against streamrip 2.1.0 (R-2141): its login asks the provider's
+    sessions endpoint, refuses an answer naming another account than its
+    configuration, and keeps the answer on the client's provider configuration
+    as ``config.user_id`` before it sets ``logged_in``. A client that is not
+    logged in says nothing, since its ``user_id`` is only what it was given.
+    """
+    if getattr(client, "logged_in", None) is not True:
+        return None
+    return _id(getattr(getattr(client, "config", None), "user_id", None))
+
+
 def ask_account(client: Any) -> str | None:
     """Ask the provider whose the session is, once, for a client whose login did not say.
 
@@ -487,5 +501,5 @@ __all__ = [
     "BOUND", "Binding", "HELD_KEYS", "LOCK_KEY", "LOGIN_STEP", "ORIGIN", "PROVIDER", "RECORD_KEY",
     "RECORD_VERSION", "SEEN_KEY", "Where", "account_of", "assert_unheld", "ask_account", "bound_notes",
     "forget_seen", "held_state", "identify", "library_present", "note_seen", "parks", "read",
-    "require", "require_library", "seen", "unbind", "where",
+    "require", "require_library", "seen", "streamrip_account_of", "unbind", "where",
 ]

@@ -105,9 +105,11 @@ class _StreamripSource:
                 f"{DISTRIBUTION} could not authorise the stored session ({exc})",
                 remedy=Remedy.REAUTHENTICATE_PROVIDER,
             ) from exc
-        # Held to the library's account (U976); a client that does not say whose
-        # it is is never taken as a match.
-        account_binding.require(self._settings.binding, account_binding.account_of(self._client))
+        # Held to the library's account (U976), read where streamrip's login keeps
+        # it (R-2141); a client that does not say whose it is is never a match.
+        account_binding.require(
+            self._settings.binding, account_binding.streamrip_account_of(self._client)
+        )
 
     def offer(self, request: TrackRequest) -> Offer:
         """Ask the tool for its tier and answer in the contract's vocabulary.
