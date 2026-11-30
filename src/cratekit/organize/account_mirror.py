@@ -189,10 +189,6 @@ def _children(db: Any, parent_id: str) -> list[Any]:
     return [row for row in list(db.get_playlist(ParentID=str(parent_id))) if not gone(row)]
 
 
-def _plain(row: Any) -> bool:
-    return int(getattr(row, "Attribute", -1) or 0) == 0
-
-
 def _by_name(row: Any) -> tuple[str, str]:
     return str(row.Name), str(row.ID)
 
@@ -215,10 +211,14 @@ def _folder(
 
     ``edits`` is the rule that reads it; genre and Favorites rows carry their times.
     """
+    from cratekit.core import rb_writer
     from cratekit.modules.outbound import mirror, mirror_edits
 
     timed = edits in (mirror_edits.GENRE, mirror_edits.FAVORITES)
-    playlists = sorted((row for row in _children(db, parent_id) if _plain(row)), key=_by_name)
+    # A ROW OF NO RECORDED KIND IS NOT A PLAYLIST (U979), and is left as a smart one is.
+    playlists = sorted(
+        (row for row in _children(db, parent_id) if rb_writer.is_plain_playlist(row)), key=_by_name
+    )
     sources = _sources(
         name, ((titled(str(row.Name)), _rows(db, str(row.ID), timed=timed)) for row in playlists)
     )
@@ -319,6 +319,11 @@ _SMART = (
     "a smart playlist",
     "a smart playlist holds no membership the mirror could copy",
 )
+_NO_KIND = (
+    "a playlist row of no recorded kind",
+    "rekordbox records no kind for it, so whether it is a playlist, a folder or a smart "
+    "playlist is not known, and the mirror copies nothing of it",
+)
 _DEEPER = (
     "a folder two levels down",
     "the mirror reads WIP's playlists and one level of subfolder, so nothing inside a "
@@ -354,7 +359,9 @@ def _wip(cfg: config.Config, db: Any) -> mirror.Folder | Cause | str:
         unmirrored.append((f"{path}, {said[0]}", said[1]))
 
     def take(row: Any, path: str, where: tuple[str, ...]) -> None:
-        if not _plain(row):
+        if rb_writer.playlist_kind(row) is None:
+            left(path, _NO_KIND)
+        elif not rb_writer.is_plain_playlist(row):
             left(path, _SMART)
         elif str(row.ID) in paired:
             left(path, paired[str(row.ID)])
