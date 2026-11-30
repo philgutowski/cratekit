@@ -108,9 +108,12 @@ refuses while the library has an open job that may open the account, a queued
 favourites sweep, export, download or label import, naming each, binding
 adopted or not, since that work was approved against the account bound now and
 would run on whichever signs in next: finish it with `crate job resume` or stop
-it with `crate job cancel`, then rebind. It removes the binding and opens no
-account; the next account verb binds the account the stored session signs in
-as.
+it with `crate job cancel`, then rebind. Its question lists each cancelled or
+retryably failed job of those kinds, and answering it retires them under
+`provider-account-mismatch`, a cause that is not retryable, so no later resume
+runs them on the next account; queue that work again once the new account is
+bound. It removes the binding and opens no account; the next account verb binds
+the account the stored session signs in as.
 
 ## How it works
 
