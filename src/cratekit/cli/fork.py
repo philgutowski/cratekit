@@ -15,8 +15,11 @@ finished:
    travelling entry stores moved onto the fork's root.
 
 Then the fork's own volume record, and the fork record FINISHED, last. Every
-check that can refuse runs before the first write. Nothing on the source is
-written but its session lock, which keeps a writer off it while the fork reads.
+check of the library, the target, the snapshot and the state runs before the
+first write; a transfer that fails, rekordbox started, or the database changed
+during the copy refuses after it and leaves the fork unfinished, which a rerun
+resumes. Nothing on the source is written but its session lock, which keeps a
+writer off it while the fork reads.
 
 The backup module is imported where it is used, as the restore verbs do, so the
 verb builds with the backup toggle off.
@@ -234,18 +237,46 @@ def assert_fork_target(
 
 def last_database_write(cfg: config.Config) -> datetime | None:
     """When the live database fileset last changed, read off the filesystem
-    alone: the database is stat-ed, never opened. None when it is absent."""
+    alone: the database is stat-ed, never opened. None when it is absent.
+
+    The later of each file's modification time and its inode change time,
+    whole seconds as a stamp is: a restore copies a file's old modification
+    time back with it (``core.restore_perform``), and no copy can set the
+    change time, which the restore moves to now.
+    """
     from cratekit.modules.tools import backup
 
     seen = []
     for path in backup.database_fileset(cfg):
         try:
-            seen.append(path.stat().st_mtime)
+            facts = path.stat()
         except FileNotFoundError:
             continue
+        seen.append(max(facts.st_mtime, facts.st_ctime))
     if not seen:
         return None
-    return datetime.fromtimestamp(max(seen), tz=timezone.utc)
+    return datetime.fromtimestamp(int(max(seen)), tz=timezone.utc)
+
+
+def assert_snapshot_current(cfg: config.Config, stamp: str) -> None:
+    """Refuse a snapshot older than the live database's last change. Asked
+    before the first write and again before the fork is written finished."""
+    from cratekit.modules.tools import backup
+
+    written = last_database_write(cfg)
+    if written is None:
+        raise _refused(
+            f"no database is at {config.state_path('rekordbox_db', cfg)}, so whether "
+            f"the snapshot {stamp} is still this library's database cannot be told",
+            steps=TAKE_A_BACKUP, snapshot=stamp,
+        )
+    if not backup.is_stamp(stamp) or backup.stamp_time(stamp) < written:
+        raise _refused(
+            f"the database changed at {written.isoformat()}, after the snapshot "
+            f"{stamp} was taken, so the fork would miss what was written since",
+            steps=TAKE_A_BACKUP,
+            snapshot=stamp, database_written=written.isoformat(),
+        )
 
 
 def snapshot_for_fork(
@@ -264,21 +295,7 @@ def snapshot_for_fork(
             exc, "no snapshot of this library's database can be forked from",
             steps=TAKE_A_BACKUP,
         ) from exc
-    written = last_database_write(cfg)
-    if written is None:
-        raise _refused(
-            f"no database is at {config.state_path('rekordbox_db', cfg)}, so whether "
-            f"the snapshot {resolved.stamp} is still this library's database cannot be "
-            f"told",
-            steps=TAKE_A_BACKUP, snapshot=resolved.stamp,
-        )
-    if not backup.is_stamp(resolved.stamp) or backup.stamp_time(resolved.stamp) < written:
-        raise _refused(
-            f"the database changed at {written.isoformat()}, after the snapshot "
-            f"{resolved.stamp} was taken, so the fork would miss what was written since",
-            steps=TAKE_A_BACKUP,
-            snapshot=resolved.stamp, database_written=written.isoformat(),
-        )
+    assert_snapshot_current(cfg, resolved.stamp)
     return resolved
 
 
@@ -290,9 +307,10 @@ def snapshot_for_fork(
 def _moved(text: str, source: Path, target: Path) -> str:
     """``text`` moved from under ``source`` to under ``target`` when it is a path
     there, else unchanged."""
-    origin = str(source)
-    if text == origin or text.startswith(origin.rstrip("/") + "/"):
-        return str(target) + text[len(origin):]
+    origin = locations.norm_for_compare(str(source)).rstrip("/")
+    form = locations.norm_for_compare(text)
+    if form == origin or form.startswith(origin + "/"):
+        return str(target) + form[len(origin):]
     return text
 
 
@@ -307,8 +325,8 @@ def _moved_location(location: str, source: Path, target: Path) -> str:
 
 def _moved_prose(text: str, source: Path, target: Path) -> str:
     """Every mention of ``source`` as a whole path in free text moved."""
-    pattern = re.escape(str(source)) + r"(?=/|\s|$|[,.;:)])"
-    return re.sub(pattern, lambda _match: str(target), text)
+    pattern = re.escape(locations.norm_for_compare(str(source))) + r"(?=/|\s|$|[,.;:)])"
+    return re.sub(pattern, lambda _match: str(target), locations.norm_for_compare(text))
 
 
 def _routing_intents(document: Any, source: Path, target: Path) -> Any:
@@ -392,20 +410,25 @@ def _carried(key: str, raw: bytes, source: Path, target: Path) -> bytes:
         return raw
     try:
         document = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError) as exc:
+        moved = rewrite(document, source, target)
+    except (UnicodeDecodeError, ValueError, AttributeError, TypeError, KeyError) as exc:
         raise _refused(
-            f"the {key} state of this library could not be read as JSON, so the paths it "
-            f"stores cannot be moved onto the fork; nothing past the database was carried",
+            f"the {key} state of this library could not be read in the shape it is "
+            f"written in, so the paths it stores cannot be moved onto the fork; nothing "
+            f"was written to the target",
             entry=key,
         ) from exc
-    moved = rewrite(document, source, target)
     return (json.dumps(moved, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
-def copy_state(cfg: config.Config, forked: config.Config, *, dry_run: bool) -> tuple[str, ...]:
-    """The travelling entries this library holds, onto the fork; the keys carried."""
+def prepare_state(
+    cfg: config.Config, forked: config.Config
+) -> tuple[tuple[str, Path, bytes], ...]:
+    """Every travelling entry this library holds, read and its paths moved,
+    with where it lands: all of it before the first write, so a state the fork
+    cannot carry refuses before the music and the database are on the target."""
     source, target = Path(cfg.library.root), Path(forked.library.root)
-    carried = []
+    prepared = []
     for entry in travelling_entries():
         if entry.medium is not config.Medium.FILE:
             raise _refused(
@@ -418,13 +441,17 @@ def copy_state(cfg: config.Config, forked: config.Config, *, dry_run: bool) -> t
             raw = origin.read_bytes()
         except FileNotFoundError:
             continue
-        carried.append(entry.key)
-        if dry_run:
-            continue
         landing = config.state_path(entry.key, forked)
+        prepared.append((entry.key, landing, _carried(entry.key, raw, source, target)))
+    return tuple(prepared)
+
+
+def write_state(prepared: tuple[tuple[str, Path, bytes], ...]) -> tuple[str, ...]:
+    """The prepared state, onto the fork; the keys carried."""
+    for _key, landing, payload in prepared:
         landing.parent.mkdir(parents=True, exist_ok=True)
-        config.atomic_write_bytes(_carried(entry.key, raw, source, target), landing)
-    return tuple(carried)
+        config.atomic_write_bytes(payload, landing)
+    return tuple(key for key, _landing, _payload in prepared)
 
 
 # ---------------------------------------------------------------------------
@@ -513,7 +540,13 @@ def fork_library(
     process_lister: backup.ProcessLister | None = None,
     now: datetime | None = None,
 ) -> ForkReport:
-    """Make the fork on ``target``. Every refusal comes before the first write."""
+    """Make the fork on ``target``.
+
+    Every check of the library, the target, the snapshot and the state comes
+    before the first write. What can still refuse after it, a failed transfer,
+    rekordbox started or the database changed during the copy, leaves the fork
+    unfinished, which a rerun resumes.
+    """
     from cratekit.modules.tools import backup
 
     run = runner or backup.subprocess_runner
@@ -544,11 +577,21 @@ def fork_library(
             )
         except backup.BackupRefused as exc:
             raise _engine(exc, "the database half could not be planned") from exc
+        prepared = prepare_state(cfg, forked)
         if not dry_run:
             library_identity.record_fork_started(forked, source_identity, now=now)
         music = _run_music(_music_commands(cfg, accepted.path, rclone), runner=run,
                            dry_run=dry_run)
         try:
+            # ASKED AGAIN, hours after the plan asked, as the recovery asks.
+            running = backup.rekordbox_processes_running(lister=process_lister)
+            if running:
+                raise backup.BackupRefused(
+                    backup.Refusal.REKORDBOX_RUNNING,
+                    f"{', '.join(running)} started while the music was copied, and the "
+                    f"database it writes is the one this fork comes from; the fork is "
+                    f"unfinished and is not used.",
+                )
             ran = backup.run_restore(decided, cfg, runner=run, dry_run=dry_run, gates=held)
         except backup.BackupRefused as exc:
             raise _engine(
@@ -559,8 +602,13 @@ def fork_library(
         database = tuple(
             command.label for command, _result in zip(decided.commands, ran, strict=True)
         )
-        state = copy_state(cfg, forked, dry_run=dry_run)
+        state = tuple(key for key, _landing, _payload in prepared)
         if not dry_run:
+            write_state(prepared)
+            # The database is asked again too: written during the copy, the
+            # snapshot is no longer this library's latest, and the fork stays
+            # unfinished.
+            assert_snapshot_current(cfg, resolved.stamp)
             library_identity.record_volume(forked, accepted.identity, now=now)
             # LAST: nothing that passes for a finished fork exists before this.
             library_identity.record_fork_finished(forked, now=now)
@@ -629,6 +677,7 @@ def perform_fork(ctx) -> Envelope:
 
 __all__ = [
     "FORK_CHECK", "FORK_COPY", "REWRITTEN", "ForkReport", "Target", "assert_fork_target",
-    "build", "copy_state", "fork_excludes", "fork_library", "forked_config",
-    "last_database_write", "perform_fork", "snapshot_for_fork", "travelling_entries",
+    "assert_snapshot_current", "build", "fork_excludes", "fork_library", "forked_config",
+    "last_database_write", "perform_fork", "prepare_state", "snapshot_for_fork",
+    "travelling_entries", "write_state",
 ]

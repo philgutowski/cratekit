@@ -22,7 +22,9 @@ crate doctor
   belongs to, once the volume's identity is read. It refuses state that
   records another volume, which is a copy of someone's library made without
   `crate fork`, and a fork that stopped part way
-  (`library-copied-without-fork`, `library-fork-unfinished`). Every gated
+  (`library-copied-without-fork`, `library-fork-unfinished`), judged by the
+  identity of the volume the library is on now, never by the one a
+  configuration kept. Every gated
   session refuses the same two, and a library that records no volume gains
   the record at its next gated session.
 - Linking Discogs is a step of its own. Setup says what Discogs does for
@@ -1962,17 +1964,20 @@ crate fork --target /path/to/second-drive
 - **What it refuses**, before writing a byte: a target that is not a mounted
   drive of its own, that is this library's drive (told by identity, never by
   name), that holds a rekordbox database where this one lands or a library
-  state folder; and a snapshot that is missing, says it is another
-  library's, or is older than the database's last change. The refusal over
-  the snapshot asks for `crate backup run` first. The live database is never
-  opened.
-- **Stopped part way**, it leaves a fork record that says so, and setup and
+  state folder; a snapshot that is missing, says it is another library's, or
+  is older than the database's last change (read off the file's change time
+  as well, so a database a restore rolled back counts as changed); and state
+  it cannot read in the shape it is written in. The refusal over the snapshot
+  asks for `crate backup run` first. The live database is never opened.
+- **Stopped part way**, by a transfer that failed, rekordbox opened or the
+  database changed while the music copied, it leaves a fork record that says so, and setup and
   every writing verb refuse that drive until `crate fork` is run again onto
   it, which resumes. The record says finished only when everything else is
   written. The source's configuration, state and backups are as they were.
 - **The second Mac.** The second person installs Cratekit as the README
   says, then runs `crate setup` against the drive. Setup records the drive's
-  identity, and when rekordbox recorded the tracks under another drive name
+  identity, even where a configuration on that Mac still names the first
+  drive, and when rekordbox recorded the tracks under another drive name
   it offers a `library.location_prefix_map` rule onto the fork's own root,
   never onto the first person's drive. The drive can carry any name;
   rekordbox remaps its stored paths itself. They sign in to their own

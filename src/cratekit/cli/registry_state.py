@@ -253,7 +253,8 @@ STATE_VERBS: tuple[Entry, ...] = (
         doctor_checks=("library.mounted", "library.identity", "rekordbox.closed"),
         # U975. Bare metal recovery's shape with the library present: the library
         # checks pass here, unlike there. No gate: it writes only onto a drive that
-        # holds no library, and its refusals all come before the first write. No
+        # holds no library, its checks all come before the first write, and a stop
+        # after it leaves a fork setup refuses until a rerun finishes it. No
         # ``binary.rclone``, as for the recovery; the engine refuses by name.
         # ``files``: the music, the database and the state are copied files.
     ),

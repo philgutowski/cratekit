@@ -402,7 +402,7 @@ def _resolve_volume_id(
     """
     recorded = _get(wizard.document, "library.volume_id")
     if not flag and isinstance(recorded, str) and recorded.strip():
-        return recorded
+        return _a_forks_own_identity(wizard, root, recorded, machine) or recorded
     if flag:
         wizard.asked.append("library.volume_id (from the command line)")
         return flag
@@ -449,6 +449,34 @@ def _resolve_volume_id(
             "(a UUID or serial, never a mount path)"
         ),
     )
+
+
+def _observed_identity(root: str | Path, machine: doctor.Probes) -> str | None:
+    """The identity of the volume holding ``root``, or None when it cannot be read.
+    Never through an empty mount slot, as :func:`_resolve_volume_id` asks."""
+    provider = machine.identity_provider or preflight.default_identity_provider()
+    try:
+        source = preflight.identity_source(Path(root))
+    except OSError:
+        return None
+    return None if source is None else provider(source)
+
+
+def _a_forks_own_identity(
+    wizard: _Wizard, root: str, recorded: str, machine: doctor.Probes
+) -> str | None:
+    """The fork's drive, when ``root`` holds a finished fork made on the volume
+    mounted there and the kept identity names another (U975): the configuration
+    predates the fork, and keeping it would refuse the fork as somebody else's."""
+    state_dirname = _get(wizard.document, "library.state_dirname") or ".cratekit"
+    forked = library_identity.finished_fork_identity(root, str(state_dirname))
+    if forked is None or preflight.same_identity(forked, recorded):
+        return None
+    observed = _observed_identity(root, machine)
+    if observed is None or not preflight.same_identity(observed, forked):
+        return None
+    wizard.asked.append("library.volume_id (read from the fork's own drive)")
+    return observed
 
 
 #: The question per destination, keyed as the validator keys them.
@@ -1490,7 +1518,11 @@ def setup(ctx: "Context") -> Envelope:
     _refuse_a_database_that_is_not_one(cfg)
     # Library state another volume's, or a fork stopped part way, is not set up
     # against (U975); a finished fork is a library like any other.
-    library_identity.assert_library_belongs_here(cfg, cfg.library.volume_id)
+    # Against the volume the root is on, read now, never the identity a
+    # configuration kept from another drive.
+    library_identity.assert_library_belongs_here(
+        cfg, _observed_identity(cfg.library.root, machine) or cfg.library.volume_id
+    )
     # The pin and the drive rule go into the same document so the file is saved
     # once, leaving no window with them missing (R-372).
     _propose_pin(wizard, document, cfg)

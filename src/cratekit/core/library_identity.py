@@ -149,6 +149,27 @@ def record_fork_finished(cfg: config.Config, *, now: datetime | None = None) -> 
     )
 
 
+def _at_root(root: Path | str, state_dirname: str, key: str) -> Path:
+    """Where ``key`` sits under a library root, before a configuration names it.
+    The same derivation as ``config.state_path``; ``tests/test_fork.py`` holds
+    the two together."""
+    entry = config.state_file(key)
+    subdir = config._LIBRARY_SUBDIR_BY_ROLE[entry.snapshot]
+    return Path(root) / state_dirname / subdir / entry.relative
+
+
+def finished_fork_identity(root: Path | str, state_dirname: str) -> str | None:
+    """The volume a finished fork at ``root`` records it was made on, or None
+    when the library there is not a finished fork. Read by setup, whose
+    configuration may still name the drive the fork was made from."""
+    fork = _read(_at_root(root, state_dirname, FORK_RECORD_KEY))
+    if fork is None or fork.get("state") != ForkState.FINISHED:
+        return None
+    volume = _read(_at_root(root, state_dirname, VOLUME_RECORD_KEY))
+    identity = None if volume is None else volume.get("identity")
+    return identity if isinstance(identity, str) and identity.strip() else None
+
+
 def assert_library_belongs_here(cfg: config.Config, identity: str | None) -> str | None:
     """Refuse library state that is an unfinished fork, or that a volume record
     says belongs to a volume other than ``identity``. Reads only.
@@ -212,6 +233,7 @@ __all__ = [
     "assert_library_belongs_here",
     "fork_record",
     "fork_record_path",
+    "finished_fork_identity",
     "fork_state",
     "record_fork_finished",
     "record_fork_started",

@@ -18,17 +18,20 @@ import os
 import shutil
 import sqlite3
 from dataclasses import fields, replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from cratekit import cli
+from cratekit.cli import doctor, registry
 from cratekit.cli import fork as fork_cli
-from cratekit.cli import registry
-from cratekit.cli import setup as setup_verb
 from cratekit.core import config, library_identity, locations, preflight, restore_recovery, session
 from cratekit.core.cause import CratekitError
 from cratekit.modules.tools import backup
 from cratekit.write import routing_pass
+from tests import doctor_machines
 from tests import test_restore as restore_suite
 from tests.test_paths_resolved import (  # noqa: F401 - fixtures
     _note,
@@ -41,7 +44,8 @@ from tests.test_paths_resolved import (  # noqa: F401 - fixtures
 
 SOURCE = "F1E2-D3C4"
 SECOND = "A9B8-C7D6"
-STAMP = "2026-08-01T000000Z"
+#: A snapshot stamp an hour ago, before the live database the fixture builds.
+EARLIER = backup.stamp_for(datetime.now(timezone.utc) - timedelta(hours=1))
 #: A drive name rekordbox recorded the rows under, which is neither drive.
 BASE_DRIVE = "/srv/original-drive"
 #: The backup remote's name; its folders are local ones here.
@@ -263,18 +267,18 @@ class Library:
         (self.root / "staging" / "fresh.flac").write_bytes(b"the first person's download")
         self.live = self.root / "db" / "master.db"
         self.live.write_bytes(b"the live database")
+        # Taken after the live database was last written, as a backup is.
+        self.stamp = backup.stamp_for(datetime.now(timezone.utc) + timedelta(seconds=2))
         self.take_snapshot()
         _fill_state(self.cfg)
         self.rclone = Rclone()
 
-    def take_snapshot(self, *, stamp: str = STAMP, marker: str | None = SOURCE) -> Path:
-        folder = self.snapshots / stamp
+    def take_snapshot(self, *, stamp: str | None = None, marker: str | None = SOURCE) -> Path:
+        folder = self.snapshots / (stamp or self.stamp)
         (folder / "db").mkdir(parents=True, exist_ok=True)
         (folder / "db" / "master.db").write_bytes(b"the snapshot database")
         if marker is not None:
             (folder / f"{backup.IDENTITY_MARKER_PREFIX}{marker.lower()}").touch()
-        taken = backup.stamp_time(STAMP).timestamp() - 3600
-        os.utime(self.live, (taken, taken))
         return folder
 
     def identity(self, path) -> str:
@@ -362,7 +366,22 @@ def test_every_travelling_entry_is_a_file_and_says_whether_it_stores_a_path():
     one of the rewrites; the others store none (swept for U975)."""
     travelling = fork_cli.travelling_entries()
     assert all(entry.medium is config.Medium.FILE for entry in travelling)
-    assert set(fork_cli.REWRITTEN) <= {entry.key for entry in travelling}
+    # Read off each writer for U975: these store row ids, names and numbers.
+    stores_no_path = {
+        "taxonomy_active", "taxonomy_origin", "tree_registry", "tree_convergence",
+        "deletion_watermark", "adoption_ledger", "genre_moves", "genre_gaps",
+        "playlist_parole_ledger",
+    }
+    keys = {entry.key for entry in travelling}
+    assert set(fork_cli.REWRITTEN) | stores_no_path == keys
+    assert not set(fork_cli.REWRITTEN) & stores_no_path
+
+
+def test_a_record_read_off_a_root_is_where_the_configuration_puts_it(library):
+    for key in (library_identity.FORK_RECORD_KEY, library_identity.VOLUME_RECORD_KEY):
+        assert library_identity._at_root(
+            library.root, library.cfg.library.state_dirname, key
+        ) == config.state_path(key, library.cfg)
 
 
 def test_the_fork_is_a_landed_verb():
@@ -532,24 +551,58 @@ def test_a_snapshot_marked_for_another_library_is_refused(library):
 def test_an_unmarked_snapshot_is_refused_even_when_named(library):
     shutil.rmtree(library.snapshots)
     library.take_snapshot(marker=None)
-    cause = _target_refused(library, snapshot=STAMP)
+    cause = _target_refused(library, snapshot=library.stamp)
     assert cause.detail["refusal"] == str(backup.Refusal.SNAPSHOT_IDENTITY_UNRECORDED)
 
 
 def test_a_snapshot_older_than_the_last_database_write_is_refused(library):
-    later = backup.stamp_time(STAMP).timestamp() + 60
-    os.utime(library.live, (later, later))
+    shutil.rmtree(library.snapshots)
+    library.take_snapshot(stamp=EARLIER)
     cause = _target_refused(library)
     assert "after the snapshot" in cause.message
     assert any("crate backup run" in step for step in cause.remediation.steps)
 
 
-def test_a_write_to_a_sidecar_after_the_snapshot_is_refused_too(library):
+def test_a_rolled_back_database_is_not_read_as_unchanged_by_its_old_time(library):
+    """A restore copies the capture's old modification time back with it; the
+    change time it cannot set says the database changed after the snapshot."""
+    shutil.rmtree(library.snapshots)
+    library.take_snapshot(stamp=EARLIER)
+    rolled_back = backup.stamp_time(EARLIER).timestamp() - 3600
+    os.utime(library.live, (rolled_back, rolled_back))
+    cause = _target_refused(library)
+    assert "after the snapshot" in cause.message
+
+
+def test_a_write_to_a_sidecar_after_the_snapshot_is_refused_too(library, monkeypatch):
+    """The newest time over the whole fileset, the log included."""
     wal = library.live.with_name("master.db-wal")
     wal.write_bytes(b"a later transaction")
-    later = backup.stamp_time(STAMP).timestamp() + 60
-    os.utime(wal, (later, later))
+    taken = backup.stamp_time(library.stamp).timestamp()
+    real_stat = Path.stat
+
+    def stat(path, *args, **kwargs):
+        facts = real_stat(path, *args, **kwargs)
+        if path not in (library.live, wal):
+            return facts
+        when = taken + 60 if path == wal else taken - 60
+        return SimpleNamespace(st_mtime=when, st_ctime=when, st_mode=facts.st_mode)
+
+    monkeypatch.setattr(Path, "stat", stat)
+    assert fork_cli.last_database_write(library.cfg) > backup.stamp_time(library.stamp)
     _target_refused(library)
+
+
+def test_the_database_written_during_the_copy_leaves_the_fork_unfinished(library, monkeypatch):
+    """Asked again before the fork is written finished."""
+    def written_during_the_copy():
+        later = datetime.now(timezone.utc) + timedelta(minutes=5)
+        monkeypatch.setattr(fork_cli, "last_database_write", lambda _cfg: later)
+
+    library.rclone.after_copy = written_during_the_copy
+    cause = _refused(library.fork)
+    assert "after the snapshot" in cause.message
+    assert library_identity.fork_state(library.forked) is library_identity.ForkState.IN_PROGRESS
 
 
 def test_the_live_database_is_never_opened(library, monkeypatch):
@@ -638,23 +691,88 @@ def test_a_plain_copy_is_refused_by_a_writing_verb(library):
     assert caught.value.cause.remediation.remedy is config.Remedy.FORK_LIBRARY
 
 
-def test_a_plain_copy_is_refused_by_setup(library, monkeypatch):
-    copied = _copied_without_the_fork(library)
-    monkeypatch.setattr(setup_verb, "_refuse_a_database_that_is_not_one", lambda _cfg: None)
-    monkeypatch.setattr(config, "from_dict", lambda _document, **_k: copied)
-    monkeypatch.setattr(config, "validate", lambda _document: ())
-    monkeypatch.setattr(setup_verb, "_resolve_volume_id", lambda *_a, **_k: SECOND)
-    monkeypatch.setattr(setup_verb, "_resolve_backup", lambda *_a, **_k: None)
-    monkeypatch.setattr(setup_verb.prompt, "Prompter", lambda: _scripted([]))
-    args = type("Args", (), {
-        "library_root": str(library.root), "volume_id": SECOND, "db_path": str(library.live),
-        "staging": str(library.root / "staging"), "processed_dir": None, "profile": "full",
-        "taxonomy": None, "relink_discogs": False,
-    })()
-    context = type("Ctx", (), {"args": args})()
-    with pytest.raises(CratekitError) as caught:
-        setup_verb.setup(context)
-    assert caught.value.cause.reason == "library-copied-without-fork"
+def _setup(argv: list[str]) -> tuple[int, dict]:
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(["--output", "json", "setup", *argv], stdout=out, stderr=err)
+    config.reset_cache()
+    return code, json.loads(out.getvalue())
+
+
+@pytest.fixture
+def machine(library, monkeypatch):
+    """This Mac: its identity seams answer for both drives, and the fork's runner
+    is the stand in for rclone."""
+    monkeypatch.setattr(preflight, "default_identity_provider", lambda: library.identity)
+    monkeypatch.setattr(preflight, "is_mount_point", lambda _path: True)
+    monkeypatch.setattr(preflight, "local_mount_points", lambda: ())
+    # The second drive is mounted at the target, as a drive of its own is.
+    real_containing = preflight.containing_mount
+
+    def containing_mount(path):
+        here = Path(path).resolve()
+        if here == library.target.resolve() or library.target.resolve() in here.parents:
+            return library.target
+        return real_containing(path)
+
+    monkeypatch.setattr(preflight, "containing_mount", containing_mount)
+    monkeypatch.setattr(backup, "subprocess_runner", library.rclone)
+    monkeypatch.setattr(
+        doctor, "Probes", lambda: doctor_machines.green(identity_provider=library.identity)
+    )
+    return library
+
+
+def test_setup_at_a_finished_fork_records_its_drive_though_the_configuration_names_another(
+    machine, monkeypatch
+):
+    """The configuration was made against the shared drive; setup pointed at the
+    fork reads the fork's drive, records it, and refuses nothing (round one)."""
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(["--output", "json", "fork", "--target", str(machine.target)],
+                   stdout=out, stderr=err)
+    assert code == 0, out.getvalue()
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(machine.target))
+    _code, envelope = _setup([
+        "--library-root", str(machine.target),
+        "--db-path", str(machine.target / "db" / "master.db"),
+    ])
+    assert (envelope.get("cause") or {}).get("reason") != "library-copied-without-fork", envelope
+    assert config.load().library.volume_id == SECOND
+    assert library_identity.recorded_volume(machine.forked) == SECOND
+
+
+def test_setup_at_a_plain_copy_is_refused_though_the_configuration_names_its_source(
+    machine, monkeypatch
+):
+    """A copy of the state made without the fork, onto the second drive: the
+    record names the first drive, the volume read there is the second."""
+    library_identity.record_volume(machine.cfg, SOURCE)
+    shutil.copytree(
+        config.library_state_dir(machine.cfg),
+        machine.target / machine.cfg.library.state_dirname,
+    )
+    before = config.config_path().read_bytes()
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(machine.target))
+    code, envelope = _setup(["--library-root", str(machine.target)])
+    assert code != 0
+    assert envelope["cause"]["reason"] == "library-copied-without-fork", envelope
+    assert config.config_path().read_bytes() == before
+
+
+def test_setup_at_an_unfinished_fork_is_refused(machine, monkeypatch):
+    machine.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(machine.fork)
+    before = config.config_path().read_bytes()
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(machine.target))
+    code, envelope = _setup(["--library-root", str(machine.target)])
+    assert envelope["cause"]["reason"] == "library-fork-unfinished", envelope
+    assert config.config_path().read_bytes() == before
+
+
+def test_setup_records_the_volume_of_a_library_that_records_none(machine):
+    shutil.rmtree(config.library_state_dir(machine.cfg))
+    _setup(["--library-root", str(machine.root)])
+    assert library_identity.recorded_volume(machine.cfg) == SOURCE
 
 
 def test_a_library_with_no_record_gains_one_at_its_next_gated_session(library):
@@ -814,3 +932,72 @@ def test_a_bare_metal_session_records_the_replacement_drive_only_for_a_recovery(
         assert library_identity.recorded_volume(rooted) == seams["identity_provider"](target)
     else:
         assert not library_identity.volume_record_path(rooted).exists()
+
+
+def test_a_fork_of_a_copy_made_without_the_fork_is_refused(library):
+    library_identity.record_volume(library.cfg, "0000-0000")
+    cause = _refused(library.fork)
+    assert cause.reason == "library-copied-without-fork"
+    assert _tree(library.target) == {}
+
+
+def test_the_source_is_locked_while_the_fork_copies(library):
+    seen = []
+    lock = config.state_path("session_lock", library.cfg)
+    library.rclone.after_copy = lambda: seen.append(
+        restore_suite._lock_taken_in_another_process(lock)
+    )
+    library.fork()
+    assert seen and seen[0] != 0, "another process took the source's lock during the copy"
+
+
+def test_a_fork_stopped_after_the_database_landed_resumes_over_it(library, monkeypatch):
+    real = fork_cli.write_state
+
+    def stopped(_prepared):
+        monkeypatch.setattr(fork_cli, "write_state", real)
+        raise OSError("the drive was pulled")
+
+    monkeypatch.setattr(fork_cli, "write_state", stopped)
+    with pytest.raises(OSError):
+        library.fork()
+    assert (library.target / "db" / "master.db").is_file()
+    assert library_identity.fork_state(library.forked) is library_identity.ForkState.IN_PROGRESS
+    assert library.fork().resumed
+    assert library_identity.fork_state(library.forked) is library_identity.ForkState.FINISHED
+
+
+def test_a_finished_forks_drive_is_not_forked_onto_again(library):
+    library.fork()
+    library.rclone.commands.clear()
+    before = _tree(library.target)
+    cause = _refused(library.fork)
+    assert cause.reason == "fork-refused" and "library state" in cause.message
+    assert _tree(library.target) == before
+
+
+def test_no_live_database_is_refused(library):
+    library.live.unlink()
+    cause = _target_refused(library)
+    assert "no database" in cause.message
+
+
+@pytest.mark.parametrize("dry_run", [False, True], ids=["real", "rehearsal"])
+def test_state_the_fork_cannot_carry_refuses_before_the_first_write(library, dry_run):
+    config.state_path("declines", library.cfg).write_bytes(b"not json")
+    cause = _target_refused(library, dry_run=dry_run)
+    assert "declines" in cause.message
+
+
+def test_a_routing_intent_in_another_shape_refuses_rather_than_raising(library):
+    config.state_path("routing_intents", library.cfg).write_bytes(b"[1, 2]")
+    _target_refused(library)
+
+
+def test_a_root_spelled_decomposed_still_moves_a_composed_location(tmp_path):
+    composed = "M\u00fasica"
+    decomposed = "Mu\u0301sica"
+    source, target = tmp_path / decomposed, tmp_path / "second"
+    location = locations.location_url(tmp_path / composed / "a.flac")
+    moved = fork_cli._moved_location(location, source, target)
+    assert locations.location_to_path(moved) == str(target / "a.flac")
