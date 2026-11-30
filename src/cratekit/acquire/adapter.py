@@ -22,12 +22,14 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from cratekit.acquire import account_binding
 from cratekit.core.cause import answered_not_found
 from cratekit.core.config import RemediedError
 from cratekit.core.provider_gate import GateSettings
+
+if TYPE_CHECKING:  # pragma: no cover - read only by the annotation
+    from cratekit.acquire import account_binding
 
 # Remediation vocabulary
 
@@ -472,6 +474,9 @@ class AdapterSettings:
     @classmethod
     def from_config(cls, cfg: object) -> AdapterSettings:
         """Build settings from a config passed in, so two policies fit one process."""
+        # Here, so the contract's importers load no state module (doctor's help).
+        from cratekit.acquire import account_binding  # noqa: PLC0415
+
         acquisition = cfg.acquisition  # type: ignore[attr-defined]
         paths = cfg.paths  # type: ignore[attr-defined]
         return cls(

@@ -177,6 +177,8 @@ def resolve(cfg: config.Config) -> RemoteAccount:
             Scope.RUN,
         )
     if _OPENED is not None and _OPENED_OVER is provider_session.held():
+        # The adapter is reused, so this library is held to its account here (U976).
+        provider_session.hold_to(cfg)
         return _OPENED
     _OPENED = _OPENED_OVER = None
     try:

@@ -440,6 +440,15 @@ def _watch(session: HeldSession) -> None:
     transport.request = watched
 
 
+def hold_to(cfg: Any) -> None:
+    """Hold ``cfg``'s library to the held session's account (U976), for an opener
+    that reuses what it built over the held session rather than asking
+    :func:`session_for` again. A file read, never a provider call."""
+    current = _HELD
+    if current is not None:
+        _bound(current, cfg)
+
+
 def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION) -> HeldSession:
     """The process's logged in session, opened once and reused (U261).
 
@@ -538,5 +547,6 @@ __all__ = [
     "SESSION_FIELDS", "SESSION_REFUSED_STATUSES", "TOML", "Codec", "ProviderUnavailable",
     "SessionScope", "SESSION_NOT_STORED", "SESSION_PREFIX", "STORE_FAILURES", "answered_status",
     "captured", "catalogue_client", "client_session", "drop", "failure_links", "forget", "held",
+    "hold_to",
     "materialised_session", "session_for", "sweep_orphans", "unstored", "write_back",
 ]

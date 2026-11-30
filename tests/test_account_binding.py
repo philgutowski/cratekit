@@ -302,6 +302,24 @@ def test_a_reused_session_is_checked_again_for_another_library(cfg, tmp_path, mo
     assert cause.detail["signed_in"] == MINE
 
 
+def test_the_account_cached_for_the_process_is_checked_for_another_library(
+    cfg, tmp_path, monkeypatch
+):
+    signed_in(monkeypatch, MINE)
+    account.resolve(cfg)
+    other_root = tmp_path / "other"
+    (other_root / "Music").mkdir(parents=True)
+    (other_root / "db").mkdir(parents=True)
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(other_root))
+    other = config.from_dict(valid_data(other_root, provider={"min_interval_s": 0.001}))
+    bind(other, THEIRS)
+
+    cause = refusal(lambda: account.resolve(other))
+
+    assert cause.detail["recorded"] == THEIRS
+    assert cause.detail["signed_in"] == MINE
+
+
 def test_a_client_whose_login_did_not_say_is_asked_once(cfg, monkeypatch):
     """One call per process, through the client's own gated request seam."""
     asked: list[str] = []

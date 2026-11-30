@@ -6,8 +6,8 @@ from collections.abc import Mapping
 from types import MappingProxyType
 
 from cratekit import acquire
-from cratekit.acquire import account_binding, catalogue_api
 from cratekit.acquire import adapter as adapter_contract
+from cratekit.acquire import catalogue_api
 from cratekit.cli.doctor_model import Finding, Status, _Inputs, _unchecked
 from cratekit.core import (
     binaries,
@@ -213,6 +213,9 @@ def _check_account_binding(inputs: _Inputs) -> Finding:
     note, since its first account open binds it; a recorded account the stored
     session did not sign in as fails, since every account verb refuses there.
     """
+    # Imported here, so doctor's help loads only what the doctor itself imports.
+    from cratekit.acquire import account_binding  # noqa: PLC0415
+
     key, title = BINDING_CHECK, "the library's streaming account"
     if inputs.cfg is None:
         return _unchecked(key, title)
