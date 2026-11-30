@@ -8,7 +8,7 @@ issue: no
 slots all read empty, and `root_can_be_created`, the write rule's
 conditional row, asks it. A slot reads empty while the library's volume is
 mounted beside it: at `/media` itself with the root `/media/music`, at
-`/media/user/nas/music` below two empty slots, or at `/run/media/LABEL` where
+`/media/user/nas/music` below two empty slots, or at `/run/media/<label>` where
 the table declares depth 2. `crate session ack` composes an exception for
 these in `core.session_ack._on_a_volume_in_the_mount_folders`; setup's
 identity recording and its taxonomy seed (`cli/setup.py`, `_seed_taxonomy`)
