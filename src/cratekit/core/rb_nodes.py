@@ -24,9 +24,31 @@ from cratekit.core.rb_tables import (
 )
 
 
+def playlist_kind(playlist: Any) -> int | None:
+    """A playlist row's recorded kind, its ``Attribute``: 0 a playlist, 1 a folder, else smart.
+
+    THE ONE READING OF IT (U979). None when the row records no kind, or one that is not a
+    number: the live library holds rows whose ``Attribute`` is NULL, and a kind not
+    recorded is never read as a playlist or a folder. A row with no such field at all
+    reads -1, as every caller read it before.
+    """
+    value = getattr(playlist, "Attribute", -1)
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def is_folder(playlist: Any) -> bool:
     """Whether a playlist row is a FOLDER. The one spelling of that question."""
-    return int(getattr(playlist, "Attribute", -1)) == 1
+    return playlist_kind(playlist) == 1
+
+
+def is_plain_playlist(playlist: Any) -> bool:
+    """Whether a playlist row is an ORDINARY playlist, its kind recorded as 0 (U979)."""
+    return playlist_kind(playlist) == 0
 
 
 def ensure_folder(db: Any, name: str, parent: Any = None) -> Any:
@@ -159,11 +181,16 @@ def _node_refusal(reason: str, message: str, playlist: Any) -> CratekitError:
 
 def _plain_playlist(playlist: Any, what: str) -> None:
     """Refuse anything but a live, ordinary playlist. A folder carries a tree."""
-    if int(getattr(playlist, "Attribute", -1)) != 0:
+    if not is_plain_playlist(playlist):
+        kind = (
+            "a playlist row of no recorded kind"
+            if playlist_kind(playlist) is None
+            else "a folder or a smart playlist"
+        )
         raise _node_refusal(
             "whitelist-violation",
-            f"{what} the playlist row {getattr(playlist, 'ID', '?')!r}, which is a "
-            f"folder or a smart playlist; only an ordinary playlist is moved or "
+            f"{what} the playlist row {getattr(playlist, 'ID', '?')!r}, which is "
+            f"{kind}; only an ordinary playlist is moved or "
             f"removed, so a node holding other nodes is never taken with it",
             playlist,
         )

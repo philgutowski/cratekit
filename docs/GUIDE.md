@@ -1363,8 +1363,9 @@ repeatable, plans just those steps; a side with no kind named is not asked.
   account root folder `WIP`: one directly under it as `WIP <playlist>`, one in
   a subfolder as `<subfolder> <playlist>`, so `WIP / Phil / deep and soulful`
   becomes `Phil deep and soulful`. A playlist `sync pair` keeps (a custom
-  playlist twin is one), a smart playlist and a folder two levels down are
-  named on the step and not mirrored, and with no `WIP` folder a fact says so.
+  playlist twin is one), a smart playlist, a folder two levels down and a row
+  rekordbox records no kind for (neither playlist nor folder) are named on the
+  step and not mirrored, and with no `WIP` folder a fact says so.
   An edit you make on Tidal to a WIP playlist stays as you made it and is not
   taken into rekordbox; a WIP playlist you delete or move out of `WIP` keeps
   its account playlist.

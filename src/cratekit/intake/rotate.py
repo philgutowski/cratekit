@@ -72,6 +72,7 @@ LEFT_SMART = "smart playlist"
 LEFT_ANALYZE = "analyze"
 LEFT_UNRECOGNISED = "playlist"
 LEFT_UNDATED = "batch"
+LEFT_NO_KIND = "no kind"
 LEFT_SHOWN: Mapping[str, str] = {
     LEFT_OLD: "the Old folder",
     LEFT_FOLDER: "a folder",
@@ -79,6 +80,7 @@ LEFT_SHOWN: Mapping[str, str] = {
     LEFT_ANALYZE: "the Analyze playlist",
     LEFT_UNRECOGNISED: "not recognised as a batch",
     LEFT_UNDATED: "a batch with no age",
+    LEFT_NO_KIND: "a playlist row of no recorded kind",
 }
 
 #: The suffix a batch named for its run carried before U110.
@@ -465,7 +467,13 @@ def _classify(
             "a folder is never a batch, and nothing inside it is rotated",
             counted=False,
         )
-    if int(getattr(row, "Attribute", -1)) != 0:
+    if rb_writer.playlist_kind(row) is None:
+        return left(
+            LEFT_NO_KIND,
+            "a playlist row of no recorded kind is never a batch, since it may be a folder",
+            counted=False,
+        )
+    if not rb_writer.is_plain_playlist(row):
         return left(LEFT_SMART, "a smart playlist is never a batch", counted=False)
     # INBOX / ANALYZE IS NEVER A BATCH (U166), whatever an old record says: it
     # holds the rows awaiting analysis, and Old would take them out of the visit.
