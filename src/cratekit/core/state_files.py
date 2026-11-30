@@ -135,7 +135,7 @@ class SnapshotRole(StrEnum):
 
 
 class ForkAnswer(StrEnum):
-    """What ``crate fork`` does with this entry (U975). Declared, never inferred.
+    """What a fork does with this entry (U975). Declared, never inferred.
 
     A fork makes a second person's library from this one, so each entry answers
     whether it is as true of the copy as of the source.

@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 from cratekit.cli import output
-from cratekit.core import config, library_identity, preflight, rb_writer, reconcile
+from cratekit.core import config, preflight, rb_writer, reconcile
 from cratekit.core.cause import (
     Cause,
     CratekitError,
@@ -606,7 +606,10 @@ def assert_gates(
         mount_enumerator=mount_enumerator,
     )
     # THE STATE IS THIS VOLUME'S (U975): a copy made without the fork, or a fork
-    # stopped part way, refuses here, before anything is written.
+    # stopped part way, refuses here, before anything is written. Imported here,
+    # so a verb that only builds its help loads no more than before.
+    from cratekit.core import library_identity
+
     belongs_to = getattr(volume, "observed_identity", None) or resolved.library.volume_id
     library_identity.assert_library_belongs_here(resolved, belongs_to)
     if intent is not Intent.RECOVERY:

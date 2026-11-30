@@ -29,6 +29,7 @@ from cratekit.core import config, library_identity, locations, preflight, restor
 from cratekit.core.cause import CratekitError
 from cratekit.modules.tools import backup
 from cratekit.write import routing_pass
+from tests import test_restore as restore_suite
 from tests.test_paths_resolved import (  # noqa: F401 - fixtures
     _note,
     _offer,
@@ -562,11 +563,11 @@ def test_the_live_database_is_never_opened(library, monkeypatch):
             return opener(file, *args, **kwargs)
         return refuse_the_live
 
-    monkeypatch.setattr(builtins, "open", guarded(real_open))
-    monkeypatch.setattr(io, "open", guarded(real_io_open))
-    monkeypatch.setattr(sqlite3, "connect", guarded(real_connect))
-    library.fork()
-    monkeypatch.undo()
+    with monkeypatch.context() as scoped:
+        scoped.setattr(builtins, "open", guarded(real_open))
+        scoped.setattr(io, "open", guarded(real_io_open))
+        scoped.setattr(sqlite3, "connect", guarded(real_connect))
+        library.fork()
     assert (library.target / "db" / "master.db").read_bytes() == b"the snapshot database"
 
 
@@ -794,3 +795,22 @@ def test_digests_of_the_snapshot_set_are_unchanged_by_the_fork(library):
     assert after == before
     assert config.config_path().read_bytes() == config_before
     assert preflight.same_identity(SOURCE, library.cfg.library.volume_id)
+
+
+#: The restore suite's library and recovery target, for the bare metal session.
+cfg = restore_suite.cfg
+target = restore_suite.target
+
+
+@pytest.mark.parametrize("records", [True, False], ids=["recovery", "rehearsal"])
+def test_a_bare_metal_session_records_the_replacement_drive_only_for_a_recovery(
+    cfg, target, records
+):
+    seams = restore_suite._volume_is_gone(cfg)
+    with restore_suite._session_onto(cfg, target, seams, records_target_volume=records):
+        pass
+    rooted = replace(cfg, library=replace(cfg.library, root=target))
+    if records:
+        assert library_identity.recorded_volume(rooted) == seams["identity_provider"](target)
+    else:
+        assert not library_identity.volume_record_path(rooted).exists()

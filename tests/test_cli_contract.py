@@ -1080,6 +1080,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "restore.list": [], "restore.run": [],  # U27. An empty session log restores nothing.
         # U96. It refuses here, the behaviour under test, and declares no gate.
         "restore.bare-metal": ["--target", str(library / "replacement"), "--accept-replacement"],
+        # U975. It refuses here, a target that is not a mounted drive, and declares no gate.
+        "fork": ["--target", str(library / "second-drive")],
         # U33, U51. A real export (R1), since an absent one refuses before the gate.
         "export.playlist": ["crate-export", "--export", outbound],
         "sync.favorites": ["--export", outbound],

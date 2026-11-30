@@ -470,7 +470,7 @@ def rclone_path() -> str:
 def stamp_time(stamp: str) -> datetime:
     """When a snapshot stamped by :func:`stamp_for` was taken, in UTC. A value
     :func:`is_stamp` refuses raises ``ValueError``."""
-    return datetime.strptime(stamp, _STAMP_FORMAT).replace(tzinfo=timezone.utc)
+    return datetime.strptime(f"{stamp}+0000", f"{_STAMP_FORMAT}%z")
 
 
 def plan_backup(

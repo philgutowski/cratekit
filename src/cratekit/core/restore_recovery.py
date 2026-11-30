@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, Callable, Iterator, Sequence
 
 from cratekit.core import (
     config,
-    library_identity,
     preflight,
     session,
 )
@@ -286,6 +285,8 @@ def record_replacement_volume(
     the lost drive's record the mirror carried is removed rather than left, so
     the library's first gated session records the drive its configuration names.
     """
+    from cratekit.core import library_identity
+
     identity_of = identity_provider or preflight.default_identity_provider()
     identity = identity_of(Path(target))
     rooted = replace(cfg, library=replace(cfg.library, root=Path(target)))
