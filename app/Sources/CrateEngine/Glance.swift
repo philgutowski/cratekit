@@ -215,7 +215,7 @@ extension Glance {
                 try source.array().map(gateItem)
             },
             night: night,
-            otherUnreadable: try otherUnreadable(glance)
+            otherUnreadable: [:]
         )
     }
 
