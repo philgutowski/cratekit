@@ -19,6 +19,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from cratekit.acquire import account_binding
 from cratekit.cli.output import Envelope, digest_of
 from cratekit.core import config, jobs
 from cratekit.core.cause import CratekitError, Outcome, refuse
@@ -522,7 +523,10 @@ def handle(job, item, cfg) -> jobs.Produced:
     (KTD9); the account is resolved at call time through the module attribute.
     """
     payload = dict(job.payload or {})
-    report = run_export_item(payload, str(item.item_id), cfg, account.resolve(cfg))
+    # Another account's session parks the export, never fails each track (R-2138).
+    with account_binding.parking():
+        remote = account.resolve(cfg)
+    report = run_export_item(payload, str(item.item_id), cfg, remote)
     return artifacts.produced(cfg, job, item, report)
 
 
@@ -536,9 +540,9 @@ def handle_batch(job, items, cfg, stop) -> dict[str, jobs.Produced | Exception]:
     Each item gets the artifact or failure :func:`handle` would give it.
     """
     payload = dict(job.payload or {})
-    answered = run_export_items(
-        payload, [str(item.item_id) for item in items], cfg, account.resolve(cfg), stop
-    )
+    with account_binding.parking():
+        remote = account.resolve(cfg)
+    answered = run_export_items(payload, [str(item.item_id) for item in items], cfg, remote, stop)
     if answered is None:
         return {}
     outcomes: dict[str, jobs.Produced | Exception] = {}
