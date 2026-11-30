@@ -203,6 +203,22 @@ class Record:
         return entry if entry.get("fingerprint") == self.baseline.get("fingerprint") else None
 
 
+def _is_shape(value: Any) -> bool:
+    """True for a shape as :func:`schema_shape` writes it: each table a list of four field columns."""
+    return isinstance(value, dict) and all(
+        isinstance(columns, list)
+        and all(isinstance(column, list) and len(column) == 4 for column in columns)
+        for columns in value.values()
+    )
+
+
+def baseline_absence(record: Record) -> str:
+    """Why ``record`` gives no baseline to judge an update by, in one clause."""
+    if record.unreadable is not None:
+        return f"the rekordbox version record could not be read ({record.unreadable})"
+    return "no database fingerprint is recorded to judge the update by"
+
+
 def record_path() -> Path:
     """Where the record lives, resolved at call time."""
     return config.state_path(STATE_KEY)
@@ -228,8 +244,12 @@ def load_record() -> Record:
             isinstance(baseline, dict) and isinstance(baseline.get("fingerprint"), str)
         ):
             raise ValueError("the baseline carries no fingerprint")
+        if baseline is not None and not _is_shape(baseline.get("shape")):
+            raise ValueError("the baseline's tables and columns are not readable")
         if not isinstance(accepted, dict) or not isinstance(refused, dict):
             raise ValueError("the accepted and refused versions are not tables")
+        if not all(isinstance(entry, dict) for entry in (*accepted.values(), *refused.values())):
+            raise ValueError("a version's entry is not a table")
     except ValueError as exc:
         return Record(unreadable=f"{path}: {exc}")
     return Record(baseline=baseline, accepted=accepted, refused=refused)
@@ -284,8 +304,15 @@ class Probe:
 
     @property
     def failed(self) -> str | None:
-        """The first check that did not read ok, or None when all five did."""
-        return next((name for name in CHECKS if self.checks.get(name) != OK), None)
+        """The first check that failed, or None when none did; a check not run is not a failure."""
+        return next(
+            (name for name in CHECKS if self.checks.get(name) not in (OK, NOT_RUN)), None
+        )
+
+    @property
+    def passed(self) -> bool:
+        """All five read ok; a check not run is never a pass."""
+        return all(self.checks.get(name) == OK for name in CHECKS)
 
     @property
     def fingerprint(self) -> str | None:
@@ -376,13 +403,23 @@ def _probe_copy(
     return Probe(version=version, checks=checks, shape=shape, items=tuple(items))
 
 
-def probe_refusal(result: Probe, *, pinned: str | None) -> CratekitError:
-    """The refusal for a probe with a failed check, naming it and, for a fingerprint, the difference."""
+def probe_refusal(
+    result: Probe, *, pinned: str | None, since_accepted: bool = False
+) -> CratekitError:
+    """The refusal for a probe with a failed check, naming it and, for a fingerprint, the difference.
+
+    ``since_accepted`` is the open of a version accepted earlier whose live
+    database no longer reads as it did; no copy was made at that open.
+    """
     failed = result.failed or "fingerprint"
+    how = (
+        "was accepted earlier, and the database it opens no longer matches: "
+        if since_accepted
+        else "and a probe of a disposable copy of the database refused it: "
+    )
     message = (
         f"the installed rekordbox application is version {result.version!r}, not the "
-        f"recorded pin {pinned!r}, and a probe of a disposable copy of the database "
-        f"refused it: the {failed} check {result.checks.get(failed)}"
+        f"recorded pin {pinned!r}, {how}the {failed} check {result.checks.get(failed)}"
     )
     return _writer()._unavailable(
         "app-version-probe-refused",
@@ -434,7 +471,7 @@ def admit(
         return OpenedUnder(found, pinned=False, fingerprint=str(entry["fingerprint"]))
     result = probe(path, found, baseline=record.baseline, cfg=cfg)
     today = _today()
-    if result.failed is None:
+    if result.passed:
         record.accepted[found] = {
             "accepted_on": today,
             "against": record.baseline.get("app_version"),
@@ -456,12 +493,14 @@ def admit(
     raise probe_refusal(result, pinned=pinned)
 
 
-def after_write_open(db: Any, opened: OpenedUnder | None) -> None:
+def after_write_open(db: Any, opened: OpenedUnder | None, *, pinned: str | None = None) -> None:
     """Remember the handle for its commit, and hold an accepted version to its fingerprint.
 
     Under an accepted version the LIVE handle's fingerprint must be the one it
     was accepted at, so a database changed since the probe refuses; read
-    through the handle already open, never a second open of the file.
+    through the handle already open, never a second open of the file. The
+    version leaves ``accepted`` for ``refused`` then, so doctor fails it and
+    the next open, or the accept verb, probes it again.
     """
     if opened is None:
         return
@@ -471,18 +510,37 @@ def after_write_open(db: Any, opened: OpenedUnder | None) -> None:
         pass
     if opened.pinned:
         return
+    unrun = dict.fromkeys(CHECKS, NOT_RUN)
     try:
         shape = schema_shape(db)
     except Exception as exc:  # noqa: BLE001 - a schema that cannot be read matches nothing
-        checks = {**dict.fromkeys(CHECKS, OK), "fingerprint": f"failed: the schema could not be read: {exc}"}
-        raise probe_refusal(Probe(opened.version, checks), pinned=None) from exc
+        checks = {**unrun, "fingerprint": f"failed: the schema could not be read: {exc}"}
+        result = Probe(opened.version, checks)
+        _withdraw(result)
+        raise probe_refusal(result, pinned=pinned, since_accepted=True) from exc
     if fingerprint(shape) == opened.fingerprint:
         return
     baseline = load_record().baseline
     items = difference(baseline.get("shape"), shape) if baseline and baseline.get("shape") else []
     detail = describe(items) if items else "the fingerprint differs from the one it was accepted at"
-    checks = {**dict.fromkeys(CHECKS, OK), "fingerprint": f"failed: {detail}"}
-    raise probe_refusal(Probe(opened.version, checks, shape, tuple(items)), pinned=None)
+    result = Probe(opened.version, {**unrun, "fingerprint": f"failed: {detail}"}, shape, tuple(items))
+    _withdraw(result)
+    raise probe_refusal(result, pinned=pinned, since_accepted=True)
+
+
+def _withdraw(result: Probe) -> None:
+    """Move an accepted version whose database changed since to ``refused``; a lost write warns."""
+    record = load_record()
+    if record.unreadable is not None:
+        return
+    record.accepted.pop(result.version, None)
+    record.refused[result.version] = {
+        "probed_on": _today(),
+        "failed_check": result.failed,
+        "checks": dict(result.checks),
+        "difference": [dict(entry) for entry in result.items],
+    }
+    _save_quietly(record, f"withdrawing {result.version}")
 
 
 def after_commit(db: Any) -> None:
@@ -536,8 +594,25 @@ class Acceptance:
         return self.result is None
 
     @property
+    def needs_a_person(self) -> bool:
+        """True when recording changes what writes are judged by: a fingerprint off, or a record replaced."""
+        if self.result is None:
+            return False
+        return self.result.checks.get("fingerprint") != OK or self.replaces_unreadable is not None
+
+    @property
     def items(self) -> tuple[dict[str, Any], ...]:
-        return () if self.result is None else self.result.items
+        """What a person reads at the gate: the difference, and anything replaced unseen otherwise."""
+        if self.result is None:
+            return ()
+        shown = list(self.result.items)
+        if self.result.checks.get("fingerprint") != OK and not shown:
+            shown.append({"change": "fingerprint differs", "table": None, "column": None,
+                          "was": self.baseline_fingerprint, "now": self.result.fingerprint})
+        if self.replaces_unreadable is not None:
+            shown.append({"change": "unreadable record replaced", "table": None, "column": None,
+                          "was": self.replaces_unreadable, "now": None})
+        return tuple(shown)
 
 
 def prepare_acceptance(cfg: config.Config) -> Acceptance:
@@ -560,13 +635,15 @@ def prepare_acceptance(cfg: config.Config) -> Acceptance:
             detail={"pinned": pinned},
         )
     record = load_record()
-    if record.baseline is not None and (
-        found == pinned or record.accepted_against_baseline(found) is not None
-    ):
+    if record.baseline is not None and found == pinned:
         return Acceptance(found, pinned, None, record.baseline.get("fingerprint"))
+    # Probed even when the record says accepted: the record alone cannot tell a
+    # database changed since, and answering nothing to do there is a dead end.
     result = probe(writer.live_db_path(cfg), found, baseline=record.baseline, cfg=cfg)
     if any(result.checks[name] != OK for name in CHECKS if name != "fingerprint"):
         raise probe_refusal(result, pinned=pinned)
+    if result.passed and record.accepted_against_baseline(found) is not None:
+        return Acceptance(found, pinned, None, record.baseline.get("fingerprint"))
     return Acceptance(
         found,
         pinned,
@@ -579,7 +656,8 @@ def prepare_acceptance(cfg: config.Config) -> Acceptance:
 def record_acceptance(acceptance: Acceptance) -> None:
     """Record the probed shape as the baseline and the installed version as accepted. Raises OSError.
 
-    An unreadable record is replaced whole, since the gate named it. The
+    An unreadable record is replaced whole, since the gate named it (the
+    verb shows it as an item and its digest covers it). The
     installed version, when not the pin, is accepted unconfirmed.
     """
     result = acceptance.result

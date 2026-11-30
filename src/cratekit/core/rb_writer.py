@@ -511,7 +511,7 @@ def assert_app_version(
         return accepted
     raise _unavailable(
         "app-version-pin-drift",
-        f"{message}; no database fingerprint is recorded to judge the update by",
+        f"{message}; {_versions().baseline_absence(_versions().load_record())}",
         remedy=Remedy.ACCEPT_REKORDBOX_VERSION,
         detail=detail(pin),
     )
@@ -711,8 +711,8 @@ def open_db(
     )
     try:
         assert_schema_version(db, force=force_schema, cfg=cfg)
-        _versions().after_write_open(db, opened_under)
-    except RekordboxUnavailable:
+        _versions().after_write_open(db, opened_under, pinned=pinned_app_version(cfg))
+    except BaseException:
         close_db(db)
         raise
     # U185: another app's top-level folder, remembered so a commit changing it is refused.

@@ -679,7 +679,7 @@ def _off_the_pin(
     judged = (
         "the next write probes it on a copy of the database"
         if record.baseline is not None
-        else "no database fingerprint is recorded to judge it by"
+        else rb_versions.baseline_absence(record)
     )
     return Finding(
         key=key,

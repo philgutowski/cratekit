@@ -100,7 +100,9 @@ Cratekit reaches your rekordbox library three ways:
   rekordbox.
 - **The guarded write** is the only path to the live database. It refuses
   unless the recorded library volume is mounted, rekordbox and
-  `rekordboxAgent` are both closed, the pinned versions match and a backup
+  `rekordboxAgent` are both closed, the pinned versions match (or a rekordbox
+  update was accepted by a probe of a copy,
+  [When rekordbox updates itself](#when-rekordbox-updates-itself)) and a backup
   acknowledgment is on record. It snapshots first, reads the copy back, and
   flushes it to the library's drive before recording it as verified, so the
   restore point is on the disk before anything is written; a snapshot that
@@ -1948,8 +1950,10 @@ needs `--discard SESSION_ID` for each.
 
 ### When rekordbox updates itself
 
-Every database write is judged against the rekordbox version you pinned. When
-rekordbox updates itself, the first write under the new version copies the
+A verb that opens the database to write is judged against the rekordbox
+version you pinned; the tree writes of `route` and `rebuild` open it without
+that check today, as a residual records. When rekordbox updates itself, the
+first such write under the new version copies the
 database to a temporary folder and checks five things there: the key still
 opens it, its schema version is the pinned one, SQLite's integrity check reads
 ok, the tables Cratekit reads still read, and the schema fingerprint (every
@@ -1960,12 +1964,16 @@ once, and doctor's `rekordbox.pins` line reads ok, naming the version, the day
 it was accepted and whether a write has confirmed it.
 
 The fingerprint is recorded by `crate setup` with the pin, or by the first
-write under the pinned version. Until one is, a new version refuses every
-write as before (`app-version-pin-drift`).
+committed write under the pinned version of a verb that opens the database to
+write. Until one is, a new version refuses those writes as before
+(`app-version-pin-drift`). A version accepted earlier whose database no longer
+matches its fingerprint refuses the same way and loses its acceptance.
 
-When the check fails, every write refuses with `app-version-probe-refused`,
+When the check fails, those writes refuse with `app-version-probe-refused`,
 naming the check and, for the fingerprint, the tables and columns added,
-removed or changed. Read the difference, then:
+removed or changed. A refused version is probed again at the next write, so a
+database put back as it was is accepted with no one asked. For a changed
+fingerprint, read the difference, then:
 
 ```bash
 crate rekordbox accept
@@ -1973,8 +1981,10 @@ crate rekordbox accept
 
 It runs the same check, with rekordbox and its agent quit, shows the
 difference at its gate, and on `apply` records the installed version and the
-new fingerprint as the baseline. It refuses a changed schema version or a key
-that does not open: those need a Cratekit update, not a new pin. Over an
+new fingerprint as the baseline, naming at the gate a version record it could
+not read and would replace. It refuses a changed schema version or a key that
+does not open, which need a Cratekit update, and a failed integrity check or
+canary read, which are the database's own trouble, not a new pin. Over an
 unchanged database it records the version with no gate.
 
 ### Give a second person their own library

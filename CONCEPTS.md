@@ -718,15 +718,19 @@ reason to widen it.
 A digest of every table in the rekordbox database and each column's name,
 declared type, primary key and not null, read through the binding and never a
 row, in any table order (U978). Recorded once as the **baseline** in the
-installation's `rekordbox_versions` state, by setup, by the pinned version's
-first committed write, or by `rekordbox accept`; never in `config.toml`.
+installation's `rekordbox_versions` state, by setup, by the first committed
+write under the pinned version of a verb that opens the database to write, or
+by `rekordbox accept`; never in `config.toml`.
 
 ### Accepted version
 A rekordbox version that is not the pin, let through because a probe of a
 disposable copy read the key, `DBVersion`, the integrity check, the canary and
 the fingerprint all as the baseline's (U978). Probed once, **unconfirmed**
 until the first committed write under it records its date. A version whose
-probe failed is **refused**, and every write refuses until a person accepts it.
+probe failed, or whose database no longer matches after it was accepted, is
+**refused**: write intent opens refuse and probe it again each time, and a
+person may accept only a changed fingerprint, never a changed key, schema
+version, integrity check or canary.
 
 ### Layer
 A module's rank, enforced by `tests/test_layering.py`: foundation, domain,

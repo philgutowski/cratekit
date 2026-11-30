@@ -755,6 +755,24 @@ def test_a_refused_version_fails_naming_the_check(library):
     assert "the fingerprint check failed: column added djmdContent.Added" in finding.detail
 
 
+def test_an_unreadable_version_record_is_named_rather_than_read_as_empty(library):
+    path = rb_versions.record_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not json")
+    finding = finding_on(library, "rekordbox.pins", installed_app_version=lambda _cfg: "8.0.0")
+    checked(finding, FAIL, Remedy.ACCEPT_REKORDBOX_VERSION)
+    assert "could not be read" in finding.detail
+
+
+def test_setup_leaves_a_recorded_fingerprint_alone(configured, monkeypatch):
+    _versions()
+    before = rb_versions.load_record().baseline
+    wizard = _pinned_by_setup(configured, monkeypatch)
+    assert rb_versions.load_record().baseline == before
+    note = next(n for n in wizard.notes if n.key == "setup.fingerprint")
+    assert "left alone" in note.detail
+
+
 def test_a_version_refused_for_its_schema_version_names_an_upgrade(library):
     checks = {**dict.fromkeys(rb_versions.CHECKS, "ok"), "db_version": "failed: 7000"}
     _versions(refused={"8.0.0": {"probed_on": "2026-11-29", "failed_check": "db_version",

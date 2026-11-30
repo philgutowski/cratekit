@@ -39,6 +39,7 @@ def _plan(acceptance: rb_versions.Acceptance) -> dict[str, Any]:
             "pinned": acceptance.pinned,
             "baseline": acceptance.baseline_fingerprint,
             "fingerprint": new,
+            "replaces_unreadable": acceptance.replaces_unreadable,
         }
     )
     return {
@@ -63,7 +64,7 @@ def accept(ctx: "Context") -> Envelope:
     plan = _plan(acceptance)
     if acceptance.nothing_to_do:
         return ctx.envelope(data=plan, outcome=Outcome.NO_OP)
-    if plan["items"] or acceptance.replaces_unreadable:
+    if acceptance.needs_a_person:
         # The difference is shown through the gate layer, so a person reads it (R-693).
         option = ctx.gate.require(
             ctx.entry.gates[0],

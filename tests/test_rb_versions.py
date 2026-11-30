@@ -533,3 +533,157 @@ def test_the_verb_refuses_a_drifted_binding_before_copying(live, pinned, monkeyp
     assert code == int(ExitCode.VERSION_PIN), refused
     assert refused["cause"]["reason"] == "pyrekordbox-pin-drift"
     assert copies == []
+
+
+# ── round one's findings ─────────────────────────────────────────────────────
+
+
+def test_a_database_changed_after_acceptance_leaves_a_way_out(live, pinned, monkeypatch):
+    """The open withdraws the acceptance, doctor fails it, and the verb shows and records it."""
+    _record_baseline(live, pinned)
+    _installed(monkeypatch, UPDATED)
+    W.close_db(_write_open(live, pinned))
+    _sql(live, "ALTER TABLE djmdContent ADD COLUMN Later TEXT")
+    refused = _refusal(live, pinned)
+    assert "was accepted earlier" in refused.cause.message
+    assert repr(RECORDED_APP_VERSION) in refused.cause.message
+    record = rb_versions.load_record()
+    assert UPDATED not in record.accepted
+    assert record.refused[UPDATED]["failed_check"] == "fingerprint"
+
+    code, gated = _accept()
+    assert code == int(ExitCode.DECISION_REQUIRED), gated
+    _answer(gated["run_id"], "apply")
+    code, done = _accept("--run", gated["run_id"])
+    assert code == int(ExitCode.OK), done
+    W.close_db(_write_open(live, pinned))
+
+
+def test_the_verb_probes_an_accepted_version_rather_than_trusting_the_record(
+    live, pinned, monkeypatch, copies
+):
+    _record_baseline(live, pinned)
+    _installed(monkeypatch, UPDATED)
+    W.close_db(_write_open(live, pinned))
+    code, done = _accept()
+    assert code == int(ExitCode.OK), done
+    assert done["outcome"] == "no_op"
+    assert len(copies) == 2, "the open's probe, then the verb's own"
+
+
+def test_the_verb_names_an_unreadable_record_it_would_replace_at_its_gate(
+    live, pinned, monkeypatch
+):
+    _record_baseline(live, pinned)
+    _installed(monkeypatch, UPDATED)
+    rb_versions.record_path().write_text('{"format": 2}')
+    code, gated = _accept()
+    assert code == int(ExitCode.DECISION_REQUIRED), gated
+    shown = [item["change"] for item in gated["cause"]["detail"]["shown"]["items"]]
+    assert "unreadable record replaced" in shown
+
+
+def test_a_baseline_without_its_shape_is_an_unreadable_record(live, pinned, monkeypatch):
+    _record_baseline(live, pinned)
+    data = json.loads(rb_versions.record_path().read_text())
+    del data["baseline"]["shape"]
+    rb_versions.record_path().write_text(json.dumps(data))
+    assert rb_versions.load_record().unreadable is not None
+    _installed(monkeypatch, UPDATED)
+    refused = _refusal(live, pinned)
+    assert refused.cause.reason == "app-version-pin-drift"
+    assert "could not be read" in refused.cause.message
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        {"format": 2},
+        {"format": 1, "baseline": None, "accepted": {"9.9.9.0002": "yes"}, "refused": {}},
+        {"format": 1, "baseline": {"fingerprint": "f", "shape": []}, "accepted": {},
+         "refused": {}},
+    ],
+    ids=["another format", "an entry not a table", "a shape not a table"],
+)
+def test_a_record_in_another_shape_is_unreadable_never_misread(written):
+    path = rb_versions.record_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(written))
+    assert rb_versions.load_record().unreadable is not None
+
+
+def test_the_verb_gates_a_changed_fingerprint_even_when_no_difference_can_be_named(
+    live, pinned, monkeypatch
+):
+    _record_baseline(live, pinned)
+    record = rb_versions.load_record()
+    record.baseline["fingerprint"] = "0" * 64
+    rb_versions.save_record(record)
+    _installed(monkeypatch, UPDATED)
+    code, gated = _accept()
+    assert code == int(ExitCode.DECISION_REQUIRED), gated
+
+
+def test_an_error_after_the_open_closes_the_handle(live, pinned, monkeypatch):
+    _record_baseline(live, pinned)
+    _installed(monkeypatch, UPDATED)
+    W.close_db(_write_open(live, pinned))
+    closed = []
+    real = W.close_db
+    monkeypatch.setattr(W, "close_db", lambda db: (closed.append(db), real(db)))
+
+    def broken(db):
+        raise ValueError("an unexpected schema read")
+
+    monkeypatch.setattr(rb_versions, "schema_shape", broken)
+    with pytest.raises(W.RekordboxUnavailable):
+        _write_open(live, pinned)
+    assert len(closed) == 1
+
+
+def test_the_probe_copies_the_file_being_opened_not_the_configured_one(
+    live, pinned, monkeypatch, copies, tmp_path
+):
+    _record_baseline(live, pinned)
+    other = tmp_path / "elsewhere" / "master.db"
+    _build_disposable_database(other)
+    _installed(monkeypatch, UPDATED)
+    W.close_db(_write_open(other, pinned))
+    assert copies == [other]
+
+
+@pytest.mark.parametrize("change", ["a key the binding cannot open", "a failed integrity check",
+                                    "a canary table gone"])
+def test_the_verb_refuses_what_no_person_may_accept(change, live, pinned, monkeypatch):
+    check, statements = CHANGES[change]
+    _record_baseline(live, pinned)
+    if statements is None:
+        _wrong_key(live)
+    else:
+        _sql(live, *statements)
+    _installed(monkeypatch, UPDATED)
+    code, refused = _accept()
+    assert code == int(ExitCode.VERSION_PIN), refused
+    assert refused["cause"]["detail"]["failed_check"] == check
+
+
+def test_an_acceptance_clears_the_versions_earlier_refusal(live, pinned, monkeypatch):
+    _record_baseline(live, pinned)
+    _sql(live, "CREATE TABLE passing(a)")
+    _installed(monkeypatch, UPDATED)
+    _refusal(live, pinned)
+    assert UPDATED in rb_versions.load_record().refused
+    _sql(live, "DROP TABLE passing")
+    W.close_db(_write_open(live, pinned))
+    record = rb_versions.load_record()
+    assert UPDATED in record.accepted and UPDATED not in record.refused
+
+
+def test_a_confirmation_is_dated_once(live, pinned, monkeypatch):
+    _record_baseline(live, pinned)
+    _installed(monkeypatch, UPDATED)
+    monkeypatch.setattr(rb_versions, "_today", lambda: "2026-12-01")
+    _commit_a_write(live, pinned)
+    monkeypatch.setattr(rb_versions, "_today", lambda: "2026-12-09")
+    _commit_a_write(live, pinned)
+    assert rb_versions.load_record().accepted[UPDATED]["confirmed_on"] == "2026-12-01"
