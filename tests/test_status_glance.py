@@ -95,9 +95,7 @@ def platform(request, monkeypatch) -> str | None:
     where units are built. A test names both shapes by parametrizing this
     fixture indirectly with ``_mounts.PLATFORM_SHAPES``.
     """
-    identity = getattr(request, "param", _mounts.FOREIGN_PLATFORM_VOLUME)
-    _mounts.platform_adapter(monkeypatch, identity)
-    return identity
+    return _mounts.platform_shape(request, monkeypatch)
 
 
 @pytest.fixture

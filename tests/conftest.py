@@ -225,6 +225,29 @@ def _no_live_rclone_account(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _a_platform_with_no_adapter_answers_like_a_mac():
+    """Where the platform has no volume identity adapter, answer a foreign one (U980).
+
+    On Linux ``preflight.default_identity_provider`` answers None for every path,
+    so a fixture that records the synthetic volume and drives a reader with no
+    injected provider reads its record here and is refused on a Mac, where the
+    temp folder's volume has an identity of its own. Every test here sees the
+    Mac's shape instead, so such a fixture fails where units are built. A test
+    that means the null adapter sets ``default_identity_provider`` itself or
+    calls ``preflight.null_volume_identity``; on a Mac the real adapter stands.
+    """
+    from cratekit.core import preflight
+    from tests import _mounts
+
+    if preflight.default_identity_provider() is not preflight.null_volume_identity:
+        yield
+        return
+    with _own_patch() as monkeypatch:
+        _mounts.platform_adapter(monkeypatch, _mounts.FOREIGN_PLATFORM_VOLUME)
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _no_live_bandcamp():
     """Refuse the shipped Bandcamp transport (U176).
 

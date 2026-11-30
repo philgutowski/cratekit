@@ -58,9 +58,7 @@ def platform(request, monkeypatch) -> str | None:
     On every platform, so a doctor drive that leans on Linux having no adapter
     fails where units are built; ``_mounts.PLATFORM_SHAPES`` names both.
     """
-    identity = getattr(request, "param", _mounts.FOREIGN_PLATFORM_VOLUME)
-    _mounts.platform_adapter(monkeypatch, identity)
-    return identity
+    return _mounts.platform_shape(request, monkeypatch)
 
 
 @pytest.fixture

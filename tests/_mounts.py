@@ -94,6 +94,17 @@ def platform_adapter(monkeypatch, identity: str | None) -> None:
     monkeypatch.setattr(preflight, "default_identity_provider", lambda: lambda _path: identity)
 
 
+def platform_shape(request, monkeypatch) -> str | None:
+    """A file's autouse ``platform`` fixture: the Mac's shape unless parametrized.
+
+    A test names both shapes with ``@pytest.mark.parametrize("platform",
+    PLATFORM_SHAPES, indirect=True)``.
+    """
+    identity = getattr(request, "param", FOREIGN_PLATFORM_VOLUME)
+    platform_adapter(monkeypatch, identity)
+    return identity
+
+
 def recorded_volume(monkeypatch, root: Path, identity: str) -> None:
     """Stand ``root`` in as the mount holding the recorded volume ``identity``.
 
