@@ -3054,6 +3054,52 @@ macOS battery green at 72bac1ae30b75ccaa945149d077200ad60d044b6: 23401 passed, 1
 
 **Met and closed:** A226 (#1023), A220 (#1009), A218 (#1001). **Filed:** U958 (#1058), the residual on the vocal sub. **Progress only, left open:** A228 (#1029), step 3 (the lag on a throwaway synced playlist, which needs account edits by hand and a reading over half an hour); A217 (#992), the live question at the next label go; A183 (#879), a night that reaches its gate; A222 (#1013), a visit with `dyn` rows. **Read, no change:** U29 (#29), no workflow newly proven live since sitting 104. Waiting on new music, a removal or hardware as before: A224, A225, A232, A202, A129, A5, and A234 (a copy rehearsal of `route resort`, not reached this sitting).
 
+## Sitting 108, 2026-11-30, a sync pass by the crate-sync skill on v0.19.0 with its rekordbox visit, after rekordbox updated itself to 7.2.20 and the pin was moved
+
+Preflight on v0.19.0, the latest release: no job running, rekordbox closed,
+both backups 6 days old, so a backup ran first. **`rekordbox.pins` failed**:
+rekordbox had updated itself to 7.2.20.0354 since sitting 107, which had
+closed its update offer each time. Last night's pass stopped
+`path-permission-denied` on the library volume: the interpreter launchd
+runs it under lacks Full Disk Access. Phillip's messages: one to start
+("I want all the latest changes to playlists and favorites in tidal synced"),
+then five during the pass, a pause to restart in a permission mode that lets
+the session edit the pin, "resume", a question on why a small sync takes so
+long, "ok continue", and "run it now" over the account's hour. 16:32Z to the last `sync removed` at 17:58Z, 1 hour 26 minutes,
+against sitting 47's 25 messages and about three hours; the backup was half
+of it.
+
+| Step | Ran | Observed |
+|---|---|---|
+| The night's record | `sync night --last` | night of 2026-11-29, **stopped `path-permission-denied`** at 08:31Z, 9 calls: the interpreter without Full Disk Access, the grant Phillip's |
+| 7.2.20 read | a disposable copy through `rb_copies.read_only_copy` | the key decrypts under pyrekordbox 0.4.4, `DBVersion` 6000, `integrity_check` ok, 18,611 content rows, 11,207 active, 848 playlists, 26,501 memberships. The schema pin holds |
+| The re-pin | by hand, as at sitting 14 (no verb does it, R-732) | `pinned_app_version` 7.2.19.0342 to **7.2.20.0354**, `validated_on` removed; the auto mode classifier refused the first edit and Phillip resumed the session in another permission mode. Doctor ok. **`validated_on = "2026-11-30"` recorded after rekordbox 7.2.20 opened and analysed the rows this landing wrote** |
+| The backup | `crate backup run`, job `16:33:56Z-fa07` driven with `--job` | a full check, due since 2026-11-29: files compared in 2,358 s, the database snapshotted in 224 s, **43 minutes wall**. Both ages 0 days, next full check due 2026-12-07. The job warned `config-drift` (the pin moved after it was queued) and ran on its frozen copy |
+| The pass | `sync land`, pass run `17:18:18Z-da1c`, then `session ack --as session` and `sync land --pass-run` | **23 downloaded**, 2 refused `lossy-refused` (522418193, Satisfy, again; 6475210). Tagged from Discogs, Beatport refusing since 2026-11-15 (11 files it was not asked about). The genre guess took 12 files with a genre to 17, 5 written, 1 tie (100437606 written Breaks / D&B / Dubstep), 6 with no votes. 132 calls. 9 minutes 36 seconds, then 2 minutes 51 to the gate |
+| The landing | `intake land --rehearse` then the live plan on run `17:30:04Z-bca0`, answered `apply` as `session` | **rehearsal digest `854613562d12214c`, equal to this plan's**. 23 added into `Music/Processed_Tracks/2026/11_30_26 Tidal playlists and Favorites`; INBOX playlists Solomun friends 2026-11-30 (15) and Afro-caribbean-house 2026-11-30 (3), their twins in Custom Playlists 2026, 10 in the batch playlist; 17 hearts into All Favorites and 2026-11, 16 rows Pink; `vox` on 7, `dyn` on 3. One account track left out: Kollektiv Turmstrasse, Sorry I Am Late (Extended), neither owned nor landed |
+| The visit, launch | rekordbox 7.2.20 opened, brought to the front | **The Auto Analysis dialog read Normal**, high precision off, BPM range 78-155, KEY and Phrase on, Vocal and CUE(Manual) off, BPM / Grid on and dimmed: every field equal. OK pressed |
+| The visit, runs | Auto Analysis OK; Dynamic on the 3 `dyn` rows (After Five, Oh, Loretta!, Holding Hands, a click and two Command clicks, status line "Selected: 3 Tracks"); the closing Normal run on Mantequilla alone | **23 of 23 in 57 s, 3 of 3 in 21 s, 1 of 1 in 27 s**, each field read back before OK; the Analysis Mode list opened on a held press each time. The closing run raised no dialog. The last OK set Normal |
+| The quit | cmd+q | both processes gone in 5 s |
+| The check | `analyze check` | **done**: 23 analysed, grids 20 constant and 3 variable (the `dyn` rows), Key filled 23, differs 0, headless 23 |
+| The adopt | on a disposable copy with library state under `.cratekit-copyrun`, to the gate only, then the live plan on run `17:40:08Z-d660`, answered `apply` as `session` | **digest `fafe31ca4a2bea6a` on both**. 23 stamped, 23 written and read back, none left |
+| The clear | a fresh copy after the live adopt, to the gate, then run `17:40:34Z-711a`, answered `apply` as `session` | **digest `f7f40a0d41229015` on both**. 23 cleared, INBOX / Analyze holds 0 |
+| The marks | `organize --only marks`, run `17:40:54Z-897e`, answered `apply` as `session` | 13 passes; **Afro-caribbean-house marked**. Held with tracks outstanding: Solomun friends (1), Phil 9-30-26 (2), New York Fever Vol. 1 (19), Alex Kaminski (1), Get Up&Get Down 2026 (4), Turn up the sound (1). 44 calls |
+| The filing | `organize --only file`, run `17:41:37Z-ebc6`, answered `apply` as `session` | **Afro-caribbean-house moved into its 2026 folder**; 5 left at the root, one a set playlist and four working custom playlists. 174 calls |
+| `sync removed` | run `17:42:29Z-0e25` stopped at the command's 500; run `17:43:39Z-65fa` at the hour's 1,125 read line after 80; then, on Phillip's "run it now", run `17:56:15Z-b53b` with `--calls 2000 --calls-per-hour 6000` | **726 playlists read, 146 of 739 from the held reads, nothing offered**, 1 left (Cotonete, Parribean Disco, off Daily 11-5-26, no library file, as since sitting 104), 13 retired by a person on 2026-11-22. Hearts 370 declared, 361 listed, 9 withheld. 1,906 calls in the last run, about 2,900 this sitting, no rate limit |
+| A222's next launch | rekordbox opened at 17:45Z with nothing waiting in INBOX / Analyze (4 rows unanalysed elsewhere, scope `unanalysed`), screenshots at 20 s and 50 s, then quit | **No dialog showed**, so no mode to read; 0 analysis files written, both processes gone in 10 s. A launch with nothing rekordbox reads as waiting does not prove the mode; A222 waits for the next visit's launch |
+
+**Read at the next pass, waiting:** R-2062's line (a `with vox` add at
+`route resort` and `inbox-vocal-untagged` at `route inbox`) and U958's line
+(playlists 1 to N after `inbox analyzed`) both name code merged after
+v0.19.0, which this pass's installed copy does not carry.
+
+**Left for Phillip:** six landed tracks with no genre wait in INBOX for a
+hand tag: LIFE IS A RHYTHM (Alexander Flood, Cazeaux O.S.L.O), Forever Baby
+(Carlita, Janet Planet), Straight from the Heart, Deflee Remix (Kolombo,
+Pysh), I Knew You Were Waiting (Meshell Ndegeocello), Oh, Loretta! (Sex on
+Toast), Holding Hands (The Magic Lantern). Full Disk Access for the night
+pass's interpreter.
+
 ## Next sitting
 
 **Later the same night, on `d6e7597f`, after U320, R-1037 and U324 landed.** **Met and closed:** A201 (#924), A194 (#906), A179 (#842), A197 (#912), A200 (#922). **Filed:** R-1830's card (#925), R-1844's card (#926). **Progress only, left open:** A190 (#897), Auto Analysis on, the visit waiting for a landing; A129 (#711), a removal of a track landed after `f3dc078`, so the next landing's; A183 (#879), the night. **Decided by the session under Phillip's instruction of 2026-11-21**, each on its card: `--retire` answered at its gate rather than waiting a day for the second sighting, since it writes only Cratekit's record; the first offer of two tracks aborted so A197 takes one; the budget's hour waited out rather than raised; `delete review` run from the session and its offered set read through the planner before `trash`; Cotonete, Parribean Disco left in the Trash and off its TIDAL playlist, since trashing it was the card's proof (put back from the volume's Trash and re-added on TIDAL if wanted); Auto Analysis turned on at this visit, last, so the throwaways were not analysed.
