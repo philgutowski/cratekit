@@ -15,8 +15,10 @@ library's mirror carries its marker, the copy is refused.
 
 **Measured cost.** Driven at round one with a directory copy of the library,
 not a product verb: the copy's backup rewrote the first library's mirror,
-with what it replaced in the dated archive. Whether a second library is made
-that way is unmeasured; `crate fork` (#1105) was being built beside this.
+with what it replaced in the dated archive. `crate fork` (U975, #1105), merged
+into this branch before it landed, leaves the fact file behind
+(`ForkAnswer.LEFT_BEHIND` in `core/state_files.py`), so the fork is not a
+producer; a copy made outside the product is.
 
 **Closes when:** the first library's next backup marks its destinations,
 which the attended sitting for the second library (#1108) runs first, or the

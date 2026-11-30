@@ -478,6 +478,28 @@ def _mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
     return tuple(patterns)
 
 
+def mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
+    """The backup mirror's own excludes, for another copy of the library root that
+    must leave out what the mirror leaves out: the fork's music half (U975)."""
+    return _mirror_excludes(cfg)
+
+
+def exclude_args(patterns: Sequence[str]) -> tuple[str, ...]:
+    """Patterns as rclone's ``--exclude`` arguments, spelled as the mirror spells them."""
+    return _exclude_args(patterns)
+
+
+def rclone_path() -> str:
+    """The rclone this installation runs, or a refusal naming it as missing."""
+    return _rclone()
+
+
+def stamp_time(stamp: str) -> datetime:
+    """When a snapshot stamped by :func:`stamp_for` was taken, in UTC. A value
+    :func:`is_stamp` refuses raises ``ValueError``."""
+    return datetime.strptime(f"{stamp}+0000", f"{_STAMP_FORMAT}%z")
+
+
 def plan_backup(
     cfg: config.Config, *, now: datetime | None = None,
     process_lister: ProcessLister | None = None, archive_keep: int = DEFAULT_ARCHIVE_KEEP,
@@ -1569,6 +1591,7 @@ __all__ = [
     "LIST_SNAPSHOT_CONTENTS", "RESTORE_MIRROR", "RESTORE_SHARE", "SNAPSHOT_SHARE",
     "RestorePlan", "ShareRestore", "absent_analysis_share", "comparison_mode",
     "comparison_report", "database_fileset", "database_target_for", "dry_run_argv",
+    "exclude_args", "mirror_excludes", "rclone_path", "stamp_time",
     "latest_snapshot", "plan_backup", "snapshot_filenames", "plan_payload", "plan_restore",
     "outcome_payload", "quick_report", "rekordbox_processes_running", "run_backup",
     "run_restore", "running_process_names", "share_destination", "share_is_held",

@@ -978,6 +978,9 @@ def recover_under_bare_metal_session(
         acknowledged=accepted,
         terminal=terminal, identity_provider=identity_provider,
         mount_enumerator=mount_enumerator, mount_probe=mount_probe,
+        # The recovered state is the replacement drive's (U975); a rehearsal
+        # writes nothing.
+        records_target_volume=not dry_run,
     ) as held:
         try:
             decided = backup.plan_restore(
