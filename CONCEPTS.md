@@ -623,6 +623,16 @@ dated snapshot, after the database set. Only a snapshot marked for this library
 can be a restore's default; others restore only when **named**, typed by a
 person.
 
+### Destination marker
+The same empty file `library-volume.<identity>` in the top folder of a files
+mirror (`backup.dest`) and its archive root (`backup.archive_root`), naming the
+library they belong to (U977). Written as the first act of the first files
+backup to them, before anything is sent, kept out of the sync by an anchored
+exclude, and read by one rule
+(`modules/tools/backup_owner.py`) that the backup, setup, doctor and the
+restore of the mirror share. Two libraries may share a snapshot root, never a
+marked destination.
+
 ### Bare metal recovery
 Recovery onto a replacement drive when the library volume is gone, unlike a
 **restore** to an earlier state. It passes substitute gates (library truly
@@ -727,6 +737,24 @@ a test; not every test is a guard. A guard can hold nothing when:
 
 A guard whose remedies only make it report more is a design finding, never a
 reason to widen it.
+
+### Schema fingerprint
+A digest of every table in the rekordbox database and each column's name,
+declared type, primary key and not null, read through the binding and never a
+row, in any table order (U978). Recorded once as the **baseline** in the
+installation's `rekordbox_versions` state, by setup, by the first committed
+write under the pinned version of a verb that opens the database to write, or
+by `rekordbox accept`; never in `config.toml`.
+
+### Accepted version
+A rekordbox version that is not the pin, let through because a probe of a
+disposable copy read the key, `DBVersion`, the integrity check, the canary and
+the fingerprint all as the baseline's (U978). Probed once, **unconfirmed**
+until the first committed write under it records its date. A version whose
+probe failed, or whose database no longer matches after it was accepted, is
+**refused**: write intent opens refuse and probe it again each time, and a
+person may accept only a changed fingerprint, never a changed key, schema
+version, integrity check or canary.
 
 ### Layer
 A module's rank, enforced by `tests/test_layering.py`: foundation, domain,

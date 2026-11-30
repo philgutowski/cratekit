@@ -353,6 +353,12 @@ STATE_FILES: tuple[StateFile, ...] = (
         medium=Medium.KEYCHAIN,
     ),
     _installation(
+        "rekordbox_versions", "rekordbox_versions.json",
+        "The schema fingerprint a rekordbox update is judged by, and each version accepted or "
+        "refused against it (U978). A fact about this machine's rekordbox, beside the config whose "
+        "pin it extends; never in the config, which only a person changes.",
+    ),
+    _installation(
         "provider_folder_cache", "provider_folder_cache.json",
         "Remote folder identifiers keyed by year. They describe the remote ACCOUNT, not the "
         "library, and a second install that loses them re-derives them for one API call.",

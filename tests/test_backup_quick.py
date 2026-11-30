@@ -127,8 +127,11 @@ def _library_as_mirrored(cfg) -> dict[str, bytes]:
 
 
 def _mirrored(cfg, tmp_path) -> dict[str, bytes]:
+    """The mirror less the fact file and the marker naming its library (U977),
+    which the library does not hold."""
     held = _held(_remote(tmp_path) / "mirror")
     held.pop(backup_facts.path_for(cfg).relative_to(cfg.library.root).as_posix(), None)
+    held.pop(backup.identity_marker(cfg.library.volume_id), None)
     return held
 
 

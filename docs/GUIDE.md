@@ -16,7 +16,9 @@ crate doctor
   identity, download staging, the profile, the taxonomy and the backup
   destinations. It offers to record each credential the profile needs, and
   proposes a rekordbox version pin and any location prefix rule, which only a
-  yes adopts. Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
+  yes adopts. With the pin it records the database's schema fingerprint, read
+  off a copy, which is what lets a rekordbox update through on its own
+  ([When rekordbox updates itself](#when-rekordbox-updates-itself)). Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
   answers unless a flag changes one, and ends by running doctor. The one
   exception is a library root holding a finished fork made on the drive
   mounted there, whose identity setup records in place of the one kept.
@@ -129,7 +131,9 @@ Cratekit reaches your rekordbox library three ways:
   rekordbox.
 - **The guarded write** is the only path to the live database. It refuses
   unless the recorded library volume is mounted, rekordbox and
-  `rekordboxAgent` are both closed, the pinned versions match and a backup
+  `rekordboxAgent` are both closed, the pinned versions match (or a rekordbox
+  update was accepted by a probe of a copy,
+  [When rekordbox updates itself](#when-rekordbox-updates-itself)) and a backup
   acknowledgment is on record. It snapshots first, reads the copy back, and
   flushes it to the library's drive before recording it as verified, so the
   restore point is on the disk before anything is written; a snapshot that
@@ -360,17 +364,20 @@ Then, in order:
 **The rekordbox visit.** Cratekit never analyses inside rekordbox and never
 writes a grid. Open rekordbox, select `INBOX / Analyze` and run Analyze Tracks:
 rows with the `dyn` My Tag first, with Analysis Mode Dynamic; then rows without
-`dyn` last, with Analysis Mode Normal, high precision off, BPM/Grid, Phrase and
-KEY on, the Dynamic run's other settings the same. The order matters: the last
+`dyn` last, with Analysis Mode Normal, high precision off, BPM/Grid, Phrase,
+KEY and Vocal on, CUE off, the Dynamic run's other settings the same. Vocal is
+on so that rekordbox's own vocal reading exists for every new row. The order matters: the last
 Analyze Tracks run sets the mode the next launch's Auto Analysis dialog shows,
 so a visit that ends on Dynamic leaves that dialog reading Dynamic.
 
 With Auto Analysis on in rekordbox's preferences the visit is shorter. Open
 rekordbox and bring its window to the front: it raises one dialog saying Auto
 Analysis is starting, with the fields it will use. Press OK only when it shows
-every one of the Normal settings above with Vocal and CUE off and no field set
+every one of the Normal settings above and no field set
 otherwise, and it analyses every row waiting with no selection; otherwise,
-Cancel it and select as above. Auto Analysis runs on its preference's own
+Cancel it and select as above. Until rekordbox's own Analysis preference has
+Vocal on, the dialog is expected to show Vocal off, and then it is cancelled
+and Analyze Tracks sets it. Auto Analysis runs on its preference's own
 mode, so rows with `dyn` still take Analyze Tracks with Dynamic, and after
 them one row without `dyn` takes Analyze Tracks with Normal again, so the
 visit ends on Normal; a batch whose every row has `dyn` ends on Dynamic, and
@@ -1912,7 +1919,9 @@ long it took and when the next full check is due:
   doctor's `backup.full_comparison` asks for one every thirty days.
 - **quick**: between full checks, the library is compared with Cratekit's own
   record of what the last backup left, and only the files added, changed or
-  removed are sent or moved to the dated archive, without listing the remote.
+  removed are sent or moved to the dated archive, without listing the
+  remote's contents (only the top folders of the mirror and the archive root,
+  below).
 - **skip**: nothing changed, so nothing is sent.
 
 Before any of the three, the files backup proves the root is the library,
@@ -1932,6 +1941,35 @@ one emptied before, is mirrored with rclone told to delete nothing from the
 remote, so a remote holding files it lacks fails that run rather than
 archiving them; a skip and a quick run of its state folder are planned as
 any other.
+
+**Each library backs up to its own mirror and archive root.** Two libraries
+may share one cloud drive, never `backup.dest` or `backup.archive_root`: a
+second library synced onto the first one's mirror would turn it into a copy of
+itself. So each of the two carries a marker, the empty file
+`library-volume.<identity>` in its top folder, written by the first files
+backup there before it sends anything, so a first backup cut off part way is
+retried as this library's (a rehearsal writes none; a marker that cannot be
+written stops the backup before it sends), and kept out of the sync, which is
+why the first backup after upgrading is a full check. Before anything
+is sent, the files backup lists each of the two once and refuses
+`backup-destination-foreign` when one is marked for another library, or holds
+files and no marker while this library's record of its backups does not name
+it (the record names the mirror of the last completed files backup, and its
+archive root once a backup since the markers were introduced has completed); it refuses `backup-destination-unreadable`
+when one cannot be listed, a skip and a quick run included, since each lists
+the two top folders. Nothing is sent or archived either way. An empty or
+absent folder is claimed by the first backup to it, and a mirror this library
+wrote before the markers existed is claimed with no step. A library whose
+`volume_id` is not a plain name, a UUID or serial, writes no marker and is
+warned: nothing then keeps another library off its destinations, and a first
+backup of it cut off part way is refused when retried, which an empty folder
+answers. `crate setup` reads the same markers when the module is on and refuses
+another library's destination before saving, and doctor's
+`backup.destinations` says whose each one is. `db_dest_root` **may** be shared:
+each dated snapshot carries its own marker, the analysis share is kept per
+identity, and a restore with no stamp takes the newest of the eight newest
+snapshots marked for this library, so a library whose snapshots are more than
+eight behind another's on the same root is restored by naming its stamp.
 
 A quick run that completes resets the files age, since the remote then holds
 everything. A skip resets it too, because the comparison proved nothing
@@ -1960,7 +1998,9 @@ needs `--discard SESSION_ID` for each.
 - `--from-backup` pulls the newest snapshot of this library's volume;
   `--snapshot STAMP` names one; `--snapshot-volume IDENTITY` accepts a
   snapshot taken before a drive was replaced, for that one restore;
-  `--include-mirror` pulls the music too.
+  `--include-mirror` pulls the music too, and refuses a mirror marked for
+  another library unless `--snapshot-volume` names that library's volume, as
+  `restore bare-metal` does.
 - `--target DIR` rehearses the database half elsewhere, rolling nothing back,
   and refuses the library or anything inside it. It puts `share` back beside
   the restored database; a live restore withholds it, so move it into place
@@ -1973,7 +2013,54 @@ needs `--discard SESSION_ID` for each.
   it again; a mirror half that stopped needs nothing removed. A recovery that
   completes records the recovered state as the new drive's. Afterwards run `crate doctor` and
   `crate setup --library-root PATH --volume-id ID` to record the new drive,
-  then `crate converge`.
+  then `crate converge`. The mirror and the archive root still carry the
+  lost drive's marker, so setup refuses `backup-destination-foreign` and
+  names the file `library-volume.<old identity>`: delete it from both with
+  `rclone deletefile` and run setup again. The recovered library's record of
+  its backups claims them for the new drive at its next backup when the
+  mirror carried that record, which it does from the second backup sent to
+  it; a library recovered after only one, refused again, backs up to empty
+  folders instead.
+
+### When rekordbox updates itself
+
+A verb that opens the database to write is judged against the rekordbox
+version you pinned; the tree writes of `route` and `rebuild` open it without
+that check today, as a residual records. When rekordbox updates itself, the
+first such write under the new version copies the
+database to a temporary folder and checks five things there: the key still
+opens it, its schema version is the pinned one, SQLite's integrity check reads
+ok, the tables Cratekit reads still read, and the schema fingerprint (every
+table and column, never a row) is the one recorded. All five hold and the new
+version is accepted, recorded in the installation's state folder, and the
+write goes on; the pin in `config.toml` stays as you wrote it. It is probed
+once, and doctor's `rekordbox.pins` line reads ok, naming the version, the day
+it was accepted and whether a write has confirmed it.
+
+The fingerprint is recorded by `crate setup` with the pin, or by the first
+committed write under the pinned version of a verb that opens the database to
+write. Until one is, a new version refuses those writes as before
+(`app-version-pin-drift`). A version accepted earlier whose database no longer
+matches its fingerprint refuses with `app-version-probe-refused`, read off the
+open database with no copy, and loses its acceptance.
+
+When the check fails, those writes refuse with `app-version-probe-refused`,
+naming the check and, for the fingerprint, the tables and columns added,
+removed or changed. A refused version is probed again at the next write, so a
+database put back as it was is accepted with no one asked. For a changed
+fingerprint, read the difference, then:
+
+```bash
+crate rekordbox accept
+```
+
+It runs the same check, with rekordbox and its agent quit, shows the
+difference at its gate, and on `apply` records the installed version and the
+new fingerprint as the baseline, naming at the gate a version record it could
+not read and would replace. It refuses a changed schema version or a key that
+does not open, which need a Cratekit update, and a failed integrity check or
+canary read, which are the database's own trouble, not a new pin. Over an
+unchanged database it records the version with no gate.
 
 ### Give a second person their own library
 
@@ -2201,7 +2288,19 @@ crate session ack --as app
 It mints only while both backup ages are under five days, and refuses
 otherwise, or when either age is unknown, as
 `backup-acknowledgment-backup-too-old`; an acknowledgment already valid is
-reported, not minted again. The app is held to the ages even at a terminal,
+reported, not minted again. When it can tell the library volume is not at
+the configured root, every way of minting, from a terminal or in one
+command, refuses before it reads an age or writes
+anything, as `library-volume-unmounted` or `library-volume-mismatch`, and
+says what it found at the configured root. Mount the library volume there
+and run it again. Where the volume's identity can be read, as on a Mac
+with the identity setup records, that covers the volume ejected, even where
+it leaves its folder behind, mounted somewhere else, another volume at the
+root, and the library folder missing from the volume. Where none can be
+read, it refuses a root that is not there and a folder left where volumes
+mount on the system's own disk, and it cannot tell another volume, or a
+folder on one, at the root, nor a volume mounted by hand outside the
+system's mount folders. The app is held to the ages even at a terminal,
 and so is an answer to the gate given `--actor app`. The record says which
 rule minted it, `session-ages` or `terminal`, and in `decided_by` who
 answered, `session`, `app` or the name given.
@@ -2253,8 +2352,12 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-agent-unwritten` | The night pass's plist could not be written or removed, the reason in the message. On a replace, the earlier schedule is booted out and its plist kept until the next login. Make your `Library/LaunchAgents` writable and install again. |
 | `schedule-platform-unsupported` | `crate schedule install`, `show` and `remove` need launchd, which is macOS's. Run `crate sync night` from this platform's own scheduler, or by hand. |
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
+| `app-version-pin-drift` | rekordbox updated and no database fingerprint is recorded to judge it by. `crate rekordbox accept` with rekordbox quit ([When rekordbox updates itself](#when-rekordbox-updates-itself)). |
+| `app-version-probe-refused` | rekordbox updated and a check failed, on a copy or, for a version accepted earlier, on the open database; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. A failed integrity check or canary read: the database's own trouble, `crate doctor` first. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
+| `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
+| `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
 | `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |
@@ -2280,7 +2383,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, ISRC answers | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, ISRC answers, the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |
@@ -2325,7 +2428,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `rekordbox.pinned_pyrekordbox` | `"0.4.4"` |
 | `rekordbox.pinned_db_version` | `"6000"` |
 | `rekordbox.pinned_app_version` | unset (unset refuses every database write; setup proposes one) |
-| `rekordbox.validated_on` | unset (the date the pin was confirmed against a real write) |
+| `rekordbox.validated_on` | unset (the date the pin was confirmed against a real write; a version accepted after an update keeps its own date in `rekordbox_versions.json`, never here) |
 | `rekordbox.app_path` | unset |
 | `backup.remote` | unset (read from the destinations) |
 | `backup.dest` | unset, an rclone `remote:path` |

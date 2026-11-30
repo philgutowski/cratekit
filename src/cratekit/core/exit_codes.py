@@ -107,6 +107,9 @@ class Remedy(StrEnum):
     # refuses even the owner, so it is not a permission.
     UNLOCK_PATH = "unlock-path"
     REVALIDATE_PINS = "revalidate-pins"
+    #: U978. A rekordbox update whose database a probe found changed, or that
+    #: no recorded fingerprint can judge, is recorded by a person after reading it.
+    ACCEPT_REKORDBOX_VERSION = "accept-rekordbox-version"
     REBUILD_TREE = "rebuild-tree"
     RESTORE_FROM_SNAPSHOT = "restore-from-snapshot"
     DISABLE_CLOUD_SYNC = "disable-cloud-sync"

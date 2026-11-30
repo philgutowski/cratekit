@@ -35,6 +35,7 @@ from cratekit.core import (
     preflight,
     processes,
     profiles,
+    rb_versions,
     rb_writer,
     secrets,
     taxonomy,
@@ -878,11 +879,57 @@ def _refuse_a_database_that_is_not_one(cfg: config.Config) -> None:
         pass
 
 
+def _refuse_another_librarys_destination(cfg: config.Config, machine: doctor.Probes) -> str:
+    """Refuse, writing nothing, a mirror or archive root another library holds (U977).
+
+    The rule is the backup's own, over one listing of each destination. Asked
+    only when the backup module is on and both are recorded; a destination
+    nobody could read, or no rclone, is said and left to the first backup,
+    which refuses it then. Returns what was read, or empty when not asked.
+    """
+    if "backup" not in cfg.membership().modules:
+        return ""
+    if not (cfg.backup.dest or "").strip() or not (cfg.backup.archive_root or "").strip():
+        return ""
+    rclone = machine.find_binary("rclone")
+    if rclone is None:
+        return (
+            "rclone is not installed here, so whose the backup destinations are was "
+            "not read; the first backup reads it and refuses another library's"
+        )
+    from cratekit.cli import exit_codes as reservations
+    from cratekit.modules.tools import backup, backup_owner
+
+    owned = backup_owner.destinations(cfg, rclone=rclone, runner=machine.backup_runner)
+    refused = next(
+        (o for o in owned if o.verdict in (backup_owner.Verdict.FOREIGN,
+                                           backup_owner.Verdict.UNMARKED)),
+        None,
+    )
+    if refused is not None:
+        slug = str(backup.Refusal.DESTINATION_FOREIGN)
+        raise CratekitError(
+            Cause(
+                reason=slug,
+                message=refused.detail.replace(
+                    "nothing was sent or archived", "nothing was saved"
+                ),
+                remediation=reservations.remediation_for(slug),
+                scope=Scope.RUN,
+                origin=("cli.setup",),
+                detail={"key": refused.key, "location": refused.location,
+                        "verdict": refused.verdict.value, "owners": list(refused.owners)},
+            )
+        )
+    return "; ".join(backup_owner.described(o) for o in owned)
+
+
 def _propose_pin(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) -> bool:
     """Offer the installed rekordbox version as the pin. Return whether it was taken.
 
     Recorded only on a yes (S2). ``rekordbox.validated_on`` is never written,
-    since this verb has made no real write to confirm the pin against.
+    since this verb has made no real write to confirm the pin against. The
+    database fingerprint is recorded with it (U978), read off a copy.
     """
     if cfg.rekordbox.pinned_app_version:
         wizard.note(
@@ -929,7 +976,47 @@ def _propose_pin(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) 
             f"confirmed against a real write is still unset, and doctor reports it"
         ),
     )
+    _record_fingerprint(wizard, cfg, installed)
     return True
+
+
+def _record_fingerprint(wizard: _Wizard, cfg: config.Config, installed: str) -> None:
+    """Record the database's schema fingerprint beside the pin, read off a copy (U978).
+
+    A rekordbox update is accepted on its own only against a recorded
+    fingerprint. One already recorded, or a record that cannot be read, is
+    left alone; a database this cannot copy (rekordbox running, no file) is
+    noted, and the first write under the pin records it instead.
+    """
+    title = "rekordbox database fingerprint"
+    record = rb_versions.load_record()
+    if record.unreadable is not None or record.baseline is not None:
+        wizard.note(
+            "setup.fingerprint", title, doctor.Status.INFO,
+            "a fingerprint record is already present; left alone",
+        )
+        return
+    try:
+        with rb_writer.read_only_copy(Path(cfg.library.db_path), cfg=cfg) as db:
+            shape = rb_versions.schema_shape(db)
+        record.baseline = rb_versions.baseline_entry(installed, shape, "setup")
+        rb_versions.save_record(record)
+    except (CratekitError, OSError, processes.AbsenceUnconfirmed) as exc:
+        wizard.note(
+            "setup.fingerprint", title, doctor.Status.INFO,
+            (
+                f"not recorded, since a copy of the database could not be read ({exc}); "
+                f"the first write under the pin records it"
+            ),
+        )
+        return
+    wizard.note(
+        "setup.fingerprint", title, doctor.Status.OK,
+        (
+            f"recorded under rekordbox {installed}, so a rekordbox update over an "
+            f"unchanged database is accepted at its first write"
+        ),
+    )
 
 
 def _propose_prefix_map(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) -> bool:
@@ -1524,6 +1611,11 @@ def setup(ctx: "Context") -> Envelope:
     library_identity.assert_library_belongs_here(
         cfg, _observed_identity(cfg.library.root, machine) or cfg.library.volume_id
     )
+    # Another library's backup destination is refused here, not at the first
+    # backup (U977); what was read is said.
+    said = _refuse_another_librarys_destination(cfg, machine)
+    if said:
+        wizard.note("setup.backup_destinations", "backup destinations", doctor.Status.INFO, said)
     # The pin and the drive rule go into the same document so the file is saved
     # once, leaving no window with them missing (R-372).
     _propose_pin(wizard, document, cfg)

@@ -234,6 +234,13 @@
         "title": "backup remote"
       },
       {
+        "detail": "backup.dest or backup.archive_root is not recorded, so there is no destination to read; backup.remote says how to record them",
+        "key": "backup.destinations",
+        "remedy": null,
+        "status": "info",
+        "title": "backup destinations"
+      },
+      {
         "detail": "DEADCA7 is not installed here, so nothing else writes the library beside rekordbox",
         "key": "deadca7.push",
         "remedy": null,

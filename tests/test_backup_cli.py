@@ -70,12 +70,16 @@ def _nothing_is_running(monkeypatch):
 
 
 def _stand_in_rclone(monkeypatch, tmp_path, name: str, lsf: str) -> Path:
-    """A logging rclone on the ONE seam the product ships, answering ``lsf`` with ``lsf``."""
+    """A logging rclone on the ONE seam the product ships, answering ``lsf`` with
+    ``lsf``, except a listing of a files destination, which is empty."""
     log = tmp_path / f"{name}-invocations.log"
     program = tmp_path / f"fake-{name}"
     program.write_text(
         "#!/bin/sh\n"
         f'printf "%s\\n" "$*" >> "{log}"\n'
+        # A files destination's own listing (U977), lsf and the folder alone,
+        # names nothing: each one here is empty, so the first backup claims it.
+        'case "$1 $#" in "lsf 2") case "$2" in */current/) ;; *) exit 0 ;; esac ;; esac\n'
         f'case " $* " in *" lsf "*) {lsf} ;; esac\n'
         "exit 0\n"
     )
@@ -118,11 +122,15 @@ def _drive(argv: list[str]) -> tuple[int, dict]:
 
 
 def _answering(returncode: int, *, stdout: str = "", stderr: str = ""):
-    """A runner that gives every command one answer, and records what it was asked."""
+    """A runner that gives every command one answer, and records what it was asked.
+    A files destination's own listing (U977) answers empty, so the portion is
+    planned and its transfer is what meets the answer."""
     seen: list[backup.Command] = []
 
     def runner(command: backup.Command) -> backup.CommandResult:
         seen.append(command)
+        if command.label == backup.LIST_DESTINATION:
+            return backup.CommandResult(returncode=0)
         return backup.CommandResult(returncode=returncode, stdout=stdout, stderr=stderr)
 
     runner.seen = seen  # type: ignore[attr-defined]
@@ -304,7 +312,11 @@ def test_a_run_that_succeeded_publishes_an_age_the_session_reads_back(cfg, rclon
     assert all(entry.age == timedelta(0) for entry in after.values()), after
 
     shown = session.record_acknowledgment(
-        cfg, now=MOMENT, terminal=lambda: True
+        cfg,
+        now=MOMENT,
+        terminal=lambda: True,
+        identity_provider=lambda _path: cfg.library.volume_id,
+        mount_enumerator=lambda: (),
     ).shown
     assert {entry.portion: entry.state for entry in shown} == {
         "files": "known",
@@ -339,7 +351,11 @@ def test_a_run_whose_every_transfer_failed_publishes_no_age_at_all(cfg, rclone):
     }, after
 
     shown = session.record_acknowledgment(
-        cfg, now=MOMENT, terminal=lambda: True
+        cfg,
+        now=MOMENT,
+        terminal=lambda: True,
+        identity_provider=lambda _path: cfg.library.volume_id,
+        mount_enumerator=lambda: (),
     ).shown
     assert {entry.portion: entry.state for entry in shown} == {
         "files": "never-recorded",
@@ -1806,7 +1822,11 @@ def test_every_command_the_engine_ran_is_paired_with_its_own_return_code(cfg, rc
         {}, portion=backup_facts.Portion.FILES, cfg=cfg, runner=listing_fails, read_back=False
     )
     commands = report["portions"][0]["commands"]
-    assert [c["returncode"] for c in commands if "lsf" in c["argv"]] == [3], commands
+    # The two destination listings the plan read (U977), then the rotation's.
+    assert [c["returncode"] for c in commands if "lsf" in c["argv"]] == [3, 3, 3], commands
+    assert [c["label"] for c in commands if "lsf" in c["argv"]] == [
+        backup.LIST_DESTINATION, backup.LIST_DESTINATION, backup.PRUNE_ARCHIVE,
+    ], commands
     assert all(c["returncode"] == 0 for c in commands if "lsf" not in c["argv"]), commands
 
 

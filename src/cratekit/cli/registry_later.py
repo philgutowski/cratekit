@@ -934,4 +934,28 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    # ── A rekordbox update recorded after a person reads it (U978) ──────────
+    Entry(
+        name="rekordbox.accept",
+        summary=(
+            "probe the installed rekordbox on a copy of the database and, after you read "
+            "the schema difference, record it as the version a write intent open is judged by"
+        ),
+        module="cratekit.cli.verbs.rekordbox_accept", builder="build",
+        handler_key="rekordbox.accept",
+        # No feature row. Core: every write opens under the version it records.
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: Installation state only, never the configuration and never the
+        #: database, which it reads through a disposable copy.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+        gates=(
+            GateSpec(
+                name="rekordbox.accept.apply", options=("apply", "abort"),
+                prompt="Record this rekordbox version and its database schema as the baseline?",
+                #: Explicit: every later write is judged against what it records.
+                explicit=True, digest_source="plan",
+            ),
+        ),
+    ),
 )

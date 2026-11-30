@@ -799,7 +799,12 @@ def test_a_library_with_no_record_gains_one_at_its_next_gated_session(library):
     # A library as every library is before U975: real state, and no record.
     shutil.rmtree(config.library_state_dir(library.cfg))
     assert library_identity.recorded_volume(library.cfg) is None
-    session.record_acknowledgment(library.cfg, terminal=lambda: True)
+    # The seams the gates are given below, since the mint asks the mount rule
+    # too (R-2096) and on a Mac the real provider reads the temp disk.
+    session.record_acknowledgment(
+        library.cfg, terminal=lambda: True, identity_provider=lambda _path: SOURCE,
+        mount_enumerator=lambda: (),
+    )
     with session.assert_gates(
         library.cfg, workflow="test", identity_provider=lambda _path: SOURCE,
         mount_enumerator=lambda: (),

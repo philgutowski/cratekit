@@ -545,6 +545,45 @@ _REMOTE_TRASH_POLICY: Mapping[str, TrashPolicy] = MappingProxyType(
 _NON_TRASHING_REMOTE_TYPES: frozenset[str] = frozenset({"local", "sftp", "ftp"})
 
 
+def _check_backup_destinations(inputs: _Inputs) -> Finding:
+    """Whose each files destination is, by the rule the backup itself reads (U977).
+
+    FAIL where another library's marker, or files no marker or record accounts
+    for, would refuse the next backup; INFO where nothing could be read.
+    """
+    key, title = "backup.destinations", "backup destinations"
+    if inputs.cfg is None:
+        return _unchecked(key, title)
+    cfg = inputs.cfg
+    if "backup" not in inputs.membership.modules:
+        return Finding(key=key, title=title, status=Status.INFO,
+                       detail="the backup module is off in this profile")
+    if not (cfg.backup.dest or "").strip() or not (cfg.backup.archive_root or "").strip():
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail="backup.dest or backup.archive_root is not recorded, so there is no "
+            "destination to read; backup.remote says how to record them",
+        )
+    rclone = inputs.probes.find_binary("rclone")
+    if rclone is None:
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail="rclone is not installed here, so whose the backup destinations are "
+            "was not read",
+        )
+    from cratekit.modules.tools import backup_owner
+
+    owned = backup_owner.destinations(cfg, rclone=rclone, runner=inputs.probes.backup_runner)
+    said = "; ".join(backup_owner.described(o) for o in owned)
+    verdicts = {o.verdict for o in owned}
+    if verdicts & {backup_owner.Verdict.FOREIGN, backup_owner.Verdict.UNMARKED}:
+        return Finding(key=key, title=title, status=Status.FAIL, detail=said,
+                       remedy=Remedy.FIX_CONFIG_VALUES)
+    if backup_owner.Verdict.UNREADABLE in verdicts:
+        return Finding(key=key, title=title, status=Status.INFO, detail=said)
+    return Finding(key=key, title=title, status=Status.OK, detail=said)
+
+
 def _check_backup_remote(inputs: _Inputs) -> Finding:
     key, title = "backup.remote", "backup remote"
     if inputs.cfg is None:

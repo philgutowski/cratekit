@@ -1785,3 +1785,531 @@ table is at its cap of 25.
 
 **Closes when:** the composite row is measured, or one of the two layers is
 removed and the other is the named guard.
+
+---
+
+## R-2113. U977 reads the brief's "check run" as the dry run rehearsal, so a backup run with --check claims an unmarked destination like any backup
+
+**Found:** at the build of #1107, U977, 2026-11-30.
+
+**The mechanism.** The brief says the check run and the plan report the same
+verdict as the real run and write no marker. `crate backup run --dry-run` is
+the rehearsal and writes none (`run_backup` runs the claims only when
+`dry_run` is false). `crate backup run --check` is a real full check that
+transfers, so it claims an empty or recorded destination,
+as any real backup does, before it sends. Both report the same verdict, read by the same
+plan. The conservative reading was taken since a `--check` run already sends
+and archives.
+
+**Measured cost.** None driven: a person who reads "check" as the full check
+sees a marker written by it, which is what the next ordinary backup would
+write anyway.
+
+**Closes when:** Phillip says which he meant; ledger only.
+
+---
+
+## R-2114. A library made by copying another's drive carries its record of backups, which claims the first library's mirror while that mirror is still unmarked
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** An unmarked destination holding files is claimed by the
+library whose files fact records a completed backup to it
+(`backup_owner._vouched`). The fact lives in the library's state folder, so a
+second library made by copying the first one's drive, then given its own
+volume identity and left on the same `backup.dest`, carries the first
+library's fact and claims its mirror at its first backup, if the first
+library has not backed up since U977 and so not yet marked it. Once the first
+library's mirror carries its marker, the copy is refused.
+
+**Measured cost.** Driven at round one with a directory copy of the library,
+not a product verb: the copy's backup rewrote the first library's mirror,
+with what it replaced in the dated archive. `crate fork` (U975, #1105), merged
+into this branch before it landed, leaves the fact file behind
+(`ForkAnswer.LEFT_BEHIND` in `core/state_files.py`), so the fork is not a
+producer; a copy made outside the product is.
+
+**Closes when:** the first library's next backup marks its destinations,
+which the attended sitting for the second library (#1108) runs first, or the
+fact records the identity that wrote it and a copy's differing identity
+vouches for nothing. Ledger only.
+
+---
+
+## R-2115. --snapshot-volume names the identity both the snapshot and the mirror of a restore are held to, so naming another library's mirror also names its snapshot
+
+**Found:** at the build of #1107, U977, 2026-11-30.
+
+**The mechanism.** `crate restore run --include-mirror` and `crate restore
+bare-metal` refuse a mirror marked for another library unless
+`--snapshot-volume` names it (`backup_owner.assert_mirror_restorable`). The
+same flag is the identity the snapshot is held to, so a person cannot pull
+library A's database with library B's mirror in one restore. That is the
+conservative pairing: a recovery mixing two libraries is not a case the brief
+asks for, and the flag was already the one place a person names an identity.
+
+**Measured cost.** None driven; a mixed restore takes two restores.
+
+**Closes when:** a person asks for a mixed restore; ledger only.
+
+---
+
+## R-2116. A restore of the mirror reads whose the mirror is only after its gate is answered, so a person approves a plan the run then refuses
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** `crate restore run --from-backup --include-mirror` offers
+its gate with the mirror in the plan before `plan_restore` lists the mirror;
+the listing runs in the second act, under the gate, through
+`backup_owner.assert_mirror_restorable`, and refuses there
+(`backup-destination-foreign`, or `backup-destination-unreadable`). A snapshot
+mismatch, read by `resolve_snapshot` before the gate, refuses earlier.
+
+**Measured cost.** Driven at round one: the first act exits 10 offering the
+mirror, the second exits 30 (41 when unlistable). Nothing is pulled or
+cleared, so the cost is one approval given over a plan that cannot run.
+
+**Closes when:** the offer reads the mirror's marker before the gate, as it
+reads the snapshot's. Ledger only.
+
+---
+
+## R-2117. Two libraries whose first backups to one empty destination list it before either writes its marker both claim it, and both are refused from then on
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** The plan lists a destination, and the run writes the
+marker as its first act. Two libraries planning against the same empty folder
+inside that window both find it empty and both write their markers; the
+folder then carries two identities and both libraries are refused
+`backup-destination-foreign`, which names both. Round one's fix moved the
+marker ahead of the transfer, so the window is the time between the listing
+and the marker, not the length of the sync.
+
+**Measured cost.** Driven at round one by interleaving two plans and two runs
+in one process, before the fix narrowed it; no two machines were driven. No
+data is lost: both are refused before either sends again.
+
+**Closes when:** two libraries are seen claiming one folder at once, then a
+claim that reads the folder back after writing. Ledger only.
+
+---
+
+## R-2118. Doctor fails backup.destinations for a library whose drive is unplugged before its first marked backup, saying the record names no backup
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** `doctor_backup._check_backup_destinations` reads the files
+fact from the library's state folder. With the drive unplugged the fact
+cannot be found, so an unmarked mirror holding files reads as no record and
+the check fails, telling the person to name an empty folder. The backup
+itself refuses `library-root-absent` first, correctly.
+
+**Measured cost.** Driven at the check function, not the verb: a false
+instruction in doctor, for a library that has not backed up since U977 and
+whose drive is unplugged. It ends at that library's first marked backup.
+
+**Closes when:** the check says the record could not be read when the library
+root is absent. Ledger only.
+
+---
+
+## R-2119. The listing doctor and setup make of each backup destination has no timeout, where doctor's other probes stop at ten seconds
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** `doctor_model.Probes.backup_runner` runs the backup's own
+`subprocess_runner`, which sets no timeout, so a remote that hangs holds
+`crate doctor` and `crate setup` as long as rclone waits. Setup lists both
+destinations and then runs doctor, which lists them again.
+
+**Measured cost.** Not driven: no hanging remote was available here.
+
+**Closes when:** the probe runs with a timeout and a timed out listing reads
+as unread. Ledger only.
+
+---
+
+## R-2120. A library recovered onto a replacement drive after only one backup cannot claim its own mirror, since the mirror never carried its record of backups
+
+**Found:** at the review of #1107, U977, round two, 2026-11-30.
+
+**The mechanism.** The mirror carries the files fact only from the second
+transferring backup on, since the fact is written after each sync and rides
+the next one. A library whose drive dies after its first backup is recovered
+by `crate restore bare-metal` with no fact; `crate setup --volume-id` then
+refuses the mirror marked for the lost drive's identity, and once the person
+deletes the markers as the refusal says, the mirror is unmarked, holds files
+and is vouched for by nothing, so setup, doctor and backup refuse it as
+unmarked. The way on is an empty folder, which uploads the library again.
+The refusal, the reserved steps and the guide now say so rather than promise
+the claim. No product path moves a marker, the conservative call: a library
+made by forking another and keeping its record could use one to take the
+first library's mirror.
+
+**Measured cost.** Driven at round two on the local remote fake: one full
+backup, two skips, the restore's own mirror command onto a new drive, a new
+identity, setup refused, markers deleted, setup refused again. A second
+transferring backup before the drive died closed it in two histories driven.
+The cost is one re-upload of the library, only for a drive lost after its
+first backup since U977.
+
+**Closes when:** a recovery from the mirror records which library it
+recovered, so the recovered library's claim rests on the recovery rather than
+on a fact the mirror may not carry; asked of Phillip on the card. Ledger only.
+
+---
+
+## R-2121. A library whose volume identity cannot be a marker and whose first backup to an empty folder is cut off part way is refused on every retry
+
+**Found:** at the review of #1107, U977, round two, 2026-11-30.
+
+**The mechanism.** The claim that lets an interrupted first backup be retried
+is the marker, written before anything is sent. `identity_marker` returns
+None for an identity that is not plainly a name (a typed `My Drive`), so such
+a library writes none, its first sync leaves files and no marker and no
+record, and the retry is refused `backup-destination-foreign` as unmarked.
+The plan warns such a library that its destinations go unmarked and that
+this retry is refused; the guide says the same.
+
+**Measured cost.** Driven at round two through the setup verb with a typed
+identity of `My Drive` (2 of 4 typed identities tried were unmarkable), a
+first sync failed part way, and two retries refused. On macOS setup reads a
+plain identity off the volume, so a person must type one. The way on is an
+empty folder, one re-upload.
+
+**Closes when:** setup refuses an identity a marker cannot name, or the files
+portion keeps a local note of the destination it began, which vouches for
+the retry. Ledger only.
+
+---
+
+## R-2122. A files fact written before the markers names no archive root, so it lets its mirror vouch for whatever unmarked archive root is configured beside it
+
+**Found:** at the review of #1107, U977, round two, 2026-11-30.
+
+**The mechanism.** `backup_owner._vouched` reads the archive root a files
+fact records under `archive_root`. A fact from before U977 has none, and the
+mirror it names vouches for the archive root configured beside it, which is
+what lets every library backing up today carry on with no step. A library
+with such a fact pointed at another library's unmarked archive root that
+holds dated folders claims it, archives into it, and its rotation may purge
+the other's folders.
+
+**Measured cost.** Driven at round two with a fact built to predate U977:
+the other library's archive gained this library's marker. Reachability
+unmeasured: it needs a second library with a pre-U977 fact, and none exists
+with one library predating the change. The window closes at each library's
+first backup after upgrading, which records the archive root (a skip
+included, driven).
+
+**Closes when:** every library has backed up once since U977. Ledger only.
+
+---
+
+## R-2123. That rclone touch creates a marker in an archive root or mirror folder that does not exist yet was not measured on real rclone, and a first backup now stops on it
+
+**Found:** at the review of #1107, U977, round two, 2026-11-30.
+
+**The mechanism.** A first backup to an absent destination writes its marker
+with `rclone touch REMOTE:PATH/library-volume.<id>` before anything is sent,
+and a marker that cannot be written stops the files portion. The local
+remote fake used by the suite makes the parent folders itself; rclone was not
+installed in the container that built U977 and its download was refused, so
+no test ran the listing or the claim through the real rclone fixture.
+
+**Measured cost.** Not driven. If a remote's `touch` refused a missing
+parent, every first backup to a new folder there would stop before sending,
+said in its refusal.
+
+**Closes when:** the attended sitting for the second library (#1108) watches
+its first claim land on the real remote, or a real rclone test drives it.
+Ledger only.
+
+---
+
+## R-2124. The sweep for Vocal off as the visit standard reads fixed phrases, so a reworded statement of the old standard passes it
+
+**Found:** at the review of #1100, U972, 2026-11-30.
+
+**The mechanism.** `test_no_sentence_in_the_tree_says_vocal_off_as_the_standard`
+in `tests/test_rekordbox_visit_skill.py` matches `Vocal off`, `Vocal and CUE
+off` and a `Vocal | off` table row, in any case on word boundaries, over the
+source, every project and shipped skill, `README.md`, `CONCEPTS.md`,
+`docs/GUIDE.md` and `docs/METHOD-local.md`. Three exemptions let the reading
+and the dated history through: a match ending `analysed with Vocal off`, `the
+dialog is expected to show Vocal off` or `while Vocal off`, in any file, and
+anything inside the visit skill's history paragraph. So "Vocal is off in
+Phillip's standard", an instruction written inside that paragraph, or "the
+standard is that every row is analysed with Vocal off" each pass, as review
+round one drove on a scratch copy.
+
+**Measured cost.** None at the head: a grep of the tree outside the records
+found no such sentence, so no producer exists today. The cost is a future
+edit that restates the old standard in words the sweep does not read, which
+the pinned table, `drift.NORMAL_SETTINGS` and the pinned sentences still
+catch wherever they are the edit's target. Review round two drove the sweep
+itself: dropping `README.md`, `docs/METHOD-local.md`, `docs/GUIDE.md` or
+`CONCEPTS.md` from its sources, or its leading word boundary, kills no test,
+since none of them holds a match today; its any case match against a case
+sensitive exemption would read a later lowercase read back ("a row analysed
+with vocal off") as an offender, a red test and no user cost; and the
+negative pin "The one field a visit moves" forbids the last wording by its
+words, so another wording of it passes.
+
+**Closes when:** the sweep reads every statement of the standard by its
+meaning rather than its words, for instance a single sentence each doc
+quotes from `drift.NORMAL_SETTINGS`, or a maintainer judges the fixed
+phrases enough. Ledger only: maintainer facing, no producer.
+
+---
+
+## R-2125. crate analyze check calls every absent vocal reading a row analysed with Vocal off, a cause it cannot know once Vocal is the standard
+
+**Found:** at the review of #1100, U972, 2026-11-30.
+
+**The mechanism.** U971's wording, outside this unit's diff:
+`intake/check_cli.py` `vocal_line` says "analysed with Vocal off" for the
+`absent` count, `intake/rekordbox_check.py` `read_vocal` gives the same as
+its why, and `docs/GUIDE.md` and `CONCEPTS.md` say `absent` means analysed
+with Vocal off. Under the standard of 2026-11-30 every run sets Vocal on, and
+the visit skill's step 4 now says a row the wait counted may not yet carry
+its vocal section, since whether rekordbox writes the `.2EX` section before
+or after the `.DAT` is not known. A row read before the section lands would
+read `absent` and be told it was analysed with Vocal off.
+
+**Measured cost.** Not driven against rekordbox, which no cloud session
+opens; review round one drove a `.2EX` with no vocal section to `absent` on
+exit 0, 12 and 27, so the label shows whatever the verdict. If the wait does
+end before the section lands, the sitting is told the settings were wrong.
+It moves no verdict, exit status or write (U971 holds the reading apart).
+
+**Closes when:** the attended trial card A243 (#1101) measures the order of
+the `.DAT` and the `.2EX` vocal section; if the section can land after the
+`.DAT`, `absent` is worded as "no vocal section", not a cause, in the check,
+its why, the guide and CONCEPTS. The same sitting reads the skill's step 4
+figure, roughly five seconds a track, which was measured with Vocal off
+(review round two); the wait's stall rule is five quiet minutes, so no wrong
+stop follows from it. Ledger only: it closes at an attended sitting.
+
+---
+
+## R-2126. With no volume identity to read, the backup acknowledgment cannot tell another volume, a folder on one, or a hand mount at the library root from the library, and mints over never recorded ages
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `core.session_ack.assert_backup_record_reachable` asks
+`core.preflight`'s read and write rules, and the write rule's refusal stands
+only on the disk the mount folders live on. Where the platform reads no
+volume identity (`null_volume_identity`, every platform but macOS and
+Windows), the mount state is `identity_unavailable`, readable whenever the
+root exists, so three shapes pass both rules: another volume mounted in the
+library's slot with a folder at the root; a folder left on another volume
+mounted inside the mount folders; and a volume mounted by hand outside the
+declared mount folders (`/mnt/NAME`), unmounted, leaving its folder on the
+system disk. `preflight.identity_source` names the last as its residual.
+
+**Measured cost.** Driven on Linux with real mounts at review round two:
+the terminal rule minted over never recorded ages and wrote
+`backup_ack.json` under the folder, and the session rule refused as
+`backup-acknowledgment-backup-too-old` saying "run a backup first". Not
+produced on a Mac, where the identity setup records is read and each shape
+reads `foreign_volume` or `not_mounted` and refuses. On such a platform the
+destructive gate refuses `identity_unavailable` whatever the root, so the
+acknowledgment minted there is never spent on a write.
+
+**Closes when:** the platform has an identity adapter, or a probe tells a
+volume's own folder from one on another disk, which R-2096's brief ruled out.
+Ledger only: no DJ on the shipped platform pays.
+
+---
+
+## R-2127. Doctor's backup rows and the status glance read a folder an ejected volume left behind as never recorded, since they ask only the read rule
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** R-2082 gated doctor's backup rows (`cli/doctor_backup.py`)
+and the glance's `backup` (`cli/status_glance.py`) on
+`preflight.library_state_is_readable`. `crate session ack` now also asks the
+write rule, whose refusal of a folder in an empty mount slot on the system's
+own disk is the only signal for that folder where no identity is read. The
+two report surfaces do not ask it, so they read the leftover folder as a
+library with no backup record.
+
+**Measured cost.** Driven at review round two on Linux, a real tmpfs at
+`/media/NAME` unmounted to leave the folder: doctor and the glance say the
+portions were never recorded while `session ack` refuses the same root as
+the volume. Not produced on a Mac with the identity recorded, where the
+leftover folder reads `foreign_volume` and both surfaces already say the
+record could not be read.
+
+**Closes when:** the two rules and the mount folder exception the
+acknowledgment composes move into `core.preflight` as one question, and
+doctor's backup rows and the glance ask it. Ledger only: a report on a
+platform with no identity adapter.
+
+---
+
+## R-2128. The write rule setup asks refuses a library whose volume is mounted at the mount folder itself, deeper than a slot, or at a depth the table does not declare
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `preflight.identity_source` refuses a root whose mount
+slots all read empty, and `root_can_be_created`, the write rule's
+conditional row, asks it. A slot reads empty while the library's volume is
+mounted beside it: at `/media` itself with the root `/media/music`, at
+`/media/user/nas/music` below two empty slots, or at `/run/media/<label>` where
+the table declares depth 2. `crate session ack` composes an exception for
+these in `core.session_ack._on_a_volume_in_the_mount_folders`; setup's
+identity recording and its taxonomy seed (`cli/setup.py`, `_seed_taxonomy`)
+still refuse them.
+
+**Measured cost.** Driven at review round two on Linux with real mounts:
+`crate setup` on the `/media` layout refuses and names the volume id flag,
+and with that flag saves the configuration. What the taxonomy seed then
+notes was not driven.
+Not produced on a Mac, where every volume mounts one level under `/Volumes`.
+
+**Closes when:** `preflight.identity_source` accepts a root whose containing
+mount is at or inside a declared mount folder, and the acknowledgment's
+exception folds into it. Ledger only.
+
+---
+
+## R-2129. A library folder missing from its mounted volume refuses as library-volume-unmounted with mounting the volume as its remedy, though the volume is mounted
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `library_path_missing` means the recorded volume matched
+and the configured root is not a folder on it. The destructive gate
+(`core.session_volumes._MOUNT_REASONS`) and, following it, the backup
+acknowledgment (`core.session_ack._REFUSED_AS`) refuse it as
+`library-volume-unmounted` with `mount-library-volume`. The acknowledgment's
+sentence says "the library volume is mounted, and ROOT is not a folder on
+it", so its slug and remedy say the opposite of its sentence.
+
+**Measured cost.** Simulated at review round two in a Mac shaped run on a
+loop mount; not driven on a Mac. The refusal is right and writes nothing;
+the advice cannot be followed, since the volume is already mounted, and the
+act is to restore or reconfigure the folder.
+
+**Closes when:** the shared mapping gives this verdict its own slug and a
+remedy naming the folder, in both gates. Ledger only: a wording fix.
+
+---
+
+## R-2130. U978 keeps the baseline fingerprint in installation state rather than beside the pins, and probes a refused version again at every write open
+
+**Found:** at the build of #1110, U978, 2026-11-30.
+
+**The mechanism.** The brief says the fingerprint is recorded alongside the
+pins. Recorded there, the pinned version's first write would have to rewrite
+`config.toml`, which the brief also forbids for an accepted version and which
+only a person edits. The conservative call put the baseline in the same
+installation state file as the accepted versions, `rekordbox_versions.json`,
+so no code path writes the configuration. The brief leaves open what a refused
+version does at the next open; the conservative call probes it again each time
+rather than remembering it refused forever, so a database put back as it was
+is accepted with no one asked, at the cost of a copy per refused open.
+
+**Measured cost.** None to a person: the GUIDE names where the record lives
+(doctor names the file only when it cannot read it). A configuration copied to a second machine carries the pin and
+not the fingerprint, so that machine records its own at its first write.
+
+**Closes when:** Phillip says the fingerprint belongs in the configuration,
+or that a refused version should stay refused until the accept verb runs.
+Ledger only.
+
+---
+
+## R-2131. U978's probe and record leave eight edges, from an integrity refusal naming doctor to a withdrawal keyed by version over any file opened
+
+**Found:** at the round one review of #1110, U978, 2026-11-30.
+
+**The mechanism.** Four edges of `core/rb_versions.py`, each driven by the
+review only through a seam or an injected failure:
+
+- A failed integrity check or canary maps to `revalidate-pins`, rendered
+  `crate doctor`, and doctor's failing `rekordbox.pins` line names the same
+  command, so the remedy points at itself (`REMEDY_BY_CHECK`).
+- A copy that cannot be made (no temporary folder, a full disk) or a record
+  that cannot be written at the verb's apply leaves as a raw `OSError`,
+  `internal-error` exit 1, not a refusal; the landing's integrity copy measures
+  room first (`session.assert_room_for_check`, R-1677) and the probe's does not.
+  An acceptance whose record cannot be written still lets the write through
+  and probes again at the next open.
+- `after_commit` runs after any landed `commit_guarded`, so a commit with
+  nothing pending confirms an accepted version and records the pinned
+  version's baseline as a first write.
+- The record has no lock of its own: two processes accepting at once can lose
+  one acceptance, which costs one more probe.
+- The record is keyed by version, and a write intent open of ANOTHER file
+  under an accepted version whose schema differs withdraws the live library's
+  acceptance and its confirmation date (round two, driven with a second suite
+  database; no shipped caller found that opens another file for a write, two
+  read and not driven).
+- Under the pin, doctor never reads the record, so an unreadable one is
+  reported by nothing until the next update, and setup notes it as "already
+  present" and leaves it (round two, a hand written file; no writer of the
+  record was found to produce one).
+- A refused entry whose `checks` is not a table loads as readable and breaks
+  doctor's line with a report-defect (round two, a hand written record).
+- A withdrawal whose record cannot be written leaves doctor reading ok while
+  every write intent open refuses; one failed schema read on the live handle
+  ("database is locked") withdraws an acceptance, and the next open accepts
+  again unconfirmed (round two, injected).
+
+**Measured cost.** Not driven through a shipped verb: the integrity failure is
+the suite's torn index, the copy failures are injected, and no verb was found
+that commits an empty session (`write/metadata_cli.py` was read, not driven).
+A person told "a write confirmed it" over an empty commit is told something
+false; nothing is written wrong.
+
+**Closes when:** the integrity and canary refusals name an act (a restore
+from a snapshot after a person looks, or an answer), the probe measures room
+and wraps a failed copy or record write as a refusal, `after_commit` asks
+whether the commit wrote a row, the record is written under a lock beside it
+and keyed by the database as well as the version, doctor reads it under the
+pin too, its entries are validated whole, and a read failure on the live
+handle is retried before it withdraws. Ledger only.
+
+---
+
+## R-2132. The tree writes of route and rebuild open the database with no write intent, so neither the application pin nor U978's probe judges them
+
+**Found:** at the round one review of #1110, U978, 2026-11-30.
+
+**The mechanism.** `write/rebuild.py` and `write/routing_cli.py` (three sites)
+open the live database with `rb_writer.open_db(cfg=cfg)`, leaving
+`require_closed` at its default of False, so the two process refusal at the
+open, the application pin and, since U978, the probe of a rekordbox update on
+a copy are never asked. `commit_guarded` still refuses a running rekordbox at
+the commit.
+
+**Measured cost.** Driven by the round one review with the real `crate route
+resort` on the suite's native fixture: under the pin it wrote four memberships
+and recorded no baseline fingerprint; under an installed version off the pin
+with no baseline it wrote the same rows; with a baseline recorded, a column
+added and the version refused by the probe, a write intent open refused and
+`route resort` still exited 0 and wrote the four memberships. The same on
+origin/main before U978, with `app-version-pin-drift` in place of the probe's
+refusal. A rekordbox update that migrated the schema reaches these writes
+unjudged.
+
+**Closes when:** every site in `src` that commits through `commit_guarded`
+opens with `require_closed=True`, a guard in the suite walks the callers of
+`commit_guarded` and refuses one that opened without write intent, and the
+tree verbs' scenarios still pass. An issue: a guard on a path that writes is
+absent (the board bar's d).
+
+---
+
+## R-2133. A continued sync pass measures energy again for every file its first tail scored, and the tail's own lines are kept by no record
+
+**Found:** at attended sitting 109, 2026-11-30, reading sitting 108's pass for A224 (#1018).
+
+**The mechanism.** `crate sync land` runs the tail of `tag folder`, `tag guess`, `analyze run`, `analyze restamp --scored-by` and `name apply` over the staging folder. When a pass stops after its tail (most often at the backup acknowledgment) and is continued with `crate sync land --pass-run`, the tail runs a second time. The second `analyze run` finds every file already marked analysed and scores none, so the restamp it queues with `--scored-by` that second job leaves out nothing and measures every file again. The first tail's run, which did score them, is not named. In `src/cratekit/cli/tail.py` the restamp step names only the run job the present tail drove (`chain.analyzed`). Separately, the tail's check lines go to the terminal only; the pass's tail record keeps no line per step, so a later sitting reads what a tail said only by inferring it from job payloads.
+
+**Measured cost.** Time only. Sitting 108's pass on v0.19.0 was continued once: its second tail's restamp job carried `left_out` empty and measured all 23 files again in 32 seconds (about 1.4 seconds a file), 23 unchanged, nothing written. Sitting 109's pass, not continued, reported 3 of 3 left out. No tag changed and nothing false was said. Not driven on `main`; read there, the restamp step still names only its own tail's run.
+
+**Closes when:** a continued tail leaves out every file an earlier tail of the same pass scored under the active calibration (the pass's tail record keeps the run job that scored each file, matched by the name the file has after `name apply`, or `--scored-by` takes every run job of the pass), with a test of a pass stopped after its tail and continued, which queues no restamp; and the tail record keeps one line per step. Ledger only: a time cost below the board bar.

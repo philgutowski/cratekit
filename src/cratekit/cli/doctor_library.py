@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from types import MappingProxyType
+from typing import TYPE_CHECKING
 
 from cratekit.cli import render
 from cratekit.cli.doctor_model import Finding, Status, _Inputs, _unchecked, satisfies
@@ -20,6 +21,9 @@ from cratekit.core.cause import (
     access_remedy,
 )
 from cratekit.core.exit_codes import Remedy
+
+if TYPE_CHECKING:  # pragma: no cover - typing only, doctor's help loads its own closure
+    from cratekit.core import rb_versions
 from cratekit.write import metadata_cli
 
 
@@ -608,17 +612,10 @@ def _check_rekordbox_pins(inputs: _Inputs) -> Finding:
             ),
         )
     if installed != pinned:
-        return Finding(
-            key=key,
-            title=title,
-            status=Status.FAIL,
-            detail=(
-                f"installed rekordbox {installed} does not match the recorded pin "
-                f"{pinned}, so database writes are frozen by design rather than "
-                f"broken"
-            ),
-            remedy=Remedy.REVALIDATE_PINS,
-        )
+        # Imported here: doctor's help loads only its own closure (tests/test_cli_lazy.py).
+        from cratekit.core import rb_versions
+
+        return _off_the_pin(key, title, pinned, installed, rb_versions.load_record())
     validated = cfg.rekordbox.validated_on
     if not validated:
         return Finding(
@@ -636,6 +633,69 @@ def _check_rekordbox_pins(inputs: _Inputs) -> Finding:
         title=title,
         status=Status.OK,
         detail=f"pinned at {pinned}, matching, confirmed against a write on {validated}",
+    )
+
+
+def _off_the_pin(
+    key: str, title: str, pinned: str, installed: str, record: rb_versions.Record
+) -> Finding:
+    """An installed version that is not the pin: accepted, refused, or never probed (U978)."""
+    from cratekit.core import rb_versions
+
+    accepted = record.accepted_against_baseline(installed)
+    if accepted is not None:
+        confirmed = accepted.get("confirmed_on")
+        how = "by a person" if accepted.get("by") == "accept" else "by a probe of a copy"
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.OK,
+            detail=(
+                f"installed rekordbox {installed} is not the recorded pin {pinned}, and was "
+                f"accepted by its database fingerprint on {accepted.get('accepted_on')}, "
+                f"{how}; "
+                + (
+                    f"a write confirmed it on {confirmed}"
+                    if confirmed
+                    else "no write has confirmed it yet"
+                )
+            ),
+        )
+    refused = record.refused.get(installed)
+    if refused is not None:
+        check = str(refused.get("failed_check"))
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.FAIL,
+            detail=(
+                f"installed rekordbox {installed} does not match the recorded pin {pinned}, "
+                f"and was refused on {refused.get('probed_on')}: the "
+                f"{check} check {refused.get('checks', {}).get(check)}. Database writes "
+                f"are frozen by design rather than broken"
+            ),
+            remedy=rb_versions.REMEDY_BY_CHECK.get(check, Remedy.ACCEPT_REKORDBOX_VERSION),
+        )
+    judged = (
+        "the next write probes it on a copy of the database"
+        if record.baseline is not None
+        else rb_versions.baseline_absence(record)
+    )
+    probed = (
+        "is in no readable record of a probe"
+        if record.unreadable is not None
+        else "has never been probed"
+    )
+    return Finding(
+        key=key,
+        title=title,
+        status=Status.FAIL,
+        detail=(
+            f"installed rekordbox {installed} does not match the recorded pin {pinned} and "
+            f"{probed}, so database writes are frozen by design rather than "
+            f"broken; {judged}"
+        ),
+        remedy=Remedy.ACCEPT_REKORDBOX_VERSION,
     )
 
 
