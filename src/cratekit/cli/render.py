@@ -50,6 +50,7 @@ _COMMANDS: Mapping[Remedy, str | None] = {
     Remedy.QUIT_REKORDBOX: None,
     Remedy.MOUNT_LIBRARY_VOLUME: None,
     Remedy.REVALIDATE_PINS: "crate doctor",
+    Remedy.ACCEPT_REKORDBOX_VERSION: "crate rekordbox accept",
     Remedy.REBUILD_TREE: "crate rebuild <tree>",
     Remedy.RESTORE_FROM_SNAPSHOT: "crate restore list",
     Remedy.DISABLE_CLOUD_SYNC: None,

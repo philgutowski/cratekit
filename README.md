@@ -91,7 +91,8 @@ running Cratekit with an AI assistant. `crate --help` lists every verb.
 
 - **Beat grids are never written**: no tempo element, BPM tag or average-BPM
   field. Not configurable; tests fail the build on any code path that could.
-- **Database writes go through one guarded layer**: version pins, refusal while
+- **Database writes go through one guarded layer**: version pins (a rekordbox
+  update is let through only when a copy shows the database unchanged), refusal while
   rekordbox or its background agent runs, a backup acknowledgment, a cloud-sync
   canary, a snapshot before writing, an additive whitelist that admits one
   removal (a track out of the collection, as rekordbox's own Remove from

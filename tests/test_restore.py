@@ -108,7 +108,8 @@ def gate_seams(cfg, **overrides):
 
 
 def acknowledge(cfg):
-    return session.record_acknowledgment(cfg, terminal=lambda: True)
+    """Mint over the fixture's recorded volume, which no disk here carries (R-2096)."""
+    return session.record_acknowledgment(cfg, terminal=lambda: True, **gate_seams(cfg))
 
 
 @pytest.fixture
