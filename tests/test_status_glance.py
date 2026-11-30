@@ -723,4 +723,5 @@ def test_doctor_and_the_glance_agree_that_an_absent_volume_hides_the_backup_ages
         assert "could not establish that the volume is there" in check["detail"], check
         assert "could not establish that the volume is there" in found["backup"]["unreadable"]
         assert f"({_ejected_state(platform)})" in check["detail"], check
+        assert f"({_ejected_state(platform)})" in found["backup"]["unreadable"]
         assert "no completion has been recorded" not in check["detail"], check

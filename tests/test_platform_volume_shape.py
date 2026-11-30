@@ -11,10 +11,10 @@ test launches still has Linux's), and these tests witness it.
 from __future__ import annotations
 
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from cratekit.cli import status_glance
-from cratekit.core import config, preflight
+from cratekit.core import backup_facts, config, preflight
 from tests import _mounts
 from tests.doctor_machines import VOLUME
 from tests.test_doctor import document_for, fresh_root
@@ -54,8 +54,15 @@ def test_the_same_fixture_standing_the_recorded_volume_in_reads_it(tmp_path, mon
 def test_where_identity_cannot_be_asked_the_glance_reads_the_record_at_the_root(
     tmp_path, monkeypatch
 ):
-    """Linux's own shape, no stand in: the read table's conditional row, as doctor's tests hold it."""
+    """Linux's own shape and no stand in, the read table's conditional row, as doctor's tests hold it."""
     _mounts.platform_adapter(monkeypatch, None)
     cfg = _saved(tmp_path, monkeypatch)
-    found = status_glance.backup(cfg, datetime.now(timezone.utc))
+    now = datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc)
+    for portion in backup_facts.Portion:
+        backup_facts.record(
+            cfg, portion, completed_at=now - timedelta(days=1), destination="/backups/x"
+        )
+    found = status_glance.backup(cfg, now)
     assert not status_glance.is_unreadable(found), found
+    for portion in backup_facts.Portion:
+        assert found[str(portion)]["age_seconds"] == 86400, found

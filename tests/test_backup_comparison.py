@@ -492,6 +492,15 @@ def test_doctor_says_how_long_ago_a_full_comparison_last_ran(cfg):
     assert due.status is doctor.Status.INFO and "crate backup run --full" in due.detail
 
 
+@pytest.mark.parametrize("platform", [None], indirect=True)
+def test_where_identity_cannot_be_asked_doctor_reads_the_full_comparison_at_the_root(cfg):
+    """Linux's own shape and doctor's own probes, no injection, the record still read (U980)."""
+    _record(cfg, where="a-remote:mirror", full_comparison=True)
+    report = doctor.run(cfg, probes=replace(doctor.Probes(), now=MOMENT + timedelta(days=9)))
+    (found,) = [f for f in report.findings if f.key == "backup.full_comparison"]
+    assert "9 days ago" in found.detail and "a-remote:mirror" in found.detail, found
+
+
 def test_a_record_a_few_minutes_ahead_is_zero_days_old_and_not_minus_one(cfg):
     """Inside the tolerance a record is a known age, and its days are negative."""
     _record(cfg, at=MOMENT + timedelta(minutes=10), full_comparison=True)
