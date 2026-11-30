@@ -2693,3 +2693,78 @@ suites drive. A maintainer's cost.
 
 **Closes when:** `session_ack` asks `preflight.away_slot`, or a shared
 `preflight` predicate, and its own helper goes. Ledger only.
+
+---
+
+## R-2152. The finds that ask only whether a row is not a folder take a live kindless row as the playlist they want
+
+**Found:** at the review of #1114, U979, round one, 2026-11-30.
+
+**The mechanism.** `is_folder` now answers False on a row whose `Attribute` is
+NULL, where it raised before, so a find that asks only "not a folder" takes a
+live kindless row of the name it wants. Driven at round one on a disposable
+database with such a row named as the batch under INBOX: `rb_writer.ensure_playlist`
+returns it, `native._batch_playlist_row` returns it by name and by id,
+`set_playlist._named_playlist_row` returns it as found, `native_plan.live_inbox_named`
+and `native_plan._live_child` answer True, and `trees._live_playlists` lists it.
+The same shape, not driven: `refill.py` 297 and 357, `set_playlist.py` 681 and
+1100, `genre_favorites.py` 559, `export/set_cli.py` 395 and `tagging/second.py` 192;
+and `write/tree_read.py` `read_tree`, lines 61 to 64, takes every child of a genre
+folder as a sub with no kind asked at all, the reader behind `crate adopt move`.
+
+**Measured cost.** None written, since U979's fix round two. Round two drove
+`crate adopt move` over a library whose `Unsorted` sub was a live kindless row:
+`trees._live_playlists` handed it to `rb_nodes.remove_memberships`, which soft
+deleted a membership from it under a clean exit, where `main` stopped on the
+TypeError. Both membership write seams, `add_memberships` and `remove_memberships`,
+now refuse a kindless row by name before any read, and `move_playlist_node` and
+`remove_playlist_node` refuse it as before, so a plan that took one stops at the
+write with a named `whitelist-violation`. What is left is when the stop comes:
+three of these are plan time checks, so a refusal that would belong before the
+gate comes at the write. The reach is unmeasured: no producer of a live kindless
+row was found among three driven, and rekordbox's own writes were not driven.
+
+**Closes when:** each find asks `is_plain_playlist` where it wants a playlist,
+or names a kindless row at plan time, each driven with a live kindless row.
+Ledger only: both write seams refuse the row, so nothing is written, and the
+reach is unmeasured.
+
+---
+
+## R-2153. Eleven spellings of a playlist row's kind in nine modules still read a NULL Attribute as an ordinary playlist
+
+**Found:** at the build of #1114, U979, 2026-11-30, the count corrected at its review round one.
+
+**The mechanism.** U979 gave a row's kind one reading, `rb_writer.playlist_kind`,
+with `is_folder` and `is_plain_playlist` on it, so a row whose `Attribute` is
+NULL is neither a folder nor a playlist, and moved the spellings that raised
+(`rb_nodes` `is_folder` and `_plain_playlist`, `intake/native_plan.py`,
+`intake/rotate.py`), the account mirror's own plain check and the mirror edit
+rule's onto it. Eleven spellings in nine modules never raised, since each
+falls back with `or 0` (or reads a raw column the same way), but that fallback
+reads a NULL kind as 0, an ordinary playlist:
+
+- `write/genre_favorites.py` 133, the genre's Favorites source, found by name.
+- `write/playlist_pair.py` 94, `int(found[3] or 0)`.
+- `favorites/placement.py` 76 and 414, the Favorites home's live playlists and its folder rank.
+- `favorites/split.py` 423, `int(row[kind_at] or 0)`, after a write check.
+- `sync/twins.py` 588 and 601, after a write check that passes the row as a live plain playlist.
+- `sync/pair_discover.py` 190, `_attribute`, the pairing walk over the whole tree.
+- `tagging/genre_set.py` 297, a named scope's kind.
+- `intake/label_filing.py` 206 and `organize/rekordbox.py` 308, the kind said in words; the
+  second is why one `organize` report lists a kindless top level row as a playlist under
+  `yours` while the rotation leaves the same shape in INBOX as `no kind`, and a kindless
+  top level row named WIP is listed as a playlist beside the fact that the library holds
+  no WIP folder.
+
+**Measured cost.** Not driven to a user facing cost. The five rows the live
+library holds are soft deleted and nameless, so the finds by name never meet
+them, and the whole table readers ask the removal marker first. A live row with
+a NULL kind is the reach: at round one three producers were driven (the
+binding's `create_playlist`, `create_playlist_folder` and `create_smart_playlist`
+record 0, 1 and 4) and none produces it; rekordbox's own writes were not driven.
+
+**Closes when:** each of the eleven reads `rb_writer.playlist_kind` or
+`is_plain_playlist`, a NULL kind is named rather than taken as a playlist, and
+each is driven with the row `tests/test_rb_writer_db.py` now seeds. Ledger only:
+the reach is unmeasured, so it meets no part of the board bar.
