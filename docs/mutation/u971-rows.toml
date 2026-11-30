@@ -103,3 +103,34 @@ surface = "user"
 tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
 old = '''    without = len(found.analysed) - counts[rc.READ]'''
 new = '''    without = len(found.analysed)'''
+
+[[rows]]
+id = "V12_vox_row_unloadable"
+description = "vox_marked: let a My Tag row the binding cannot load raise out of the check (review round two)"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''    except Exception as exc:  # noqa: BLE001 - a tag row the binding cannot load is a tag not read'''
+new = '''    except ZeroDivisionError as exc:  # noqa: BLE001 - a tag row the binding cannot load is a tag not read'''
+
+[[rows]]
+id = "V13_prefix_rules"
+description = "check_rows: hand the level's reader no prefix rules, so a row on a mapped volume reads no level"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''    rules = locations.prefix_rules(cfg.resolved_prefix_map())
+'''
+new = '''    rules = ()
+'''
+
+[[rows]]
+id = "V14_stat_failure"
+description = "file_voxlevel: let a file this machine cannot stat raise out of the check (review round one)"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''        here = path.is_file()
+    except OSError as exc:'''
+new = '''        here = path.is_file()
+    except ValueError as exc:'''

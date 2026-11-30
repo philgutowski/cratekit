@@ -373,7 +373,7 @@ def file_voxlevel(
         return None, f"no file at {path}"
     try:
         value = tags.read_tags_checked(path, ("voxlevel",))["voxlevel"]
-    except (tags.TagReadFailed, OSError) as exc:
+    except tags.TagReadFailed as exc:
         return None, f"the tags of {path} could not be read: {exc}"
     if value is None:
         return None, ""
@@ -395,6 +395,10 @@ def vox_marked(db: Any) -> tuple[frozenset[str] | None, str]:
         tagged = placements.vox_tagged(db)
     except CratekitError as exc:
         return None, exc.cause.message
+    except Exception as exc:  # noqa: BLE001 - a tag row the binding cannot load is a tag not read
+        # NEVER THE CHECK'S FAILURE (review round two): a My Tag row whose dates
+        # the binding cannot parse ended the check exit 1 where main ends 0.
+        return None, f"the vox My Tag could not be read: {type(exc).__name__}: {exc}"
     return tagged or frozenset(), ""
 
 

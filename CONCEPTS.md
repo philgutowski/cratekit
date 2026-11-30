@@ -780,9 +780,10 @@ What rekordbox's own Vocal analysis heard on an analysed row (U971), read by
 `crate analyze check` from the `PVDI` section of the row's `.2EX` analysis file:
 the frame count, the seconds it covers, and the percent of frames at or above
 each strength 1 to 4. It reads `read`, `absent` (analysed with Vocal off),
-`missing` (no `.2EX`) or `unreadable` (off the layout measured on 7.2.x), shown
-beside the file's `voxlevel` and its `vox` My Tag. A report only: it never moves
-the check's verdict.
+`missing` (no `.2EX`) or `unreadable` (off the layout measured on 7.2.x in a field
+whose value was measured). The check's json items carry it beside the file's
+`voxlevel` and its `vox` My Tag; its default output counts the rows in one line.
+A report only: it never moves the check's verdict.
 
 ### Pending register
 `tests/_pending.py`: the one declaration of guards whose subject does not exist

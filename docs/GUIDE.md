@@ -360,7 +360,7 @@ row in the `--output json` items carries the share of frames at or above each
 strength 1 to 4, beside the file's `voxlevel` and whether the row carries the
 `vox` My Tag. A row analysed with Vocal off
 carries none (`absent`), and a section off the layout measured on rekordbox
-7.2.x reads `unreadable`, never a guess. The reading never changes the verdict
+7.2.x, in any field whose value was measured, reads `unreadable`, never a guess. The reading never changes the verdict
 or the exit status.
 `--pass` or `--session` names one landing.
 

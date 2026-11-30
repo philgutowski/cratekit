@@ -67,5 +67,5 @@ assumed**: a header other than 24, a frame size other than 1024, a rate other th
 than the bytes after the header, a byte above 4, or a section of no frames is
 `unreadable` and names why. Bytes 18 to 19, of unknown meaning, are not
 held to their measured 1, since nothing read depends on them. The layout was read on one version; a later one
-that changes it shows as unreadable rows in `crate analyze check`, never as a
-wrong share. The reading never reaches the check's verdict or exit status.
+that changes a measured field shows as unreadable rows in `crate analyze
+check`, never as a wrong share. A change to bytes 18 to 19 alone is not seen. The reading never reaches the check's verdict or exit status.

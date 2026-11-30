@@ -1444,7 +1444,8 @@ def _level_of(cfg: config.Config, folder: str) -> tuple[int | None, str]:
     return rc.file_voxlevel(cfg, content, rules=())
 
 
-def test_every_level_not_read_says_why_and_never_reads_as_a_file_with_none(five):
+def test_a_level_not_read_for_lack_of_a_path_tags_or_a_number_says_why(five):
+    """Four of the reasons a level is not read; the stat and the missing file are tested beside."""
     cfg = five
     root = Path(cfg.library.root)
     assert _level_of(cfg, "") == (None, "the row names no file")
@@ -1495,3 +1496,54 @@ def test_a_stored_path_that_climbs_out_of_the_share_reads_the_vocal_unreadable(f
     vocal = _items(envelope)["Alpha"]["rekordbox_vocal"]
     assert vocal["state"] == rc.UNREADABLE and "climbs out" in vocal["why"]
     assert code == int(ExitCode.LIBRARY_PREREQUISITE), envelope
+
+
+def test_a_row_recorded_on_another_volume_reads_its_level_through_the_prefix_map(five):
+    """The check hands the configured map to the level's reader: without it the row maps nowhere."""
+    from cratekit.core import active_taxonomy
+    from cratekit.core.config_schema import PrefixMapping
+
+    cfg = five
+    _visit(cfg, "Alpha")
+    from cratekit.core import tags
+
+    landed = _file_of(cfg, "Alpha")
+    assert tags.write_tags(landed, {"voxlevel": "4"})
+    elsewhere = "/Volumes/Elsewhere"
+    recorded = elsewhere + "/" + landed.relative_to(cfg.library.root).as_posix()
+    _execute(
+        cfg, "UPDATE djmdContent SET FolderPath = ? WHERE ID = ?", (recorded, _content_id(cfg, "Alpha"))
+    )
+    mapped = dataclasses.replace(
+        cfg,
+        library=dataclasses.replace(
+            cfg.library,
+            location_prefix_map=(PrefixMapping(from_prefix=elsewhere, to_prefix="{library.root}"),),
+        ),
+    )
+
+    def alpha(config_given):
+        found = rc.check(
+            config_given,
+            declared=active_taxonomy.load(config_given),
+            template=check_cli.template_of(config_given),
+        )
+        return next(row for row in found.rows if row.title.endswith("Alpha"))
+
+    assert (alpha(mapped).voxlevel, alpha(mapped).voxlevel_why) == (4, "")
+    assert "maps to no path on this machine" in alpha(cfg).voxlevel_why
+
+
+def test_a_vox_tag_row_the_binding_cannot_load_is_unknown_and_never_the_check_s_failure(five):
+    """A My Tag row whose date will not parse: the review drove exit 1 here where main exits 0."""
+    cfg = five
+    for stem in FIVE:
+        _visit(cfg, stem)
+    _tag_vox(cfg, "Alpha")
+    _execute(cfg, "UPDATE djmdSongMyTag SET created_at = 'garbage' WHERE ID = 'sv-0'")
+
+    code, envelope = drive(VERB)
+
+    assert code == int(ExitCode.OK), envelope
+    assert {item["vox_tag"] for item in _items(envelope).values()} == {None}
+    assert "could not be read" in envelope["data"]["summary"]["vox_tag_unread"]
