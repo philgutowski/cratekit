@@ -632,7 +632,11 @@ from this one while this one is present, with none of the first person's
 account state. The music and rekordbox's folder come off the live drive, the
 database from a snapshot of this library, and the state entry by entry by its
 **fork answer**. A fork is **unfinished** until its fork record says finished,
-which is written last; setup and the gates refuse an unfinished one.
+which is written last; setup and the gates refuse an unfinished one. Its
+**drive name** (U981) is one of three, `source` (the first drive's name),
+`new` or `keep`, asked or given by `--drive-name`, recorded on the fork record
+and read from it on a resume; the drive's **lasting root** is where it mounts
+once the first drive is not attached, the plain name for a suffixed mount.
 
 ### Fork answer
 What a fork does with one state entry, declared on `StateFile.fork` with no
