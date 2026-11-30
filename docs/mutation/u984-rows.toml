@@ -3,7 +3,7 @@ pass_kind = "light"
 
 [[rows]]
 id = "M1_unmarked_files_pass_as_vouched"
-description = "decide: an unmarked destination holding files is claimed as if the record vouched for it, so the destination order is not pinned"
+description = "decide: an unmarked destination holding files is claimed as if the record vouched for it, so a mirror of unknown ownership passes the ownership check"
 file = "src/cratekit/modules/tools/backup_owner.py"
 surface = "user"
 tests = ["tests/test_backup_unproven_root.py", "tests/test_backup_destination_owner.py"]
@@ -25,12 +25,12 @@ new = '''    if False:
 
 [[rows]]
 id = "M3_move_nothing_flag_dropped"
-description = "MOVE_NOTHING: the mirror of a root holding none of the library's files no longer carries max-delete 0, so it can move the mirror into the archive"
+description = "_plan_files: the mirror of a root holding none of the library's files is no longer planned with max-delete 0, so it can move the mirror into the archive"
 file = "src/cratekit/modules/tools/backup.py"
 surface = "user"
 tests = ["tests/test_backup_unproven_root.py"]
-old = '''MOVE_NOTHING = ("--max-delete", "0")'''
-new = '''MOVE_NOTHING = ()'''
+old = '''    move_nothing = held == 0 and not emptied'''
+new = '''    move_nothing = False'''
 
 [[rows]]
 id = "M4_marker_exclude_dropped"
