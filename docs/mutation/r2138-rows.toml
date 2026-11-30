@@ -1,0 +1,90 @@
+name = "r2138"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_parking_converts"
+description = "parking: re-raise the binding's refusal as itself, so the job engine fails each item"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''        if parks(exc):
+            raise Parked(exc.cause) from exc
+        raise'''
+new = '''        raise'''
+
+[[rows]]
+id = "M2_parking_any_origin"
+description = "parking: park every refusal, not only the binding's, so an item's own failure blocks the job"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''        if parks(exc):
+            raise Parked(exc.cause) from exc'''
+new = '''        if True:
+            raise Parked(exc.cause) from exc'''
+
+[[rows]]
+id = "M3_parking_rewraps_parked"
+description = "parking: drop the pass through of an existing Parked, so it is wrapped again and loses its identity"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "maintainer"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    except Parked:
+        raise
+    except CratekitError as exc:'''
+new = '''    except CratekitError as exc:'''
+
+[[rows]]
+id = "M4_hearts_unparked"
+description = "favorites handle: resolve the account outside parking, so a hearts sweep under another account fails each item"
+file = "src/cratekit/favorites/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    with account_binding.parking():
+        remote = account.resolve(cfg)
+    report = run_heart_item'''
+new = '''    remote = account.resolve(cfg)
+    report = run_heart_item'''
+
+[[rows]]
+id = "M5_export_batch_unparked"
+description = "export handle_batch: resolve the account outside parking, so an export under another account fails each track"
+file = "src/cratekit/export/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    with account_binding.parking():
+        remote = account.resolve(cfg)
+    answered = run_export_items'''
+new = '''    remote = account.resolve(cfg)
+    answered = run_export_items'''
+
+[[rows]]
+id = "M6_export_item_unparked"
+description = "export handle: resolve the account outside parking in the single item worker"
+file = "src/cratekit/export/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    with account_binding.parking():
+        remote = account.resolve(cfg)
+    report = run_export_item'''
+new = '''    remote = account.resolve(cfg)
+    report = run_export_item'''
+
+[[rows]]
+id = "M7_label_unparked"
+description = "label handle: resolve the catalogue outside parking, so a label import under another account fails each label"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''        with account_binding.parking():
+            found = catalogue.resolve(cfg)'''
+new = '''        found = catalogue.resolve(cfg)'''
+
+[[rows]]
+id = "M8_parks_origin_prefix"
+description = "parks: answer true for any acquire origin, so parking parks a refusal that is not the binding's"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    return tuple(exc.cause.origin) == ORIGIN'''
+new = '''    return tuple(exc.cause.origin)[:1] == ORIGIN[:1]'''
