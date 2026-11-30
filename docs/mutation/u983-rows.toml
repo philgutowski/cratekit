@@ -1,0 +1,86 @@
+name = "u983"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_ar_back_on_the_cli"
+description = "master: put -ar back on the encode command, the shape ffmpeg 9 refused"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''                    *encoder, str(target),'''
+new = '''                    *encoder, "-ar", str(probe.sample_rate), str(target),'''
+
+[[rows]]
+id = "M2_sixteen_bit_rate_left_out"
+description = "encoder_args: the 16 bit aresample names no rate, leaving it to negotiation"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''            f"aresample={rate}:out_sample_fmt=s16:dither_method=triangular_hp,"'''
+new = '''            f"aresample=out_sample_fmt=s16:dither_method=triangular_hp,"'''
+
+[[rows]]
+id = "M3_sixteen_bit_no_aformat"
+description = "encoder_args: drop the 16 bit aformat pin"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''            f"aresample={rate}:out_sample_fmt=s16:dither_method=triangular_hp,"
+            f"aformat=sample_fmts=s16:sample_rates={rate}"'''
+new = '''            f"aresample={rate}:out_sample_fmt=s16:dither_method=triangular_hp"'''
+
+[[rows]]
+id = "M4_deeper_source_as_sixteen"
+description = "encoder_args: the 24 bit branch converts to s16, truncating a deeper source"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''        f"aresample={rate}:out_sample_fmt=s32,"'''
+new = '''        f"aresample={rate}:out_sample_fmt=s16,"'''
+
+[[rows]]
+id = "M5_deeper_no_raw_width"
+description = "encoder_args: drop -bits_per_raw_sample 24 from the 24 bit encode"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''    return (*flac, "-bits_per_raw_sample", "24"), ('''
+new = '''    return flac, ('''
+
+[[rows]]
+id = "M6_conversion_not_chained"
+description = "master: the conversion filter is not appended to the loudnorm chain"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''        chain = f"{apply_filter(settings, measured)},{conversion}"'''
+new = '''        chain = apply_filter(settings, measured)'''
+
+[[rows]]
+id = "M7_refusal_names_no_version"
+description = "_run_or_refuse: the refusal no longer names the ffmpeg version"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''            f"{encoder_version(command.argv[0])}: {stderr_excerpt(result.stderr)}",'''
+new = '''            f"unknown: {stderr_excerpt(result.stderr)}",'''
+
+[[rows]]
+id = "M8_version_token_misread"
+description = "encoder_version: read the first word instead of the version token"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''        return parts[2]'''
+new = '''        return parts[0]'''
+
+[[rows]]
+id = "M9_excerpt_tail_only"
+description = "stderr_excerpt: drop the cause lines, keeping the tail alone as before"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''    if not causes:
+        return tail'''
+new = '''    if True:
+        return tail'''
