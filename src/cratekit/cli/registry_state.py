@@ -177,6 +177,20 @@ STATE_VERBS: tuple[Entry, ...] = (
         feature_rows=(27,), source_scripts=("dj-tidal-login",), emits=frozenset({"diagnostic"}),
         output_schema="diagnostic/1", doctor_checks=("keychain.reachable",),
     ),
+    Entry(
+        name="account.rebind",
+        summary="release this library from its streaming account, at a terminal, when it holds no account state",
+        module="cratekit.acquire.account_cli", builder="build_rebind", handler_key="account.rebind",
+        feature_rows=(27,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        gates=(
+            GateSpec(
+                name="account.rebind.confirm", options=("rebind", "abort"),
+                prompt="Release this library from its streaming account?",
+                # Explicit (R34): a person's act, never inline, by config or by environment.
+                explicit=True,
+            ),
+        ),
+    ),
     # ── The write session and its safety spine ──────────────────────────────
     Entry(
         name="session.ack",

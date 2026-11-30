@@ -24,6 +24,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from cratekit.acquire import account_binding
 from cratekit.core.cause import answered_not_found
 from cratekit.core.config import RemediedError
 from cratekit.core.provider_gate import GateSettings
@@ -458,6 +459,9 @@ class AdapterSettings:
     #: The provider gate's numbers off ``[provider]`` (R-705), so the vendored
     #: session paces like the catalogue and the account.
     gate: GateSettings = GateSettings()
+    #: Where the library's account binding lives (U976), which a download's login
+    #: is held to; None only for settings built with no library.
+    binding: account_binding.Where | None = None
 
     def __post_init__(self) -> None:
         if self.concurrency < 1:
@@ -474,7 +478,7 @@ class AdapterSettings:
             download_staging=Path(paths.download_staging), quality=acquisition.quality,
             lossless_policy=LosslessPolicy(acquisition.lossless_policy),
             pacing_delay_s=acquisition.pacing_delay_s, concurrency=acquisition.concurrency,
-            gate=GateSettings.from_config(cfg),
+            gate=GateSettings.from_config(cfg), binding=account_binding.where(cfg),
         )
 
 

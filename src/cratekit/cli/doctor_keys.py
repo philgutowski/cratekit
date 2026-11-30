@@ -6,13 +6,14 @@ from collections.abc import Mapping
 from types import MappingProxyType
 
 from cratekit import acquire
+from cratekit.acquire import account_binding, catalogue_api
 from cratekit.acquire import adapter as adapter_contract
-from cratekit.acquire import catalogue_api
 from cratekit.cli.doctor_model import Finding, Status, _Inputs, _unchecked
 from cratekit.core import (
     binaries,
     secrets,
 )
+from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import Remedy
 from cratekit.tagging import searchers
 
@@ -196,6 +197,72 @@ def _check_catalogue(key: str, inputs: _Inputs) -> Finding:
             )
             + f"; {counts}. To move them: {catalogue_api.LOGIN_STEPS}"
         ),
+    )
+
+
+#: The key of the account binding's check (U976).
+BINDING_CHECK = "account.binding"
+
+
+def _check_account_binding(inputs: _Inputs) -> Finding:
+    """The streaming account this library is bound to, and whether the stored
+    session last signed in as it (U976).
+
+    No provider call: the session's account is the one the last account open
+    saw, cleared when a session is recorded again. An unbound library is a
+    note, since its first account open binds it; a recorded account the stored
+    session did not sign in as fails, since every account verb refuses there.
+    """
+    key, title = BINDING_CHECK, "the library's streaming account"
+    if inputs.cfg is None:
+        return _unchecked(key, title)
+    place = account_binding.where(inputs.cfg)
+    try:
+        recorded = account_binding.read(place.record)
+    except CratekitError as exc:
+        return Finding(
+            key=key, title=title, status=Status.FAIL, detail=exc.cause.message,
+            remedy=exc.cause.remediation.remedy or Remedy.REPORT_DEFECT,
+        )
+    account, known = account_binding.seen()
+    if recorded is None:
+        said = (
+            f"; the stored session last signed in as the {account_binding.PROVIDER} "
+            f"account {account}, which the first account verb will bind"
+            if known and account is not None
+            else ""
+        )
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=(
+                f"not yet bound to a streaming account; the first verb that opens the "
+                f"account binds it to the account the stored session signs in as{said}"
+            ),
+        )
+    bound = f"bound to the {recorded.provider} account {recorded.account}"
+    if not known:
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=(
+                f"{bound}; the stored session has not signed in since it was recorded, "
+                f"so the next account verb checks it"
+            ),
+        )
+    if account == recorded.account and recorded.provider == account_binding.PROVIDER:
+        return Finding(
+            key=key, title=title, status=Status.OK,
+            detail=f"{bound}, the account the stored session last signed in as",
+        )
+    other = (
+        f"the account {account}" if account is not None else "a session that did not say which"
+    )
+    return Finding(
+        key=key, title=title, status=Status.FAIL,
+        detail=(
+            f"{bound}, and the stored session last signed in as {other}, so every verb "
+            f"that opens the account refuses; {account_binding.LOGIN_STEP}"
+        ),
+        remedy=Remedy.REAUTHENTICATE_PROVIDER,
     )
 
 

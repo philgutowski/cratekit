@@ -63,6 +63,28 @@ sign in that the keychain cannot take is not stored, and the verb goes on: it
 says so in a `provider-session-not-stored` warning beside its own answer, and
 the next run signs in again from the stored session.
 
+A library is bound to the streaming account its account state describes: its
+paired playlists, the marks a pass wrote, the outbound ledger and the playlist
+cursors. The binding is one record in the library's state, the provider and the
+account's own id, nothing else about you. A library with no binding takes one
+from the first account session that opens, and that run says so in a
+`provider-account-bound` warning. After that, every verb that opens the account
+(a list, a pair read, a mark, a mirror, a download) compares the signed in
+account with the record before it calls the account, and a session signed in
+as another account, or one that does not say which account it is, is refused
+with `provider-account-mismatch`: sign in as the recorded account with
+`crate login provider-session`. Catalogue lookups under Cratekit's app
+credentials are not bound. A rehearsal reads the same record, so it refuses as
+the live run would. `crate doctor` reports the binding as `account.binding`:
+the recorded account, whether the stored session last signed in as it, and an
+unbound library as a note.
+
+To bind a library to another account, run `crate account rebind` from a
+terminal and answer its gate. It refuses while the library holds any account
+state, naming what holds it, since moving that state to another account is not
+supported. It removes the binding and opens no account; the next account verb
+binds the account the stored session signs in as.
+
 ## How it works
 
 Cratekit reaches your rekordbox library three ways:

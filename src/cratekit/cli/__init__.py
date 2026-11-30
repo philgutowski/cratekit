@@ -596,6 +596,28 @@ def _unstored() -> int:
     return 0 if module is None else len(module.unstored())
 
 
+def _bound_count() -> int:
+    """How many libraries this process has bound to an account so far (U976).
+
+    Read off the module only when something loaded it, as the ISRC count is.
+    """
+    module = sys.modules.get("cratekit.acquire.account_binding")
+    return 0 if module is None else len(module.bound_notes())
+
+
+def _with_bound(envelope: Envelope, before: int) -> Envelope:
+    """The envelope with one line for each library this run bound to the
+    account the stored session signed in as (U976)."""
+    module = sys.modules.get("cratekit.acquire.account_binding")
+    if module is None:
+        return envelope
+    said = module.bound_notes()[before:]
+    if not said:
+        return envelope
+    entries = tuple({"code": module.BOUND, "message": message} for message in said)
+    return dataclasses.replace(envelope, warnings=(*envelope.warnings, *entries))
+
+
 def _with_unstored(envelope: Envelope, before: int) -> Envelope:
     """The envelope with one line added when this run's login refreshed a
     session the keychain could not take (R-1694).
@@ -878,6 +900,7 @@ def _dispatched_in_scope(
     spent_before = _provider_spend()
     looked_before = _isrc_lookups()
     unstored_before = _unstored()
+    bound_before = _bound_count()
 
     try:
         stub = getattr(args, "_stub", None)
@@ -1002,6 +1025,7 @@ def _dispatched_in_scope(
     envelope = _with_provider_spend(envelope, spent_before)
     envelope = _with_isrc_lookups(envelope, looked_before)
     envelope = _with_unstored(envelope, unstored_before)
+    envelope = _with_bound(envelope, bound_before)
     return envelope
 
 

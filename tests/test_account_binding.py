@@ -1,0 +1,719 @@
+"""U976: a library is bound to the streaming account that made its account state.
+
+Against the in memory keychain and a client whose login sends the provider
+library's two requests and then FAILS THE TEST on any further account call, so
+a refusal is proven to land before a list, a read or a write. The record is
+read where the login completes, never per verb.
+"""
+
+from __future__ import annotations
+
+import ast
+import functools
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from cratekit.acquire import account_binding, provider_session, vendored
+from cratekit.acquire.adapter import AdapterSettings
+from cratekit.core import config, secrets, state_files
+from cratekit.core.cause import CratekitError
+from cratekit.core.exit_codes import Remedy
+from cratekit.label import catalogue
+from cratekit.modules.outbound import account
+from tests.test_config import valid_data
+
+SESSION = secrets.Credential.PROVIDER_SESSION
+
+STORED = {
+    "token_type": "Bearer", "access_token": "FAKE-value-1", "refresh_token": "FAKE-value-2",
+    "expiry_time": 946684800.0,
+}
+
+#: The two requests the provider library's login sends; the first names the account.
+LOGIN = [("GET", "https://api.invalid/sessions"), ("GET", "https://api.invalid/users/u1")]
+
+MINE, THEIRS = "111", "222"
+
+
+class Answer:
+    def __init__(self, body: dict | None = None) -> None:
+        self.status_code = 200
+        self.headers: dict[str, str] = {}
+        self._body = body or {}
+
+    def json(self) -> dict:
+        return self._body
+
+
+class Transport:
+    """The client's transport: the login's two requests, then any call fails the test."""
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+        self.logged_in = False
+
+    def request(self, method: str, url: str, **kwargs: Any) -> Answer:
+        del kwargs
+        if self.logged_in:
+            raise AssertionError(f"an account call was made after the login: {method} {url}")
+        self.sent.append((method, url))
+        return Answer()
+
+
+class Client:
+    """A provider client whose login answers with ``account``, or with none."""
+
+    def __init__(self, account: str | None) -> None:
+        self.request_session = Transport()
+        self.account = account
+        self.user: Any = None
+        self.country_code = None
+        self.token_type = self.access_token = self.refresh_token = self.expiry_time = None
+
+    def load_oauth_session(self, token_type, access_token, refresh_token=None,
+                           expiry_time=None, is_pkce=False) -> bool:
+        del is_pkce
+        for method, url in LOGIN:
+            self.request_session.request(method, url)
+        self.request_session.logged_in = True
+        if self.account is not None:
+            self.user = SimpleNamespace(id=int(self.account))
+        self.token_type, self.access_token = token_type, access_token
+        self.refresh_token, self.expiry_time = refresh_token, expiry_time
+        return True
+
+
+class Factory:
+    def __init__(self, account: str | None) -> None:
+        self.account = account
+        self.built: list[Client] = []
+
+    def __call__(self) -> Client:
+        self.built.append(Client(self.account))
+        return self.built[-1]
+
+    @property
+    def requests(self) -> list[tuple[str, str]]:
+        return [one for client in self.built for one in client.request_session.sent]
+
+
+@pytest.fixture
+def cfg(tmp_path, monkeypatch) -> config.Config:
+    root = tmp_path / "library"
+    (root / "Music").mkdir(parents=True)
+    (root / "db").mkdir(parents=True)
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(root))
+    return config.from_dict(valid_data(root, provider={"min_interval_s": 0.001}))
+
+
+@pytest.fixture(autouse=True)
+def _fresh_process(monkeypatch):
+    provider_session.forget()
+    account.forget()
+    monkeypatch.setattr(account_binding, "_BOUND", [])
+    yield
+    provider_session.forget()
+    account.forget()
+
+
+def signed_in(monkeypatch, who: str | None) -> Factory:
+    factory = Factory(who)
+    monkeypatch.setattr(provider_session, "CLIENT_FACTORY", factory)
+    secrets.set_json(SESSION, dict(STORED))
+    return factory
+
+
+def bind(cfg, who: str = MINE) -> None:
+    place = account_binding.where(cfg)
+    place.record.parent.mkdir(parents=True, exist_ok=True)
+    place.record.write_text(json.dumps(
+        {"version": 1, "provider": "tidal", "account": who, "bound_at": "2026-11-30T00:00:00+00:00"}
+    ))
+
+
+def recorded(cfg) -> dict | None:
+    path = account_binding.where(cfg).record
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def refusal(call) -> Any:
+    with pytest.raises(CratekitError) as excinfo:
+        call()
+    return excinfo.value.cause
+
+
+# ── Binding ─────────────────────────────────────────────────────────────────
+
+
+def test_an_unbound_library_binds_on_its_first_account_open_and_says_so(cfg, monkeypatch):
+    factory = signed_in(monkeypatch, MINE)
+
+    provider_session.session_for(cfg)
+
+    assert recorded(cfg)["account"] == MINE
+    assert recorded(cfg)["provider"] == "tidal"
+    assert set(recorded(cfg)) == {"version", "provider", "account", "bound_at"}
+    notes = account_binding.bound_notes()
+    assert len(notes) == 1 and MINE in notes[0] and "now bound" in notes[0]
+    # The login's own answer named the account: no call was added to bind it.
+    assert factory.requests == LOGIN
+
+
+def test_the_dispatcher_carries_the_bind_as_a_warning(cfg, monkeypatch):
+    import dataclasses
+
+    from cratekit import cli
+
+    @dataclasses.dataclass(frozen=True)
+    class Shown:
+        warnings: tuple = ()
+
+    signed_in(monkeypatch, MINE)
+    before = cli._bound_count()
+    provider_session.session_for(cfg)
+    shown = cli._with_bound(Shown(), before)
+    assert cli._with_bound(Shown(), cli._bound_count()) == Shown()
+
+    assert [entry["code"] for entry in shown.warnings] == [account_binding.BOUND]
+    assert MINE in shown.warnings[0]["message"]
+
+
+def test_a_bound_library_under_its_own_account_makes_the_same_calls(cfg, monkeypatch):
+    bind(cfg, MINE)
+    factory = signed_in(monkeypatch, MINE)
+
+    account.resolve(cfg)
+    catalogue.resolve(cfg)
+
+    assert factory.requests == LOGIN
+    assert len(factory.built) == 1
+    assert account_binding.bound_notes() == ()
+    assert recorded(cfg)["account"] == MINE
+
+
+# ── Mismatch, before every road to the account ─────────────────────────────
+
+
+def _mismatch(cause, signed: str | None) -> None:
+    assert cause.reason == "provider-account-mismatch"
+    assert cause.remediation.remedy is Remedy.REAUTHENTICATE_PROVIDER
+    assert "crate login provider-session" in " ".join(cause.remediation.steps)
+    assert cause.detail["recorded"] == MINE
+    assert cause.detail["signed_in"] == signed
+
+
+def test_another_account_is_refused_by_the_account_and_the_catalogue(cfg, monkeypatch):
+    bind(cfg, MINE)
+    factory = signed_in(monkeypatch, THEIRS)
+
+    _mismatch(refusal(lambda: account.resolve(cfg)), THEIRS)
+    _mismatch(refusal(lambda: catalogue.resolve(cfg)), THEIRS)
+
+    # The login, and nothing after it; the record is untouched.
+    assert set(factory.requests) <= set(LOGIN)
+    assert recorded(cfg)["account"] == MINE
+
+
+def test_a_list_call_is_never_made_under_another_account(cfg, monkeypatch):
+    from cratekit.sync import mark_cli
+
+    bind(cfg, MINE)
+    signed_in(monkeypatch, THEIRS)
+
+    _mismatch(refusal(lambda: mark_cli.listed(cfg)), THEIRS)
+
+
+def test_a_pair_read_is_never_made_under_another_account(cfg, monkeypatch):
+    from cratekit.sync import pair_read
+
+    bind(cfg, MINE)
+    signed_in(monkeypatch, THEIRS)
+    reader = pair_read._Reader.__new__(pair_read._Reader)
+    reader.cfg = cfg
+
+    _mismatch(refusal(lambda: reader.remote), THEIRS)
+
+
+def test_a_mirror_write_is_never_made_under_another_account(cfg, monkeypatch):
+    from cratekit.organize import account_mirror
+
+    bind(cfg, MINE)
+    signed_in(monkeypatch, THEIRS)
+    shared = account_mirror.Shared(cfg, lambda: account.resolve(cfg))
+
+    _mismatch(refusal(shared.account), THEIRS)
+    # Kept and raised again to the second area, with no second login.
+    _mismatch(refusal(shared.account), THEIRS)
+
+
+def test_a_mark_write_is_never_made_under_another_account(cfg, monkeypatch):
+    """The label mark writes through the outbound account; it is refused at the resolve."""
+    bind(cfg, MINE)
+    signed_in(monkeypatch, THEIRS)
+
+    _mismatch(refusal(lambda: account.resolve(cfg)), THEIRS)
+
+
+def test_a_session_that_does_not_say_whose_it_is_is_never_a_match(cfg, monkeypatch):
+    bind(cfg, MINE)
+    signed_in(monkeypatch, None)
+
+    _mismatch(refusal(lambda: account.resolve(cfg)), None)
+
+
+def test_a_session_that_does_not_say_whose_it_is_never_binds(cfg, monkeypatch):
+    signed_in(monkeypatch, None)
+
+    cause = refusal(lambda: account.resolve(cfg))
+
+    assert cause.reason == "provider-account-mismatch"
+    assert recorded(cfg) is None
+
+
+def test_an_unreadable_record_refuses_and_is_never_bound_over(cfg, monkeypatch):
+    place = account_binding.where(cfg)
+    place.record.parent.mkdir(parents=True, exist_ok=True)
+    place.record.write_text("{not json")
+    signed_in(monkeypatch, MINE)
+
+    cause = refusal(lambda: account.resolve(cfg))
+
+    assert cause.reason == "provider-account-record-unreadable"
+    assert place.record.read_text() == "{not json"
+
+
+def test_a_reused_session_is_checked_again_for_another_library(cfg, tmp_path, monkeypatch):
+    signed_in(monkeypatch, MINE)
+    provider_session.session_for(cfg)
+    other_root = tmp_path / "other"
+    (other_root / "Music").mkdir(parents=True)
+    (other_root / "db").mkdir(parents=True)
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(other_root))
+    other = config.from_dict(valid_data(other_root, provider={"min_interval_s": 0.001}))
+    bind(other, THEIRS)
+
+    cause = refusal(lambda: provider_session.session_for(other))
+
+    assert cause.detail["recorded"] == THEIRS
+    assert cause.detail["signed_in"] == MINE
+
+
+def test_a_client_whose_login_did_not_say_is_asked_once(cfg, monkeypatch):
+    """One call per process, through the client's own gated request seam."""
+    asked: list[str] = []
+
+    class Requests:
+        def request(self, method, path):
+            asked.append(f"{method} {path}")
+            return Answer({"userId": int(MINE)})
+
+    client = SimpleNamespace(user=None, request=Requests())
+    assert account_binding.identify(client) == MINE
+    assert asked == ["GET sessions"]
+    assert account_binding.account_of(SimpleNamespace(user=SimpleNamespace(id=7))) == "7"
+    assert account_binding.account_of(SimpleNamespace(user=SimpleNamespace(id=True))) is None
+    assert account_binding.account_of(SimpleNamespace(user=SimpleNamespace(id=0))) is None
+
+
+def test_the_held_session_asks_whose_it_is_once_per_process(cfg, monkeypatch):
+    calls: list[str] = []
+
+    def identify(client):
+        calls.append("asked")
+        return MINE
+
+    monkeypatch.setattr(account_binding, "identify", identify)
+    signed_in(monkeypatch, None)
+    provider_session.session_for(cfg)
+    provider_session.session_for(cfg)
+
+    assert calls == ["asked"]
+
+
+# ── The app identity ────────────────────────────────────────────────────────
+
+
+def test_catalogue_lookups_under_the_app_are_not_checked(cfg, monkeypatch):
+    """The app client is built with no record read, whoever the account is."""
+    from cratekit.acquire import catalogue_api
+
+    for name in catalogue_api.CREDENTIALS:
+        secrets.set(str(name), "FAKE-app-value")
+    monkeypatch.setattr(provider_session, "CATALOGUE_TRANSPORT_FACTORY", lambda: Transport())
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("the app client consulted the account binding")
+
+    monkeypatch.setattr(account_binding, "require", unexpected)
+    monkeypatch.setattr(account_binding, "read", unexpected)
+    bind(cfg, MINE)
+    built = provider_session.catalogue_client(
+        SimpleNamespace(country_code="GB", user=SimpleNamespace(id=int(THEIRS))),
+        gate=provider_session.provider_gate.Gate(),
+    )
+
+    assert built is not None
+
+
+# ── Downloads ───────────────────────────────────────────────────────────────
+
+
+def test_settings_from_a_library_carry_its_binding(cfg):
+    settings = AdapterSettings.from_config(cfg)
+
+    assert settings.binding == account_binding.where(cfg)
+
+
+def test_a_download_is_never_made_under_another_account(cfg):
+    bind(cfg, MINE)
+    fetched: list[str] = []
+
+    class Session:
+        user = SimpleNamespace(id=int(THEIRS))
+
+        def track(self, key):
+            fetched.append(key)
+            raise AssertionError("a track was asked for under another account")
+
+    settings = AdapterSettings.from_config(cfg)
+    source = vendored._VendoredSource(settings, Path("unused"), session=Session())
+
+    _mismatch(refusal(source.authenticate), THEIRS)
+    assert fetched == []
+
+
+def test_a_download_under_the_recorded_account_goes_on(cfg):
+    bind(cfg, MINE)
+
+    class Session:
+        user = SimpleNamespace(id=int(MINE))
+
+    source = vendored._VendoredSource(
+        AdapterSettings.from_config(cfg), Path("unused"), session=Session()
+    )
+    source.authenticate()
+
+
+def test_the_alternative_adapter_is_checked_too(cfg, monkeypatch):
+    from cratekit.acquire import streamrip
+
+    bind(cfg, MINE)
+
+    class Client:
+        def __init__(self, config_path):
+            del config_path
+
+        def login(self):
+            return None
+
+        def get(self, *args, **kwargs):
+            raise AssertionError("a track was asked for under an unknown account")
+
+    source = streamrip._StreamripSource(AdapterSettings.from_config(cfg), Path("unused"))
+    monkeypatch.setattr(source, "_load", lambda: SimpleNamespace(Client=Client))
+
+    _mismatch(refusal(source.authenticate), None)
+
+
+# ── The rehearsal and the restore ───────────────────────────────────────────
+
+
+def test_a_rehearsal_copy_under_another_account_refuses(cfg, tmp_path, monkeypatch):
+    from cratekit.intake import rehearsal
+
+    bind(cfg, MINE)
+    copy_root = tmp_path / "copy"
+    (copy_root / "Music").mkdir(parents=True)
+    (copy_root / "db").mkdir(parents=True)
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(copy_root))
+    copy = config.from_dict(valid_data(copy_root, provider={"min_interval_s": 0.001}))
+    rehearsal._copy_library_state(cfg, copy)
+    signed_in(monkeypatch, THEIRS)
+
+    assert recorded(copy)["account"] == MINE
+    _mismatch(refusal(lambda: provider_session.session_for(copy)), THEIRS)
+
+
+def test_a_restore_never_rolls_the_binding_back(cfg):
+    """SURVIVES rollback: outside the one directory a restore replaces."""
+    entry = state_files.state_file(account_binding.RECORD_KEY)
+
+    assert entry.snapshot is state_files.SnapshotRole.SURVIVES_ROLLBACK
+    assert entry.root is state_files.StateRoot.LIBRARY
+    path = config.state_path(account_binding.RECORD_KEY, cfg)
+    assert not path.is_relative_to(config.library_coupled_dir(cfg))
+    assert path.is_relative_to(config.library_history_dir(cfg))
+    lock = state_files.state_file(account_binding.LOCK_KEY)
+    assert lock.snapshot is state_files.SnapshotRole.NEVER_RESTORED
+
+
+# ── Rebinding ───────────────────────────────────────────────────────────────
+
+
+def _hold(cfg, key: str, document: dict) -> None:
+    path = config.state_path(key, cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document))
+
+
+def test_rebinding_with_account_state_held_refuses_and_names_it(cfg):
+    bind(cfg, MINE)
+    _hold(cfg, "playlist_pairs", {"version": 1, "library_id": "x", "pairs": {"a": {}}})
+    _hold(cfg, "outbound_writes", {"version": 1, "playlists": {}, "hearts": {"1": "2"}})
+    _hold(cfg, "sync_mark_record", {"version": 1, "marks": [], "taken": []})
+    _hold(cfg, "source_watermarks", "not a document")  # type: ignore[arg-type]
+
+    cause = refusal(lambda: account_binding.unbind(cfg))
+
+    assert cause.reason == "provider-account-rebind-held"
+    assert cause.detail["holding"] == [
+        "playlist_pairs", "outbound_writes", "source_watermarks (unreadable)",
+    ]
+    assert recorded(cfg)["account"] == MINE
+
+
+def test_rebinding_an_empty_library_releases_it_for_the_next_open(cfg, monkeypatch):
+    bind(cfg, MINE)
+    _hold(cfg, "sync_mark_record", {"version": 1, "library_id": "x", "marks": [], "taken": []})
+
+    removed, was = account_binding.unbind(cfg)
+
+    assert removed and was.account == MINE
+    assert recorded(cfg) is None
+    signed_in(monkeypatch, THEIRS)
+    provider_session.session_for(cfg)
+    assert recorded(cfg)["account"] == THEIRS
+
+
+# ── Every road to the account passes the check ─────────────────────────────
+
+SRC = Path(__file__).resolve().parents[1] / "src" / "cratekit"
+
+
+@functools.cache
+def _trees() -> tuple[tuple[Path, ast.AST], ...]:
+    """Every product module but the vendored tree, parsed once for the run."""
+    return tuple(
+        (path, ast.parse(path.read_text(encoding="utf-8")))
+        for path in sorted(SRC.rglob("*.py"))
+        if "_vendor" not in path.parts
+    )
+
+
+@functools.cache
+def _every_call() -> tuple[tuple[str, Path, ast.Call], ...]:
+    found = []
+    for path, tree in _trees():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                func = node.func
+                called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+                if called:
+                    found.append((called, path.relative_to(SRC), node))
+    return tuple(found)
+
+
+def _calls(name: str) -> list[tuple[Path, ast.Call]]:
+    return [(path, node) for called, path, node in _every_call() if called == name]
+
+
+def test_every_login_in_the_product_is_followed_by_the_check():
+    """The two login sites are the only ones, and each function that logs in checks."""
+    logins = {str(path) for path, _ in _calls("load_oauth_session")}
+    logins |= {str(path) for path, _ in _calls("login_token")}
+    logins |= {str(path) for path, _ in _calls("login")}
+    assert logins == {
+        "acquire/provider_session.py", "acquire/vendored.py", "acquire/streamrip.py",
+    }
+    checked = {str(path) for path, _ in _calls("require")}
+    assert logins - {"acquire/provider_session.py"} <= checked
+    # The account session is built only by the login, and only session_for logs in for a verb.
+    assert {str(path) for path, _ in _calls("_login")} == {"acquire/provider_session.py"}
+    assert {str(path) for path, _ in _calls("client_session")} == set()
+
+
+def test_every_verb_that_opens_the_account_hands_its_library():
+    """Walk the registry: each verb module reaches the account only through the two
+    resolves or a download's settings, and every opener passes a config."""
+    from cratekit.cli import registry_state  # noqa: F401 - the registry loads its entries
+    from cratekit.cli.registry import ENTRIES
+
+    forbidden = {"CLIENT_FACTORY", "client_session", "_login", "load_oauth_session", "tidalapi"}
+    trees = dict(_trees())
+    for entry in ENTRIES:
+        tree = trees[SRC.joinpath(*entry.module.split(".")[1:]).with_suffix(".py")]
+        names = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+        names |= {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+        assert not names & forbidden, (entry.name, names & forbidden)
+    for path, call in _calls("session_for") + _calls("open_account") + _calls("open_catalogue"):
+        assert call.args or call.keywords, f"{path} opens the account with no library"
+
+
+# ── The rebind verb, through the dispatcher ────────────────────────────────
+
+
+def _drive(argv: list[str]) -> tuple[int, dict]:
+    import io
+
+    from cratekit import cli
+
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(["--output", "json", *argv], stdout=out, stderr=err)
+    return code, json.loads(out.getvalue())
+
+
+@pytest.fixture
+def saved(cfg):
+    config.save(cfg)
+    config.reset_cache()
+    yield cfg
+    config.reset_cache()
+
+
+def _rebind_through_the_gate(option: str) -> tuple[int, dict]:
+    from cratekit.core.exit_codes import ExitCode
+
+    code, refused = _drive(["account", "rebind"])
+    assert code == ExitCode.DECISION_REQUIRED, refused
+    run = refused["run_id"]
+    answered, _ = _drive(["run", "decide", run, "account.rebind.confirm", option, "--actor", "a-person"])
+    assert answered == 0
+    return _drive(["--run", run, "account", "rebind"])
+
+
+def test_rebinding_with_nobody_at_a_terminal_refuses(saved, monkeypatch):
+    from cratekit.core import session
+
+    monkeypatch.setattr(session, "has_controlling_terminal", lambda: False)
+    bind(saved, MINE)
+
+    code, envelope = _drive(["account", "rebind"])
+
+    assert envelope["cause"]["reason"] == "provider-account-rebind-no-terminal"
+    assert code != 0
+    assert recorded(saved)["account"] == MINE
+
+
+def test_rebinding_at_a_terminal_through_the_gate_releases_the_library(saved, monkeypatch):
+    from cratekit.core import session
+
+    monkeypatch.setattr(session, "has_controlling_terminal", lambda: True)
+    bind(saved, MINE)
+
+    code, envelope = _rebind_through_the_gate("rebind")
+
+    assert code == 0, envelope
+    assert envelope["data"]["summary"]["released"]["account"] == MINE
+    assert recorded(saved) is None
+
+
+def test_an_abort_at_the_gate_keeps_the_binding(saved, monkeypatch):
+    from cratekit.core import session
+
+    monkeypatch.setattr(session, "has_controlling_terminal", lambda: True)
+    bind(saved, MINE)
+
+    code, envelope = _rebind_through_the_gate("abort")
+
+    assert code == 0, envelope
+    assert envelope["data"]["summary"]["aborted"] is True
+    assert recorded(saved)["account"] == MINE
+
+
+def test_rebinding_with_pairs_held_refuses_before_its_question_and_names_them(saved, monkeypatch):
+    from cratekit.core import session
+
+    monkeypatch.setattr(session, "has_controlling_terminal", lambda: True)
+    bind(saved, MINE)
+    _hold(saved, "playlist_pairs", {"version": 1, "pairs": {"a": {}}})
+
+    code, envelope = _drive(["account", "rebind"])
+
+    assert envelope["cause"]["reason"] == "provider-account-rebind-held"
+    assert envelope["cause"]["detail"]["holding"] == ["playlist_pairs"]
+    assert recorded(saved)["account"] == MINE
+
+
+def test_an_unreadable_record_can_be_removed_by_a_person(saved, monkeypatch):
+    from cratekit.core import session
+
+    monkeypatch.setattr(session, "has_controlling_terminal", lambda: True)
+    place = account_binding.where(saved)
+    place.record.parent.mkdir(parents=True, exist_ok=True)
+    place.record.write_text("{not json")
+
+    code, envelope = _rebind_through_the_gate("rebind")
+
+    assert code == 0, envelope
+    assert envelope["data"]["summary"]["released"] == "unreadable"
+    assert not place.record.exists()
+
+
+# ── Doctor and the login ───────────────────────────────────────────────────
+
+
+def _doctor(cfg):
+    from cratekit.cli import doctor_keys
+    from cratekit.cli.doctor_model import _Inputs
+
+    return doctor_keys._check_account_binding(_Inputs(cfg, None, probes=None))
+
+
+def test_doctor_says_an_unbound_library_is_a_note(cfg):
+    found = _doctor(cfg)
+
+    assert found.status.value == "info"
+    assert "not yet bound" in found.detail
+
+
+def test_doctor_reports_the_recorded_account_and_whether_the_session_matches(cfg, monkeypatch):
+    signed_in(monkeypatch, MINE)
+    provider_session.session_for(cfg)
+
+    found = _doctor(cfg)
+    assert found.status.value == "ok"
+    assert MINE in found.detail
+
+    provider_session.forget()
+    signed_in(monkeypatch, THEIRS)
+    refusal(lambda: provider_session.session_for(cfg))
+    found = _doctor(cfg)
+    assert found.status.value == "fail"
+    assert MINE in found.detail and THEIRS in found.detail
+    assert found.remedy is Remedy.REAUTHENTICATE_PROVIDER
+
+
+def test_recording_a_session_again_forgets_which_account_it_was(cfg, tmp_path, monkeypatch):
+    from cratekit import cli
+
+    signed_in(monkeypatch, MINE)
+    provider_session.session_for(cfg)
+    assert account_binding.seen() == (MINE, True)
+    token = tmp_path / "token.json"
+    token.write_text(json.dumps(STORED))
+
+    import io
+
+    code = cli.run(
+        ["--output", "json", "login", "provider-session", "--from-file", str(token)],
+        stdout=io.StringIO(), stderr=io.StringIO(),
+    )
+
+    assert code == 0
+    assert account_binding.seen() == (None, False)
+    found = _doctor(cfg)
+    assert found.status.value == "info" and "has not signed in" in found.detail
+
+
+def test_an_unreadable_record_fails_doctor(cfg):
+    place = account_binding.where(cfg)
+    place.record.parent.mkdir(parents=True, exist_ok=True)
+    place.record.write_text("[]")
+
+    found = _doctor(cfg)
+
+    assert found.status.value == "fail"

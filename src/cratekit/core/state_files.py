@@ -910,6 +910,26 @@ STATE_FILES: tuple[StateFile, ...] = (
         "Serializes the playlist pairs so two syncs never discard each other's snapshot. "
         "NEVER_RESTORED for the inode reason every lock here shares.",
     ),
+    # U976's entries, appended.
+    _library(
+        "provider_account", "provider_account.json", SnapshotRole.SURVIVES_ROLLBACK,
+        "U976: the streaming account this library's account state belongs to, the provider and "
+        "the account's own id; lost, a library opened under another login reads every paired "
+        "playlist as gone and marks the wrong account. SURVIVES rollback for the outbound "
+        "ledger's reason: the account does not roll back, and the pairs and ledger it vouches "
+        "for survive a restore too.",
+    ),
+    _library(
+        "provider_account_lock", "provider_account.lock", SnapshotRole.NEVER_RESTORED,
+        "Serializes the first binding and a rebinding, so two first opens never bind two "
+        "accounts. NEVER_RESTORED for the inode reason every lock here shares.",
+    ),
+    _installation(
+        "provider_account_seen", "provider_account_seen.json",
+        "U976: which account the stored session last signed in as, so doctor says whether it "
+        "matches a library's binding with no provider call. Installation-scoped beside the "
+        "keychain entry it describes, and cleared when that entry is recorded again.",
+    ),
     _library(
         "mirror_plans", "mirror_plans", SnapshotRole.NEVER_RESTORED,
         "The account mirror plan frozen at its organize gate (R-1031), so the applying run "
