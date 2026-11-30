@@ -767,7 +767,13 @@ def _acknowledged(cfg: config.Config, at: datetime) -> session.Acknowledgment:
     """An acknowledgment minted at ``at`` by the session rule, over young backups."""
     for portion in backup_facts.Portion:
         backed_up(cfg, portion, at - timedelta(days=1), "probe")
-    return session.record_acknowledgment(cfg, now=at, decided_by=session.SESSION_ACTOR)
+    return session.record_acknowledgment(
+        cfg,
+        now=at,
+        decided_by=session.SESSION_ACTOR,
+        identity_provider=lambda _path: cfg.library.volume_id,
+        mount_enumerator=lambda: (),
+    )
 
 
 def test_doctor_shows_the_acknowledgments_expiry_beside_the_two_backup_ages(configured):

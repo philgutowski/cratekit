@@ -1,0 +1,525 @@
+name = "r2096"
+pass_kind = "full"
+
+[[rows]]
+id = "G01_mint_asks_no_gate"
+description = "record_acknowledgment: the mount gate is never asked, so every rule reads the ages off an ejected volume and the terminal rule writes the record where the volume mounts"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''    # Through the session at call time, as every seam here is read (U300).
+    _session().assert_backup_record_reachable(
+        cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
+    if decided_by in AGES_ACTORS:'''
+new = '''    if decided_by in AGES_ACTORS:'''
+
+[[rows]]
+id = "G02_gate_always_passes"
+description = "assert_backup_record_reachable: every verdict passes, so neither the engine nor the verb refuses off an absent or another volume"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        if readable and (
+            preflight.library_state_may_be_written(status)
+            or _on_a_volume_in_the_mount_folders(root)
+        ):
+            return status'''
+new = '''        if True:
+            return status'''
+
+[[rows]]
+id = "G03_write_rule_dropped"
+description = "assert_backup_record_reachable: only the read rule is asked, so a folder an ejected volume left in its mount slot passes on a platform with no identity, round one's BLOCKING input"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        if readable and (
+            preflight.library_state_may_be_written(status)
+            or _on_a_volume_in_the_mount_folders(root)
+        ):
+            return status'''
+new = '''        if readable:
+            return status'''
+
+[[rows]]
+id = "G04_read_rule_dropped"
+description = "assert_backup_record_reachable: only the write rule and its exception are asked, so the matched volume with the library folder missing mints over ages nobody could read"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        if readable and (
+            preflight.library_state_may_be_written(status)
+            or _on_a_volume_in_the_mount_folders(root)
+        ):
+            return status'''
+new = '''        if (
+            preflight.library_state_may_be_written(status)
+            or _on_a_volume_in_the_mount_folders(root)
+        ):
+            return status'''
+
+[[rows]]
+id = "G05_left_behind_on_the_system_disk_passes"
+description = "_on_a_volume_in_the_mount_folders: always true, so the write rule never refuses and a folder an ejected volume left on the system's disk mints"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''    mount = preflight.containing_mount(root)
+    return any('''
+new = '''    mount = preflight.containing_mount(root)
+    return True or any('''
+
+[[rows]]
+id = "G06_mounted_beside_an_empty_slot_refused"
+description = "_on_a_volume_in_the_mount_folders: always false, so a volume mounted at the mount folder, deeper than a slot or at an undeclared depth is refused though it holds the library, round two's BLOCKING input"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''    mount = preflight.containing_mount(root)
+    return any('''
+new = '''    mount = preflight.containing_mount(root)
+    return False and any('''
+
+[[rows]]
+id = "G07_mount_at_the_folder_refused"
+description = "_on_a_volume_in_the_mount_folders: a volume mounted at the mount folder itself no longer counts, so its library is refused"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        mount == folder or folder in mount.parents'''
+new = '''        folder in mount.parents'''
+
+[[rows]]
+id = "G08_gate_after_the_ages"
+description = "record_acknowledgment: the gate asked after either rule has read the ages and before the write, so ages are read off a volume nobody established"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''    # Through the session at call time, as every seam here is read (U300).
+    _session().assert_backup_record_reachable(
+        cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
+    if decided_by in AGES_ACTORS:
+        shown = _shown_ages(cfg, moment)
+        stale = _too_old_for_a_session(shown)
+        if stale:
+            who = "a session" if decided_by == SESSION_ACTOR else "the app"
+            raise refuse(
+                "backup-acknowledgment-backup-too-old",
+                f"{who} mints the backup acknowledgment only while every backup "
+                f"portion is under {SESSION_MAX_BACKUP_AGE.days} days old, and "
+                f"{'; '.join(stale)}; run a backup first, or a person acknowledges "
+                f"from a terminal",
+                remedy=Remedy.RUN_BACKUP,
+                scope=Scope.RUN,
+                detail={
+                    "library": str(cfg.library.root),
+                    "portions": [entry.to_json() for entry in shown],
+                    "max_age_days": SESSION_MAX_BACKUP_AGE.days,
+                },
+            )
+        rule = RULE_SESSION_AGES
+    else:
+        probe = terminal or _session().has_controlling_terminal
+        if not probe():
+            raise refuse(
+                "backup-acknowledgment-no-terminal",
+                "this invocation has no controlling terminal, so there is nobody here "
+                "to acknowledge that the database and the music files are backed up; "
+                "the acknowledgment is recorded by a person and consulted by the run",
+                remedy=Remedy.ACKNOWLEDGE_BACKUP,
+                scope=Scope.RUN,
+                detail={"library": str(cfg.library.root)},
+            )
+        shown = _shown_ages(cfg, moment)
+        rule = RULE_TERMINAL
+'''
+new = '''    if decided_by in AGES_ACTORS:
+        shown = _shown_ages(cfg, moment)
+        stale = _too_old_for_a_session(shown)
+        if stale:
+            who = "a session" if decided_by == SESSION_ACTOR else "the app"
+            raise refuse(
+                "backup-acknowledgment-backup-too-old",
+                f"{who} mints the backup acknowledgment only while every backup "
+                f"portion is under {SESSION_MAX_BACKUP_AGE.days} days old, and "
+                f"{'; '.join(stale)}; run a backup first, or a person acknowledges "
+                f"from a terminal",
+                remedy=Remedy.RUN_BACKUP,
+                scope=Scope.RUN,
+                detail={
+                    "library": str(cfg.library.root),
+                    "portions": [entry.to_json() for entry in shown],
+                    "max_age_days": SESSION_MAX_BACKUP_AGE.days,
+                },
+            )
+        rule = RULE_SESSION_AGES
+    else:
+        probe = terminal or _session().has_controlling_terminal
+        if not probe():
+            raise refuse(
+                "backup-acknowledgment-no-terminal",
+                "this invocation has no controlling terminal, so there is nobody here "
+                "to acknowledge that the database and the music files are backed up; "
+                "the acknowledgment is recorded by a person and consulted by the run",
+                remedy=Remedy.ACKNOWLEDGE_BACKUP,
+                scope=Scope.RUN,
+                detail={"library": str(cfg.library.root)},
+            )
+        shown = _shown_ages(cfg, moment)
+        rule = RULE_TERMINAL
+    # Through the session at call time, as every seam here is read (U300).
+    _session().assert_backup_record_reachable(
+        cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
+'''
+
+[[rows]]
+id = "G09_gate_after_the_write"
+description = "record_acknowledgment: the gate asked after the record is written, so the terminal rule recreates the root's state folder where the volume mounts before it refuses"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''    # Through the session at call time, as every seam here is read (U300).
+    _session().assert_backup_record_reachable(
+        cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
+    if decided_by in AGES_ACTORS:
+        shown = _shown_ages(cfg, moment)
+        stale = _too_old_for_a_session(shown)
+        if stale:
+            who = "a session" if decided_by == SESSION_ACTOR else "the app"
+            raise refuse(
+                "backup-acknowledgment-backup-too-old",
+                f"{who} mints the backup acknowledgment only while every backup "
+                f"portion is under {SESSION_MAX_BACKUP_AGE.days} days old, and "
+                f"{'; '.join(stale)}; run a backup first, or a person acknowledges "
+                f"from a terminal",
+                remedy=Remedy.RUN_BACKUP,
+                scope=Scope.RUN,
+                detail={
+                    "library": str(cfg.library.root),
+                    "portions": [entry.to_json() for entry in shown],
+                    "max_age_days": SESSION_MAX_BACKUP_AGE.days,
+                },
+            )
+        rule = RULE_SESSION_AGES
+    else:
+        probe = terminal or _session().has_controlling_terminal
+        if not probe():
+            raise refuse(
+                "backup-acknowledgment-no-terminal",
+                "this invocation has no controlling terminal, so there is nobody here "
+                "to acknowledge that the database and the music files are backed up; "
+                "the acknowledgment is recorded by a person and consulted by the run",
+                remedy=Remedy.ACKNOWLEDGE_BACKUP,
+                scope=Scope.RUN,
+                detail={"library": str(cfg.library.root)},
+            )
+        shown = _shown_ages(cfg, moment)
+        rule = RULE_TERMINAL
+    acknowledgment = Acknowledgment(
+        actor=_session().derive_actor(),
+        recorded_at=moment,
+        expires_at=moment + validity,
+        shown=shown,
+        rule=rule,
+        decided_by=decided_by,
+    )
+    config.atomic_write_bytes(
+        json.dumps(acknowledgment.to_json(), indent=2, sort_keys=True).encode("utf-8") + b"\n",
+        ack_path(cfg),
+    )
+    return acknowledgment
+
+
+def read_acknowledgment'''
+new = '''    if decided_by in AGES_ACTORS:
+        shown = _shown_ages(cfg, moment)
+        stale = _too_old_for_a_session(shown)
+        if stale:
+            who = "a session" if decided_by == SESSION_ACTOR else "the app"
+            raise refuse(
+                "backup-acknowledgment-backup-too-old",
+                f"{who} mints the backup acknowledgment only while every backup "
+                f"portion is under {SESSION_MAX_BACKUP_AGE.days} days old, and "
+                f"{'; '.join(stale)}; run a backup first, or a person acknowledges "
+                f"from a terminal",
+                remedy=Remedy.RUN_BACKUP,
+                scope=Scope.RUN,
+                detail={
+                    "library": str(cfg.library.root),
+                    "portions": [entry.to_json() for entry in shown],
+                    "max_age_days": SESSION_MAX_BACKUP_AGE.days,
+                },
+            )
+        rule = RULE_SESSION_AGES
+    else:
+        probe = terminal or _session().has_controlling_terminal
+        if not probe():
+            raise refuse(
+                "backup-acknowledgment-no-terminal",
+                "this invocation has no controlling terminal, so there is nobody here "
+                "to acknowledge that the database and the music files are backed up; "
+                "the acknowledgment is recorded by a person and consulted by the run",
+                remedy=Remedy.ACKNOWLEDGE_BACKUP,
+                scope=Scope.RUN,
+                detail={"library": str(cfg.library.root)},
+            )
+        shown = _shown_ages(cfg, moment)
+        rule = RULE_TERMINAL
+    acknowledgment = Acknowledgment(
+        actor=_session().derive_actor(),
+        recorded_at=moment,
+        expires_at=moment + validity,
+        shown=shown,
+        rule=rule,
+        decided_by=decided_by,
+    )
+    config.atomic_write_bytes(
+        json.dumps(acknowledgment.to_json(), indent=2, sort_keys=True).encode("utf-8") + b"\n",
+        ack_path(cfg),
+    )
+    # Through the session at call time, as every seam here is read (U300).
+    _session().assert_backup_record_reachable(
+        cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
+    return acknowledgment
+
+
+def read_acknowledgment'''
+
+[[rows]]
+id = "G10_identity_seam_dropped"
+description = "record_acknowledgment: the identity seam is not handed to the gate, so the platform's provider judges a made up volume and a caller's seam does nothing"
+file = "src/cratekit/core/session_ack.py"
+surface = "maintainer"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
+    if decided_by'''
+new = '''        cfg, mount_enumerator=mount_enumerator
+    )
+    if decided_by'''
+
+[[rows]]
+id = "G11_enumerator_seam_dropped"
+description = "record_acknowledgment: the enumerator seam is not handed to the gate, so a caller's mount table is ignored and the volume mounted elsewhere is never found"
+file = "src/cratekit/core/session_ack.py"
+surface = "maintainer"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
+    if decided_by'''
+new = '''        cfg, identity_provider=identity_provider
+    )
+    if decided_by'''
+
+[[rows]]
+id = "G12_foreign_reads_as_unmounted"
+description = "_REFUSED_AS: another volume at the root refuses as library-volume-unmounted, though the root is there and holds a volume"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        preflight.MountState.FOREIGN_VOLUME: "library-volume-mismatch",'''
+new = '''        preflight.MountState.FOREIGN_VOLUME: "library-volume-unmounted",'''
+
+[[rows]]
+id = "G13_elsewhere_reads_as_unmounted"
+description = "_REFUSED_AS: the volume mounted somewhere else refuses as library-volume-unmounted, though it is mounted"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        preflight.MountState.MOUNTED_ELSEWHERE: "library-volume-mismatch",'''
+new = '''        preflight.MountState.MOUNTED_ELSEWHERE: "library-volume-unmounted",'''
+
+[[rows]]
+id = "G14_left_behind_reads_as_a_mismatch"
+description = "_REFUSED_AS: no identity to read refuses as library-volume-mismatch, so a folder an ejected volume left behind is reported as another volume"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        preflight.MountState.IDENTITY_UNAVAILABLE: "library-volume-unmounted",'''
+new = '''        preflight.MountState.IDENTITY_UNAVAILABLE: "library-volume-mismatch",'''
+
+[[rows]]
+id = "G15_remedy_runs_a_backup"
+description = "assert_backup_record_reachable: the remedy is run-backup, the false advice R-2096 names, rather than mounting the volume"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        remedy=Remedy.MOUNT_LIBRARY_VOLUME,
+        scope=Scope.RUN,
+        detail={
+            "library": str(root),
+            "state"'''
+new = '''        remedy=Remedy.RUN_BACKUP,
+        scope=Scope.RUN,
+        detail={
+            "library": str(root),
+            "state"'''
+
+[[rows]]
+id = "G16_message_says_never_recorded"
+description = "assert_backup_record_reachable: the message reworded to the false sheet, that the ages are never recorded and a backup is owed"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        f"{_what_was_found(status, left_behind=readable)}, so no backup age was "
+        f"read and nothing was recorded. The backup record and this acknowledgment "
+        f"live on the library volume, and off it a missing record says nothing "
+        f"about when the last backup ran",'''
+new = '''        f"{_what_was_found(status, left_behind=readable)}, so on the library "
+        f"volume both backup ages are never recorded; run a backup first",'''
+
+[[rows]]
+id = "G17_left_behind_never_said"
+description = "assert_backup_record_reachable: the write rule's refusal is described as the read rule's, so a folder left behind is reported as nothing at the root"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''_what_was_found(status, left_behind=readable)'''
+new = '''_what_was_found(status, left_behind=False)'''
+
+[[rows]]
+id = "G18_elsewhere_names_no_place"
+description = "_what_was_found: the volume mounted elsewhere is reported without where it was found"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''return f"the library volume is mounted at {status.found_at}, not at the configured {root}"'''
+new = '''return f"the library volume is mounted elsewhere, not at the configured {root}"'''
+
+[[rows]]
+id = "G19_detail_loses_found_at"
+description = "assert_backup_record_reachable: the detail drops where the volume was found, so a reader of the JSON cannot point the configuration at it"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''            "found_at": str(status.found_at) if status.found_at is not None else None,
+        },
+    )'''
+new = '''            "found_at": None,
+        },
+    )'''
+
+[[rows]]
+id = "G20_permission_called_the_volume"
+description = "assert_backup_record_reachable: a permission refusal from the probe is reported as the volume to mount rather than access to grant"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        if permission_denied(exc) is not None:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "G21_any_failure_called_a_permission"
+description = "assert_backup_record_reachable: every probe failure is reported as a permission, so a volume whose filesystem has gone is told to grant access"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        if permission_denied(exc) is not None:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "G22_write_rule_outside_the_guard"
+description = "assert_backup_record_reachable: the write rule is asked outside the probe's guard, so a permission its slot question meets escapes the engine bare"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_restore.py", "tests/test_doctor.py", "tests/test_backup_cli.py", "tests/test_adopt_apply_cli.py"]
+old = '''        readable = preflight.library_state_is_readable(status)
+        if readable and (
+            preflight.library_state_may_be_written(status)
+            or _on_a_volume_in_the_mount_folders(root)
+        ):
+            return status
+    except OSError as exc:
+        examined = f"{root} could not be examined ({exc}), so which volume it sits on was not established"
+        if permission_denied(exc) is not None:
+            raise refuse(
+                "backup-facts-unreadable",
+                f"{examined}. This account cannot open it or a directory on the way "
+                f"to it, so no backup age was read and nothing was recorded",
+                remedy=Remedy.GRANT_PATH_ACCESS,
+                scope=Scope.RUN,
+                detail={"library": str(root), "errno": exc.errno},
+            ) from exc
+        raise refuse(
+            "library-volume-unmounted",
+            f"{examined}, no backup age was read and nothing was recorded. A volume "
+            f"that went away without being ejected fails this way",
+            remedy=Remedy.MOUNT_LIBRARY_VOLUME,
+            scope=Scope.RUN,
+            detail={"library": str(root), "errno": exc.errno},
+        ) from exc
+'''
+new = '''        readable = preflight.library_state_is_readable(status)
+    except OSError as exc:
+        examined = f"{root} could not be examined ({exc}), so which volume it sits on was not established"
+        if permission_denied(exc) is not None:
+            raise refuse(
+                "backup-facts-unreadable",
+                f"{examined}. This account cannot open it or a directory on the way "
+                f"to it, so no backup age was read and nothing was recorded",
+                remedy=Remedy.GRANT_PATH_ACCESS,
+                scope=Scope.RUN,
+                detail={"library": str(root), "errno": exc.errno},
+            ) from exc
+        raise refuse(
+            "library-volume-unmounted",
+            f"{examined}, no backup age was read and nothing was recorded. A volume "
+            f"that went away without being ejected fails this way",
+            remedy=Remedy.MOUNT_LIBRARY_VOLUME,
+            scope=Scope.RUN,
+            detail={"library": str(root), "errno": exc.errno},
+        ) from exc
+    if readable and (
+        preflight.library_state_may_be_written(status)
+        or _on_a_volume_in_the_mount_folders(root)
+    ):
+        return status
+'''
+
+[[rows]]
+id = "G23_question_asked_unguarded"
+description = "record_ack: the terminal path asks no gate before it renders the ages, so a person is asked to acknowledge over ages read off an absent volume and a run is left waiting"
+file = "src/cratekit/session/cli.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_cli_contract.py"]
+old = '''    # Before the ages go into the question, so nobody is asked to acknowledge
+    # over ages read off a volume this run could not establish (R-2096).
+    session.assert_backup_record_reachable(cfg)
+'''
+new = ''''''
+
+[[rows]]
+id = "G24_one_command_unguarded"
+description = "_mint_by_ages: the record on file is read before the gate, so a valid one on another volume at the root is reported as this library's"
+file = "src/cratekit/session/cli.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_cli_contract.py"]
+old = '''    # Before the record is read, so one on another volume at the root is never
+    # reported as this library's (R-2096).
+    session.assert_backup_record_reachable(cfg)
+'''
+new = ''''''
+
+[[rows]]
+id = "G25_question_guarded_after_the_ask"
+description = "record_ack: the gate asked only after the question is raised, so the first invocation asks over a false sheet"
+file = "src/cratekit/session/cli.py"
+surface = "user"
+tests = ["tests/test_session_ack_by_session.py", "tests/test_session_ack_by_app.py", "tests/test_session_cli.py", "tests/test_cli_contract.py"]
+old = '''    session.assert_backup_record_reachable(cfg)
+    shown = _rendered_ages(cfg, now)
+    spec = _gate(ctx.entry, "session.ack.backup")
+    option = ctx.gate.require(
+        spec, context={"ages": shown, "acknowledgment": _on_record(cfg, now)}
+    )'''
+new = '''    shown = _rendered_ages(cfg, now)
+    spec = _gate(ctx.entry, "session.ack.backup")
+    option = ctx.gate.require(
+        spec, context={"ages": shown, "acknowledgment": _on_record(cfg, now)}
+    )
+    session.assert_backup_record_reachable(cfg)'''

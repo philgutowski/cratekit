@@ -518,6 +518,8 @@ KEBAB_LITERALS = {
         'backup-acknowledgment-no-terminal',
         'backup-facts-unreadable',
         'internal-error',
+        'library-volume-mismatch',  # 2026-11-30, R-2096: the mint refuses off another volume.
+        'library-volume-unmounted',  # 2026-11-30, R-2096: the mint refuses off an absent volume.
         'session-ages',
         'utf-8',
     ],
@@ -813,6 +815,8 @@ LITERAL_HOLDERS = {
         'backup-acknowledgment-no-terminal',
         'backup-facts-unreadable',
         'internal-error',
+        'library-volume-mismatch',  # 2026-11-30, R-2096: the mint refuses off another volume.
+        'library-volume-unmounted',  # 2026-11-30, R-2096: the mint refuses off an absent volume.
     ],
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/session_analysis.py': ['anlz-modified'],
