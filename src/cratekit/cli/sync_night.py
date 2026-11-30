@@ -3,7 +3,8 @@
 It is ``crate sync land`` dispatched in this process, nothing decided again,
 plus what running unattended needs, each refused before any provider call: it
 takes no ``-d`` and no raised ``--calls`` line, so every explicit gate waits for
-the session; it runs alone, refusing beside rekordbox, a live job driver or the
+the session; it refuses while the library root or the staging folder is on a
+drive that is not mounted, as a Mac asleep on battery leaves it (U982); it runs alone, refusing beside rekordbox, a live job driver or the
 staging lock; it refuses while staging holds anything a landing would take
 (R-1499); it holds the night's call budget (:mod:`cratekit.core.night_budget`);
 and it continues its own pass when waiting is what mends the stop.
@@ -11,7 +12,7 @@ and it continues its own pass when waiting is what mends the stop.
 It never approves a gate, mints the acknowledgment, writes the database or
 opens rekordbox. Each firing writes one record to ``night_status`` that keeps
 whatever is still owed, read through :func:`settle` by ``--last``, doctor and
-the next firing.
+the next firing, and whether the machine was on battery when that was read.
 """
 
 from __future__ import annotations
@@ -26,7 +27,15 @@ from typing import TYPE_CHECKING, Any
 
 from cratekit.cli import gates, registry, tail
 from cratekit.cli.output import Envelope, PendingHumanAction
-from cratekit.core import config, jobs, night_budget, provider_gate, rb_writer, staging_lock
+from cratekit.core import (
+    config,
+    jobs,
+    night_budget,
+    preflight,
+    provider_gate,
+    rb_writer,
+    staging_lock,
+)
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 
@@ -76,6 +85,10 @@ CONTINUES: frozenset[str] = frozenset(
 REFUSAL_KEY = "night_refusal"
 NO_ANSWER = "answer"
 OCCUPIED = "staging"
+
+#: The record's field saying whether the machine drew from its battery as the
+#: pass started, written only when that was read (U982).
+POWER_KEY = "on_battery"
 
 #: The check row this verb reports under.
 CHECK = "sync.night.pass"
@@ -266,6 +279,32 @@ def _staged(cfg: config.Config) -> tuple[Path, tuple[Path, ...]]:
             origin=_ORIGIN,
             detail={"folder": str(staging)},
         ) from None
+
+
+def _drives_mounted(cfg: config.Config) -> None:
+    """Refuse when the library root or the staging folder is on a drive not mounted (U982).
+
+    First, before the staging lock and any provider call: a Mac asleep on battery
+    unmounts its external drives, and a pass that went on would download with
+    nowhere to land, or make the drive's folders on the boot disk. A slot that
+    cannot be read is refused under its own words, and a permission refusal
+    there keeps its act (``cause.classified``), since the drive may be there.
+    """
+    for what, path in (
+        ("the library root", cfg.library.root),
+        ("the staging folder", cfg.paths.download_staging),
+    ):
+        where = Path(path).expanduser().absolute()
+        try:
+            config.refuse_unless_mounted(where, what=what, origin=_ORIGIN)
+        except OSError as exc:
+            raise refuse(
+                "library-root-unreachable",
+                f"whether {what} {where} is on a mounted drive could not be read ({exc}), "
+                f"so crate sync night makes no call",
+                origin=_ORIGIN,
+                detail={"path": str(where)},
+            ) from exc
 
 
 def _nothing_waits(cfg: config.Config, last: Mapping[str, Any] | None) -> None:
@@ -512,8 +551,10 @@ def _refused(
         line_head = "refused"
     step = cause.remediation.steps[0] if cause.remediation.steps else None
     line = f"night of {firing.night}: {line_head}: {cause.message}"
+    # The firing's own act and power, kept beside an owed record's (U982).
     refusal = {"outcome": REFUSED, "night": firing.night, "run_id": firing.run_id,
-               "ended": _iso(_clock()), "reason": cause.reason, "line": line}
+               "ended": _iso(_clock()), "reason": cause.reason, "line": line, "next": step,
+               **{key: firing.fields[key] for key in (POWER_KEY,) if key in firing.fields}}
     if _owed(last) and last is not None:
         record = dict(last)
         pass_line = str(last.get("pass_line") or last.get("line"))
@@ -537,6 +578,10 @@ def sync_night(ctx: Context) -> Envelope:
         return _show_last(ctx)
     started = _clock()
     firing = _Firing(night=night_budget.night_of(started), started=started, run_id=ctx.run.run_id)
+    power = preflight.on_battery()
+    if power is not None:
+        # Absent when unread, never a guess (U982).
+        firing.fields[POWER_KEY] = power
     try:
         last = settle(read_status())
     except ValueError:
@@ -545,6 +590,7 @@ def sync_night(ctx: Context) -> Envelope:
     try:
         _no_answer(ctx)
         cfg = tail.load_config(_ORIGIN)
+        _drives_mounted(cfg)
         with staging_lock.held("crate sync night", run_id=ctx.run.run_id):
             # Read again under the lock, so no other firing rewrites it meanwhile.
             try:
