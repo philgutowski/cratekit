@@ -384,8 +384,14 @@ def test_a_record_for_another_provider_is_a_mismatch(cfg, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "document", [{"version": 1, "provider": "tidal"}, {"version": 1, "provider": "tidal", "account": 0}],
-    ids=["no-account", "not-an-account"],
+    "document",
+    [
+        {"version": 1, "provider": "tidal"},
+        {"version": 1, "provider": "tidal", "account": 0},
+        {"version": 2, "provider": "tidal", "account": "222"},
+        ["tidal", "222"],
+    ],
+    ids=["no-account", "not-an-account", "another-version", "not-an-object"],
 )
 def test_a_record_naming_no_account_is_unreadable_and_never_bound_over(cfg, monkeypatch, document):
     path = account_binding.where(cfg).record
