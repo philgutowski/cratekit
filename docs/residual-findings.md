@@ -2025,3 +2025,291 @@ said in its refusal.
 **Closes when:** the attended sitting for the second library (#1108) watches
 its first claim land on the real remote, or a real rclone test drives it.
 Ledger only.
+
+---
+
+## R-2124. The sweep for Vocal off as the visit standard reads fixed phrases, so a reworded statement of the old standard passes it
+
+**Found:** at the review of #1100, U972, 2026-11-30.
+
+**The mechanism.** `test_no_sentence_in_the_tree_says_vocal_off_as_the_standard`
+in `tests/test_rekordbox_visit_skill.py` matches `Vocal off`, `Vocal and CUE
+off` and a `Vocal | off` table row, in any case on word boundaries, over the
+source, every project and shipped skill, `README.md`, `CONCEPTS.md`,
+`docs/GUIDE.md` and `docs/METHOD-local.md`. Three exemptions let the reading
+and the dated history through: a match ending `analysed with Vocal off`, `the
+dialog is expected to show Vocal off` or `while Vocal off`, in any file, and
+anything inside the visit skill's history paragraph. So "Vocal is off in
+Phillip's standard", an instruction written inside that paragraph, or "the
+standard is that every row is analysed with Vocal off" each pass, as review
+round one drove on a scratch copy.
+
+**Measured cost.** None at the head: a grep of the tree outside the records
+found no such sentence, so no producer exists today. The cost is a future
+edit that restates the old standard in words the sweep does not read, which
+the pinned table, `drift.NORMAL_SETTINGS` and the pinned sentences still
+catch wherever they are the edit's target. Review round two drove the sweep
+itself: dropping `README.md`, `docs/METHOD-local.md`, `docs/GUIDE.md` or
+`CONCEPTS.md` from its sources, or its leading word boundary, kills no test,
+since none of them holds a match today; its any case match against a case
+sensitive exemption would read a later lowercase read back ("a row analysed
+with vocal off") as an offender, a red test and no user cost; and the
+negative pin "The one field a visit moves" forbids the last wording by its
+words, so another wording of it passes.
+
+**Closes when:** the sweep reads every statement of the standard by its
+meaning rather than its words, for instance a single sentence each doc
+quotes from `drift.NORMAL_SETTINGS`, or a maintainer judges the fixed
+phrases enough. Ledger only: maintainer facing, no producer.
+
+---
+
+## R-2125. crate analyze check calls every absent vocal reading a row analysed with Vocal off, a cause it cannot know once Vocal is the standard
+
+**Found:** at the review of #1100, U972, 2026-11-30.
+
+**The mechanism.** U971's wording, outside this unit's diff:
+`intake/check_cli.py` `vocal_line` says "analysed with Vocal off" for the
+`absent` count, `intake/rekordbox_check.py` `read_vocal` gives the same as
+its why, and `docs/GUIDE.md` and `CONCEPTS.md` say `absent` means analysed
+with Vocal off. Under the standard of 2026-11-30 every run sets Vocal on, and
+the visit skill's step 4 now says a row the wait counted may not yet carry
+its vocal section, since whether rekordbox writes the `.2EX` section before
+or after the `.DAT` is not known. A row read before the section lands would
+read `absent` and be told it was analysed with Vocal off.
+
+**Measured cost.** Not driven against rekordbox, which no cloud session
+opens; review round one drove a `.2EX` with no vocal section to `absent` on
+exit 0, 12 and 27, so the label shows whatever the verdict. If the wait does
+end before the section lands, the sitting is told the settings were wrong.
+It moves no verdict, exit status or write (U971 holds the reading apart).
+
+**Closes when:** the attended trial card A243 (#1101) measures the order of
+the `.DAT` and the `.2EX` vocal section; if the section can land after the
+`.DAT`, `absent` is worded as "no vocal section", not a cause, in the check,
+its why, the guide and CONCEPTS. The same sitting reads the skill's step 4
+figure, roughly five seconds a track, which was measured with Vocal off
+(review round two); the wait's stall rule is five quiet minutes, so no wrong
+stop follows from it. Ledger only: it closes at an attended sitting.
+
+---
+
+## R-2126. With no volume identity to read, the backup acknowledgment cannot tell another volume, a folder on one, or a hand mount at the library root from the library, and mints over never recorded ages
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `core.session_ack.assert_backup_record_reachable` asks
+`core.preflight`'s read and write rules, and the write rule's refusal stands
+only on the disk the mount folders live on. Where the platform reads no
+volume identity (`null_volume_identity`, every platform but macOS and
+Windows), the mount state is `identity_unavailable`, readable whenever the
+root exists, so three shapes pass both rules: another volume mounted in the
+library's slot with a folder at the root; a folder left on another volume
+mounted inside the mount folders; and a volume mounted by hand outside the
+declared mount folders (`/mnt/NAME`), unmounted, leaving its folder on the
+system disk. `preflight.identity_source` names the last as its residual.
+
+**Measured cost.** Driven on Linux with real mounts at review round two:
+the terminal rule minted over never recorded ages and wrote
+`backup_ack.json` under the folder, and the session rule refused as
+`backup-acknowledgment-backup-too-old` saying "run a backup first". Not
+produced on a Mac, where the identity setup records is read and each shape
+reads `foreign_volume` or `not_mounted` and refuses. On such a platform the
+destructive gate refuses `identity_unavailable` whatever the root, so the
+acknowledgment minted there is never spent on a write.
+
+**Closes when:** the platform has an identity adapter, or a probe tells a
+volume's own folder from one on another disk, which R-2096's brief ruled out.
+Ledger only: no DJ on the shipped platform pays.
+
+---
+
+## R-2127. Doctor's backup rows and the status glance read a folder an ejected volume left behind as never recorded, since they ask only the read rule
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** R-2082 gated doctor's backup rows (`cli/doctor_backup.py`)
+and the glance's `backup` (`cli/status_glance.py`) on
+`preflight.library_state_is_readable`. `crate session ack` now also asks the
+write rule, whose refusal of a folder in an empty mount slot on the system's
+own disk is the only signal for that folder where no identity is read. The
+two report surfaces do not ask it, so they read the leftover folder as a
+library with no backup record.
+
+**Measured cost.** Driven at review round two on Linux, a real tmpfs at
+`/media/NAME` unmounted to leave the folder: doctor and the glance say the
+portions were never recorded while `session ack` refuses the same root as
+the volume. Not produced on a Mac with the identity recorded, where the
+leftover folder reads `foreign_volume` and both surfaces already say the
+record could not be read.
+
+**Closes when:** the two rules and the mount folder exception the
+acknowledgment composes move into `core.preflight` as one question, and
+doctor's backup rows and the glance ask it. Ledger only: a report on a
+platform with no identity adapter.
+
+---
+
+## R-2128. The write rule setup asks refuses a library whose volume is mounted at the mount folder itself, deeper than a slot, or at a depth the table does not declare
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `preflight.identity_source` refuses a root whose mount
+slots all read empty, and `root_can_be_created`, the write rule's
+conditional row, asks it. A slot reads empty while the library's volume is
+mounted beside it: at `/media` itself with the root `/media/music`, at
+`/media/user/nas/music` below two empty slots, or at `/run/media/<label>` where
+the table declares depth 2. `crate session ack` composes an exception for
+these in `core.session_ack._on_a_volume_in_the_mount_folders`; setup's
+identity recording and its taxonomy seed (`cli/setup.py`, `_seed_taxonomy`)
+still refuse them.
+
+**Measured cost.** Driven at review round two on Linux with real mounts:
+`crate setup` on the `/media` layout refuses and names the volume id flag,
+and with that flag saves the configuration. What the taxonomy seed then
+notes was not driven.
+Not produced on a Mac, where every volume mounts one level under `/Volumes`.
+
+**Closes when:** `preflight.identity_source` accepts a root whose containing
+mount is at or inside a declared mount folder, and the acknowledgment's
+exception folds into it. Ledger only.
+
+---
+
+## R-2129. A library folder missing from its mounted volume refuses as library-volume-unmounted with mounting the volume as its remedy, though the volume is mounted
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `library_path_missing` means the recorded volume matched
+and the configured root is not a folder on it. The destructive gate
+(`core.session_volumes._MOUNT_REASONS`) and, following it, the backup
+acknowledgment (`core.session_ack._REFUSED_AS`) refuse it as
+`library-volume-unmounted` with `mount-library-volume`. The acknowledgment's
+sentence says "the library volume is mounted, and ROOT is not a folder on
+it", so its slug and remedy say the opposite of its sentence.
+
+**Measured cost.** Simulated at review round two in a Mac shaped run on a
+loop mount; not driven on a Mac. The refusal is right and writes nothing;
+the advice cannot be followed, since the volume is already mounted, and the
+act is to restore or reconfigure the folder.
+
+**Closes when:** the shared mapping gives this verdict its own slug and a
+remedy naming the folder, in both gates. Ledger only: a wording fix.
+
+---
+
+## R-2130. U978 keeps the baseline fingerprint in installation state rather than beside the pins, and probes a refused version again at every write open
+
+**Found:** at the build of #1110, U978, 2026-11-30.
+
+**The mechanism.** The brief says the fingerprint is recorded alongside the
+pins. Recorded there, the pinned version's first write would have to rewrite
+`config.toml`, which the brief also forbids for an accepted version and which
+only a person edits. The conservative call put the baseline in the same
+installation state file as the accepted versions, `rekordbox_versions.json`,
+so no code path writes the configuration. The brief leaves open what a refused
+version does at the next open; the conservative call probes it again each time
+rather than remembering it refused forever, so a database put back as it was
+is accepted with no one asked, at the cost of a copy per refused open.
+
+**Measured cost.** None to a person: the GUIDE names where the record lives
+(doctor names the file only when it cannot read it). A configuration copied to a second machine carries the pin and
+not the fingerprint, so that machine records its own at its first write.
+
+**Closes when:** Phillip says the fingerprint belongs in the configuration,
+or that a refused version should stay refused until the accept verb runs.
+Ledger only.
+
+---
+
+## R-2131. U978's probe and record leave eight edges, from an integrity refusal naming doctor to a withdrawal keyed by version over any file opened
+
+**Found:** at the round one review of #1110, U978, 2026-11-30.
+
+**The mechanism.** Four edges of `core/rb_versions.py`, each driven by the
+review only through a seam or an injected failure:
+
+- A failed integrity check or canary maps to `revalidate-pins`, rendered
+  `crate doctor`, and doctor's failing `rekordbox.pins` line names the same
+  command, so the remedy points at itself (`REMEDY_BY_CHECK`).
+- A copy that cannot be made (no temporary folder, a full disk) or a record
+  that cannot be written at the verb's apply leaves as a raw `OSError`,
+  `internal-error` exit 1, not a refusal; the landing's integrity copy measures
+  room first (`session.assert_room_for_check`, R-1677) and the probe's does not.
+  An acceptance whose record cannot be written still lets the write through
+  and probes again at the next open.
+- `after_commit` runs after any landed `commit_guarded`, so a commit with
+  nothing pending confirms an accepted version and records the pinned
+  version's baseline as a first write.
+- The record has no lock of its own: two processes accepting at once can lose
+  one acceptance, which costs one more probe.
+- The record is keyed by version, and a write intent open of ANOTHER file
+  under an accepted version whose schema differs withdraws the live library's
+  acceptance and its confirmation date (round two, driven with a second suite
+  database; no shipped caller found that opens another file for a write, two
+  read and not driven).
+- Under the pin, doctor never reads the record, so an unreadable one is
+  reported by nothing until the next update, and setup notes it as "already
+  present" and leaves it (round two, a hand written file; no writer of the
+  record was found to produce one).
+- A refused entry whose `checks` is not a table loads as readable and breaks
+  doctor's line with a report-defect (round two, a hand written record).
+- A withdrawal whose record cannot be written leaves doctor reading ok while
+  every write intent open refuses; one failed schema read on the live handle
+  ("database is locked") withdraws an acceptance, and the next open accepts
+  again unconfirmed (round two, injected).
+
+**Measured cost.** Not driven through a shipped verb: the integrity failure is
+the suite's torn index, the copy failures are injected, and no verb was found
+that commits an empty session (`write/metadata_cli.py` was read, not driven).
+A person told "a write confirmed it" over an empty commit is told something
+false; nothing is written wrong.
+
+**Closes when:** the integrity and canary refusals name an act (a restore
+from a snapshot after a person looks, or an answer), the probe measures room
+and wraps a failed copy or record write as a refusal, `after_commit` asks
+whether the commit wrote a row, the record is written under a lock beside it
+and keyed by the database as well as the version, doctor reads it under the
+pin too, its entries are validated whole, and a read failure on the live
+handle is retried before it withdraws. Ledger only.
+
+---
+
+## R-2132. The tree writes of route and rebuild open the database with no write intent, so neither the application pin nor U978's probe judges them
+
+**Found:** at the round one review of #1110, U978, 2026-11-30.
+
+**The mechanism.** `write/rebuild.py` and `write/routing_cli.py` (three sites)
+open the live database with `rb_writer.open_db(cfg=cfg)`, leaving
+`require_closed` at its default of False, so the two process refusal at the
+open, the application pin and, since U978, the probe of a rekordbox update on
+a copy are never asked. `commit_guarded` still refuses a running rekordbox at
+the commit.
+
+**Measured cost.** Driven by the round one review with the real `crate route
+resort` on the suite's native fixture: under the pin it wrote four memberships
+and recorded no baseline fingerprint; under an installed version off the pin
+with no baseline it wrote the same rows; with a baseline recorded, a column
+added and the version refused by the probe, a write intent open refused and
+`route resort` still exited 0 and wrote the four memberships. The same on
+origin/main before U978, with `app-version-pin-drift` in place of the probe's
+refusal. A rekordbox update that migrated the schema reaches these writes
+unjudged.
+
+**Closes when:** every site in `src` that commits through `commit_guarded`
+opens with `require_closed=True`, a guard in the suite walks the callers of
+`commit_guarded` and refuses one that opened without write intent, and the
+tree verbs' scenarios still pass. An issue: a guard on a path that writes is
+absent (the board bar's d).
+
+---
+
+## R-2133. A continued sync pass measures energy again for every file its first tail scored, and the tail's own lines are kept by no record
+
+**Found:** at attended sitting 109, 2026-11-30, reading sitting 108's pass for A224 (#1018).
+
+**The mechanism.** `crate sync land` runs the tail of `tag folder`, `tag guess`, `analyze run`, `analyze restamp --scored-by` and `name apply` over the staging folder. When a pass stops after its tail (most often at the backup acknowledgment) and is continued with `crate sync land --pass-run`, the tail runs a second time. The second `analyze run` finds every file already marked analysed and scores none, so the restamp it queues with `--scored-by` that second job leaves out nothing and measures every file again. The first tail's run, which did score them, is not named. In `src/cratekit/cli/tail.py` the restamp step names only the run job the present tail drove (`chain.analyzed`). Separately, the tail's check lines go to the terminal only; the pass's tail record keeps no line per step, so a later sitting reads what a tail said only by inferring it from job payloads.
+
+**Measured cost.** Time only. Sitting 108's pass on v0.19.0 was continued once: its second tail's restamp job carried `left_out` empty and measured all 23 files again in 32 seconds (about 1.4 seconds a file), 23 unchanged, nothing written. Sitting 109's pass, not continued, reported 3 of 3 left out. No tag changed and nothing false was said. Not driven on `main`; read there, the restamp step still names only its own tail's run.
+
+**Closes when:** a continued tail leaves out every file an earlier tail of the same pass scored under the active calibration (the pass's tail record keeps the run job that scored each file, matched by the name the file has after `name apply`, or `--scored-by` takes every run job of the pass), with a test of a pass stopped after its tail and continued, which queues no restamp; and the tail record keeps one line per step. Ledger only: a time cost below the board bar.

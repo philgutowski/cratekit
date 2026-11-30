@@ -62,6 +62,7 @@ from cratekit.core import (
     jobs,
     preflight,
     profiles,
+    rb_versions,
     rb_writer,
     secrets,
     session,
@@ -698,9 +699,87 @@ def test_an_unrecorded_application_pin_fails_and_names_the_installed_version(lib
 
 
 def test_a_drifted_application_pin_is_a_different_answer_from_an_unset_one(library):
+    """U978: never probed, so the remedy is the verb that probes and records it."""
     finding = finding_on(library, "rekordbox.pins", installed_app_version=lambda _cfg: "8.0.0")
-    checked(finding, FAIL, Remedy.REVALIDATE_PINS)
+    checked(finding, FAIL, Remedy.ACCEPT_REKORDBOX_VERSION)
     assert "frozen by design" in finding.detail
+    assert "never been probed" in finding.detail
+    assert "no database fingerprint is recorded" in finding.detail
+
+
+def _versions(**fields) -> None:
+    """A rekordbox version record (U978), written where a probe would write it."""
+    baseline = {"app_version": "7.0.1", "fingerprint": "f" * 64, "shape": {},
+                "recorded_on": "2026-11-01", "source": "first write"}
+    rb_versions.save_record(rb_versions.Record(baseline=baseline, **fields))
+
+
+def _accepted(confirmed_on):
+    return {"accepted": {"8.0.0": {
+        "accepted_on": "2026-11-29", "against": "7.0.1", "fingerprint": "f" * 64,
+        "checks": dict.fromkeys(rb_versions.CHECKS, "ok"), "confirmed_on": confirmed_on,
+        "by": "probe"}}}
+
+
+def test_an_accepted_and_confirmed_version_reads_ok_naming_both_dates(library):
+    _versions(**_accepted("2026-11-30"))
+    finding = finding_on(library, "rekordbox.pins", installed_app_version=lambda _cfg: "8.0.0")
+    checked(finding, OK)
+    assert "8.0.0" in finding.detail and "accepted by its database fingerprint" in finding.detail
+    assert "2026-11-29" in finding.detail
+    assert "a write confirmed it on 2026-11-30" in finding.detail
+
+
+def test_an_accepted_and_unconfirmed_version_reads_ok_and_says_so(library):
+    _versions(**_accepted(None))
+    finding = finding_on(library, "rekordbox.pins", installed_app_version=lambda _cfg: "8.0.0")
+    checked(finding, OK)
+    assert "no write has confirmed it yet" in finding.detail
+
+
+def test_an_acceptance_against_a_moved_baseline_is_not_read_as_accepted(library):
+    record = _accepted("2026-11-30")
+    record["accepted"]["8.0.0"]["fingerprint"] = "e" * 64
+    _versions(**record)
+    finding = finding_on(library, "rekordbox.pins", installed_app_version=lambda _cfg: "8.0.0")
+    checked(finding, FAIL, Remedy.ACCEPT_REKORDBOX_VERSION)
+    assert "the next write probes it" in finding.detail
+
+
+def test_a_refused_version_fails_naming_the_check(library):
+    checks = {**dict.fromkeys(rb_versions.CHECKS, "ok"),
+              "fingerprint": "failed: column added djmdContent.Added"}
+    _versions(refused={"8.0.0": {"probed_on": "2026-11-29", "failed_check": "fingerprint",
+                                 "checks": checks, "difference": []}})
+    finding = finding_on(library, "rekordbox.pins", installed_app_version=lambda _cfg: "8.0.0")
+    checked(finding, FAIL, Remedy.ACCEPT_REKORDBOX_VERSION)
+    assert "the fingerprint check failed: column added djmdContent.Added" in finding.detail
+
+
+def test_an_unreadable_version_record_is_named_rather_than_read_as_empty(library):
+    path = rb_versions.record_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not json")
+    finding = finding_on(library, "rekordbox.pins", installed_app_version=lambda _cfg: "8.0.0")
+    checked(finding, FAIL, Remedy.ACCEPT_REKORDBOX_VERSION)
+    assert "could not be read" in finding.detail
+
+
+def test_setup_leaves_a_recorded_fingerprint_alone(configured, monkeypatch):
+    _versions()
+    before = rb_versions.load_record().baseline
+    wizard = _pinned_by_setup(configured, monkeypatch)
+    assert rb_versions.load_record().baseline == before
+    note = next(n for n in wizard.notes if n.key == "setup.fingerprint")
+    assert "left alone" in note.detail
+
+
+def test_a_version_refused_for_its_schema_version_names_an_upgrade(library):
+    checks = {**dict.fromkeys(rb_versions.CHECKS, "ok"), "db_version": "failed: 7000"}
+    _versions(refused={"8.0.0": {"probed_on": "2026-11-29", "failed_check": "db_version",
+                                 "checks": checks, "difference": []}})
+    finding = finding_on(library, "rekordbox.pins", installed_app_version=lambda _cfg: "8.0.0")
+    checked(finding, FAIL, Remedy.UPGRADE_CRATEKIT)
 
 
 def test_a_pin_that_was_never_confirmed_against_a_write_is_reported(library):
@@ -767,7 +846,13 @@ def _acknowledged(cfg: config.Config, at: datetime) -> session.Acknowledgment:
     """An acknowledgment minted at ``at`` by the session rule, over young backups."""
     for portion in backup_facts.Portion:
         backed_up(cfg, portion, at - timedelta(days=1), "probe")
-    return session.record_acknowledgment(cfg, now=at, decided_by=session.SESSION_ACTOR)
+    return session.record_acknowledgment(
+        cfg,
+        now=at,
+        decided_by=session.SESSION_ACTOR,
+        identity_provider=lambda _path: cfg.library.volume_id,
+        mount_enumerator=lambda: (),
+    )
 
 
 def test_doctor_shows_the_acknowledgments_expiry_beside_the_two_backup_ages(configured):
@@ -1273,6 +1358,36 @@ def test_the_wizard_proposes_the_installed_pin_and_records_it_only_on_a_yes(
     assert document["rekordbox"]["pinned_app_version"] == "9.9.9"
     # Never written here: it means "confirmed against a real write".
     assert "validated_on" not in document["rekordbox"]
+
+
+def _pinned_by_setup(configured, monkeypatch) -> setup_verb._Wizard:
+    from tests.test_rb_writer_db import _build_disposable_database
+    _build_disposable_database(Path(configured.library.db_path))
+    monkeypatch.setattr(setup_verb.rb_writer, "read_installed_app_version", lambda **_k: "9.9.9")
+    document = dict(configured.to_toml_dict())
+    document["rekordbox"] = {}
+    wizard = setup_verb._Wizard(document, Scripted(["yes"]))
+    assert setup_verb._propose_pin(wizard, document, config.from_dict(document)) is True
+    return wizard
+
+
+def test_setup_records_the_database_fingerprint_with_the_pin(configured, monkeypatch):
+    """U978: a rekordbox update is judged against this, read off a copy."""
+    wizard = _pinned_by_setup(configured, monkeypatch)
+    baseline = rb_versions.load_record().baseline
+    assert baseline["app_version"] == "9.9.9" and baseline["source"] == "setup"
+    assert "djmdContent" in baseline["shape"]
+    note = next(n for n in wizard.notes if n.key == "setup.fingerprint")
+    assert note.status is OK
+
+
+def test_setup_notes_a_fingerprint_it_could_not_read_and_records_nothing(
+        configured, monkeypatch):
+    monkeypatch.setattr(setup_verb.rb_writer, "rekordbox_running", lambda: True)
+    wizard = _pinned_by_setup(configured, monkeypatch)
+    assert rb_versions.load_record().baseline is None
+    note = next(n for n in wizard.notes if n.key == "setup.fingerprint")
+    assert note.status is INFO and "the first write under the pin records it" in note.detail
 
 
 def _backup_flags(dest=None, archive_root=None, db_dest_root=None, remote=None):

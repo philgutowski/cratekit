@@ -468,7 +468,7 @@ def test_the_stop_at_the_landing_gate_names_the_session_commands_and_the_visit(
     # U166: the visit fills the one playlist every landing fills, and its clear closes the visit.
     assert steps[-1].endswith("crate inbox analyzed")
     analyse = [step for step in steps if "Analyze Tracks" in step]
-    assert analyse and "KEY on" in analyse[0] and "Normal" in analyse[0]
+    assert analyse and "KEY and Vocal on, CUE off" in analyse[0] and "Normal" in analyse[0]
     assert "INBOX / Analyze" in analyse[0]
     # U163: the row carries its tags from the landing, so the visit never asks Reload Tags.
     assert not any("Reload Tags" in step for step in steps)

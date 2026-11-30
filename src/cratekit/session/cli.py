@@ -9,8 +9,10 @@ prompts are the registry's declaration, implemented here unchanged.
 The facts are read before the gate is asked, because a gate's prompt is fixed
 and what a person decides over rides on the refusal. An absent fact file must
 not refuse, or the verb would be unreachable before the first backup; an
-unreadable one refuses with the remedy its exception carries. Neither verb opens
-a session or declares a write.
+unreadable one refuses with the remedy its exception carries. Both live on the
+library volume, so before either is read ``session ack`` asks both mount rules and
+refuses off a volume it could not establish (R-2096), where a missing file says
+nothing. Neither verb opens a session or declares a write.
 
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, which is foundation-ranked under KTD25.
@@ -134,6 +136,9 @@ def record_ack(ctx) -> Envelope:
         return _mint_by_ages(ctx, given)
     cfg = load_config(("session", "cli"))
     now = datetime.now(timezone.utc)
+    # Before the ages go into the question, so nobody is asked to acknowledge
+    # over ages read off a volume this run could not establish (R-2096).
+    session.assert_backup_record_reachable(cfg)
     shown = _rendered_ages(cfg, now)
     spec = _gate(ctx.entry, "session.ack.backup")
     option = ctx.gate.require(
@@ -211,10 +216,14 @@ def _mint_by_ages(ctx, actor: str) -> Envelope:
     No gate is asked. The engine's ages rule is the only age check, and
     ``actor`` is recorded as ``decided_by``. A valid acknowledgment on record is
     reported and not minted again; an unreadable one is not valid and is
-    replaced.
+    replaced. Off a volume the mount rule could not establish it refuses before
+    reading either (R-2096).
     """
     cfg = load_config(("session", "cli"))
     now = datetime.now(timezone.utc)
+    # Before the record is read, so one on another volume at the root is never
+    # reported as this library's (R-2096).
+    session.assert_backup_record_reachable(cfg)
     try:
         recorded = session.read_acknowledgment(cfg)
     except CratekitError:

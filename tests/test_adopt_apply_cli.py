@@ -84,7 +84,12 @@ def declared():
 @pytest.fixture
 def acknowledged(cfg):
     """A machine that has answered the backup question, through the real recorder."""
-    session.record_acknowledgment(cfg, terminal=lambda: True)
+    session.record_acknowledgment(
+        cfg,
+        terminal=lambda: True,
+        identity_provider=lambda _path: cfg.library.volume_id,
+        mount_enumerator=lambda: (),
+    )
     return cfg
 
 
