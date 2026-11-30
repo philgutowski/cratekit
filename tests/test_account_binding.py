@@ -399,6 +399,18 @@ def test_a_record_naming_no_account_is_unreadable_and_never_bound_over(cfg, monk
     assert json.loads(path.read_text()) == document
 
 
+def test_bytes_that_are_not_text_are_unreadable_never_raw(cfg):
+    bind(cfg, MINE)
+    account_binding.where(cfg).record.write_bytes(b"\xff\xfe{")
+    _hold(cfg, "playlist_pairs", {})
+    config.state_path("playlist_pairs", cfg).write_bytes(b"\xff\xfe{")
+
+    cause = refusal(lambda: account_binding.read(account_binding.where(cfg).record))
+
+    assert cause.reason == "provider-account-record-unreadable"
+    assert account_binding.held_state(cfg) == ("playlist_pairs (unreadable)",)
+
+
 def test_a_record_that_cannot_be_read_from_disk_is_unreadable(cfg, monkeypatch):
     path = account_binding.where(cfg).record
     path.mkdir(parents=True)

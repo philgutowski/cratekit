@@ -196,7 +196,7 @@ def read(path: Path) -> Binding | None:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         raise _unreadable(path, type(exc).__name__) from exc
     try:
         raw = json.loads(text)
@@ -411,7 +411,7 @@ def _holding(held: tuple[tuple[str, Path], ...]) -> tuple[str, ...]:
             text = path.read_text(encoding="utf-8")
         except FileNotFoundError:
             continue
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             holding.append(f"{key} (unreadable)")
             continue
         try:
