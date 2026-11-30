@@ -92,6 +92,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'favorites-class-undeclared',
     'favorites-pink-colour-missing',
     'favorites-source-missing',
+    'fork-refused',  # 2026-11-30, U975: the fork and the volume record joined.
     'gate-not-reached',  # 2026-11-06, R-1349: a decide on a gate its run has not reached.
     'governed-tree-absent',
     'inspiration-folder-undeclared',
@@ -133,11 +134,14 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'label-sync-unusable',
     'label-unknown',
     'label-watermark-unusable',
+    'library-copied-without-fork',  # 2026-11-30, U975: the fork and the volume record joined.
     'library-database-missing',
     'library-database-not-rekordbox',
     'library-directory-missing',
     'library-export-unusable',
     'library-fingerprint-unreadable',
+    'library-fork-unfinished',  # 2026-11-30, U975: the fork and the volume record joined.
+    'library-identity-record-unusable',  # 2026-11-30, U975: the fork and the volume record joined.
     'library-paths-majority-unresolved',
     'library-root-unreachable',
     'library-volume-mismatch',

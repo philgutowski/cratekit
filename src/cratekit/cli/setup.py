@@ -31,6 +31,7 @@ from cratekit.cli import doctor, output, prompt, registry, render
 from cratekit.cli.output import Envelope
 from cratekit.core import (
     config,
+    library_identity,
     preflight,
     processes,
     profiles,
@@ -394,14 +395,15 @@ def _resolve_volume_id(
     """The library's identity: named, kept, or read off the volume holding it.
 
     Never re-derived, since that would record whatever disk is mounted, a
-    restored clone included. Never derived through an empty mount slot, since
+    restored clone included, with one exception: a root holding a finished fork
+    made on the volume mounted there records that volume (U975). Never derived through an empty mount slot, since
     the walk would then read the boot disk: ``preflight.identity_source`` asks
     whether a volume is mounted at each mount location on the way down. The
     provider comes from the run's ``Probes`` so doctor reads the same volume.
     """
     recorded = _get(wizard.document, "library.volume_id")
     if not flag and isinstance(recorded, str) and recorded.strip():
-        return recorded
+        return _a_forks_own_identity(wizard, root, recorded, machine) or recorded
     if flag:
         wizard.asked.append("library.volume_id (from the command line)")
         return flag
@@ -448,6 +450,34 @@ def _resolve_volume_id(
             "(a UUID or serial, never a mount path)"
         ),
     )
+
+
+def _observed_identity(root: str | Path, machine: doctor.Probes) -> str | None:
+    """The identity of the volume holding ``root``, or None when it cannot be read.
+    Never through an empty mount slot, as :func:`_resolve_volume_id` asks."""
+    provider = machine.identity_provider or preflight.default_identity_provider()
+    try:
+        source = preflight.identity_source(Path(root))
+    except OSError:
+        return None
+    return None if source is None else provider(source)
+
+
+def _a_forks_own_identity(
+    wizard: _Wizard, root: str, recorded: str, machine: doctor.Probes
+) -> str | None:
+    """The fork's drive, when ``root`` holds a finished fork made on the volume
+    mounted there and the kept identity names another (U975): the configuration
+    predates the fork, and keeping it would refuse the fork as somebody else's."""
+    state_dirname = _get(wizard.document, "library.state_dirname") or ".cratekit"
+    forked = library_identity.finished_fork_identity(root, str(state_dirname))
+    if forked is None or preflight.same_identity(forked, recorded):
+        return None
+    observed = _observed_identity(root, machine)
+    if observed is None or not preflight.same_identity(observed, forked):
+        return None
+    wizard.asked.append("library.volume_id (read from the fork's own drive)")
+    return observed
 
 
 #: The question per destination, keyed as the validator keys them.
@@ -767,6 +797,58 @@ def _seed_taxonomy(wizard: _Wizard, cfg: config.Config, machine: doctor.Probes) 
     )
 
 
+def _record_library_volume(wizard: _Wizard, cfg: config.Config, machine: doctor.Probes) -> None:
+    """Record which volume this library's state belongs to, when it records none (U975).
+
+    Only on a volume whose identity this run proved, since the record is what
+    later tells this library from a copy of it; a fork already records its own.
+    Every failure is a note: the configuration is saved.
+    """
+    try:
+        status = preflight.resolve_mount_state(
+            cfg.library.root,
+            cfg.library.volume_id,
+            identity_provider=machine.identity_provider,
+            mount_enumerator=machine.mount_enumerator,
+        )
+        proved = status.state is preflight.MountState.OK and status.observed_identity
+        written = proved and library_identity.record_volume_if_absent(
+            cfg, status.observed_identity
+        )
+    except (OSError, CratekitError) as exc:
+        wizard.note(
+            "setup.volume_record",
+            "library volume record",
+            doctor.Status.INFO,
+            f"which volume this library belongs to was not recorded: {exc}",
+            error=exc,
+        )
+        return
+    if not proved:
+        wizard.note(
+            "setup.volume_record",
+            "library volume record",
+            doctor.Status.INFO,
+            (
+                f"the volume at {cfg.library.root} could not be proved to be "
+                f"{cfg.library.volume_id} ({status.state.value}), so which volume this "
+                f"library belongs to was not recorded; its first gated session records it"
+            ),
+        )
+        return
+    wizard.note(
+        "setup.volume_record",
+        "library volume record",
+        doctor.Status.OK,
+        (
+            f"this library's state recorded as belonging to volume {status.observed_identity}"
+            if written
+            else f"this library's state already records volume "
+            f"{library_identity.recorded_volume(cfg)}"
+        ),
+    )
+
+
 def _refuse_a_database_that_is_not_one(cfg: config.Config) -> None:
     """Refuse, writing nothing, a database path whose copy is not a library (R-663).
 
@@ -982,8 +1064,11 @@ def _propose_prefix_map(wizard: _Wizard, document: dict[str, Any], cfg: config.C
         )
         return False
     # The current drive when it differs from the base, else the configured root,
-    # spelled as the token so the rule follows the root.
-    target = current if current is not None and current != base else root
+    # spelled as the token so the rule follows the root. ON A FORK, ALWAYS THE
+    # ROOT (U975): until rekordbox opens the database there, its current drive
+    # still names the first person's drive, which is never offered.
+    forked = library_identity.fork_state(cfg) is library_identity.ForkState.FINISHED
+    target = current if current is not None and current != base and not forked else root
     spelled = config.LIBRARY_ROOT_TOKEN if target == root else target
     if not wizard.optional(
         f"rekordbox records this library's paths under {base}, and the library is "
@@ -1432,6 +1517,13 @@ def setup(ctx: "Context") -> Envelope:
     cfg = config.from_dict(document)
     # Before anything is proposed or saved (R-663).
     _refuse_a_database_that_is_not_one(cfg)
+    # Library state another volume's, or a fork stopped part way, is not set up
+    # against (U975); a finished fork is a library like any other.
+    # Against the volume the root is on, read now, never the identity a
+    # configuration kept from another drive.
+    library_identity.assert_library_belongs_here(
+        cfg, _observed_identity(cfg.library.root, machine) or cfg.library.volume_id
+    )
     # The pin and the drive rule go into the same document so the file is saved
     # once, leaving no window with them missing (R-372).
     _propose_pin(wizard, document, cfg)
@@ -1450,6 +1542,7 @@ def setup(ctx: "Context") -> Envelope:
     )
 
     _seed_taxonomy(wizard, cfg, machine)
+    _record_library_volume(wizard, cfg, machine)
     _capture_credentials(wizard, cfg)
     _link_discogs(wizard, cfg, relink=bool(args.relink_discogs))
 

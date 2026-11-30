@@ -630,6 +630,27 @@ unreachable, a target that is a real filesystem and holds no database where
 this library's lands, a person at a terminal, an installation scoped lock) and runs in two **halves**, mirror then database. A target that is
 the empty folder a lost volume leaves is a **stub**.
 
+### Fork
+`crate fork` (U975): a second person's own library, made on a drive of its own
+from this one while this one is present, with none of the first person's
+account state. The music and rekordbox's folder come off the live drive, the
+database from a snapshot of this library, and the state entry by entry by its
+**fork answer**. A fork is **unfinished** until its fork record says finished,
+which is written last; setup and the gates refuse an unfinished one.
+
+### Fork answer
+What a fork does with one state entry, declared on `StateFile.fork` with no
+default and its reason on `fork_why`: it **travels** (copied, its paths moved
+onto the fork), **starts empty** (its records name the first person's account,
+or would act on it) or is **left behind** (this machine, this drive's history,
+this library's backups). Installation entries are always left behind.
+
+### Volume record
+The `volume_record` state entry: which volume this library's state belongs to.
+State on a volume of another identity is a **copy made without the fork**,
+refused by setup and every gated session. A library with none gains one at its
+next gated session; a recovery records the replacement drive's.
+
 ### Kept record
 The session record the gates hold open for a body declared `keep=Keep.RECORD`,
 handed over as `Gates.record` (`core/session.py`). A body that takes a capture
@@ -788,6 +809,16 @@ to it and `core.analysis_store` joins them. Not `PIONEER/USBANLZ`. When the
 database sits outside the library root, the backup mirrors it to
 `analysis-share/<volume identity>/current`; a restore onto the live library
 leaves it.
+
+### rekordbox vocal reading
+What rekordbox's own Vocal analysis heard on an analysed row (U971), read by
+`crate analyze check` from the `PVDI` section of the row's `.2EX` analysis file:
+the frame count, the seconds it covers, and the percent of frames at or above
+each strength 1 to 4. It reads `read`, `absent` (analysed with Vocal off),
+`missing` (no `.2EX`) or `unreadable` (off the layout measured on 7.2.x in a field
+whose value was measured). The check's json items carry it beside the file's
+`voxlevel` and its `vox` My Tag; its default output counts the rows in one line.
+A report only: it never moves the check's verdict.
 
 ### Pending register
 `tests/_pending.py`: the one declaration of guards whose subject does not exist

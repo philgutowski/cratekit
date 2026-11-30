@@ -89,6 +89,14 @@ KEBAB_LITERALS = {
         'output-exists',
         'path-permission-denied',
     ],
+    'cli/fork.py': [  # 2026-11-30, U975
+        'fork-check',
+        'fork-copy',
+        'fork-refused',
+        'rclone-missing',
+        'rekordbox-running',
+        'utf-8',
+    ],
     'cli/gates.py': [
         'blocked-by-pending-action',
         'decision-digest-mismatch',  # 2026-11-25, U962: a digest the run does not offer now.
@@ -314,6 +322,7 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
     'cli/verbs/account.py': ['internal-error', 'provider-account-rebind-no-terminal'],  # 2026-11-30, U976
     'cli/label_sync.py': ['intake-list-unusable'],  # 2026-11-11, R-1499 round one.
     # 2026-10-28, U152: the sync pass driver joined. 2026-11-01, U190: five

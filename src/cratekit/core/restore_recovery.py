@@ -10,6 +10,7 @@ too (U300).
 from __future__ import annotations
 
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterator, Sequence
 
@@ -204,6 +205,7 @@ def bare_metal_session(
     identity_provider: preflight.IdentityProvider | None = None,
     mount_enumerator: preflight.MountEnumerator | None = None,
     mount_probe: MountProbe | None = None,
+    records_target_volume: bool = False,
 ) -> Iterator[Held]:
     """Hold the substitute gates for the case where the library volume is gone.
 
@@ -222,6 +224,11 @@ def bare_metal_session(
     the recovery verb in ``cratekit.session.restore_cli``, which spends it on the
     off-machine restore. A target already holding a library holds a lock this does
     not take, and needs ``replacing_existing``.
+
+    ``records_target_volume``: once the body completes, the recovered state is
+    recorded as the replacement drive's (U975), since the mirror brought back the
+    lost drive's record and a copy on another volume is otherwise read as a copy
+    made without the fork. A rehearsal passes False, and writes nothing.
     """
     assert_library_volume_is_gone(
         cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
@@ -262,3 +269,29 @@ def bare_metal_session(
             authorises=where,
         ) as held:
             yield held
+            if records_target_volume:
+                record_replacement_volume(cfg, where, identity_provider=identity_provider)
+
+
+def record_replacement_volume(
+    cfg: config.Config,
+    target: Path,
+    *,
+    identity_provider: preflight.IdentityProvider | None = None,
+) -> Path:
+    """Record the recovered library's state as the replacement drive's (U975).
+
+    The identity is read off the target, never assumed. When it cannot be read,
+    the lost drive's record the mirror carried is removed rather than left, so
+    the library's first gated session records the drive its configuration names.
+    """
+    from cratekit.core import library_identity
+
+    identity_of = identity_provider or preflight.default_identity_provider()
+    identity = identity_of(Path(target))
+    rooted = replace(cfg, library=replace(cfg.library, root=Path(target)))
+    path = library_identity.volume_record_path(rooted)
+    if identity is None:
+        path.unlink(missing_ok=True)
+        return path
+    return library_identity.record_volume(rooted, identity)

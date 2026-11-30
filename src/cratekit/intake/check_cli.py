@@ -7,7 +7,8 @@ under ``analysis-suspect`` when a grid looks wrong. An empty scope ends
 ``no_op``, exit 0, with a warning that nothing was checked. A title whose key
 or tempo differs from rekordbox's is counted and named with the verb that
 gives the title rekordbox's, ``crate analyze adopt``, and never holds the
-visit (U327).
+visit (U327). What rekordbox's own Vocal analysis heard is counted on one
+line, always ``info``, and never moves the exit status (U971).
 
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
@@ -89,7 +90,8 @@ def _check(key: str, status: str, detail: str, remedy: Remedy | None = None) -> 
 
 
 def checks_of(found: rc.Check) -> list[dict[str, Any]]:
-    """The four questions the brief asks, each answered as a check, the scope first."""
+    """The questions the briefs ask, each answered as a check, the scope first and
+    rekordbox's vocal reading last (U971)."""
     scope = found.scope
     passed = "; ".join(why for why in scope.passed_over if why)
     checks = [
@@ -190,7 +192,27 @@ def checks_of(found: rc.Check) -> list[dict[str, Any]]:
     checks.append(
         _check("check.key_agreement", "info" if differing or headless else "ok", agreement)
     )
+    checks.append(_check("check.rekordbox_vocal", "info", vocal_line(found)))
     return checks
+
+
+def vocal_line(found: rc.Check) -> str:
+    """How many analysed rows carry rekordbox's vocal reading and how many do not, one sentence (U971).
+
+    A report only: the line is ``info`` whatever it counts, never the verdict.
+    """
+    counts = found.vocal_counts
+    without = len(found.analysed) - counts[rc.READ]
+    line = (
+        f"{counts[rc.READ]} of {len(found.analysed)} analysed row(s) carry rekordbox's own "
+        f"vocal reading and {without} do not"
+    )
+    if without:
+        line += (
+            f" ({counts[rc.ABSENT]} analysed with Vocal off, {counts[rc.MISSING]} with no "
+            f"extended analysis file, {counts[rc.UNREADABLE]} unreadable)"
+        )
+    return line
 
 
 def payload(found: rc.Check) -> dict[str, Any]:
@@ -328,5 +350,6 @@ __all__ = [
     "checks_of",
     "payload",
     "template_of",
+    "vocal_line",
     "warnings_of",
 ]
