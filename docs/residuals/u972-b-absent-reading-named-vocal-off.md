@@ -23,5 +23,7 @@ It moves no verdict, exit status or write (U971 holds the reading apart).
 **Closes when:** the attended trial card A243 (#1101) measures the order of
 the `.DAT` and the `.2EX` vocal section; if the section can land after the
 `.DAT`, `absent` is worded as "no vocal section", not a cause, in the check,
-its why, the guide and CONCEPTS. Ledger only: it closes at an attended
-sitting.
+its why, the guide and CONCEPTS. The same sitting reads the skill's step 4
+figure, roughly five seconds a track, which was measured with Vocal off
+(review round two); the wait's stall rule is five quiet minutes, so no wrong
+stop follows from it. Ledger only: it closes at an attended sitting.

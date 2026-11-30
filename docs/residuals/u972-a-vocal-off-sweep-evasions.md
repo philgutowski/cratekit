@@ -20,7 +20,14 @@ round one drove on a scratch copy.
 found no such sentence, so no producer exists today. The cost is a future
 edit that restates the old standard in words the sweep does not read, which
 the pinned table, `drift.NORMAL_SETTINGS` and the pinned sentences still
-catch wherever they are the edit's target.
+catch wherever they are the edit's target. Review round two drove the sweep
+itself: dropping `README.md`, `docs/METHOD-local.md`, `docs/GUIDE.md` or
+`CONCEPTS.md` from its sources, or its leading word boundary, kills no test,
+since none of them holds a match today; its any case match against a case
+sensitive exemption would read a later lowercase read back ("a row analysed
+with vocal off") as an offender, a red test and no user cost; and the
+negative pin "The one field a visit moves" forbids the last wording by its
+words, so another wording of it passes.
 
 **Closes when:** the sweep reads every statement of the standard by its
 meaning rather than its words, for instance a single sentence each doc
