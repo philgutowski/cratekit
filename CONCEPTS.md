@@ -261,7 +261,8 @@ state, or only state its binding adopted. SURVIVES rollback, since the account d
 - **Mismatch**: the stored session signed in as another account, or did not
   say which; refused `provider-account-mismatch` before any account call. A
   download, hearts sweep, export or label import job parks on it rather than
-  failing its items (`account_binding.parking`).
+  failing its items (`account_binding.parks`, which the outbound and label
+  workers ask through `account_binding.parking`).
 - **Adopted**: the account state a library already held when it was bound,
   named in the record. Nothing proved it was that account's, so rebind may
   release an adopted binding over it, the way back from a wrong first login.

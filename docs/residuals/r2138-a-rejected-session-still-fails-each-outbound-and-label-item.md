@@ -8,14 +8,19 @@ issue: yes
 refusal (`account_binding.parking`). A session the provider rejects at the
 open, or none stored, is refused `credential-missing` with run scope by
 `modules/outbound/account.resolve` and `label/catalogue.resolve`, and the job
-engine fails the item on it, so each item tries the dead login again and the
-job ends FAILED. The download handler parks that road (`_acquire`). The card
-said the rejected login road "may share the change"; parking it changes what
-the outbound refusals mean beyond the binding, so the build kept to the
-binding, the conservative call.
+engine fails the item on it. On a rejected session each item tries the dead
+login again, which `_acquire`'s own comment says can lock the account; with
+no session stored each item fails with no login. Either way the job ends
+FAILED. The download handler parks the rejected road (`_acquire`). The card
+said that road "may share the change"; parking it changes what the outbound
+refusals mean beyond the binding, so the build kept to the binding, the
+conservative call.
 
-**Measured cost.** Not driven here. By reading, one login attempt per item on
-a rejected session, and a FAILED job a resume reports as unable to succeed.
+**Measured cost.** Driven at the review on a two item hearts sweep. A
+rejected login: 2 logins, both items failed, the job FAILED on `no-evidence`,
+and `crate job resume` refused `job-not-retryable`, "resuming it cannot
+succeed", spawning nothing. No session stored: both items failed
+`credential-missing` with no login, the job FAILED.
 
 **Closes when:** the outbound and label workers park on a run scoped
 `credential-missing` from the account or catalogue open as `_acquire` parks an
