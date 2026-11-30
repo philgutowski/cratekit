@@ -8,12 +8,14 @@ terminal check, and the record says which rule minted. D1 applies.
 from __future__ import annotations
 
 import dataclasses
+import errno
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
-from cratekit.core import backup_facts, preflight, session
+from cratekit.core import backup_facts, config, preflight, session
 from cratekit.core.cause import CratekitError, Scope
 from cratekit.core.exit_codes import ExitCode
 from tests import test_session_cli as session_suite
@@ -501,7 +503,7 @@ VERDICTS = {
     ),
     "another-volume-at-the-root": (
         _another_volume_at_the_root, "foreign_volume", "library-volume-mismatch", "read",
-        f"the one there is {ANOTHER_DISK}",
+        f"whose identity is {ANOTHER_DISK}",
     ),
 }
 
@@ -635,14 +637,111 @@ def test_a_root_this_account_cannot_examine_refuses_as_the_record_unreadable(cfg
     assert session.read_acknowledgment(cfg) is None
 
 
-def test_a_probe_failure_that_is_no_permission_is_not_reported_as_one(cfg):
-    """Only a permission is turned into a refusal; anything else stays the defect it is."""
+def test_a_permission_the_write_rule_meets_refuses_the_same_way(cfg, monkeypatch):
+    """The slot question the write rule asks can be refused too: inside the same guard,
+    so it never escapes the engine bare."""
+    _recorded_a_day_ago(cfg)
+    stand_in(monkeypatch, {}, otherwise=None, slots_under=cfg.library.root.parent)
 
-    def broken(_path):
-        raise OSError(5, "Input/output error")
+    def untraversable(path):
+        raise PermissionError(13, "Permission denied", str(path))
 
-    with pytest.raises(OSError, match="Input/output error"):
-        session.record_acknowledgment(
-            cfg, terminal=lambda: True, identity_provider=broken, mount_enumerator=tuple
-        )
+    monkeypatch.setattr(preflight, "is_mount_point", untraversable)
+    with pytest.raises(CratekitError) as refused:
+        session.record_acknowledgment(cfg, terminal=lambda: True)
+    cause = refused.value.cause
+    assert (cause.reason, cause.remediation.remedy) == ("backup-facts-unreadable", "grant-path-access")
+    assert cause.scope is Scope.RUN, cause
+    assert cause.detail["library"] == str(cfg.library.root), cause.detail
     assert session.read_acknowledgment(cfg) is None
+
+
+def test_a_volume_that_went_away_unejected_refuses_as_the_volume(cfg):
+    """A mount whose filesystem has gone (ENOTCONN, a FUSE daemon that exited) is the
+    volume to mount again, never a defect to report nor a permission to grant."""
+    _recorded_a_day_ago(cfg)
+
+    def gone(_path):
+        raise OSError(errno.ENOTCONN, "Transport endpoint is not connected")
+
+    with pytest.raises(CratekitError) as refused:
+        session.record_acknowledgment(
+            cfg, terminal=lambda: True, identity_provider=gone, mount_enumerator=tuple
+        )
+    cause = refused.value.cause
+    assert (cause.reason, cause.remediation.remedy) == (
+        "library-volume-unmounted", "mount-library-volume"
+    ), cause
+    assert "could not be examined" in cause.message and "went away" in cause.message
+    assert "never" not in cause.message and "permission" not in cause.message.lower()
+    assert cause.detail["errno"] == errno.ENOTCONN, cause.detail
+    assert session.read_acknowledgment(cfg) is None
+
+
+def _rooted(cfg, root: Path, monkeypatch):
+    """The same library, its root moved to ``root``, saved as the fixture saves it."""
+    library = dataclasses.replace(cfg.library, root=root, db_path=root / "db" / "master.db")
+    moved = dataclasses.replace(cfg, library=library)
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(root))
+    config.save(moved)
+    config.reset_cache()
+    return moved
+
+
+def _at_the_mount_folder(cfg, mp, tmp):
+    """A volume mounted at the folder volumes mount in, the root a folder on it."""
+    media = tmp / "media"
+    stand_in(mp, {media: None}, otherwise=None, slots_under=media)
+    return media / "music"
+
+
+def _deeper_than_a_slot(cfg, mp, tmp):
+    """A volume mounted two levels below a slot, the root at its mount point."""
+    media = tmp / "media"
+    stand_in(mp, {media / "user" / "nas" / "music": None}, otherwise=None, slots_under=media)
+    return media / "user" / "nas" / "music"
+
+
+def _shallower_than_the_table(cfg, mp, tmp):
+    """A volume mounted one level in where the table declares slots two levels in."""
+    media = tmp / "run-media"
+    stand_in(mp, {media / "LABEL": None}, otherwise=None)
+    mp.setattr(preflight, "volume_mount_locations", lambda: ((media.resolve(), 2),))
+    return media / "LABEL" / "music"
+
+
+MOUNTED = {
+    "at-the-mount-folder": _at_the_mount_folder,
+    "deeper-than-a-slot": _deeper_than_a_slot,
+    "shallower-than-the-table": _shallower_than_the_table,
+}
+
+
+@pytest.mark.parametrize("layout", sorted(MOUNTED))
+@pytest.mark.parametrize("decided_by", [None, SESSION])
+def test_a_volume_mounted_beside_its_empty_slot_mints_as_before(
+    cfg, monkeypatch, tmp_path, layout, decided_by
+):
+    """Round two's drive: on a platform that reads no identity, the slot is empty while
+    the library's volume is mounted, so the write rule alone would refuse the library."""
+    root = MOUNTED[layout](cfg, monkeypatch, tmp_path)
+    root.mkdir(parents=True, exist_ok=True)
+    cfg = _rooted(cfg, root, monkeypatch)
+    assert not preflight.library_state_may_be_written(
+        preflight.resolve_mount_state(root, cfg.library.volume_id)
+    ), "the layout no longer leaves its slot empty, so this tests nothing"
+    _recorded_a_day_ago(cfg)
+
+    kept = session.record_acknowledgment(cfg, terminal=lambda: True, decided_by=decided_by)
+    assert {entry.state for entry in kept.shown} == {"known"}
+    assert session.read_acknowledgment(cfg) == kept
+
+
+def test_one_command_mints_on_a_volume_at_the_mount_folder(nobody_at_a_terminal, monkeypatch, tmp_path):
+    """The same through the real dispatcher, as setup saves such a library."""
+    root = _at_the_mount_folder(nobody_at_a_terminal, monkeypatch, tmp_path)
+    root.mkdir(parents=True)
+    cfg = _rooted(nobody_at_a_terminal, root, monkeypatch)
+    _recorded_a_day_ago(cfg)
+
+    _minted_by_the_session(cfg, exited(_drive(ONE_COMMAND))["data"]["summary"])

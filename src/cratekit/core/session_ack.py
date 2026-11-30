@@ -204,14 +204,14 @@ _REFUSED_AS: Mapping[preflight.MountState, str] = MappingProxyType(
 def _what_was_found(status: preflight.MountStatus, *, left_behind: bool) -> str:
     """What the mount rule observed, said as a fact, for the refusal's first clause.
 
-    ``left_behind`` is the write rule's refusal: the root is there, and it is a
-    folder at or under a mount slot that holds no volume.
+    ``left_behind`` is the write rule's refusal: the root is there, a folder in
+    a mount slot that holds no volume, on the disk the mount folders live on.
     """
     root, state = status.configured_root, status.state
     if left_behind:
         return (
-            f"{root} is at or under a place a volume mounts, with no volume mounted "
-            f"there, which is what an ejected volume leaves behind"
+            f"{root} is a folder where a volume mounts, with no volume mounted there "
+            f"and on the system's own disk, which is what an ejected volume leaves behind"
         )
     if state is preflight.MountState.LIBRARY_PATH_MISSING:
         return f"the library volume is mounted, and {root} is not a folder on it"
@@ -219,14 +219,32 @@ def _what_was_found(status: preflight.MountStatus, *, left_behind: bool) -> str:
         return f"the library volume is mounted at {status.found_at}, not at the configured {root}"
     if state is preflight.MountState.FOREIGN_VOLUME:
         return (
-            f"another volume is at {root}: the library's is {status.recorded_identity}, "
-            f"the one there is {status.observed_identity}"
+            f"another volume is at {root}, whose identity is {status.observed_identity} "
+            f"where the library's is {status.recorded_identity}"
         )
     if state is preflight.MountState.IDENTITY_NOT_RECORDED:
         return f"nothing is at {root}, and no volume identity is recorded for this library"
     if state is preflight.MountState.IDENTITY_UNAVAILABLE:
         return f"nothing is at {root}, and no volume identity could be read to say where the volume is"
     return f"the library volume is not mounted, and nothing is at {root}"
+
+
+def _on_a_volume_in_the_mount_folders(root: Path) -> bool:
+    """Whether the filesystem ``root`` sits on is mounted at or inside a folder
+    where this platform mounts volumes, from preflight's own two answers.
+
+    The write rule refuses a root in a mount slot that holds no volume, which
+    is a folder an ejected volume left behind only when it sits on the disk
+    the mount folders live on. A volume mounted at the folder itself, deeper
+    than a slot, or at a depth the table does not declare also leaves the slot
+    empty while holding the library, so the refusal stands only when the root's
+    filesystem is mounted above every mount folder.
+    """
+    mount = preflight.containing_mount(root)
+    return any(
+        mount == folder or folder in mount.parents
+        for folder, _depth in preflight.volume_mount_locations()
+    )
 
 
 def assert_backup_record_reachable(
@@ -238,16 +256,20 @@ def assert_backup_record_reachable(
     """Refuse unless ``core.preflight`` lets this run read and write library state (R-2096).
 
     The backup record and the acknowledgment both live on the library volume,
-    where a missing file and a missing volume look the same: off an ejected
+    where a missing file and a missing volume look the same. Off an ejected
     volume the ages would read as never recorded, and the write would recreate
     the root's state folder where the volume mounts. Both of the module's rules
-    are asked, with no probe of its own: the read rule doctor's backup rows ask,
+    are asked, with no probe of its own, the read rule doctor's backup rows ask,
     then the write rule setup asks, which alone refuses a folder an ejected
-    volume left in its mount slot. Asked by every rule before an age is read and
-    before anything is written. The two seams are the platform's, as
-    :func:`assert_volume_identity` takes them, for a test that records a volume
-    no disk here carries. A root behind a directory this account cannot open
-    refuses as the record being unreadable, as it did before the gate.
+    volume left in its mount slot. The write rule's refusal stands only on the
+    disk the mount folders live on (:func:`_on_a_volume_in_the_mount_folders`),
+    since a slot is also empty with the volume mounted beside it. Asked by
+    every rule before an age is read and before anything is written. The two
+    seams are the platform's, as :func:`assert_volume_identity` takes them, for
+    a test that records a volume no disk here carries. A root that could not be
+    examined refuses, as the record unreadable over a permission, as it did
+    before the gate, and as the volume over anything else, a mount whose
+    filesystem has gone among them.
     """
     root = cfg.library.root
     try:
@@ -258,24 +280,34 @@ def assert_backup_record_reachable(
             mount_enumerator=mount_enumerator,
         )
         readable = preflight.library_state_is_readable(status)
-        if readable and preflight.library_state_may_be_written(status):
+        if readable and (
+            preflight.library_state_may_be_written(status)
+            or _on_a_volume_in_the_mount_folders(root)
+        ):
             return status
     except OSError as exc:
-        if permission_denied(exc) is None:
-            raise
+        examined = f"{root} could not be examined ({exc}), so which volume it sits on was not established"
+        if permission_denied(exc) is not None:
+            raise refuse(
+                "backup-facts-unreadable",
+                f"{examined}. This account cannot open it or a directory on the way "
+                f"to it, so no backup age was read and nothing was recorded",
+                remedy=Remedy.GRANT_PATH_ACCESS,
+                scope=Scope.RUN,
+                detail={"library": str(root), "errno": exc.errno},
+            ) from exc
         raise refuse(
-            "backup-facts-unreadable",
-            f"{root} could not be examined: {exc}. A directory on the way to it "
-            f"cannot be opened by this account, so which volume it sits on was not "
-            f"established, no backup age was read and nothing was recorded",
-            remedy=Remedy.GRANT_PATH_ACCESS,
+            "library-volume-unmounted",
+            f"{examined}, no backup age was read and nothing was recorded. A volume "
+            f"that went away without being ejected fails this way",
+            remedy=Remedy.MOUNT_LIBRARY_VOLUME,
             scope=Scope.RUN,
-            detail={"library": str(root)},
+            detail={"library": str(root), "errno": exc.errno},
         ) from exc
     raise refuse(
         _REFUSED_AS[status.state],
         f"{_what_was_found(status, left_behind=readable)}, so no backup age was "
-        f"read and nothing was recorded: the backup record and this acknowledgment "
+        f"read and nothing was recorded. The backup record and this acknowledgment "
         f"live on the library volume, and off it a missing record says nothing "
         f"about when the last backup ran",
         remedy=Remedy.MOUNT_LIBRARY_VOLUME,
