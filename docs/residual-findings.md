@@ -1513,3 +1513,275 @@ is not told the tag column of the json is unknown rather than false.
 **Closes when:** the line, or a warning, names the tag not read; the card that
 makes the check's vocal output something a person decides on (U972 or U973)
 is the place. Ledger only: a wording finding.
+
+---
+
+## R-2100. A block level clone of the library drive carries its volume identity, so the volume record cannot tell it from the source
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** The volume record and the fork's target gate tell drives
+apart by volume identity. A block level clone of a drive (a disk utility's
+restore, `dd`) keeps the source's volume UUID, so a cloned drive reads as the
+library's own: the record passes it and the fork refuses it as the source.
+
+**Measured cost.** Read, not driven: no macOS volume in the container.
+Preflight's identity is the only signal any gate here has.
+
+**Closes when:** a second signal beside the identity, such as a token written
+into the volume record and the configuration together, tells a clone apart,
+or the guide says a clone needs a new identity before it is used.
+
+---
+
+## R-2101. A copy made without the fork is refused at the session gates and by setup, not by a verb that writes library state without passing the gates
+
+**Found:** at the build of #1105, U975, 2026-11-30.
+
+**The mechanism.** The brief asks that every writing verb refuse library state
+found on a volume of another identity. U975 put the check in
+`session.assert_gates`, the one entry every destructive operation passes
+(KTD24), and in `crate setup`. A verb that writes only library state files,
+through `config.atomic_write_bytes` or a store's own lock, without opening a
+gated session (a sync record, a watermark, a review answer) is not refused on
+such a copy. The conservative call was the gate rather than every state
+writer, since a check in the write primitive would read the volume record on
+every write of every file.
+
+**Measured cost.** Not driven: which verbs write library state on a plain copy
+without reaching the gates was not enumerated. On a plain copy every database
+writer, restore and backup refuses.
+
+**Closes when:** the verbs that write library state without the gates are
+listed, and each either opens a gated session or reads the volume record
+before its first write, with a test per verb.
+
+---
+
+## R-2102. A fork copies over a file the target already holds at the same path
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** `assert_fork_target` in `cli/fork.py` refuses a target
+holding a library state folder or a database where this library's lands, as
+the brief asks, and nothing else. The music half is an `rclone copy`, which
+replaces a file of the same relative path that differs. Its own steps say
+"name an empty drive", which the gate does not hold the target to.
+
+**Measured cost.** Driven by the round one review with a hand made target
+holding its own `Music/...flac` and `PIONEER/USBANLZ/...DAT`: both ended with
+the source's bytes, nothing refused. The real producer, a drive that already
+carries a rekordbox export or another person's music, was not driven.
+
+**Closes when:** the gate refuses a target holding any file the music half
+would write, or the copy is told to leave existing files alone and the check
+names them, with a test.
+
+---
+
+## R-2103. A fork of a library whose rekordbox database sits outside the library root is not driven by a test
+
+**Found:** at the build of #1105, U975, 2026-11-30.
+
+**The mechanism.** The fork's database half is the restore's own plan,
+`backup.plan_restore` with the target as its target, so a database outside
+the root lands on the fork under its own name at the drive's top, and an
+analysis share outside the root is pulled from the backup's share mirror
+beside it. `tests/test_fork.py` builds a library whose database is under the
+root only.
+
+**Measured cost.** Not driven. The second person's `crate setup` asks where
+the database is, so a database at the fork's top is found by its answer;
+whether rekordbox on the second Mac opens it there is the attended check's.
+
+**Closes when:** a fork of a library in the outside layout is driven in the
+suite, the database and the share read back on the fork, or the attended
+sitting proves it.
+
+---
+
+## R-2104. A fork finishes without an outside analysis share the remote does not hold and says nothing of it, and three wordings mislead
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** With the database outside the library root and no share
+mirror on the remote, the restore plan reports `ShareRestore.ABSENT`, which
+`fork_library` drops: the fork finishes and its payload does not say the
+analysis files did not come. An unmarked snapshot named with `--snapshot`
+is refused with the restore's sentence "It is pulled only when it is named"
+followed by the fork's step to take a backup. A stamp in the same second as
+the database's last change refuses. A finished fork prints its plan payload
+and nothing of the target or of the second Mac's next step.
+
+**Measured cost.** Driven by the round one review on fixtures; the share's
+absence on a real backup's remote was not measured, since a real backup
+carries an outside share.
+
+**Closes when:** the fork's payload carries the share's answer and warns on
+ABSENT, the unmarked snapshot refusal says the fork never takes one, and the
+human output names the target and the next step.
+
+---
+
+## R-2105. A bare metal recovery stopped in its database half is refused by the gates as a copy made without the fork
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** A recovery records the replacement drive's identity only
+when its session body completes (`records_target_volume` in
+`core/restore_recovery.py`). One stopped in the database half leaves the lost
+drive's volume record the mirror carried. A gated session on that drive then
+refuses `library-copied-without-fork` and names the fork, from a drive that
+is dead.
+
+**Measured cost.** Driven by the round one review: the sentence is false and
+its remedy cannot be followed. The recovery's own documented rerun completes
+and records the new drive, which clears it.
+
+**Closes when:** the recovery records the replacement drive's identity as
+soon as the mirror half lands, or the gates name the recovery's rerun when a
+recovery lock or record says one is in progress.
+
+---
+
+## R-2106. An owner who copies their own library to a new drive is refused as a copy made without the fork, and sent to a verb that drops their account state
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** The volume record names the drive the library's state
+belongs to. An owner who copies their whole library onto a bigger drive by
+hand, then records the new drive's identity in the configuration, is refused
+by setup and every gated session with `library-copied-without-fork`, whose
+remedy is the fork. A fork starts their pairs, watermarks, marks and backup
+facts empty, which is right for a second person and wrong for the same one.
+The brief puts repairing a copy in place out of scope, so the conservative
+call was to refuse.
+
+**Measured cost.** Driven by the round one review through setup. The owner's
+way through today is bare metal recovery onto the new drive, which records
+it; no verb moves a present library to a new drive and keeps its state.
+
+**Closes when:** Phillip decides whether a move of one's own library is a
+verb of its own, which rewrites the volume record after checking the source
+drive is the recorded one; it is a product question, so it goes to the
+decisions page by way of a card.
+
+---
+
+## R-2107. A path the fork moves comes out in composed form whatever form it was stored in
+
+**Found:** at the review of #1105, U975, round two, 2026-11-30.
+
+**The mechanism.** Round one made `_moved` and `_moved_prose` in
+`cli/fork.py` compare a stored path with the source root in composed (NFC)
+form, so a decomposed root matches. They also write the moved value back in
+composed form, so a decline's `resolved` path stored decomposed and a
+calibration note are rewritten composed on the fork.
+
+**Measured cost.** Driven by a one line script in the round two review; no
+reader of either value was driven. Every comparison in the product passes
+through `locations.norm_for_compare`, which makes the two forms equal.
+
+**Closes when:** the moved value keeps the stored form of its remainder, or a
+reader is shown to compare it raw.
+
+---
+
+## R-2108. Setup at a fork leaves a kept location prefix rule that maps the rows onto the first person's drive
+
+**Found:** at the review of #1105, U975, round two, 2026-11-30.
+
+**The mechanism.** `_propose_prefix_map` in `cli/setup.py` leaves a recorded
+`library.location_prefix_map` alone. On a Mac whose configuration was made
+for the first library, setup pointed at a finished fork records the fork's
+root and identity and keeps the first library's rule, so a row rekordbox
+recorded under the base drive resolves under the first person's drive.
+
+**Measured cost.** Driven in two halves by the round two review: setup kept
+the rule ("already records 1 rule; left alone"), and a hand written rule of
+that shape resolved a row onto the first drive. No verb was driven onto the
+first drive's files. The guide now says to remove the rule before running
+setup at the fork on such a Mac; the second person's own Mac has no rule to
+keep.
+
+**Closes when:** setup at a finished fork sets aside a kept rule whose target
+is not under the fork's root and offers the fork's, with a test.
+
+---
+
+## R-2109. Setup neither compares nor records the volume where the platform reports no identity
+
+**Found:** at the build of #1105, U975, 2026-11-30.
+
+**The mechanism.** `crate setup` compares the library's volume record with
+the identity it resolved, and writes the record only on a volume whose
+identity it proved (`_record_library_volume`). On a platform with no identity
+adapter, or a volume whose identity cannot be read, `library.volume_id` is
+whatever was typed, so setup refuses nothing it cannot prove and writes no
+record; the record is then gained at the first gated session, which needs the
+identity at destructive strength anyway.
+
+**Measured cost.** Not driven on such a platform; macOS reads every volume's
+identity, so Phillip's library and a fork on a Mac are not reached.
+
+**Closes when:** a platform without an adapter is supported, and setup says
+in a note that the copy check could not run.
+
+---
+
+## R-2110. That a preserving copy cannot set a file's change time was measured on the container's filesystem only
+
+**Found:** at the review of #1105, U975, round two, 2026-11-30.
+
+**The mechanism.** `last_database_write` in `cli/fork.py` reads the later of
+each database file's modification and change times, because a restore copies
+the capture's modification time back and the change time it cannot set says
+the file changed. That was measured on ext4 in the container. The library
+drive's filesystem (APFS, or exFAT on a drive shared with another system) was
+not measured, and exFAT keeps no inode change time of its own.
+
+**Measured cost.** Unmeasured, the reachability of a rolled back database
+reading as unchanged on the real drive. METHOD's fourth pattern: the
+justifying number was taken on a fixture's filesystem.
+
+**Closes when:** the modification and change time of `master.db` after a
+restore are read on the real library drive at an attended sitting (named in
+U975's OWED paragraph), and the check is held to what that shows.
+
+---
+
+## R-2111. The fork's copy compares by size and time, so a rerun leaves a damaged file the check keeps refusing
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** The music half's `rclone copy` in `cli/fork.py` compares
+files by size and modification time, rclone's default; the `rclone check`
+after it compares by hash. A file damaged on the target with its size and
+time intact fails the check, and a rerun's copy skips it as unchanged, so
+the fork stays unfinished on every rerun.
+
+**Measured cost.** Not driven: no rclone in the container, and the stand in
+copies every file. Read from rclone's documented defaults by the round one
+review.
+
+**Closes when:** the copy passes `--checksum`, or a failed check names the
+files that differ and the rerun copies those, measured against real rclone.
+
+---
+
+## R-2112. The fork's own refusal of an unmarked snapshot kills no test, since the restore plan refuses one again under it
+
+**Found:** at the mutation table of #1105, U975, row F7, 2026-11-30.
+
+**The mechanism.** `snapshot_for_fork` in `cli/fork.py` resolves the snapshot
+with `accept_unrecorded=False`, and `fork_library` plans the database half
+through `backup.plan_restore` with `accept_unrecorded=False` again. Reverting
+the first alone (row F7 of `docs/mutation/u975.md`) kills 0 of 23,654, since
+the second refuses the same unmarked snapshot before the first write.
+
+**Measured cost.** None while both layers stand. The composite, both reverted
+together, was not measured: the driver's rows each edit one place and the
+table is at its cap of 25.
+
+**Closes when:** the composite row is measured, or one of the two layers is
+removed and the other is the named guard.
