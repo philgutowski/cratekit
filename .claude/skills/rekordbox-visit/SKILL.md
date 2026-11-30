@@ -28,8 +28,8 @@ shared Analysis Mode on Normal whenever a row lacks `dyn` (step 5), quit the
 same way and end on the same check and clear.
 
 **The two dialogs share one Analysis Mode** (U954). Sitting 104 (A190)
-measured it: the launch's Auto Analysis dialog read Dynamic, every other
-field the standard, and the Analyze Tracks dialog then opened on the same
+measured it, while Vocal off was still the standard: the launch's Auto
+Analysis dialog read Dynamic, every other field that standard, and the Analyze Tracks dialog then opened on the same
 fields, because the last Analyze Tracks OK writes the mode both show.
 Sitting 103 had ended on its Dynamic run, so it set up the next visit to
 cancel. So **the visit's last OK is Normal** whenever the batch holds a row
@@ -120,17 +120,20 @@ Every one of these holds, or the visit does not start.
 **Auto Analysis is Phillip's standing setting, and the visit never changes
 it.** It never turns Auto Analysis on or off and never opens rekordbox's
 Analysis preference; it reads the fields only through the dialog below. The
-one field a visit moves is the Analysis Mode, which each run's OK writes
-(the head of this skill), and its last OK leaves it on Normal whenever the
-batch holds a row without `dyn`.
+fields a visit moves are those its runs set to the table in step 3: the
+Analysis Mode, which each run's OK writes (the head of this skill), and
+its last OK leaves it on Normal whenever the batch holds a row without
+`dyn`; and Vocal, set on wherever a run's dialog opens on off.
 Auto Analysis analyses every track rekordbox finds not analysed, by any
 route, which is why it is his to choose.
 
 **The dialog is equal only when it shows Vocal on**, the table's value in
 step 3. Until rekordbox's own Analysis preference is changed, which the
-trial card A243 (#1101) does once, the dialog shows Vocal off: that field
-differs, so step 2.4's rule cancels it and the Analyze Tracks path sets the
-field.
+trial card A243 (#1101) does once, the dialog is expected to show Vocal off:
+that field differs, so step 2.4's rule cancels it and the Analyze Tracks path
+sets the field. Whether a run's OK with Vocal on also moves the dialog's
+Vocal, as it moves the mode, is not yet measured, so read the field at every
+launch: Vocal on with every other field equal is equal.
 
 Recorded before Phillip's decision of 2026-11-30, while Vocal off was his
 standard, and kept as history. What sitting 101 measured (A33): with Auto Analysis on, a launch whose

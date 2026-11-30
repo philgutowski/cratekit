@@ -330,8 +330,8 @@ Analysis is starting, with the fields it will use. Press OK only when it shows
 every one of the Normal settings above and no field set
 otherwise, and it analyses every row waiting with no selection; otherwise,
 Cancel it and select as above. Until rekordbox's own Analysis preference has
-Vocal on, the dialog shows Vocal off and is cancelled, and Analyze Tracks sets
-it. Auto Analysis runs on its preference's own
+Vocal on, the dialog is expected to show Vocal off, and then it is cancelled
+and Analyze Tracks sets it. Auto Analysis runs on its preference's own
 mode, so rows with `dyn` still take Analyze Tracks with Dynamic, and after
 them one row without `dyn` takes Analyze Tracks with Normal again, so the
 visit ends on Normal; a batch whose every row has `dyn` ends on Dynamic, and
