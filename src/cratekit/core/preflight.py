@@ -456,6 +456,36 @@ def unmounted_slot(path: Path) -> Path | None:
     return slots[0]
 
 
+def away_slot(path: Path) -> Path | None:
+    """The mount slot of a drive that is away, on the way down to ``path``, or None (U982).
+
+    The question asked before anything is made under ``path``. A slot that holds
+    no volume and is absent is a drive away whatever else is mounted, as macOS
+    leaves ``/Volumes`` when a drive unmounts, so nothing may be made in its
+    place. One that is there and holds no volume is what an ejected drive left
+    behind only when ``path`` sits on the disk the mount folders live on: a
+    volume mounted at the mount folder itself, deeper than a slot, or at a depth
+    the table does not declare leaves the slot empty while holding ``path``, the
+    exception R-2096 drew for the acknowledgment. Raises over a permission
+    refusal, as :func:`unmounted_slot` does.
+    """
+    slot = unmounted_slot(path)
+    if slot is None:
+        return None
+
+    def present() -> bool:
+        os.lstat(slot)
+        return True
+
+    if not _no_unless_refused(present):
+        return slot
+    mount = containing_mount(Path(path))
+    beside = any(
+        mount == folder or folder in mount.parents for folder, _depth in volume_mount_locations()
+    )
+    return None if beside else slot
+
+
 # Platform seam: the power source
 
 #: macOS's own power report, by its absolute path, since a launchd job's PATH

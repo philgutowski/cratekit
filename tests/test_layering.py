@@ -46,6 +46,9 @@ _PLACED: dict[str, str] = {
     "cratekit.core.match": "domain",
     "cratekit.core.naming": "foundation",
     "cratekit.core.output": "foundation",
+    # U982: ``config.mkdir_private`` asks ``preflight`` whether a drive is away before
+    # it makes a folder; it imports only ``cause`` and the standard library.
+    "cratekit.core.preflight": "foundation",
     "cratekit.core.profiles": "foundation",
     # The restore takes the same exception: a WRITE concern under core/ that reads
     # the tree registry. Nothing beneath the write layer imports it.

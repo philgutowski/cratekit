@@ -1851,3 +1851,47 @@ def test_a_real_permission_refusal_under_a_mounted_volume_still_reads_as_one(
         config.mkdir_private(target)
     found = access_refusal(caught.value)
     assert found is not None and found.reason == "path-permission-denied"
+
+
+def test_mkdir_private_creates_on_a_volume_mounted_at_the_mount_folder(tmp_path, monkeypatch):
+    """A volume at the mount folder itself leaves its slot empty and holds the path (R-2096).
+
+    So a slot that is there is made into only on the disk the mount folders live
+    on; one that is absent is still refused, whatever is mounted around it.
+    """
+    from cratekit.core import preflight
+
+    volumes = _volumes(tmp_path, monkeypatch)
+    (volumes / "music").mkdir()
+    monkeypatch.setattr(preflight, "containing_mount", lambda _path: volumes)
+
+    config.mkdir_private(volumes / "music" / ".cratekit" / "local")
+    assert (volumes / "music" / ".cratekit" / "local").is_dir()
+
+    with pytest.raises(CratekitError) as caught:
+        config.mkdir_private(volumes / "EXT" / "Library")
+    assert caught.value.cause.reason == config.VOLUME_NOT_MOUNTED
+    assert not (volumes / "EXT").exists()
+
+
+def test_a_permission_refusal_reading_the_slot_is_never_read_as_a_drive_away(
+    tmp_path, monkeypatch
+):
+    """A slot this account cannot stat raises as itself, so its act stays a grant."""
+    import os as os_module
+
+    from cratekit.core import preflight
+
+    volumes = _volumes(tmp_path, monkeypatch)
+    (volumes / "EXT").mkdir()
+    real_lstat = os_module.lstat
+
+    def refused(path, *args, **kwargs):
+        if Path(path) == volumes / "EXT":
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_lstat(path, *args, **kwargs)
+
+    monkeypatch.setattr(preflight.os, "lstat", refused)
+    with pytest.raises(PermissionError):
+        config.mkdir_private(volumes / "EXT" / "Library")
+    assert not (volumes / "EXT" / "Library").exists()

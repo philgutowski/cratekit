@@ -800,14 +800,17 @@ VOLUME_NOT_MOUNTED_STEP = (
 
 
 def refuse_unless_mounted(path: Path, *, what: str, origin: Sequence[str]) -> None:
-    """Refuse when ``path`` lies under a mount slot that holds no volume (U982).
+    """Refuse when ``path`` lies under the mount slot of a drive that is away (U982).
+
+    :func:`preflight.away_slot` decides: an absent slot always, a leftover one
+    only on the disk the mount folders live on.
 
     ``what`` names ``path`` to a reader ("the library root"). A drive that is
     away is not a permission, so the refusal names the drive and never Full Disk
     Access, which cannot bring it back. A permission refusal reading the slot
     raises as itself, so a real one keeps its own slug and act.
     """
-    slot = preflight.unmounted_slot(path)
+    slot = preflight.away_slot(path)
     if slot is None:
         return
     raise refuse(
@@ -829,7 +832,7 @@ def mkdir_private(path: Path) -> None:
     created then chmodded; levels that already existed belong to the user and
     are never touched. Degrades to a plain mkdir without POSIX modes (R1, KTD6).
 
-    Makes nothing under a mount slot that holds no volume, refusing with
+    Makes nothing under the mount slot of a drive that is away, refusing with
     :data:`VOLUME_NOT_MOUNTED` instead (U982): a drive that is away never has
     its mount point name taken or its folders made on the boot disk.
     """
