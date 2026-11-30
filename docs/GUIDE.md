@@ -353,11 +353,12 @@ which rekordbox gave both a key and a tempo (`headless`), every such row a
 landing since U343 added, and names `crate analyze adopt` for them, which
 plans each a head built from them; a row it cannot stamp is left and named
 there. The key floor it once held the title keys to went with the run's own
-key (U343). On every analysed row it also shows what rekordbox's own Vocal
-analysis heard (U971), read from the vocal section of the row's `.2EX` analysis
-file: the share of frames at or above each strength 1 to 4, beside the file's
-`voxlevel` and whether the row carries the `vox` My Tag, and one line says how
-many rows carry that reading and how many do not. A row analysed with Vocal off
+key (U343). It also reads what rekordbox's own Vocal analysis heard on every
+analysed row (U971), from the vocal section of the row's `.2EX` analysis file:
+one line says how many rows carry that reading and how many do not, and each
+row in the `--output json` items carries the share of frames at or above each
+strength 1 to 4, beside the file's `voxlevel` and whether the row carries the
+`vox` My Tag. A row analysed with Vocal off
 carries none (`absent`), and a section off the layout measured on rekordbox
 7.2.x reads `unreadable`, never a guess. The reading never changes the verdict
 or the exit status.

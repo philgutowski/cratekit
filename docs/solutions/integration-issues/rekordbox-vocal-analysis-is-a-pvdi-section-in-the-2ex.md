@@ -62,9 +62,10 @@ the section; six of those were all zero.
 
 `rekordbox_check.read_vocal` answers `read`, `absent` (a `.2EX` with no
 section, every row analysed with Vocal off), `missing` (no `.2EX`) or
-`unreadable`. **Every field above is checked, never assumed**: a header other
-than 24, a frame size other than 1024, a rate other than 22050, a count other
+`unreadable`. **Every field whose value was measured is checked, never
+assumed**: a header other than 24, a frame size other than 1024, a rate other than 22050, a count other
 than the bytes after the header, a byte above 4, or a section of no frames is
-`unreadable` and names why. The layout was read on one version; a later one
+`unreadable` and names why. Bytes 18 to 19, of unknown meaning, are not
+held to their measured 1, since nothing read depends on them. The layout was read on one version; a later one
 that changes it shows as unreadable rows in `crate analyze check`, never as a
 wrong share. The reading never reaches the check's verdict or exit status.

@@ -1436,3 +1436,62 @@ def test_a_vox_tag_the_library_will_not_answer_is_unknown_and_never_the_check_s_
     assert code == int(ExitCode.OK), envelope
     assert {item["vox_tag"] for item in _items(envelope).values()} == {None}
     assert "cannot say" in envelope["data"]["summary"]["vox_tag_unread"]
+
+
+def _level_of(cfg: config.Config, folder: str) -> tuple[int | None, str]:
+    """The file's voxlevel as the check reads it, for a row whose ``FolderPath`` is ``folder``."""
+    content = dataclasses.make_dataclass("Content", [("FolderPath", str)])(folder)
+    return rc.file_voxlevel(cfg, content, rules=())
+
+
+def test_every_level_not_read_says_why_and_never_reads_as_a_file_with_none(five):
+    cfg = five
+    root = Path(cfg.library.root)
+    assert _level_of(cfg, "") == (None, "the row names no file")
+    assert "maps to no path on this machine" in _level_of(cfg, "/elsewhere/a.mp3")[1]
+    assert "maps to no path on this machine" in _level_of(cfg, "streaming:track:1")[1]
+    garbage = root / "garbage.flac"
+    garbage.write_bytes(b"not a flac" * 50)
+    level, why = _level_of(cfg, str(garbage))
+    assert level is None and "could not be read" in why
+    from cratekit.core import tags
+
+    landed = _file_of(cfg, "Alpha")
+    assert tags.write_tags(landed, {"voxlevel": "3.5"})
+    level, why = _level_of(cfg, str(landed))
+    assert level is None and "not a whole number" in why
+    assert tags.write_tags(landed, {"voxlevel": "7"})
+    assert _level_of(cfg, str(landed)) == (7, "")
+
+
+def test_a_file_this_machine_cannot_stat_is_a_level_not_read_and_never_moves_the_exit(five):
+    """A name past the filesystem's limit raises from ``is_file``: the review drove exit 1 here."""
+    cfg = five
+    for stem in FIVE:
+        _visit(cfg, stem)
+    too_long = str(Path(cfg.library.root) / ("x" * 300 + ".mp3"))
+    assert "could not be read" in _level_of(cfg, too_long)[1]
+    _execute(
+        cfg, "UPDATE djmdContent SET FolderPath = ? WHERE ID = ?", (too_long, _content_id(cfg, "Alpha"))
+    )
+
+    code, envelope = drive(VERB)
+
+    assert code == int(ExitCode.OK), envelope
+    assert "could not be read" in _items(envelope)["Alpha"]["voxlevel_why"]
+
+
+def test_a_stored_path_that_climbs_out_of_the_share_reads_the_vocal_unreadable(five):
+    cfg = five
+    _visit(cfg, "Alpha")
+    _execute(
+        cfg,
+        "UPDATE djmdContent SET AnalysisDataPath = '/PIONEER/../../x/ANLZ0000.DAT' WHERE ID = ?",
+        (_content_id(cfg, "Alpha"),),
+    )
+
+    code, envelope = drive(VERB)
+
+    vocal = _items(envelope)["Alpha"]["rekordbox_vocal"]
+    assert vocal["state"] == rc.UNREADABLE and "climbs out" in vocal["why"]
+    assert code == int(ExitCode.LIBRARY_PREREQUISITE), envelope

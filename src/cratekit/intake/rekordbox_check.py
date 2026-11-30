@@ -26,7 +26,8 @@ analysed row, from the ``PVDI`` section of the ``.2EX`` file next to the row's
 analysis file, with the file's own ``voxlevel`` and its ``vox`` My Tag. It is a
 report and nothing more: it NEVER REACHES THE VERDICT OR THE EXIT STATUS. Its
 layout was measured on rekordbox 7.2.x, so a section that departs from it in
-any field reads ``unreadable``, never a guess.
+any field whose value was measured reads ``unreadable``, never a guess; the one
+field whose meaning is unknown is not held to its measured 1.
 
 Layer: modules. In ``intake``, the landing the visit follows, because no toggle
 gates the verb (U331): the helpers it borrows from the analysis module
@@ -230,8 +231,10 @@ def vocal_frames(data: bytes) -> bytes | None:
     """The vocal section's frames from one ``.2EX`` file's bytes, or None when it has none.
 
     Raises ``ValueError`` as :func:`find_tag` does, and for a section that
-    departs from the measured layout in any field (U971): read on one
-    rekordbox version, it is never guessed at on another.
+    departs from the measured layout in any field whose value was measured
+    (U971): read on one rekordbox version, it is never guessed at on another.
+    Bytes 18 to 19, read 1 on every file measured and of unknown meaning, are
+    not held to it, since the brief names no reading that depends on them.
     """
     found = find_tag(data, _VOCAL_KIND)
     if found is None:
@@ -360,11 +363,17 @@ def file_voxlevel(
     if resolved.path is None:
         return None, f"the row's file {recorded} maps to no path on this machine"
     path = Path(resolved.path)
-    if not path.is_file():
+    try:
+        # A PATH THIS MACHINE CANNOT EVEN STAT (a name too long, a folder it may
+        # not enter) is a level not read, never the check's failure (review round one).
+        here = path.is_file()
+    except OSError as exc:
+        return None, f"the row's file {path} could not be read: {exc}"
+    if not here:
         return None, f"no file at {path}"
     try:
         value = tags.read_tags_checked(path, ("voxlevel",))["voxlevel"]
-    except tags.TagReadFailed as exc:
+    except (tags.TagReadFailed, OSError) as exc:
         return None, f"the tags of {path} could not be read: {exc}"
     if value is None:
         return None, ""
