@@ -2768,3 +2768,134 @@ record 0, 1 and 4) and none produces it; rekordbox's own writes were not driven.
 `is_plain_playlist`, a NULL kind is named rather than taken as a playlist, and
 each is driven with the row `tests/test_rb_writer_db.py` now seeds. Ledger only:
 the reach is unmeasured, so it meets no part of the board bar.
+
+---
+
+## R-2154. A fork begun before U981 resumes as keep, whatever its drive was meant to be called
+
+**Found:** at the build of #1117, U981, 2026-11-30.
+
+**The mechanism.** A fork record written by U975 carries no `drive` block, so
+`resumed_drive_name` reads it as `keep` and the drive's current name, never
+asking, since a rename part way would move a mount the paths already written
+name.
+
+**Measured cost.** None known: no fork has run live (A245, #1108, is the
+first). A person who wanted another name renames the drive after the fork
+finishes and runs setup, which offers the prefix rule.
+
+**Closes when:** A245 runs on U981's code. Ledger only.
+
+---
+
+## R-2155. A fork stopped after a rename by rekordbox opening or the database changing names no new mount, and the rerun at the old target is told to mount a mounted drive
+
+**Found:** at the review of #1117, U981, round two, 2026-11-30.
+
+**The mechanism.** After a rename the drive is mounted at a new path. A
+failed transfer's refusal names it (the music half in its message, the
+database half in its step, quoted for a shell). Two other stops do not:
+`rekordbox-running`, a carried slug whose steps `_engine` replaces with the
+reservation's remediation, and the database changed during the copy, whose
+steps are the backup's. A rerun with the old `--target` then refuses as a
+directory that does not exist, with the step to mount the drive.
+
+**Measured cost.** Driven at review round two with `source`, each of five
+stops: two name nothing. Each sentence is true alone; the person finds the
+drive under its new name in Finder.
+
+**Closes when:** every refusal after the rename carries the mount it was made
+at. Ledger only.
+
+---
+
+## R-2156. A fork stopped between the drive's rename and its first record leaves a renamed empty drive, by any refusal of the checks made again after the rename
+
+**Found:** at the build of #1117, U981, 2026-11-30, widened at review round one.
+
+**The mechanism.** The rename is the fork's first write, before the fork
+record, so every path the fork writes is under the final mount. Several refusals
+can follow it before the record: the drive not found again by its identity, a name the
+drive reads back other than as given (a FAT volume upper cases, for one,
+which the name rule refuses beforehand), and every refusal of the checks made
+again where the drive is mounted now (the target's gates, the restore plan,
+which lists the snapshot on the remote, and the state). Each leaves the
+drive renamed and empty, with no fork record, so a rerun is a new fork: it
+asks again, and the name before the rename is no longer known to it.
+
+**Measured cost.** Driven with injected seams: nothing is transferred and the
+drive is empty. The cost is the lost "before" name in the report of the rerun.
+
+**Closes when:** the live sitting (A245, #1108) shows the real `diskutil
+rename` and remount never take these paths, or a pre rename note is written
+to the drive. Ledger only.
+
+---
+
+## R-2157. The fork's refusals over the drive's name ride its one cause, with a refusal named in the detail, and no reserved cause of their own
+
+**Found:** at the build of #1117, U981, 2026-11-30.
+
+**The mechanism.** Every refusal U981 adds (`drive-name-unanswered`,
+`drive-name-invalid`, `drive-rename-unsupported`, `drive-rename-failed`,
+`drive-not-found-after-rename`, `drive-name-not-taken`, `drive-renamed-since`,
+`drive-name-already-chosen`, `drive-name-conflict`, `drive-rename-refused`,
+`drive-name-unreadable`) is U975's `fork-refused` cause, exit code
+precondition, with the slug under `detail.refusal`, as U975 carries the backup
+engine's slugs. The brief asked for a stable cause; a reserved cause per slug
+would edit `core/cause.py` and the reserved cause ratchets, shared files two
+cards building beside this one were changing, so the conservative call kept
+to the fork's files.
+
+**Measured cost.** None to a person: the message names the flag and the
+remedy. A script that tells the refusals apart reads `detail.refusal` rather
+than `reason`.
+
+**Closes when:** a unit that touches the reserved causes gives these their
+own, or the detail slug is accepted as the contract. Ledger only.
+
+---
+
+## R-2158. The fork's drive name, answer and lasting root show only in its JSON report, and text mode prints the verb's status alone
+
+**Found:** at the review of #1117, U981, round one, 2026-11-30.
+
+**The mechanism.** `crate fork` returns a `plan/1` envelope whose totals carry
+`drive_answer`, `drive_name_before`, `drive_name_after`, `drive_rename`,
+`drive_renamed`, `library_root` and `db_path`. Text mode renders a `plan/1`
+envelope as `fork: ok` and the run id, so a person at the terminal who was
+asked the question sees none of it unless they run `crate --output json fork`.
+Rendering it is `cli/render.py`, a shared module, so the guide and the help
+say where the report is read instead.
+
+**Measured cost.** Driven at review: text mode printed two lines. The person
+reads the drive's name in Finder, and the guide names the JSON form.
+
+**Closes when:** a renderer for the fork's totals lands in `cli/render.py`.
+Ledger only.
+
+---
+
+## R-2159. What diskutil answers for an unlabelled drive, a decomposed name and an exFAT name of 12 to 15 characters was not measured on a Mac
+
+**Found:** at the review of #1117, U981, round one, 2026-11-30.
+
+**The mechanism.** The fork reads a volume's name and filesystem with
+`diskutil info -plist` and renames with `diskutil rename`, both behind seams
+the suite drives. Three answers are taken from documentation, not measured: an
+unlabelled drive is read as an empty name, so it can be named; a name read
+back decomposed is the name typed composed (compared in NFC); and exFAT names
+are held to 11 UTF-16 characters, `newfs_exfat(8)`'s limit, where Linux tools
+take 15.
+
+**Measured cost.** Not driven against a real volume. A wrong guess refuses
+cleanly before the rename (a name kept from a drive that could take it) or
+after it with `drive-name-not-taken`, which transfers nothing.
+
+**Closes when:** the attended sitting A245 (#1108) runs the real rename.
+Ledger only.
+
+**Also left.** A drive whose name reads empty, or a fork begun before U981
+resumed with a name that cannot be read, stores its lasting root as the
+mount it was found at, suffixed or not, since there is no name to read the
+suffix against (round two, driven with seams only).
