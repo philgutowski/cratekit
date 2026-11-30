@@ -221,6 +221,7 @@ KEBAB_LITERALS = {
         'intake-list-unusable',
         'internal-error',
         'job-driver-held',
+        'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
         'nothing-new',
         'refused-by-policy',
         'sync-night-status-unwritten',
@@ -339,7 +340,13 @@ LITERAL_HOLDERS = {
     ],
     # 2026-11-01, U190: the tail and the landing, lifted out of the sync pass driver.
     # 2026-11-21, U293: the night pass joined.
-    'cli/sync_night.py': ['intake-list-unusable', 'internal-error', 'job-driver-held', 'refused-by-policy'],
+    'cli/sync_night.py': [
+        'intake-list-unusable',
+        'internal-error',
+        'job-driver-held',
+        'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
+        'refused-by-policy',
+    ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'cli/tail.py': [
         'backup-acknowledgment-missing',

@@ -1053,14 +1053,18 @@ days old or with no age) and `ok`. A source that cannot be read is
 ### Night pass
 `crate sync night` (`cli/sync_night.py`, U293): `crate sync land` run with
 nobody watching, for a schedule overnight, stopping at the landing's gate. It
-answers no gate, refuses beside rekordbox, a live job driver, the staging lock
-and a staging folder holding what a landing takes, holds the **night's
+answers no gate, refuses first when the library root or the staging folder is
+on a drive that is not mounted (`library-volume-not-mounted`, U982), then beside
+rekordbox, a live job driver, the staging lock and a staging folder holding
+what a landing takes, holds the **night's
 budget** (`[provider] night_calls`, 1,200, noon to noon across every firing,
 read off the gate's running total and charged before the first call; one
 firing's line is the lower of what is left and one command's ceiling, and its
 hour is lowered to `[provider] night_calls_per_hour`, 600; a call past it parks
 as `provider-night-budget`), continues its own pass a wait would mend, and
-leaves one line, doctor's `sync.night`, that `--last` prints with its fields. A
+leaves one line, doctor's `sync.night`, that `--last` prints with its fields;
+its record carries `on_battery` where `pmset` answered, which `--last` prints as
+the latest firing's power at the start. A
 refused firing keeps a pass still owed; a wait whose pass has landed since, by
 its native landing's record, reads `settled`.
 
