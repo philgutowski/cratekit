@@ -31,6 +31,7 @@ from cratekit.cli import doctor, output, prompt, registry, render
 from cratekit.cli.output import Envelope
 from cratekit.core import (
     config,
+    library_identity,
     preflight,
     processes,
     profiles,
@@ -767,6 +768,58 @@ def _seed_taxonomy(wizard: _Wizard, cfg: config.Config, machine: doctor.Probes) 
     )
 
 
+def _record_library_volume(wizard: _Wizard, cfg: config.Config, machine: doctor.Probes) -> None:
+    """Record which volume this library's state belongs to, when it records none (U975).
+
+    Only on a volume whose identity this run proved, since the record is what
+    later tells this library from a copy of it; a fork already records its own.
+    Every failure is a note: the configuration is saved.
+    """
+    try:
+        status = preflight.resolve_mount_state(
+            cfg.library.root,
+            cfg.library.volume_id,
+            identity_provider=machine.identity_provider,
+            mount_enumerator=machine.mount_enumerator,
+        )
+        proved = status.state is preflight.MountState.OK and status.observed_identity
+        written = proved and library_identity.record_volume_if_absent(
+            cfg, status.observed_identity
+        )
+    except (OSError, CratekitError) as exc:
+        wizard.note(
+            "setup.volume_record",
+            "library volume record",
+            doctor.Status.INFO,
+            f"which volume this library belongs to was not recorded: {exc}",
+            error=exc,
+        )
+        return
+    if not proved:
+        wizard.note(
+            "setup.volume_record",
+            "library volume record",
+            doctor.Status.INFO,
+            (
+                f"the volume at {cfg.library.root} could not be proved to be "
+                f"{cfg.library.volume_id} ({status.state.value}), so which volume this "
+                f"library belongs to was not recorded; its first gated session records it"
+            ),
+        )
+        return
+    wizard.note(
+        "setup.volume_record",
+        "library volume record",
+        doctor.Status.OK,
+        (
+            f"this library's state recorded as belonging to volume {status.observed_identity}"
+            if written
+            else f"this library's state already records volume "
+            f"{library_identity.recorded_volume(cfg)}"
+        ),
+    )
+
+
 def _refuse_a_database_that_is_not_one(cfg: config.Config) -> None:
     """Refuse, writing nothing, a database path whose copy is not a library (R-663).
 
@@ -982,8 +1035,11 @@ def _propose_prefix_map(wizard: _Wizard, document: dict[str, Any], cfg: config.C
         )
         return False
     # The current drive when it differs from the base, else the configured root,
-    # spelled as the token so the rule follows the root.
-    target = current if current is not None and current != base else root
+    # spelled as the token so the rule follows the root. ON A FORK, ALWAYS THE
+    # ROOT (U975): until rekordbox opens the database there, its current drive
+    # still names the first person's drive, which is never offered.
+    forked = library_identity.fork_state(cfg) is library_identity.ForkState.FINISHED
+    target = current if current is not None and current != base and not forked else root
     spelled = config.LIBRARY_ROOT_TOKEN if target == root else target
     if not wizard.optional(
         f"rekordbox records this library's paths under {base}, and the library is "
@@ -1432,6 +1488,9 @@ def setup(ctx: "Context") -> Envelope:
     cfg = config.from_dict(document)
     # Before anything is proposed or saved (R-663).
     _refuse_a_database_that_is_not_one(cfg)
+    # Library state another volume's, or a fork stopped part way, is not set up
+    # against (U975); a finished fork is a library like any other.
+    library_identity.assert_library_belongs_here(cfg, cfg.library.volume_id)
     # The pin and the drive rule go into the same document so the file is saved
     # once, leaving no window with them missing (R-372).
     _propose_pin(wizard, document, cfg)
@@ -1450,6 +1509,7 @@ def setup(ctx: "Context") -> Envelope:
     )
 
     _seed_taxonomy(wizard, cfg, machine)
+    _record_library_volume(wizard, cfg, machine)
     _capture_credentials(wizard, cfg)
     _link_discogs(wizard, cfg, relink=bool(args.relink_discogs))
 
