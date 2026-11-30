@@ -2091,3 +2091,107 @@ its why, the guide and CONCEPTS. The same sitting reads the skill's step 4
 figure, roughly five seconds a track, which was measured with Vocal off
 (review round two); the wait's stall rule is five quiet minutes, so no wrong
 stop follows from it. Ledger only: it closes at an attended sitting.
+
+---
+
+## R-2126. With no volume identity to read, the backup acknowledgment cannot tell another volume, a folder on one, or a hand mount at the library root from the library, and mints over never recorded ages
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `core.session_ack.assert_backup_record_reachable` asks
+`core.preflight`'s read and write rules, and the write rule's refusal stands
+only on the disk the mount folders live on. Where the platform reads no
+volume identity (`null_volume_identity`, every platform but macOS and
+Windows), the mount state is `identity_unavailable`, readable whenever the
+root exists, so three shapes pass both rules: another volume mounted in the
+library's slot with a folder at the root; a folder left on another volume
+mounted inside the mount folders; and a volume mounted by hand outside the
+declared mount folders (`/mnt/NAME`), unmounted, leaving its folder on the
+system disk. `preflight.identity_source` names the last as its residual.
+
+**Measured cost.** Driven on Linux with real mounts at review round two:
+the terminal rule minted over never recorded ages and wrote
+`backup_ack.json` under the folder, and the session rule refused as
+`backup-acknowledgment-backup-too-old` saying "run a backup first". Not
+produced on a Mac, where the identity setup records is read and each shape
+reads `foreign_volume` or `not_mounted` and refuses. On such a platform the
+destructive gate refuses `identity_unavailable` whatever the root, so the
+acknowledgment minted there is never spent on a write.
+
+**Closes when:** the platform has an identity adapter, or a probe tells a
+volume's own folder from one on another disk, which R-2096's brief ruled out.
+Ledger only: no DJ on the shipped platform pays.
+
+---
+
+## R-2127. Doctor's backup rows and the status glance read a folder an ejected volume left behind as never recorded, since they ask only the read rule
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** R-2082 gated doctor's backup rows (`cli/doctor_backup.py`)
+and the glance's `backup` (`cli/status_glance.py`) on
+`preflight.library_state_is_readable`. `crate session ack` now also asks the
+write rule, whose refusal of a folder in an empty mount slot on the system's
+own disk is the only signal for that folder where no identity is read. The
+two report surfaces do not ask it, so they read the leftover folder as a
+library with no backup record.
+
+**Measured cost.** Driven at review round two on Linux, a real tmpfs at
+`/media/NAME` unmounted to leave the folder: doctor and the glance say the
+portions were never recorded while `session ack` refuses the same root as
+the volume. Not produced on a Mac with the identity recorded, where the
+leftover folder reads `foreign_volume` and both surfaces already say the
+record could not be read.
+
+**Closes when:** the two rules and the mount folder exception the
+acknowledgment composes move into `core.preflight` as one question, and
+doctor's backup rows and the glance ask it. Ledger only: a report on a
+platform with no identity adapter.
+
+---
+
+## R-2128. The write rule setup asks refuses a library whose volume is mounted at the mount folder itself, deeper than a slot, or at a depth the table does not declare
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `preflight.identity_source` refuses a root whose mount
+slots all read empty, and `root_can_be_created`, the write rule's
+conditional row, asks it. A slot reads empty while the library's volume is
+mounted beside it: at `/media` itself with the root `/media/music`, at
+`/media/user/nas/music` below two empty slots, or at `/run/media/<label>` where
+the table declares depth 2. `crate session ack` composes an exception for
+these in `core.session_ack._on_a_volume_in_the_mount_folders`; setup's
+identity recording and its taxonomy seed (`cli/setup.py`, `_seed_taxonomy`)
+still refuse them.
+
+**Measured cost.** Driven at review round two on Linux with real mounts:
+`crate setup` on the `/media` layout refuses and names the volume id flag,
+and with that flag saves the configuration. What the taxonomy seed then
+notes was not driven.
+Not produced on a Mac, where every volume mounts one level under `/Volumes`.
+
+**Closes when:** `preflight.identity_source` accepts a root whose containing
+mount is at or inside a declared mount folder, and the acknowledgment's
+exception folds into it. Ledger only.
+
+---
+
+## R-2129. A library folder missing from its mounted volume refuses as library-volume-unmounted with mounting the volume as its remedy, though the volume is mounted
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `library_path_missing` means the recorded volume matched
+and the configured root is not a folder on it. The destructive gate
+(`core.session_volumes._MOUNT_REASONS`) and, following it, the backup
+acknowledgment (`core.session_ack._REFUSED_AS`) refuse it as
+`library-volume-unmounted` with `mount-library-volume`. The acknowledgment's
+sentence says "the library volume is mounted, and ROOT is not a folder on
+it", so its slug and remedy say the opposite of its sentence.
+
+**Measured cost.** Simulated at review round two in a Mac shaped run on a
+loop mount; not driven on a Mac. The refusal is right and writes nothing;
+the advice cannot be followed, since the volume is already mounted, and the
+act is to restore or reconfigure the folder.
+
+**Closes when:** the shared mapping gives this verdict its own slug and a
+remedy naming the folder, in both gates. Ledger only: a wording fix.
