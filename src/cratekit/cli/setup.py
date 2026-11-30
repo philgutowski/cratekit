@@ -395,7 +395,8 @@ def _resolve_volume_id(
     """The library's identity: named, kept, or read off the volume holding it.
 
     Never re-derived, since that would record whatever disk is mounted, a
-    restored clone included. Never derived through an empty mount slot, since
+    restored clone included, with one exception: a root holding a finished fork
+    made on the volume mounted there records that volume (U975). Never derived through an empty mount slot, since
     the walk would then read the boot disk: ``preflight.identity_source`` asks
     whether a volume is mounted at each mount location on the way down. The
     provider comes from the run's ``Probes`` so doctor reads the same volume.

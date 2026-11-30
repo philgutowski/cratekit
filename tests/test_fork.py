@@ -538,7 +538,7 @@ def test_no_snapshot_is_refused_naming_the_backup(library):
     library.snapshots.mkdir()
     cause = _target_refused(library)
     assert cause.detail["refusal"] == str(backup.Refusal.NO_SNAPSHOT_AVAILABLE)
-    assert any("crate backup run" in step for step in cause.remediation.steps)
+    assert any("crate backup run --check" in step for step in cause.remediation.steps)
 
 
 def test_a_snapshot_marked_for_another_library_is_refused(library):
@@ -560,7 +560,7 @@ def test_a_snapshot_older_than_the_last_database_write_is_refused(library):
     library.take_snapshot(stamp=EARLIER)
     cause = _target_refused(library)
     assert "after the snapshot" in cause.message
-    assert any("crate backup run" in step for step in cause.remediation.steps)
+    assert any("crate backup run --check" in step for step in cause.remediation.steps)
 
 
 def test_a_rolled_back_database_is_not_read_as_unchanged_by_its_old_time(library):
@@ -572,6 +572,9 @@ def test_a_rolled_back_database_is_not_read_as_unchanged_by_its_old_time(library
     os.utime(library.live, (rolled_back, rolled_back))
     cause = _target_refused(library)
     assert "after the snapshot" in cause.message
+    # A plain backup takes no snapshot of bytes that match the last one; the
+    # check backup does, so that is what the refusal names (round two).
+    assert any("crate backup run --check" in step for step in cause.remediation.steps)
 
 
 def test_a_write_to_a_sidecar_after_the_snapshot_is_refused_too(library, monkeypatch):
@@ -1001,3 +1004,14 @@ def test_a_root_spelled_decomposed_still_moves_a_composed_location(tmp_path):
     location = locations.location_url(tmp_path / composed / "a.flac")
     moved = fork_cli._moved_location(location, source, target)
     assert locations.location_to_path(moved) == str(target / "a.flac")
+
+
+def test_rekordbox_started_during_the_copy_leaves_the_fork_unfinished(library, monkeypatch):
+    """Asked again before the database half, as the recovery asks."""
+    library.rclone.after_copy = lambda: monkeypatch.setattr(
+        "cratekit.core.processes.running_process_names", lambda: ("rekordbox",)
+    )
+    cause = _refused(library.fork)
+    assert cause.reason == "rekordbox-running"
+    assert not (library.target / "db" / "master.db").exists()
+    assert library_identity.fork_state(library.forked) is library_identity.ForkState.IN_PROGRESS

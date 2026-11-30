@@ -66,9 +66,12 @@ def _refused(message: str, *, steps: tuple[str, ...] = (), remedy: Remedy | None
 _CARRIED: frozenset[str] = frozenset({"rclone-missing", "rekordbox-running"})
 
 #: What a refusal over the snapshot asks for: a fresh one of this library.
+#: ``--check``, since a plain backup takes no snapshot of a database whose bytes
+#: match the last one, which a restored database's do while its change time is new.
 TAKE_A_BACKUP = (
-    "take a backup of this library with crate backup run, with rekordbox quit, then "
-    "run the fork again; it forks from the snapshot that backup takes",
+    "take a fresh snapshot of this library with crate backup run --check, which "
+    "snapshots the database whether or not it changed, with rekordbox quit, then run "
+    "the fork again; it forks from the snapshot that backup takes",
 )
 
 
@@ -414,8 +417,8 @@ def _carried(key: str, raw: bytes, source: Path, target: Path) -> bytes:
     except (UnicodeDecodeError, ValueError, AttributeError, TypeError, KeyError) as exc:
         raise _refused(
             f"the {key} state of this library could not be read in the shape it is "
-            f"written in, so the paths it stores cannot be moved onto the fork; nothing "
-            f"was written to the target",
+            f"written in, so the paths it stores cannot be moved onto the fork; this run "
+            f"wrote nothing to the target",
             entry=key,
         ) from exc
     return (json.dumps(moved, indent=2, sort_keys=True) + "\n").encode("utf-8")
@@ -589,8 +592,7 @@ def fork_library(
                 raise backup.BackupRefused(
                     backup.Refusal.REKORDBOX_RUNNING,
                     f"{', '.join(running)} started while the music was copied, and the "
-                    f"database it writes is the one this fork comes from; the fork is "
-                    f"unfinished and is not used.",
+                    f"database it writes is the one this fork comes from.",
                 )
             ran = backup.run_restore(decided, cfg, runner=run, dry_run=dry_run, gates=held)
         except backup.BackupRefused as exc:

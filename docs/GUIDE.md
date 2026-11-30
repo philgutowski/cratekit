@@ -17,7 +17,9 @@ crate doctor
   destinations. It offers to record each credential the profile needs, and
   proposes a rekordbox version pin and any location prefix rule, which only a
   yes adopts. Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
-  answers unless a flag changes one, and ends by running doctor.
+  answers unless a flag changes one, and ends by running doctor. The one
+  exception is a library root holding a finished fork made on the drive
+  mounted there, whose identity setup records in place of the one kept.
 - Setup records, in the library's state folder, which volume that state
   belongs to, once the volume's identity is read. It refuses state that
   records another volume, which is a copy of someone's library made without
@@ -1942,7 +1944,7 @@ library the second person owns from then on, and the two are never merged or
 synced afterwards.
 
 ```bash
-crate backup run
+crate backup run --check
 crate fork --target /path/to/second-drive --dry-run
 crate fork --target /path/to/second-drive
 ```
@@ -1968,7 +1970,9 @@ crate fork --target /path/to/second-drive
   is older than the database's last change (read off the file's change time
   as well, so a database a restore rolled back counts as changed); and state
   it cannot read in the shape it is written in. The refusal over the snapshot
-  asks for `crate backup run` first. The live database is never opened.
+  asks for `crate backup run --check` first, which snapshots the database even
+  when its bytes match the last snapshot, as a rolled back one's do; a plain
+  `crate backup run` takes no snapshot then. The live database is never opened.
 - **Stopped part way**, by a transfer that failed, rekordbox opened or the
   database changed while the music copied, it leaves a fork record that says so, and setup and
   every writing verb refuse that drive until `crate fork` is run again onto
@@ -1979,7 +1983,10 @@ crate fork --target /path/to/second-drive
   identity, even where a configuration on that Mac still names the first
   drive, and when rekordbox recorded the tracks under another drive name
   it offers a `library.location_prefix_map` rule onto the fork's own root,
-  never onto the first person's drive. The drive can carry any name;
+  never onto the first person's drive. A rule a configuration on that Mac
+  already records is left as it is, so on a Mac set up for the first library,
+  remove `library.location_prefix_map` from the configuration before running
+  setup at the fork. The drive can carry any name;
   rekordbox remaps its stored paths itself. They sign in to their own
   streaming account (`docs/adapters.md`), set their own `[backup]`
   destinations in setup, and take their first `crate backup run`. `crate
