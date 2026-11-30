@@ -22,6 +22,7 @@ from cratekit import cli
 from cratekit.core import backup_facts, config, preflight, rb_writer, session
 from cratekit.core.exit_codes import ExitCode, Remedy
 from tests import test_restore as restore_suite
+from tests._mounts import stand_in
 from tests._sync_builders import exited
 from tests.test_restore import completed_session
 from tests.test_session_log_unlisted import _refuse_listing
@@ -740,3 +741,45 @@ def test_a_volume_ejected_after_the_answer_refuses_the_mint_and_writes_nothing(i
     exited(_drive(["--run", refused["run_id"], "session", "ack"]))
     kept = session.read_acknowledgment(installed)
     assert (kept.rule, kept.decided_by) == ("terminal", "a-person")
+
+
+def _left_behind(cfg, monkeypatch) -> None:
+    """The volume unmounted and its mount folder left at the root, on a platform
+    that reads no identity: only the write rule tells it from a library."""
+    stand_in(monkeypatch, {}, otherwise=None, slots_under=cfg.library.root.parent)
+
+
+def _ejected_off_another_disk(cfg, monkeypatch) -> None:
+    """The volume gone and the root's path now on another disk."""
+    stand_in(monkeypatch, {}, otherwise="0000-0000")
+    _eject(cfg)
+
+
+@pytest.mark.parametrize(
+    ("setup", "state", "found"),
+    [
+        (_left_behind, "identity_unavailable", "what an ejected volume leaves behind"),
+        (_ejected_off_another_disk, "not_mounted", "the library volume is not mounted"),
+    ],
+    ids=["a-folder-left-behind", "not-mounted"],
+)
+def test_the_question_is_not_asked_where_the_volume_is_not_mounted(
+    installed, monkeypatch, setup, state, found
+):
+    """Through the real dispatcher, as the review drove it on a real unmount: refused
+    before the gate, saying what was found, and nothing written under the root."""
+    _recorded_a_day_ago(installed)
+    setup(installed, monkeypatch)
+    root = installed.library.root
+    before = sorted(root.rglob("*")) if root.exists() else None
+
+    envelope = exited(_drive(["session", "ack"]), ExitCode.LIBRARY_UNAVAILABLE)
+    cause = envelope["cause"]
+    assert (cause["reason"], cause["detail"]["state"]) == ("library-volume-unmounted", state)
+    assert cause["remediation"]["remedy"] == "mount-library-volume", cause
+    assert found in cause["message"] and str(root) in cause["message"], cause["message"]
+    for false in ("never recorded", "never-recorded", "not known", "run a backup"):
+        assert false not in cause["message"], cause["message"]
+    assert (sorted(root.rglob("*")) if root.exists() else None) == before
+    _no_run_waits()
+

@@ -10,7 +10,7 @@ The facts are read before the gate is asked, because a gate's prompt is fixed
 and what a person decides over rides on the refusal. An absent fact file must
 not refuse, or the verb would be unreachable before the first backup; an
 unreadable one refuses with the remedy its exception carries. Both live on the
-library volume, so before either is read ``session ack`` asks the mount rule and
+library volume, so before either is read ``session ack`` asks both mount rules and
 refuses off a volume it could not establish (R-2096), where a missing file says
 nothing. Neither verb opens a session or declares a write.
 
@@ -138,7 +138,7 @@ def record_ack(ctx) -> Envelope:
     now = datetime.now(timezone.utc)
     # Before the ages go into the question, so nobody is asked to acknowledge
     # over ages read off a volume this run could not establish (R-2096).
-    session.assert_backup_record_readable(cfg)
+    session.assert_backup_record_reachable(cfg)
     shown = _rendered_ages(cfg, now)
     spec = _gate(ctx.entry, "session.ack.backup")
     option = ctx.gate.require(
@@ -223,7 +223,7 @@ def _mint_by_ages(ctx, actor: str) -> Envelope:
     now = datetime.now(timezone.utc)
     # Before the record is read, so one on another volume at the root is never
     # reported as this library's (R-2096).
-    session.assert_backup_record_readable(cfg)
+    session.assert_backup_record_reachable(cfg)
     try:
         recorded = session.read_acknowledgment(cfg)
     except CratekitError:

@@ -15,12 +15,14 @@ import sys
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Callable, Mapping, Sequence
 
 from cratekit.core import backup_facts, config, preflight
 from cratekit.core.cause import (
     CratekitError,
     Scope,
+    permission_denied,
     refuse,
 )
 from cratekit.core.exit_codes import Remedy
@@ -180,57 +182,108 @@ def ack_path(cfg: config.Config) -> Path:
     return config.state_path(ACK_KEY, cfg)
 
 
-#: The mount verdicts that refuse as a mismatch, since a volume answered and it
-#: is not this library's at the root (R-2096); every other verdict the read rule
-#: refuses is a root that is not there.
-_NOT_THIS_VOLUME: frozenset[preflight.MountState] = frozenset(
-    {preflight.MountState.MOUNTED_ELSEWHERE, preflight.MountState.FOREIGN_VOLUME}
+#: The refusal each mount verdict but ``OK`` raises when a rule refuses it, total
+#: over the rest of the enum (R-2096). A volume that answered and is not this
+#: library's at the root is a mismatch; every other refusal is a root that is
+#: not there, or a folder left where a volume mounts. The two identity rows
+#: refuse here only for those two, so they read as unmounted, where the
+#: destructive gate refuses them whatever the root and calls them a mismatch.
+#: ``OK`` is refused by neither rule.
+_REFUSED_AS: Mapping[preflight.MountState, str] = MappingProxyType(
+    {
+        preflight.MountState.NOT_MOUNTED: "library-volume-unmounted",
+        preflight.MountState.LIBRARY_PATH_MISSING: "library-volume-unmounted",
+        preflight.MountState.MOUNTED_ELSEWHERE: "library-volume-mismatch",
+        preflight.MountState.FOREIGN_VOLUME: "library-volume-mismatch",
+        preflight.MountState.IDENTITY_UNAVAILABLE: "library-volume-unmounted",
+        preflight.MountState.IDENTITY_NOT_RECORDED: "library-volume-unmounted",
+    }
 )
 
 
-def assert_backup_record_readable(
+def _what_was_found(status: preflight.MountStatus, *, left_behind: bool) -> str:
+    """What the mount rule observed, said as a fact, for the refusal's first clause.
+
+    ``left_behind`` is the write rule's refusal: the root is there, and it is a
+    folder at or under a mount slot that holds no volume.
+    """
+    root, state = status.configured_root, status.state
+    if left_behind:
+        return (
+            f"{root} is at or under a place a volume mounts, with no volume mounted "
+            f"there, which is what an ejected volume leaves behind"
+        )
+    if state is preflight.MountState.LIBRARY_PATH_MISSING:
+        return f"the library volume is mounted, and {root} is not a folder on it"
+    if state is preflight.MountState.MOUNTED_ELSEWHERE:
+        return f"the library volume is mounted at {status.found_at}, not at the configured {root}"
+    if state is preflight.MountState.FOREIGN_VOLUME:
+        return (
+            f"another volume is at {root}: the library's is {status.recorded_identity}, "
+            f"the one there is {status.observed_identity}"
+        )
+    if state is preflight.MountState.IDENTITY_NOT_RECORDED:
+        return f"nothing is at {root}, and no volume identity is recorded for this library"
+    if state is preflight.MountState.IDENTITY_UNAVAILABLE:
+        return f"nothing is at {root}, and no volume identity could be read to say where the volume is"
+    return f"the library volume is not mounted, and nothing is at {root}"
+
+
+def assert_backup_record_reachable(
     cfg: config.Config,
     *,
     identity_provider: preflight.IdentityProvider | None = None,
     mount_enumerator: preflight.MountEnumerator | None = None,
 ) -> preflight.MountStatus:
-    """Refuse unless ``core.preflight``'s rule lets this run read library state (R-2096).
+    """Refuse unless ``core.preflight`` lets this run read and write library state (R-2096).
 
     The backup record and the acknowledgment both live on the library volume,
     where a missing file and a missing volume look the same: off an ejected
     volume the ages would read as never recorded, and the write would recreate
-    the root's state folder where the volume mounts. The rule is the one
-    doctor's backup rows and the status glance ask, with no probe of its own.
-    Asked by every rule before an age is read and before anything is written.
-    The two seams are the platform's, as :func:`assert_volume_identity` takes
-    them, for a test that records a volume no disk here carries.
+    the root's state folder where the volume mounts. Both of the module's rules
+    are asked, with no probe of its own: the read rule doctor's backup rows ask,
+    then the write rule setup asks, which alone refuses a folder an ejected
+    volume left in its mount slot. Asked by every rule before an age is read and
+    before anything is written. The two seams are the platform's, as
+    :func:`assert_volume_identity` takes them, for a test that records a volume
+    no disk here carries. A root behind a directory this account cannot open
+    refuses as the record being unreadable, as it did before the gate.
     """
-    status = preflight.resolve_mount_state(
-        cfg.library.root,
-        cfg.library.volume_id,
-        identity_provider=identity_provider,
-        mount_enumerator=mount_enumerator,
-    )
-    if preflight.library_state_is_readable(status):
-        return status
     root = cfg.library.root
-    reason = (
-        "library-volume-mismatch"
-        if status.state in _NOT_THIS_VOLUME
-        else "library-volume-unmounted"
-    )
+    try:
+        status = preflight.resolve_mount_state(
+            root,
+            cfg.library.volume_id,
+            identity_provider=identity_provider,
+            mount_enumerator=mount_enumerator,
+        )
+        readable = preflight.library_state_is_readable(status)
+        if readable and preflight.library_state_may_be_written(status):
+            return status
+    except OSError as exc:
+        if permission_denied(exc) is None:
+            raise
+        raise refuse(
+            "backup-facts-unreadable",
+            f"{root} could not be examined: {exc}. A directory on the way to it "
+            f"cannot be opened by this account, so which volume it sits on was not "
+            f"established, no backup age was read and nothing was recorded",
+            remedy=Remedy.GRANT_PATH_ACCESS,
+            scope=Scope.RUN,
+            detail={"library": str(root)},
+        ) from exc
     raise refuse(
-        reason,
-        f"the backup record and this acknowledgment live on the library volume, "
-        f"and this run could not establish that the volume is at {root} "
-        f"({status.state.value}), so no backup age was read and nothing was "
-        f"recorded: off an absent volume a missing record says nothing about when "
-        f"the last backup ran",
+        _REFUSED_AS[status.state],
+        f"{_what_was_found(status, left_behind=readable)}, so no backup age was "
+        f"read and nothing was recorded: the backup record and this acknowledgment "
+        f"live on the library volume, and off it a missing record says nothing "
+        f"about when the last backup ran",
         remedy=Remedy.MOUNT_LIBRARY_VOLUME,
         scope=Scope.RUN,
         detail={
             "library": str(root),
             "state": status.state.value,
+            "refused_by": "write" if readable else "read",
             "recorded_identity": status.recorded_identity,
             "observed_identity": status.observed_identity,
             "found_at": str(status.found_at) if status.found_at is not None else None,
@@ -243,7 +296,7 @@ def _shown_ages(cfg: config.Config, now: datetime) -> tuple[ShownAge, ...]:
 
     An unreadable fact file refuses rather than showing nothing, which would read
     as a library with no portions; an absent one mints normally, read only once
-    :func:`assert_backup_record_readable` has let this run believe the volume
+    :func:`assert_backup_record_reachable` has let this run believe the volume
     (R-2096). The remedy travels from ``read_facts``, so a permission is not
     reported as corruption.
     """
@@ -309,13 +362,14 @@ def record_acknowledgment(
     :data:`AGES_ACTORS`, the session or the app (U962), swaps the terminal
     check for the rule that every portion reads under
     :data:`SESSION_MAX_BACKUP_AGE`, so neither is ever given the terminal rule.
-    Every rule first asks :func:`assert_backup_record_readable`, so off a
+    Every rule first asks :func:`assert_backup_record_reachable`, so off a
     volume this run could not establish no age is read and nothing is written
     (R-2096).
     """
 
     moment = now or datetime.now(timezone.utc)
-    assert_backup_record_readable(
+    # Through the session at call time, as every seam here is read (U300).
+    _session().assert_backup_record_reachable(
         cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
     )
     if decided_by in AGES_ACTORS:

@@ -144,7 +144,7 @@ TOGGLE_HOMES = {
 #: intake) are core names no longer.
 #:
 #: 2026-11-30, R-2096, by the coordinator's call for #1097, raised by one for
-#: session.assert_backup_record_readable, which ``crate session ack`` asks before it puts
+#: session.assert_backup_record_reachable, which ``crate session ack`` asks before it puts
 #: the backup ages into its question and before ``--as`` reads the record on file, so
 #: nobody acknowledges over ages read off an ejected volume. No trade was open: every
 #: core name the verb uses is shared with another package or is a type, and folding the
