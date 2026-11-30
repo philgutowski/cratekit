@@ -1,0 +1,265 @@
+name = "u978"
+pass_kind = "full"
+
+[[rows]]
+id = "V1_shape_excludes_sqlite_tables"
+description = "schema_shape: fingerprint SQLite's own statistics tables, so an ANALYZE reads as a schema change"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = "AND name NOT LIKE 'sqlite!_%' ESCAPE '!'\")"
+new = '''")'''
+
+[[rows]]
+id = "V2_shape_drops_not_null"
+description = "schema_shape: leave not null out of a column, so a nullability change is not seen"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''int(col[5] or 0), bool(col[3])]'''
+new = '''int(col[5] or 0), False]'''
+
+[[rows]]
+id = "V3_shape_drops_primary_key"
+description = "schema_shape: leave the primary key out of a column"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''int(col[5] or 0), bool(col[3])]'''
+new = '''0, bool(col[3])]'''
+
+[[rows]]
+id = "V4_accepted_ignores_baseline"
+description = "accepted_against_baseline: trust an acceptance made against another baseline"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_doctor.py", "tests/test_rb_versions.py"]
+old = '''return entry if entry.get("fingerprint") == self.baseline.get("fingerprint") else None'''
+new = '''return entry'''
+
+[[rows]]
+id = "V5_record_any_format"
+description = "load_record: read a record of another format as this one"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''data.get("format") != RECORD_FORMAT:'''
+new = '''False:'''
+
+[[rows]]
+id = "V6_record_any_shape"
+description = "load_record: take a baseline whose tables and columns are not readable"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''if baseline is not None and not _is_shape(baseline.get("shape")):'''
+new = '''if False:'''
+
+[[rows]]
+id = "V7_probe_no_process_check"
+description = "probe: copy the database while rekordbox runs"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''    writer.assert_rekordbox_closed("copying the database to probe a rekordbox update")
+'''
+new = '''
+'''
+
+[[rows]]
+id = "V8_probe_no_binding_pin"
+description = "probe: open the copy under a drifted binding"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''    writer.assert_binding_version(cfg)
+    with writer.disposable_copy'''
+new = '''    with writer.disposable_copy'''
+
+[[rows]]
+id = "V9_db_version_always_ok"
+description = "_probe_copy: read any DBVersion as the pin"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''OK if found == pinned'''
+new = '''OK if True'''
+
+[[rows]]
+id = "V10_integrity_always_ok"
+description = "_probe_copy: read any integrity verdict as ok"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''OK if str(verdict).lower() == "ok" else'''
+new = '''OK if True else'''
+
+[[rows]]
+id = "V11_canary_reads_nothing"
+description = "_probe_copy: the canary reads no table"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''            db.get_local_usn()
+            db.get_content().first()
+'''
+new = '''            pass
+'''
+
+[[rows]]
+id = "V12_fingerprint_always_matches"
+description = "_probe_copy: any fingerprint matches the baseline"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''elif fingerprint(shape) == baseline.get("fingerprint"):'''
+new = '''elif True:'''
+
+[[rows]]
+id = "V13_admit_without_baseline"
+description = "admit: probe and accept with no baseline recorded, reading None as a match"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''    if record.baseline is None:
+        return None
+    entry = record.accepted_against_baseline(found)'''
+new = '''    entry = record.accepted_against_baseline(found) if record.baseline else None'''
+
+[[rows]]
+id = "V14_admit_reprobes_accepted"
+description = "admit: probe again an accepted version, copying the database at every open"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''    entry = record.accepted_against_baseline(found)
+    if entry is not None:'''
+new = '''    entry = record.accepted_against_baseline(found)
+    if False:'''
+
+[[rows]]
+id = "V15_admit_accepts_any_probe"
+description = "admit: accept a version whatever the probe found"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''    if result.passed:
+'''
+new = '''    if True:
+'''
+
+[[rows]]
+id = "V16_admit_keeps_stale_refusal"
+description = "admit: leave the version's earlier refusal beside its acceptance"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''        record.refused.pop(found, None)
+        _save_quietly(record, f"accepting {found}")'''
+new = '''        _save_quietly(record, f"accepting {found}")'''
+
+[[rows]]
+id = "V17_open_trusts_acceptance"
+description = "after_write_open: open an accepted version over a database changed since"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''    if fingerprint(shape) == opened.fingerprint:
+        return'''
+new = '''    if True:
+        return'''
+
+[[rows]]
+id = "V18_withdraw_keeps_acceptance"
+description = "_withdraw: leave the version accepted when its database changed since"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_doctor.py", "tests/test_rb_versions.py"]
+old = '''    record.accepted.pop(result.version, None)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "V19_confirm_restamps"
+description = "after_commit: date a confirmation again at every write"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''if entry is not None and not entry.get("confirmed_on"):'''
+new = '''if entry is not None:'''
+
+[[rows]]
+id = "V20_baseline_rewritten"
+description = "after_commit: rewrite the baseline at every write under the pin"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''        if opened.pinned:
+            if record.baseline is None:'''
+new = '''        if opened.pinned:
+            if True:'''
+
+[[rows]]
+id = "V21_verb_lets_failures_to_gate"
+description = "prepare_acceptance: let a key, DBVersion, integrity or canary failure reach the gate"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''    if any(result.checks[name] != OK for name in CHECKS if name != "fingerprint"):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "V22_verb_needs_no_person"
+description = "Acceptance.needs_a_person: record a changed fingerprint with no gate"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py"]
+old = '''return self.result.checks.get("fingerprint") != OK or self.replaces_unreadable is not None'''
+new = '''return False'''
+
+[[rows]]
+id = "W1_open_skips_after_open"
+description = "open_db: never hold an accepted version to its fingerprint or remember the handle"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py", "tests/test_rb_writer_guard.py", "tests/test_rb_writer_db.py"]
+old = '''        _versions().after_write_open(db, opened_under, pinned=pinned_app_version(cfg))
+'''
+new = '''
+'''
+
+[[rows]]
+id = "W2_commit_skips_after_commit"
+description = "commit_guarded: record nothing after a landed commit"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rb_versions.py", "tests/test_rb_writer_guard.py", "tests/test_rb_writer_db.py"]
+old = '''    _versions().after_commit(db)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "D1_doctor_refused_remedy"
+description = "rekordbox.pins: name the accept verb for every refused check"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_doctor.py", "tests/test_rb_versions.py"]
+old = '''remedy=rb_versions.REMEDY_BY_CHECK.get(check, Remedy.ACCEPT_REKORDBOX_VERSION),'''
+new = '''remedy=Remedy.ACCEPT_REKORDBOX_VERSION,'''
+
+[[dropped]]
+id = "W3_open_close_on_error"
+description = "open_db: close only on RekordboxUnavailable"
+reason = "cut at the 25 row cap (METHOD); test_an_error_after_the_open_closes_the_handle pins it"
+
+[[dropped]]
+id = "S1_setup_no_fingerprint"
+description = "setup: record no fingerprint with the pin"
+reason = "cut at the 25 row cap; test_setup_records_the_database_fingerprint_with_the_pin pins it"
+
+[[dropped]]
+id = "A1_verb_digest_unreadable"
+description = "the verb's digest leaves out the unreadable record"
+reason = "cut at the 25 row cap; test_the_verb_names_an_unreadable_record_it_would_replace_at_its_gate reads the gate"
