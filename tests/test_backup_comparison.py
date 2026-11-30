@@ -22,6 +22,8 @@ from cratekit.core import backup_facts, binaries, config, jobs
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.tools import backup
+from tests import _mounts
+from tests.doctor_machines import VOLUME
 
 MOMENT = datetime(2026, 8, 29, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -47,6 +49,18 @@ def _folder(tmp_path: Path, destination: str) -> Path:
 @pytest.fixture(autouse=True)
 def _nothing_is_running(monkeypatch):
     monkeypatch.setattr("cratekit.core.processes.running_process_names", lambda: ())
+
+
+@pytest.fixture(autouse=True)
+def platform(request, monkeypatch) -> str | None:
+    """U980: the platform's own adapter answers the temp folder's volume, the Mac's shape.
+
+    On every platform, so a doctor drive that leans on Linux having no adapter
+    fails where units are built; ``_mounts.PLATFORM_SHAPES`` names both.
+    """
+    identity = getattr(request, "param", _mounts.FOREIGN_PLATFORM_VOLUME)
+    _mounts.platform_adapter(monkeypatch, identity)
+    return identity
 
 
 @pytest.fixture
@@ -77,7 +91,7 @@ def _configured(
         {
             "schema_version": config.CURRENT_SCHEMA_VERSION,
             "library": {
-                "root": str(root), "volume_id": "F1E2-D3C4",
+                "root": str(root), "volume_id": VOLUME,
                 "db_path": str(root / "db" / "master.db"),
             },
             "paths": {"download_staging": str(tmp_path / "staging")},
@@ -449,7 +463,12 @@ def test_a_damaged_full_comparison_entry_refuses_its_own_reader_and_no_other(cfg
 
 
 def _probes(now: datetime) -> doctor.Probes:
-    return replace(doctor.Probes(), now=now)
+    """Doctor's own probes on a machine whose library is on the recorded volume.
+
+    The injection ``doctor_machines.green()`` uses, so the record on the volume
+    is read whatever the platform's adapter answers for the temp folder (U980).
+    """
+    return replace(doctor.Probes(), now=now, identity_provider=lambda _path: VOLUME)
 
 
 def _finding(cfg, *, now: datetime):
@@ -458,6 +477,7 @@ def _finding(cfg, *, now: datetime):
     return found
 
 
+@pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
 def test_doctor_says_how_long_ago_a_full_comparison_last_ran(cfg):
     never = _finding(cfg, now=MOMENT)
     assert never.status is doctor.Status.INFO

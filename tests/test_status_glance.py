@@ -22,6 +22,8 @@ from cratekit.cli import gates, output, registry, render, status_glance, sync_ni
 from cratekit.core import backup_facts, config, jobs, processes
 from cratekit.core.cause import Cause, Remediation
 from cratekit.core.exit_codes import Remedy
+from tests import _mounts
+from tests.doctor_machines import VOLUME
 from tests.test_doctor import document_for, fresh_root
 from tests.test_session_log_unlisted import _refuse_listing
 
@@ -85,9 +87,25 @@ def problems(value: Any, schema: dict[str, Any] | None = None, where: str = "gla
 # ═══ Fixtures ═══════════════════════════════════════════════════════════════
 
 
+@pytest.fixture(autouse=True)
+def platform(request, monkeypatch) -> str | None:
+    """U980: the platform's own adapter answers the temp folder's volume, the Mac's shape.
+
+    On every platform, so a fixture that leans on Linux having no adapter fails
+    where units are built. A test names both shapes by parametrizing this
+    fixture indirectly with ``_mounts.PLATFORM_SHAPES``.
+    """
+    identity = getattr(request, "param", _mounts.FOREIGN_PLATFORM_VOLUME)
+    _mounts.platform_adapter(monkeypatch, identity)
+    return identity
+
+
 @pytest.fixture
-def cfg(tmp_path, monkeypatch) -> config.Config:
+def cfg(tmp_path, monkeypatch, platform) -> config.Config:
     root = fresh_root(tmp_path, monkeypatch, "library")
+    # The root is the recorded volume, so a reader with no injected provider
+    # reads its record whatever the platform's adapter answers (U980).
+    _mounts.recorded_volume(monkeypatch, root, VOLUME)
     built = config.from_dict(document_for(root))
     config.save(built)
     config.reset_cache()
@@ -264,6 +282,7 @@ def test_a_backup_five_days_old_reads_backup_due(cfg, portion):
     assert glance_of(cfg)["attention"] == status_glance.BACKUP_DUE
 
 
+@pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
 def test_a_backup_just_under_five_days_reads_ok(cfg):
     backed_up(cfg, files=timedelta(days=5) - timedelta(minutes=1))
     assert glance_of(cfg)["attention"] == status_glance.OK
@@ -416,6 +435,7 @@ def test_unreadable_backup_facts_read_fail_not_due(cfg):
     assert found["attention"] == status_glance.FAIL
 
 
+@pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
 def test_backup_ages_off_an_absent_library_volume_are_unreadable_not_never_recorded(cfg):
     """Review round one: the record is on the volume, so an absent root is not "never"."""
     backed_up(cfg)
@@ -668,6 +688,7 @@ def test_the_attention_line_is_gated_on_the_payload_not_the_verb():
     assert "attention" not in render.render(_diagnostic(named))
 
 
+@pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
 def test_doctor_and_the_glance_agree_that_an_absent_volume_hides_the_backup_ages(cfg):
     """R-2082: one fixture, the root ejected, and neither verb reads the ages as never."""
     backup_facts.record(
