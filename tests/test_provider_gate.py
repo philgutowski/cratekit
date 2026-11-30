@@ -895,6 +895,8 @@ def test_client_session_with_no_gate_still_paces_at_the_defaults(login):
 def test_each_opener_paces_with_the_frozen_configuration(tmp_path, login, module, opener):
     client = login()
     cfg = config.from_dict(_config_data(tmp_path, provider={"min_interval_s": 3.0, "cooldown_s": 60}))
+    # The library is there, or the account binding refuses before the gate (U976).
+    (Path(cfg.library.root) / cfg.library.music_dir).mkdir(parents=True, exist_ok=True)
     getattr(module, opener)(cfg)
     assert client.request_session._cratekit_gate.settings == GateSettings(3.0, 60.0)
 
