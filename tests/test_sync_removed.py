@@ -357,6 +357,37 @@ def test_the_landings_own_playlists_keep_nothing(land, monkeypatch):
     assert answers["New1"]["action"] == removed.OFFERED, answers["New1"]
 
 
+def test_under_another_account_the_removal_offer_is_never_reached(land, monkeypatch):
+    """U976: the pairs name playlists the other account cannot see, and nothing is offered.
+
+    Through the real account resolve and session: the session signs in as
+    another account and the client fails the test on any call after its login.
+    """
+    from cratekit.acquire import provider_session
+    from cratekit.core import secrets
+    from cratekit.modules.outbound import account as outbound_account
+    from tests.test_account_binding import LOGIN, STORED, Factory, bind
+
+    cfg = land()
+    provider_session.forget()
+    outbound_account.forget()
+    try:
+        bind(cfg, "111")
+        factory = Factory("222")
+        monkeypatch.setattr(provider_session, "CLIENT_FACTORY", factory)
+        secrets.set_json(secrets.Credential.PROVIDER_SESSION, dict(STORED))
+
+        code, out = drive(VERB)
+    finally:
+        provider_session.forget()
+        outbound_account.forget()
+
+    assert code != int(ExitCode.OK), out
+    assert out["cause"]["reason"] == "provider-account-mismatch"
+    assert not (out.get("data") or {}).get("items")
+    assert factory.requests == LOGIN
+
+
 @pytest.mark.parametrize("shape", ["unreadable", "short", "empty"])
 def test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist(
     land, monkeypatch, shape

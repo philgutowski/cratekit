@@ -994,7 +994,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U23. The census takes no positional (R19) and queues without a database.
         # U49. The session verbs take no positional or actor flag (R34); ``--as session``
         # (U184) is in tests/test_session_ack_by_session.py.
-        "session.ack": [], "session.release": [],
+        "session.ack": [], "session.release": [], "account.rebind": [],
         "adopt.scan": [],
         "adopt.apply": [],  # U27. No positional (R19): an explicit gate over an empty plan.
         "adopt.move": [],  # R-758. It reads the acknowledgment before its gate (R-733).

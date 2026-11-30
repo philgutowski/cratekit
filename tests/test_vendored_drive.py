@@ -120,6 +120,8 @@ class ToolSession:
         if not self.request_session.request("GET", BASE + "sessions").ok:
             return False
         self._get("users/7")
+        # The sessions answer names the account (U976).
+        self.user = SimpleNamespace(id=7)
         return True
 
     def track(self, key: str) -> Any:
@@ -457,6 +459,32 @@ def test_a_rejected_login_parks_the_job_after_one_login(cfg, library, tool, prov
     assert provider.count("sessions") == 1
     assert keychain.session_writes == []
     assert stored_now() == STORED
+
+
+def test_a_download_under_another_account_parks_and_a_resume_lands_it(
+    cfg, library, tool, provider, keychain, monkeypatch
+):
+    """U976: a mismatch is a fact about the run, so the queue survives it."""
+    real = ToolSession.load_oauth_session
+
+    def other(self, *args, **kwargs):
+        answered = real(self, *args, **kwargs)
+        self.user = SimpleNamespace(id=8)
+        return answered
+
+    first = queued(library, keys(1))
+    resumed(first)
+    job_id = queued(library, ["201", "202", "203"])
+    monkeypatch.setattr(ToolSession, "load_oauth_session", other)
+
+    envelope = parked(job_id)
+
+    assert envelope["cause"]["reason"] == "provider-account-mismatch", envelope
+    assert job_of(job_id).state is jobs.JobState.BLOCKED
+    assert set(states(job_id).values()) == {jobs.ItemState.PENDING}
+    monkeypatch.setattr(ToolSession, "load_oauth_session", real)
+    resumed(job_id)
+    assert set(states(job_id).values()) == {jobs.ItemState.DONE}
 
 
 def test_a_session_withdrawn_mid_drive_parks_and_a_resume_lands_the_rest(
