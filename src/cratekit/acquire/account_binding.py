@@ -179,6 +179,27 @@ def parks(exc: CratekitError) -> bool:
     return tuple(exc.cause.origin) == ORIGIN
 
 
+@contextmanager
+def parking() -> Iterator[None]:
+    """A job item's account open, parking the job on this module's refusal (R-2138).
+
+    For a worker that opens the account or the catalogue per item: a refusal
+    of :func:`parks` becomes the job engine's ``Parked``, so the job blocks
+    with the rest queued and one resume under the right login runs them,
+    where failing the item would fail every item alike, one login each.
+    """
+    from cratekit.core.jobs import Parked  # noqa: PLC0415 - every opener loads this module, few run jobs
+
+    try:
+        yield
+    except Parked:
+        raise
+    except CratekitError as exc:
+        if parks(exc):
+            raise Parked(exc.cause) from exc
+        raise
+
+
 def _unreadable(path: Path, why: str) -> CratekitError:
     return _refused(
         "provider-account-record-unreadable",
@@ -486,6 +507,6 @@ def unbind(cfg: config.Config) -> tuple[bool, Binding | None]:
 __all__ = [
     "BOUND", "Binding", "HELD_KEYS", "LOCK_KEY", "LOGIN_STEP", "ORIGIN", "PROVIDER", "RECORD_KEY",
     "RECORD_VERSION", "SEEN_KEY", "Where", "account_of", "assert_unheld", "ask_account", "bound_notes",
-    "forget_seen", "held_state", "identify", "library_present", "note_seen", "parks", "read",
-    "require", "require_library", "seen", "unbind", "where",
+    "forget_seen", "held_state", "identify", "library_present", "note_seen", "parking", "parks",
+    "read", "require", "require_library", "seen", "unbind", "where",
 ]
