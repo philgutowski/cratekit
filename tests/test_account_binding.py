@@ -624,15 +624,19 @@ def test_the_alternative_adapter_is_checked_too(cfg, monkeypatch):
 
 
 class _StreamripClient:
-    """A stand in shaped as streamrip 2.1.0's provider client, read from its wheel.
+    """A stand in for where streamrip 2.1.0's provider client keeps the account.
 
-    Its login keeps the sessions answer on ``config.user_id`` and then sets
-    ``logged_in``; every call after it is recorded, and a track call fails.
+    Not its whole shape: the real login is a coroutine and the constructor
+    takes a ``Config``. Before login ``config.user_id`` holds the configured
+    id, as the real one does; the login keeps the sessions answer there and
+    sets ``logged_in``. Every call after it is recorded, and a track call fails.
     """
 
-    def __init__(self, account: Any = MINE, *, logs_in: bool = True) -> None:
+    def __init__(
+        self, account: Any = MINE, *, logs_in: bool = True, configured: Any = ""
+    ) -> None:
         self.logged_in = False
-        self.config = SimpleNamespace(user_id="", access_token="token")
+        self.config = SimpleNamespace(user_id=configured, access_token="token")
         self._account = account
         self._logs_in = logs_in
         self.calls: list[str] = []
@@ -688,7 +692,7 @@ def test_streamrip_binds_an_unbound_library_to_its_account(cfg, monkeypatch):
 @pytest.mark.parametrize(
     "client",
     [
-        _StreamripClient(MINE, logs_in=False),
+        _StreamripClient(MINE, logs_in=False, configured=MINE),
         _StreamripClient(""),
         _StreamripClient(None),
         _StreamripClient(True),

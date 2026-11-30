@@ -142,13 +142,15 @@ def account_of(client: Any) -> str | None:
 
 
 def streamrip_account_of(client: Any) -> str | None:
-    """The account a streamrip client's login answered with, off the client, with no call.
+    """The account a streamrip client carries after its login, off the client, with no call.
 
-    Measured against streamrip 2.1.0 (R-2141): its login asks the provider's
-    sessions endpoint, refuses an answer naming another account than its
-    configuration, and keeps the answer on the client's provider configuration
-    as ``config.user_id`` before it sets ``logged_in``. A client that is not
-    logged in says nothing, since its ``user_id`` is only what it was given.
+    Read from streamrip 2.1.0 (R-2141): the client keeps it on its provider
+    configuration as ``config.user_id`` and sets ``logged_in`` once its login
+    completes. With more than a day left on the token the login asks the
+    provider's sessions endpoint and refuses an answer naming another account;
+    within a day it only refreshes the token, and ``user_id`` stays as
+    configured, unconfirmed (a residual). A client whose login did not
+    complete says nothing.
     """
     if getattr(client, "logged_in", None) is not True:
         return None

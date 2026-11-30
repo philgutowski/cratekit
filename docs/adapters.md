@@ -7,7 +7,7 @@ An adapter wraps one downloading tool behind the contract in
 | Key | Tool |
 |---|---|
 | `vendored` | the vendored downloader (default; see [`vendoring.md`](vendoring.md)) |
-| `streamrip` | the third-party `streamrip` package, if installed |
+| `streamrip` | the third-party `streamrip` package, if installed; not yet streamrip 2 (below) |
 
 The vendored downloader's upstream no longer exists, so when a provider change
 breaks it the recovery is switching to another adapter, not patching it.
@@ -77,10 +77,13 @@ concurrency = 1                # simultaneous acquisitions, at least 1
 - `allow_lossy_marked` keeps a lossy file and marks it; there is no setting
   for an unmarked lossy file.
 - `streamrip` not installed: `adapter-broken` with `install-adapter`, naming
-  the distribution. The adapter holds its login to the library's account by the
-  `config.user_id` streamrip's login keeps once `logged_in` is set; it does not
-  yet drive the streamrip 2 client itself, whose clients are built from a
-  `streamrip.Config` and log in as a coroutine (a residual of R-2141's fix).
+  the distribution.
+- `streamrip` 2 installed: the adapter does not drive it yet, since its
+  clients are built from a `streamrip.Config` and log in as a coroutine, so
+  every run ends `auth-failed` naming `reauthenticate-provider`, which signing
+  in again does not fix; the ledger records it as "The streamrip adapter does
+  not drive the streamrip 2 client". Once a client logs in, the adapter holds it to
+  the library's account by the `config.user_id` it carries with `logged_in` set.
 
 Every landed file's codec is probed whichever adapter landed it: under
 `strict` a lossy file is `refused-by-policy`, and under `allow_lossy_marked`
@@ -182,7 +185,8 @@ downloader runs; if both exist the new one wins.
    library's account with `account_binding.require(settings.binding, ...)`,
    naming the account the login answered with, read where the tool's client
    keeps it (`account_binding.account_of` reads tidalapi's `user.id`,
-   `account_binding.streamrip_account_of` streamrip's `config.user_id`); the
+   `account_binding.streamrip_account_of` streamrip's `config.user_id`, which
+   within a day of the token's expiry is the configured id, not an answer); the
    shared loop does not do it
    for the adapter, and `tests/test_account_binding.py` checks every login site.
 4. Import the tool inside a method, never at module scope, so the adapter can be
