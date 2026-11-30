@@ -257,6 +257,7 @@ CHANGES = {
         ],
     ),
     "a key the binding cannot open": ("key", None),
+    "a canary table gone": ("canary", ["DROP TABLE agentRegistry"]),
 }
 
 
@@ -495,3 +496,40 @@ def test_the_record_is_installation_state_and_never_the_configuration(live, pinn
     assert entry.root is config.StateRoot.INSTALLATION
     assert rb_versions.record_path().name == "rekordbox_versions.json"
     assert json.loads(rb_versions.record_path().read_text())["format"] == 1
+
+
+def test_the_fingerprint_ignores_sqlites_own_statistics_tables(library, cloud_sync_off, tmp_path):
+    """An ANALYZE adds ``sqlite_stat1``; rekordbox may run one, and it is no schema change."""
+    path = tmp_path / "three" / "master.db"
+    _build_disposable_database(path)
+    before = _shape_of(path)
+    _sql(path, "ANALYZE")
+    assert rb_versions.fingerprint(_shape_of(path)) == rb_versions.fingerprint(before)
+
+
+def test_the_fingerprint_changes_when_a_columns_nullability_or_key_changes(
+    library, cloud_sync_off, tmp_path
+):
+    path = tmp_path / "four" / "master.db"
+    _build_disposable_database(path)
+    _sql(path, "CREATE TABLE shaped(a TEXT)")
+    plain = _shape_of(path)
+    _sql(path, "DROP TABLE shaped", "CREATE TABLE shaped(a TEXT NOT NULL)")
+    required = _shape_of(path)
+    _sql(path, "DROP TABLE shaped", "CREATE TABLE shaped(a TEXT PRIMARY KEY)")
+    keyed = _shape_of(path)
+    assert len({rb_versions.fingerprint(s) for s in (plain, required, keyed)}) == 3
+    assert rb_versions.difference(plain, required)[0]["now"] == "TEXT not null"
+    assert rb_versions.difference(plain, keyed)[0]["now"] == "TEXT primary key"
+
+
+def test_the_verb_refuses_a_drifted_binding_before_copying(live, pinned, monkeypatch, copies):
+    import pyrekordbox
+
+    _record_baseline(live, pinned)
+    _installed(monkeypatch, UPDATED)
+    monkeypatch.setattr(pyrekordbox, "__version__", "0.0.1")
+    code, refused = _accept()
+    assert code == int(ExitCode.VERSION_PIN), refused
+    assert refused["cause"]["reason"] == "pyrekordbox-pin-drift"
+    assert copies == []
