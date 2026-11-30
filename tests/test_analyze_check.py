@@ -22,7 +22,7 @@ from sqlalchemy import event
 
 from cratekit.analysis import agreement
 from cratekit.cli.output import digest_of
-from cratekit.core import analysis_store, config, rb_writer
+from cratekit.core import analysis_store, config, locations, rb_writer
 from cratekit.core.exit_codes import ExitCode
 from cratekit.core.naming import pad_camelot
 from cratekit.intake import analyzed, check_cli, native
@@ -402,6 +402,7 @@ def test_every_row_analysed_right_is_done_and_exits_zero(five):
         "check.grids": "ok",
         "check.key_column": "ok",
         "check.key_agreement": "ok",
+        "check.rekordbox_vocal": "info",
     }
 
 
@@ -714,9 +715,10 @@ def _unanalysed_today(db):
     return dict.fromkeys(waiting)
 
 
-def _read_row_today(cfg, db, content_id, *, keys, dyn, template):
+def _read_row_today(cfg, db, content_id, *, keys, dyn, template, vox, rules):
     """``rekordbox_check.read_row`` before U259: three reads of the row by ID, with
-    the two tempos U327 reads off the same row."""
+    the two tempos U327 reads off the same row, and U971's vocal reading, level
+    and tag on an analysed row."""
     one = analyzed.member(db, content_id)
     if one.why in (analyzed.NO_ROW, analyzed.ROW_REMOVED):
         return rc.Row(content_id=content_id, title=one.title, state=rc.GONE, why=one.why)
@@ -737,23 +739,34 @@ def _read_row_today(cfg, db, content_id, *, keys, dyn, template):
     }
     if one.action != analyzed.CLEAR:
         return rc.Row(state=rc.NOT_ANALYSED, why=one.why, **common)
+    level, level_why = rc.file_voxlevel(cfg, content, rules=rules)
+    common.update(
+        voxlevel=level, voxlevel_why=level_why, vox_tag=None if vox is None else content_id in vox
+    )
     stored = str(getattr(content, "AnalysisDataPath", "") or "")
     try:
         path = analysis_store.analysis_file(cfg, stored)
     except ValueError as exc:
-        return rc.Row(state=rc.ANALYSED, grid=rc.Grid(state=rc.UNREADABLE, why=str(exc)), **common)
-    return rc.Row(state=rc.ANALYSED, grid=rc.read_grid(path), **common)
+        unread = {"state": rc.UNREADABLE, "why": str(exc)}
+        return rc.Row(
+            state=rc.ANALYSED, grid=rc.Grid(**unread), vocal=rc.VocalReading(**unread), **common
+        )
+    return rc.Row(state=rc.ANALYSED, grid=rc.read_grid(path), vocal=rc.read_vocal(path), **common)
 
 
 def _check_rows_today(cfg, db, scope, *, template):
     """``rekordbox_check.check_rows`` before U259, each row read by ID."""
     keys = {str(key.ID): key.ScaleName for key in db.get_key()}
     dyn = rc.dyn_marked(db)
+    vox, vox_unread = rc.vox_marked(db)
+    rules = locations.prefix_rules(cfg.resolved_prefix_map())
     rows = tuple(
-        _read_row_today(cfg, db, content_id, keys=keys, dyn=dyn, template=template)
+        _read_row_today(
+            cfg, db, content_id, keys=keys, dyn=dyn, template=template, vox=vox, rules=rules
+        )
         for content_id in scope.content_ids
     )
-    return rc.Check(scope=scope, rows=rows)
+    return rc.Check(scope=scope, rows=rows, vox_unread=vox_unread)
 
 
 def _today(monkeypatch) -> None:
@@ -1077,8 +1090,11 @@ def test_the_check_reads_the_collection_in_statements_that_do_not_grow_with_it(
 
 #: The statements one check issues whatever the library's size, measured at 6 on
 #: 2026-11-12. Pinned exactly: a bound of 8 let rows be read twice. A new
-#: statement with a reason of its own raises this with the reason.
-_HANDFUL = 6
+#: statement with a reason of its own raises this with the reason: U971 read
+#: which rows carry the vox My Tag: its category and its value, two statements
+#: whatever the library's size, and one more per vox value a library holds, of
+#: which these fixtures hold none. 8 on 2026-11-30.
+_HANDFUL = 8
 
 
 def test_a_scope_past_one_chunk_is_read_a_statement_a_500_and_answers_as_the_per_row_reads(
@@ -1101,3 +1117,433 @@ def test_a_scope_past_one_chunk_is_read_a_statement_a_500_and_answers_as_the_per
     assert batched == per_row
     summary = batched["data"]["summary"]
     assert (summary["analysed"], summary["gone"]) == (1, 2)
+
+
+# U971: what rekordbox's own Vocal analysis heard, read from the PVDI section
+# of the row's .2EX. The layout is the one measured on 7.2.x, built here, since
+# no real analysis file is in the repository.
+
+
+def pvdi(
+    frames: bytes,
+    *,
+    header: int = 24,
+    frame_samples: int = 1024,
+    rate: int = 22050,
+    count: int | None = None,
+) -> bytes:
+    """One PVDI section over ``frames``, each field overridable to damage it."""
+    fields = struct.pack(">IHHI", frame_samples, rate, 1, len(frames) if count is None else count)
+    pad = bytes(max(0, header - 24))
+    return struct.pack(">4sII", b"PVDI", header, 12 + len(fields) + len(pad) + len(frames)) + fields + pad + frames
+
+
+def extended(*tags: bytes) -> bytes:
+    """A .2EX file: the PMAI header the .DAT carries, then ``tags``."""
+    body = b"".join(tags)
+    return struct.pack(">4sII", b"PMAI", 28, 28 + len(body)) + bytes(16) + body
+
+
+#: A long waveform section the walk must step over, as a real .2EX carries before PVDI.
+PWV7 = _tag(b"PWV7", struct.pack(">III", 3, 4000, 0x960000), bytes(12000))
+
+#: 20 frames: 10 silent, then 4 at 1, 3 at 2, 2 at 3, 1 at 4.
+FRAMES = bytes([0] * 10 + [1] * 4 + [2] * 3 + [3] * 2 + [4])
+
+
+def _write_extended(tmp_path: Path, data: bytes) -> Path:
+    """Write ``data`` as the .2EX beside a .DAT path, and answer the .DAT's path."""
+    dat = tmp_path / "ANLZ0000.DAT"
+    dat.with_suffix(".2EX").write_bytes(data)
+    return dat
+
+
+def test_a_section_of_known_frames_reads_its_count_seconds_and_four_shares(tmp_path):
+    reading = rc.read_vocal(_write_extended(tmp_path, extended(PATH_TAG, pvdi(FRAMES))))
+    assert reading.state == rc.READ, reading
+    assert reading.frames == 20
+    assert reading.shares == (50.0, 30.0, 15.0, 5.0)
+    assert reading.seconds == pytest.approx(20 * 1024 / 22050)
+    shown = reading.as_dict()
+    assert shown["percent_at_or_above"] == {"1": 50.0, "2": 30.0, "3": 15.0, "4": 5.0}
+    assert (shown["frames"], shown["seconds"]) == (20, 0.93)
+
+
+def test_the_frame_count_gives_the_track_s_length_as_measured():
+    """6,791 frames is the 315.4 second track the card measured."""
+    reading = rc.VocalReading(state=rc.READ, frames=6791, shares=(0.0,) * 4)
+    assert round(reading.seconds, 1) == 315.4
+
+
+def test_an_all_zero_section_is_read_at_zero_never_absent(tmp_path):
+    reading = rc.read_vocal(_write_extended(tmp_path, extended(pvdi(bytes(300)))))
+    assert reading.state == rc.READ
+    assert (reading.frames, reading.shares) == (300, (0.0, 0.0, 0.0, 0.0))
+
+
+def test_a_2ex_with_other_sections_and_no_vocal_section_is_absent(tmp_path):
+    reading = rc.read_vocal(_write_extended(tmp_path, extended(PATH_TAG, PWV7)))
+    assert reading.state == rc.ABSENT
+    assert "Vocal off" in reading.why
+    assert reading.as_dict()["frames"] is None
+
+
+def test_no_2ex_beside_the_analysis_file_is_missing(tmp_path):
+    dat = tmp_path / "ANLZ0000.DAT"
+    dat.write_bytes(anlz(CONSTANT_GRID))
+    reading = rc.read_vocal(dat)
+    assert reading.state == rc.MISSING
+    assert "ANLZ0000.2EX" in reading.why
+    assert rc.read_vocal(None).state == rc.MISSING
+
+
+def test_the_section_is_read_from_the_2ex_and_never_the_dat(tmp_path):
+    """The .DAT is not even there: the reading is the .2EX's alone."""
+    dat = _write_extended(tmp_path, extended(pvdi(FRAMES)))
+    assert not dat.exists()
+    assert rc.read_vocal(dat).state == rc.READ
+    dat.write_bytes(extended(pvdi(bytes([4] * 8))))
+    assert rc.read_vocal(dat).shares == (50.0, 30.0, 15.0, 5.0)
+
+
+def test_a_section_after_a_long_waveform_section_is_found(tmp_path):
+    assert len(PWV7) > 10000
+    reading = rc.read_vocal(_write_extended(tmp_path, extended(PATH_TAG, PWV7, pvdi(FRAMES))))
+    assert (reading.state, reading.frames) == (rc.READ, 20)
+
+
+@pytest.mark.parametrize(
+    ("data", "why"),
+    [
+        pytest.param(b"PMAX" + extended(pvdi(FRAMES))[4:], "not b'PMAI'", id="not-pmai"),
+        pytest.param(extended(pvdi(FRAMES))[:-3], "the header says", id="file-length"),
+        pytest.param(
+            struct.pack(">4sII", b"PMAI", 28, 28 + 40) + bytes(16) + pvdi(FRAMES)[:40],
+            "does not fit",
+            id="section-past-the-end",
+        ),
+        pytest.param(extended(pvdi(FRAMES, header=28)), "header is 28 bytes", id="header-length"),
+        pytest.param(extended(pvdi(FRAMES, frame_samples=512)), "512 samples", id="frame-size"),
+        pytest.param(extended(pvdi(FRAMES, rate=44100)), "rate is 44100", id="rate"),
+        pytest.param(extended(pvdi(FRAMES, count=21)), "says 21 frames", id="frame-count"),
+        pytest.param(extended(pvdi(FRAMES + bytes([5]))), "carries 5", id="byte-above-four"),
+        pytest.param(extended(pvdi(b"")), "no frames", id="no-frames"),
+        pytest.param(
+            extended(struct.pack(">4sII", b"PVDI", 24, 20) + bytes(8)),
+            "shorter than its own header",
+            id="section-shorter-than-header",
+        ),
+    ],
+)
+def test_each_shape_off_the_measured_layout_is_unreadable_and_names_why(tmp_path, data, why):
+    reading = rc.read_vocal(_write_extended(tmp_path, data))
+    assert reading.state == rc.UNREADABLE, reading
+    assert why in reading.why
+    assert reading.as_dict()["percent_at_or_above"] is None
+
+
+def test_a_2ex_that_cannot_be_opened_is_unreadable(tmp_path):
+    dat = tmp_path / "ANLZ0000.DAT"
+    dat.with_suffix(".2EX").mkdir()
+    reading = rc.read_vocal(dat)
+    assert reading.state == rc.UNREADABLE
+    assert "could not be read" in reading.why
+
+
+def test_the_grid_walk_is_the_vocal_walk_and_finds_its_own_tag_only():
+    data = extended(PATH_TAG, PWV7, pvdi(FRAMES))
+    assert rc.find_tag(data, b"PQTZ") is None
+    offset, length = rc.find_tag(data, b"PVDI")
+    assert data[offset : offset + 4] == b"PVDI" and offset + length == len(data)
+    assert rc.grid_ticks(data) is None
+
+
+def test_the_vocal_reading_never_moves_the_verdict():
+    """Every reading on a done, a waiting and a suspect row leaves its verdict."""
+    for state, grid, verdict in (
+        (rc.ANALYSED, rc.CONSTANT, rc.DONE),
+        (rc.NOT_ANALYSED, rc.CONSTANT, rc.WAITING),
+        (rc.ANALYSED, rc.VARIABLE, rc.SUSPECT),
+    ):
+        for reading in (rc.READ, rc.ABSENT, rc.MISSING, rc.UNREADABLE):
+            row = dataclasses.replace(_row(state, grid), vocal=rc.VocalReading(state=reading))
+            assert _verdict(row) == verdict, (state, grid, reading)
+            assert row.suspect_grid == (verdict == rc.SUSPECT)
+
+
+def _vocal_check(*readings: str | None) -> rc.Check:
+    rows = tuple(
+        dataclasses.replace(_row(), vocal=rc.VocalReading(state=reading))
+        if reading
+        else _row(rc.NOT_ANALYSED)
+        for reading in readings
+    )
+    return rc.Check(scope=rc.Scope(kind=rc.SCOPE_ANALYZE, name="s", content_ids=()), rows=rows)
+
+
+def test_the_person_s_line_counts_who_carries_the_reading_in_one_sentence():
+    found = _vocal_check(rc.READ, rc.READ, rc.ABSENT, rc.MISSING, rc.UNREADABLE, None)
+    line = check_cli.vocal_line(found)
+    assert line == (
+        "2 of 5 analysed row(s) carry rekordbox's own vocal reading and 3 do not "
+        "(1 analysed with Vocal off, 1 with no extended analysis file, 1 unreadable)"
+    )
+    assert line.count(".") == 0
+    assert found.summary()["rekordbox_vocal"] == {
+        rc.READ: 2, rc.ABSENT: 1, rc.MISSING: 1, rc.UNREADABLE: 1
+    }
+    assert check_cli.vocal_line(_vocal_check(rc.READ)) == (
+        "1 of 1 analysed row(s) carry rekordbox's own vocal reading and 0 do not"
+    )
+
+
+def _visit_vocal(cfg: config.Config, stem: str, data: bytes) -> Path:
+    """Write ``data`` as the .2EX beside the row's analysis file, as Analyze Tracks does with Vocal on."""
+    path = analysis_store.analysis_file(
+        cfg, f"/PIONEER/USBANLZ/c0f/{_content_id(cfg, stem)}/ANLZ0000.DAT"
+    )
+    assert path is not None
+    target = rc.extended_file(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    return target
+
+
+def _file_of(cfg: config.Config, stem: str) -> Path:
+    return Path(_query(cfg, "SELECT FolderPath FROM djmdContent WHERE ID = ?", _content_id(cfg, stem))[0][0])
+
+
+def _tag_vox(cfg: config.Config, *stems: str) -> None:
+    """Give each row the vox My Tag, a value under the Vocals category, as the landing writes it."""
+    from cratekit.write import metadata_cli
+
+    conn = sqlite3.connect(cfg.library.db_path)
+    with conn:
+        for tag_id, name, parent in (
+            ("t-vocals", metadata_cli.CATEGORY, "root"),
+            ("t-vox", metadata_cli.VALUE_VOX, "t-vocals"),
+        ):
+            conn.execute(
+                "INSERT INTO djmdMyTag (ID, Seq, Name, Attribute, ParentID, rb_local_deleted, "
+                "created_at, updated_at) VALUES (?, 1, ?, 0, ?, 0, '2026-11-30', '2026-11-30')",
+                (tag_id, name, parent),
+            )
+        for index, stem in enumerate(stems):
+            conn.execute(
+                "INSERT INTO djmdSongMyTag (ID, MyTagID, ContentID, TrackNo, rb_local_deleted, "
+                "created_at, updated_at) VALUES (?, 't-vox', ?, 0, 0, '2026-11-30', "
+                "'2026-11-30')",
+                (f"sv-{index}", _content_id(cfg, stem)),
+            )
+    conn.close()
+
+
+def test_the_check_carries_each_analysed_row_s_reading_level_and_tag_and_counts_them(five):
+    cfg = five
+    for stem in FIVE[:4]:
+        _visit(cfg, stem)
+    _visit_vocal(cfg, "Alpha", extended(PATH_TAG, PWV7, pvdi(FRAMES)))
+    _visit_vocal(cfg, "Bravo", extended(pvdi(bytes(40))))
+    _visit_vocal(cfg, "Charlie", extended(PATH_TAG, PWV7))
+    from cratekit.core import tags
+
+    assert tags.write_tags(_file_of(cfg, "Alpha"), {"voxlevel": "2"})
+    _tag_vox(cfg, "Bravo")
+
+    code, envelope = drive(VERB)
+
+    assert code == int(ExitCode.PENDING_HUMAN), envelope
+    items = _items(envelope)
+    assert items["Alpha"]["rekordbox_vocal"]["state"] == rc.READ
+    assert items["Alpha"]["rekordbox_vocal"]["percent_at_or_above"]["1"] == 50.0
+    assert (items["Alpha"]["voxlevel"], items["Alpha"]["vox_tag"]) == (2, False)
+    assert items["Bravo"]["rekordbox_vocal"]["percent_at_or_above"] == {
+        "1": 0.0, "2": 0.0, "3": 0.0, "4": 0.0
+    }
+    assert (items["Bravo"]["voxlevel"], items["Bravo"]["vox_tag"]) == (None, True)
+    assert "voxlevel_why" not in items["Bravo"]
+    assert items["Charlie"]["rekordbox_vocal"]["state"] == rc.ABSENT
+    assert items["Delta"]["rekordbox_vocal"]["state"] == rc.MISSING
+    # A row not analysed carries none of it.
+    assert not {"rekordbox_vocal", "voxlevel", "vox_tag"} & set(items["Echo"])
+    summary = envelope["data"]["summary"]
+    assert summary["rekordbox_vocal"] == {rc.READ: 2, rc.ABSENT: 1, rc.MISSING: 1, rc.UNREADABLE: 0}
+    line = {check["key"]: check for check in envelope["data"]["checks"]}["check.rekordbox_vocal"]
+    assert line["status"] == "info"
+    assert line["detail"].startswith(
+        "2 of 4 analysed row(s) carry rekordbox's own vocal reading and 2 do not"
+    )
+
+
+def test_a_file_gone_from_this_machine_says_so_rather_than_reading_no_level(five):
+    cfg = five
+    _visit(cfg, "Alpha")
+    _file_of(cfg, "Alpha").unlink()
+
+    code, envelope = drive(VERB)
+
+    item = _items(envelope)["Alpha"]
+    assert item["voxlevel"] is None
+    assert "no file at" in item["voxlevel_why"]
+    assert code == int(ExitCode.PENDING_HUMAN), envelope
+
+
+def _verdict_and_checks(envelope: dict) -> tuple:
+    return (
+        envelope["data"]["summary"]["verdict"],
+        envelope["outcome"],
+        [check for check in envelope["data"]["checks"] if check["key"] != "check.rekordbox_vocal"],
+    )
+
+
+@pytest.mark.parametrize("echo", [CONSTANT_GRID, VARIABLE_GRID], ids=["done", "suspect"])
+def test_the_verdict_and_exit_status_are_equal_with_and_without_the_sections(five, echo):
+    cfg = five
+    for stem in FIVE[:4]:
+        _visit(cfg, stem)
+    _visit(cfg, "Echo", tempos=echo)
+    before_code, before = drive(VERB)
+
+    _visit_vocal(cfg, "Alpha", extended(pvdi(FRAMES)))
+    _visit_vocal(cfg, "Bravo", extended(pvdi(FRAMES, rate=44100)))
+    _visit_vocal(cfg, "Charlie", b"not an analysis file")
+    _visit_vocal(cfg, "Delta", extended(PWV7))
+    after_code, after = drive(VERB)
+
+    assert after_code == before_code
+    assert _verdict_and_checks(after) == _verdict_and_checks(before)
+    assert after["data"]["summary"]["rekordbox_vocal"][rc.UNREADABLE] == 2
+
+
+def test_a_vox_tag_the_library_will_not_answer_is_unknown_and_never_the_check_s_refusal(
+    five, monkeypatch
+):
+    from cratekit.adopt import placements
+    from cratekit.core.cause import refuse
+
+    cfg = five
+    for stem in FIVE:
+        _visit(cfg, stem)
+
+    def refusing(db):
+        raise refuse(
+            "soft-delete-marker-unreadable", "the vox My Tag cannot say whether it was removed"
+        )
+
+    monkeypatch.setattr(placements, "vox_tagged", refusing)
+    code, envelope = drive(VERB)
+
+    assert code == int(ExitCode.OK), envelope
+    assert {item["vox_tag"] for item in _items(envelope).values()} == {None}
+    assert "cannot say" in envelope["data"]["summary"]["vox_tag_unread"]
+
+
+def _level_of(cfg: config.Config, folder: str) -> tuple[int | None, str]:
+    """The file's voxlevel as the check reads it, for a row whose ``FolderPath`` is ``folder``."""
+    content = dataclasses.make_dataclass("Content", [("FolderPath", str)])(folder)
+    return rc.file_voxlevel(cfg, content, rules=())
+
+
+def test_a_level_not_read_for_lack_of_a_path_tags_or_a_number_says_why(five):
+    """Four of the reasons a level is not read; the stat and the missing file are tested beside."""
+    cfg = five
+    root = Path(cfg.library.root)
+    assert _level_of(cfg, "") == (None, "the row names no file")
+    assert "maps to no path on this machine" in _level_of(cfg, "/elsewhere/a.mp3")[1]
+    assert "maps to no path on this machine" in _level_of(cfg, "streaming:track:1")[1]
+    garbage = root / "garbage.flac"
+    garbage.write_bytes(b"not a flac" * 50)
+    level, why = _level_of(cfg, str(garbage))
+    assert level is None and "could not be read" in why
+    from cratekit.core import tags
+
+    landed = _file_of(cfg, "Alpha")
+    assert tags.write_tags(landed, {"voxlevel": "3.5"})
+    level, why = _level_of(cfg, str(landed))
+    assert level is None and "not a whole number" in why
+    assert tags.write_tags(landed, {"voxlevel": "7"})
+    assert _level_of(cfg, str(landed)) == (7, "")
+
+
+def test_a_file_this_machine_cannot_stat_is_a_level_not_read_and_never_moves_the_exit(five):
+    """A name past the filesystem's limit raises from ``is_file``: the review drove exit 1 here."""
+    cfg = five
+    for stem in FIVE:
+        _visit(cfg, stem)
+    too_long = str(Path(cfg.library.root) / ("x" * 300 + ".mp3"))
+    assert "could not be read" in _level_of(cfg, too_long)[1]
+    _execute(
+        cfg, "UPDATE djmdContent SET FolderPath = ? WHERE ID = ?", (too_long, _content_id(cfg, "Alpha"))
+    )
+
+    code, envelope = drive(VERB)
+
+    assert code == int(ExitCode.OK), envelope
+    assert "could not be read" in _items(envelope)["Alpha"]["voxlevel_why"]
+
+
+def test_a_stored_path_that_climbs_out_of_the_share_reads_the_vocal_unreadable(five):
+    cfg = five
+    _visit(cfg, "Alpha")
+    _execute(
+        cfg,
+        "UPDATE djmdContent SET AnalysisDataPath = '/PIONEER/../../x/ANLZ0000.DAT' WHERE ID = ?",
+        (_content_id(cfg, "Alpha"),),
+    )
+
+    code, envelope = drive(VERB)
+
+    vocal = _items(envelope)["Alpha"]["rekordbox_vocal"]
+    assert vocal["state"] == rc.UNREADABLE and "climbs out" in vocal["why"]
+    assert code == int(ExitCode.LIBRARY_PREREQUISITE), envelope
+
+
+def test_a_row_recorded_on_another_volume_reads_its_level_through_the_prefix_map(five):
+    """The check hands the configured map to the level's reader: without it the row maps nowhere."""
+    from cratekit.core import active_taxonomy
+    from cratekit.core.config_schema import PrefixMapping
+
+    cfg = five
+    _visit(cfg, "Alpha")
+    from cratekit.core import tags
+
+    landed = _file_of(cfg, "Alpha")
+    assert tags.write_tags(landed, {"voxlevel": "4"})
+    elsewhere = "/recorded-elsewhere"
+    recorded = elsewhere + "/" + landed.relative_to(cfg.library.root).as_posix()
+    _execute(
+        cfg, "UPDATE djmdContent SET FolderPath = ? WHERE ID = ?", (recorded, _content_id(cfg, "Alpha"))
+    )
+    mapped = dataclasses.replace(
+        cfg,
+        library=dataclasses.replace(
+            cfg.library,
+            location_prefix_map=(PrefixMapping(from_prefix=elsewhere, to_prefix="{library.root}"),),
+        ),
+    )
+
+    def alpha(config_given):
+        found = rc.check(
+            config_given,
+            declared=active_taxonomy.load(config_given),
+            template=check_cli.template_of(config_given),
+        )
+        return next(row for row in found.rows if row.title.endswith("Alpha"))
+
+    assert (alpha(mapped).voxlevel, alpha(mapped).voxlevel_why) == (4, "")
+    assert "maps to no path on this machine" in alpha(cfg).voxlevel_why
+
+
+def test_a_vox_tag_row_the_binding_cannot_load_is_unknown_and_never_the_check_s_failure(five):
+    """A My Tag row whose date will not parse: the review drove exit 1 here where main exits 0."""
+    cfg = five
+    for stem in FIVE:
+        _visit(cfg, stem)
+    _tag_vox(cfg, "Alpha")
+    _execute(cfg, "UPDATE djmdSongMyTag SET created_at = 'garbage' WHERE ID = 'sv-0'")
+
+    code, envelope = drive(VERB)
+
+    assert code == int(ExitCode.OK), envelope
+    assert {item["vox_tag"] for item in _items(envelope).values()} == {None}
+    assert "could not be read" in envelope["data"]["summary"]["vox_tag_unread"]
