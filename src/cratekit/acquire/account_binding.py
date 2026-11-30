@@ -8,13 +8,17 @@ reaches, and a download source's ``authenticate``, which logs in through the
 tool's own session. A verb added later is covered without knowing about it.
 
 An absent record is bound by the first account session that opens, and the run
-says so. A present one refuses any other account, and a session that does not
+says so, but only with the library's root in place: a root that is not there
+reads as no record, which is not a library that was never bound. A library
+that already held account state when it was bound records which, as adopted,
+since nothing proved that state was this account's. A present one refuses any other account, and a session that does not
 say whose it is, before any call that lists, reads or writes. An unreadable
 record refuses and is never bound over, since a record that could not be read
 is not a record that is absent. The app identity is never bound or checked.
 
 Rebinding is :func:`unbind`, a person's act at ``crate account rebind``, which
-refuses while any account state is held.
+refuses while any account state is held, except over an adopted binding, so a
+first binding taken under the wrong login has a way back.
 """
 
 from __future__ import annotations
@@ -65,13 +69,18 @@ _HEADER_FIELDS = frozenset({"version", "library_id", "schema"})
 #: The warning code a run carries when it bound its library.
 BOUND = "provider-account-bound"
 
+#: Where every refusal of this module comes from, so a caller can tell one apart.
+ORIGIN: tuple[str, ...] = ("acquire", "account_binding")
+
 
 @dataclass(frozen=True, slots=True)
 class Where:
-    """Where one library's record and its lock live, resolved from its config."""
+    """Where one library's record, its lock, its root and its account state live."""
 
     record: Path
     lock: Path
+    root: Path
+    held: tuple[tuple[str, Path], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,23 +90,31 @@ class Binding:
     provider: str
     account: str
     bound_at: str
+    #: The account state the library already held when it was bound, which no
+    #: open proved was this account's; empty for a library bound before it held any.
+    adopted: tuple[str, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
         return {
             "version": RECORD_VERSION, "provider": self.provider, "account": self.account,
-            "bound_at": self.bound_at,
+            "bound_at": self.bound_at, "adopted": list(self.adopted),
         }
 
 
 def where(cfg: Any) -> Where | None:
     """The record's place for a library config, or None for no library.
 
-    None only for the defaults a test or a bare gate opens with; every verb
-    hands its library's config (``tests/test_account_binding.py`` proves it).
+    None only for the defaults a test or a bare gate opens with; every opener
+    a verb reaches hands one (``tests/test_account_binding.py`` checks each
+    opener names its library).
     """
     if not isinstance(cfg, config.Config):
         return None
-    return Where(record=config.state_path(RECORD_KEY, cfg), lock=config.state_path(LOCK_KEY, cfg))
+    return Where(
+        record=config.state_path(RECORD_KEY, cfg), lock=config.state_path(LOCK_KEY, cfg),
+        root=Path(cfg.library.root),
+        held=tuple((key, config.state_path(key, cfg)) for key in HELD_KEYS),
+    )
 
 
 def _id(value: Any) -> str | None:
@@ -127,8 +144,7 @@ def ask_account(client: Any) -> str | None:
 
     Through the client's own request seam, which the provider gate is attached
     to, so the call is paced and counted like any other. A refusal of the gate
-    passes through as itself; so does any failure of the call, translated by
-    the opener as a failed login would be.
+    passes through as itself, and so does any other failure of the call.
     """
     requester = getattr(getattr(client, "request", None), "request", None)
     if not callable(requester):
@@ -149,10 +165,16 @@ def identify(client: Any) -> str | None:
 
 
 def _refused(reason: str, message: str, *, detail: dict[str, Any], **kwargs: Any) -> CratekitError:
-    return refuse(
-        reason, message, scope=Scope.RUN, origin=("acquire", "account_binding"),
-        detail=detail, **kwargs,
-    )
+    return refuse(reason, message, scope=Scope.RUN, origin=ORIGIN, detail=detail, **kwargs)
+
+
+def parks(exc: CratekitError) -> bool:
+    """Whether a refusal is this module's, a fact about the run a job parks on.
+
+    The session is the wrong account, or the library's record cannot be used
+    yet; neither is the item's, and one resume after the fix redoes the rest.
+    """
+    return tuple(exc.cause.origin) == ORIGIN
 
 
 def _unreadable(path: Path, why: str) -> CratekitError:
@@ -184,7 +206,13 @@ def read(path: Path) -> Binding | None:
     account = _id(raw.get("account"))
     if not isinstance(provider, str) or not provider or account is None:
         raise _unreadable(path, "it names no provider or no account")
-    return Binding(provider=provider, account=account, bound_at=str(raw.get("bound_at") or ""))
+    adopted = raw.get("adopted", [])
+    if not isinstance(adopted, list) or not all(isinstance(key, str) for key in adopted):
+        raise _unreadable(path, "the account state it adopted is not a list of names")
+    return Binding(
+        provider=provider, account=account, bound_at=str(raw.get("bound_at") or ""),
+        adopted=tuple(adopted),
+    )
 
 
 def _write(path: Path, binding: Binding) -> None:
@@ -250,6 +278,7 @@ def require(
     note_seen(signed_in)
     recorded = read(place.record)
     if recorded is None:
+        _require_root(place)
         with _locked(place, "binding it"):
             # Read again under the lock, so two first opens bind one account.
             recorded = read(place.record)
@@ -264,21 +293,49 @@ def require(
                         detail={"provider": PROVIDER, "recorded": None, "signed_in": None,
                                 "record": str(place.record)},
                     )
+                adopted = _holding(place.held)
                 recorded = Binding(
                     provider=PROVIDER, account=signed_in,
-                    bound_at=now().isoformat(timespec="seconds"),
+                    bound_at=now().isoformat(timespec="seconds"), adopted=adopted,
                 )
                 _write(place.record, recorded)
-                _BOUND.append(
+                note = (
                     f"this library was not yet bound to a streaming account, and is now "
                     f"bound to the {PROVIDER} account {signed_in} the stored session "
                     f"signed in as; a session signed in as any other account is refused"
                 )
+                if adopted:
+                    note += (
+                        f". It already held account state ({', '.join(adopted)}), taken "
+                        f"to be this account's; if it is another account's, run crate "
+                        f"account rebind before anything else, then sign in as that "
+                        f"account with crate login provider-session"
+                    )
+                _BOUND.append(note)
                 logger.info("bound the library to the %s account %s", PROVIDER, signed_in)
                 return recorded
     if signed_in is None or recorded.provider != PROVIDER or recorded.account != signed_in:
         raise _mismatch(place, recorded, signed_in)
     return recorded
+
+
+def _require_root(place: Where) -> None:
+    """Refuse to bind a library whose root is not there.
+
+    Its record reads as absent then, and binding would write a new record
+    beside the missing one for whichever account is signed in.
+    """
+    if place.root.is_dir():
+        return
+    raise _refused(
+        "library-volume-unmounted",
+        f"the library root {place.root} is not a directory on this machine, so whether "
+        f"this library is bound to a streaming account cannot be read and no account "
+        f"was opened",
+        remedy=Remedy.MOUNT_LIBRARY_VOLUME,
+        steps=("mount the library volume, then retry",),
+        detail={"library": str(place.root), "record": str(place.record)},
+    )
 
 
 def note_seen(signed_in: str | None) -> None:
@@ -327,9 +384,14 @@ def held_state(cfg: config.Config) -> tuple[str, ...]:
     A document that cannot be read is named as holding it, since what it holds
     is not known.
     """
+    place = where(cfg)
+    assert place is not None
+    return _holding(place.held)
+
+
+def _holding(held: tuple[tuple[str, Path], ...]) -> tuple[str, ...]:
     holding: list[str] = []
-    for key in HELD_KEYS:
-        path = config.state_path(key, cfg)
+    for key, path in held:
         try:
             text = path.read_text(encoding="utf-8")
         except FileNotFoundError:
@@ -350,24 +412,41 @@ def held_state(cfg: config.Config) -> tuple[str, ...]:
     return tuple(holding)
 
 
-def assert_unheld(cfg: config.Config) -> None:
-    """Refuse a rebinding while the library holds account state, naming what holds it."""
+def assert_unheld(cfg: config.Config) -> tuple[str, ...]:
+    """Refuse a rebinding while the library holds account state, naming what holds it.
+
+    Not over an adopted binding, one taken over state the library already held:
+    nothing proved that state was its account's, so releasing it is the way
+    back from a first binding taken under the wrong login. Returns what is held.
+    """
     place = where(cfg)
     assert place is not None
-    holding = held_state(cfg)
-    if holding:
-        raise _refused(
-            "provider-account-rebind-held",
-            f"this library still holds account state ({', '.join(holding)}), which "
-            f"describes the account it is bound to, so it was not rebound; moving a "
-            f"library that holds account state to another account is not supported",
-            steps=(LOGIN_STEP,),
-            detail={"holding": list(holding), "record": str(place.record)},
-        )
+    holding = _holding(place.held)
+    if not holding:
+        return holding
+    try:
+        recorded = read(place.record)
+    except CratekitError:
+        recorded = None
+    if recorded is not None and recorded.adopted:
+        return holding
+    whose = (
+        "describes the account it is bound to"
+        if recorded is not None
+        else "describes the account it was used with"
+    )
+    raise _refused(
+        "provider-account-rebind-held",
+        f"this library still holds account state ({', '.join(holding)}), which "
+        f"{whose}, so it was not rebound; moving a library that holds account state "
+        f"to another account is not supported",
+        steps=(LOGIN_STEP,),
+        detail={"holding": list(holding), "record": str(place.record)},
+    )
 
 
 def unbind(cfg: config.Config) -> tuple[bool, Binding | None]:
-    """Remove the library's binding, refusing while any account state is held.
+    """Remove the library's binding, refusing as :func:`assert_unheld` does.
 
     Returns whether a record was removed and the binding it held, None for one
     that could not be read, which a person at the rebind verb may remove. The
@@ -389,8 +468,8 @@ def unbind(cfg: config.Config) -> tuple[bool, Binding | None]:
 
 
 __all__ = [
-    "BOUND", "Binding", "HELD_KEYS", "LOCK_KEY", "LOGIN_STEP", "PROVIDER", "RECORD_KEY",
+    "BOUND", "Binding", "HELD_KEYS", "LOCK_KEY", "LOGIN_STEP", "ORIGIN", "PROVIDER", "RECORD_KEY",
     "RECORD_VERSION", "SEEN_KEY", "Where", "account_of", "assert_unheld", "ask_account", "bound_notes",
-    "forget_seen", "held_state", "identify", "note_seen", "read", "require", "seen", "unbind",
-    "where",
+    "forget_seen", "held_state", "identify", "note_seen", "parks", "read", "require", "seen",
+    "unbind", "where",
 ]

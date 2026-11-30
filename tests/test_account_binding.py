@@ -156,7 +156,8 @@ def test_an_unbound_library_binds_on_its_first_account_open_and_says_so(cfg, mon
 
     assert recorded(cfg)["account"] == MINE
     assert recorded(cfg)["provider"] == "tidal"
-    assert set(recorded(cfg)) == {"version", "provider", "account", "bound_at"}
+    assert set(recorded(cfg)) == {"version", "provider", "account", "bound_at", "adopted"}
+    assert recorded(cfg)["adopted"] == []
     notes = account_binding.bound_notes()
     assert len(notes) == 1 and MINE in notes[0] and "now bound" in notes[0]
     # The login's own answer named the account: no call was added to bind it.
@@ -284,6 +285,41 @@ def test_an_unreadable_record_refuses_and_is_never_bound_over(cfg, monkeypatch):
 
     assert cause.reason == "provider-account-record-unreadable"
     assert place.record.read_text() == "{not json"
+
+
+def test_a_library_whose_root_is_not_there_is_never_bound(cfg, monkeypatch):
+    """Its record reads as absent then, which is not a library never bound."""
+    bind(cfg, MINE)
+    root = Path(cfg.library.root)
+    away = root.with_name("away")
+    root.rename(away)
+    factory = signed_in(monkeypatch, THEIRS)
+
+    cause = refusal(lambda: provider_session.session_for(cfg))
+
+    assert cause.reason == "library-volume-unmounted"
+    assert cause.remediation.remedy is Remedy.MOUNT_LIBRARY_VOLUME
+    assert not root.exists(), "the refusal made the missing root"
+    assert account_binding.bound_notes() == ()
+    assert factory.requests == LOGIN
+    away.rename(root)
+    _mismatch(refusal(lambda: provider_session.session_for(cfg)), THEIRS)
+
+
+def test_a_download_into_a_library_whose_root_is_not_there_refuses(cfg):
+    settings = AdapterSettings.from_config(cfg)
+    root = Path(cfg.library.root)
+    root.rename(root.with_name("away"))
+
+    class Session:
+        user = SimpleNamespace(id=int(THEIRS))
+
+    source = vendored._VendoredSource(settings, Path("unused"), session=Session())
+
+    cause = refusal(source.authenticate)
+    assert cause.reason == "library-volume-unmounted"
+    assert account_binding.parks(CratekitError(cause))
+    assert not root.exists()
 
 
 def test_a_reused_session_is_checked_again_for_another_library(cfg, tmp_path, monkeypatch):
@@ -507,6 +543,65 @@ def test_rebinding_an_empty_library_releases_it_for_the_next_open(cfg, monkeypat
     assert recorded(cfg)["account"] == THEIRS
 
 
+def test_a_first_binding_over_held_state_adopts_it_and_says_how_to_undo_it(cfg, monkeypatch):
+    _hold(cfg, "playlist_pairs", {"version": 1, "library_id": "x", "pairs": {"a": {}}})
+    _hold(cfg, "outbound_writes", {"version": 1, "hearts": {"1": "2"}})
+    signed_in(monkeypatch, THEIRS)
+
+    provider_session.session_for(cfg)
+
+    assert recorded(cfg)["account"] == THEIRS
+    assert recorded(cfg)["adopted"] == ["playlist_pairs", "outbound_writes"]
+    (note,) = account_binding.bound_notes()
+    assert "playlist_pairs, outbound_writes" in note and "crate account rebind" in note
+
+
+def test_an_adopted_binding_can_be_released_while_its_state_is_held(cfg, monkeypatch):
+    """The way back from a first binding taken under the wrong login."""
+    _hold(cfg, "playlist_pairs", {"version": 1, "library_id": "x", "pairs": {"a": {}}})
+    signed_in(monkeypatch, THEIRS)
+    provider_session.session_for(cfg)
+    provider_session.forget()
+
+    assert account_binding.assert_unheld(cfg) == ("playlist_pairs",)
+    removed, was = account_binding.unbind(cfg)
+
+    assert removed and was.account == THEIRS and was.adopted == ("playlist_pairs",)
+    signed_in(monkeypatch, MINE)
+    provider_session.session_for(cfg)
+    assert recorded(cfg)["account"] == MINE
+
+
+def test_a_binding_that_wrote_its_own_state_is_never_released_over_it(cfg, monkeypatch):
+    signed_in(monkeypatch, MINE)
+    provider_session.session_for(cfg)
+    _hold(cfg, "playlist_pairs", {"version": 1, "library_id": "x", "pairs": {"a": {}}})
+
+    cause = refusal(lambda: account_binding.unbind(cfg))
+
+    assert cause.reason == "provider-account-rebind-held"
+    assert recorded(cfg)["account"] == MINE
+
+
+def test_held_state_with_no_record_is_named_without_claiming_a_binding(cfg):
+    _hold(cfg, "playlist_pairs", {"version": 1, "pairs": {"a": {}}})
+
+    cause = refusal(lambda: account_binding.assert_unheld(cfg))
+
+    assert cause.reason == "provider-account-rebind-held"
+    assert "bound to" not in cause.message
+
+
+def test_a_record_whose_adopted_state_is_not_a_list_is_unreadable(cfg):
+    bind(cfg, MINE)
+    path = account_binding.where(cfg).record
+    path.write_text(json.dumps({**json.loads(path.read_text()), "adopted": "playlist_pairs"}))
+
+    cause = refusal(lambda: account_binding.read(path))
+
+    assert cause.reason == "provider-account-record-unreadable"
+
+
 # ── Every road to the account passes the check ─────────────────────────────
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "cratekit"
@@ -654,6 +749,27 @@ def test_rebinding_with_pairs_held_refuses_before_its_question_and_names_them(sa
     assert envelope["cause"]["reason"] == "provider-account-rebind-held"
     assert envelope["cause"]["detail"]["holding"] == ["playlist_pairs"]
     assert recorded(saved)["account"] == MINE
+
+
+def test_a_person_releasing_an_adopted_binding_is_shown_what_it_holds(saved, monkeypatch):
+    from cratekit.core import session
+
+    monkeypatch.setattr(session, "has_controlling_terminal", lambda: True)
+    _hold(saved, "playlist_pairs", {"version": 1, "pairs": {"a": {}}})
+    place = account_binding.where(saved)
+    place.record.parent.mkdir(parents=True, exist_ok=True)
+    place.record.write_text(json.dumps({
+        "version": 1, "provider": "tidal", "account": THEIRS,
+        "bound_at": "2026-11-30T00:00:00+00:00", "adopted": ["playlist_pairs"],
+    }))
+
+    code, refused = _drive(["account", "rebind"])
+    assert refused["cause"]["detail"]["shown"]["holding"] == ["playlist_pairs"], refused
+    code, envelope = _rebind_through_the_gate("rebind")
+
+    assert code == 0, envelope
+    assert envelope["data"]["summary"]["released"]["adopted"] == ["playlist_pairs"]
+    assert recorded(saved) is None
 
 
 def test_an_unreadable_record_can_be_removed_by_a_person(saved, monkeypatch):

@@ -381,7 +381,7 @@ class HeldSession:
     identified: bool = False
 
 
-def _bound(session: HeldSession, cfg: Any) -> None:
+def _held_to(session: HeldSession, cfg: Any) -> None:
     """Hold the library to the account this session signed in as (U976).
 
     Every opener reaches it, on a fresh login and on every reuse, before the
@@ -443,10 +443,11 @@ def _watch(session: HeldSession) -> None:
 def hold_to(cfg: Any) -> None:
     """Hold ``cfg``'s library to the held session's account (U976), for an opener
     that reuses what it built over the held session rather than asking
-    :func:`session_for` again. A file read, never a provider call."""
+    :func:`session_for` again. A file read, plus the one question of whose the
+    session is when the held session has not yet been asked."""
     current = _HELD
     if current is not None:
-        _bound(current, cfg)
+        _held_to(current, cfg)
 
 
 def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION) -> HeldSession:
@@ -472,7 +473,7 @@ def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION
             drop(current)
             raise _to_auth_failure(exc) from exc
         if _canonical(stored) == current.blob:
-            _bound(current, cfg)
+            _held_to(current, cfg)
             if current.app is None:
                 current.app = catalogue_client(current.client, gate=current.gate)
             return current
@@ -486,7 +487,7 @@ def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION
     )
     # Checked before the app client or any account call (U976); a refusal, like
     # a failed login, holds nothing.
-    _bound(opened, cfg)
+    _held_to(opened, cfg)
     opened.app = catalogue_client(client, gate=gate)
     _watch(opened)
     _HELD = opened

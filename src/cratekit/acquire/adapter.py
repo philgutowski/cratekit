@@ -710,7 +710,8 @@ class BaseAdapter:
         """Run one acquisition, with the credential live only for its duration.
 
         Adapter failures are caught HERE because both can occur before a source
-        exists, and a caller always gets a result rather than an exception.
+        exists, and a caller gets a result rather than an exception for them; a
+        refusal of the library's account binding (U976) escapes as itself.
         """
 
         ordered = tuple(requests)

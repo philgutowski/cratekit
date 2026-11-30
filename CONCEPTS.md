@@ -259,7 +259,11 @@ where every account login completes (`acquire/account_binding`), and changed
 only by `crate account rebind` at a terminal over a library holding no account
 state. SURVIVES rollback, since the account does not roll back.
 - **Mismatch**: the stored session signed in as another account, or did not
-  say which; refused `provider-account-mismatch` before any account call.
+  say which; refused `provider-account-mismatch` before any account call. A
+  download job parks on it rather than failing its items.
+- **Adopted**: the account state a library already held when it was bound,
+  named in the record. Nothing proved it was that account's, so rebind may
+  release an adopted binding over it, the way back from a wrong first login.
 
 ### Provider gate
 The one seam every streaming provider call passes, `core/provider_gate`, on the

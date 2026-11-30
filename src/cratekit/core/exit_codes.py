@@ -145,7 +145,8 @@ class Remedy(StrEnum):
     RELAX_LOSSLESS_POLICY = "relax-lossless-policy"
 
     # Re-authentication. ``reauthenticate`` is a stored credential the keychain
-    # rejected, ``reauthenticate-provider`` one the provider rejected. They sit
+    # rejected, ``reauthenticate-provider`` one the provider rejected or one
+    # signed in as an account other than the library's (U976). They sit
     # close to ``authenticate-provider``, but each is a persisted slug, so
     # merging them needs a migration.
     REAUTHENTICATE = "reauthenticate"

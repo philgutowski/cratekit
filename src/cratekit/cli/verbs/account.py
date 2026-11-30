@@ -1,7 +1,8 @@
 """``crate account rebind``: a person releases a library from its streaming account (U976).
 
 The one way a library's binding changes. It refuses while the library holds
-any account state, naming what holds it, and refuses without a controlling
+any account state, naming what holds it, unless the binding adopted that state
+when it was taken (``account_binding.assert_unheld``), and refuses without a controlling
 terminal, since a rebinding nobody sat at is the swap the binding exists to
 stop. Its gate is explicit, so the invocation that raises it cannot answer it.
 It removes the record and opens no account: the next account verb binds the
@@ -55,7 +56,7 @@ def rebind(ctx, *, terminal=None) -> Envelope:
     except CratekitError:
         shown = "unreadable"
     # Before the question, so nobody is asked a rebinding that cannot happen.
-    account_binding.assert_unheld(cfg)
+    holding = account_binding.assert_unheld(cfg)
     probe = terminal or session.has_controlling_terminal
     if not probe():
         raise refuse(
@@ -69,9 +70,9 @@ def rebind(ctx, *, terminal=None) -> Envelope:
         )
     option = ctx.gate.require(
         _gate(ctx.entry),
-        context={
-            "bound": shown,
-        },
+        # What an adopted binding leaves held is shown, since releasing it lets
+        # the next login take that state as its account's.
+        context={"bound": shown, "holding": list(holding)},
     )
     if option == "abort":
         return ctx.envelope(

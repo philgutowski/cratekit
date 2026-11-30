@@ -73,17 +73,26 @@ from the first account session that opens, and that run says so in a
 account with the record before it calls the account, and a session signed in
 as another account, or one that does not say which account it is, is refused
 with `provider-account-mismatch`: sign in as the recorded account with
-`crate login provider-session`. Catalogue lookups under Cratekit's app
-credentials are not bound. A rehearsal reads the same record, so it refuses as
-the live run would. `crate doctor` reports the binding as `account.binding`:
+`crate login provider-session`. Cratekit's app credentials, used for catalogue
+lookups, are never checked themselves, but a verb reaches them only through the
+account's sign in, so a catalogue lookup is refused under a mismatch too. A
+download job refused this way is blocked rather than failed: its items stay
+queued, and `crate job resume` runs them once the right account is signed in.
+A library whose root is not there is never bound, since its record cannot be
+read; the run refuses with `library-volume-unmounted`. A rehearsal reads the
+same record, so it refuses as the live run would. `crate doctor` reports the binding as `account.binding`:
 the recorded account, whether the stored session last signed in as it, and an
 unbound library as a note.
 
 To bind a library to another account, run `crate account rebind` from a
 terminal and answer its gate. It refuses while the library holds any account
 state, naming what holds it, since moving that state to another account is not
-supported. It removes the binding and opens no account; the next account verb
-binds the account the stored session signs in as.
+supported. The one exception is a binding taken over state the library already
+held, which the binding's warning names: nothing proved that state was the
+binding account's, so if the first sign in was the wrong login, rebind releases
+it, showing what is held, and you then sign in as the right account. It removes
+the binding and opens no account; the next account verb binds the account the
+stored session signs in as.
 
 ## How it works
 
@@ -2066,6 +2075,7 @@ without one; the menu bar app answers as `app`.
 | `restore.run.confirm` | restore | `restore run` |
 | `session.ack.backup` | acknowledged | `session ack` |
 | `session.release.confirm` | release | `session release` |
+| `account.rebind.confirm` | rebind | `account rebind` |
 | `write.cloudsync.unreadable` | proceed | any database writer |
 
 \* Not explicit: also answered inline with `-d GATE=OPTION`.
