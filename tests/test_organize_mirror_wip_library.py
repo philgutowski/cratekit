@@ -266,7 +266,7 @@ def test_the_title_rule_the_mirror_and_sync_pair_share():
 def test_the_measured_null_kind_row_leaves_the_wip_read_as_it_is_without_it(cfg, db, monkeypatch):
     """The fixture's soft deleted, nameless, parentless row is in the table and changes nothing."""
     (found,) = [row for row in db.get_playlist() if row.Attribute is None]
-    assert found.Name is None and found.ParentID is None and found.rb_local_deleted == 1
+    assert found.Name is None and found.ParentID is None and rb_writer.node_removed(found)
     Tree(cfg, db)
     Wip(db).playlist("warmup", "1")
     folder = _wip(_read(cfg, db, monkeypatch))
@@ -305,3 +305,15 @@ def test_a_live_null_kind_row_under_a_genre_folder_is_not_mirrored(cfg, db, monk
     read = _read(cfg, db, monkeypatch)
     (genre,) = [one for one in read.folders if one.name == DEEP.display]
     assert [source.name for source in genre.playlists] == [mirror.title(DEEP.display, "Low")]
+
+
+def test_the_edit_rule_reads_no_kindless_row_under_a_genre_folder(cfg, db):
+    from cratekit.core import active_taxonomy, tree_registry
+    from cratekit.organize import mirror_edits as edit_rule
+
+    tree = Tree(cfg, db)
+    tree.playlist(DEEP, "Low", "1")
+    _kindless(db, "kindless", tree.folder(DEEP))
+    read = edit_rule.read_tree(db, active_taxonomy.load(cfg), tree_registry.read(cfg))
+    assert (DEEP.display, "Low") in read.playlists
+    assert (DEEP.display, "kindless") not in read.playlists

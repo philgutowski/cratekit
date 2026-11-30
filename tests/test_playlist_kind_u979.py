@@ -78,6 +78,19 @@ def test_moving_or_removing_a_null_kind_row_is_refused_naming_it_never_a_type_er
     with pytest.raises(CratekitError) as folder:
         rb_writer.move_playlist_node(object(), _row(1), _row(1, ID="8"))
     assert "a folder or a smart playlist" in folder.value.cause.message
+    with pytest.raises(CratekitError) as removed:
+        rb_writer.remove_playlist_node(object(), _row(None))
+    assert removed.value.cause.reason == "whitelist-violation"
+    assert "no recorded kind" in removed.value.cause.message
+
+
+def test_adding_tracks_to_a_null_kind_row_is_refused_by_name_before_any_read():
+    """A find asking only "not a folder" may hand one over; the one add seam names it."""
+    with pytest.raises(CratekitError) as raised:
+        rb_writer.add_memberships(object(), _row(None), ["1"])
+    assert raised.value.cause.reason == "whitelist-violation"
+    assert "adding tracks" in raised.value.cause.message
+    assert "no recorded kind" in raised.value.cause.message
 
 
 class _Analyze:

@@ -102,8 +102,18 @@ def add_memberships(db: Any, playlist: Any, content_ids: Iterable[str]) -> list[
     or skips. One presence query per call, each insert joining the set. Race-free
     ONLY under the write-session lock. A MEMBERSHIP MARKED REMOVED IS NOT PRESENT
     (R-758), or a track moved back would never return. A playlist it inserted
-    into is closed up at the commit, 1 to N, as a removal's is (U958).
+    into is closed up at the commit, 1 to N, as a removal's is (U958). A ROW OF NO
+    RECORDED KIND IS REFUSED BY NAME (U979): a find that asks only "not a folder"
+    may hand one here, and it is never guessed to be a playlist.
     """
+    if playlist_kind(playlist) is None:
+        raise _node_refusal(
+            "whitelist-violation",
+            f"adding tracks to the playlist row {getattr(playlist, 'ID', '?')!r}, which is a "
+            f"playlist row of no recorded kind; rekordbox records no kind for it, so "
+            f"whether it is a playlist is not known and nothing is added to it",
+            playlist,
+        )
     songs = list(db.get_playlist_songs(PlaylistID=str(playlist.ID)))
     present = {str(song.ContentID) for song in songs if not _writer().membership_removed(song)}
     highest = max((int(song.TrackNo or 0) for song in songs), default=0)
