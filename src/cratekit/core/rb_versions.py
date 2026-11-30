@@ -385,7 +385,7 @@ def probe_refusal(result: Probe, *, pinned: str | None) -> CratekitError:
         f"refused it: the {failed} check {result.checks.get(failed)}"
     )
     return _writer()._unavailable(
-        PROBE_REFUSED,
+        "app-version-probe-refused",
         message,
         remedy=REMEDY_BY_CHECK[failed],
         detail={

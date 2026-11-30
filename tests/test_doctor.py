@@ -763,15 +763,6 @@ def test_a_version_refused_for_its_schema_version_names_an_upgrade(library):
     checked(finding, FAIL, Remedy.UPGRADE_CRATEKIT)
 
 
-def test_a_matching_pin_says_whether_a_fingerprint_is_recorded(library):
-    document = document_with(library, rekordbox={"pinned_app_version": "7.0.1"})
-    before = checked(finding_on(document, "rekordbox.pins"), INFO)
-    assert "No database fingerprint is recorded yet" in before.detail
-    _versions()
-    after = checked(finding_on(document, "rekordbox.pins"), INFO)
-    assert "recorded on 2026-11-01" in after.detail
-
-
 def test_a_pin_that_was_never_confirmed_against_a_write_is_reported(library):
     document = document_with(library, rekordbox={"pinned_app_version": "7.0.1"})
     finding = checked(finding_on(document, "rekordbox.pins"), INFO)

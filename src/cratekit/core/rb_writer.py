@@ -38,9 +38,9 @@ import shutil  # noqa: F401 - read as rb_writer.shutil where a test patches a co
 import sys
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, Iterator, Mapping, Sequence
 
-from cratekit.core import config, rb_versions
+from cratekit.core import config
 from cratekit.core.cause import Cause, CratekitError, Scope, name_the_database, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.core.rb_changes import Decision as Decision
@@ -183,6 +183,16 @@ from cratekit.core.rb_tables import reset_field_policies as reset_field_policies
 from cratekit.core.rb_tables import row_probe_policy as row_probe_policy
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from cratekit.core import rb_versions
+
+
+def _versions() -> Any:
+    """U978's part, imported at call time: a verb's help that loads the writer loads no more."""
+    from cratekit.core import rb_versions
+
+    return rb_versions
 
 
 # ---------------------------------------------------------------------------
@@ -472,7 +482,7 @@ def assert_app_version(
 
     pin = pinned_app_version(loaded)
     if found == pin:
-        return rb_versions.OpenedUnder(found, pinned=True)
+        return _versions().OpenedUnder(found, pinned=True)
 
     message = (
         f"the installed rekordbox application is version {found!r} and the "
@@ -496,7 +506,7 @@ def assert_app_version(
             detail=detail(pin),
         )
     target = Path(path) if path is not None else live_db_path(loaded)
-    accepted = rb_versions.admit(found, pinned=pin, path=target, cfg=loaded)
+    accepted = _versions().admit(found, pinned=pin, path=target, cfg=loaded)
     if accepted is not None:
         return accepted
     raise _unavailable(
@@ -701,7 +711,7 @@ def open_db(
     )
     try:
         assert_schema_version(db, force=force_schema, cfg=cfg)
-        rb_versions.after_write_open(db, opened_under)
+        _versions().after_write_open(db, opened_under)
     except RekordboxUnavailable:
         close_db(db)
         raise
@@ -1215,7 +1225,7 @@ def commit_guarded(
     finally:
         reconciliation_logger.setLevel(previous)
     # U978: landed, so an accepted version is confirmed, or the pin's baseline recorded.
-    rb_versions.after_commit(db)
+    _versions().after_commit(db)
 
 
 def _live_collection_row(db: Any, content_class: Any, key: str) -> Any:

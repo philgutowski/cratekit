@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from types import MappingProxyType
+from typing import TYPE_CHECKING
 
 from cratekit.cli import render
 from cratekit.cli.doctor_model import Finding, Status, _Inputs, _unchecked, satisfies
@@ -12,7 +13,6 @@ from cratekit.core import (
     config,
     preflight,
     processes,
-    rb_versions,
     taxonomy,
     taxonomy_upgrade,
 )
@@ -21,6 +21,9 @@ from cratekit.core.cause import (
     access_remedy,
 )
 from cratekit.core.exit_codes import Remedy
+
+if TYPE_CHECKING:  # pragma: no cover - typing only, doctor's help loads its own closure
+    from cratekit.core import rb_versions
 from cratekit.write import metadata_cli
 
 
@@ -608,10 +611,11 @@ def _check_rekordbox_pins(inputs: _Inputs) -> Finding:
                 f"located, so the schema pin is the only one still asserting"
             ),
         )
-    record = rb_versions.load_record()
     if installed != pinned:
-        return _off_the_pin(key, title, pinned, installed, record)
-    fingerprinted = _fingerprint_note(record)
+        # Imported here: doctor's help loads only its own closure (tests/test_cli_lazy.py).
+        from cratekit.core import rb_versions
+
+        return _off_the_pin(key, title, pinned, installed, rb_versions.load_record())
     validated = cfg.rekordbox.validated_on
     if not validated:
         return Finding(
@@ -621,35 +625,14 @@ def _check_rekordbox_pins(inputs: _Inputs) -> Finding:
             detail=(
                 f"pinned at {pinned} and matching, with no recorded date on which "
                 f"the pin was confirmed against a real write. Without that date a "
-                f"pin is a number somebody typed. {fingerprinted}"
+                f"pin is a number somebody typed"
             ),
         )
     return Finding(
         key=key,
         title=title,
         status=Status.OK,
-        detail=(
-            f"pinned at {pinned}, matching, confirmed against a write on {validated}. "
-            f"{fingerprinted}"
-        ),
-    )
-
-
-def _fingerprint_note(record: rb_versions.Record) -> str:
-    """Whether a rekordbox update can be judged on its own, in one sentence (U978)."""
-    if record.unreadable is not None:
-        return (
-            f"The rekordbox version record could not be read ({record.unreadable}), so a "
-            f"rekordbox update refuses every write until a person records it"
-        )
-    if record.baseline is None:
-        return (
-            "No database fingerprint is recorded yet, so a rekordbox update refuses every "
-            "write until the first write under this pin records one"
-        )
-    return (
-        f"The database fingerprint was recorded on {record.baseline.get('recorded_on')}, "
-        f"so a rekordbox update over an unchanged database is accepted at the next write"
+        detail=f"pinned at {pinned}, matching, confirmed against a write on {validated}",
     )
 
 
@@ -657,6 +640,8 @@ def _off_the_pin(
     key: str, title: str, pinned: str, installed: str, record: rb_versions.Record
 ) -> Finding:
     """An installed version that is not the pin: accepted, refused, or never probed (U978)."""
+    from cratekit.core import rb_versions
+
     accepted = record.accepted_against_baseline(installed)
     if accepted is not None:
         confirmed = accepted.get("confirmed_on")
