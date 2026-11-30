@@ -1746,3 +1746,108 @@ def test_a_recognition_value_out_of_its_bounds_is_refused_by_its_key(library, ke
     ids=["no-sections", "empty-outbound", "empty-recognition", "recognition-host-only"])
 def test_an_absent_optional_section_or_key_is_not_a_problem(library, overrides):
     assert config.validate(valid_data(library, **overrides)) == []
+
+
+# ---------------------------------------------------------------------------
+# U982: no folder is made under a mount slot that holds no volume
+# ---------------------------------------------------------------------------
+
+
+def _volumes(tmp_path, monkeypatch, *mounted: str) -> Path:
+    """A temporary directory declared as this platform's volumes directory.
+
+    Each name in ``mounted`` is a directory there that holds a volume; any other
+    directory there, or any name absent, is a slot with nothing in it.
+    """
+    from cratekit.core import preflight
+
+    volumes = (tmp_path / "Volumes").resolve()
+    volumes.mkdir()
+    held = {volumes / name for name in mounted}
+    for slot in held:
+        slot.mkdir()
+    monkeypatch.setattr(preflight, "volume_mount_locations", lambda: ((volumes, 1),))
+    monkeypatch.setattr(preflight, "is_mount_point", lambda path: Path(path).resolve() in held)
+    return volumes
+
+
+def test_mkdir_private_makes_no_mount_point_for_a_drive_that_is_away(tmp_path, monkeypatch):
+    """A missing ``/Volumes/<name>`` is refused, not made on the boot disk (U982)."""
+    volumes = _volumes(tmp_path, monkeypatch)
+    target = volumes / "EXT" / "Library" / "state"
+
+    with pytest.raises(CratekitError) as caught:
+        config.mkdir_private(target)
+
+    cause = caught.value.cause
+    assert cause.reason == config.VOLUME_NOT_MOUNTED == "library-volume-not-mounted"
+    assert cause.code is ExitCode.LIBRARY_UNAVAILABLE
+    assert cause.remediation.remedy is Remedy.MOUNT_LIBRARY_VOLUME
+    assert cause.detail["slot"] == str(volumes / "EXT")
+    assert str(target) in cause.message
+    assert list(volumes.iterdir()) == [], "a folder was made where the drive mounts"
+
+
+def test_mkdir_private_makes_nothing_under_a_leftover_mount_point(tmp_path, monkeypatch):
+    """A leftover empty ``/Volumes/<name>`` on the boot disk is no drive either."""
+    volumes = _volumes(tmp_path, monkeypatch)
+    (volumes / "EXT").mkdir()
+
+    with pytest.raises(CratekitError) as caught:
+        config.mkdir_private(volumes / "EXT" / "Library")
+
+    assert caught.value.cause.reason == config.VOLUME_NOT_MOUNTED
+    assert list((volumes / "EXT").iterdir()) == []
+
+
+def test_mkdir_private_creates_under_a_mounted_volume_as_before(tmp_path, monkeypatch):
+    volumes = _volumes(tmp_path, monkeypatch, "EXT")
+    target = volumes / "EXT" / "Library" / "state"
+
+    config.mkdir_private(target)
+
+    assert target.is_dir()
+    if config._CAN_SET_MODE:
+        assert stat.S_IMODE(target.stat().st_mode) == config.PRIVATE_DIR_MODE
+
+
+def test_mkdir_private_creates_off_every_mount_slot_as_before(tmp_path, monkeypatch):
+    """A path under no declared slot is ordinary storage, created at any depth."""
+    _volumes(tmp_path, monkeypatch)
+    target = tmp_path / "elsewhere" / "deep" / "state"
+
+    config.mkdir_private(target)
+
+    assert target.is_dir()
+
+
+def test_the_refusal_never_names_full_disk_access(tmp_path, monkeypatch):
+    volumes = _volumes(tmp_path, monkeypatch)
+    with pytest.raises(CratekitError) as caught:
+        config.mkdir_private(volumes / "EXT" / "x")
+    cause = caught.value.cause
+    words = " ".join((cause.message, *cause.remediation.steps))
+    assert "Full Disk Access" not in words
+    assert "asleep on battery" in words and "crate schedule install --at" in words
+
+
+def test_a_real_permission_refusal_under_a_mounted_volume_still_reads_as_one(
+    tmp_path, monkeypatch
+):
+    """A mounted drive that refuses this account is still ``path-permission-denied``."""
+    from cratekit.core.cause import access_refusal
+
+    volumes = _volumes(tmp_path, monkeypatch, "EXT")
+    target = volumes / "EXT" / "Library"
+    real_mkdir = Path.mkdir
+
+    def refused(self, *args, **kwargs):
+        if self == target:
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_mkdir(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", refused)
+    with pytest.raises(PermissionError) as caught:
+        config.mkdir_private(target)
+    found = access_refusal(caught.value)
+    assert found is not None and found.reason == "path-permission-denied"

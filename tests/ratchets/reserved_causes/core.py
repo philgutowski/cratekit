@@ -152,6 +152,7 @@ KEBAB_LITERALS = {
         'library-root-unproven',  # 2026-11-21, #893
         'library-root-unreachable',
         'library-volume-mismatch',
+        'library-volume-not-mounted',  # 2026-11-30, U982: a drive away, read off its slot.
         'library-volume-unmounted',
         'link-majority-unclear',
         'link-probe-invalid',
@@ -301,7 +302,10 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-23, U329: config.Remedy is exit_codes.Remedy, its six tokens
     # declared there once.
-    'core/config.py': ['utf-8'],
+    'core/config.py': [
+        'library-volume-not-mounted',  # 2026-11-30, U982: no folder made where a drive mounts.
+        'utf-8',
+    ],
     'core/config_schema.py': ['utf-8'],  # 2026-11-22, U299
     'core/convergence.py': [
         'library-fingerprint-unreadable',
@@ -608,6 +612,8 @@ NAMED_WITHOUT_OWN = {
         'unsupported-platform',
     ],
     # 2026-11-23, U329: core/config.py left, config.Remedy is exit_codes.Remedy.
+    # 2026-11-30, U982: core/config.py joined, naming the drive that is away.
+    'core/config.py': ['library-volume-not-mounted'],
     'core/jobs.py': ['cancelled'],
     # 2026-11-02, U193: the call ceiling's stop joined.
     # 2026-11-21, U293: the night pass's line joined.
@@ -635,6 +641,8 @@ NAMED_WITH_OWN = {
         'unsupported-platform',
     ],
     # 2026-11-23, U329: core/config.py left, config.Remedy is exit_codes.Remedy.
+    # 2026-11-30, U982: core/config.py joined, naming the drive that is away.
+    'core/config.py': ['library-volume-not-mounted'],
     'core/convergence.py': ['rows-moved-at-a-standstill', 'sequence-went-backward'],
     'core/exit_codes.py': [
         'acknowledge-backup',
@@ -714,6 +722,8 @@ LITERAL_HOLDERS = {
         'yt-dlp-missing',  # 2026-11-23, U331: the refusal joined from core/binary_refusal.py.
     ],
     # 2026-11-23, U329: core/config.py left, config.Remedy is exit_codes.Remedy.
+    # 2026-11-30, U982: core/config.py joined, naming the drive that is away.
+    'core/config.py': ['library-volume-not-mounted'],
     'core/convergence.py': ['library-fingerprint-unreadable', 'tree-convergence-unusable', 'tree-unconverged'],
     'core/discovery.py': ['internal-error'],
     'core/exit_codes.py': [

@@ -599,6 +599,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # the gates that keeps its run (``cli.gates``).
         "rekordbox-absence-unconfirmed": ExitCode.REKORDBOX_OPEN,
         "library-volume-unmounted": ExitCode.LIBRARY_UNAVAILABLE,
+        # U982. A path under a mount slot that holds no volume, read off the slot
+        # alone, before anything is made: a drive away, never Full Disk Access.
+        "library-volume-not-mounted": ExitCode.LIBRARY_UNAVAILABLE,
         # U27. A directory on the way to the library root cannot be opened, so
         # none of the positive claims below was made; its own remedy token.
         "library-root-unreachable": ExitCode.LIBRARY_UNAVAILABLE,

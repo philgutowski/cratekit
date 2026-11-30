@@ -435,10 +435,62 @@ def identity_source(path: Path) -> Path | None:
     while unmounted too.
     """
     resolved = Path(path).resolve()
-    slots = mount_location_ancestors(path)
-    if slots and not any(slot_holds_a_volume(slot) for slot in slots):
+    if unmounted_slot(path) is not None:
         return None
     return containing_mount(resolved)
+
+
+def unmounted_slot(path: Path) -> Path | None:
+    """The mount slot on the way down to ``path`` that holds no volume, or None (U982).
+
+    None when no slot is on the way, ordinary storage, or when one of them holds
+    a volume. Otherwise the deepest slot, so a caller can name where the drive
+    mounts: absent, as macOS leaves ``/Volumes`` when a drive unmounts, or a
+    leftover directory on the boot disk, since neither is the drive. Raises over
+    a permission refusal from :func:`is_mount_point` underneath, since a slot
+    that cannot be read is not a slot with nothing in it.
+    """
+    slots = mount_location_ancestors(path)
+    if not slots or any(slot_holds_a_volume(slot) for slot in slots):
+        return None
+    return slots[0]
+
+
+# Platform seam: the power source
+
+#: macOS's own power report, by its absolute path, since a launchd job's PATH
+#: is not a shell's. Its first line names the source the machine draws from.
+PMSET: tuple[str, ...] = ("/usr/bin/pmset", "-g", "batt")
+#: Long enough for a dark wake, short enough that a hung probe never holds a pass.
+POWER_PROBE_SECONDS = 5
+_POWER_SOURCES: Mapping[str, bool] = MappingProxyType(
+    {"'Battery Power'": True, "'AC Power'": False}
+)
+
+
+def on_battery() -> bool | None:
+    """Whether this machine draws from its battery now, or None when that is unread.
+
+    For the night pass's record (U982): a Mac asleep on battery unmounts its
+    external drives, so a reader sees that pattern without the power log. None
+    wherever ``pmset`` is absent, refuses, hangs, fails or names another source
+    (a UPS among them), and never raises, since a note must not stop a pass.
+    """
+    import subprocess
+
+    try:
+        done = subprocess.run(
+            list(PMSET), capture_output=True, text=True, timeout=POWER_PROBE_SECONDS, check=False
+        )
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if done.returncode != 0:
+        return None
+    first = (done.stdout or "").splitlines()[:1]
+    for source, battery in _POWER_SOURCES.items():
+        if first and source in first[0]:
+            return battery
+    return None
 
 
 def root_can_be_created(configured_root: Path | str) -> bool:
