@@ -1,4 +1,4 @@
-"""U979: a playlist row whose ``Attribute`` is NULL, as the live library holds, read by every spelling of a row's kind.
+"""U979: a playlist row whose ``Attribute`` is NULL, as the live library holds, read by the spellings moved onto the one reading.
 
 The live library holds five such rows, all soft deleted, nameless, with no parent, no
 ``Seq`` and no members. ``tests.test_rb_writer_db``'s disposable database carries that
@@ -91,6 +91,15 @@ def test_adding_tracks_to_a_null_kind_row_is_refused_by_name_before_any_read():
     assert raised.value.cause.reason == "whitelist-violation"
     assert "adding tracks" in raised.value.cause.message
     assert "no recorded kind" in raised.value.cause.message
+
+
+def test_removing_tracks_from_a_null_kind_row_is_refused_by_name_before_any_read():
+    """Round two drove a move that soft deleted a membership from one under a clean exit."""
+    with pytest.raises(CratekitError) as raised:
+        rb_writer.remove_memberships(object(), _row(None), ["1"])
+    assert raised.value.cause.reason == "whitelist-violation"
+    assert "removing tracks from" in raised.value.cause.message
+    assert "nothing is removed from it" in raised.value.cause.message
 
 
 class _Analyze:

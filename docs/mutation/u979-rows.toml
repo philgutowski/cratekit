@@ -105,14 +105,8 @@ description = "add_memberships: drop the refusal of a kindless playlist, so the 
 file = "src/cratekit/core/rb_nodes.py"
 surface = "user"
 tests = ["tests/test_playlist_kind_u979.py", "tests/test_rb_writer_db.py", "tests/test_inbox_rotate.py"]
-old = '''    if playlist_kind(playlist) is None:
-        raise _node_refusal(
-            "whitelist-violation",
-            f"adding tracks'''
-new = '''    if False:
-        raise _node_refusal(
-            "whitelist-violation",
-            f"adding tracks'''
+old = '''    _refuse_no_kind(playlist, "adding tracks to", "added to")'''
+new = '''    pass'''
 
 [[rows]]
 id = "M11_edit_rule_genre_plain"
@@ -122,3 +116,12 @@ surface = "user"
 tests = ["tests/test_organize_mirror_wip_library.py", "tests/test_organize_mirror_edits.py", "tests/test_playlist_kind_u979.py"]
 old = '''        for row in filter(rb_writer.is_plain_playlist, am._children(db, folder.ID)):'''
 new = '''        for row in filter(lambda one: int(getattr(one, "Attribute", -1) or 0) == 0, am._children(db, folder.ID)):'''
+
+[[rows]]
+id = "M12_remove_names_no_kind"
+description = "remove_memberships: drop the refusal of a kindless playlist, so a move soft deletes a membership from it"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_adopt_move.py", "tests/test_rb_writer_db.py", "tests/test_inbox_rotate.py"]
+old = '''    _refuse_no_kind(playlist, "removing tracks from", "removed from")'''
+new = '''    pass'''
