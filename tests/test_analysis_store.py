@@ -691,7 +691,8 @@ def test_the_backup_module_moves_analysis_files_and_never_opens_one():
             target = node.func
             name = target.attr if isinstance(target, ast.Attribute) else getattr(target, "id", "")
             called.add(name)
-    assert {"unlink", "mkdir"} <= called, "the walk is not seeing this module's file calls"
+    # R-2150: the module makes its folders through config.mkdir_mounted.
+    assert {"unlink", "mkdir_mounted"} <= called, "the walk is not seeing this module's file calls"
     assert not (called & authoring), sorted(called & authoring)
 
 

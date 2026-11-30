@@ -334,9 +334,10 @@ class _VendoredSource:
     def _fetch(self, request: TrackRequest, destination: Path) -> Path:
         from cratekit._vendor.downloader.constants import MediaType  # noqa: PLC0415
 
-        # The tool makes its folders with a raw os.makedirs, so a destination on a
-        # drive that is away is refused here rather than made on the boot disk (R-2150).
-        config.refuse_unless_mounted(
+        # The tool makes its folders with a raw os.makedirs, so the destination is made
+        # here first, and one on a drive that is away is refused rather than made on
+        # the boot disk (R-2150).
+        config.mkdir_mounted(
             destination, what="the fetch destination", origin=("acquire.vendored",)
         )
         event_abort, event_run = download_events()

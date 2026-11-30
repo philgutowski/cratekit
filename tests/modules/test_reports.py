@@ -1098,6 +1098,8 @@ QUALIFIED_MUTATIONS = frozenset(
         "config.lock_now",
         "config.lock_within",
         "config.mkdir_private",
+        # R-2150: the recursive mkdir that asks whether the drive is away.
+        "config.mkdir_mounted",
         "config._write_lock",
         "config.load",
         "config.load_from_path",
