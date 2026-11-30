@@ -472,18 +472,26 @@ def away_slot(path: Path) -> Path | None:
     slot = unmounted_slot(path)
     if slot is None:
         return None
-
-    def present() -> bool:
-        os.lstat(slot)
-        return True
-
-    if not _no_unless_refused(present):
-        return slot
+    # The shallowest slot that is gone is where the drive mounts: under a Linux
+    # mount folder read at two depths, the deeper may be a folder on the drive.
+    absent = [one for one in mount_location_ancestors(path) if not _present(one)]
+    if absent:
+        return min(absent, key=lambda one: len(one.parts))
     mount = containing_mount(Path(path))
     beside = any(
         mount == folder or folder in mount.parents for folder, _depth in volume_mount_locations()
     )
     return None if beside else slot
+
+
+def _present(path: Path) -> bool:
+    """Whether ``path`` is there at all, a permission refusal raised rather than read as no."""
+
+    def look() -> bool:
+        os.lstat(path)
+        return True
+
+    return _no_unless_refused(look)
 
 
 # Platform seam: the power source

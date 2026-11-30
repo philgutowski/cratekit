@@ -290,13 +290,14 @@ def _drives_mounted(cfg: config.Config) -> None:
     cannot be read is refused under its own words, and a permission refusal
     there keeps its act (``cause.classified``), since the drive may be there.
     """
-    for what, path in (
-        ("the library root", cfg.library.root),
-        ("the staging folder", cfg.paths.download_staging),
+    for what, path, remedy in (
+        ("the library root", cfg.library.root, Remedy.MOUNT_LIBRARY_VOLUME),
+        # Not the library's drive, perhaps, so its act is the step alone.
+        ("the staging folder", cfg.paths.download_staging, None),
     ):
         where = Path(path).expanduser().absolute()
         try:
-            config.refuse_unless_mounted(where, what=what, origin=_ORIGIN)
+            config.refuse_unless_mounted(where, what=what, origin=_ORIGIN, remedy=remedy)
         except OSError as exc:
             raise refuse(
                 "library-root-unreachable",
@@ -502,6 +503,11 @@ def _show_last(ctx: Context) -> Envelope:
         if record and record.get(name):
             rows.append({"key": f"sync.night.{name}", "title": title, "status": "info",
                          "detail": str(record[name]), "remedy": None})
+    if record and isinstance(record.get(POWER_KEY), bool):
+        # Read off the record's top, the firing's own power when it was refused.
+        power = "on battery" if record[POWER_KEY] else "on mains power"
+        rows.append({"key": f"sync.night.{POWER_KEY}", "title": "power at the start",
+                     "status": "info", "detail": power, "remedy": None})
     if record and record.get("download_refused"):
         refused = ", ".join(
             f"{row.get('item_id')} ({row.get('reason')})" for row in record["download_refused"]

@@ -867,6 +867,11 @@ def test_a_night_with_only_the_staging_drive_away_says_so_naming_the_folder(
 
     assert envelope["cause"]["reason"] == "library-volume-not-mounted"
     assert f"the staging folder {staging}" in envelope["cause"]["message"]
+    # Its drive is not known to be the library's, so the act is the step alone.
+    assert envelope["cause"]["remediation"]["remedy"] is None
+    assert envelope["cause"]["remediation"]["steps"][0].startswith(
+        f"attach the drive that mounts at {volumes / 'INBOX'}"
+    )
     assert one_pass.calls == []
     assert list(volumes.iterdir()) == [], "the staging folder was made where its drive mounts"
 
@@ -986,3 +991,47 @@ def test_the_power_probe_never_fails_the_night(monkeypatch, error):
 
     monkeypatch.setattr(subprocess, "run", run)
     assert REAL_ON_BATTERY() is None
+
+
+def test_the_drive_away_is_said_first_even_beside_a_held_staging_lock(
+    plain, one_pass, monkeypatch, foreign
+):
+    """The drive is asked before the lock is taken, so the lock is never its first word."""
+    foreign(verb="crate sync land")
+    _away(plain, monkeypatch)
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    assert envelope["cause"]["reason"] == "library-volume-not-mounted"
+    assert one_pass.calls == []
+
+
+def test_doctor_appends_no_act_to_a_refusal_that_is_not_a_drive_away(plain, one_pass):
+    """Only the drive away gains its act; another refusal's next stays in --last."""
+    _staging(plain, "waiting.flac")
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+    step = _status()["next"]
+    assert step
+
+    row = _doctor_row(plain)
+
+    assert step not in row.detail
+
+
+@pytest.mark.parametrize(("power", "words"), [(True, "on battery"), (False, "on mains power")])
+def test_last_shows_the_power_the_firing_started_on(plain, one_pass, monkeypatch, power, words):
+    monkeypatch.setattr(preflight, "on_battery", lambda: power)
+    exited(drive(["sync", "night"]))
+
+    envelope = exited(drive(["sync", "night", "--last"]))
+
+    rows = {row["key"]: row["detail"] for row in envelope["data"]["checks"]}
+    assert rows[f"sync.night.{sync_night.POWER_KEY}"] == words
+
+
+def test_last_has_no_power_row_when_the_power_was_not_read(plain, one_pass):
+    exited(drive(["sync", "night"]))
+    envelope = exited(drive(["sync", "night", "--last"]))
+    assert f"sync.night.{sync_night.POWER_KEY}" not in {
+        row["key"] for row in envelope["data"]["checks"]
+    }

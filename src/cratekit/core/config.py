@@ -799,14 +799,18 @@ VOLUME_NOT_MOUNTED_STEP = (
 )
 
 
-def refuse_unless_mounted(path: Path, *, what: str, origin: Sequence[str]) -> None:
+def refuse_unless_mounted(
+    path: Path, *, what: str, origin: Sequence[str], remedy: Remedy | None = None
+) -> None:
     """Refuse when ``path`` lies under the mount slot of a drive that is away (U982).
 
     :func:`preflight.away_slot` decides: an absent slot always, a leftover one
     only on the disk the mount folders live on.
 
-    ``what`` names ``path`` to a reader ("the library root"). A drive that is
-    away is not a permission, so the refusal names the drive and never Full Disk
+    ``what`` names ``path`` to a reader ("the library root"). ``remedy`` is
+    given only where the drive is known to be the library's, since a folder of
+    any other drive told to mount the library volume is told something false;
+    otherwise the step alone is the act. A drive that is away is not a permission, so the refusal names the drive and never Full Disk
     Access, which cannot bring it back. A permission refusal reading the slot
     raises as itself, so a real one keeps its own slug and act.
     """
@@ -817,7 +821,7 @@ def refuse_unless_mounted(path: Path, *, what: str, origin: Sequence[str]) -> No
         VOLUME_NOT_MOUNTED,
         f"{what} {path} is on the drive that mounts at {slot}, and no drive was "
         f"mounted there when this ran, so nothing was made in its place",
-        remedy=Remedy.MOUNT_LIBRARY_VOLUME,
+        remedy=remedy,
         steps=(VOLUME_NOT_MOUNTED_STEP.format(slot=slot),),
         origin=tuple(origin),
         detail={"path": str(path), "slot": str(slot)},
