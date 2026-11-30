@@ -687,3 +687,56 @@ def test_a_confirmation_is_dated_once(live, pinned, monkeypatch):
     monkeypatch.setattr(rb_versions, "_today", lambda: "2026-12-09")
     _commit_a_write(live, pinned)
     assert rb_versions.load_record().accepted[UPDATED]["confirmed_on"] == "2026-12-01"
+
+
+# ── round two's findings ─────────────────────────────────────────────────────
+
+
+def test_an_error_the_writer_does_not_convert_still_closes_the_handle(live, pinned, monkeypatch):
+    closed = []
+    real = W.close_db
+    monkeypatch.setattr(W, "close_db", lambda db: (closed.append(db), real(db)))
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("an unexpected failure after the open")
+
+    monkeypatch.setattr(W, "assert_schema_version", broken)
+    with pytest.raises(RuntimeError):
+        _write_open(live, pinned)
+    assert len(closed) == 1
+
+
+def test_a_canary_refusal_closes_the_handle(live, pinned, monkeypatch):
+    _sql(live, "DROP TABLE agentRegistry")
+    closed = []
+    real = W.close_db
+    monkeypatch.setattr(W, "close_db", lambda db: (closed.append(db), real(db)))
+    assert _refusal(live, pinned).cause.reason == "canary-read-failed"
+    assert len(closed) == 1
+
+
+def test_the_verbs_digest_covers_an_unreadable_record(live, pinned, monkeypatch):
+    _installed(monkeypatch, UPDATED)
+    _sql(live, "ALTER TABLE djmdContent ADD COLUMN Added TEXT")
+    path = rb_versions.record_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    code, clean = _accept()
+    assert code == int(ExitCode.DECISION_REQUIRED), clean
+    path.write_text('{"format": 2}')
+    code, unreadable = _accept()
+    assert code == int(ExitCode.DECISION_REQUIRED), unreadable
+    digests = {gated["cause"]["detail"]["shown"]["digest"] for gated in (clean, unreadable)}
+    assert len(digests) == 2
+
+
+def test_the_verb_refuses_a_schema_the_copy_could_not_read(live, pinned, monkeypatch):
+    _record_baseline(live, pinned)
+    _installed(monkeypatch, UPDATED)
+
+    def unreadable(db):
+        raise ValueError("no such module: nosuchmodule")
+
+    monkeypatch.setattr(rb_versions, "schema_shape", unreadable)
+    code, refused = _accept()
+    assert code == int(ExitCode.VERSION_PIN), refused
+    assert refused["cause"]["detail"]["failed_check"] == "fingerprint"

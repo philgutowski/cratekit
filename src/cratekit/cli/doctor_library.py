@@ -670,7 +670,7 @@ def _off_the_pin(
             status=Status.FAIL,
             detail=(
                 f"installed rekordbox {installed} does not match the recorded pin {pinned}, "
-                f"and a probe of a copy on {refused.get('probed_on')} refused it: the "
+                f"and was refused on {refused.get('probed_on')}: the "
                 f"{check} check {refused.get('checks', {}).get(check)}. Database writes "
                 f"are frozen by design rather than broken"
             ),
@@ -681,13 +681,18 @@ def _off_the_pin(
         if record.baseline is not None
         else rb_versions.baseline_absence(record)
     )
+    probed = (
+        "is in no readable record of a probe"
+        if record.unreadable is not None
+        else "has never been probed"
+    )
     return Finding(
         key=key,
         title=title,
         status=Status.FAIL,
         detail=(
             f"installed rekordbox {installed} does not match the recorded pin {pinned} and "
-            f"has never been probed, so database writes are frozen by design rather than "
+            f"{probed}, so database writes are frozen by design rather than "
             f"broken; {judged}"
         ),
         remedy=Remedy.ACCEPT_REKORDBOX_VERSION,

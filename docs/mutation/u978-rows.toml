@@ -252,7 +252,7 @@ new = '''remedy=Remedy.ACCEPT_REKORDBOX_VERSION,'''
 [[dropped]]
 id = "W3_open_close_on_error"
 description = "open_db: close only on RekordboxUnavailable"
-reason = "cut at the 25 row cap (METHOD); test_an_error_after_the_open_closes_the_handle pins it"
+reason = "cut at the 25 row cap (METHOD); test_an_error_the_writer_does_not_convert_still_closes_the_handle reads it since round two"
 
 [[dropped]]
 id = "S1_setup_no_fingerprint"
@@ -262,4 +262,4 @@ reason = "cut at the 25 row cap; test_setup_records_the_database_fingerprint_wit
 [[dropped]]
 id = "A1_verb_digest_unreadable"
 description = "the verb's digest leaves out the unreadable record"
-reason = "cut at the 25 row cap; test_the_verb_names_an_unreadable_record_it_would_replace_at_its_gate reads the gate"
+reason = "cut at the 25 row cap; test_the_verbs_digest_covers_an_unreadable_record reads it since round two"

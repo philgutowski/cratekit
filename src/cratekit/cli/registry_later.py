@@ -939,7 +939,7 @@ LATER_VERBS: tuple[Entry, ...] = (
         name="rekordbox.accept",
         summary=(
             "probe the installed rekordbox on a copy of the database and, after you read "
-            "the schema difference, record it as the version every write is judged by"
+            "the schema difference, record it as the version a write intent open is judged by"
         ),
         module="cratekit.cli.verbs.rekordbox_accept", builder="build",
         handler_key="rekordbox.accept",

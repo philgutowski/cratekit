@@ -640,7 +640,10 @@ def prepare_acceptance(cfg: config.Config) -> Acceptance:
     # Probed even when the record says accepted: the record alone cannot tell a
     # database changed since, and answering nothing to do there is a dead end.
     result = probe(writer.live_db_path(cfg), found, baseline=record.baseline, cfg=cfg)
-    if any(result.checks[name] != OK for name in CHECKS if name != "fingerprint"):
+    if result.shape is None or any(
+        result.checks[name] != OK for name in CHECKS if name != "fingerprint"
+    ):
+        # A schema the copy could not be read for has nothing to record.
         raise probe_refusal(result, pinned=pinned)
     if result.passed and record.accepted_against_baseline(found) is not None:
         return Acceptance(found, pinned, None, record.baseline.get("fingerprint"))

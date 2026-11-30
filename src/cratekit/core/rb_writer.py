@@ -703,13 +703,13 @@ def open_db(
 
     clear_registry_buffer()
 
-    canary(
-        db,
-        write_intent=require_closed,
-        force_cloud_canary=force_cloud_canary,
-        path=target,
-    )
     try:
+        canary(
+            db,
+            write_intent=require_closed,
+            force_cloud_canary=force_cloud_canary,
+            path=target,
+        )
         assert_schema_version(db, force=force_schema, cfg=cfg)
         _versions().after_write_open(db, opened_under, pinned=pinned_app_version(cfg))
     except BaseException:

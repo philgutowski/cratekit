@@ -1967,7 +1967,8 @@ The fingerprint is recorded by `crate setup` with the pin, or by the first
 committed write under the pinned version of a verb that opens the database to
 write. Until one is, a new version refuses those writes as before
 (`app-version-pin-drift`). A version accepted earlier whose database no longer
-matches its fingerprint refuses the same way and loses its acceptance.
+matches its fingerprint refuses with `app-version-probe-refused`, read off the
+open database with no copy, and loses its acceptance.
 
 When the check fails, those writes refuse with `app-version-probe-refused`,
 naming the check and, for the fingerprint, the tables and columns added,
@@ -2264,7 +2265,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-platform-unsupported` | `crate schedule install`, `show` and `remove` need launchd, which is macOS's. Run `crate sync night` from this platform's own scheduler, or by hand. |
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
 | `app-version-pin-drift` | rekordbox updated and no database fingerprint is recorded to judge it by. `crate rekordbox accept` with rekordbox quit ([When rekordbox updates itself](#when-rekordbox-updates-itself)). |
-| `app-version-probe-refused` | rekordbox updated and the copy's check failed; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. |
+| `app-version-probe-refused` | rekordbox updated and a check failed, on a copy or, for a version accepted earlier, on the open database; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. A failed integrity check or canary read: the database's own trouble, `crate doctor` first. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
 | `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |

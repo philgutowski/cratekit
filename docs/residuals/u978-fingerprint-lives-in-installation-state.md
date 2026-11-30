@@ -14,8 +14,8 @@ version does at the next open; the conservative call probes it again each time
 rather than remembering it refused forever, so a database put back as it was
 is accepted with no one asked, at the cost of a copy per refused open.
 
-**Measured cost.** None to a person: doctor and the GUIDE name where the
-record lives. A configuration copied to a second machine carries the pin and
+**Measured cost.** None to a person: the GUIDE names where the record lives
+(doctor names the file only when it cannot read it). A configuration copied to a second machine carries the pin and
 not the fingerprint, so that machine records its own at its first write.
 
 **Closes when:** Phillip says the fingerprint belongs in the configuration,
