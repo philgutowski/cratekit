@@ -270,6 +270,9 @@ class PortionPlan:
     #: The markers a completed files backup writes, run after its commands and
     #: never in a rehearsal; apart from ``commands``, so a skip claims too.
     claims: tuple[Command, ...] = field(default_factory=tuple)
+    #: The listings the plan ran and what they answered, carried into the
+    #: outcome ahead of the run's own commands.
+    read: tuple[tuple[Command, CommandResult], ...] = field(default_factory=tuple)
 
     @property
     def will_run(self) -> bool:
@@ -619,10 +622,17 @@ def _plan_files(
             detail=foreign,
         )
     # WHOSE THE DESTINATIONS ARE, BEFORE ANYTHING IS WALKED OR SENT: another
-    # library's mirror would be synced into a copy of this one (U977).
-    owned = backup_owner.destinations(
-        cfg, rclone=rclone, runner=subprocess_runner if runner is None else runner
-    )
+    # library's mirror would be synced into a copy of this one (U977). What
+    # was read rides the plan, so the outcome names every command rclone ran.
+    read: list[tuple[Command, CommandResult]] = []
+    lister = subprocess_runner if runner is None else runner
+
+    def reading(command: Command) -> CommandResult:
+        result = lister(command)
+        read.append((command, result))
+        return result
+
+    owned = backup_owner.destinations(cfg, rclone=rclone, runner=reading)
     shown = tuple(
         {"key": o.key, "location": o.location, "verdict": o.verdict.value} for o in owned
     )
@@ -677,7 +687,10 @@ def _plan_files(
             refusal=Refusal.LIBRARY_ROOT_UNPROVEN,
             detail=unproven,
         )
-    proof = {"root_dev": root_dev, "held": held, "destinations": shown, "claims": claims}
+    proof = {
+        "root_dev": root_dev, "held": held, "destinations": shown, "claims": claims,
+        "read": tuple(read),
+    }
     # A ROOT HOLDING NONE OF THE LIBRARY'S FILES IS MIRRORED DELETING NOTHING,
     # whatever is on record, unless emptied on purpose: a failed run can have
     # sent files no census counted. A skip runs nothing and a quick run archives
@@ -1136,7 +1149,8 @@ def run_backup(
         failed: CommandResult | None = None
         # Every runner call goes through ``recorded``, the prune's included, so
         # ``executed`` and ``results`` are built by the same calls.
-        executed: list[Command] = []
+        executed: list[Command] = [command for command, _ in entry.read]
+        results.extend(result for _, result in entry.read)
         comparison: Mapping[str, object] | None = None
         quick: list[tuple[Command, CommandResult]] = []
         marker_failed = False

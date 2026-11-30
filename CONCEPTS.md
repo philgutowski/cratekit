@@ -609,6 +609,15 @@ dated snapshot, after the database set. Only a snapshot marked for this library
 can be a restore's default; others restore only when **named**, typed by a
 person.
 
+### Destination marker
+The same empty file `library-volume.<identity>` in the top folder of a files
+mirror (`backup.dest`) and its archive root (`backup.archive_root`), naming the
+library they belong to (U977). Written when a files backup to them first
+completes, kept out of the sync by an anchored exclude, and read by one rule
+(`modules/tools/backup_owner.py`) that the backup, setup, doctor and the
+restore of the mirror share. Two libraries may share a snapshot root, never a
+marked destination.
+
 ### Bare metal recovery
 Recovery onto a replacement drive when the library volume is gone, unlike a
 **restore** to an earlier state. It passes substitute gates (library truly

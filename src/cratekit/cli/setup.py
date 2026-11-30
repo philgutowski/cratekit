@@ -796,6 +796,51 @@ def _refuse_a_database_that_is_not_one(cfg: config.Config) -> None:
         pass
 
 
+def _refuse_another_librarys_destination(cfg: config.Config, machine: doctor.Probes) -> str:
+    """Refuse, writing nothing, a mirror or archive root another library holds (U977).
+
+    The rule is the backup's own, over one listing of each destination. Asked
+    only when the backup module is on and both are recorded; a destination
+    nobody could read, or no rclone, is said and left to the first backup,
+    which refuses it then. Returns what was read, or empty when not asked.
+    """
+    if "backup" not in cfg.membership().modules:
+        return ""
+    if not (cfg.backup.dest or "").strip() or not (cfg.backup.archive_root or "").strip():
+        return ""
+    rclone = machine.find_binary("rclone")
+    if rclone is None:
+        return (
+            "rclone is not installed here, so whose the backup destinations are was "
+            "not read; the first backup reads it and refuses another library's"
+        )
+    from cratekit.cli import exit_codes as reservations
+    from cratekit.modules.tools import backup, backup_owner
+
+    owned = backup_owner.destinations(cfg, rclone=rclone, runner=machine.backup_runner)
+    refused = next(
+        (o for o in owned if o.verdict in (backup_owner.Verdict.FOREIGN,
+                                           backup_owner.Verdict.UNMARKED)),
+        None,
+    )
+    if refused is not None:
+        slug = str(backup.Refusal.DESTINATION_FOREIGN)
+        raise CratekitError(
+            Cause(
+                reason=slug,
+                message=refused.detail.replace(
+                    "nothing was sent or archived", "nothing was saved"
+                ),
+                remediation=reservations.remediation_for(slug),
+                scope=Scope.RUN,
+                origin=("cli.setup",),
+                detail={"key": refused.key, "location": refused.location,
+                        "verdict": refused.verdict.value, "owners": list(refused.owners)},
+            )
+        )
+    return "; ".join(backup_owner.described(o) for o in owned)
+
+
 def _propose_pin(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) -> bool:
     """Offer the installed rekordbox version as the pin. Return whether it was taken.
 
@@ -1432,6 +1477,11 @@ def setup(ctx: "Context") -> Envelope:
     cfg = config.from_dict(document)
     # Before anything is proposed or saved (R-663).
     _refuse_a_database_that_is_not_one(cfg)
+    # Another library's backup destination is refused here, not at the first
+    # backup (U977); what was read is said.
+    said = _refuse_another_librarys_destination(cfg, machine)
+    if said:
+        wizard.note("setup.backup_destinations", "backup destinations", doctor.Status.INFO, said)
     # The pin and the drive rule go into the same document so the file is saved
     # once, leaving no window with them missing (R-372).
     _propose_pin(wizard, document, cfg)

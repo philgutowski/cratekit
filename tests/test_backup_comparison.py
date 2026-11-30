@@ -191,7 +191,10 @@ def test_nothing_changed_sends_nothing_and_says_so(cfg, real_rclone, payload, tm
     assert said["sent"] == 0, said
     assert said["checked"] == 3, said
     assert isinstance(said["seconds"], float) and said["seconds"] > 0, said
-    assert _held(_folder(tmp_path, cfg.backup.archive_root)) == {}
+    # Nothing archived: the archive root holds only the marker naming its library (U977).
+    assert _held(_folder(tmp_path, cfg.backup.archive_root)) == {
+        backup.identity_marker(cfg.library.volume_id): b""
+    }
 
 
 @MODES

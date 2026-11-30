@@ -28,8 +28,10 @@ from cratekit.modules.tools.backup import (
     IDENTITY_MARKER_PREFIX,
     LIST_DESTINATION,
     RCLONE_DIRECTORY_NOT_FOUND,
+    BackupRefused,
     Command,
     CommandResult,
+    Refusal,
     Runner,
     identity_marker,
 )
@@ -86,6 +88,15 @@ class Ownership:
 def listing(rclone: str, location: str) -> Command:
     """The one call that reads a destination: its top folder, files and folders."""
     return Command(label=LIST_DESTINATION, argv=(rclone, "lsf", f"{location}/"))
+
+
+def _listed(runner: Runner, rclone: str, location: str) -> CommandResult:
+    """One listing, an rclone that could not be started read as a failed one,
+    never as an answer."""
+    try:
+        return runner(listing(rclone, location))
+    except OSError as exc:
+        return CommandResult(returncode=-1, stderr=str(exc))
 
 
 def claim_command(rclone: str, ownership: Ownership) -> Command | None:
@@ -200,7 +211,7 @@ def destinations(
     whose = cfg.library.volume_id if identity is None else identity
     mirror = str(cfg.backup.dest or "")
     places = ((MIRROR_KEY, mirror), (ARCHIVE_KEY, str(cfg.backup.archive_root or "")))
-    results = [(key, location, runner(listing(rclone, location))) for key, location in places]
+    results = [(key, location, _listed(runner, rclone, location)) for key, location in places]
     recorded: str | None = None
     unread = ""
     if any(r.returncode == 0 and r.stdout.strip() for _, _, r in results):
@@ -223,6 +234,51 @@ def first_refused(found: Sequence[Ownership]) -> Ownership | None:
     return None
 
 
+def assert_mirror_restorable(
+    cfg: config.Config, *, rclone: str, runner: Runner, identity: str | None, stated: bool,
+) -> None:
+    """Refuse a restore of a files mirror marked for another library (U977).
+
+    ``identity`` is the one the restore expects, ``stated`` whether a person
+    named it with ``--snapshot-volume``. An unmarked mirror passes, as every
+    mirror written before the markers does; a listing that fails refuses.
+    """
+    location = str(cfg.backup.dest or "")
+    found = decide(
+        MIRROR_KEY, location, _listed(runner, rclone, location),
+        identity=identity, recorded=None, mirror=location,
+    )
+    if found.verdict is Verdict.UNREADABLE:
+        raise BackupRefused(
+            Refusal.DESTINATION_UNREADABLE,
+            f"the mirror {location} could not be listed, so which library it belongs "
+            f"to is unknown; a restore is not planned against a mirror this account "
+            f"cannot see, and nothing was pulled or cleared",
+        )
+    if found.verdict is not Verdict.FOREIGN:
+        return
+    expected = session.normalize_identity(identity) if identity is not None else None
+    whose = (
+        f"the volume this restore was told to expect is {expected or 'empty'}"
+        if stated
+        else f"this library is recorded as volume {expected}"
+        if expected
+        else f"this library records no {config.VOLUME_IDENTITY_KEY} to compare it with"
+    )
+    if len(found.owners) > 1:
+        named = (
+            f"carries {len(found.owners)} identities, {' and '.join(found.owners)}, so two "
+            f"libraries wrote into it and no named volume can vouch for it"
+        )
+    else:
+        named = (
+            f"is marked as the backup of the library on volume {found.owners[0] or '(empty)'}, "
+            f"and {whose}. Restoring it would put another library's files here; if it is "
+            f"the one to restore, name its volume with --snapshot-volume {found.owners[0]}"
+        )
+    raise BackupRefused(Refusal.DESTINATION_FOREIGN, f"the mirror {location} {named}")
+
+
 def described(ownership: Ownership) -> str:
     """One line saying whose a destination is, for doctor and setup."""
     where = f"{ownership.key} ({ownership.location})"
@@ -239,7 +295,7 @@ def described(ownership: Ownership) -> str:
 
 
 __all__ = [
-    "ARCHIVE_KEY", "CLAIMING", "DESTINATION_KEYS", "MIRROR_KEY", "REFUSED", "Ownership",
+    "ARCHIVE_KEY", "CLAIMING", "assert_mirror_restorable", "DESTINATION_KEYS", "MIRROR_KEY", "REFUSED", "Ownership",
     "Verdict", "claim_command", "decide", "described", "destinations", "first_refused",
     "listing",
 ]

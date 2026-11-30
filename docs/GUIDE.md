@@ -1883,6 +1883,29 @@ remote, so a remote holding files it lacks fails that run rather than
 archiving them; a skip and a quick run of its state folder are planned as
 any other.
 
+**Each library backs up to its own mirror and archive root.** Two libraries
+may share one cloud drive, never `backup.dest` or `backup.archive_root`: a
+second library synced onto the first one's mirror would turn it into a copy of
+itself. So each of the two carries a marker, the empty file
+`library-volume.<identity>` in its top folder, written by the first files
+backup to complete there (a rehearsal writes none) and kept out of the sync,
+which is why the first backup after upgrading is a full check. Before anything
+is sent, the files backup lists each of the two once and refuses
+`backup-destination-foreign` when one is marked for another library, or holds
+files and no marker while this library's record of its backups names no
+completed backup to `backup.dest`; it refuses `backup-destination-unreadable`
+when one cannot be listed. Nothing is sent or archived either way. An empty or
+absent folder is claimed by the first backup that completes, and a mirror this
+library wrote before the markers existed is claimed with no step. A library
+whose `volume_id` is not recorded, or not a plain name, writes no marker and is
+warned. `crate setup` reads the same markers when the module is on and refuses
+another library's destination before saving, and doctor's
+`backup.destinations` says whose each one is. `db_dest_root` **may** be shared:
+each dated snapshot carries its own marker, the analysis share is kept per
+identity, and a restore with no stamp takes the newest of the eight newest
+snapshots marked for this library, so a library whose snapshots are more than
+eight behind another's on the same root is restored by naming its stamp.
+
 A quick run that completes resets the files age, since the remote then holds
 everything. A skip resets it too, because the comparison proved nothing
 changed. The database is snapshotted only when it differs from the last
@@ -1910,7 +1933,9 @@ needs `--discard SESSION_ID` for each.
 - `--from-backup` pulls the newest snapshot of this library's volume;
   `--snapshot STAMP` names one; `--snapshot-volume IDENTITY` accepts a
   snapshot taken before a drive was replaced, for that one restore;
-  `--include-mirror` pulls the music too.
+  `--include-mirror` pulls the music too, and refuses a mirror marked for
+  another library unless `--snapshot-volume` names that library's volume, as
+  `restore bare-metal` does.
 - `--target DIR` rehearses the database half elsewhere, rolling nothing back,
   and refuses the library or anything inside it. It puts `share` back beside
   the restored database; a live restore withholds it, so move it into place
@@ -2145,6 +2170,8 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
+| `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
+| `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
 | `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |
