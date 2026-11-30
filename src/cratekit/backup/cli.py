@@ -166,7 +166,7 @@ def _files_sentence(row: dict, rehearsed: bool) -> str:
     if kind == backup.KIND_SKIPPED:
         return (
             f"the files are what the last completed backup left, checked{took} "
-            f"without listing the remote, so nothing was sent"
+            f"without listing the remote's contents, so nothing was sent"
             + ("" if rehearsed else " and their age was reset")
         )
     if kind == backup.KIND_QUICK:
@@ -182,7 +182,7 @@ def _files_sentence(row: dict, rehearsed: bool) -> str:
         return (
             f"against the record of the last completed backup the files had "
             f"{found}, and rclone {verb} {number('sent')} and archived "
-            f"{number('archived')}{took}, listing nothing on the remote"
+            f"{number('archived')}{took}, listing none of the remote's contents"
         )
     why = row.get("why") or "one was asked for"
     return f"the files were compared with the whole remote{took}, because {why}"
@@ -689,6 +689,9 @@ def perform_backup(
             check=bool(payload.get(CHECK)),
             emptied=bool(payload.get(EMPTIED)),
             only=portion,
+            # The same runner as the run, so the rehearsal lists the
+            # destinations the way the run does (U977).
+            runner=runner,
         )
     except backup.BackupRefused as exc:
         raise _engine_refusal(

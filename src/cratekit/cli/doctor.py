@@ -35,6 +35,7 @@ from cratekit.cli import gates, output, registry, render
 from cratekit.cli.doctor_backup import (
     FULL_COMPARISON_DUE_DAYS,  # noqa: F401
     _check_backup_acknowledgment,
+    _check_backup_destinations,
     _check_backup_portion,
     _check_backup_remote,
     _check_deadca7_push,
@@ -262,6 +263,7 @@ CHECKS: tuple[Check, ...] = (
     Check("backup.full_comparison", _check_full_comparison),
     Check("backup.full_check", _check_full_check),
     Check("backup.remote", _check_backup_remote),
+    Check("backup.destinations", _check_backup_destinations),
     # After the backup checks, since it compares with the database age (U185).
     Check("deadca7.push", _check_deadca7_push),
     Check("session.unresolved", _check_unresolved_session),

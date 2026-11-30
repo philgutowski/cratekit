@@ -1881,7 +1881,9 @@ long it took and when the next full check is due:
   doctor's `backup.full_comparison` asks for one every thirty days.
 - **quick**: between full checks, the library is compared with Cratekit's own
   record of what the last backup left, and only the files added, changed or
-  removed are sent or moved to the dated archive, without listing the remote.
+  removed are sent or moved to the dated archive, without listing the
+  remote's contents (only the top folders of the mirror and the archive root,
+  below).
 - **skip**: nothing changed, so nothing is sent.
 
 Before any of the three, the files backup proves the root is the library,
@@ -1901,6 +1903,35 @@ one emptied before, is mirrored with rclone told to delete nothing from the
 remote, so a remote holding files it lacks fails that run rather than
 archiving them; a skip and a quick run of its state folder are planned as
 any other.
+
+**Each library backs up to its own mirror and archive root.** Two libraries
+may share one cloud drive, never `backup.dest` or `backup.archive_root`: a
+second library synced onto the first one's mirror would turn it into a copy of
+itself. So each of the two carries a marker, the empty file
+`library-volume.<identity>` in its top folder, written by the first files
+backup there before it sends anything, so a first backup cut off part way is
+retried as this library's (a rehearsal writes none; a marker that cannot be
+written stops the backup before it sends), and kept out of the sync, which is
+why the first backup after upgrading is a full check. Before anything
+is sent, the files backup lists each of the two once and refuses
+`backup-destination-foreign` when one is marked for another library, or holds
+files and no marker while this library's record of its backups does not name
+it (the record names the mirror of the last completed files backup, and its
+archive root once a backup since the markers were introduced has completed); it refuses `backup-destination-unreadable`
+when one cannot be listed, a skip and a quick run included, since each lists
+the two top folders. Nothing is sent or archived either way. An empty or
+absent folder is claimed by the first backup to it, and a mirror this library
+wrote before the markers existed is claimed with no step. A library whose
+`volume_id` is not a plain name, a UUID or serial, writes no marker and is
+warned: nothing then keeps another library off its destinations, and a first
+backup of it cut off part way is refused when retried, which an empty folder
+answers. `crate setup` reads the same markers when the module is on and refuses
+another library's destination before saving, and doctor's
+`backup.destinations` says whose each one is. `db_dest_root` **may** be shared:
+each dated snapshot carries its own marker, the analysis share is kept per
+identity, and a restore with no stamp takes the newest of the eight newest
+snapshots marked for this library, so a library whose snapshots are more than
+eight behind another's on the same root is restored by naming its stamp.
 
 A quick run that completes resets the files age, since the remote then holds
 everything. A skip resets it too, because the comparison proved nothing
@@ -1929,7 +1960,9 @@ needs `--discard SESSION_ID` for each.
 - `--from-backup` pulls the newest snapshot of this library's volume;
   `--snapshot STAMP` names one; `--snapshot-volume IDENTITY` accepts a
   snapshot taken before a drive was replaced, for that one restore;
-  `--include-mirror` pulls the music too.
+  `--include-mirror` pulls the music too, and refuses a mirror marked for
+  another library unless `--snapshot-volume` names that library's volume, as
+  `restore bare-metal` does.
 - `--target DIR` rehearses the database half elsewhere, rolling nothing back,
   and refuses the library or anything inside it. It puts `share` back beside
   the restored database; a live restore withholds it, so move it into place
@@ -1942,7 +1975,14 @@ needs `--discard SESSION_ID` for each.
   it again; a mirror half that stopped needs nothing removed. A recovery that
   completes records the recovered state as the new drive's. Afterwards run `crate doctor` and
   `crate setup --library-root PATH --volume-id ID` to record the new drive,
-  then `crate converge`.
+  then `crate converge`. The mirror and the archive root still carry the
+  lost drive's marker, so setup refuses `backup-destination-foreign` and
+  names the file `library-volume.<old identity>`: delete it from both with
+  `rclone deletefile` and run setup again. The recovered library's record of
+  its backups claims them for the new drive at its next backup when the
+  mirror carried that record, which it does from the second backup sent to
+  it; a library recovered after only one, refused again, backs up to empty
+  folders instead.
 
 ### Give a second person their own library
 
@@ -2222,6 +2262,8 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
+| `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
+| `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
 | `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |
