@@ -398,7 +398,8 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
         "credential.provider", "credential.recognition",
         *(f"binary.{name}" for name in doctor.BINARY_NAMES), "adapter.contract",
         *(f"backup.age.{portion}" for portion in backup_facts.PORTIONS), "backup.acknowledgment",
-        "backup.full_comparison", "backup.full_check", "backup.remote", "deadca7.push",
+        "backup.full_comparison", "backup.full_check", "backup.remote", "backup.destinations",
+        "deadca7.push",
         "session.unresolved", "runs.open-gates", "provider.isrc-cache", "provider.budget",
         "sync.night", "tree.registry", "repo.commit_hook", "install.extras", "install.release",
     )

@@ -934,6 +934,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "snapshot-name-invalid": ExitCode.PRECONDITION,
         "snapshot-library-mismatch": ExitCode.PRECONDITION,
         "snapshot-identity-unrecorded": ExitCode.PRECONDITION,
+        # U977. A files destination another library's, and one unread.
+        "backup-destination-foreign": ExitCode.PRECONDITION,
+        "backup-destination-unreadable": ExitCode.UPSTREAM_UNAVAILABLE,
         # ── U40's refusal ──
         # An empty folder for the destructive genre correction; never defaulted
         # to the working directory.
