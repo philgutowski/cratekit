@@ -1513,3 +1513,515 @@ is not told the tag column of the json is unknown rather than false.
 **Closes when:** the line, or a warning, names the tag not read; the card that
 makes the check's vocal output something a person decides on (U972 or U973)
 is the place. Ledger only: a wording finding.
+
+---
+
+## R-2100. A block level clone of the library drive carries its volume identity, so the volume record cannot tell it from the source
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** The volume record and the fork's target gate tell drives
+apart by volume identity. A block level clone of a drive (a disk utility's
+restore, `dd`) keeps the source's volume UUID, so a cloned drive reads as the
+library's own: the record passes it and the fork refuses it as the source.
+
+**Measured cost.** Read, not driven: no macOS volume in the container.
+Preflight's identity is the only signal any gate here has.
+
+**Closes when:** a second signal beside the identity, such as a token written
+into the volume record and the configuration together, tells a clone apart,
+or the guide says a clone needs a new identity before it is used.
+
+---
+
+## R-2101. A copy made without the fork is refused at the session gates and by setup, not by a verb that writes library state without passing the gates
+
+**Found:** at the build of #1105, U975, 2026-11-30.
+
+**The mechanism.** The brief asks that every writing verb refuse library state
+found on a volume of another identity. U975 put the check in
+`session.assert_gates`, the one entry every destructive operation passes
+(KTD24), and in `crate setup`. A verb that writes only library state files,
+through `config.atomic_write_bytes` or a store's own lock, without opening a
+gated session (a sync record, a watermark, a review answer) is not refused on
+such a copy. The conservative call was the gate rather than every state
+writer, since a check in the write primitive would read the volume record on
+every write of every file.
+
+**Measured cost.** Not driven: which verbs write library state on a plain copy
+without reaching the gates was not enumerated. On a plain copy every database
+writer, restore and backup refuses.
+
+**Closes when:** the verbs that write library state without the gates are
+listed, and each either opens a gated session or reads the volume record
+before its first write, with a test per verb.
+
+---
+
+## R-2102. A fork copies over a file the target already holds at the same path
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** `assert_fork_target` in `cli/fork.py` refuses a target
+holding a library state folder or a database where this library's lands, as
+the brief asks, and nothing else. The music half is an `rclone copy`, which
+replaces a file of the same relative path that differs. Its own steps say
+"name an empty drive", which the gate does not hold the target to.
+
+**Measured cost.** Driven by the round one review with a hand made target
+holding its own `Music/...flac` and `PIONEER/USBANLZ/...DAT`: both ended with
+the source's bytes, nothing refused. The real producer, a drive that already
+carries a rekordbox export or another person's music, was not driven.
+
+**Closes when:** the gate refuses a target holding any file the music half
+would write, or the copy is told to leave existing files alone and the check
+names them, with a test.
+
+---
+
+## R-2103. A fork of a library whose rekordbox database sits outside the library root is not driven by a test
+
+**Found:** at the build of #1105, U975, 2026-11-30.
+
+**The mechanism.** The fork's database half is the restore's own plan,
+`backup.plan_restore` with the target as its target, so a database outside
+the root lands on the fork under its own name at the drive's top, and an
+analysis share outside the root is pulled from the backup's share mirror
+beside it. `tests/test_fork.py` builds a library whose database is under the
+root only.
+
+**Measured cost.** Not driven. The second person's `crate setup` asks where
+the database is, so a database at the fork's top is found by its answer;
+whether rekordbox on the second Mac opens it there is the attended check's.
+
+**Closes when:** a fork of a library in the outside layout is driven in the
+suite, the database and the share read back on the fork, or the attended
+sitting proves it.
+
+---
+
+## R-2104. A fork finishes without an outside analysis share the remote does not hold and says nothing of it, and three wordings mislead
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** With the database outside the library root and no share
+mirror on the remote, the restore plan reports `ShareRestore.ABSENT`, which
+`fork_library` drops: the fork finishes and its payload does not say the
+analysis files did not come. An unmarked snapshot named with `--snapshot`
+is refused with the restore's sentence "It is pulled only when it is named"
+followed by the fork's step to take a backup. A stamp in the same second as
+the database's last change refuses. A finished fork prints its plan payload
+and nothing of the target or of the second Mac's next step.
+
+**Measured cost.** Driven by the round one review on fixtures; the share's
+absence on a real backup's remote was not measured, since a real backup
+carries an outside share.
+
+**Closes when:** the fork's payload carries the share's answer and warns on
+ABSENT, the unmarked snapshot refusal says the fork never takes one, and the
+human output names the target and the next step.
+
+---
+
+## R-2105. A bare metal recovery stopped in its database half is refused by the gates as a copy made without the fork
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** A recovery records the replacement drive's identity only
+when its session body completes (`records_target_volume` in
+`core/restore_recovery.py`). One stopped in the database half leaves the lost
+drive's volume record the mirror carried. A gated session on that drive then
+refuses `library-copied-without-fork` and names the fork, from a drive that
+is dead.
+
+**Measured cost.** Driven by the round one review: the sentence is false and
+its remedy cannot be followed. The recovery's own documented rerun completes
+and records the new drive, which clears it.
+
+**Closes when:** the recovery records the replacement drive's identity as
+soon as the mirror half lands, or the gates name the recovery's rerun when a
+recovery lock or record says one is in progress.
+
+---
+
+## R-2106. An owner who copies their own library to a new drive is refused as a copy made without the fork, and sent to a verb that drops their account state
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** The volume record names the drive the library's state
+belongs to. An owner who copies their whole library onto a bigger drive by
+hand, then records the new drive's identity in the configuration, is refused
+by setup and every gated session with `library-copied-without-fork`, whose
+remedy is the fork. A fork starts their pairs, watermarks, marks and backup
+facts empty, which is right for a second person and wrong for the same one.
+The brief puts repairing a copy in place out of scope, so the conservative
+call was to refuse.
+
+**Measured cost.** Driven by the round one review through setup. The owner's
+way through today is bare metal recovery onto the new drive, which records
+it; no verb moves a present library to a new drive and keeps its state.
+
+**Closes when:** Phillip decides whether a move of one's own library is a
+verb of its own, which rewrites the volume record after checking the source
+drive is the recorded one; it is a product question, so it goes to the
+decisions page by way of a card.
+
+---
+
+## R-2107. A path the fork moves comes out in composed form whatever form it was stored in
+
+**Found:** at the review of #1105, U975, round two, 2026-11-30.
+
+**The mechanism.** Round one made `_moved` and `_moved_prose` in
+`cli/fork.py` compare a stored path with the source root in composed (NFC)
+form, so a decomposed root matches. They also write the moved value back in
+composed form, so a decline's `resolved` path stored decomposed and a
+calibration note are rewritten composed on the fork.
+
+**Measured cost.** Driven by a one line script in the round two review; no
+reader of either value was driven. Every comparison in the product passes
+through `locations.norm_for_compare`, which makes the two forms equal.
+
+**Closes when:** the moved value keeps the stored form of its remainder, or a
+reader is shown to compare it raw.
+
+---
+
+## R-2108. Setup at a fork leaves a kept location prefix rule that maps the rows onto the first person's drive
+
+**Found:** at the review of #1105, U975, round two, 2026-11-30.
+
+**The mechanism.** `_propose_prefix_map` in `cli/setup.py` leaves a recorded
+`library.location_prefix_map` alone. On a Mac whose configuration was made
+for the first library, setup pointed at a finished fork records the fork's
+root and identity and keeps the first library's rule, so a row rekordbox
+recorded under the base drive resolves under the first person's drive.
+
+**Measured cost.** Driven in two halves by the round two review: setup kept
+the rule ("already records 1 rule; left alone"), and a hand written rule of
+that shape resolved a row onto the first drive. No verb was driven onto the
+first drive's files. The guide now says to remove the rule before running
+setup at the fork on such a Mac; the second person's own Mac has no rule to
+keep.
+
+**Closes when:** setup at a finished fork sets aside a kept rule whose target
+is not under the fork's root and offers the fork's, with a test.
+
+---
+
+## R-2109. Setup neither compares nor records the volume where the platform reports no identity
+
+**Found:** at the build of #1105, U975, 2026-11-30.
+
+**The mechanism.** `crate setup` compares the library's volume record with
+the identity it resolved, and writes the record only on a volume whose
+identity it proved (`_record_library_volume`). On a platform with no identity
+adapter, or a volume whose identity cannot be read, `library.volume_id` is
+whatever was typed, so setup refuses nothing it cannot prove and writes no
+record; the record is then gained at the first gated session, which needs the
+identity at destructive strength anyway.
+
+**Measured cost.** Not driven on such a platform; macOS reads every volume's
+identity, so Phillip's library and a fork on a Mac are not reached.
+
+**Closes when:** a platform without an adapter is supported, and setup says
+in a note that the copy check could not run.
+
+---
+
+## R-2110. That a preserving copy cannot set a file's change time was measured on the container's filesystem only
+
+**Found:** at the review of #1105, U975, round two, 2026-11-30.
+
+**The mechanism.** `last_database_write` in `cli/fork.py` reads the later of
+each database file's modification and change times, because a restore copies
+the capture's modification time back and the change time it cannot set says
+the file changed. That was measured on ext4 in the container. The library
+drive's filesystem (APFS, or exFAT on a drive shared with another system) was
+not measured, and exFAT keeps no inode change time of its own.
+
+**Measured cost.** Unmeasured, the reachability of a rolled back database
+reading as unchanged on the real drive. METHOD's fourth pattern: the
+justifying number was taken on a fixture's filesystem.
+
+**Closes when:** the modification and change time of `master.db` after a
+restore are read on the real library drive at an attended sitting (named in
+U975's OWED paragraph), and the check is held to what that shows.
+
+---
+
+## R-2111. The fork's copy compares by size and time, so a rerun leaves a damaged file the check keeps refusing
+
+**Found:** at the review of #1105, U975, round one, 2026-11-30.
+
+**The mechanism.** The music half's `rclone copy` in `cli/fork.py` compares
+files by size and modification time, rclone's default; the `rclone check`
+after it compares by hash. A file damaged on the target with its size and
+time intact fails the check, and a rerun's copy skips it as unchanged, so
+the fork stays unfinished on every rerun.
+
+**Measured cost.** Not driven: no rclone in the container, and the stand in
+copies every file. Read from rclone's documented defaults by the round one
+review.
+
+**Closes when:** the copy passes `--checksum`, or a failed check names the
+files that differ and the rerun copies those, measured against real rclone.
+
+---
+
+## R-2112. The fork's own refusal of an unmarked snapshot kills no test, since the restore plan refuses one again under it
+
+**Found:** at the mutation table of #1105, U975, row F7, 2026-11-30.
+
+**The mechanism.** `snapshot_for_fork` in `cli/fork.py` resolves the snapshot
+with `accept_unrecorded=False`, and `fork_library` plans the database half
+through `backup.plan_restore` with `accept_unrecorded=False` again. Reverting
+the first alone (row F7 of `docs/mutation/u975.md`) kills 0 of 23,654, since
+the second refuses the same unmarked snapshot before the first write.
+
+**Measured cost.** None while both layers stand. The composite, both reverted
+together, was not measured: the driver's rows each edit one place and the
+table is at its cap of 25.
+
+**Closes when:** the composite row is measured, or one of the two layers is
+removed and the other is the named guard.
+
+---
+
+## R-2113. U977 reads the brief's "check run" as the dry run rehearsal, so a backup run with --check claims an unmarked destination like any backup
+
+**Found:** at the build of #1107, U977, 2026-11-30.
+
+**The mechanism.** The brief says the check run and the plan report the same
+verdict as the real run and write no marker. `crate backup run --dry-run` is
+the rehearsal and writes none (`run_backup` runs the claims only when
+`dry_run` is false). `crate backup run --check` is a real full check that
+transfers, so it claims an empty or recorded destination,
+as any real backup does, before it sends. Both report the same verdict, read by the same
+plan. The conservative reading was taken since a `--check` run already sends
+and archives.
+
+**Measured cost.** None driven: a person who reads "check" as the full check
+sees a marker written by it, which is what the next ordinary backup would
+write anyway.
+
+**Closes when:** Phillip says which he meant; ledger only.
+
+---
+
+## R-2114. A library made by copying another's drive carries its record of backups, which claims the first library's mirror while that mirror is still unmarked
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** An unmarked destination holding files is claimed by the
+library whose files fact records a completed backup to it
+(`backup_owner._vouched`). The fact lives in the library's state folder, so a
+second library made by copying the first one's drive, then given its own
+volume identity and left on the same `backup.dest`, carries the first
+library's fact and claims its mirror at its first backup, if the first
+library has not backed up since U977 and so not yet marked it. Once the first
+library's mirror carries its marker, the copy is refused.
+
+**Measured cost.** Driven at round one with a directory copy of the library,
+not a product verb: the copy's backup rewrote the first library's mirror,
+with what it replaced in the dated archive. `crate fork` (U975, #1105), merged
+into this branch before it landed, leaves the fact file behind
+(`ForkAnswer.LEFT_BEHIND` in `core/state_files.py`), so the fork is not a
+producer; a copy made outside the product is.
+
+**Closes when:** the first library's next backup marks its destinations,
+which the attended sitting for the second library (#1108) runs first, or the
+fact records the identity that wrote it and a copy's differing identity
+vouches for nothing. Ledger only.
+
+---
+
+## R-2115. --snapshot-volume names the identity both the snapshot and the mirror of a restore are held to, so naming another library's mirror also names its snapshot
+
+**Found:** at the build of #1107, U977, 2026-11-30.
+
+**The mechanism.** `crate restore run --include-mirror` and `crate restore
+bare-metal` refuse a mirror marked for another library unless
+`--snapshot-volume` names it (`backup_owner.assert_mirror_restorable`). The
+same flag is the identity the snapshot is held to, so a person cannot pull
+library A's database with library B's mirror in one restore. That is the
+conservative pairing: a recovery mixing two libraries is not a case the brief
+asks for, and the flag was already the one place a person names an identity.
+
+**Measured cost.** None driven; a mixed restore takes two restores.
+
+**Closes when:** a person asks for a mixed restore; ledger only.
+
+---
+
+## R-2116. A restore of the mirror reads whose the mirror is only after its gate is answered, so a person approves a plan the run then refuses
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** `crate restore run --from-backup --include-mirror` offers
+its gate with the mirror in the plan before `plan_restore` lists the mirror;
+the listing runs in the second act, under the gate, through
+`backup_owner.assert_mirror_restorable`, and refuses there
+(`backup-destination-foreign`, or `backup-destination-unreadable`). A snapshot
+mismatch, read by `resolve_snapshot` before the gate, refuses earlier.
+
+**Measured cost.** Driven at round one: the first act exits 10 offering the
+mirror, the second exits 30 (41 when unlistable). Nothing is pulled or
+cleared, so the cost is one approval given over a plan that cannot run.
+
+**Closes when:** the offer reads the mirror's marker before the gate, as it
+reads the snapshot's. Ledger only.
+
+---
+
+## R-2117. Two libraries whose first backups to one empty destination list it before either writes its marker both claim it, and both are refused from then on
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** The plan lists a destination, and the run writes the
+marker as its first act. Two libraries planning against the same empty folder
+inside that window both find it empty and both write their markers; the
+folder then carries two identities and both libraries are refused
+`backup-destination-foreign`, which names both. Round one's fix moved the
+marker ahead of the transfer, so the window is the time between the listing
+and the marker, not the length of the sync.
+
+**Measured cost.** Driven at round one by interleaving two plans and two runs
+in one process, before the fix narrowed it; no two machines were driven. No
+data is lost: both are refused before either sends again.
+
+**Closes when:** two libraries are seen claiming one folder at once, then a
+claim that reads the folder back after writing. Ledger only.
+
+---
+
+## R-2118. Doctor fails backup.destinations for a library whose drive is unplugged before its first marked backup, saying the record names no backup
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** `doctor_backup._check_backup_destinations` reads the files
+fact from the library's state folder. With the drive unplugged the fact
+cannot be found, so an unmarked mirror holding files reads as no record and
+the check fails, telling the person to name an empty folder. The backup
+itself refuses `library-root-absent` first, correctly.
+
+**Measured cost.** Driven at the check function, not the verb: a false
+instruction in doctor, for a library that has not backed up since U977 and
+whose drive is unplugged. It ends at that library's first marked backup.
+
+**Closes when:** the check says the record could not be read when the library
+root is absent. Ledger only.
+
+---
+
+## R-2119. The listing doctor and setup make of each backup destination has no timeout, where doctor's other probes stop at ten seconds
+
+**Found:** at the review of #1107, U977, round one, 2026-11-30.
+
+**The mechanism.** `doctor_model.Probes.backup_runner` runs the backup's own
+`subprocess_runner`, which sets no timeout, so a remote that hangs holds
+`crate doctor` and `crate setup` as long as rclone waits. Setup lists both
+destinations and then runs doctor, which lists them again.
+
+**Measured cost.** Not driven: no hanging remote was available here.
+
+**Closes when:** the probe runs with a timeout and a timed out listing reads
+as unread. Ledger only.
+
+---
+
+## R-2120. A library recovered onto a replacement drive after only one backup cannot claim its own mirror, since the mirror never carried its record of backups
+
+**Found:** at the review of #1107, U977, round two, 2026-11-30.
+
+**The mechanism.** The mirror carries the files fact only from the second
+transferring backup on, since the fact is written after each sync and rides
+the next one. A library whose drive dies after its first backup is recovered
+by `crate restore bare-metal` with no fact; `crate setup --volume-id` then
+refuses the mirror marked for the lost drive's identity, and once the person
+deletes the markers as the refusal says, the mirror is unmarked, holds files
+and is vouched for by nothing, so setup, doctor and backup refuse it as
+unmarked. The way on is an empty folder, which uploads the library again.
+The refusal, the reserved steps and the guide now say so rather than promise
+the claim. No product path moves a marker, the conservative call: a library
+made by forking another and keeping its record could use one to take the
+first library's mirror.
+
+**Measured cost.** Driven at round two on the local remote fake: one full
+backup, two skips, the restore's own mirror command onto a new drive, a new
+identity, setup refused, markers deleted, setup refused again. A second
+transferring backup before the drive died closed it in two histories driven.
+The cost is one re-upload of the library, only for a drive lost after its
+first backup since U977.
+
+**Closes when:** a recovery from the mirror records which library it
+recovered, so the recovered library's claim rests on the recovery rather than
+on a fact the mirror may not carry; asked of Phillip on the card. Ledger only.
+
+---
+
+## R-2121. A library whose volume identity cannot be a marker and whose first backup to an empty folder is cut off part way is refused on every retry
+
+**Found:** at the review of #1107, U977, round two, 2026-11-30.
+
+**The mechanism.** The claim that lets an interrupted first backup be retried
+is the marker, written before anything is sent. `identity_marker` returns
+None for an identity that is not plainly a name (a typed `My Drive`), so such
+a library writes none, its first sync leaves files and no marker and no
+record, and the retry is refused `backup-destination-foreign` as unmarked.
+The plan warns such a library that its destinations go unmarked and that
+this retry is refused; the guide says the same.
+
+**Measured cost.** Driven at round two through the setup verb with a typed
+identity of `My Drive` (2 of 4 typed identities tried were unmarkable), a
+first sync failed part way, and two retries refused. On macOS setup reads a
+plain identity off the volume, so a person must type one. The way on is an
+empty folder, one re-upload.
+
+**Closes when:** setup refuses an identity a marker cannot name, or the files
+portion keeps a local note of the destination it began, which vouches for
+the retry. Ledger only.
+
+---
+
+## R-2122. A files fact written before the markers names no archive root, so it lets its mirror vouch for whatever unmarked archive root is configured beside it
+
+**Found:** at the review of #1107, U977, round two, 2026-11-30.
+
+**The mechanism.** `backup_owner._vouched` reads the archive root a files
+fact records under `archive_root`. A fact from before U977 has none, and the
+mirror it names vouches for the archive root configured beside it, which is
+what lets every library backing up today carry on with no step. A library
+with such a fact pointed at another library's unmarked archive root that
+holds dated folders claims it, archives into it, and its rotation may purge
+the other's folders.
+
+**Measured cost.** Driven at round two with a fact built to predate U977:
+the other library's archive gained this library's marker. Reachability
+unmeasured: it needs a second library with a pre-U977 fact, and none exists
+with one library predating the change. The window closes at each library's
+first backup after upgrading, which records the archive root (a skip
+included, driven).
+
+**Closes when:** every library has backed up once since U977. Ledger only.
+
+---
+
+## R-2123. That rclone touch creates a marker in an archive root or mirror folder that does not exist yet was not measured on real rclone, and a first backup now stops on it
+
+**Found:** at the review of #1107, U977, round two, 2026-11-30.
+
+**The mechanism.** A first backup to an absent destination writes its marker
+with `rclone touch REMOTE:PATH/library-volume.<id>` before anything is sent,
+and a marker that cannot be written stops the files portion. The local
+remote fake used by the suite makes the parent folders itself; rclone was not
+installed in the container that built U977 and its download was refused, so
+no test ran the listing or the claim through the real rclone fixture.
+
+**Measured cost.** Not driven. If a remote's `touch` refused a missing
+parent, every first backup to a new folder there would stop before sending,
+said in its refusal.
+
+**Closes when:** the attended sitting for the second library (#1108) watches
+its first claim land on the real remote, or a real rclone test drives it.
+Ledger only.

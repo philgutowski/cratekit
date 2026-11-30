@@ -17,7 +17,18 @@ crate doctor
   destinations. It offers to record each credential the profile needs, and
   proposes a rekordbox version pin and any location prefix rule, which only a
   yes adopts. Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
-  answers unless a flag changes one, and ends by running doctor.
+  answers unless a flag changes one, and ends by running doctor. The one
+  exception is a library root holding a finished fork made on the drive
+  mounted there, whose identity setup records in place of the one kept.
+- Setup records, in the library's state folder, which volume that state
+  belongs to, once the volume's identity is read. It refuses state that
+  records another volume, which is a copy of someone's library made without
+  `crate fork`, and a fork that stopped part way
+  (`library-copied-without-fork`, `library-fork-unfinished`), judged by the
+  identity of the volume the library is on now, never by the one a
+  configuration kept. Every gated
+  session refuses the same two, and a library that records no volume gains
+  the record at its next gated session.
 - Linking Discogs is a step of its own. Setup says what Discogs does for
   genre tagging, that it is free with a Discogs account, and where to make a
   personal access token (discogs.com/settings/developers, Generate new
@@ -1870,7 +1881,9 @@ long it took and when the next full check is due:
   doctor's `backup.full_comparison` asks for one every thirty days.
 - **quick**: between full checks, the library is compared with Cratekit's own
   record of what the last backup left, and only the files added, changed or
-  removed are sent or moved to the dated archive, without listing the remote.
+  removed are sent or moved to the dated archive, without listing the
+  remote's contents (only the top folders of the mirror and the archive root,
+  below).
 - **skip**: nothing changed, so nothing is sent.
 
 Before any of the three, the files backup proves the root is the library,
@@ -1890,6 +1903,35 @@ one emptied before, is mirrored with rclone told to delete nothing from the
 remote, so a remote holding files it lacks fails that run rather than
 archiving them; a skip and a quick run of its state folder are planned as
 any other.
+
+**Each library backs up to its own mirror and archive root.** Two libraries
+may share one cloud drive, never `backup.dest` or `backup.archive_root`: a
+second library synced onto the first one's mirror would turn it into a copy of
+itself. So each of the two carries a marker, the empty file
+`library-volume.<identity>` in its top folder, written by the first files
+backup there before it sends anything, so a first backup cut off part way is
+retried as this library's (a rehearsal writes none; a marker that cannot be
+written stops the backup before it sends), and kept out of the sync, which is
+why the first backup after upgrading is a full check. Before anything
+is sent, the files backup lists each of the two once and refuses
+`backup-destination-foreign` when one is marked for another library, or holds
+files and no marker while this library's record of its backups does not name
+it (the record names the mirror of the last completed files backup, and its
+archive root once a backup since the markers were introduced has completed); it refuses `backup-destination-unreadable`
+when one cannot be listed, a skip and a quick run included, since each lists
+the two top folders. Nothing is sent or archived either way. An empty or
+absent folder is claimed by the first backup to it, and a mirror this library
+wrote before the markers existed is claimed with no step. A library whose
+`volume_id` is not a plain name, a UUID or serial, writes no marker and is
+warned: nothing then keeps another library off its destinations, and a first
+backup of it cut off part way is refused when retried, which an empty folder
+answers. `crate setup` reads the same markers when the module is on and refuses
+another library's destination before saving, and doctor's
+`backup.destinations` says whose each one is. `db_dest_root` **may** be shared:
+each dated snapshot carries its own marker, the analysis share is kept per
+identity, and a restore with no stamp takes the newest of the eight newest
+snapshots marked for this library, so a library whose snapshots are more than
+eight behind another's on the same root is restored by naming its stamp.
 
 A quick run that completes resets the files age, since the remote then holds
 everything. A skip resets it too, because the comparison proved nothing
@@ -1918,7 +1960,9 @@ needs `--discard SESSION_ID` for each.
 - `--from-backup` pulls the newest snapshot of this library's volume;
   `--snapshot STAMP` names one; `--snapshot-volume IDENTITY` accepts a
   snapshot taken before a drive was replaced, for that one restore;
-  `--include-mirror` pulls the music too.
+  `--include-mirror` pulls the music too, and refuses a mirror marked for
+  another library unless `--snapshot-volume` names that library's volume, as
+  `restore bare-metal` does.
 - `--target DIR` rehearses the database half elsewhere, rolling nothing back,
   and refuses the library or anything inside it. It puts `share` back beside
   the restored database; a live restore withholds it, so move it into place
@@ -1928,9 +1972,74 @@ needs `--discard SESSION_ID` for each.
   target holding a database or the empty mount point the lost drive left, or
   with nobody at a terminal. If it stops in the database half, remove the
   database file and the companions the refusal names, nothing else, and run
-  it again; a mirror half that stopped needs nothing removed. Afterwards run `crate doctor` and
+  it again; a mirror half that stopped needs nothing removed. A recovery that
+  completes records the recovered state as the new drive's. Afterwards run `crate doctor` and
   `crate setup --library-root PATH --volume-id ID` to record the new drive,
-  then `crate converge`.
+  then `crate converge`. The mirror and the archive root still carry the
+  lost drive's marker, so setup refuses `backup-destination-foreign` and
+  names the file `library-volume.<old identity>`: delete it from both with
+  `rclone deletefile` and run setup again. The recovered library's record of
+  its backups claims them for the new drive at its next backup when the
+  mirror carried that record, which it does from the second backup sent to
+  it; a library recovered after only one, refused again, backs up to empty
+  folders instead.
+
+### Give a second person their own library
+
+Two people who shared one library part ways with `crate fork`, run on the
+first person's Mac with both drives attached. It makes on the second drive a
+library the second person owns from then on, and the two are never merged or
+synced afterwards.
+
+```bash
+crate backup run --check
+crate fork --target /path/to/second-drive --dry-run
+crate fork --target /path/to/second-drive
+```
+
+- **What it carries.** The music and rekordbox's own `PIONEER` folder, copied
+  off this drive with the backup mirror's excludes and checked by content;
+  the database, from the newest snapshot this library's backup took, marked
+  with its volume identity; and the library's own decisions: the taxonomy,
+  the tree registry and convergence, routing intents, tombstones and
+  declines, the adoption ledger and genre moves, the calibrations. The paths
+  a carried record stores are moved onto the new drive.
+- **What it leaves.** Nothing of the first person's accounts: no playlist
+  pairs, outbound record, source or label watermarks, mark record, favorites
+  state, review queue or Bandcamp record. Nothing of this drive's history or
+  backups either: no session log, snapshots, backup facts or
+  acknowledgment, undo logs or caches. Nothing from this Mac's configuration
+  or keychain. Each state entry declares which of the three it is, travels,
+  starts empty or left behind, and why.
+- **What it refuses**, before writing a byte: a target that is not a mounted
+  drive of its own, that is this library's drive (told by identity, never by
+  name), that holds a rekordbox database where this one lands or a library
+  state folder; a snapshot that is missing, says it is another library's, or
+  is older than the database's last change (read off the file's change time
+  as well, so a database a restore rolled back counts as changed); and state
+  it cannot read in the shape it is written in. The refusal over the snapshot
+  asks for `crate backup run --check` first, which snapshots the database even
+  when its bytes match the last snapshot, as a rolled back one's do; a plain
+  `crate backup run` takes no snapshot then. The live database is never opened.
+- **Stopped part way**, by a transfer that failed, rekordbox opened or the
+  database changed while the music copied, it leaves a fork record that says so, and setup and
+  every writing verb refuse that drive until `crate fork` is run again onto
+  it, which resumes. The record says finished only when everything else is
+  written. The source's configuration, state and backups are as they were.
+- **The second Mac.** The second person installs Cratekit as the README
+  says, then runs `crate setup` against the drive. Setup records the drive's
+  identity, even where a configuration on that Mac still names the first
+  drive, and when rekordbox recorded the tracks under another drive name
+  it offers a `library.location_prefix_map` rule onto the fork's own root,
+  never onto the first person's drive. A rule a configuration on that Mac
+  already records is left as it is, so on a Mac set up for the first library,
+  remove `library.location_prefix_map` from the configuration before running
+  setup at the fork. The drive can carry any name;
+  rekordbox remaps its stored paths itself. They sign in to their own
+  streaming account (`docs/adapters.md`), set their own `[backup]`
+  destinations in setup, and take their first `crate backup run`. `crate
+  doctor` on a fresh fork shows no pairs, no marks, no watermarks and that no
+  backup has run.
 
 ## Answering a gate
 
@@ -2165,6 +2274,8 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
+| `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
+| `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
 | `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |
@@ -2192,7 +2303,7 @@ A cancelled job is its own state, never a failure.
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
 | Job queue, ISRC answers | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
-| Library state, active taxonomy, write sessions, snapshots | `.cratekit/` under the library root |
+| Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |
 | Backups | the rclone remotes in `[backup]` |
 

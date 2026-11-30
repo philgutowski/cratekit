@@ -45,6 +45,8 @@ KEBAB_LITERALS = {
     'cli/exit_codes.py': [
         'archive-holds-a-different-recording',
         'archive-verify-failed',
+        'backup-destination-foreign',  # 2026-11-30, U977.
+        'backup-destination-unreadable',  # 2026-11-30, U977.
         'database-absent',
         'destination-not-configured',
         'encoder-failed',
@@ -87,6 +89,14 @@ KEBAB_LITERALS = {
         'library-export-unusable',
         'output-exists',
         'path-permission-denied',
+    ],
+    'cli/fork.py': [  # 2026-11-30, U975
+        'fork-check',
+        'fork-copy',
+        'fork-refused',
+        'rclone-missing',
+        'rekordbox-running',
+        'utf-8',
     ],
     'cli/gates.py': [
         'blocked-by-pending-action',
@@ -313,6 +323,7 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
     'cli/label_sync.py': ['intake-list-unusable'],  # 2026-11-11, R-1499 round one.
     # 2026-10-28, U152: the sync pass driver joined. 2026-11-01, U190: five
     # moved to ``cli/tail.py`` with the tail and the landing.

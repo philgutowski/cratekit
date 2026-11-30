@@ -208,6 +208,23 @@ def _no_real_mix_download():
 
 
 @pytest.fixture(autouse=True)
+def _no_live_rclone_account(tmp_path_factory):
+    """Point rclone at an empty configuration, so no test reaches an account (U977).
+
+    The backup lists its destinations through rclone and doctor and setup read
+    them, so on a machine with rclone and a configured remote a test naming
+    that remote would list it. A test that drives rclone names its own
+    configuration, which replaces this one.
+    """
+    empty = tmp_path_factory.getbasetemp() / "rclone-empty.conf"
+    if not empty.exists():
+        empty.write_text("")
+    with _own_patch() as monkeypatch:
+        monkeypatch.setenv("RCLONE_CONFIG", str(empty))
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _no_live_bandcamp():
     """Refuse the shipped Bandcamp transport (U176).
 

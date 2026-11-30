@@ -92,6 +92,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'favorites-class-undeclared',
     'favorites-pink-colour-missing',
     'favorites-source-missing',
+    'fork-refused',  # 2026-11-30, U975: the fork and the volume record joined.
     'gate-not-reached',  # 2026-11-06, R-1349: a decide on a gate its run has not reached.
     'governed-tree-absent',
     'inspiration-folder-undeclared',
@@ -133,11 +134,14 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'label-sync-unusable',
     'label-unknown',
     'label-watermark-unusable',
+    'library-copied-without-fork',  # 2026-11-30, U975: the fork and the volume record joined.
     'library-database-missing',
     'library-database-not-rekordbox',
     'library-directory-missing',
     'library-export-unusable',
     'library-fingerprint-unreadable',
+    'library-fork-unfinished',  # 2026-11-30, U975: the fork and the volume record joined.
+    'library-identity-record-unusable',  # 2026-11-30, U975: the fork and the volume record joined.
     'library-paths-majority-unresolved',
     'library-root-unreachable',
     'library-volume-mismatch',
@@ -280,7 +284,8 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
 # Reserved table size. Moves only when a reservation is added or removed.
 # 2026-11-05, U211: rekordbox-absence-unconfirmed joined the backup reservations.
 # 2026-11-21, #893: library-root-foreign and library-root-unproven joined them.
-PINNED_RESERVED_CAUSE_COUNT = 31
+# 2026-11-30, U977: backup-destination-foreign and backup-destination-unreadable joined them.
+PINNED_RESERVED_CAUSE_COUNT = 33
 
 #: What a package's file may define, and the table each one feeds:
 #: ``KEBAB_LITERALS`` (kebab-shaped literals per module), ``NAMED_WITHOUT_OWN``

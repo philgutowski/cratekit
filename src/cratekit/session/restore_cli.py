@@ -183,9 +183,10 @@ def build_run(parser, entry) -> None:
     parser.add_argument(
         "--snapshot-volume", default=None, dest="snapshot_volume", metavar="IDENTITY",
         help=(
-            "the volume identity the snapshot is expected to record, for a "
-            "library whose drive was replaced since the snapshot was taken; "
-            "checked against the snapshot, used once and never recorded"
+            "the volume identity the snapshot, and with --include-mirror the "
+            "mirror, is expected to record, for a library whose drive was "
+            "replaced since they were taken; checked against both, used once "
+            "and never recorded"
         ),
     )
     parser.add_argument("--include-mirror", action="store_true", dest="include_mirror", help=(
@@ -784,8 +785,9 @@ def build_bare_metal(parser, entry) -> None:
     parser.add_argument(
         "--snapshot-volume", default=None, dest="snapshot_volume", metavar="IDENTITY",
         help=(
-            "the volume identity the snapshot is expected to record, when it is "
-            "not the one this installation remembers; used once, never recorded"
+            "the volume identity the snapshot and the mirror are expected to "
+            "record, when it is not the one this installation remembers; used "
+            "once, never recorded"
         ),
     )
     parser.add_argument("--dry-run", action="store_true", help=(
@@ -976,6 +978,9 @@ def recover_under_bare_metal_session(
         acknowledged=accepted,
         terminal=terminal, identity_provider=identity_provider,
         mount_enumerator=mount_enumerator, mount_probe=mount_probe,
+        # The recovered state is the replacement drive's (U975); a rehearsal
+        # writes nothing.
+        records_target_volume=not dry_run,
     ) as held:
         try:
             decided = backup.plan_restore(
