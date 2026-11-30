@@ -1068,6 +1068,10 @@ class Drives:
             return self.result
         suffixed = self.first_attached and name == self.source_name
         moved = Path(mount).parent / (f"{name} 1" if suffixed else name)
+        if moved.parent != Path(mount).parent or not name.strip():
+            # A volume's name never moves its mount out of the mount folder, and
+            # this stand in never writes outside the test's temporary folder.
+            return fork_cli.RenameResult(returncode=1, said=f"{name!r} is not a volume name")
         Path(mount).rename(moved)
         self.library.target = moved
         self.target_name = self.reads_back or name
