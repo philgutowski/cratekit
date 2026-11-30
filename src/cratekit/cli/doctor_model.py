@@ -192,6 +192,14 @@ def _binding_pin_problem(cfg: config.Config | None) -> str | None:
     return None
 
 
+def _backup_runner(command: Any) -> Any:
+    """One rclone command, run as the backup module runs it, imported here so a
+    profile without the module loads none of it."""
+    from cratekit.modules.tools import backup
+
+    return backup.subprocess_runner(command)
+
+
 def _rclone_remotes(rclone: str) -> Mapping[str, Mapping[str, Any]] | None:
     """Every configured rclone remote and its settings, or None if unreadable.
 
@@ -529,6 +537,9 @@ class Probes:
     )
     binding_pin_problem: Callable[[config.Config | None], str | None] = _binding_pin_problem
     rclone_remotes: Callable[[str], Mapping[str, Mapping[str, Any]] | None] = _rclone_remotes
+    #: Runs one rclone command of the backup's, the listing that says whose a
+    #: backup destination is (U977); a test replaces it.
+    backup_runner: Callable[[Any], Any] = _backup_runner
     checkout_root: Callable[[], Path | None] = _checkout_root
     #: Whether this account could move a file into the library volume's Trash.
     trash_probe: Callable[[Path], TrashStatus] = _probe_trash

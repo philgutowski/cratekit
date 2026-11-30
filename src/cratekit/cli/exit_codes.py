@@ -352,6 +352,46 @@ RESERVATIONS: tuple[Reservation, ...] = (
             "backup: a person whose drive just died cannot take one"
         ),
     ),
+    # U977. Whose a files backup destination is: another library's marker, or
+    # files no marker or record accounts for, and a listing that failed.
+    Reservation(
+        cause="backup-destination-foreign",
+        code=ExitCode.PRECONDITION,
+        steps=(
+            "a backup or setup: each library needs its own backup.dest and "
+            "backup.archive_root, so set the key the refusal names to an empty "
+            "folder of this library's own; nothing was sent, archived or saved",
+            "the same library on a replacement drive: delete the marker file the "
+            "message names from both destinations and run it again; the library's "
+            "record of its backups claims them when the mirror carried it, which "
+            "it does from the second backup sent there, and otherwise set them to "
+            "empty folders",
+            "a restore: pull this library's own mirror, or name the volume the "
+            "mirror is marked for with --snapshot-volume when its snapshot is "
+            "that volume's too; nothing was pulled or cleared",
+        ),
+        note=(
+            "a precondition, like the snapshot mismatch: the remote answered and "
+            "the folder is not this library's, so retrying cannot pass and the "
+            "fix is a configuration value"
+        ),
+    ),
+    Reservation(
+        cause="backup-destination-unreadable",
+        code=ExitCode.UPSTREAM_UNAVAILABLE,
+        steps=(
+            "check the backup remote is reachable from this machine and its "
+            "credential current, reconnecting it in rclone if it expired",
+            "then run the backup or the restore again; nothing was sent, "
+            "archived or pulled, since a destination nobody could read is never "
+            "taken as this library's",
+        ),
+        note=(
+            "an outage, not an answer: the listing that says whose the "
+            "destination is failed, so the upstream code and not the "
+            "precondition its foreign sibling exits with"
+        ),
+    ),
     # ── The mastering module's refusals ─────────────────────────────────────
     #
     # Most are 30: each is a precondition this verb declares, undone by a

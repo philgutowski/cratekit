@@ -47,6 +47,8 @@ KEBAB_LITERALS = {
         'backup-acknowledgment-backup-too-old',
         'backup-acknowledgment-missing',
         'backup-acknowledgment-no-terminal',
+        'backup-destination-foreign',  # 2026-11-30, U977.
+        'backup-destination-unreadable',  # 2026-11-30, U977.
         'backup-facts-unreadable',
         'backup-nothing-ran',
         'backup-transfer-failed',
