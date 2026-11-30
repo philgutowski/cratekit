@@ -880,7 +880,7 @@ def test_the_encode_states_its_rate_and_format_in_the_chain_not_on_the_cli():
     for fmt, width in (("s16", "s16"), ("s32", "s32")):
         probe = mastering.SourceProbe(sample_rate=48000, sample_fmt=fmt, size_bytes=1)
         encoder, conversion, _ = mastering.encoder_args(probe)
-        assert "-ar" not in encoder and "-sample_fmt" not in encoder
+        assert not [arg for arg in encoder if arg.startswith(("-ar", "-sample_fmt"))]
         assert conversion.startswith(f"aresample=48000:out_sample_fmt={width}")
         assert conversion.endswith(f"aformat=sample_fmts={width}:sample_rates=48000")
 
@@ -903,7 +903,7 @@ def test_the_encode_command_carries_no_rate_or_format_option(tmp_path):
 
     mastering.master(source, runner=runner, archive=False)
     argv = seen["normalize-and-encode"]
-    assert "-ar" not in argv and "-sample_fmt" not in argv
+    assert not [arg for arg in argv if arg.startswith(("-ar", "-sample_fmt"))]
     chain = argv[argv.index("-af") + 1]
     assert chain.endswith("aformat=sample_fmts=s16:sample_rates=44100")
     assert "linear=true" in chain
@@ -932,6 +932,47 @@ def test_a_failed_encode_names_the_ffmpeg_version_and_leaves_the_source(tmp_path
     assert "normalize-and-encode stage failed on ffmpeg 9.0.2-standin" in excinfo.value.detail
     assert mastering.digest(source) == before
     assert not list((tmp_path / "out").glob("*.flac"))
+
+
+@pytest.mark.parametrize(("codec", "fmt", "bits"), [("pcm_s16le", "s16", "16"), ("pcm_s24le", "s32", "24")])
+def test_a_real_master_keeps_the_source_rate_and_depth(tmp_path, codec, fmt, bits):
+    """U983: the battery that runs this on a new ffmpeg reads the output, not the exit."""
+    _synth_wav(tmp_path)
+    source = tmp_path / f"set-{bits}.wav"
+    proc = subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", str(tmp_path / "set.wav"), "-ar", "48000",
+         "-c:a", codec, str(source)], capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr[-400:]
+    report = mastering.master(source, archive=False, output_dir=tmp_path / "out")
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "stream=sample_rate,sample_fmt,bits_per_raw_sample", "-of", "compact", str(report.output)],
+        capture_output=True, text=True,
+    ).stdout
+    assert f"sample_fmt={fmt}" in probe and "sample_rate=48000" in probe
+    assert f"bits_per_raw_sample={bits}" in probe
+
+
+def test_a_long_failure_keeps_the_line_naming_its_cause():
+    """U983: a tail alone kept "Conversion failed!" and cut the cause."""
+    stderr = (
+        "[Parsed_aresample_1] Undefined constant or missing '(' in 'no_such_dither'\n"
+        + "padding that names nothing\n" * 40
+        + "Task finished with error code: -22 (Invalid argument)\nConversion failed!\n"
+    )
+    excerpt = mastering.stderr_excerpt(stderr)
+    assert excerpt.startswith("[Parsed_aresample_1] Undefined constant")
+    assert excerpt.endswith("Conversion failed!")
+    assert mastering.stderr_excerpt("short and whole") == "short and whole"
+    assert mastering.stderr_excerpt("x" * 900) == "x" * mastering.STDERR_TAIL
+
+
+def test_a_version_line_that_is_not_text_still_reads(tmp_path):
+    odd = tmp_path / "odd"
+    odd.write_bytes(b"#!/bin/sh\nprintf 'ffmpeg version \\377\\376 x\\n'\n")
+    odd.chmod(0o755)
+    assert mastering.encoder_version(str(odd)) not in ("", None)
 
 
 def test_an_unreadable_encoder_version_reads_as_unknown(tmp_path):
