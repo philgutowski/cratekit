@@ -1468,3 +1468,48 @@ recorded falsely for anyone but the app.
 from the waiting gate's `digest` with `--actor app --expect-digest`, never
 from an `answer` line, with a test that it does, or the answer lines carry
 the actor and the digest flag when the refused answer was bound. Ledger only.
+
+---
+
+## R-2098. The vocal reader holds a .2EX to two parts of its layout nobody measured on one, and lets one measured field through
+
+**Found:** at the review of #1099, U971, 2026-11-30.
+
+**The mechanism.** `rekordbox_check.find_tag`, the walk both the grid and the
+vocal reader take, refuses an analysis file whose `PMAI` header states a
+length other than the file's size. That was measured on `.DAT` files; on the
+`.2EX` the fixture builds it so and the 19 real files were not read for it.
+`vocal_frames` reads bytes 18 to 19 of the `PVDI` section, which read 1 on all
+19 and whose meaning is unknown, and holds them to nothing. A second `PVDI`
+section in one file is ignored, the first winning.
+
+**Measured cost.** None driven. If a real `.2EX` states another length, every
+row reads `unreadable` in `crate analyze check`, which is visible and never a
+false share. A later rekordbox that changes bytes 18 to 19 alone, or writes a
+second section, is read as this one.
+
+**Closes when:** the attended trial card, A243, reads the real `.2EX` files of
+sitting 52 with the check and compares their counts to the card's, and
+records the header length against the size and bytes 18 to 19. Ledger only:
+it closes at an attended sitting.
+
+---
+
+## R-2099. When the vox My Tag cannot be read, analyze check's default output does not say so
+
+**Found:** at the review of #1099, U971, 2026-11-30.
+
+**The mechanism.** `rekordbox_check.vox_marked` answers a read the library
+refuses, or a My Tag row the binding cannot load, as the tag not read: every
+row's `vox_tag` is null and the summary carries `vox_tag_unread` with the
+reason. Only the json output carries either; the default output's
+`check.rekordbox_vocal` line counts the vocal readings and says nothing of the
+tag.
+
+**Measured cost.** None to the verdict or the exit status, which the reading
+never moves (driven, round one and two). A person reading the default output
+is not told the tag column of the json is unknown rather than false.
+
+**Closes when:** the line, or a warning, names the tag not read; the card that
+makes the check's vocal output something a person decides on (U972 or U973)
+is the place. Ledger only: a wording finding.
