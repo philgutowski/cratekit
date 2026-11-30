@@ -497,3 +497,19 @@ def test_one_command_reports_no_acknowledgment_found_on_another_volume_at_the_ro
     _refused_off_the_volume(cfg, envelope, reason="library-volume-mismatch")
     assert "already on record" not in json.dumps(envelope)
     assert session.ack_path(cfg).read_bytes() == written
+
+
+def test_the_seams_the_mint_takes_reach_the_mount_rule(cfg):
+    """A seam saying another disk holds the root refuses where this platform's provider
+    could not tell, so a test's seam is never silently ignored."""
+    _recorded_a_day_ago(cfg)
+    elsewhere = {"identity_provider": lambda _path: ANOTHER_DISK, "mount_enumerator": lambda: ()}
+
+    with pytest.raises(CratekitError) as refused:
+        session.record_acknowledgment(cfg, terminal=lambda: True, **elsewhere)
+    assert refused.value.cause.reason == "library-volume-mismatch"
+    assert refused.value.cause.detail["observed_identity"] == ANOTHER_DISK
+    assert session.read_acknowledgment(cfg) is None
+
+    kept = session.record_acknowledgment(cfg, terminal=lambda: True, **on_the_volume(cfg))
+    assert kept.rule == "terminal"
