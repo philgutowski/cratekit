@@ -2516,3 +2516,180 @@ a held library refuses first (an adopted binding aside).
 
 **Closes when:** the probe, shared by every terminal rule, says a person rather
 than a pseudo terminal, or the rebind gate refuses a non person actor. Ledger only.
+
+---
+
+## R-2144. On Linux a drive mounted one level in and left behind is named one level too deep
+
+**Found:** at the second review of #1119, U982, 2026-11-30.
+
+**The mechanism.** Linux's table reads `/media` at one level in and two. When
+every slot on the way is there and holds no volume, `preflight.away_slot`
+names the deepest, which is right for udisks (`/media/<user>/<drive>`) and
+one level too deep for a drive an fstab line mounts at `/media/<drive>`,
+named `/media/<drive>/Library`. With `/media/<user>` itself gone, the
+shallowest absent slot is named, `/media/<user>`, where udisks would mount
+`/media/<user>/<drive>`.
+
+**Measured cost.** Driven by the review on real tmpfs mounts. The refusal is
+right in every shape and nothing is made; only the named mount point is off,
+in the message and the step. The macOS table, one level in, names the true
+`/Volumes/<name>` in all 19 of its rows.
+
+**Closes when:** the slot named is read off what the platform's mounter
+makes, or the message names the path and the folder without guessing the
+level. Ledger only.
+
+---
+
+## R-2145. A mount slot that is a symlink to a plain folder is read as a drive away
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** `preflight.slot_holds_a_volume` reads a symlinked slot as
+holding a volume only when its target is a mount point, as macOS's boot entry
+is. A symlink made by hand under `/Volumes` to an ordinary folder, or to a
+folder below another mount, holds none, so `mkdir_private` and the night pass
+refuse a path through it as `library-volume-not-mounted`.
+
+**Measured cost.** Driven by the review under a root owned stand in for the
+mount folder: the mounted volume, the boot symlink, a symlink to another
+mount's root and ordinary storage were all created into; the two symlink
+cases were refused. No producer of such a symlink was driven: macOS makes no
+such link, and a person would make it by hand. `identity_source` refuses the
+same paths on `main` already.
+
+**Closes when:** a slot that is a symlink is read through its target's own
+slot rule, or a person reports one. Ledger only.
+
+---
+
+## R-2146. A staging folder or library root through a symlink loop makes the night pass an internal error
+
+**Found:** at the second review of #1119, U982, 2026-11-30.
+
+**The mechanism.** `preflight.mount_location_ancestors` resolves the path it
+is asked about. On Python 3.12, `Path.resolve()` raises `RuntimeError` on a
+symlink loop (3.13 resolves it), and `_drives_mounted` and `mkdir_private`'s
+callers catch `OSError` only, so `crate sync night` answers `internal-error`,
+"this is a defect; report it". `main` goes past it, to fail later.
+
+**Measured cost.** Driven by the review through the CLI with the staging
+folder configured through a loop made by hand with `ln -s`, outside the mount
+folder and as the slot itself. Nothing loops and nothing is made; the person
+is told it is a defect rather than that the path loops. No producer but a
+hand made link.
+
+**Closes when:** the resolve in `preflight` reads a loop as a path it cannot
+answer (raising an `OSError` naming the path, or answering no slot), and the
+night names it. Ledger only.
+
+---
+
+## R-2147. Doctor adds the attach the drive act to a night line that says nothing waits
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** `_check_night_pass` appends the refused firing's act when
+that firing was a drive away. A record kept whole over an owed pass, whose
+pass has landed since, reads `settled` through `sync_night.settle`, and the
+line then says nothing waits, with the act after it.
+
+**Measured cost.** Driven by the review with a hand written waiting record, a
+real refused firing after a real unmount, and the landing's proof stood in.
+The act is still true for the next night (keep the Mac awake with the drive
+attached at the night's hour), so nothing false is said; the line reads oddly.
+
+**Closes when:** the act is worded as the next night's, or left off a settled
+record. Ledger only, a wording.
+
+---
+
+## R-2148. A leftover mount slot is read through R-2096's exception, whose answer on a Mac's firmlinked mount folder is unmeasured
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** `preflight.away_slot` refuses an absent slot always, and a
+slot that is there but holds no volume only when the path's containing mount
+is above every mount folder, the exception R-2096 drew for a volume mounted
+at the mount folder itself (`session_ack._on_a_volume_in_the_mount_folders`).
+On macOS `/Volumes` is a firmlink into the data volume, so
+`os.path.ismount('/Volumes')` may answer True there; if it does, the
+containing mount of every path under `/Volumes` is `/Volumes` itself and a
+leftover `/Volumes/<name>` folder is never refused, by `mkdir_private` or by
+the night pass, as it is never refused by R-2096's acknowledgment rule today.
+
+**Measured cost.** On Linux with a tmpfs at the mount folder the review
+drove it: a leftover slot was made into while `identity_source` answered
+None for the same path. On a Mac it was not driven. macOS removes a slot when
+a drive unmounts, which is the case the card measured (five nights, each an
+absent slot), and an absent slot is refused there in every case.
+
+**Closes when:** a sitting reads `os.path.ismount('/Volumes')` on the Mac; if
+it is True, the exception asks a device or volume identity instead of the
+containing mount, in `preflight` and in `session_ack` both.
+
+---
+
+## R-2149. A drive away that is not the library's carries no remedy token, only its step
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** Round one found the library's remedy, `mount-library-volume`,
+given to a folder on any drive. The fix gives it only to the night pass's
+library root; `mkdir_private` and the staging folder carry no remedy token and
+their act is the attach the drive step, which the human render prints as the
+fix line. A machine reader of the envelope sees `remedy: null` there.
+
+**Measured cost.** Nothing false is said. The human render prints the step twice, as the fix line and as the bullet under it, and the header reads `failed (LIBRARY_UNAVAILABLE)` for a folder on another drive, which the GUIDE row says. The menu bar app and any other
+reader that branches on the token has no token to branch on for this cause.
+
+**Closes when:** a remedy token for attaching a named drive is added and
+rendered, or a reader asks for one. Ledger only.
+
+---
+
+## R-2150. Folders made by a raw recursive mkdir are not asked whether their drive is away
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** U982 guards `config.mkdir_private` and the night pass. The
+review counted 28 sites that make folders with a raw recursive `mkdir` or
+`os.makedirs` and do not pass through `mkdir_private`, and 35 handlers that
+catch only `OSError`. A path under the mount slot of a drive that is away,
+reached through one of those sites, is answered by the operating system:
+`EACCES` under a root owned `/Volumes`, read as `path-permission-denied` with
+Full Disk Access advice, or, run as a user who may write the mount folder, a
+folder made on the boot disk where the drive mounts.
+
+**Measured cost.** The review ran 131 verbs bare with the library drive away,
+base against head: no traceback, no internal error, none naming Full Disk
+Access on the branch (seven on the base, each now the new cause).
+`export collection` to an absent slot answers `path-permission-denied` in its
+own words on both. Which of the 28 a person reaches with a drive away was not
+driven one by one.
+
+**Closes when:** every site that makes a folder outside `mkdir_private` either
+goes through it or asks `config.refuse_unless_mounted` first, and a battery
+test finds a recursive `mkdir` outside the two, as `tests/test_config.py`
+finds a mode setting one today. It earns an issue under the board bar's (d):
+the guard on a path that writes is absent there.
+
+---
+
+## R-2151. The mount folder exception is spelled twice, in preflight and in session_ack
+
+**Found:** at the build of #1119, U982, 2026-11-30.
+
+**The mechanism.** `preflight.away_slot` asks whether the path's containing
+mount is at or inside a mount folder, the rule
+`session_ack._on_a_volume_in_the_mount_folders` already asks for the
+acknowledgment (R-2096). U982 kept `session_ack` out of its files, so the
+rule has two spellings; a fix to one (the Mac's firmlink, another residual of
+this unit) can miss the other.
+
+**Measured cost.** None today: both answer alike on every layout the two
+suites drive. A maintainer's cost.
+
+**Closes when:** `session_ack` asks `preflight.away_slot`, or a shared
+`preflight` predicate, and its own helper goes. Ledger only.
