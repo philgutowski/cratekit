@@ -37,7 +37,6 @@ from __future__ import annotations
 import json
 import plistlib
 import re
-import shlex
 import subprocess
 import sys
 import unicodedata
@@ -442,6 +441,12 @@ def same_name(left: str | None, right: str | None) -> bool:
     if left is None or right is None:
         return left is right
     return unicodedata.normalize("NFC", left) == unicodedata.normalize("NFC", right)
+
+
+def _shell_word(text: str) -> str:
+    """``text`` as one word a POSIX shell reads back as it is, for a step a
+    person pastes: single quoted, a single quote inside closed and escaped."""
+    return "'" + text.replace("'", "'\\''") + "'"
 
 
 def _shown(name: str | None) -> str:
@@ -1152,7 +1157,7 @@ def fork_library(
             raise _engine(
                 exc, "the database half failed, so the fork is unfinished and is not used",
                 steps=(f"check the backup remote is reachable, then run the fork again "
-                       f"with --target {shlex.quote(str(accepted.path))}, which resumes it",),
+                       f"with --target {_shell_word(str(accepted.path))}, which resumes it",),
             ) from exc
         database = tuple(
             command.label for command, _result in zip(decided.commands, ran, strict=True)
