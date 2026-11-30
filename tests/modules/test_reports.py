@@ -1191,6 +1191,12 @@ QUALIFIED_MUTATIONS = frozenset(
         "tree_registry.write",
         # U298: calls ``config.load``, which writes back; a report is handed its config.
         "output.load_config",
+        # U975: the volume record and the fork record, which the gates write.
+        "library_identity._write",
+        "library_identity.record_fork_finished",
+        "library_identity.record_fork_started",
+        "library_identity.record_volume",
+        "library_identity.record_volume_if_absent",
     }
 )
 
