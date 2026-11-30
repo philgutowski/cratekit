@@ -2091,7 +2091,11 @@ crate session ack --as app
 It mints only while both backup ages are under five days, and refuses
 otherwise, or when either age is unknown, as
 `backup-acknowledgment-backup-too-old`; an acknowledgment already valid is
-reported, not minted again. The app is held to the ages even at a terminal,
+reported, not minted again. With the library volume ejected, mounted
+somewhere else, or another volume at the configured root, every way of
+minting, from a terminal or in one command, refuses before it reads an age
+or writes anything, as `library-volume-unmounted` or
+`library-volume-mismatch`: mount the volume and run it again. The app is held to the ages even at a terminal,
 and so is an answer to the gate given `--actor app`. The record says which
 rule minted it, `session-ages` or `terminal`, and in `decided_by` who
 answered, `session`, `app` or the name given.
