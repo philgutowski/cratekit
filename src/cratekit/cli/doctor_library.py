@@ -12,6 +12,7 @@ from cratekit.core import (
     config,
     preflight,
     processes,
+    rb_versions,
     taxonomy,
     taxonomy_upgrade,
 )
@@ -607,18 +608,10 @@ def _check_rekordbox_pins(inputs: _Inputs) -> Finding:
                 f"located, so the schema pin is the only one still asserting"
             ),
         )
+    record = rb_versions.load_record()
     if installed != pinned:
-        return Finding(
-            key=key,
-            title=title,
-            status=Status.FAIL,
-            detail=(
-                f"installed rekordbox {installed} does not match the recorded pin "
-                f"{pinned}, so database writes are frozen by design rather than "
-                f"broken"
-            ),
-            remedy=Remedy.REVALIDATE_PINS,
-        )
+        return _off_the_pin(key, title, pinned, installed, record)
+    fingerprinted = _fingerprint_note(record)
     validated = cfg.rekordbox.validated_on
     if not validated:
         return Finding(
@@ -628,14 +621,91 @@ def _check_rekordbox_pins(inputs: _Inputs) -> Finding:
             detail=(
                 f"pinned at {pinned} and matching, with no recorded date on which "
                 f"the pin was confirmed against a real write. Without that date a "
-                f"pin is a number somebody typed"
+                f"pin is a number somebody typed. {fingerprinted}"
             ),
         )
     return Finding(
         key=key,
         title=title,
         status=Status.OK,
-        detail=f"pinned at {pinned}, matching, confirmed against a write on {validated}",
+        detail=(
+            f"pinned at {pinned}, matching, confirmed against a write on {validated}. "
+            f"{fingerprinted}"
+        ),
+    )
+
+
+def _fingerprint_note(record: rb_versions.Record) -> str:
+    """Whether a rekordbox update can be judged on its own, in one sentence (U978)."""
+    if record.unreadable is not None:
+        return (
+            f"The rekordbox version record could not be read ({record.unreadable}), so a "
+            f"rekordbox update refuses every write until a person records it"
+        )
+    if record.baseline is None:
+        return (
+            "No database fingerprint is recorded yet, so a rekordbox update refuses every "
+            "write until the first write under this pin records one"
+        )
+    return (
+        f"The database fingerprint was recorded on {record.baseline.get('recorded_on')}, "
+        f"so a rekordbox update over an unchanged database is accepted at the next write"
+    )
+
+
+def _off_the_pin(
+    key: str, title: str, pinned: str, installed: str, record: rb_versions.Record
+) -> Finding:
+    """An installed version that is not the pin: accepted, refused, or never probed (U978)."""
+    accepted = record.accepted_against_baseline(installed)
+    if accepted is not None:
+        confirmed = accepted.get("confirmed_on")
+        how = "by a person" if accepted.get("by") == "accept" else "by a probe of a copy"
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.OK,
+            detail=(
+                f"installed rekordbox {installed} is not the recorded pin {pinned}, and was "
+                f"accepted by its database fingerprint on {accepted.get('accepted_on')}, "
+                f"{how}; "
+                + (
+                    f"a write confirmed it on {confirmed}"
+                    if confirmed
+                    else "no write has confirmed it yet"
+                )
+            ),
+        )
+    refused = record.refused.get(installed)
+    if refused is not None:
+        check = str(refused.get("failed_check"))
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.FAIL,
+            detail=(
+                f"installed rekordbox {installed} does not match the recorded pin {pinned}, "
+                f"and a probe of a copy on {refused.get('probed_on')} refused it: the "
+                f"{check} check {refused.get('checks', {}).get(check)}. Database writes "
+                f"are frozen by design rather than broken"
+            ),
+            remedy=rb_versions.REMEDY_BY_CHECK.get(check, Remedy.ACCEPT_REKORDBOX_VERSION),
+        )
+    judged = (
+        "the next write probes it on a copy of the database"
+        if record.baseline is not None
+        else "no database fingerprint is recorded to judge it by"
+    )
+    return Finding(
+        key=key,
+        title=title,
+        status=Status.FAIL,
+        detail=(
+            f"installed rekordbox {installed} does not match the recorded pin {pinned} and "
+            f"has never been probed, so database writes are frozen by design rather than "
+            f"broken; {judged}"
+        ),
+        remedy=Remedy.ACCEPT_REKORDBOX_VERSION,
     )
 
 

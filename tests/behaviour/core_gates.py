@@ -1,6 +1,8 @@
 """Two refusals a gated database verb meets after its gate (U300), each writing nothing.
 
 A digest moved by a second staged container, and an application off its recorded pin.
+And U978's verb recording a rekordbox version: a first fingerprint at its gate, then an
+update over the unchanged database with no gate.
 """
 
 from __future__ import annotations
@@ -58,3 +60,17 @@ def test_an_application_version_off_its_pin(stage, native_library, monkeypatch):
     drifted = stage.json("--run", run_id, *ORDER)
     assert "app-version-pin-drift" in drifted.stdout, drifted.stdout
     stage.crate("--run", run_id, *ORDER)
+
+
+def test_a_rekordbox_version_recorded_by_accept(stage, native_library, monkeypatch):
+    first = stage.json("rekordbox", "accept")
+    assert first.code == DECISION, first.stdout
+    run_id = first.envelope["run_id"]
+    assert stage.decide(run_id, "rekordbox.accept.apply", "apply").code == OK
+    recorded = stage.json("--run", run_id, "rekordbox", "accept")
+    assert recorded.code == OK, recorded.stdout
+
+    monkeypatch.setattr(rb_writer, "read_installed_app_version", lambda **_: "7.9.9.0001")
+    updated = stage.json("rekordbox", "accept")
+    assert updated.code == OK, updated.stdout
+    stage.crate("rekordbox", "accept")

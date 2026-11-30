@@ -34,6 +34,7 @@ from cratekit.core import (
     preflight,
     processes,
     profiles,
+    rb_versions,
     rb_writer,
     secrets,
     taxonomy,
@@ -800,7 +801,8 @@ def _propose_pin(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) 
     """Offer the installed rekordbox version as the pin. Return whether it was taken.
 
     Recorded only on a yes (S2). ``rekordbox.validated_on`` is never written,
-    since this verb has made no real write to confirm the pin against.
+    since this verb has made no real write to confirm the pin against. The
+    database fingerprint is recorded with it (U978), read off a copy.
     """
     if cfg.rekordbox.pinned_app_version:
         wizard.note(
@@ -847,7 +849,47 @@ def _propose_pin(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) 
             f"confirmed against a real write is still unset, and doctor reports it"
         ),
     )
+    _record_fingerprint(wizard, cfg, installed)
     return True
+
+
+def _record_fingerprint(wizard: _Wizard, cfg: config.Config, installed: str) -> None:
+    """Record the database's schema fingerprint beside the pin, read off a copy (U978).
+
+    A rekordbox update is accepted on its own only against a recorded
+    fingerprint. One already recorded, or a record that cannot be read, is
+    left alone; a database this cannot copy (rekordbox running, no file) is
+    noted, and the first write under the pin records it instead.
+    """
+    title = "rekordbox database fingerprint"
+    record = rb_versions.load_record()
+    if record.unreadable is not None or record.baseline is not None:
+        wizard.note(
+            "setup.fingerprint", title, doctor.Status.INFO,
+            "a fingerprint record is already present; left alone",
+        )
+        return
+    try:
+        with rb_writer.read_only_copy(Path(cfg.library.db_path), cfg=cfg) as db:
+            shape = rb_versions.schema_shape(db)
+        record.baseline = rb_versions.baseline_entry(installed, shape, "setup")
+        rb_versions.save_record(record)
+    except (CratekitError, OSError, processes.AbsenceUnconfirmed) as exc:
+        wizard.note(
+            "setup.fingerprint", title, doctor.Status.INFO,
+            (
+                f"not recorded, since a copy of the database could not be read ({exc}); "
+                f"the first write under the pin records it"
+            ),
+        )
+        return
+    wizard.note(
+        "setup.fingerprint", title, doctor.Status.OK,
+        (
+            f"recorded under rekordbox {installed}, so a rekordbox update over an "
+            f"unchanged database is accepted at its first write"
+        ),
+    )
 
 
 def _propose_prefix_map(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) -> bool:
