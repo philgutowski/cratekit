@@ -289,8 +289,10 @@ class Library:
             "target": self.target, "runner": self.rclone,
             "identity_provider": lambda path: self.identity(path),
             "mount_enumerator": lambda: (), "mount_probe": lambda _path: True,
-            # U981: the drive keeps its name unless a scenario asks otherwise.
+            # U981: the drive keeps its name unless a scenario asks otherwise, and
+            # its name is read off a stand in, never off diskutil on a Mac.
             "drive_name": "keep", "terminal": lambda: False,
+            "volume_reader": lambda _path: fork_cli.VolumeFacts("Untitled", "apfs"),
         }
         arguments.update(overrides)
         return fork_cli.fork_library(self.cfg, **arguments)
@@ -722,6 +724,9 @@ def machine(library, monkeypatch):
 
     monkeypatch.setattr(preflight, "containing_mount", containing_mount)
     monkeypatch.setattr(backup, "subprocess_runner", library.rclone)
+    # The drives' names, never read off diskutil on a Mac (U981).
+    monkeypatch.setattr(fork_cli, "default_volume_reader",
+                        lambda _platform=None: lambda _path: fork_cli.VolumeFacts("Untitled", "apfs"))
     monkeypatch.setattr(
         doctor, "Probes", lambda: doctor_machines.green(identity_provider=library.identity)
     )
@@ -1260,7 +1265,7 @@ def test_a_rehearsal_says_the_rename_and_renames_nothing(library, drives):
 
 @pytest.mark.parametrize(
     ("name", "problem"),
-    [("Bea:Crates", "colon"), ("", "empty"), ("   ", "empty"), ("x" * 256, "255"),
+    [("Bea:Crates", "colon"), ("Sets/2026", "slash"), ("/x", "slash"), ("", "empty"), ("   ", "empty"), ("x" * 256, "255"),
      (" Bea", "space"), ("Bea ", "space"), (".Bea", "dot"), ("Bea\tCrates", "control"),
      ("Bea\x7fCrates", "control")],
 )
@@ -1507,6 +1512,7 @@ def test_the_volume_read_parses_diskutils_plist(monkeypatch):
         ("/Volumes/<name> x", "<name>", "darwin", "/Volumes/<name> x"),
         ("/Volumes/<name> 1", "<name>", "linux", "/Volumes/<name> 1"),
         ("/Volumes/<name> 1", None, "darwin", "/Volumes/<name> 1"),
+        ("/Volumes/<cafe\u0301> 1", "<caf\u00e9>", "darwin", "/Volumes/<caf\u00e9>"),
     ],
 )
 def test_only_a_suffixed_mount_is_read_back_to_the_plain_name(mount, name, platform, lasting):
@@ -1674,3 +1680,75 @@ def test_the_digest_names_the_drives_name(library):
 
     assert (fork_cli._forked(report("Bea"))["digest"]
             != fork_cli._forked(report("Cy"))["digest"])
+
+
+def test_a_resume_naming_the_same_name_decomposed_is_accepted(library, drives):
+    import unicodedata
+
+    typed = unicodedata.normalize("NFC", "Café")
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name=typed))
+    report = library.fork(**drives.arguments(
+        drive_name="new", new_drive_name=unicodedata.normalize("NFD", typed),
+    ))
+    assert report.resumed and len(drives.calls) == 1
+
+
+def test_a_resume_reading_the_name_back_decomposed_is_not_renamed_since(library, drives):
+    import unicodedata
+
+    typed = unicodedata.normalize("NFC", "Café")
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name=typed))
+    drives.target_name = unicodedata.normalize("NFD", typed)
+    assert library.fork(**drives.arguments(drive_name=None)).resumed
+
+
+def test_a_drive_already_carrying_the_name_decomposed_is_not_renamed(library, drives):
+    import unicodedata
+
+    drives.target_name = unicodedata.normalize("NFD", "Café")
+    report = library.fork(**drives.arguments(
+        drive_name="new", new_drive_name=unicodedata.normalize("NFC", "Café"),
+    ))
+    assert drives.calls == [] and not report.drive.rename
+
+
+def test_a_drive_whose_identity_changes_at_the_rename_is_refused_after_it(library, drives):
+    """The checks made again after the rename pass, and the identity found is not
+    the accepted drive's: the guard after them refuses."""
+    real_check = fork_cli.assert_fork_target
+    calls = []
+
+    def check(cfg, target, **keywords):
+        accepted = real_check(cfg, target, **keywords)
+        calls.append(target)
+        if len(calls) == 3:
+            return fork_cli.Target(path=accepted.path, identity="0000-1111", resuming=False)
+        return accepted
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(fork_cli, "assert_fork_target", check)
+        cause = _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    assert cause.detail["refusal"] == "drive-not-found-after-rename", cause
+    assert len(calls) == 3
+    assert library_identity.fork_record(library.forked) is None
+    assert not any(command.argv[1] == "copy" for command in library.rclone.commands)
+
+
+def test_a_fork_begun_while_the_question_waited_is_said_as_begun(library, drives):
+    def begin_and_answer():
+        library_identity.record_fork_started(library.forked, SOURCE)
+        return prompt.Prompter(read_line=lambda: "keep", write=lambda _text: None)
+
+    cause = _refused(library.fork, **drives.arguments(
+        drive_name=None, terminal=lambda: True, prompter=begin_and_answer,
+    ))
+    assert "was begun on the drive" in cause.message, cause
+    assert not any(command.argv[1] == "copy" for command in library.rclone.commands)
+
+
+def test_the_resume_step_quotes_a_mount_holding_a_space(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    cause = _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea Crates"))
+    assert f"'{library.target}'" in " ".join(cause.remediation.steps)

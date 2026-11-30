@@ -18,3 +18,8 @@ after it with `drive-name-not-taken`, which transfers nothing.
 
 **Closes when:** the attended sitting A245 (#1108) runs the real rename.
 Ledger only.
+
+**Also left.** A drive whose name reads empty, or a fork begun before U981
+resumed with a name that cannot be read, stores its lasting root as the
+mount it was found at, suffixed or not, since there is no name to read the
+suffix against (round two, driven with seams only).

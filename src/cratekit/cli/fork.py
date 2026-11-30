@@ -37,6 +37,7 @@ from __future__ import annotations
 import json
 import plistlib
 import re
+import shlex
 import subprocess
 import sys
 import unicodedata
@@ -373,6 +374,8 @@ def name_problem(name: str, filesystem: str | None) -> str | None:
         return "it begins or ends with a space"
     if ":" in name:
         return "it holds a colon, which macOS keeps as a separator in a volume's name"
+    if "/" in name:
+        return "it holds a slash, which would name a folder under the mount, not the drive"
     if any(ord(character) < 32 or ord(character) == 127 for character in name):
         return "it holds a control character"
     if name.startswith("."):
@@ -538,7 +541,7 @@ def decide_drive_name(
             "drive-name-unreadable",
             f"the name and filesystem of the drive at {target} could not be read, so "
             f"whether it can take a name cannot be told",
-            steps=(f"answer {DRIVE_FLAG} keep, or check the drive with diskutil info",),
+            steps=("check the drive with diskutil info, then run the fork again",),
         )
     if chosen is DriveAnswer.SOURCE:
         if source_name is None:
@@ -585,7 +588,7 @@ def resumed_drive_name(
             f"be read, so whether the drive still carries it cannot be told",
         ) from exc
     if (answer is not None and DriveAnswer(answer) is not chosen) or (
-        new_name is not None and new_name != after
+        new_name is not None and not same_name(new_name, after)
     ):
         raise _name_refused(
             "drive-name-already-chosen",
@@ -687,7 +690,8 @@ def lasting_root(mount: Path, name: str | None, *, platform: str) -> Path:
     """
     if platform != "darwin" or not name:
         return mount
-    if re.fullmatch(re.escape(name) + r" [0-9]+", mount.name):
+    composed = unicodedata.normalize("NFC", name)
+    if re.fullmatch(re.escape(composed) + r" [0-9]+", unicodedata.normalize("NFC", mount.name)):
         return mount.parent / name
     return mount
 
@@ -1063,7 +1067,10 @@ def fork_library(
         if not preflight.same_identity(again.identity, accepted.identity) or again.resuming:
             raise _refused(
                 f"the drive at {accepted.path} is {again.identity} now, not the drive "
-                f"{accepted.identity} the fork accepted before asking its name",
+                f"{accepted.identity} the fork accepted before asking its name"
+                if not again.resuming else
+                f"a fork of this library was begun on the drive at {accepted.path} while "
+                f"its name was asked; run the fork again, which resumes that one",
                 steps=("run the fork again with the second person's drive mounted",),
                 target=str(accepted.path), observed_identity=again.identity,
             )
@@ -1145,7 +1152,7 @@ def fork_library(
             raise _engine(
                 exc, "the database half failed, so the fork is unfinished and is not used",
                 steps=(f"check the backup remote is reachable, then run the fork again "
-                       f"with --target {accepted.path}, which resumes it",),
+                       f"with --target {shlex.quote(str(accepted.path))}, which resumes it",),
             ) from exc
         database = tuple(
             command.label for command, _result in zip(decided.commands, ran, strict=True)

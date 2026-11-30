@@ -2050,8 +2050,8 @@ crate fork --target /path/to/second-drive --drive-name source
 - **Stopped part way**, by a transfer that failed, rekordbox opened or the
   database changed while the music copied, it leaves a fork record that says so, and setup and
   every writing verb refuse that drive until `crate fork` is run again onto
-  it, which resumes; after a rename that is the drive's new mount, which the
-  refusal names. A resumed fork does not ask the drive's name again: it reads
+  it, which resumes; after a rename that is the drive's new mount, which a
+  failed transfer's refusal names. A resumed fork does not ask the drive's name again: it reads
   the answer off the fork record, and refuses a drive renamed since. The record says finished only when everything else is
   written. The source's configuration, state and backups are as they were.
 - **The second Mac.** The second person installs Cratekit as the README
