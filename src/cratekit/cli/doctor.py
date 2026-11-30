@@ -44,8 +44,10 @@ from cratekit.cli.doctor_backup import (
 )
 from cratekit.cli.doctor_keys import (
     BINARY_NAMES,
+    BINDING_CHECK,
     CREDENTIALS_BY_CHECK,
     OFFERED_WHEN_SPENT,
+    _check_account_binding,
     _check_adapter,
     _check_binary,
     _check_credential,
@@ -251,6 +253,8 @@ CHECKS: tuple[Check, ...] = (
     Check("library.playlist_numbers", _check_playlist_numbers),
     Check("keychain.reachable", _check_keychain),
     *(_bound(key, _check_credential) for key in sorted(CREDENTIALS_BY_CHECK)),
+    # After the provider credential it reads the account of (U976).
+    Check(BINDING_CHECK, _check_account_binding),
     *(_bound(f"binary.{name}", _check_binary) for name in BINARY_NAMES),
     Check("adapter.contract", _check_adapter),
     *(

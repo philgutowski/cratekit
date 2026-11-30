@@ -13,6 +13,7 @@ import argparse
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from cratekit.acquire import account_binding
 from cratekit.cli import registry
 from cratekit.cli.output import Envelope
 from cratekit.core import secrets
@@ -101,6 +102,9 @@ def login(ctx: "Context") -> Envelope:
 
     try:
         secrets.set(name, value)
+        if name == str(secrets.Credential.PROVIDER_SESSION):
+            # A new session is no account yet; the next account open says which (U976).
+            account_binding.forget_seen()
     except secrets.CredentialError as exc:
         # The remedy travels on the exception, since each failure needs a
         # different act.
