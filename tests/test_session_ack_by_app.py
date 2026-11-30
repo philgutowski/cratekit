@@ -246,3 +246,27 @@ def test_a_terminal_never_hands_the_app_the_terminal_rule(cfg):
 
 def test_the_app_is_named_as_the_brief_names_it():
     assert session.APP_ACTOR == APP
+
+
+def test_the_app_is_refused_off_an_ejected_volume_and_mints_once_it_is_back(
+    nobody_at_a_terminal,
+):
+    """R-2096: the app reads no age off an absent volume and writes nothing there."""
+    cfg = nobody_at_a_terminal
+    _backed_up(cfg, files=timedelta(days=1), database=timedelta(days=1))
+    root = cfg.library.root
+    away = root.with_name(f"{root.name}-ejected")
+    root.rename(away)
+
+    envelope = exited(_drive(ONE_COMMAND), ExitCode.LIBRARY_UNAVAILABLE)
+    cause = envelope["cause"]
+    assert (cause["reason"], cause["remediation"]["remedy"]) == (
+        "library-volume-unmounted",
+        "mount-library-volume",
+    ), cause
+    assert "the app" not in cause["message"] and "never" not in cause["message"], cause
+    assert not root.exists()
+    assert _waiting_runs() == []
+
+    away.rename(root)
+    _minted_by_the_app(cfg, exited(_drive(ONE_COMMAND))["data"]["summary"])

@@ -7,6 +7,7 @@ terminal check, and the record says which rule minted. D1 applies.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -15,6 +16,7 @@ from cratekit.core import backup_facts, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from tests import test_session_cli as session_suite
+from tests._mounts import stand_in
 from tests._sync_builders import exited
 from tests.test_session_cli import (  # noqa: F401
     ACK_GATE,
@@ -323,3 +325,167 @@ def test_the_flag_names_no_actor_but_the_session(nobody_at_a_terminal, named, ca
     exited(session_suite._human(["session", "ack", "--as", named]), ExitCode.USAGE)
     assert f"invalid choice: '{named}'" in capsys.readouterr().err
     assert session.read_acknowledgment(nobody_at_a_terminal) is None
+
+
+# R-2096: off a library volume this run could not establish, no rule reads the
+# ages and nothing is written under the configured root.
+
+#: The identity of every disk that is not the library volume, in a test that
+#: says which disk the root is on rather than inheriting this machine's.
+ANOTHER_DISK = "0000-0000"
+
+
+def _eject(cfg) -> None:
+    """Rename the library root away, as an ejected volume leaves the configured path."""
+    root = cfg.library.root
+    root.rename(root.with_name(f"{root.name}-ejected"))
+    assert not root.exists()
+
+
+def _remount(cfg) -> None:
+    root = cfg.library.root
+    root.with_name(f"{root.name}-ejected").rename(root)
+
+
+def _refused_off_the_volume(cfg, envelope: dict, reason: str = "library-volume-unmounted") -> None:
+    """The refusal names the volume and its remedy, never the ages it did not read."""
+    cause = envelope["cause"]
+    assert cause["reason"] == reason, cause
+    assert cause["remediation"]["remedy"] == "mount-library-volume", cause
+    message = cause["message"]
+    assert "library volume" in message and str(cfg.library.root) in message, message
+    for false in ("never recorded", "never-recorded", "not known", "run a backup", "days old"):
+        assert false not in message, message
+
+
+def _recorded_a_day_ago(cfg) -> None:
+    """Both portions a day old, read back through the fact reader before the eject."""
+    _backed_up(cfg, files=timedelta(days=1), database=timedelta(days=1))
+    states = {str(entry.state) for entry in backup_facts.ages(cfg)}
+    assert states == {"known"}, states
+
+
+def test_one_command_refuses_off_an_ejected_volume_naming_it_and_writes_nothing(
+    nobody_at_a_terminal,
+):
+    """The brief's scenario: the record says a day, the volume is gone."""
+    cfg = nobody_at_a_terminal
+    _recorded_a_day_ago(cfg)
+    _eject(cfg)
+
+    envelope = exited(_drive(ONE_COMMAND), ExitCode.LIBRARY_UNAVAILABLE)
+    _refused_off_the_volume(cfg, envelope)
+    assert not cfg.library.root.exists()
+    assert _waiting_runs() == []
+
+    # The volume present again mints as it always did, over the same record.
+    _remount(cfg)
+    _minted_by_the_session(cfg, exited(_drive(ONE_COMMAND))["data"]["summary"])
+
+
+@pytest.mark.parametrize("decided_by", [None, "a-person", SESSION, "app"])
+def test_no_rule_reads_the_ages_or_writes_off_an_ejected_volume(
+    installed, monkeypatch, decided_by  # noqa: F811
+):
+    """The ledger's own drive: the terminal seam answering yes, and still nothing written."""
+    _recorded_a_day_ago(installed)
+    _eject(installed)
+
+    def unread(*args, **kwargs):
+        raise AssertionError("the backup ages were read off an ejected volume")
+
+    monkeypatch.setattr(backup_facts, "ages", unread)
+    with pytest.raises(CratekitError) as refused:
+        session.record_acknowledgment(installed, terminal=lambda: True, decided_by=decided_by)
+    assert refused.value.cause.reason == "library-volume-unmounted"
+    assert refused.value.cause.detail["state"] == "library_path_missing"
+    assert not installed.library.root.exists()
+
+
+def _elsewhere(cfg, monkeypatch, tmp_path) -> None:
+    """The library volume mounted somewhere other than the configured root."""
+    away = tmp_path / "mounted-elsewhere"
+    away.mkdir()
+    stand_in(monkeypatch, {away: cfg.library.volume_id}, otherwise=ANOTHER_DISK)
+
+
+#: Each way the read rule refuses, set up on the real state machine: the disk
+#: the root sits on, and whether the root is there.
+VERDICTS = {
+    "not-mounted": (
+        lambda cfg, mp, tmp: (stand_in(mp, {}, otherwise=ANOTHER_DISK), _eject(cfg)),
+        "not_mounted",
+        "library-volume-unmounted",
+    ),
+    "path-missing": (
+        lambda cfg, mp, tmp: (stand_in(mp, {}, otherwise=cfg.library.volume_id), _eject(cfg)),
+        "library_path_missing",
+        "library-volume-unmounted",
+    ),
+    "no-identity-and-no-root": (
+        lambda cfg, mp, tmp: (stand_in(mp, {}, otherwise=None), _eject(cfg)),
+        "identity_unavailable",
+        "library-volume-unmounted",
+    ),
+    "mounted-elsewhere": (_elsewhere, "mounted_elsewhere", "library-volume-mismatch"),
+    "another-volume-at-the-root": (
+        lambda cfg, mp, tmp: stand_in(mp, {}, otherwise=ANOTHER_DISK, enumerated=()),
+        "foreign_volume",
+        "library-volume-mismatch",
+    ),
+}
+
+
+@pytest.mark.parametrize("verdict", sorted(VERDICTS))
+def test_every_verdict_the_read_rule_refuses_refuses_the_mint_unread(
+    cfg, monkeypatch, tmp_path, verdict
+):
+    """The real state machine, only the disk under the root stood in."""
+    setup, state, reason = VERDICTS[verdict]
+    _recorded_a_day_ago(cfg)
+    setup(cfg, monkeypatch, tmp_path)
+    before = sorted(cfg.library.root.rglob("*")) if cfg.library.root.exists() else None
+
+    def unread(*args, **kwargs):
+        raise AssertionError("the backup ages were read off a volume nobody established")
+
+    monkeypatch.setattr(backup_facts, "ages", unread)
+    with pytest.raises(CratekitError) as refused:
+        session.record_acknowledgment(cfg, decided_by=SESSION)
+    cause = refused.value.cause
+    assert (cause.reason, cause.detail["state"]) == (reason, state), cause
+    assert cause.remediation.remedy == "mount-library-volume", cause
+    after = sorted(cfg.library.root.rglob("*")) if cfg.library.root.exists() else None
+    assert after == before
+
+
+@pytest.mark.parametrize(
+    "disk",
+    ["the-recorded-volume", "no-identity-readable"],
+)
+def test_a_root_the_read_rule_accepts_mints_as_before(cfg, monkeypatch, disk):
+    """The recorded volume at the root, and a platform with no identity to ask."""
+    stand_in(
+        monkeypatch, {}, otherwise=cfg.library.volume_id if disk == "the-recorded-volume" else None
+    )
+    _recorded_a_day_ago(cfg)
+
+    kept = session.record_acknowledgment(cfg, decided_by=SESSION)
+    assert {entry.state for entry in kept.shown} == {"known"}
+    assert session.read_acknowledgment(cfg) == kept
+
+
+def test_one_command_reports_no_acknowledgment_found_on_another_volume_at_the_root(
+    nobody_at_a_terminal, monkeypatch
+):
+    """A valid record on a disk that is not this library's is not this library's record."""
+    cfg = nobody_at_a_terminal
+    _recorded_a_day_ago(cfg)
+    exited(_drive(ONE_COMMAND))
+    written = session.ack_path(cfg).read_bytes()
+    stand_in(monkeypatch, {}, otherwise=ANOTHER_DISK, enumerated=())
+
+    envelope = exited(_drive(ONE_COMMAND), ExitCode.LIBRARY_UNAVAILABLE)
+    _refused_off_the_volume(cfg, envelope, reason="library-volume-mismatch")
+    assert "already on record" not in json.dumps(envelope)
+    assert session.ack_path(cfg).read_bytes() == written

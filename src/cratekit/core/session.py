@@ -75,6 +75,7 @@ from cratekit.core.session_ack import SESSION_MAX_BACKUP_AGE as SESSION_MAX_BACK
 from cratekit.core.session_ack import Acknowledgment, assert_backup_acknowledged
 from cratekit.core.session_ack import _shown_ages as _shown_ages
 from cratekit.core.session_ack import ack_path as ack_path
+from cratekit.core.session_ack import assert_backup_record_readable as assert_backup_record_readable
 from cratekit.core.session_ack import derive_actor as derive_actor
 from cratekit.core.session_ack import has_controlling_terminal as has_controlling_terminal
 from cratekit.core.session_ack import read_acknowledgment as read_acknowledgment

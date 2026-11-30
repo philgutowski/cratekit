@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from cratekit.core import backup_facts, config
+from cratekit.core import backup_facts, config, preflight
 from cratekit.core.cause import (
     CratekitError,
     Scope,
@@ -180,12 +180,60 @@ def ack_path(cfg: config.Config) -> Path:
     return config.state_path(ACK_KEY, cfg)
 
 
+#: The mount verdicts that refuse as a mismatch, since a volume answered and it
+#: is not this library's at the root (R-2096); every other verdict the read rule
+#: refuses is a root that is not there.
+_NOT_THIS_VOLUME: frozenset[preflight.MountState] = frozenset(
+    {preflight.MountState.MOUNTED_ELSEWHERE, preflight.MountState.FOREIGN_VOLUME}
+)
+
+
+def assert_backup_record_readable(cfg: config.Config) -> preflight.MountStatus:
+    """Refuse unless ``core.preflight``'s rule lets this run read library state (R-2096).
+
+    The backup record and the acknowledgment both live on the library volume,
+    where a missing file and a missing volume look the same: off an ejected
+    volume the ages would read as never recorded, and the write would recreate
+    the root's state folder where the volume mounts. The rule is the one
+    doctor's backup rows and the status glance ask, with no probe of its own.
+    Asked by every rule before an age is read and before anything is written.
+    """
+    status = preflight.resolve_mount_state(cfg.library.root, cfg.library.volume_id)
+    if preflight.library_state_is_readable(status):
+        return status
+    root = cfg.library.root
+    reason = (
+        "library-volume-mismatch"
+        if status.state in _NOT_THIS_VOLUME
+        else "library-volume-unmounted"
+    )
+    raise refuse(
+        reason,
+        f"the backup record and this acknowledgment live on the library volume, "
+        f"and this run could not establish that the volume is at {root} "
+        f"({status.state.value}), so no backup age was read and nothing was "
+        f"recorded: off an absent volume a missing record says nothing about when "
+        f"the last backup ran",
+        remedy=Remedy.MOUNT_LIBRARY_VOLUME,
+        scope=Scope.RUN,
+        detail={
+            "library": str(root),
+            "state": status.state.value,
+            "recorded_identity": status.recorded_identity,
+            "observed_identity": status.observed_identity,
+            "found_at": str(status.found_at) if status.found_at is not None else None,
+        },
+    )
+
+
 def _shown_ages(cfg: config.Config, now: datetime) -> tuple[ShownAge, ...]:
     """The backup ages, read from the FACT file, since the backup module is opt-in.
 
     An unreadable fact file refuses rather than showing nothing, which would read
-    as a library with no portions; an absent one mints normally. The remedy
-    travels from ``read_facts``, so a permission is not reported as corruption.
+    as a library with no portions; an absent one mints normally, read only once
+    :func:`assert_backup_record_readable` has let this run believe the volume
+    (R-2096). The remedy travels from ``read_facts``, so a permission is not
+    reported as corruption.
     """
     try:
         reported = backup_facts.ages(cfg, now=now)
@@ -246,9 +294,13 @@ def record_acknowledgment(
     :data:`AGES_ACTORS`, the session or the app (U962), swaps the terminal
     check for the rule that every portion reads under
     :data:`SESSION_MAX_BACKUP_AGE`, so neither is ever given the terminal rule.
+    Every rule first asks :func:`assert_backup_record_readable`, so off a
+    volume this run could not establish no age is read and nothing is written
+    (R-2096).
     """
 
     moment = now or datetime.now(timezone.utc)
+    assert_backup_record_readable(cfg)
     if decided_by in AGES_ACTORS:
         shown = _shown_ages(cfg, moment)
         stale = _too_old_for_a_session(shown)

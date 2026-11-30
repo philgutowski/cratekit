@@ -666,3 +666,77 @@ def test_neither_entry_still_claims_to_be_planned(installed):
         assert entry.planned_in is None, name
         assert entry.landed, name
         assert entry.module == "cratekit.session.cli", name
+
+
+# R-2096: the terminal rule off an ejected library volume.
+
+
+def _eject(cfg) -> None:
+    """Rename the library root away, as an ejected volume leaves the configured path."""
+    root = cfg.library.root
+    root.rename(root.with_name(f"{root.name}-ejected"))
+    assert not root.exists()
+
+
+def _remount(cfg) -> None:
+    root = cfg.library.root
+    root.with_name(f"{root.name}-ejected").rename(root)
+
+
+def _recorded_a_day_ago(cfg) -> None:
+    """Both portions a day old, read back through the fact reader before the eject."""
+    done = datetime.now(timezone.utc) - timedelta(days=1)
+    for portion in backup_facts.Portion:
+        backup_facts.record(cfg, portion, completed_at=done, destination="/backups/probe")
+    assert {str(entry.state) for entry in backup_facts.ages(cfg)} == {"known"}
+
+
+def _no_run_waits() -> None:
+    from cratekit.cli import gates
+
+    directory = gates.run_dir()
+    for path in sorted(directory.glob("*.json")) if directory.is_dir() else ():
+        state = gates.load(path.stem)
+        assert state.open_gate is None and state.pending is None, state.run_id
+
+
+def _off_the_volume(cfg, envelope: dict) -> None:
+    """Refused as the volume, with its remedy, never as the ages it did not read."""
+    cause = envelope["cause"]
+    assert cause["reason"] == "library-volume-unmounted", cause
+    assert cause["remediation"]["remedy"] == "mount-library-volume", cause
+    message = cause["message"]
+    assert "library volume" in message and str(cfg.library.root) in message, message
+    for false in ("never recorded", "never-recorded", "not known", "run a backup"):
+        assert false not in message, message
+    assert not cfg.library.root.exists()
+
+
+def test_the_question_is_not_asked_over_ages_read_off_an_ejected_volume(installed):
+    """The first invocation refuses before the gate, so nobody acknowledges a false sheet."""
+    _recorded_a_day_ago(installed)
+    _eject(installed)
+
+    envelope = exited(_drive(["session", "ack"]), ExitCode.LIBRARY_UNAVAILABLE)
+    _off_the_volume(installed, envelope)
+    _no_run_waits()
+
+
+def test_a_volume_ejected_after_the_answer_refuses_the_mint_and_writes_nothing(installed):
+    """Answered while the volume was there, continued once it was gone."""
+    _recorded_a_day_ago(installed)
+    refused = exited(_drive(["session", "ack"]), ExitCode.DECISION_REQUIRED)
+    _answer(refused["run_id"], ACK_GATE, "acknowledged")
+    _eject(installed)
+
+    envelope = exited(
+        _drive(["--run", refused["run_id"], "session", "ack"]), ExitCode.LIBRARY_UNAVAILABLE
+    )
+    _off_the_volume(installed, envelope)
+
+    _remount(installed)
+    assert session.read_acknowledgment(installed) is None
+    # The volume back, the same answer mints by the terminal rule as it always did.
+    exited(_drive(["--run", refused["run_id"], "session", "ack"]))
+    kept = session.read_acknowledgment(installed)
+    assert (kept.rule, kept.decided_by) == ("terminal", "a-person")
