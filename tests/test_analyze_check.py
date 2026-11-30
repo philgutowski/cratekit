@@ -1509,7 +1509,7 @@ def test_a_row_recorded_on_another_volume_reads_its_level_through_the_prefix_map
 
     landed = _file_of(cfg, "Alpha")
     assert tags.write_tags(landed, {"voxlevel": "4"})
-    elsewhere = "/Volumes/Elsewhere"
+    elsewhere = "/recorded-elsewhere"
     recorded = elsewhere + "/" + landed.relative_to(cfg.library.root).as_posix()
     _execute(
         cfg, "UPDATE djmdContent SET FolderPath = ? WHERE ID = ?", (recorded, _content_id(cfg, "Alpha"))
