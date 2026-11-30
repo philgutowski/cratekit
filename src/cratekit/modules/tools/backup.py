@@ -66,7 +66,7 @@ LIST_SNAPSHOT_CONTENTS = "list-snapshot-contents"
 LIST_SNAPSHOT_IDENTITY = "list-snapshot-identity"
 LIST_SHARE = "list-share"
 #: The one listing that says whose a files destination is, and the marker a
-#: completed backup writes into one it claims (U977).
+#: backup writes into one it claims before sending anything to it (U977).
 LIST_DESTINATION = "list-destination"
 CLAIM_DESTINATION = "claim-destination"
 #: A quick run's commands, reading paths on standard input: added or changed,
@@ -107,8 +107,8 @@ TRANSFERRING_LABELS: frozenset[str] = frozenset(
 SNAPSHOT_IDENTITY_NOT_WRITTEN = "snapshot-identity-not-written"
 #: Warning: the record a quick run reads was not kept, so the next run is full.
 BACKUP_RECORD_NOT_KEPT = "backup-record-not-kept"
-#: Warning: a files backup completed and the marker claiming its destination
-#: for this library could not be written, so the next run writes it.
+#: Warning: this library's identity cannot be a marker, so the destinations it
+#: backs up to are not marked as its own (U977).
 DESTINATION_MARKER_NOT_WRITTEN = "destination-marker-not-written"
 #: A snapshot's identity marker: an empty file beside ``db/``, never in it.
 IDENTITY_MARKER_PREFIX = "library-volume."
@@ -754,7 +754,9 @@ def _unmarked_warning(
         DESTINATION_MARKER_NOT_WRITTEN,
         f"the backup destinations will not be marked as this library's, because "
         f"{config.VOLUME_IDENTITY_KEY} is {why}, so nothing stops another library "
-        f"being pointed at them",
+        f"being pointed at them, and a first backup to an empty one that is cut off "
+        f"part way is refused when it is retried; record the volume's own identity, "
+        f"a plain UUID or serial, to have them marked",
     ),)
 
 
@@ -1121,27 +1123,6 @@ def run_backup(
             "kind": entry.kind, "why": entry.why, "changes": entry.changes,
             "destinations": entry.destinations,
         }
-        claimed: list[tuple[Command, CommandResult]] = []
-        if not dry_run and entry.claims:
-            # THE MARKERS GO FIRST, BEFORE ANYTHING IS SENT, never in a
-            # rehearsal: a first backup cut off part way leaves a destination
-            # marked as this library's, so its retry is not refused as
-            # another's; one not written stops the portion here (U977).
-            unclaimed = _claim(entry, runner, claimed)
-            if unclaimed:
-                outcomes.append(PortionOutcome(
-                    portion=entry.portion, ran=False,
-                    detail=(
-                        f"{entry.portion.value} portion failed before sending anything: "
-                        f"{unclaimed}"
-                    ),
-                    warnings=entry.warnings, destinations=entry.destinations,
-                    kind=entry.kind, why=entry.why, changes=entry.changes,
-                    commands=tuple(c for c, _ in (*entry.read, *claimed)),
-                    results=tuple(r for _, r in (*entry.read, *claimed)),
-                ))
-                continue
-
         if not dry_run and entry.commands:
             # THE RECORD GOES BEFORE THE FIRST TRANSFER IT DESCRIBES, and one that
             # cannot be removed stops the portion, so a failed run never leaves a
@@ -1162,6 +1143,30 @@ def run_backup(
                         f"removed ahead of the transfer: {exc}"
                     ),
                     warnings=entry.warnings, **planned,
+                    commands=tuple(c for c, _ in entry.read),
+                    results=tuple(r for _, r in entry.read),
+                ))
+                continue
+
+        claimed: list[tuple[Command, CommandResult]] = []
+        if not dry_run and entry.claims:
+            # THE MARKERS GO BEFORE ANYTHING IS SENT, after the record is
+            # struck and never in a rehearsal: a first backup cut off part way
+            # leaves a destination marked as this library's, so its retry is
+            # not refused as another's; one not written stops the portion
+            # here, and the next run is a full one (U977).
+            unclaimed = _claim(entry, runner, claimed)
+            if unclaimed:
+                outcomes.append(PortionOutcome(
+                    portion=entry.portion, ran=False,
+                    detail=(
+                        f"{entry.portion.value} portion failed before sending anything: "
+                        f"{unclaimed}"
+                    ),
+                    warnings=entry.warnings, destinations=entry.destinations,
+                    kind=entry.kind, why=entry.why, changes=entry.changes,
+                    commands=tuple(c for c, _ in (*entry.read, *claimed)),
+                    results=tuple(r for _, r in (*entry.read, *claimed)),
                 ))
                 continue
 

@@ -1891,19 +1891,22 @@ second library synced onto the first one's mirror would turn it into a copy of
 itself. So each of the two carries a marker, the empty file
 `library-volume.<identity>` in its top folder, written by the first files
 backup there before it sends anything, so a first backup cut off part way is
-retried as this library's (a rehearsal writes none), and kept out of the sync,
-which is why the first backup after upgrading is a full check. Before anything
+retried as this library's (a rehearsal writes none; a marker that cannot be
+written stops the backup before it sends), and kept out of the sync, which is
+why the first backup after upgrading is a full check. Before anything
 is sent, the files backup lists each of the two once and refuses
 `backup-destination-foreign` when one is marked for another library, or holds
 files and no marker while this library's record of its backups does not name
-it (the record names the mirror, and since this change the archive root, of
-the last completed files backup); it refuses `backup-destination-unreadable`
+it (the record names the mirror of the last completed files backup, and its
+archive root once a backup since the markers were introduced has completed); it refuses `backup-destination-unreadable`
 when one cannot be listed, a skip and a quick run included, since each lists
 the two top folders. Nothing is sent or archived either way. An empty or
-absent folder is claimed by the first backup that completes, and a mirror this
-library wrote before the markers existed is claimed with no step. A library
-whose `volume_id` is not recorded, or not a plain name, writes no marker and is
-warned. `crate setup` reads the same markers when the module is on and refuses
+absent folder is claimed by the first backup to it, and a mirror this library
+wrote before the markers existed is claimed with no step. A library whose
+`volume_id` is not a plain name, a UUID or serial, writes no marker and is
+warned: nothing then keeps another library off its destinations, and a first
+backup of it cut off part way is refused when retried, which an empty folder
+answers. `crate setup` reads the same markers when the module is on and refuses
 another library's destination before saving, and doctor's
 `backup.destinations` says whose each one is. `db_dest_root` **may** be shared:
 each dated snapshot carries its own marker, the analysis share is kept per
@@ -1955,8 +1958,11 @@ needs `--discard SESSION_ID` for each.
   then `crate converge`. The mirror and the archive root still carry the
   lost drive's marker, so setup refuses `backup-destination-foreign` and
   names the file `library-volume.<old identity>`: delete it from both with
-  `rclone deletefile`, run setup again, and the recovered library's record
-  of its backups claims them for the new drive at its next backup.
+  `rclone deletefile` and run setup again. The recovered library's record of
+  its backups claims them for the new drive at its next backup when the
+  mirror carried that record, which it does from the second backup sent to
+  it; a library recovered after only one, refused again, backs up to empty
+  folders instead.
 
 ## Answering a gate
 

@@ -52,10 +52,10 @@ class Verdict(StrEnum):
 
     #: Its markers name this library and no other.
     OURS = "ours"
-    #: Empty or absent: the first backup to complete claims it.
+    #: Empty or absent: the first backup to it claims it.
     CLAIMABLE = "claimable"
-    #: Unmarked and holding files, and the facts record a completed files
-    #: backup to the mirror: the library that backs up there today.
+    #: Unmarked and holding files, and this library's files fact records a
+    #: completed backup to it: the library that backs up there today.
     CLAIMED_BY_RECORD = "recorded"
     #: A marker names another library.
     FOREIGN = "foreign"
@@ -67,7 +67,7 @@ class Verdict(StrEnum):
 
 #: The verdicts a backup to the destination may not proceed past.
 REFUSED = frozenset({Verdict.FOREIGN, Verdict.UNMARKED, Verdict.UNREADABLE})
-#: The verdicts under which a completed backup writes this library's marker.
+#: The verdicts under which a backup writes this library's marker first.
 CLAIMING = frozenset({Verdict.CLAIMABLE, Verdict.CLAIMED_BY_RECORD})
 
 
@@ -80,8 +80,8 @@ class Ownership:
     verdict: Verdict
     #: Every identity the destination's markers record, normalized and sorted.
     owners: tuple[str, ...] = ()
-    #: The marker filename a completed backup writes, or None: nothing to
-    #: claim, or this library has no identity a path can carry.
+    #: The marker filename a backup writes before it sends, or None: nothing
+    #: to claim, or this library has no identity a path can carry.
     claim: str | None = None
     detail: str = ""
 
@@ -174,7 +174,9 @@ def decide(
                     f". If it is this same library on a replacement drive, recorded before as "
                     f"volume {owners[0]}, delete the file {IDENTITY_MARKER_PREFIX}{owners[0]} "
                     f"from backup.dest and from backup.archive_root (rclone deletefile) and run "
-                    f"this again: this library's own record of its backups then claims them"
+                    f"this again: they are claimed if this library's record of its backups, "
+                    f"which a mirror carries from the second backup sent to it, names them, "
+                    f"and otherwise they are refused and an empty folder is the way on"
                     if len(owners) == 1 and owners[0]
                     else ""
                 )
@@ -315,12 +317,16 @@ def described(ownership: Ownership) -> str:
     where = f"{ownership.key} ({ownership.location})"
     if ownership.verdict is Verdict.OURS:
         return f"{where} is this library's, volume {ownership.owners[0]}"
+    marks = (
+        "the next backup marks it" if ownership.claim is not None
+        else "this library has no identity a marker can name, so it stays unmarked"
+    )
     if ownership.verdict is Verdict.CLAIMABLE:
-        return f"{where} is empty or absent; the next backup claims it"
+        return f"{where} is empty or absent; {marks}"
     if ownership.verdict is Verdict.CLAIMED_BY_RECORD:
         return (
             f"{where} is not marked yet, and this library's record of its backups names "
-            f"it; the next backup marks it"
+            f"it; {marks}"
         )
     return ownership.detail
 

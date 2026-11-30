@@ -362,8 +362,10 @@ RESERVATIONS: tuple[Reservation, ...] = (
             "backup.archive_root, so set the key the refusal names to an empty "
             "folder of this library's own; nothing was sent, archived or saved",
             "the same library on a replacement drive: delete the marker file the "
-            "message names from both destinations, then run it again, and the "
-            "library's own record of its backups claims them",
+            "message names from both destinations and run it again; the library's "
+            "record of its backups claims them when the mirror carried it, which "
+            "it does from the second backup sent there, and otherwise set them to "
+            "empty folders",
             "a restore: pull this library's own mirror, or name the volume the "
             "mirror is marked for with --snapshot-volume when its snapshot is "
             "that volume's too; nothing was pulled or cleared",

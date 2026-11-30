@@ -1,8 +1,8 @@
 """U977: a files backup destination belongs to one library, and says which.
 
 Two libraries can share one cloud drive only with a mirror and an archive root
-each. Each carries a marker naming its library by volume identity, written when
-a backup to it first completes, and ``backup run`` refuses the files portion on
+each. Each carries a marker naming its library by volume identity, written as
+the first act of the first backup to it, and ``backup run`` refuses the files portion on
 another library's marker, on files no marker or record accounts for, and on a
 listing that failed. The remote here is :class:`LocalRemote`, which keeps the
 rclone local backend's semantics for every command the backup issues (a listing
@@ -26,6 +26,7 @@ from cratekit.cli.doctor_backup import _check_backup_destinations
 from cratekit.cli.doctor_model import Probes, Status, _Inputs
 from cratekit.core import backup_facts, config
 from cratekit.core.cause import CratekitError
+from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.tools import backup, backup_owner
 from tests.modules.test_tools import open_gates
 from tests.test_backup_comparison import MOMENT, _configured
@@ -643,3 +644,50 @@ def test_setup_and_doctor_refuse_an_unmarked_destination_with_no_record(
         setup_cli._refuse_another_librarys_destination(other, _probes(remote, stub_rclone))
     assert "holds files and no marker" in refused.value.cause.message
     assert _doctor(other, remote, stub_rclone).status is Status.FAIL
+
+
+def test_the_setup_verb_refuses_another_librarys_mirror_and_saves_nothing(
+    ours, remote, tmp_path, monkeypatch, stub_rclone
+):
+    """The verb, not the helper: setup lists the destinations it was given."""
+    from cratekit.cli import doctor
+    from tests.test_config_update import drive
+    from tests.test_doctor import probes
+
+    _first(ours, remote)
+    root = tmp_path / "second"
+    (root / "Music").mkdir(parents=True)
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(root))
+    monkeypatch.setenv(config.ENV_CONFIG_DIR, str(tmp_path / "second-config"))
+    config.reset_cache()
+    monkeypatch.setattr(
+        doctor, "Probes",
+        lambda: probes(
+            find_binary=lambda name: str(stub_rclone) if name == "rclone" else None,
+            backup_runner=remote,
+        ),
+    )
+
+    code, _out, err = drive([
+        "--output", "json", "setup", "--library-root", str(root), "--db-path",
+        str(root / "db" / "master.db"), "--volume-id", OTHER, "--staging",
+        str(tmp_path / "staging"), "--profile", "full", "--taxonomy", "default",
+        "--backup-dest", ours.backup.dest, "--backup-archive-root", "remote:b-archive",
+        "--backup-db-dest-root", "remote:database",
+    ])
+
+    assert code == int(ExitCode.PRECONDITION), err
+    assert str(backup.Refusal.DESTINATION_FOREIGN) in _out
+    assert not config.config_path().exists(), "a refused setup saved its answers"
+
+
+def test_no_marker_is_written_ahead_of_a_record_that_cannot_be_struck(ours, remote):
+    """Round two: a fact file that cannot be read stops the run before any write."""
+    backup_facts.path_for(ours).parent.mkdir(parents=True, exist_ok=True)
+    backup_facts.path_for(ours).write_text("{not json")
+    plan = backup.plan_backup(ours, now=MOMENT, check=True, only=FILES, runner=remote)
+    assert plan.portion(FILES).claims
+    with pytest.raises(backup_facts.BackupFactsUnreadable):
+        backup.run_backup(ours, plan, runner=remote, now=MOMENT)
+    assert backup.CLAIM_DESTINATION not in remote.labels()
+    assert _state(remote, ours) == {"mirror": {}, "archive": {}}
