@@ -322,6 +322,44 @@ def test_a_download_into_a_library_whose_root_is_not_there_refuses(cfg):
     assert not root.exists()
 
 
+def test_a_record_for_another_provider_is_a_mismatch(cfg, monkeypatch):
+    bind(cfg, MINE)
+    path = account_binding.where(cfg).record
+    path.write_text(json.dumps({**json.loads(path.read_text()), "provider": "another"}))
+    signed_in(monkeypatch, MINE)
+
+    cause = refusal(lambda: provider_session.session_for(cfg))
+
+    assert cause.reason == "provider-account-mismatch"
+
+
+@pytest.mark.parametrize(
+    "document", [{"version": 1, "provider": "tidal"}, {"version": 1, "provider": "tidal", "account": 0}],
+    ids=["no-account", "not-an-account"],
+)
+def test_a_record_naming_no_account_is_unreadable_and_never_bound_over(cfg, monkeypatch, document):
+    path = account_binding.where(cfg).record
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document))
+    signed_in(monkeypatch, THEIRS)
+
+    cause = refusal(lambda: provider_session.session_for(cfg))
+
+    assert cause.reason == "provider-account-record-unreadable"
+    assert json.loads(path.read_text()) == document
+
+
+def test_a_record_that_cannot_be_read_from_disk_is_unreadable(cfg, monkeypatch):
+    path = account_binding.where(cfg).record
+    path.mkdir(parents=True)
+    signed_in(monkeypatch, THEIRS)
+
+    cause = refusal(lambda: provider_session.session_for(cfg))
+
+    assert cause.reason == "provider-account-record-unreadable"
+    assert path.is_dir()
+
+
 def test_a_reused_session_is_checked_again_for_another_library(cfg, tmp_path, monkeypatch):
     signed_in(monkeypatch, MINE)
     provider_session.session_for(cfg)
@@ -527,6 +565,33 @@ def test_rebinding_with_account_state_held_refuses_and_names_it(cfg):
     assert cause.detail["holding"] == [
         "playlist_pairs", "outbound_writes", "source_watermarks (unreadable)",
     ]
+    assert recorded(cfg)["account"] == MINE
+
+
+@pytest.mark.parametrize(
+    ("key", "document"),
+    [
+        ("sync_mark_record", {"version": 1, "marks": [{"track": "1"}], "taken": []}),
+        ("source_watermarks", None),
+        ("outbound_writes", "dir"),
+    ],
+    ids=["marks", "not-json", "unreadable"],
+)
+def test_each_holder_of_account_state_refuses_a_rebind(cfg, key, document):
+    bind(cfg, MINE)
+    path = config.state_path(key, cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if document is None:
+        path.write_text("{not json")
+    elif document == "dir":
+        path.mkdir()
+    else:
+        path.write_text(json.dumps(document))
+
+    cause = refusal(lambda: account_binding.unbind(cfg))
+
+    assert cause.reason == "provider-account-rebind-held"
+    assert cause.detail["holding"] == [key if isinstance(document, dict) else f"{key} (unreadable)"]
     assert recorded(cfg)["account"] == MINE
 
 
@@ -770,6 +835,39 @@ def test_a_person_releasing_an_adopted_binding_is_shown_what_it_holds(saved, mon
     assert code == 0, envelope
     assert envelope["data"]["summary"]["released"]["adopted"] == ["playlist_pairs"]
     assert recorded(saved) is None
+
+
+def test_the_rebind_gate_is_never_answered_inline(saved, monkeypatch):
+    from cratekit.core import session
+
+    monkeypatch.setattr(session, "has_controlling_terminal", lambda: True)
+    bind(saved, MINE)
+
+    code, envelope = _drive(["-d", "account.rebind.confirm=rebind", "account", "rebind"])
+
+    assert code != 0, envelope
+    assert recorded(saved)["account"] == MINE
+
+
+def test_a_run_that_bound_its_library_says_so_in_its_envelope(saved, monkeypatch):
+    """Through the dispatcher: the bind is a warning on the run's own answer."""
+    from cratekit.cli.output import load_config
+    from cratekit.cli.verbs import account as account_verb
+
+    signed_in(monkeypatch, MINE)
+
+    def opens(ctx, **kwargs):
+        del kwargs
+        provider_session.session_for(load_config(("tests",)))
+        return ctx.envelope(data={"checks": [], "summary": {}})
+
+    monkeypatch.setattr(account_verb, "rebind", opens)
+
+    code, envelope = _drive(["account", "rebind"])
+
+    assert code == 0, envelope
+    (bound,) = [entry for entry in envelope["warnings"] if entry["code"] == account_binding.BOUND]
+    assert MINE in bound["message"]
 
 
 def test_an_unreadable_record_can_be_removed_by_a_person(saved, monkeypatch):

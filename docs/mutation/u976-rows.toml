@@ -1,0 +1,249 @@
+name = "u976"
+pass_kind = "light"
+
+[[rows]]
+id = "A01_bool_is_an_id"
+description = "_id: a boolean id is taken as an account, so a client answering True is account 1"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):'''
+new = '''    if isinstance(value, int):'''
+
+[[rows]]
+id = "A02_absent_root_binds"
+description = "require: a library whose root is not there is bound to whoever signs in, its record read as absent"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''        _require_root(place)
+        with _locked(place, "binding it"):'''
+new = '''        with _locked(place, "binding it"):'''
+
+[[rows]]
+id = "A03_mismatch_fails_the_download_for_good"
+description = "_acquire: a binding refusal fails every queued download for good instead of parking the job"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_vendored_drive.py"]
+old = '''        if account_binding.parks(exc):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A04_adopted_binding_held_fast"
+description = "assert_unheld: an adopted binding is refused over the state it adopted, so a wrong first login has no way back"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    if recorded is not None and recorded.adopted:
+        return holding'''
+new = '''    if False:
+        return holding'''
+
+[[rows]]
+id = "A05_corrupt_record_read_as_absent"
+description = "read: a record that is not JSON reads as no record, so the library is bound over it to whoever signs in"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    except ValueError as exc:
+        raise _unreadable(path, "it is not JSON") from exc'''
+new = '''    except ValueError:
+        return None'''
+
+[[rows]]
+id = "A06_shape_unchecked"
+description = "read: a record of the wrong shape or version is not refused"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    if not isinstance(raw, dict) or raw.get("version") != RECORD_VERSION:
+        raise _unreadable(path, "its shape or version is not one this build reads")'''
+new = '''    if not isinstance(raw, dict):
+        raise _unreadable(path, "its shape or version is not one this build reads")'''
+
+[[rows]]
+id = "A07_unknown_session_binds"
+description = "require: a session that does not say whose it is binds an unbound library"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''            if recorded is None:
+                if signed_in is None:'''
+new = '''            if recorded is None:
+                if False:'''
+
+[[rows]]
+id = "A08_unknown_session_matches"
+description = "require: a session that does not say whose it is is taken as the recorded account"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    if signed_in is None or recorded.provider != PROVIDER or recorded.account != signed_in:'''
+new = '''    if signed_in is not None and (recorded.provider != PROVIDER or recorded.account != signed_in):'''
+
+[[rows]]
+id = "A09_another_account_matches"
+description = "require: the account is not compared, so any signed in account passes a bound library"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    if signed_in is None or recorded.provider != PROVIDER or recorded.account != signed_in:'''
+new = '''    if signed_in is None or recorded.provider != PROVIDER:'''
+
+[[rows]]
+id = "A10_bind_unsaid"
+description = "require: binding a library says nothing, so its owner never learns which account it took"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''                _BOUND.append('''
+new = '''                ('''
+
+[[rows]]
+id = "A11_bind_unwritten"
+description = "require: the binding is not written, so every open binds afresh and nothing is ever refused"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''                _write(place.record, recorded)'''
+new = '''                pass'''
+
+[[rows]]
+id = "A12_records_not_held"
+description = "held_state: a document with records is not read as holding account state, so a rebind moves pairs to another account"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''        if any(value for name, value in raw.items() if name not in _HEADER_FIELDS):'''
+new = '''        if any(value for name, value in raw.items() if name not in _HEADER_FIELDS | {"pairs", "hearts"}):'''
+
+[[rows]]
+id = "A13_unreadable_document_not_held"
+description = "held_state: a held document that is not a JSON object is read as holding nothing"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''        if not isinstance(raw, dict):
+            holding.append(f"{key} (unreadable)")
+            continue'''
+new = '''        if not isinstance(raw, dict):
+            continue'''
+
+[[rows]]
+id = "A14_rebind_over_held_state"
+description = "assert_unheld: the refusal over held account state is dropped"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    holding = _holding(place.held)
+    if not holding:
+        return holding'''
+new = '''    holding = _holding(place.held)
+    if True:
+        return holding'''
+
+[[rows]]
+id = "A15_seen_never_written"
+description = "note_seen: the note of the signed in account is never written, so doctor never says whether the session matches"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''        payload = {"version": RECORD_VERSION, "provider": PROVIDER, "account": signed_in}'''
+new = '''        return'''
+
+[[rows]]
+id = "A16_login_keeps_the_seen_note"
+description = "login: recording a provider session keeps the note of the old session's account, so doctor reports a stale match"
+file = "src/cratekit/cli/verbs/login.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''            account_binding.forget_seen()'''
+new = '''            pass'''
+
+[[rows]]
+id = "A17_doctor_mismatch_is_ok"
+description = "doctor: a stored session that signed in as another account reports OK"
+file = "src/cratekit/cli/doctor_keys.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    if account == recorded.account and recorded.provider == account_binding.PROVIDER:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "A18_reuse_unchecked"
+description = "session_for: a reused session is handed out without the check, so a second library is never compared"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_provider_session_hold.py"]
+old = '''        if _canonical(stored) == current.blob:
+            _held_to(current, cfg)'''
+new = '''        if _canonical(stored) == current.blob:
+            pass'''
+
+[[rows]]
+id = "A19_open_unchecked"
+description = "session_for: a fresh login is handed out without the check"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_provider_session_hold.py"]
+old = '''    _held_to(opened, cfg)'''
+new = '''    pass'''
+
+[[rows]]
+id = "A20_asked_every_time"
+description = "_held_to: the held session asks whose it is on every reuse, a provider call per open"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''        session.identified = True'''
+new = '''        session.identified = False'''
+
+[[rows]]
+id = "A21_cached_account_unchecked"
+description = "account.resolve: the adapter cached for the process is handed to another library unchecked"
+file = "src/cratekit/modules/outbound/account.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_outbound_tidal_account.py"]
+old = '''        provider_session.hold_to(cfg)'''
+new = '''        pass'''
+
+[[rows]]
+id = "A22_download_unchecked"
+description = "vendored: a fresh download login is not held to the library's account"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_vendored_drive.py"]
+old = '''        account_binding.require(self._settings.binding, account_binding.identify(tidal.session))'''
+new = '''        pass'''
+
+[[rows]]
+id = "A23_injected_download_unchecked"
+description = "vendored: an injected download session is not held to the library's account"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_vendored_drive.py"]
+old = '''            account_binding.require(
+                self._settings.binding, account_binding.identify(self._session)
+            )'''
+new = '''            pass'''
+
+[[rows]]
+id = "A24_alternative_adapter_unchecked"
+description = "streamrip: the alternative adapter's login is not held to the library's account"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''        account_binding.require(self._settings.binding, account_binding.account_of(self._client))'''
+new = '''        pass'''
+
+[[rows]]
+id = "A25_settings_without_binding"
+description = "AdapterSettings.from_config: settings from a library carry no binding, so no download is ever checked"
+file = "src/cratekit/acquire/adapter.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_vendored_drive.py"]
+old = '''            gate=GateSettings.from_config(cfg), binding=account_binding.where(cfg),'''
+new = '''            gate=GateSettings.from_config(cfg), binding=None,'''
