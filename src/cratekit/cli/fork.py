@@ -477,7 +477,9 @@ def _run_music(
         if dry_run and command.label == FORK_CHECK:
             # A rehearsal copied nothing, so there is nothing to check.
             continue
-        argv = backup.dry_run_argv(command) if dry_run else command.argv
+        # Its own flag, not ``backup.dry_run_argv``, which neutralizes only the
+        # backup's labels and would run this copy for real.
+        argv = (*command.argv, "--dry-run") if dry_run else command.argv
         result = runner(backup.Command(label=command.label, argv=argv))
         if result.returncode != 0:
             said = (result.stderr or result.stdout or "").strip()[-400:]
