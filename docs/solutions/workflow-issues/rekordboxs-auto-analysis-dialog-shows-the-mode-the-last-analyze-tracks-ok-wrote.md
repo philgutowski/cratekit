@@ -8,7 +8,7 @@ component: development_workflow
 severity: medium
 applies_when:
   - "A rekordbox visit runs a Dynamic Analyze Tracks run for rows carrying the dyn My Tag"
-  - "The launch's Auto Analysis dialog reads Analysis Mode Dynamic with every other field the standard"
+  - "The launch's Auto Analysis dialog reads Analysis Mode Dynamic with every other field as the last Analyze Tracks run set it"
 tags:
   - "rekordbox"
   - "auto-analysis"
@@ -24,7 +24,8 @@ related_components:
 ## Context
 
 At attended sitting 104 (A190) the launch's Auto Analysis dialog read
-Analysis Mode **Dynamic**, every other field Phillip's standard, so the
+Analysis Mode **Dynamic**, every other field Phillip's standard of that day,
+when Vocal was off (it is on since his decision of 2026-11-30, U972), so the
 `rekordbox-visit` skill cancelled it. The Analyze Tracks dialog then opened
 on the same fields. Sitting 103 had ended its visit with the skill's Dynamic
 run on its `dyn` rows. The two dialogs are not two settings: they read one
