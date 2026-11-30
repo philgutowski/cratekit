@@ -36,6 +36,8 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'anlz-modified',
     'app-version-pin-drift',
     'app-version-pin-unrecorded',
+    'app-version-probe-refused',  # 2026-11-30, U978: a rekordbox update a probe refused.
+    'app-version-unlocated',  # 2026-11-30, U978: rekordbox accept with nothing installed.
     'auth-failed',
     'awaiting-human-action',
     'awaiting-import',

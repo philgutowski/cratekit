@@ -16,7 +16,9 @@ crate doctor
   identity, download staging, the profile, the taxonomy and the backup
   destinations. It offers to record each credential the profile needs, and
   proposes a rekordbox version pin and any location prefix rule, which only a
-  yes adopts. Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
+  yes adopts. With the pin it records the database's schema fingerprint, read
+  off a copy, which is what lets a rekordbox update through on its own
+  ([When rekordbox updates itself](#when-rekordbox-updates-itself)). Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
   answers unless a flag changes one, and ends by running doctor. The one
   exception is a library root holding a finished fork made on the drive
   mounted there, whose identity setup records in place of the one kept.
@@ -98,7 +100,9 @@ Cratekit reaches your rekordbox library three ways:
   rekordbox.
 - **The guarded write** is the only path to the live database. It refuses
   unless the recorded library volume is mounted, rekordbox and
-  `rekordboxAgent` are both closed, the pinned versions match and a backup
+  `rekordboxAgent` are both closed, the pinned versions match (or a rekordbox
+  update was accepted by a probe of a copy,
+  [When rekordbox updates itself](#when-rekordbox-updates-itself)) and a backup
   acknowledgment is on record. It snapshots first, reads the copy back, and
   flushes it to the library's drive before recording it as verified, so the
   restore point is on the disk before anything is written; a snapshot that
@@ -1987,6 +1991,46 @@ needs `--discard SESSION_ID` for each.
   it; a library recovered after only one, refused again, backs up to empty
   folders instead.
 
+### When rekordbox updates itself
+
+A verb that opens the database to write is judged against the rekordbox
+version you pinned; the tree writes of `route` and `rebuild` open it without
+that check today, as a residual records. When rekordbox updates itself, the
+first such write under the new version copies the
+database to a temporary folder and checks five things there: the key still
+opens it, its schema version is the pinned one, SQLite's integrity check reads
+ok, the tables Cratekit reads still read, and the schema fingerprint (every
+table and column, never a row) is the one recorded. All five hold and the new
+version is accepted, recorded in the installation's state folder, and the
+write goes on; the pin in `config.toml` stays as you wrote it. It is probed
+once, and doctor's `rekordbox.pins` line reads ok, naming the version, the day
+it was accepted and whether a write has confirmed it.
+
+The fingerprint is recorded by `crate setup` with the pin, or by the first
+committed write under the pinned version of a verb that opens the database to
+write. Until one is, a new version refuses those writes as before
+(`app-version-pin-drift`). A version accepted earlier whose database no longer
+matches its fingerprint refuses with `app-version-probe-refused`, read off the
+open database with no copy, and loses its acceptance.
+
+When the check fails, those writes refuse with `app-version-probe-refused`,
+naming the check and, for the fingerprint, the tables and columns added,
+removed or changed. A refused version is probed again at the next write, so a
+database put back as it was is accepted with no one asked. For a changed
+fingerprint, read the difference, then:
+
+```bash
+crate rekordbox accept
+```
+
+It runs the same check, with rekordbox and its agent quit, shows the
+difference at its gate, and on `apply` records the installed version and the
+new fingerprint as the baseline, naming at the gate a version record it could
+not read and would replace. It refuses a changed schema version or a key that
+does not open, which need a Cratekit update, and a failed integrity check or
+canary read, which are the database's own trouble, not a new pin. Over an
+unchanged database it records the version with no gate.
+
 ### Give a second person their own library
 
 Two people who shared one library part ways with `crate fork`, run on the
@@ -2275,6 +2319,8 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-agent-unwritten` | The night pass's plist could not be written or removed, the reason in the message. On a replace, the earlier schedule is booted out and its plist kept until the next login. Make your `Library/LaunchAgents` writable and install again. |
 | `schedule-platform-unsupported` | `crate schedule install`, `show` and `remove` need launchd, which is macOS's. Run `crate sync night` from this platform's own scheduler, or by hand. |
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
+| `app-version-pin-drift` | rekordbox updated and no database fingerprint is recorded to judge it by. `crate rekordbox accept` with rekordbox quit ([When rekordbox updates itself](#when-rekordbox-updates-itself)). |
+| `app-version-probe-refused` | rekordbox updated and a check failed, on a copy or, for a version accepted earlier, on the open database; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. A failed integrity check or canary read: the database's own trouble, `crate doctor` first. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
 | `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
@@ -2304,7 +2350,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, ISRC answers | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, ISRC answers, the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |
@@ -2349,7 +2395,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `rekordbox.pinned_pyrekordbox` | `"0.4.4"` |
 | `rekordbox.pinned_db_version` | `"6000"` |
 | `rekordbox.pinned_app_version` | unset (unset refuses every database write; setup proposes one) |
-| `rekordbox.validated_on` | unset (the date the pin was confirmed against a real write) |
+| `rekordbox.validated_on` | unset (the date the pin was confirmed against a real write; a version accepted after an update keeps its own date in `rekordbox_versions.json`, never here) |
 | `rekordbox.app_path` | unset |
 | `backup.remote` | unset (read from the destinations) |
 | `backup.dest` | unset, an rclone `remote:path` |

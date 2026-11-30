@@ -621,6 +621,11 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # S2: an unrecorded application pin refuses, never adopted from the
         # machine, since a pin copied from what is installed refuses nothing.
         "app-version-pin-unrecorded": ExitCode.VERSION_PIN,
+        # U978. A rekordbox update a probe of a copy refused, naming the check
+        # that failed; only a changed fingerprint is a person's to accept.
+        "app-version-probe-refused": ExitCode.VERSION_PIN,
+        # U978. ``rekordbox accept`` with no installed application to record.
+        "app-version-unlocated": ExitCode.VERSION_PIN,
         "tree-unconverged": ExitCode.UNCONVERGED,
         "database-open-failed": ExitCode.LIBRARY_UNREADABLE,
         "canary-read-failed": ExitCode.LIBRARY_UNREADABLE,

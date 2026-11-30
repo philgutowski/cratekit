@@ -36,6 +36,8 @@ KEBAB_LITERALS = {
         'anlz-modified',
         'app-version-pin-drift',
         'app-version-pin-unrecorded',
+        'app-version-probe-refused',  # 2026-11-30, U978
+        'app-version-unlocated',  # 2026-11-30, U978
         'archive-holds-a-different-recording',
         'archive-verify-failed',
         'auth-failed',
@@ -318,6 +320,7 @@ KEBAB_LITERALS = {
     ],
     'core/discovery.py': ['folder-unreadable', 'internal-error', 'linked-folder-skipped'],
     'core/exit_codes.py': [
+        'accept-rekordbox-version',  # 2026-11-30, U978
         'acknowledge-backup',
         'answer-decision',
         'authenticate-provider',
@@ -406,6 +409,8 @@ KEBAB_LITERALS = {
     'core/rb_removal.py': ['soft-delete-marker-unreadable', 'utf-8', 'whitelist-violation'],
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/rb_tables.py': ['row-defaults', 'row-file-id', 'row-probe', 'track-color'],
+    # 2026-11-30, U978: the probe of a rekordbox update and the accept verb's refusal.
+    'core/rb_versions.py': ['app-version-probe-refused', 'app-version-unlocated', 'utf-8'],
     # 2026-11-12, U267: the shared read's refusal of a use it was not made for.
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/rb_writer.py': [
@@ -621,11 +626,15 @@ NAMED_WITHOUT_OWN = {
     # 2026-11-21, U293: the staging lock joined.
     'core/staging_lock.py': ['staging-held'],
     'core/session.py': ['awaiting-import'],
+    # 2026-11-30, U978: the probe's refusal, named once as a constant.
+    'core/rb_versions.py': ['app-version-probe-refused'],
 }
 
 NAMED_WITH_OWN = {
     # 2026-11-05, U211: the scan's refusal for a process it could not read.
     'core/processes.py': ['rekordbox-absence-unconfirmed'],
+    # 2026-11-30, U978: the probe's refusal, named once as a constant.
+    'core/rb_versions.py': ['app-version-probe-refused'],
     'core/backup_facts.py': [
         'grant-path-access',
         'never-recorded',
@@ -762,6 +771,8 @@ LITERAL_HOLDERS = {
     'core/rb_removal.py': ['soft-delete-marker-unreadable', 'whitelist-violation'],
     # 2026-11-12, U267: the shared read's refusal of a use it was not made for.
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
+    # 2026-11-30, U978: the probe of a rekordbox update and the accept verb's refusal.
+    'core/rb_versions.py': ['app-version-probe-refused', 'app-version-unlocated'],
     'core/rb_writer.py': [
         'app-version-pin-drift',
         'app-version-pin-unrecorded',

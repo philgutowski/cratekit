@@ -1542,6 +1542,7 @@ def test_two_captures_of_one_commit_are_equal(tmp_path, capsys):
         "config/the_taxonomy_verbs_write_the_active_copy",
         "core_facts/pool_gate_preflight_and_tags_answers",
         "core_gates/a_plan_that_moved_after_its_gate",
+        "core_gates/a_rekordbox_version_recorded_by_accept",
         "core_gates/an_application_version_off_its_pin",
         "core_jobs/jobs_driven_to_each_end_and_read_back",
         "core_rb_writer/an_expired_backup_acknowledgment",
