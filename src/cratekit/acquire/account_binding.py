@@ -8,8 +8,10 @@ reaches, and a download source's ``authenticate``, which logs in through the
 tool's own session. A verb added later is covered without knowing about it.
 
 An absent record is bound by the first account session that opens, and the run
-says so, but only with the library's root in place: a root that is not there
-reads as no record, which is not a library that was never bound. A library
+says so, but only with the library's music folder in place: a library that is
+not there reads as no record, which is not a library that was never bound. The
+music folder, not the root, since a lock or a state write under the root makes
+the root and nothing makes the music folder. A library
 that already held account state when it was bound records which, as adopted,
 since nothing proved that state was this account's. A present one refuses any other account, and a session that does not
 say whose it is, before any call that lists, reads or writes. An unreadable
@@ -75,11 +77,11 @@ ORIGIN: tuple[str, ...] = ("acquire", "account_binding")
 
 @dataclass(frozen=True, slots=True)
 class Where:
-    """Where one library's record, its lock, its root and its account state live."""
+    """Where one library's record, its lock, its music folder and its account state live."""
 
     record: Path
     lock: Path
-    root: Path
+    music: Path
     held: tuple[tuple[str, Path], ...] = ()
 
 
@@ -112,7 +114,7 @@ def where(cfg: Any) -> Where | None:
         return None
     return Where(
         record=config.state_path(RECORD_KEY, cfg), lock=config.state_path(LOCK_KEY, cfg),
-        root=Path(cfg.library.root),
+        music=Path(cfg.library.root) / cfg.library.music_dir,
         held=tuple((key, config.state_path(key, cfg)) for key in HELD_KEYS),
     )
 
@@ -250,13 +252,20 @@ def _mismatch(place: Where, recorded: Binding, signed_in: str | None) -> Crateki
         if signed_in is not None
         else "does not say which account it is, so it is never taken as the recorded one"
     )
+    steps = [LOGIN_STEP]
+    if recorded.adopted:
+        steps.append(
+            f"if the account state it adopted when it was bound ({', '.join(recorded.adopted)}) "
+            f"is not that account's, release it with crate account rebind, then sign in as "
+            f"the account it belongs to"
+        )
     return _refused(
         "provider-account-mismatch",
         f"this library's account state belongs to the {recorded.provider} account "
         f"{recorded.account}, and the stored session {said}; nothing was listed, read "
         f"or written on the account",
         remedy=Remedy.REAUTHENTICATE_PROVIDER,
-        steps=(LOGIN_STEP,),
+        steps=tuple(steps),
         detail={
             "provider": recorded.provider, "recorded": recorded.account,
             "signed_in": signed_in, "record": str(place.record),
@@ -278,7 +287,7 @@ def require(
     note_seen(signed_in)
     recorded = read(place.record)
     if recorded is None:
-        _require_root(place)
+        require_library(place)
         with _locked(place, "binding it"):
             # Read again under the lock, so two first opens bind one account.
             recorded = read(place.record)
@@ -319,22 +328,28 @@ def require(
     return recorded
 
 
-def _require_root(place: Where) -> None:
-    """Refuse to bind a library whose root is not there.
+def library_present(place: Where) -> bool:
+    """Whether the library is there to be read: its music folder is a directory."""
+    return place.music.is_dir()
 
-    Its record reads as absent then, and binding would write a new record
-    beside the missing one for whichever account is signed in.
+
+def require_library(place: Where) -> None:
+    """Refuse to read a binding for a library that is not there.
+
+    Its record reads as absent then and its account state as empty, so a bind
+    would write a new record beside the missing one for whichever account is
+    signed in, and a rebind would release a binding it cannot see.
     """
-    if place.root.is_dir():
+    if library_present(place):
         return
     raise _refused(
         "library-volume-unmounted",
-        f"the library root {place.root} is not a directory on this machine, so whether "
-        f"this library is bound to a streaming account cannot be read and no account "
-        f"was opened",
+        f"this library's music folder {place.music} is not there, so whether it is "
+        f"bound to a streaming account cannot be read; nothing was bound or released "
+        f"and no account was opened",
         remedy=Remedy.MOUNT_LIBRARY_VOLUME,
         steps=("mount the library volume, then retry",),
-        detail={"library": str(place.root), "record": str(place.record)},
+        detail={"library": str(place.music), "record": str(place.record)},
     )
 
 
@@ -421,6 +436,7 @@ def assert_unheld(cfg: config.Config) -> tuple[str, ...]:
     """
     place = where(cfg)
     assert place is not None
+    require_library(place)
     holding = _holding(place.held)
     if not holding:
         return holding
@@ -470,6 +486,6 @@ def unbind(cfg: config.Config) -> tuple[bool, Binding | None]:
 __all__ = [
     "BOUND", "Binding", "HELD_KEYS", "LOCK_KEY", "LOGIN_STEP", "ORIGIN", "PROVIDER", "RECORD_KEY",
     "RECORD_VERSION", "SEEN_KEY", "Where", "account_of", "assert_unheld", "ask_account", "bound_notes",
-    "forget_seen", "held_state", "identify", "note_seen", "parks", "read", "require", "seen",
-    "unbind", "where",
+    "forget_seen", "held_state", "identify", "library_present", "note_seen", "parks", "read",
+    "require", "require_library", "seen", "unbind", "where",
 ]

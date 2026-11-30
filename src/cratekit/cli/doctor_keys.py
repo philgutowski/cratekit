@@ -220,6 +220,16 @@ def _check_account_binding(inputs: _Inputs) -> Finding:
     if inputs.cfg is None:
         return _unchecked(key, title)
     place = account_binding.where(inputs.cfg)
+    if not account_binding.library_present(place):
+        # Not "unbound": a record on a library that is not there reads as absent.
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=(
+                f"not asserted: this library's music folder {place.music} is not there, "
+                f"so whether it is bound to a streaming account was not read. The volume "
+                f"is reported by its own checks"
+            ),
+        )
     try:
         recorded = account_binding.read(place.record)
     except CratekitError as exc:

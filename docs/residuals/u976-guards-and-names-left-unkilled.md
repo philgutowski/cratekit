@@ -11,7 +11,10 @@ the seen note's provider, and the three string conditions of `_id`.
 and `test_every_verb_that_opens_the_account_hands_its_library` that an argument
 is present. `test_catalogue_lookups_under_the_app_are_not_checked` drives
 `catalogue_client`, which never read the binding. The restore scenario asserts
-the record's role and path; no restore is driven.
+the record's role and path; no restore is driven. Round two added: the re-raise
+of a refusal that is not the binding's, in `acquire/cli.py::_acquire`, which no
+test drives with such a refusal; and an unreadable record over held state
+released by `assert_unheld`, which only a person at the rebind gate reaches.
 
 **Measured cost.** None to a person; a later change can remove a guard with a
 green suite.

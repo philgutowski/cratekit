@@ -78,8 +78,8 @@ lookups, are never checked themselves, but a verb reaches them only through the
 account's sign in, so a catalogue lookup is refused under a mismatch too. A
 download job refused this way is blocked rather than failed: its items stay
 queued, and `crate job resume` runs them once the right account is signed in.
-A library whose root is not there is never bound, since its record cannot be
-read; the run refuses with `library-volume-unmounted`. A rehearsal reads the
+A library whose music folder is not there is never bound or released, since
+its record cannot be read; the run refuses with `library-volume-unmounted`. A rehearsal reads the
 same record, so it refuses as the live run would. `crate doctor` reports the binding as `account.binding`:
 the recorded account, whether the stored session last signed in as it, and an
 unbound library as a note.

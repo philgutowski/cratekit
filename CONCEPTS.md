@@ -257,7 +257,7 @@ describes, `provider_account` in the library's state (U976): the provider and
 the account's own id. Bound by the first account session that opens, checked
 where every account login completes (`acquire/account_binding`), and changed
 only by `crate account rebind` at a terminal over a library holding no account
-state. SURVIVES rollback, since the account does not roll back.
+state, or only state its binding adopted. SURVIVES rollback, since the account does not roll back.
 - **Mismatch**: the stored session signed in as another account, or did not
   say which; refused `provider-account-mismatch` before any account call. A
   download job parks on it rather than failing its items.

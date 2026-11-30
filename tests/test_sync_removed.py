@@ -357,7 +357,6 @@ def test_the_landings_own_playlists_keep_nothing(land, monkeypatch):
     assert answers["New1"]["action"] == removed.OFFERED, answers["New1"]
 
 
-@pytest.mark.parametrize("shape", ["unreadable", "short", "empty"])
 def test_under_another_account_the_removal_offer_is_never_reached(land, monkeypatch):
     """U976: the pairs name playlists the other account cannot see, and nothing is offered.
 
@@ -389,6 +388,7 @@ def test_under_another_account_the_removal_offer_is_never_reached(land, monkeypa
     assert factory.requests == LOGIN
 
 
+@pytest.mark.parametrize("shape", ["unreadable", "short", "empty"])
 def test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist(
     land, monkeypatch, shape
 ):

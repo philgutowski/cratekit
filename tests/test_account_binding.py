@@ -287,23 +287,73 @@ def test_an_unreadable_record_refuses_and_is_never_bound_over(cfg, monkeypatch):
     assert place.record.read_text() == "{not json"
 
 
-def test_a_library_whose_root_is_not_there_is_never_bound(cfg, monkeypatch):
-    """Its record reads as absent then, which is not a library never bound."""
+@pytest.mark.parametrize("made", ["nothing", "the-root", "a-file-for-the-music"])
+def test_a_library_that_is_not_there_is_never_bound(cfg, monkeypatch, made):
+    """Its record reads as absent then, which is not a library never bound.
+
+    Even once a lock or a state write under the root has made the root again.
+    """
     bind(cfg, MINE)
     root = Path(cfg.library.root)
     away = root.with_name("away")
     root.rename(away)
+    if made != "nothing":
+        (root / ".cratekit" / "local").mkdir(parents=True)
+    if made == "a-file-for-the-music":
+        (root / "Music").write_text("")
     factory = signed_in(monkeypatch, THEIRS)
 
     cause = refusal(lambda: provider_session.session_for(cfg))
 
     assert cause.reason == "library-volume-unmounted"
     assert cause.remediation.remedy is Remedy.MOUNT_LIBRARY_VOLUME
-    assert not root.exists(), "the refusal made the missing root"
+    assert not (root / ".cratekit" / "history").exists(), "the refusal wrote a record"
+    if made == "nothing":
+        assert not root.exists(), "the refusal made the missing root"
     assert account_binding.bound_notes() == ()
     assert factory.requests == LOGIN
-    away.rename(root)
-    _mismatch(refusal(lambda: provider_session.session_for(cfg)), THEIRS)
+    if made == "nothing":
+        away.rename(root)
+        _mismatch(refusal(lambda: provider_session.session_for(cfg)), THEIRS)
+
+
+def test_a_library_that_is_not_there_is_never_released(cfg):
+    bind(cfg, MINE)
+    _hold(cfg, "playlist_pairs", {"version": 1, "pairs": {"a": {}}})
+    root = Path(cfg.library.root)
+    root.rename(root.with_name("away"))
+    (root / ".cratekit" / "local").mkdir(parents=True)
+
+    cause = refusal(lambda: account_binding.unbind(cfg))
+
+    assert cause.reason == "library-volume-unmounted"
+    assert recorded(cfg) is None  # still away, not removed
+    assert (root.with_name("away") / ".cratekit").exists()
+
+
+def test_only_the_bindings_own_refusals_park_a_job():
+    from cratekit.core.cause import Scope, refuse
+
+    def made(origin):
+        return refuse("provider-account-mismatch", "x", scope=Scope.RUN, origin=origin)
+
+    assert account_binding.parks(made(account_binding.ORIGIN))
+    assert not account_binding.parks(made(("acquire",)))
+    assert not account_binding.parks(made(("acquire", "vendored")))
+    assert not account_binding.parks(made(("acquire", "account_binding", "more")))
+
+
+def test_a_mismatch_on_an_adopted_binding_names_the_way_back(cfg, monkeypatch):
+    _hold(cfg, "playlist_pairs", {"version": 1, "library_id": "x", "pairs": {"a": {}}})
+    signed_in(monkeypatch, THEIRS)
+    provider_session.session_for(cfg)
+    provider_session.forget()
+    signed_in(monkeypatch, MINE)
+
+    cause = refusal(lambda: provider_session.session_for(cfg))
+
+    assert cause.reason == "provider-account-mismatch"
+    assert any("crate account rebind" in step for step in cause.remediation.steps)
 
 
 def test_a_download_into_a_library_whose_root_is_not_there_refuses(cfg):
@@ -616,10 +666,13 @@ def test_rebinding_with_account_state_held_refuses_and_names_it(cfg):
     ("key", "document"),
     [
         ("sync_mark_record", {"version": 1, "marks": [{"track": "1"}], "taken": []}),
+        ("sync_mark_record", {"version": 1, "marks": [], "taken": [{"track": "1"}]}),
+        ("outbound_writes", {"version": 1, "playlists": {"a": "b"}}),
+        ("source_watermarks", {"version": 1, "sources": {"a": "b"}}),
         ("source_watermarks", None),
         ("outbound_writes", "dir"),
     ],
-    ids=["marks", "not-json", "unreadable"],
+    ids=["marks", "taken", "playlists", "sources", "not-json", "unreadable"],
 )
 def test_each_holder_of_account_state_refuses_a_rebind(cfg, key, document):
     bind(cfg, MINE)
@@ -944,6 +997,18 @@ def test_doctor_says_an_unbound_library_is_a_note(cfg):
 
     assert found.status.value == "info"
     assert "not yet bound" in found.detail
+
+
+def test_doctor_never_calls_a_library_that_is_not_there_unbound(cfg):
+    bind(cfg, MINE)
+    root = Path(cfg.library.root)
+    root.rename(root.with_name("away"))
+
+    finding = _doctor(cfg)
+
+    assert finding.status.value == "info"
+    assert finding.detail.startswith("not asserted")
+    assert "not yet bound" not in finding.detail
 
 
 def test_doctor_reports_the_recorded_account_and_whether_the_session_matches(cfg, monkeypatch):
