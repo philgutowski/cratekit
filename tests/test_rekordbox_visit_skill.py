@@ -16,7 +16,7 @@ from cratekit.analysis import head_adopt_cli
 from cratekit.cli import doctor, registry, sync_land
 from cratekit.core import analysis_store, cause, processes
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import analyzed_cli, check_cli, native
+from cratekit.intake import analyzed_cli, check_cli, drift, native
 from cratekit.intake import rekordbox_check as rc
 from tests.test_skills_lint import _real_scripts, lint_skills
 
@@ -24,10 +24,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILL_DIR = REPO_ROOT / ".claude" / "skills" / "rekordbox-visit"
 SKILL = SKILL_DIR / "SKILL.md"
 
-#: Phillip's standard, as the brief gives it (U173, filed 2026-10-27).
+#: Phillip's standard, as the brief gives it (U173, filed 2026-10-27), Vocal on
+#: since his decision of 2026-11-30 (U972).
 STANDARD = {
     "Analysis Mode": "Normal", "High precision": "off", "BPM / Grid": "on", "Phrase": "on",
-    "KEY": "on", "Vocal": "off", "CUE": "off",
+    "KEY": "on", "Vocal": "on", "CUE": "off",
 }
 
 _FENCED = re.compile(r"(?:```|~~~)[^\n]*\n(.*?)(?:```|~~~)", re.DOTALL)
@@ -85,12 +86,14 @@ def test_the_settings_are_the_brief_s_standard(text):
 def test_the_settings_agree_with_the_step_crate_sync_land_prints(text):
     """The sync stop's settings clause is the table's, rendered whole, so either side moving fails."""
     table = _settings(text)
-    assert table["BPM / Grid"] == table["Phrase"] == table["KEY"]
+    assert table["BPM / Grid"] == table["Phrase"] == table["KEY"] == table["Vocal"]
     clause = (
         f"Analysis Mode {table['Analysis Mode']}, high precision "
-        f"{table['High precision']}, BPM/Grid, Phrase and KEY {table['KEY']}"
+        f"{table['High precision']}, BPM/Grid, Phrase, KEY and Vocal {table['Vocal']}, "
+        f"CUE {table['CUE']}"
     )
     assert clause in sync_land.REKORDBOX_STEPS[0]
+    assert clause == drift.NORMAL_SETTINGS
 
 
 def test_the_mode_list_needs_a_held_press(flat):
@@ -523,10 +526,12 @@ def test_the_docs_that_name_the_visit_say_both_paths():
     """GUIDE's visit and the two sibling skills, each sentence whole."""
     guide = _flat((REPO_ROOT / "docs" / "GUIDE.md").read_text())
     assert (
-        "Press OK only when it shows every one of the Normal settings above with Vocal and "
-        "CUE off and no field set otherwise, and it analyses every row waiting with no "
-        "selection; otherwise, Cancel it and select as above."
+        "Press OK only when it shows every one of the Normal settings above and no field "
+        "set otherwise, and it analyses every row waiting with no selection; otherwise, "
+        "Cancel it and select as above. Until rekordbox's own Analysis preference has Vocal "
+        "on, the dialog shows Vocal off and is cancelled, and Analyze Tracks sets it."
     ) in guide
+    assert "high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off" in guide
     assert "Cratekit never turns Auto Analysis on or off." in guide
     skills = REPO_ROOT / ".claude" / "skills"
     sync = _flat((skills / "crate-sync" / "SKILL.md").read_text())
@@ -544,3 +549,123 @@ def test_the_docs_that_name_the_visit_say_both_paths():
     assert "a batch whose every row has `dyn` ends on Dynamic, and the next launch's dialog is cancelled" in guide
     assert "rows with the `dyn` My Tag first, with Analysis Mode Dynamic; then rows without `dyn` last" in guide
     assert "one row without `dyn` takes Analyze Tracks with Normal again, so the visit ends on Normal" in guide
+
+
+# U972: Vocal on in the standard, decided by Phillip on 2026-11-30.
+def test_the_table_pins_vocal_on_and_cue_off_with_the_decision_that_set_it(text, flat):
+    table = _settings(text)
+    assert table["Vocal"] == "on" and table["CUE"] == "off"
+    assert (
+        "These are Phillip's standard. **Vocal is on**, decided by him on 2026-11-30, "
+        "reversing his answer of 2026-11-01 (R-1124): rekordbox's own vocal reading "
+        "replaces the vocal model's (U971 to U974), so every row is analysed with it."
+    ) in flat
+    assert "Vocal off included" not in flat
+
+
+def test_the_dialog_is_equal_only_on_vocal_on_and_cancelled_on_vocal_off(text):
+    auto = _flat(_parts(text)[0])
+    assert "**The dialog is equal only when it shows Vocal on**, the table's value in step 3." in auto
+    assert (
+        "Until rekordbox's own Analysis preference is changed, which the trial card A243 "
+        "(#1101) does once, the dialog shows Vocal off: that field differs, so step 2.4's "
+        "rule cancels it and the Analyze Tracks path sets the field."
+    ) in auto
+    # The rule it leans on is the one that cancels any field that differs.
+    assert "**Any field differs or is unread**, or the check exited 27: press Cancel" in auto
+    # What sittings 101 to 104 read is kept, dated before the decision.
+    history = auto.index("Recorded before Phillip's decision of 2026-11-30, while Vocal off was his standard")
+    assert history < auto.index("What sitting 101 measured (A33)") < auto.index("Sitting 103 recorded")
+
+
+def test_every_run_takes_the_table_s_fields_vocal_on_among_them(text, flat):
+    """The Dynamic run and the closing Normal run read the one table, Vocal on with it."""
+    dynamic = _flat(_step(text, 5))
+    assert (
+        "Analyze Tracks with every field as the table in step 3 says, Vocal on among them, "
+        "except Analysis Mode, which is **Dynamic**"
+    ) in dynamic
+    assert (
+        "open Analyze Tracks on it with every field as the table in step 3 says, Vocal on "
+        "among them, Analysis Mode **Normal**"
+    ) in dynamic
+    assert "the Dynamic run and the closing Normal run included" in flat
+
+
+def test_the_wait_still_counts_the_dat_and_says_the_2ex_order_is_unknown(text):
+    wait = _flat(_step(text, 4))
+    assert "-name ANLZ0000.DAT -newer" in wait
+    assert (
+        "It counts `ANLZ0000.DAT` files only. Whether rekordbox writes its vocal section "
+        "into the `.2EX` before or after the `.DAT` is not known"
+    ) in wait
+    assert "the trial card A243 (#1101) measures it" in wait
+
+
+def test_the_vocal_reading_it_reads_after_the_visit_is_the_check_s(text, flat):
+    """Driven: the payload carries the count and the per row state the skill names."""
+    absent = rc.VocalReading(state=rc.ABSENT, why="no section")
+    row = rc.Row(content_id="1", title="t", state=rc.ANALYSED, vocal=absent)
+    summary = _summary(row)
+    assert summary["rekordbox_vocal"][rc.ABSENT] == 1
+    assert summary["items"][0]["rekordbox_vocal"]["state"] == rc.ABSENT
+    assert set(summary["rekordbox_vocal"]) == {rc.READ, rc.ABSENT, rc.MISSING, rc.UNREADABLE}
+    after = _flat(_step(text, 7))
+    assert "`data.summary.rekordbox_vocal` counts the analysed rows" in after
+    states = f"`{rc.READ}`, `{rc.ABSENT}`, `{rc.MISSING}` or `{rc.UNREADABLE}`"
+    assert states in after
+    assert (
+        f"Every analysed row whose `rekordbox_vocal.state` in `data.summary.items` is "
+        f"`{rc.ABSENT}`, `{rc.MISSING}` or `{rc.UNREADABLE}` is named in the sitting record"
+    ) in after
+    assert "It never stops the visit and never holds the adopt or the clear" in after
+    assert after.index("rekordbox's vocal reading, whatever the exit status") < after.index(
+        "crate --output json analyze adopt"
+    )
+    assert "the rows with no vocal reading, each with its state" in flat
+
+
+#: Where "Vocal off" may still be said, and why: the ``absent`` reading names a
+#: row analysed so, a dialog that shows it is cancelled, and the skill keeps the
+#: sittings' read backs as dated history.
+_VOCAL_OFF = re.compile(r"Vocal(?: and CUE)? off|`?Vocal`?\s*\|\s*off")
+_AS_A_READING = re.compile(r"(?:analysed with|the dialog shows) Vocal off$")
+
+
+def _standard_sources() -> list[Path]:
+    """The source, every skill, project and shipped, and the guide and concepts."""
+    found = sorted((REPO_ROOT / "src").rglob("*.py"))
+    found += sorted((REPO_ROOT / ".claude" / "skills").rglob("*.md"))
+    found += sorted((REPO_ROOT / "src" / "cratekit" / "skills").rglob("*.md"))
+    return [*found, REPO_ROOT / "docs" / "GUIDE.md", REPO_ROOT / "CONCEPTS.md"]
+
+
+def _history(flat_skill: str) -> tuple[int, int]:
+    start = flat_skill.index("Recorded before Phillip's decision of 2026-11-30")
+    return start, flat_skill.index("1. Write the marker the launch is measured from")
+
+
+def test_no_sentence_in_the_tree_says_vocal_off_as_the_standard():
+    sources = _standard_sources()
+    assert SKILL in sources and len(sources) > 100, "anti vacuity: the sweep reads the tree"
+    offenders = []
+    for path in sources:
+        body = _flat(path.read_text())
+        window = _history(body) if path == SKILL else (0, 0)
+        for match in _VOCAL_OFF.finditer(body):
+            if _AS_A_READING.search(body[: match.end()]):
+                continue
+            if window[0] <= match.start() < window[1]:
+                continue
+            offenders.append(f"{path.relative_to(REPO_ROOT)}: {body[max(0, match.start() - 60):match.end()]}")
+    assert offenders == []
+
+
+def test_the_sweep_finds_the_standard_it_forbids():
+    """Anti vacuity: each shape the old standard took is caught, and the reading is not."""
+    for said in ("with Vocal and CUE off and", "| Vocal | off |", "Vocal off, CUE off"):
+        assert _VOCAL_OFF.search(said), said
+    for reading in ("a row analysed with Vocal off", "until then the dialog shows Vocal off"):
+        match = _VOCAL_OFF.search(reading)
+        assert match and _AS_A_READING.search(reading[: match.end()]), reading
+    assert not _AS_A_READING.search("Phillip's standard, Vocal off")

@@ -126,7 +126,14 @@ batch holds a row without `dyn`.
 Auto Analysis analyses every track rekordbox finds not analysed, by any
 route, which is why it is his to choose.
 
-What sitting 101 measured (A33): with Auto Analysis on, a launch whose
+**The dialog is equal only when it shows Vocal on**, the table's value in
+step 3. Until rekordbox's own Analysis preference is changed, which the
+trial card A243 (#1101) does once, the dialog shows Vocal off: that field
+differs, so step 2.4's rule cancels it and the Analyze Tracks path sets the
+field.
+
+Recorded before Phillip's decision of 2026-11-30, while Vocal off was his
+standard, and kept as history. What sitting 101 measured (A33): with Auto Analysis on, a launch whose
 window stayed in the background analysed nothing in two minutes; brought to
 the front, it raised one dialog, "Analysis Setting ... Auto Analysis is
 starting.", showing the analysis fields with OK and Cancel, and OK analysed
@@ -229,11 +236,14 @@ before pressing OK:
 | BPM / Grid | on |
 | Phrase | on |
 | KEY | on |
-| Vocal | off |
+| Vocal | on |
 | CUE | off |
 
-These are Phillip's standard, Vocal off included, confirmed by him on
-2026-11-01. Sitting 52 ran with Vocal on as a one off; follow the table.
+These are Phillip's standard. **Vocal is on**, decided by him on 2026-11-30,
+reversing his answer of 2026-11-01 (R-1124): rekordbox's own vocal reading
+replaces the vocal model's (U971 to U974), so every row is analysed with it.
+Every run of the visit takes these fields, the Dynamic run and the closing
+Normal run included.
 
 **The Analysis Mode list opens only while the mouse is held down on it.** A
 click does nothing. Press and hold on the control, move to the item while
@@ -279,7 +289,10 @@ own runs':
     done
 
 It ends when the count reaches `expected` and the store has been quiet for
-twenty seconds. Auto Analysis also analyses any other row rekordbox finds not
+twenty seconds. It counts `ANLZ0000.DAT` files only. Whether rekordbox writes
+its vocal section into the `.2EX` before or after the `.DAT` is not known,
+so a row the wait counted may not carry its vocal reading yet; the trial card
+A243 (#1101) measures it, and step 7 names any row without one. Auto Analysis also analyses any other row rekordbox finds not
 analysed, so on that path the count can pass `expected`; the quiet still ends
 the wait, and the check in step 7 reads the batch's own rows. Roughly five seconds a track. `-newer` reads the modification
 time, so a file rewritten by the run counts as well as a new one. **A stall**,
@@ -309,8 +322,8 @@ head of this skill), so the visit's last OK is Normal whenever a row lacks
    offers no My Tag (sitting 104). On the Auto Analysis path nothing is open
    yet: open the playlist as the Analyze Tracks path's first step says. The
    count equals the `dyn` count from step 1.5, or stop and report both.
-2. Analyze Tracks with every field as the table in step 3 says except
-   Analysis Mode, which is **Dynamic**, set with the same held press and read
+2. Analyze Tracks with every field as the table in step 3 says, Vocal on
+   among them, except Analysis Mode, which is **Dynamic**, set with the same held press and read
    back.
 3. Write a new marker just before OK and wait as step 4 says, with `expected`
    the `dyn` count.
@@ -318,7 +331,7 @@ head of this skill), so the visit's last OK is Normal whenever a row lacks
 5. **The closing Normal run, on the Auto Analysis path only**, the step
    that leaves Normal set. Click one row of INBOX / Analyze without the My
    Tag `dyn`, and open Analyze Tracks on it with every
-   field as the table in step 3 says, Analysis Mode **Normal**, set with the
+   field as the table in step 3 says, Vocal on among them, Analysis Mode **Normal**, set with the
    same held press and read back. Write a new marker just before OK and wait
    as step 4 says, with `expected` 1. That row is analysed again on the
    standard's fields, the ones the Auto Analysis dialog showed equal, and
@@ -372,6 +385,14 @@ Otherwise the exit status is the verdict:
   from rekordbox's, rekordbox's wins, and the adopt below writes it. Reload
   Tags is never run on these rows, since it puts the file's key over
   rekordbox's.
+
+**rekordbox's vocal reading, whatever the exit status** (U971).
+`data.summary.rekordbox_vocal` counts the analysed rows by how their
+reading reads: `read`, `absent`, `missing` or `unreadable`. Every analysed
+row whose `rekordbox_vocal.state` in `data.summary.items` is `absent`,
+`missing` or `unreadable` is named in the sitting record, by its title and
+that state. It never stops the visit and never holds the adopt or the
+clear, since nothing reads the value until U973.
 
 On done, give every title that differs rekordbox's key and tempo, and every
 title with no head one built from them (`stamped`, U342), before the clear,
@@ -450,7 +471,8 @@ dialog, field by field; the
 wait's result and how long it took; the Dynamic run if there was one, the
 runs in the order they ran and the Analysis Mode the last OK set; both
 processes confirmed gone; `crate analyze check`'s verdict, grids, key
-agreement and the titles that differ; `crate analyze adopt`'s rehearsed and
+agreement and the titles that differ; the rows with no vocal reading, each
+with its state; `crate analyze adopt`'s rehearsed and
 live digests, the rows written and the rows left; the clear's rehearsed and
 live digests and what it read back. A
 visit that stopped records where and what the screen or the verb said.
