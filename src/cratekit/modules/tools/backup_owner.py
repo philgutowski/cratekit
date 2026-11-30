@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 from cratekit.core import backup_facts, config, session
 from cratekit.modules.tools.backup import (
@@ -203,7 +204,7 @@ def decide(
     )
 
 
-def _files_fact(cfg: config.Config) -> tuple[backup_facts.BackupFact | None, str]:
+def _files_fact(cfg: config.Config) -> tuple[Any, str]:
     """The files fact, or None, and why the facts could not be read, or empty.
     An unreadable fact file is no record: it vouches for no destination."""
     try:
@@ -213,7 +214,7 @@ def _files_fact(cfg: config.Config) -> tuple[backup_facts.BackupFact | None, str
 
 
 def _vouched(
-    fact: backup_facts.BackupFact | None, key: str, location: str, *, mirror: str
+    fact: Any, key: str, location: str, *, mirror: str
 ) -> bool:
     """Whether the files fact records a completed backup to this destination.
 
@@ -245,7 +246,8 @@ def destinations(
     mirror = str(cfg.backup.dest or "")
     places = ((MIRROR_KEY, mirror), (ARCHIVE_KEY, str(cfg.backup.archive_root or "")))
     results = [(key, location, _listed(runner, rclone, location)) for key, location in places]
-    fact: backup_facts.BackupFact | None = None
+    # The files fact (``read_facts``' own type), named by no core name here.
+    fact: Any = None
     unread = ""
     if any(r.returncode == 0 and r.stdout.strip() for _, _, r in results):
         fact, unread = _files_fact(cfg)
