@@ -19,7 +19,12 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from tests import test_session_cli as session_suite
 from tests._sync_builders import exited
-from tests.test_session_ack_by_session import _backed_up, _refused_too_old, _waiting_runs
+from tests.test_session_ack_by_session import (
+    _backed_up,
+    _refused_too_old,
+    _waiting_runs,
+    on_the_volume,
+)
 from tests.test_session_cli import (  # noqa: F401
     ACK_GATE,
     _drive,
@@ -225,11 +230,11 @@ def test_the_apps_bound_is_strict_at_exactly_five_days(cfg, age, mints):
     for portion in backup_facts.Portion:
         backup_facts.record(cfg, portion, completed_at=now - age, destination="/backups/probe")
     if mints:
-        kept = session.record_acknowledgment(cfg, now=now, decided_by=APP)
+        kept = session.record_acknowledgment(cfg, now=now, decided_by=APP, **on_the_volume(cfg))
         assert (kept.rule, kept.decided_by) == ("session-ages", APP)
     else:
         with pytest.raises(CratekitError) as refused:
-            session.record_acknowledgment(cfg, now=now, decided_by=APP)
+            session.record_acknowledgment(cfg, now=now, decided_by=APP, **on_the_volume(cfg))
         assert refused.value.cause.reason == "backup-acknowledgment-backup-too-old"
         assert session.read_acknowledgment(cfg) is None
 
@@ -240,9 +245,35 @@ def test_a_terminal_never_hands_the_app_the_terminal_rule(cfg):
     for portion in backup_facts.Portion:
         backup_facts.record(cfg, portion, completed_at=now - A_MONTH, destination="/backups/probe")
     with pytest.raises(CratekitError) as refused:
-        session.record_acknowledgment(cfg, now=now, decided_by=APP, terminal=lambda: True)
+        session.record_acknowledgment(
+            cfg, now=now, decided_by=APP, terminal=lambda: True, **on_the_volume(cfg)
+        )
     assert refused.value.cause.reason == "backup-acknowledgment-backup-too-old"
 
 
 def test_the_app_is_named_as_the_brief_names_it():
     assert session.APP_ACTOR == APP
+
+
+def test_the_app_is_refused_off_an_ejected_volume_and_mints_once_it_is_back(
+    nobody_at_a_terminal,
+):
+    """R-2096: the app reads no age off an absent volume and writes nothing there."""
+    cfg = nobody_at_a_terminal
+    _backed_up(cfg, files=timedelta(days=1), database=timedelta(days=1))
+    root = cfg.library.root
+    away = root.with_name(f"{root.name}-ejected")
+    root.rename(away)
+
+    envelope = exited(_drive(ONE_COMMAND), ExitCode.LIBRARY_UNAVAILABLE)
+    cause = envelope["cause"]
+    assert (cause["reason"], cause["remediation"]["remedy"]) == (
+        "library-volume-unmounted",
+        "mount-library-volume",
+    ), cause
+    assert "the app" not in cause["message"] and "never" not in cause["message"], cause
+    assert not root.exists()
+    assert _waiting_runs() == []
+
+    away.rename(root)
+    _minted_by_the_app(cfg, exited(_drive(ONE_COMMAND))["data"]["summary"])

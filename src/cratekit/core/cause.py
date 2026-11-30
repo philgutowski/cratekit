@@ -599,6 +599,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # the gates that keeps its run (``cli.gates``).
         "rekordbox-absence-unconfirmed": ExitCode.REKORDBOX_OPEN,
         "library-volume-unmounted": ExitCode.LIBRARY_UNAVAILABLE,
+        # U982. A path under the mount slot of a drive that is away, read off the
+        # slot before anything is made: a drive away, never Full Disk Access.
+        "library-volume-not-mounted": ExitCode.LIBRARY_UNAVAILABLE,
         # U27. A directory on the way to the library root cannot be opened, so
         # none of the positive claims below was made; its own remedy token.
         "library-root-unreachable": ExitCode.LIBRARY_UNAVAILABLE,
@@ -618,6 +621,11 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # S2: an unrecorded application pin refuses, never adopted from the
         # machine, since a pin copied from what is installed refuses nothing.
         "app-version-pin-unrecorded": ExitCode.VERSION_PIN,
+        # U978. A rekordbox update a probe of a copy refused, naming the check
+        # that failed; only a changed fingerprint is a person's to accept.
+        "app-version-probe-refused": ExitCode.VERSION_PIN,
+        # U978. ``rekordbox accept`` with no installed application to record.
+        "app-version-unlocated": ExitCode.VERSION_PIN,
         "tree-unconverged": ExitCode.UNCONVERGED,
         "database-open-failed": ExitCode.LIBRARY_UNREADABLE,
         "canary-read-failed": ExitCode.LIBRARY_UNREADABLE,
@@ -1198,6 +1206,16 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # No temporary room for the integrity copy; refused naming the volume,
         # never a failed check. Steps, as for ``snapshot-store-full``.
         "snapshot-check-temp-full": ExitCode.PRECONDITION,
+        # ── U976's refusals ──
+        # The stored session signed in as another account than the library is
+        # bound to, or did not say which; sign in as the recorded one.
+        "provider-account-mismatch": ExitCode.PRECONDITION,
+        # The binding record is present and cannot be read; never bound over.
+        "provider-account-record-unreadable": ExitCode.PRECONDITION,
+        # A rebinding over a library that still holds account state.
+        "provider-account-rebind-held": ExitCode.PRECONDITION,
+        # A rebinding with nobody at a terminal to ask for it.
+        "provider-account-rebind-no-terminal": ExitCode.ACK_REQUIRED,
     }
 )
 

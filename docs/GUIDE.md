@@ -16,7 +16,9 @@ crate doctor
   identity, download staging, the profile, the taxonomy and the backup
   destinations. It offers to record each credential the profile needs, and
   proposes a rekordbox version pin and any location prefix rule, which only a
-  yes adopts. Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
+  yes adopts. With the pin it records the database's schema fingerprint, read
+  off a copy, which is what lets a rekordbox update through on its own
+  ([When rekordbox updates itself](#when-rekordbox-updates-itself)). Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
   answers unless a flag changes one, and ends by running doctor. The one
   exception is a library root holding a finished fork made on the drive
   mounted there, whose identity setup records in place of the one kept.
@@ -74,6 +76,37 @@ sign in that the keychain cannot take is not stored, and the verb goes on: it
 says so in a `provider-session-not-stored` warning beside its own answer, and
 the next run signs in again from the stored session.
 
+A library is bound to the streaming account its account state describes: its
+paired playlists, the marks a pass wrote, the outbound ledger and the playlist
+cursors. The binding is one record in the library's state, the provider and the
+account's own id, nothing else about you. A library with no binding takes one
+from the first account session that opens, and that run says so in a
+`provider-account-bound` warning. After that, every verb that opens the account
+(a list, a pair read, a mark, a mirror, a download) compares the signed in
+account with the record before it calls the account, and a session signed in
+as another account, or one that does not say which account it is, is refused
+with `provider-account-mismatch`: sign in as the recorded account with
+`crate login provider-session`. Cratekit's app credentials, used for catalogue
+lookups, are never checked themselves, but a verb reaches them only through the
+account's sign in, so a catalogue lookup is refused under a mismatch too. A
+download job refused this way is blocked rather than failed: its items stay
+queued, and `crate job resume` runs them once the right account is signed in.
+A library whose music folder is not there is never bound or released, since
+its record cannot be read; the run refuses with `library-volume-unmounted`. A rehearsal reads the
+same record, so it refuses as the live run would. `crate doctor` reports the binding as `account.binding`:
+the recorded account, whether the stored session last signed in as it, and an
+unbound library as a note.
+
+To bind a library to another account, run `crate account rebind` from a
+terminal and answer its gate. It refuses while the library holds any account
+state, naming what holds it, since moving that state to another account is not
+supported. The one exception is a binding taken over state the library already
+held, which the binding's warning names: nothing proved that state was the
+binding account's, so if the first sign in was the wrong login, rebind releases
+it, showing what is held, and you then sign in as the right account. It removes
+the binding and opens no account; the next account verb binds the account the
+stored session signs in as.
+
 ## How it works
 
 Cratekit reaches your rekordbox library three ways:
@@ -98,7 +131,9 @@ Cratekit reaches your rekordbox library three ways:
   rekordbox.
 - **The guarded write** is the only path to the live database. It refuses
   unless the recorded library volume is mounted, rekordbox and
-  `rekordboxAgent` are both closed, the pinned versions match and a backup
+  `rekordboxAgent` are both closed, the pinned versions match (or a rekordbox
+  update was accepted by a probe of a copy,
+  [When rekordbox updates itself](#when-rekordbox-updates-itself)) and a backup
   acknowledgment is on record. It snapshots first, reads the copy back, and
   flushes it to the library's drive before recording it as verified, so the
   restore point is on the disk before anything is written; a snapshot that
@@ -434,6 +469,12 @@ unattended run needs, each a refusal before any provider call:
   acknowledgment, never writes the database and never opens rekordbox. The
   tail's own `name apply` confirm is the one answer in its chain, as in any
   pass.
+- It refuses first while the library root or the staging folder is on a
+  drive that is not mounted, as `library-volume-not-mounted`, before any
+  provider call. A Mac asleep on battery unmounts its external drives, so a
+  firing in a dark wake meets the drive away; keep the Mac awake with the
+  drive attached at the night's hour, or move the hour with `crate schedule
+  install --at`. No grant of Full Disk Access helps here.
 - It refuses while rekordbox or `rekordboxAgent` is up, while any job has a
   live driver, and while another pass holds the staging lock.
 - A new night pass refuses while the staging folder holds anything a landing
@@ -452,7 +493,10 @@ unattended run needs, each a refusal before any provider call:
   `sync.night`, and `crate sync night --last` prints the line and, a row
   each, the outcome, the gate's run, the pass run, the pass name, the
   staging folder, what to do next and any track the download refused, and
-  runs nothing (`--output json` carries them under `data.summary.night`). A
+  runs nothing; where `pmset` answers, the record also says, as
+  `on_battery`, whether the Mac drew from its battery when the firing
+  started, and `--last`'s power at the start row says it for the latest
+  firing, a refused one kept beside a pass still owed included (`--output json` carries them under `data.summary.night`). A
   firing that refuses keeps a pass still waiting or still to continue, and
   says it was refused in front of the line. A wait whose pass has since
   landed, by its native landing's record, reads as `settled`; an answered
@@ -1363,8 +1407,9 @@ repeatable, plans just those steps; a side with no kind named is not asked.
   account root folder `WIP`: one directly under it as `WIP <playlist>`, one in
   a subfolder as `<subfolder> <playlist>`, so `WIP / Phil / deep and soulful`
   becomes `Phil deep and soulful`. A playlist `sync pair` keeps (a custom
-  playlist twin is one), a smart playlist and a folder two levels down are
-  named on the step and not mirrored, and with no `WIP` folder a fact says so.
+  playlist twin is one), a smart playlist, a folder two levels down and a row
+  rekordbox records no kind for (neither playlist nor folder) are named on the
+  step and not mirrored, and with no `WIP` folder a fact says so.
   An edit you make on Tidal to a WIP playlist stays as you made it and is not
   taken into rekordbox; a WIP playlist you delete or move out of `WIP` keeps
   its account playlist.
@@ -1987,6 +2032,46 @@ needs `--discard SESSION_ID` for each.
   it; a library recovered after only one, refused again, backs up to empty
   folders instead.
 
+### When rekordbox updates itself
+
+A verb that opens the database to write is judged against the rekordbox
+version you pinned; the tree writes of `route` and `rebuild` open it without
+that check today, as a residual records. When rekordbox updates itself, the
+first such write under the new version copies the
+database to a temporary folder and checks five things there: the key still
+opens it, its schema version is the pinned one, SQLite's integrity check reads
+ok, the tables Cratekit reads still read, and the schema fingerprint (every
+table and column, never a row) is the one recorded. All five hold and the new
+version is accepted, recorded in the installation's state folder, and the
+write goes on; the pin in `config.toml` stays as you wrote it. It is probed
+once, and doctor's `rekordbox.pins` line reads ok, naming the version, the day
+it was accepted and whether a write has confirmed it.
+
+The fingerprint is recorded by `crate setup` with the pin, or by the first
+committed write under the pinned version of a verb that opens the database to
+write. Until one is, a new version refuses those writes as before
+(`app-version-pin-drift`). A version accepted earlier whose database no longer
+matches its fingerprint refuses with `app-version-probe-refused`, read off the
+open database with no copy, and loses its acceptance.
+
+When the check fails, those writes refuse with `app-version-probe-refused`,
+naming the check and, for the fingerprint, the tables and columns added,
+removed or changed. A refused version is probed again at the next write, so a
+database put back as it was is accepted with no one asked. For a changed
+fingerprint, read the difference, then:
+
+```bash
+crate rekordbox accept
+```
+
+It runs the same check, with rekordbox and its agent quit, shows the
+difference at its gate, and on `apply` records the installed version and the
+new fingerprint as the baseline, naming at the gate a version record it could
+not read and would replace. It refuses a changed schema version or a key that
+does not open, which need a Cratekit update, and a failed integrity check or
+canary read, which are the database's own trouble, not a new pin. Over an
+unchanged database it records the version with no gate.
+
 ### Give a second person their own library
 
 Two people who shared one library part ways with `crate fork`, run on the
@@ -1996,9 +2081,35 @@ synced afterwards.
 
 ```bash
 crate backup run --check
-crate fork --target /path/to/second-drive --dry-run
-crate fork --target /path/to/second-drive
+crate fork --target /path/to/second-drive --drive-name source --dry-run
+crate fork --target /path/to/second-drive --drive-name source
 ```
+
+- **What the drive is called.** A library is the drive it lives on, so the
+  drive's name is the library's name in Finder and rekordbox. The fork asks
+  which of three, showing both drives' names: `source` gives the second drive
+  the first drive's name, so rekordbox's stored paths match on the second Mac
+  as they are and no `library.location_prefix_map` rule is needed; `new` takes
+  a name you type; `keep` leaves the drive's own name, and is what an empty
+  answer takes. Without a terminal answer with `--drive-name source`, `new`
+  with `--new-drive-name NAME`, or `keep`; a run with neither refuses before
+  anything is copied. A name is checked first against the drive's
+  filesystem: not empty, no colon, no leading dot, no space at either end, at
+  most 255 bytes on APFS and Mac OS Extended, 11 characters on exFAT and 11
+  capitals on FAT; a drive of any other filesystem refuses `source` and `new`,
+  and on a Mac a drive whose name cannot be read is refused whatever the
+  answer. The rename is `diskutil rename`, macOS only (any other platform
+  accepts `keep` alone); it runs after every check and before the first byte
+  of the fork, and the drive is then found again by its volume identity,
+  never by its path. `--dry-run` renames nothing, and its report says the
+  name the drive would take.
+  The first person's drive is never renamed. With both drives attached, a
+  drive given the first drive's name mounts beside it under a suffixed path
+  such as `/Volumes/<name> 1`; the fork writes there, while every path it stores
+  is under the plain name, `/Volumes/<name>`, where the drive mounts on the
+  second Mac once the first drive is not attached. The fork's report, read
+  with `crate --output json fork`, names the answer, the drive's name before
+  and after, whether a rename ran, and that plain root.
 
 - **What it carries.** The music and rekordbox's own `PIONEER` folder, copied
   off this drive with the backup mirror's excludes and checked by content;
@@ -2027,7 +2138,9 @@ crate fork --target /path/to/second-drive
 - **Stopped part way**, by a transfer that failed, rekordbox opened or the
   database changed while the music copied, it leaves a fork record that says so, and setup and
   every writing verb refuse that drive until `crate fork` is run again onto
-  it, which resumes. The record says finished only when everything else is
+  it, which resumes; after a rename that is the drive's new mount, which a
+  failed transfer's refusal names. A resumed fork does not ask the drive's name again: it reads
+  the answer off the fork record, and refuses a drive renamed since. The record says finished only when everything else is
   written. The source's configuration, state and backups are as they were.
 - **The second Mac.** The second person installs Cratekit as the README
   says, then runs `crate setup` against the drive. Setup records the drive's
@@ -2037,12 +2150,14 @@ crate fork --target /path/to/second-drive
   never onto the first person's drive. A rule a configuration on that Mac
   already records is left as it is, so on a Mac set up for the first library,
   remove `library.location_prefix_map` from the configuration before running
-  setup at the fork. The drive can carry any name;
-  rekordbox remaps its stored paths itself. They sign in to their own
+  setup at the fork. A drive given the first drive's name (`--drive-name
+  source`) needs no rule at all, since rekordbox's stored paths match it as
+  they are; under any other name rekordbox remaps its stored paths itself. They sign in to their own
   streaming account (`docs/adapters.md`), set their own `[backup]`
   destinations in setup, and take their first `crate backup run`. `crate
-  doctor` on a fresh fork shows no pairs, no marks, no watermarks and that no
-  backup has run.
+  doctor` on a fresh fork shows no pairs, no marks, no watermarks, a library
+  not yet bound to a streaming account, and that no backup has run. The fork's
+  first account verb binds it to the account they signed in as.
 
 ## Answering a gate
 
@@ -2164,6 +2279,7 @@ without one; the menu bar app answers as `app`.
 | `restore.run.confirm` | restore | `restore run` |
 | `session.ack.backup` | acknowledged | `session ack` |
 | `session.release.confirm` | release | `session release` |
+| `account.rebind.confirm` | rebind | `account rebind` |
 | `write.cloudsync.unreadable` | proceed | any database writer |
 
 \* Not explicit: also answered inline with `-d GATE=OPTION`.
@@ -2211,7 +2327,19 @@ crate session ack --as app
 It mints only while both backup ages are under five days, and refuses
 otherwise, or when either age is unknown, as
 `backup-acknowledgment-backup-too-old`; an acknowledgment already valid is
-reported, not minted again. The app is held to the ages even at a terminal,
+reported, not minted again. When it can tell the library volume is not at
+the configured root, every way of minting, from a terminal or in one
+command, refuses before it reads an age or writes
+anything, as `library-volume-unmounted` or `library-volume-mismatch`, and
+says what it found at the configured root. Mount the library volume there
+and run it again. Where the volume's identity can be read, as on a Mac
+with the identity setup records, that covers the volume ejected, even where
+it leaves its folder behind, mounted somewhere else, another volume at the
+root, and the library folder missing from the volume. Where none can be
+read, it refuses a root that is not there and a folder left where volumes
+mount on the system's own disk, and it cannot tell another volume, or a
+folder on one, at the root, nor a volume mounted by hand outside the
+system's mount folders. The app is held to the ages even at a terminal,
 and so is an answer to the gate given `--actor app`. The record says which
 rule minted it, `session-ages` or `terminal`, and in `decided_by` who
 answered, `session`, `app` or the name given.
@@ -2263,10 +2391,13 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-agent-unwritten` | The night pass's plist could not be written or removed, the reason in the message. On a replace, the earlier schedule is booted out and its plist kept until the next login. Make your `Library/LaunchAgents` writable and install again. |
 | `schedule-platform-unsupported` | `crate schedule install`, `show` and `remove` need launchd, which is macOS's. Run `crate sync night` from this platform's own scheduler, or by hand. |
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
+| `app-version-pin-drift` | rekordbox updated and no database fingerprint is recorded to judge it by. `crate rekordbox accept` with rekordbox quit ([When rekordbox updates itself](#when-rekordbox-updates-itself)). |
+| `app-version-probe-refused` | rekordbox updated and a check failed, on a copy or, for a version accepted earlier, on the open database; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. A failed integrity check or canary read: the database's own trouble, `crate doctor` first. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
 | `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
 | `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
+| `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |
 | `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |
@@ -2292,7 +2423,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, ISRC answers | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, ISRC answers, the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |
@@ -2337,7 +2468,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `rekordbox.pinned_pyrekordbox` | `"0.4.4"` |
 | `rekordbox.pinned_db_version` | `"6000"` |
 | `rekordbox.pinned_app_version` | unset (unset refuses every database write; setup proposes one) |
-| `rekordbox.validated_on` | unset (the date the pin was confirmed against a real write) |
+| `rekordbox.validated_on` | unset (the date the pin was confirmed against a real write; a version accepted after an update keeps its own date in `rekordbox_versions.json`, never here) |
 | `rekordbox.app_path` | unset |
 | `backup.remote` | unset (read from the destinations) |
 | `backup.dest` | unset, an rclone `remote:path` |

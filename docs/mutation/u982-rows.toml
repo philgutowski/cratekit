@@ -1,0 +1,269 @@
+name = "u982"
+pass_kind = "full"
+
+[[rows]]
+id = "D1_unmounted_slot_ignores_volume"
+description = "unmounted_slot: stop asking whether a slot holds a volume, so a mounted drive reads as away"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_sync_night.py", "tests/test_doctor.py", "tests/test_session_ack_by_session.py"]
+old = '''    if not slots or any(slot_holds_a_volume(slot) for slot in slots):
+        return None
+    return slots[0]'''
+new = '''    if not slots:
+        return None
+    return slots[0]'''
+
+[[rows]]
+id = "D2_unmounted_slot_never_answers"
+description = "unmounted_slot: answer None always, so no slot is ever read as empty"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_sync_night.py", "tests/test_doctor.py", "tests/test_session_ack_by_session.py"]
+old = '''    if not slots or any(slot_holds_a_volume(slot) for slot in slots):
+        return None
+    return slots[0]'''
+new = '''    if not slots or any(slot_holds_a_volume(slot) for slot in slots):
+        return None
+    return None'''
+
+[[rows]]
+id = "D3_absent_slot_not_refused"
+description = "away_slot: read no slot as absent, so a drive gone falls to the leftover rule and its exception"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_sync_night.py"]
+old = '''    absent = [one for one in mount_location_ancestors(path) if not _present(one)]'''
+new = '''    absent = []'''
+
+[[rows]]
+id = "D4_names_deepest_absent_slot"
+description = "away_slot: name the deepest absent slot, so a Linux drive one level in is named as a folder on it"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_config.py"]
+old = '''        return min(absent, key=lambda one: len(one.parts))'''
+new = '''        return max(absent, key=lambda one: len(one.parts))'''
+
+[[rows]]
+id = "D5_leftover_always_beside"
+description = "away_slot: answer None for any leftover slot, so a folder an ejected drive left is made into"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_sync_night.py"]
+old = '''    return None if beside else slot'''
+new = '''    return None'''
+
+[[rows]]
+id = "D6_leftover_never_beside"
+description = "away_slot: refuse every leftover slot, so a volume at the mount folder holding the library is refused"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_session_ack_by_session.py"]
+old = '''    return None if beside else slot'''
+new = '''    return slot'''
+
+[[rows]]
+id = "D7_beside_only_at_the_folder"
+description = "away_slot: drop the below the mount folder clause, so a volume inside the folder above the slot is refused"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_session_ack_by_session.py"]
+old = '''        mount == folder or folder in mount.parents for folder, _depth in volume_mount_locations()'''
+new = '''        mount == folder for folder, _depth in volume_mount_locations()'''
+
+[[rows]]
+id = "D8_present_swallows_permission"
+description = "_present: read a permission refusal as absent, so an unreadable slot is called a drive away"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_config.py"]
+old = '''    return _no_unless_refused(look)'''
+new = '''    return os.path.lexists(path)'''
+
+[[rows]]
+id = "P1_power_ignores_exit_code"
+description = "on_battery: read pmset's words although it failed, so a failed probe records a power source"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''    if done.returncode != 0:
+        return None
+    first = (done.stdout or "").splitlines()[:1]'''
+new = '''    first = (done.stdout or "").splitlines()[:1]'''
+
+[[rows]]
+id = "P2_power_battery_reads_as_mains"
+description = "_POWER_SOURCES: read Battery Power as mains, so the record says the opposite of the machine"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''    {"'Battery Power'": True, "'AC Power'": False}'''
+new = '''    {"'Battery Power'": False, "'AC Power'": False}'''
+
+[[rows]]
+id = "P3_power_probe_without_timeout"
+description = "on_battery: no timeout, so a hung pmset holds the night"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''list(PMSET), capture_output=True, text=True, timeout=POWER_PROBE_SECONDS, check=False'''
+new = '''list(PMSET), capture_output=True, text=True, timeout=None, check=False'''
+
+[[rows]]
+id = "P4_power_probe_raises_on_timeout"
+description = "on_battery: catch only OSError, so a timed out pmset fails the night"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if done.returncode'''
+new = '''    except (OSError, ValueError):
+        return None
+    if done.returncode'''
+
+[[rows]]
+id = "C1_mkdir_private_unguarded"
+description = "mkdir_private: drop the drive check, so a missing /Volumes/<name> is created on the boot disk"
+file = "src/cratekit/core/config.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_sync_night.py"]
+old = '''    refuse_unless_mounted(path, what="the folder", origin=("core.config.mkdir_private",))
+'''
+new = ''''''
+
+[[rows]]
+id = "C2_mkdir_private_checks_before_is_dir"
+description = "mkdir_private: ask the slot before the existing folder return, so a folder already there is refused"
+file = "src/cratekit/core/config.py"
+surface = "user"
+tests = ["tests/test_config.py"]
+old = '''    if path.is_dir():
+        return
+    refuse_unless_mounted(path, what="the folder", origin=("core.config.mkdir_private",))'''
+new = '''    refuse_unless_mounted(path, what="the folder", origin=("core.config.mkdir_private",))
+    if path.is_dir():
+        return'''
+
+[[rows]]
+id = "C3_refusal_carries_library_remedy"
+description = "refuse_unless_mounted: give every folder the library's remedy, the round one BLOCKING"
+file = "src/cratekit/core/config.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_sync_night.py"]
+old = '''        remedy=remedy,
+        steps=(VOLUME_NOT_MOUNTED_STEP.format(slot=slot),),'''
+new = '''        remedy=Remedy.MOUNT_LIBRARY_VOLUME,
+        steps=(VOLUME_NOT_MOUNTED_STEP.format(slot=slot),),'''
+
+[[rows]]
+id = "C4_refusal_names_full_disk_access"
+description = "refuse_unless_mounted: give the access remedy, so a drive away is sent to Full Disk Access"
+file = "src/cratekit/core/config.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_sync_night.py"]
+old = '''        remedy=remedy,
+        steps=(VOLUME_NOT_MOUNTED_STEP.format(slot=slot),),'''
+new = '''        remedy=Remedy.GRANT_PATH_ACCESS,
+        steps=(VOLUME_NOT_MOUNTED_STEP.format(slot=slot),),'''
+
+[[rows]]
+id = "C5_step_without_the_battery_words"
+description = "VOLUME_NOT_MOUNTED_STEP: leave out why the drive was away and the schedule's other hour"
+file = "src/cratekit/core/config.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_sync_night.py"]
+old = '''    "attach the drive that mounts at {slot} and run it again; a Mac asleep on battery "
+    "unmounts its external drives, so the night pass needs the Mac awake with the drive "
+    "attached at its hour, or another hour set with crate schedule install --at HH:MM"'''
+new = '''    "attach the drive that mounts at {slot} and run it again"'''
+
+[[rows]]
+id = "C6_refusal_under_the_old_slug"
+description = "refuse_unless_mounted: raise under library-volume-unmounted, the identity rule's slug"
+file = "src/cratekit/core/config.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_sync_night.py"]
+old = '''    raise refuse(
+        VOLUME_NOT_MOUNTED,'''
+new = '''    raise refuse(
+        "library-volume-unmounted",'''
+
+[[rows]]
+id = "N1_night_skips_the_drive_check"
+description = "sync_night: drop the drive check, so the pass runs and calls the provider with the drive away"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''        _drives_mounted(cfg)
+'''
+new = ''''''
+
+[[rows]]
+id = "N2_night_checks_after_the_lock"
+description = "sync_night: ask the drive inside the staging lock, so a held lock hides a drive away"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''        _drives_mounted(cfg)
+        with staging_lock.held("crate sync night", run_id=ctx.run.run_id):
+'''
+new = '''        with staging_lock.held("crate sync night", run_id=ctx.run.run_id):
+            _drives_mounted(cfg)
+'''
+
+[[rows]]
+id = "N3_night_skips_the_staging_folder"
+description = "_drives_mounted: ask the library root only, so a staging drive away is not said"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''        ("the staging folder", cfg.paths.download_staging, None),
+'''
+new = ''''''
+
+[[rows]]
+id = "N4_unreadable_slot_loses_its_cause"
+description = "_drives_mounted: raise the unreadable slot from None, so a real permission refusal loses its act"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''                detail={"path": str(where)},
+            ) from exc'''
+new = '''                detail={"path": str(where)},
+            ) from None'''
+
+[[rows]]
+id = "N5_unread_power_recorded"
+description = "sync_night: record the power although it was not read, so None reads as a field"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''    if power is not None:
+        # Absent when unread, never a guess (U982).'''
+new = '''    if True:
+        # Absent when unread, never a guess (U982).'''
+
+[[rows]]
+id = "N6_refusal_drops_its_act"
+description = "_refused: keep no next under the refused firing, so doctor cannot show a drive away's act over an owed record"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''"reason": cause.reason, "line": line, "next": step,'''
+new = '''"reason": cause.reason, "line": line,'''
+
+[[rows]]
+id = "R1_doctor_appends_any_act"
+description = "_check_night_pass: append the firing's act to any refusal, not only a drive away"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''        if firing.get("reason") == config.VOLUME_NOT_MOUNTED and firing.get("next"):'''
+new = '''        if firing.get("next"):'''
+
+[[dropped]]
+id = "X1_last_power_row"
+description = "sync_night._show_last's power row, measured by its own two tests and not given a row at the cap"
+reason = "the cap of 25 rows; the row's words are asserted by test_last_shows_the_power_the_firing_started_on"

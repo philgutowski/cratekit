@@ -427,10 +427,10 @@ def test_the_declared_envelope_keys_are_exactly_what_is_serialized():
     assert set(document) == set(output.ENVELOPE_KEYS)
 
 
-def test_exactly_two_verbs_are_interactive_and_one_file_holds_the_stdin_exemption():
-    """The stdin exemption is two verbs and one file, checked against each other (U107)."""
+def test_exactly_three_verbs_are_interactive_and_one_file_holds_the_stdin_exemption():
+    """The stdin exemption is three verbs and one file, checked against each other (U107, U981)."""
     interactive = [entry for entry in registry.entries() if entry.interactive]
-    assert [entry.name for entry in interactive] == ["setup", "label.sync"]
+    assert [entry.name for entry in interactive] == ["setup", "fork", "label.sync"]
     assert len(INTERACTIVE_ALLOWLIST) == 1
 
 
@@ -994,7 +994,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U23. The census takes no positional (R19) and queues without a database.
         # U49. The session verbs take no positional or actor flag (R34); ``--as session``
         # (U184) is in tests/test_session_ack_by_session.py.
-        "session.ack": [], "session.release": [],
+        "session.ack": [], "session.release": [], "account.rebind": [],
         "adopt.scan": [],
         "adopt.apply": [],  # U27. No positional (R19): an explicit gate over an empty plan.
         "adopt.move": [],  # R-758. It reads the acknowledgment before its gate (R-733).
@@ -1124,6 +1124,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "sync.taken": _an_account_with_no_year_folder,
         "sync.strip": _an_account_with_no_year_folder,
         "sync.removed": _an_account_with_no_year_folder,  # U287. The account is never asked.
+        # U978. No fingerprint recorded: the gate shows the first baseline, apply records it.
+        "rekordbox.accept": _an_installed_rekordbox,
     }[entry.name]
     if not callable(sample):
         return sample
@@ -1131,6 +1133,14 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
     if monkeypatch is not None and "monkeypatch" in inspect.signature(sample).parameters:
         return sample(monkeypatch)
     return sample()
+
+
+def _an_installed_rekordbox(monkeypatch=None) -> list[str]:
+    """An installed rekordbox the probe can name; with none located the verb refuses (U978)."""
+    if monkeypatch is not None:
+        from cratekit.core import rb_writer
+        monkeypatch.setattr(rb_writer, "read_installed_app_version", lambda **_: "9.9.9.0001")
+    return []
 
 
 def _run_retire_over_one_old_gate() -> list[str]:

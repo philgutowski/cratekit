@@ -251,6 +251,20 @@ step through its own verb, writing only the rows the backlog showed.
 
 *Avoid:* adoption's **withheld**, which is a routed row the plan will not place.
 
+### Account binding
+The record tying a library to the streaming account its account state
+describes, `provider_account` in the library's state (U976): the provider and
+the account's own id. Bound by the first account session that opens, checked
+where every account login completes (`acquire/account_binding`), and changed
+only by `crate account rebind` at a terminal over a library holding no account
+state, or only state its binding adopted. SURVIVES rollback, since the account does not roll back.
+- **Mismatch**: the stored session signed in as another account, or did not
+  say which; refused `provider-account-mismatch` before any account call. A
+  download job parks on it rather than failing its items.
+- **Adopted**: the account state a library already held when it was bound,
+  named in the record. Nothing proved it was that account's, so rebind may
+  release an adopted binding over it, the way back from a wrong first login.
+
 ### Provider gate
 The one seam every streaming provider call passes, `core/provider_gate`, on the
 transport of every client. It paces calls machine wide, honours `Retry-After`,
@@ -632,7 +646,11 @@ from this one while this one is present, with none of the first person's
 account state. The music and rekordbox's folder come off the live drive, the
 database from a snapshot of this library, and the state entry by entry by its
 **fork answer**. A fork is **unfinished** until its fork record says finished,
-which is written last; setup and the gates refuse an unfinished one.
+which is written last; setup and the gates refuse an unfinished one. Its
+**drive name** (U981) is one of three, `source` (the first drive's name),
+`new` or `keep`, asked or given by `--drive-name`, recorded on the fork record
+and read from it on a resume; the drive's **lasting root** is where it mounts
+once the first drive is not attached, the plain name for a suffixed mount.
 
 ### Fork answer
 What a fork does with one state entry, declared on `StateFile.fork` with no
@@ -723,6 +741,24 @@ a test; not every test is a guard. A guard can hold nothing when:
 
 A guard whose remedies only make it report more is a design finding, never a
 reason to widen it.
+
+### Schema fingerprint
+A digest of every table in the rekordbox database and each column's name,
+declared type, primary key and not null, read through the binding and never a
+row, in any table order (U978). Recorded once as the **baseline** in the
+installation's `rekordbox_versions` state, by setup, by the first committed
+write under the pinned version of a verb that opens the database to write, or
+by `rekordbox accept`; never in `config.toml`.
+
+### Accepted version
+A rekordbox version that is not the pin, let through because a probe of a
+disposable copy read the key, `DBVersion`, the integrity check, the canary and
+the fingerprint all as the baseline's (U978). Probed once, **unconfirmed**
+until the first committed write under it records its date. A version whose
+probe failed, or whose database no longer matches after it was accepted, is
+**refused**: write intent opens refuse and probe it again each time, and a
+person may accept only a changed fingerprint, never a changed key, schema
+version, integrity check or canary.
 
 ### Layer
 A module's rank, enforced by `tests/test_layering.py`: foundation, domain,
@@ -1021,14 +1057,18 @@ days old or with no age) and `ok`. A source that cannot be read is
 ### Night pass
 `crate sync night` (`cli/sync_night.py`, U293): `crate sync land` run with
 nobody watching, for a schedule overnight, stopping at the landing's gate. It
-answers no gate, refuses beside rekordbox, a live job driver, the staging lock
-and a staging folder holding what a landing takes, holds the **night's
+answers no gate, refuses first when the library root or the staging folder is
+on a drive that is not mounted (`library-volume-not-mounted`, U982), then beside
+rekordbox, a live job driver, the staging lock and a staging folder holding
+what a landing takes, holds the **night's
 budget** (`[provider] night_calls`, 1,200, noon to noon across every firing,
 read off the gate's running total and charged before the first call; one
 firing's line is the lower of what is left and one command's ceiling, and its
 hour is lowered to `[provider] night_calls_per_hour`, 600; a call past it parks
 as `provider-night-budget`), continues its own pass a wait would mend, and
-leaves one line, doctor's `sync.night`, that `--last` prints with its fields. A
+leaves one line, doctor's `sync.night`, that `--last` prints with its fields;
+its record carries `on_battery` where `pmset` answered, which `--last` prints as
+the latest firing's power at the start. A
 refused firing keeps a pass still owed; a wait whose pass has landed since, by
 its native landing's record, reads `settled`.
 

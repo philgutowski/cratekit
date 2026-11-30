@@ -2091,3 +2091,811 @@ its why, the guide and CONCEPTS. The same sitting reads the skill's step 4
 figure, roughly five seconds a track, which was measured with Vocal off
 (review round two); the wait's stall rule is five quiet minutes, so no wrong
 stop follows from it. Ledger only: it closes at an attended sitting.
+
+---
+
+## R-2126. With no volume identity to read, the backup acknowledgment cannot tell another volume, a folder on one, or a hand mount at the library root from the library, and mints over never recorded ages
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `core.session_ack.assert_backup_record_reachable` asks
+`core.preflight`'s read and write rules, and the write rule's refusal stands
+only on the disk the mount folders live on. Where the platform reads no
+volume identity (`null_volume_identity`, every platform but macOS and
+Windows), the mount state is `identity_unavailable`, readable whenever the
+root exists, so three shapes pass both rules: another volume mounted in the
+library's slot with a folder at the root; a folder left on another volume
+mounted inside the mount folders; and a volume mounted by hand outside the
+declared mount folders (`/mnt/NAME`), unmounted, leaving its folder on the
+system disk. `preflight.identity_source` names the last as its residual.
+
+**Measured cost.** Driven on Linux with real mounts at review round two:
+the terminal rule minted over never recorded ages and wrote
+`backup_ack.json` under the folder, and the session rule refused as
+`backup-acknowledgment-backup-too-old` saying "run a backup first". Not
+produced on a Mac, where the identity setup records is read and each shape
+reads `foreign_volume` or `not_mounted` and refuses. On such a platform the
+destructive gate refuses `identity_unavailable` whatever the root, so the
+acknowledgment minted there is never spent on a write.
+
+**Closes when:** the platform has an identity adapter, or a probe tells a
+volume's own folder from one on another disk, which R-2096's brief ruled out.
+Ledger only: no DJ on the shipped platform pays.
+
+---
+
+## R-2127. Doctor's backup rows and the status glance read a folder an ejected volume left behind as never recorded, since they ask only the read rule
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** R-2082 gated doctor's backup rows (`cli/doctor_backup.py`)
+and the glance's `backup` (`cli/status_glance.py`) on
+`preflight.library_state_is_readable`. `crate session ack` now also asks the
+write rule, whose refusal of a folder in an empty mount slot on the system's
+own disk is the only signal for that folder where no identity is read. The
+two report surfaces do not ask it, so they read the leftover folder as a
+library with no backup record.
+
+**Measured cost.** Driven at review round two on Linux, a real tmpfs at
+`/media/NAME` unmounted to leave the folder: doctor and the glance say the
+portions were never recorded while `session ack` refuses the same root as
+the volume. Not produced on a Mac with the identity recorded, where the
+leftover folder reads `foreign_volume` and both surfaces already say the
+record could not be read.
+
+**Closes when:** the two rules and the mount folder exception the
+acknowledgment composes move into `core.preflight` as one question, and
+doctor's backup rows and the glance ask it. Ledger only: a report on a
+platform with no identity adapter.
+
+---
+
+## R-2128. The write rule setup asks refuses a library whose volume is mounted at the mount folder itself, deeper than a slot, or at a depth the table does not declare
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `preflight.identity_source` refuses a root whose mount
+slots all read empty, and `root_can_be_created`, the write rule's
+conditional row, asks it. A slot reads empty while the library's volume is
+mounted beside it: at `/media` itself with the root `/media/music`, at
+`/media/user/nas/music` below two empty slots, or at `/run/media/<label>` where
+the table declares depth 2. `crate session ack` composes an exception for
+these in `core.session_ack._on_a_volume_in_the_mount_folders`; setup's
+identity recording and its taxonomy seed (`cli/setup.py`, `_seed_taxonomy`)
+still refuse them.
+
+**Measured cost.** Driven at review round two on Linux with real mounts:
+`crate setup` on the `/media` layout refuses and names the volume id flag,
+and with that flag saves the configuration. What the taxonomy seed then
+notes was not driven.
+Not produced on a Mac, where every volume mounts one level under `/Volumes`.
+
+**Closes when:** `preflight.identity_source` accepts a root whose containing
+mount is at or inside a declared mount folder, and the acknowledgment's
+exception folds into it. Ledger only.
+
+---
+
+## R-2129. A library folder missing from its mounted volume refuses as library-volume-unmounted with mounting the volume as its remedy, though the volume is mounted
+
+**Found:** at the review of #1097, R-2096, 2026-11-30.
+
+**The mechanism.** `library_path_missing` means the recorded volume matched
+and the configured root is not a folder on it. The destructive gate
+(`core.session_volumes._MOUNT_REASONS`) and, following it, the backup
+acknowledgment (`core.session_ack._REFUSED_AS`) refuse it as
+`library-volume-unmounted` with `mount-library-volume`. The acknowledgment's
+sentence says "the library volume is mounted, and ROOT is not a folder on
+it", so its slug and remedy say the opposite of its sentence.
+
+**Measured cost.** Simulated at review round two in a Mac shaped run on a
+loop mount; not driven on a Mac. The refusal is right and writes nothing;
+the advice cannot be followed, since the volume is already mounted, and the
+act is to restore or reconfigure the folder.
+
+**Closes when:** the shared mapping gives this verdict its own slug and a
+remedy naming the folder, in both gates. Ledger only: a wording fix.
+
+---
+
+## R-2130. U978 keeps the baseline fingerprint in installation state rather than beside the pins, and probes a refused version again at every write open
+
+**Found:** at the build of #1110, U978, 2026-11-30.
+
+**The mechanism.** The brief says the fingerprint is recorded alongside the
+pins. Recorded there, the pinned version's first write would have to rewrite
+`config.toml`, which the brief also forbids for an accepted version and which
+only a person edits. The conservative call put the baseline in the same
+installation state file as the accepted versions, `rekordbox_versions.json`,
+so no code path writes the configuration. The brief leaves open what a refused
+version does at the next open; the conservative call probes it again each time
+rather than remembering it refused forever, so a database put back as it was
+is accepted with no one asked, at the cost of a copy per refused open.
+
+**Measured cost.** None to a person: the GUIDE names where the record lives
+(doctor names the file only when it cannot read it). A configuration copied to a second machine carries the pin and
+not the fingerprint, so that machine records its own at its first write.
+
+**Closes when:** Phillip says the fingerprint belongs in the configuration,
+or that a refused version should stay refused until the accept verb runs.
+Ledger only.
+
+---
+
+## R-2131. U978's probe and record leave eight edges, from an integrity refusal naming doctor to a withdrawal keyed by version over any file opened
+
+**Found:** at the round one review of #1110, U978, 2026-11-30.
+
+**The mechanism.** Four edges of `core/rb_versions.py`, each driven by the
+review only through a seam or an injected failure:
+
+- A failed integrity check or canary maps to `revalidate-pins`, rendered
+  `crate doctor`, and doctor's failing `rekordbox.pins` line names the same
+  command, so the remedy points at itself (`REMEDY_BY_CHECK`).
+- A copy that cannot be made (no temporary folder, a full disk) or a record
+  that cannot be written at the verb's apply leaves as a raw `OSError`,
+  `internal-error` exit 1, not a refusal; the landing's integrity copy measures
+  room first (`session.assert_room_for_check`, R-1677) and the probe's does not.
+  An acceptance whose record cannot be written still lets the write through
+  and probes again at the next open.
+- `after_commit` runs after any landed `commit_guarded`, so a commit with
+  nothing pending confirms an accepted version and records the pinned
+  version's baseline as a first write.
+- The record has no lock of its own: two processes accepting at once can lose
+  one acceptance, which costs one more probe.
+- The record is keyed by version, and a write intent open of ANOTHER file
+  under an accepted version whose schema differs withdraws the live library's
+  acceptance and its confirmation date (round two, driven with a second suite
+  database; no shipped caller found that opens another file for a write, two
+  read and not driven).
+- Under the pin, doctor never reads the record, so an unreadable one is
+  reported by nothing until the next update, and setup notes it as "already
+  present" and leaves it (round two, a hand written file; no writer of the
+  record was found to produce one).
+- A refused entry whose `checks` is not a table loads as readable and breaks
+  doctor's line with a report-defect (round two, a hand written record).
+- A withdrawal whose record cannot be written leaves doctor reading ok while
+  every write intent open refuses; one failed schema read on the live handle
+  ("database is locked") withdraws an acceptance, and the next open accepts
+  again unconfirmed (round two, injected).
+
+**Measured cost.** Not driven through a shipped verb: the integrity failure is
+the suite's torn index, the copy failures are injected, and no verb was found
+that commits an empty session (`write/metadata_cli.py` was read, not driven).
+A person told "a write confirmed it" over an empty commit is told something
+false; nothing is written wrong.
+
+**Closes when:** the integrity and canary refusals name an act (a restore
+from a snapshot after a person looks, or an answer), the probe measures room
+and wraps a failed copy or record write as a refusal, `after_commit` asks
+whether the commit wrote a row, the record is written under a lock beside it
+and keyed by the database as well as the version, doctor reads it under the
+pin too, its entries are validated whole, and a read failure on the live
+handle is retried before it withdraws. Ledger only.
+
+---
+
+## R-2132. The tree writes of route and rebuild open the database with no write intent, so neither the application pin nor U978's probe judges them
+
+**Found:** at the round one review of #1110, U978, 2026-11-30.
+
+**The mechanism.** `write/rebuild.py` and `write/routing_cli.py` (three sites)
+open the live database with `rb_writer.open_db(cfg=cfg)`, leaving
+`require_closed` at its default of False, so the two process refusal at the
+open, the application pin and, since U978, the probe of a rekordbox update on
+a copy are never asked. `commit_guarded` still refuses a running rekordbox at
+the commit.
+
+**Measured cost.** Driven by the round one review with the real `crate route
+resort` on the suite's native fixture: under the pin it wrote four memberships
+and recorded no baseline fingerprint; under an installed version off the pin
+with no baseline it wrote the same rows; with a baseline recorded, a column
+added and the version refused by the probe, a write intent open refused and
+`route resort` still exited 0 and wrote the four memberships. The same on
+origin/main before U978, with `app-version-pin-drift` in place of the probe's
+refusal. A rekordbox update that migrated the schema reaches these writes
+unjudged.
+
+**Closes when:** every site in `src` that commits through `commit_guarded`
+opens with `require_closed=True`, a guard in the suite walks the callers of
+`commit_guarded` and refuses one that opened without write intent, and the
+tree verbs' scenarios still pass. An issue: a guard on a path that writes is
+absent (the board bar's d).
+
+---
+
+## R-2133. A continued sync pass measures energy again for every file its first tail scored, and the tail's own lines are kept by no record
+
+**Found:** at attended sitting 109, 2026-11-30, reading sitting 108's pass for A224 (#1018).
+
+**The mechanism.** `crate sync land` runs the tail of `tag folder`, `tag guess`, `analyze run`, `analyze restamp --scored-by` and `name apply` over the staging folder. When a pass stops after its tail (most often at the backup acknowledgment) and is continued with `crate sync land --pass-run`, the tail runs a second time. The second `analyze run` finds every file already marked analysed and scores none, so the restamp it queues with `--scored-by` that second job leaves out nothing and measures every file again. The first tail's run, which did score them, is not named. In `src/cratekit/cli/tail.py` the restamp step names only the run job the present tail drove (`chain.analyzed`). Separately, the tail's check lines go to the terminal only; the pass's tail record keeps no line per step, so a later sitting reads what a tail said only by inferring it from job payloads.
+
+**Measured cost.** Time only. Sitting 108's pass on v0.19.0 was continued once: its second tail's restamp job carried `left_out` empty and measured all 23 files again in 32 seconds (about 1.4 seconds a file), 23 unchanged, nothing written. Sitting 109's pass, not continued, reported 3 of 3 left out. No tag changed and nothing false was said. Not driven on `main`; read there, the restamp step still names only its own tail's run.
+
+**Closes when:** a continued tail leaves out every file an earlier tail of the same pass scored under the active calibration (the pass's tail record keeps the run job that scored each file, matched by the name the file has after `name apply`, or `--scored-by` takes every run job of the pass), with a test of a pass stopped after its tail and continued, which queues no restamp; and the tail record keeps one line per step. Ledger only: a time cost below the board bar.
+
+---
+
+## R-2134. A failed account question escapes the opener as a raw exception
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `account_binding.ask_account` asks the sessions endpoint
+for a client whose login did not name the account. A transport failure of that
+call is not translated, so it leaves `account.resolve` as itself, and the
+refused open holds nothing, so each attempt logs in again.
+
+**Measured cost.** Driven at the review with a fake whose question raised: a raw
+`ConnectionError` and 2 logins for 2 attempts. tidalapi 0.8.11's login sets
+`user` from the sessions answer, so the real client never asks; not driven
+against it.
+
+**Closes when:** the question's failure is translated as a failed login is,
+with a test. Ledger only.
+
+---
+
+## R-2135. An adopted binding stays releasable over the state it adopted, for good
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** A library bound over account state it already held records
+that state as adopted, and `crate account rebind` may release such a binding
+while the state is held: the way back from a first binding taken under the
+wrong login, which round one of the review found blocking. Nothing ends that
+allowance, so every library that existed before U976 can be rebound over its
+pairs, at a terminal through an explicit gate that shows what is held, which
+the brief's rule otherwise refuses. A root that is a directory but not the
+library's volume (an empty mount point) is also read as present.
+
+**Measured cost.** Not driven past the tests. A person who releases a correct
+adopted binding and signs in as another account reads every pair as gone.
+
+**Closes when:** Phillip decides how long the allowance lasts (asked on #1106),
+or the binding confirms itself, for example once the adopted state has been
+read whole under it. Ledger only.
+
+---
+
+## R-2136. Doctor answers an unreadable account record with the remedy report-defect
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `provider-account-record-unreadable` carries a step,
+"repair or restore provider_account.json", and no remedy token. Doctor's
+`account.binding` row falls back to `report-defect` and does not show the step.
+No token fits: a snapshot restore leaves a record that survives rollback.
+
+**Measured cost.** Not produced by the tool, whose writes are atomic; driven at
+the review with a corrupt file written by hand. Doctor said "this is a defect;
+report it".
+
+**Closes when:** the row carries the refusal's step, or a remedy token for a
+state file to repair. Ledger only.
+
+---
+
+## R-2137. U976 guards no test kills, and tests whose names claim more than they assert
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** After round one's tests, these survive mutation, none on a
+path that writes: doctor's provider compare, `ask_account`'s unreadable answer,
+the seen note's provider, and the three string conditions of `_id`.
+`test_every_login_in_the_product_is_followed_by_the_check` compares file names,
+and `test_every_verb_that_opens_the_account_hands_its_library` that an argument
+is present. `test_catalogue_lookups_under_the_app_are_not_checked` drives
+`catalogue_client`, which never read the binding. The restore scenario asserts
+the record's role and path; no restore is driven. Round two added: the re-raise
+of a refusal that is not the binding's, in `acquire/cli.py::_acquire`, which no
+test drives with such a refusal; and an unreadable record over held state
+released by `assert_unheld`, which only a person at the rebind gate reaches.
+
+**Measured cost.** None to a person; a later change can remove a guard with a
+green suite.
+
+**Closes when:** each has a test that fails without it. Ledger only.
+
+---
+
+## R-2138. An outbound or label import job under another account fails every item for good and says a resume cannot succeed
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** A hearts sweep, an export or a label import job (`label.import`
+and `sync.labels`, one worker) whose session signs in as an
+account other than the library's is refused `provider-account-mismatch` per
+item. The outbound handlers park only a rejected login, so each item fails, not
+retryable, and the job ends FAILED. An open the binding refuses holds nothing,
+so the sweep logs in once per item. A rejected session takes the same road
+today, in code U976 did not write; U976 adds a common trigger for it. The
+download handler parks on the binding (`account_binding.parks`).
+
+**Measured cost.** Driven at the review: a hearts sweep made 2 logins for 2
+items, an export 1 for 3; both ended FAILED, and `crate job resume` refused with
+"resuming it cannot succeed" although it would succeed under the right login.
+The queued work must be queued again.
+
+Round two drove the label import: `crate label import`, then its resume under the
+other login, failed the job, one login per item.
+
+**Closes when:** the outbound and label handlers park on `account_binding.parks` as the
+download handler does, a test drives a sweep under another account, then the
+right account, and the resume lands it.
+
+---
+
+## R-2139. The rebind answer is not tied to the binding it was shown
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `crate account rebind` shows the record in its gate's
+context and, on the continuing invocation, removes whatever record is there.
+The answer binds the gate, not the account shown.
+
+**Measured cost.** Driven at the review: the gate showed account 1, the record
+was changed to account 2 between the answer and the continue, and the continued
+run released account 2. It needs a write between the two acts on a library
+whose rebind is allowed.
+
+**Closes when:** the continue compares the record with the one shown and
+refuses a change, with a test. Ledger only.
+
+---
+
+## R-2140. A rebind passes with account work still queued, which then runs on the next account
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `account_binding.held_state` reads the four documents the
+brief names (pairs, marks, the outbound ledger, watermarks). A queued job
+approved against the bound account, a favourites sweep or an export, is none of
+them, so `crate account rebind` releases the library, and the queued job binds
+the next login's account and runs on it.
+
+**Measured cost.** Driven at the review: with a favourites sweep queued, the
+rebind succeeded and the sweep bound account 2 and ran to done, writing on an
+account nobody approved the work for.
+
+**Closes when:** a rebind refuses while an open job that opens the account is
+queued for the library, naming it, with a test.
+
+---
+
+## R-2141. The streamrip adapter cannot say its account, so it is refused on every library
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `streamrip.authenticate` holds its login to the library
+with `account_binding.account_of(self._client)`, which reads `user.id`. A
+client that does not carry one is a session that does not say whose it is, which
+the brief says is never a match, so the alternative adapter is refused bound or
+unbound. Whether the real streamrip client carries the account was not
+measured: the package is not installed in the cloud.
+
+**Measured cost.** Not driven against the real tool. With the branch's fake,
+every download through streamrip refuses `provider-account-mismatch`, and
+`test_the_alternative_adapter_is_checked_too` pins that. The documented
+recovery adapter would be unusable when the vendored one is down.
+
+**Closes when:** streamrip's login is read for its account (or asked once, as
+`ask_account` does), measured against the real package, with a test.
+
+---
+
+## R-2142. crate sync all under another account logs in twice and still raises its favourites gate
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `sync all` reads the account twice in its plan, and a
+refused open holds nothing, so each read logs in again. The plan honestly
+carries `provider-account-mismatch` for both reads and still offers
+`would_queue: favorites` at `sync.all.favorites.confirm`.
+
+**Measured cost.** Driven at the review: exit 10 at the gate, 2 logins and 4
+account calls. Nothing false is said; a person is asked a question over a sweep
+that cannot run.
+
+**Closes when:** a mismatch in the plan's reads ends the plan before the gate.
+Ledger only.
+
+---
+
+## R-2143. The rebind's terminal rule is passed by a pseudo terminal with a session answer
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** The rebind refuses without a controlling terminal through
+the standing `session.has_controlling_terminal` probe. A gate answer recorded
+as `session` (or `app`) with no terminal, then a continue under `script`,
+satisfies it.
+
+**Measured cost.** Driven on the real binary at the review: the library was
+released with nobody present. It holds no account state by construction, since
+a held library refuses first (an adopted binding aside).
+
+**Closes when:** the probe, shared by every terminal rule, says a person rather
+than a pseudo terminal, or the rebind gate refuses a non person actor. Ledger only.
+
+---
+
+## R-2144. On Linux a drive mounted one level in and left behind is named one level too deep
+
+**Found:** at the second review of #1119, U982, 2026-11-30.
+
+**The mechanism.** Linux's table reads `/media` at one level in and two. When
+every slot on the way is there and holds no volume, `preflight.away_slot`
+names the deepest, which is right for udisks (`/media/<user>/<drive>`) and
+one level too deep for a drive an fstab line mounts at `/media/<drive>`,
+named `/media/<drive>/Library`. With `/media/<user>` itself gone, the
+shallowest absent slot is named, `/media/<user>`, where udisks would mount
+`/media/<user>/<drive>`.
+
+**Measured cost.** Driven by the review on real tmpfs mounts. The refusal is
+right in every shape and nothing is made; only the named mount point is off,
+in the message and the step. The macOS table, one level in, names the true
+`/Volumes/<name>` in all 19 of its rows.
+
+**Closes when:** the slot named is read off what the platform's mounter
+makes, or the message names the path and the folder without guessing the
+level. Ledger only.
+
+---
+
+## R-2145. A mount slot that is a symlink to a plain folder is read as a drive away
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** `preflight.slot_holds_a_volume` reads a symlinked slot as
+holding a volume only when its target is a mount point, as macOS's boot entry
+is. A symlink made by hand under `/Volumes` to an ordinary folder, or to a
+folder below another mount, holds none, so `mkdir_private` and the night pass
+refuse a path through it as `library-volume-not-mounted`.
+
+**Measured cost.** Driven by the review under a root owned stand in for the
+mount folder: the mounted volume, the boot symlink, a symlink to another
+mount's root and ordinary storage were all created into; the two symlink
+cases were refused. No producer of such a symlink was driven: macOS makes no
+such link, and a person would make it by hand. `identity_source` refuses the
+same paths on `main` already.
+
+**Closes when:** a slot that is a symlink is read through its target's own
+slot rule, or a person reports one. Ledger only.
+
+---
+
+## R-2146. A staging folder or library root through a symlink loop makes the night pass an internal error
+
+**Found:** at the second review of #1119, U982, 2026-11-30.
+
+**The mechanism.** `preflight.mount_location_ancestors` resolves the path it
+is asked about. On Python 3.12, `Path.resolve()` raises `RuntimeError` on a
+symlink loop (3.13 resolves it), and `_drives_mounted` and `mkdir_private`'s
+callers catch `OSError` only, so `crate sync night` answers `internal-error`,
+"this is a defect; report it". `main` goes past it, to fail later.
+
+**Measured cost.** Driven by the review through the CLI with the staging
+folder configured through a loop made by hand with `ln -s`, outside the mount
+folder and as the slot itself. Nothing loops and nothing is made; the person
+is told it is a defect rather than that the path loops. No producer but a
+hand made link.
+
+**Closes when:** the resolve in `preflight` reads a loop as a path it cannot
+answer (raising an `OSError` naming the path, or answering no slot), and the
+night names it. Ledger only.
+
+---
+
+## R-2147. Doctor adds the attach the drive act to a night line that says nothing waits
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** `_check_night_pass` appends the refused firing's act when
+that firing was a drive away. A record kept whole over an owed pass, whose
+pass has landed since, reads `settled` through `sync_night.settle`, and the
+line then says nothing waits, with the act after it.
+
+**Measured cost.** Driven by the review with a hand written waiting record, a
+real refused firing after a real unmount, and the landing's proof stood in.
+The act is still true for the next night (keep the Mac awake with the drive
+attached at the night's hour), so nothing false is said; the line reads oddly.
+
+**Closes when:** the act is worded as the next night's, or left off a settled
+record. Ledger only, a wording.
+
+---
+
+## R-2148. A leftover mount slot is read through R-2096's exception, whose answer on a Mac's firmlinked mount folder is unmeasured
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** `preflight.away_slot` refuses an absent slot always, and a
+slot that is there but holds no volume only when the path's containing mount
+is above every mount folder, the exception R-2096 drew for a volume mounted
+at the mount folder itself (`session_ack._on_a_volume_in_the_mount_folders`).
+On macOS `/Volumes` is a firmlink into the data volume, so
+`os.path.ismount('/Volumes')` may answer True there; if it does, the
+containing mount of every path under `/Volumes` is `/Volumes` itself and a
+leftover `/Volumes/<name>` folder is never refused, by `mkdir_private` or by
+the night pass, as it is never refused by R-2096's acknowledgment rule today.
+
+**Measured cost.** On Linux with a tmpfs at the mount folder the review
+drove it: a leftover slot was made into while `identity_source` answered
+None for the same path. On a Mac it was not driven. macOS removes a slot when
+a drive unmounts, which is the case the card measured (five nights, each an
+absent slot), and an absent slot is refused there in every case.
+
+**Closes when:** a sitting reads `os.path.ismount('/Volumes')` on the Mac; if
+it is True, the exception asks a device or volume identity instead of the
+containing mount, in `preflight` and in `session_ack` both.
+
+---
+
+## R-2149. A drive away that is not the library's carries no remedy token, only its step
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** Round one found the library's remedy, `mount-library-volume`,
+given to a folder on any drive. The fix gives it only to the night pass's
+library root; `mkdir_private` and the staging folder carry no remedy token and
+their act is the attach the drive step, which the human render prints as the
+fix line. A machine reader of the envelope sees `remedy: null` there.
+
+**Measured cost.** Nothing false is said. The human render prints the step twice, as the fix line and as the bullet under it, and the header reads `failed (LIBRARY_UNAVAILABLE)` for a folder on another drive, which the GUIDE row says. The menu bar app and any other
+reader that branches on the token has no token to branch on for this cause.
+
+**Closes when:** a remedy token for attaching a named drive is added and
+rendered, or a reader asks for one. Ledger only.
+
+---
+
+## R-2150. Folders made by a raw recursive mkdir are not asked whether their drive is away
+
+**Found:** at the review of #1119, U982, 2026-11-30.
+
+**The mechanism.** U982 guards `config.mkdir_private` and the night pass. The
+review counted 28 sites that make folders with a raw recursive `mkdir` or
+`os.makedirs` and do not pass through `mkdir_private`, and 35 handlers that
+catch only `OSError`. A path under the mount slot of a drive that is away,
+reached through one of those sites, is answered by the operating system:
+`EACCES` under a root owned `/Volumes`, read as `path-permission-denied` with
+Full Disk Access advice, or, run as a user who may write the mount folder, a
+folder made on the boot disk where the drive mounts.
+
+**Measured cost.** The review ran 131 verbs bare with the library drive away,
+base against head: no traceback, no internal error, none naming Full Disk
+Access on the branch (seven on the base, each now the new cause).
+`export collection` to an absent slot answers `path-permission-denied` in its
+own words on both. Which of the 28 a person reaches with a drive away was not
+driven one by one.
+
+**Closes when:** every site that makes a folder outside `mkdir_private` either
+goes through it or asks `config.refuse_unless_mounted` first, and a battery
+test finds a recursive `mkdir` outside the two, as `tests/test_config.py`
+finds a mode setting one today. It earns an issue under the board bar's (d):
+the guard on a path that writes is absent there.
+
+---
+
+## R-2151. The mount folder exception is spelled twice, in preflight and in session_ack
+
+**Found:** at the build of #1119, U982, 2026-11-30.
+
+**The mechanism.** `preflight.away_slot` asks whether the path's containing
+mount is at or inside a mount folder, the rule
+`session_ack._on_a_volume_in_the_mount_folders` already asks for the
+acknowledgment (R-2096). U982 kept `session_ack` out of its files, so the
+rule has two spellings; a fix to one (the Mac's firmlink, another residual of
+this unit) can miss the other.
+
+**Measured cost.** None today: both answer alike on every layout the two
+suites drive. A maintainer's cost.
+
+**Closes when:** `session_ack` asks `preflight.away_slot`, or a shared
+`preflight` predicate, and its own helper goes. Ledger only.
+
+---
+
+## R-2152. The finds that ask only whether a row is not a folder take a live kindless row as the playlist they want
+
+**Found:** at the review of #1114, U979, round one, 2026-11-30.
+
+**The mechanism.** `is_folder` now answers False on a row whose `Attribute` is
+NULL, where it raised before, so a find that asks only "not a folder" takes a
+live kindless row of the name it wants. Driven at round one on a disposable
+database with such a row named as the batch under INBOX: `rb_writer.ensure_playlist`
+returns it, `native._batch_playlist_row` returns it by name and by id,
+`set_playlist._named_playlist_row` returns it as found, `native_plan.live_inbox_named`
+and `native_plan._live_child` answer True, and `trees._live_playlists` lists it.
+The same shape, not driven: `refill.py` 297 and 357, `set_playlist.py` 681 and
+1100, `genre_favorites.py` 559, `export/set_cli.py` 395 and `tagging/second.py` 192;
+and `write/tree_read.py` `read_tree`, lines 61 to 64, takes every child of a genre
+folder as a sub with no kind asked at all, the reader behind `crate adopt move`.
+
+**Measured cost.** None written, since U979's fix round two. Round two drove
+`crate adopt move` over a library whose `Unsorted` sub was a live kindless row:
+`trees._live_playlists` handed it to `rb_nodes.remove_memberships`, which soft
+deleted a membership from it under a clean exit, where `main` stopped on the
+TypeError. Both membership write seams, `add_memberships` and `remove_memberships`,
+now refuse a kindless row by name before any read, and `move_playlist_node` and
+`remove_playlist_node` refuse it as before, so a plan that took one stops at the
+write with a named `whitelist-violation`. What is left is when the stop comes:
+three of these are plan time checks, so a refusal that would belong before the
+gate comes at the write. The reach is unmeasured: no producer of a live kindless
+row was found among three driven, and rekordbox's own writes were not driven.
+
+**Closes when:** each find asks `is_plain_playlist` where it wants a playlist,
+or names a kindless row at plan time, each driven with a live kindless row.
+Ledger only: both write seams refuse the row, so nothing is written, and the
+reach is unmeasured.
+
+---
+
+## R-2153. Eleven spellings of a playlist row's kind in nine modules still read a NULL Attribute as an ordinary playlist
+
+**Found:** at the build of #1114, U979, 2026-11-30, the count corrected at its review round one.
+
+**The mechanism.** U979 gave a row's kind one reading, `rb_writer.playlist_kind`,
+with `is_folder` and `is_plain_playlist` on it, so a row whose `Attribute` is
+NULL is neither a folder nor a playlist, and moved the spellings that raised
+(`rb_nodes` `is_folder` and `_plain_playlist`, `intake/native_plan.py`,
+`intake/rotate.py`), the account mirror's own plain check and the mirror edit
+rule's onto it. Eleven spellings in nine modules never raised, since each
+falls back with `or 0` (or reads a raw column the same way), but that fallback
+reads a NULL kind as 0, an ordinary playlist:
+
+- `write/genre_favorites.py` 133, the genre's Favorites source, found by name.
+- `write/playlist_pair.py` 94, `int(found[3] or 0)`.
+- `favorites/placement.py` 76 and 414, the Favorites home's live playlists and its folder rank.
+- `favorites/split.py` 423, `int(row[kind_at] or 0)`, after a write check.
+- `sync/twins.py` 588 and 601, after a write check that passes the row as a live plain playlist.
+- `sync/pair_discover.py` 190, `_attribute`, the pairing walk over the whole tree.
+- `tagging/genre_set.py` 297, a named scope's kind.
+- `intake/label_filing.py` 206 and `organize/rekordbox.py` 308, the kind said in words; the
+  second is why one `organize` report lists a kindless top level row as a playlist under
+  `yours` while the rotation leaves the same shape in INBOX as `no kind`, and a kindless
+  top level row named WIP is listed as a playlist beside the fact that the library holds
+  no WIP folder.
+
+**Measured cost.** Not driven to a user facing cost. The five rows the live
+library holds are soft deleted and nameless, so the finds by name never meet
+them, and the whole table readers ask the removal marker first. A live row with
+a NULL kind is the reach: at round one three producers were driven (the
+binding's `create_playlist`, `create_playlist_folder` and `create_smart_playlist`
+record 0, 1 and 4) and none produces it; rekordbox's own writes were not driven.
+
+**Closes when:** each of the eleven reads `rb_writer.playlist_kind` or
+`is_plain_playlist`, a NULL kind is named rather than taken as a playlist, and
+each is driven with the row `tests/test_rb_writer_db.py` now seeds. Ledger only:
+the reach is unmeasured, so it meets no part of the board bar.
+
+---
+
+## R-2154. A fork begun before U981 resumes as keep, whatever its drive was meant to be called
+
+**Found:** at the build of #1117, U981, 2026-11-30.
+
+**The mechanism.** A fork record written by U975 carries no `drive` block, so
+`resumed_drive_name` reads it as `keep` and the drive's current name, never
+asking, since a rename part way would move a mount the paths already written
+name.
+
+**Measured cost.** None known: no fork has run live (A245, #1108, is the
+first). A person who wanted another name renames the drive after the fork
+finishes and runs setup, which offers the prefix rule.
+
+**Closes when:** A245 runs on U981's code. Ledger only.
+
+---
+
+## R-2155. A fork stopped after a rename by rekordbox opening or the database changing names no new mount, and the rerun at the old target is told to mount a mounted drive
+
+**Found:** at the review of #1117, U981, round two, 2026-11-30.
+
+**The mechanism.** After a rename the drive is mounted at a new path. A
+failed transfer's refusal names it (the music half in its message, the
+database half in its step, quoted for a shell). Two other stops do not:
+`rekordbox-running`, a carried slug whose steps `_engine` replaces with the
+reservation's remediation, and the database changed during the copy, whose
+steps are the backup's. A rerun with the old `--target` then refuses as a
+directory that does not exist, with the step to mount the drive.
+
+**Measured cost.** Driven at review round two with `source`, each of five
+stops: two name nothing. Each sentence is true alone; the person finds the
+drive under its new name in Finder.
+
+**Closes when:** every refusal after the rename carries the mount it was made
+at. Ledger only.
+
+---
+
+## R-2156. A fork stopped between the drive's rename and its first record leaves a renamed empty drive, by any refusal of the checks made again after the rename
+
+**Found:** at the build of #1117, U981, 2026-11-30, widened at review round one.
+
+**The mechanism.** The rename is the fork's first write, before the fork
+record, so every path the fork writes is under the final mount. Several refusals
+can follow it before the record: the drive not found again by its identity, a name the
+drive reads back other than as given (a FAT volume upper cases, for one,
+which the name rule refuses beforehand), and every refusal of the checks made
+again where the drive is mounted now (the target's gates, the restore plan,
+which lists the snapshot on the remote, and the state). Each leaves the
+drive renamed and empty, with no fork record, so a rerun is a new fork: it
+asks again, and the name before the rename is no longer known to it.
+
+**Measured cost.** Driven with injected seams: nothing is transferred and the
+drive is empty. The cost is the lost "before" name in the report of the rerun.
+
+**Closes when:** the live sitting (A245, #1108) shows the real `diskutil
+rename` and remount never take these paths, or a pre rename note is written
+to the drive. Ledger only.
+
+---
+
+## R-2157. The fork's refusals over the drive's name ride its one cause, with a refusal named in the detail, and no reserved cause of their own
+
+**Found:** at the build of #1117, U981, 2026-11-30.
+
+**The mechanism.** Every refusal U981 adds (`drive-name-unanswered`,
+`drive-name-invalid`, `drive-rename-unsupported`, `drive-rename-failed`,
+`drive-not-found-after-rename`, `drive-name-not-taken`, `drive-renamed-since`,
+`drive-name-already-chosen`, `drive-name-conflict`, `drive-rename-refused`,
+`drive-name-unreadable`) is U975's `fork-refused` cause, exit code
+precondition, with the slug under `detail.refusal`, as U975 carries the backup
+engine's slugs. The brief asked for a stable cause; a reserved cause per slug
+would edit `core/cause.py` and the reserved cause ratchets, shared files two
+cards building beside this one were changing, so the conservative call kept
+to the fork's files.
+
+**Measured cost.** None to a person: the message names the flag and the
+remedy. A script that tells the refusals apart reads `detail.refusal` rather
+than `reason`.
+
+**Closes when:** a unit that touches the reserved causes gives these their
+own, or the detail slug is accepted as the contract. Ledger only.
+
+---
+
+## R-2158. The fork's drive name, answer and lasting root show only in its JSON report, and text mode prints the verb's status alone
+
+**Found:** at the review of #1117, U981, round one, 2026-11-30.
+
+**The mechanism.** `crate fork` returns a `plan/1` envelope whose totals carry
+`drive_answer`, `drive_name_before`, `drive_name_after`, `drive_rename`,
+`drive_renamed`, `library_root` and `db_path`. Text mode renders a `plan/1`
+envelope as `fork: ok` and the run id, so a person at the terminal who was
+asked the question sees none of it unless they run `crate --output json fork`.
+Rendering it is `cli/render.py`, a shared module, so the guide and the help
+say where the report is read instead.
+
+**Measured cost.** Driven at review: text mode printed two lines. The person
+reads the drive's name in Finder, and the guide names the JSON form.
+
+**Closes when:** a renderer for the fork's totals lands in `cli/render.py`.
+Ledger only.
+
+---
+
+## R-2159. What diskutil answers for an unlabelled drive, a decomposed name and an exFAT name of 12 to 15 characters was not measured on a Mac
+
+**Found:** at the review of #1117, U981, round one, 2026-11-30.
+
+**The mechanism.** The fork reads a volume's name and filesystem with
+`diskutil info -plist` and renames with `diskutil rename`, both behind seams
+the suite drives. Three answers are taken from documentation, not measured: an
+unlabelled drive is read as an empty name, so it can be named; a name read
+back decomposed is the name typed composed (compared in NFC); and exFAT names
+are held to 11 UTF-16 characters, `newfs_exfat(8)`'s limit, where Linux tools
+take 15.
+
+**Measured cost.** Not driven against a real volume. A wrong guess refuses
+cleanly before the rename (a name kept from a drive that could take it) or
+after it with `drive-name-not-taken`, which transfers nothing.
+
+**Closes when:** the attended sitting A245 (#1108) runs the real rename.
+Ledger only.
+
+**Also left.** A drive whose name reads empty, or a fork begun before U981
+resumed with a name that cannot be read, stores its lasting root as the
+mount it was found at, suffixed or not, since there is no name to read the
+suffix against (round two, driven with seams only).

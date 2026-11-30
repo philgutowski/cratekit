@@ -3,6 +3,7 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    'cli/verbs/account.py': ['internal-error', 'provider-account-rebind-no-terminal'],  # 2026-11-30, U976
     'cli/__init__.py': [
         'config-unusable',
         # 2026-11-06, R-1334: 'decision-required' left, the screen test moved to render.
@@ -91,11 +92,24 @@ KEBAB_LITERALS = {
         'path-permission-denied',
     ],
     'cli/fork.py': [  # 2026-11-30, U975
+        # 2026-11-30, U981: the drive name refusals, a detail under fork-refused.
+        'drive-name-already-chosen',
+        'drive-name-conflict',
+        'drive-name-invalid',
+        'drive-name-not-taken',
+        'drive-name-unanswered',
+        'drive-name-unreadable',
+        'drive-not-found-after-rename',
+        'drive-rename-failed',
+        'drive-rename-refused',
+        'drive-rename-unsupported',
+        'drive-renamed-since',
         'fork-check',
         'fork-copy',
         'fork-refused',
         'rclone-missing',
         'rekordbox-running',
+        'utf-16-le',
         'utf-8',
     ],
     'cli/gates.py': [
@@ -220,6 +234,7 @@ KEBAB_LITERALS = {
         'intake-list-unusable',
         'internal-error',
         'job-driver-held',
+        'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
         'nothing-new',
         'refused-by-policy',
         'sync-night-status-unwritten',
@@ -324,6 +339,7 @@ NAMED_WITH_OWN = {
 
 LITERAL_HOLDERS = {
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
+    'cli/verbs/account.py': ['internal-error', 'provider-account-rebind-no-terminal'],  # 2026-11-30, U976
     'cli/label_sync.py': ['intake-list-unusable'],  # 2026-11-11, R-1499 round one.
     # 2026-10-28, U152: the sync pass driver joined. 2026-11-01, U190: five
     # moved to ``cli/tail.py`` with the tail and the landing.
@@ -337,7 +353,13 @@ LITERAL_HOLDERS = {
     ],
     # 2026-11-01, U190: the tail and the landing, lifted out of the sync pass driver.
     # 2026-11-21, U293: the night pass joined.
-    'cli/sync_night.py': ['intake-list-unusable', 'internal-error', 'job-driver-held', 'refused-by-policy'],
+    'cli/sync_night.py': [
+        'intake-list-unusable',
+        'internal-error',
+        'job-driver-held',
+        'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
+        'refused-by-policy',
+    ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'cli/tail.py': [
         'backup-acknowledgment-missing',
@@ -427,6 +449,7 @@ LITERAL_HOLDERS = {
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'cli/doctor.py',
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
+    'cli/fork.py',  # 2026-11-30, U981: a volume name's length limits.
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.
     'cli/output.py',
 })

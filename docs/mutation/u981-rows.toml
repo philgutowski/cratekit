@@ -1,0 +1,239 @@
+name = "u981"
+pass_kind = "light"
+
+[[rows]]
+id = "N1_empty"
+description = "name_problem: accept an empty name"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if not name.strip():'''
+new = '''if False:'''
+
+[[rows]]
+id = "N2_colon"
+description = "name_problem: accept a colon"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if ":" in name:'''
+new = '''if False:'''
+
+[[rows]]
+id = "N4_apfs_limit"
+description = "name_problem: APFS and HFS limit 255 bytes raised to 256"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if size > 255:'''
+new = '''if size > 256:'''
+
+[[rows]]
+id = "N5_exfat_limit"
+description = "name_problem: exFAT limit 11 raised to 15, the Linux tools' figure"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if units > 11:'''
+new = '''if units > 15:'''
+
+[[rows]]
+id = "N6_fat_case"
+description = "name_problem: accept lowercase on FAT, which diskutil upper cases"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if name != name.upper():'''
+new = '''if False:'''
+
+[[rows]]
+id = "N7_unknown_fs"
+description = "name_problem: an unknown filesystem takes no rule and passes"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''    return (
+        f"the drive's filesystem is {filesystem or 'unreadable'}, not one whose naming "'''
+new = '''    return None and (
+        f"the drive's filesystem is {filesystem or 'unreadable'}, not one whose naming "'''
+
+[[rows]]
+id = "D1_no_terminal"
+description = "decide_drive_name: with no flag and no terminal, ask anyway rather than refuse naming the flag"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if not terminal():'''
+new = '''if False:'''
+
+[[rows]]
+id = "D3_keep_unreadable"
+description = "decide_drive_name: keep on a Mac whose drive name cannot be read passes as no name"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if platform == "darwin" and before is None:'''
+new = '''if False:'''
+
+[[rows]]
+id = "D4_platform"
+description = "decide_drive_name: rename on any platform, not macOS alone"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if platform != "darwin":
+        raise _name_refused('''
+new = '''if False:
+        raise _name_refused('''
+
+[[rows]]
+id = "D5_target_unreadable"
+description = "decide_drive_name: a second drive whose facts cannot be read is renamed anyway"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if target_facts is None:
+        raise'''
+new = '''if False:
+        raise'''
+
+[[rows]]
+id = "D6_source_unreadable"
+description = "decide_drive_name: source with the first drive's name unreadable proceeds"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if source_name is None:'''
+new = '''if False:'''
+
+[[rows]]
+id = "D7_name_checked"
+description = "decide_drive_name: the name rule is not applied"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if problem is not None:'''
+new = '''if False:'''
+
+[[rows]]
+id = "D8_same_name_no_rename"
+description = "decide_drive_name: a rename runs even when the drive already carries the name"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''rename=not same_name(name, before))'''
+new = '''rename=True)'''
+
+[[rows]]
+id = "R1_answer_kept"
+description = "resumed_drive_name: a resume accepts another answer than the one recorded"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if (answer is not None and DriveAnswer(answer) is not chosen) or ('''
+new = '''if False and (answer is not None and DriveAnswer(answer) is not chosen) or ('''
+
+[[rows]]
+id = "R2_renamed_since"
+description = "resumed_drive_name: a drive renamed since its fork began is resumed"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if after is not None and not same_name(now, after):'''
+new = '''if False:'''
+
+[[rows]]
+id = "R3_unreadable_on_resume"
+description = "resumed_drive_name: an unreadable name on resume is read as renamed since"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if after is not None and now is None:'''
+new = '''if False:'''
+
+[[rows]]
+id = "T1_first_drive"
+description = "rename_target: the first drive's identity is not compared before the rename, so the first drive could be renamed"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        preflight.same_identity(observed, source_identity)
+    ):'''
+new = '''        False
+    ):'''
+
+[[rows]]
+id = "T1b_accepted_drive"
+description = "rename_target: the accepted drive's identity is not compared before the rename"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if observed is None or not preflight.same_identity(observed, accepted.identity) or ('''
+new = '''if observed is None or ('''
+
+[[rows]]
+id = "T2_exit_code"
+description = "rename_target: a non zero diskutil exit is read as renamed"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if result.returncode != 0:
+        raise _name_refused('''
+new = '''if False:
+        raise _name_refused('''
+
+[[rows]]
+id = "T3_found_once"
+description = "rename_target: the first volume of the identity is taken, however many are found, and none fails later"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if len(found) != 1:'''
+new = '''if not found:'''
+
+[[rows]]
+id = "T4_read_back"
+description = "rename_target: the name read back is not compared"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if facts is None or not same_name(facts.name, name):'''
+new = '''if facts is None:'''
+
+[[rows]]
+id = "L1_suffix_only"
+description = "lasting_root: any mount whose name differs is read back to the name, not the suffixed form alone"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if re.fullmatch(re.escape(composed) + r" [0-9]+", unicodedata.normalize("NFC", mount.name)):'''
+new = '''if unicodedata.normalize("NFC", mount.name) != composed:'''
+
+[[rows]]
+id = "F1_recheck_after_question"
+description = "fork_library: the target's identity after the question is not compared"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if not preflight.same_identity(again.identity, accepted.identity) or again.resuming:
+            raise _refused('''
+new = '''if False:
+            raise _refused('''
+
+[[rows]]
+id = "F2_rehearsal_lasting"
+description = "fork_library: the rehearsal's lasting root is read off the unrenamed mount"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if drive.rename and drive.after and not accepted.resuming and where == first_mount:'''
+new = '''if False:'''
+
+[[rows]]
+id = "N8_slash"
+description = "name_problem: accept a slash, which names a folder under the mount"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''if "/" in name:'''
+new = '''if False:'''

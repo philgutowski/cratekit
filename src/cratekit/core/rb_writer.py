@@ -38,7 +38,7 @@ import shutil  # noqa: F401 - read as rb_writer.shutil where a test patches a co
 import sys
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, Iterator, Mapping, Sequence
 
 from cratekit.core import config
 from cratekit.core.cause import Cause, CratekitError, Scope, name_the_database, refuse
@@ -83,10 +83,12 @@ from cratekit.core.rb_nodes import ensure_folder as ensure_folder
 from cratekit.core.rb_nodes import ensure_my_tag_value as ensure_my_tag_value
 from cratekit.core.rb_nodes import ensure_playlist as ensure_playlist
 from cratekit.core.rb_nodes import is_folder as is_folder
+from cratekit.core.rb_nodes import is_plain_playlist as is_plain_playlist
 from cratekit.core.rb_nodes import move_playlist_node as move_playlist_node
 from cratekit.core.rb_nodes import my_tag_writable as my_tag_writable
 from cratekit.core.rb_nodes import node_change_violations as node_change_violations
 from cratekit.core.rb_nodes import node_tables as node_tables
+from cratekit.core.rb_nodes import playlist_kind as playlist_kind
 from cratekit.core.rb_nodes import remove_memberships as remove_memberships
 from cratekit.core.rb_nodes import remove_playlist_node as remove_playlist_node
 from cratekit.core.rb_nodes import top_level_folders as top_level_folders
@@ -183,6 +185,16 @@ from cratekit.core.rb_tables import reset_field_policies as reset_field_policies
 from cratekit.core.rb_tables import row_probe_policy as row_probe_policy
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from cratekit.core import rb_versions
+
+
+def _versions() -> Any:
+    """U978's part, imported at call time: a verb's help that loads the writer loads no more."""
+    from cratekit.core import rb_versions
+
+    return rb_versions
 
 
 # ---------------------------------------------------------------------------
@@ -417,12 +429,25 @@ def assert_schema_version(
 # ---------------------------------------------------------------------------
 
 
-def assert_app_version(*, force: bool = False, cfg: config.Config | None = None) -> None:
-    """Refuse when the installed application drifts from the recorded pin.
+def assert_app_version(
+    *,
+    force: bool = False,
+    cfg: config.Config | None = None,
+    path: Path | str | None = None,
+) -> rb_versions.OpenedUnder | None:
+    """Refuse when the installed application drifts from the recorded pin, unless a probe accepts it.
 
     Refuses: a located version not EXACTLY the pin, and any located version when
     no pin was recorded. Warns and continues when the application cannot be found.
     When: inside :func:`open_db` on a write-intent open.
+
+    U978: a version off the pin is PROBED ON A DISPOSABLE COPY of ``path`` (the
+    configured database when None) against the recorded schema fingerprint, and
+    let through when all five checks hold, or with no copy when it was already
+    accepted (:mod:`cratekit.core.rb_versions`). With no fingerprint recorded it
+    refuses as before. Answers the version the open passed under, for
+    :func:`open_db` to hold the handle to; None when nothing was located or
+    ``force`` passed it.
 
     EXACT, because the schema pin cannot see a point release and key extraction
     has broken across one. AN UNRECORDED PIN REFUSES (S2): a copied pin refuses
@@ -442,7 +467,7 @@ def assert_app_version(*, force: bool = False, cfg: config.Config | None = None)
             "the rekordbox application could not be located, so its version pin cannot "
             "be checked; only the database schema pin guards this session"
         )
-        return
+        return None
 
     if loaded is not None:
         try:
@@ -459,7 +484,7 @@ def assert_app_version(*, force: bool = False, cfg: config.Config | None = None)
 
     pin = pinned_app_version(loaded)
     if found == pin:
-        return
+        return _versions().OpenedUnder(found, pinned=True)
 
     message = (
         f"the installed rekordbox application is version {found!r} and the "
@@ -471,7 +496,7 @@ def assert_app_version(*, force: bool = False, cfg: config.Config | None = None)
         logger.warning(
             "proceeding past an application pin refusal by explicit request: %s", message
         )
-        return
+        return None
 
     if not pin:
         # The configless machine: same slug and remedy as the unrecorded pin above,
@@ -482,7 +507,16 @@ def assert_app_version(*, force: bool = False, cfg: config.Config | None = None)
             remedy=Remedy.RECORD_REKORDBOX_PIN,
             detail=detail(pin),
         )
-    raise _unavailable("app-version-pin-drift", message, detail=detail(pin))
+    target = Path(path) if path is not None else live_db_path(loaded)
+    accepted = _versions().admit(found, pinned=pin, path=target, cfg=loaded)
+    if accepted is not None:
+        return accepted
+    raise _unavailable(
+        "app-version-pin-drift",
+        f"{message}; {_versions().baseline_absence(_versions().load_record())}",
+        remedy=Remedy.ACCEPT_REKORDBOX_VERSION,
+        detail=detail(pin),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -622,10 +656,13 @@ def open_db(
     1. the parent directory, so an unmounted volume is named as one;
     2. the file itself;
     3. write intent only: the two-process refusal, then the application pin,
-       before anything opens;
+       before anything opens, its probe of a copy for a version off the pin
+       (U978);
     4. the binding pin, unconditionally;
     5. the open itself, with any failure wrapped;
-    6. the canary, then the schema pin.
+    6. the canary, then the schema pin;
+    7. write intent only: an accepted version's live fingerprint, and the
+       handle remembered for its commit (U978).
 
     ``require_closed`` is the write-intent flag; the commit-side check is the
     real backstop. ``unlock`` is asked of the file unless a caller (only the
@@ -635,10 +672,11 @@ def open_db(
 
     require_present(target)
 
+    opened_under = None
     if require_closed:
         assert_rekordbox_closed("opening the database for writing")
         if check_app_version:
-            assert_app_version(cfg=cfg)
+            opened_under = assert_app_version(cfg=cfg, path=target)
 
     assert_binding_version(cfg)
 
@@ -667,13 +705,18 @@ def open_db(
 
     clear_registry_buffer()
 
-    canary(
-        db,
-        write_intent=require_closed,
-        force_cloud_canary=force_cloud_canary,
-        path=target,
-    )
-    assert_schema_version(db, force=force_schema, cfg=cfg)
+    try:
+        canary(
+            db,
+            write_intent=require_closed,
+            force_cloud_canary=force_cloud_canary,
+            path=target,
+        )
+        assert_schema_version(db, force=force_schema, cfg=cfg)
+        _versions().after_write_open(db, opened_under, pinned=pinned_app_version(cfg))
+    except BaseException:
+        close_db(db)
+        raise
     # U185: another app's top-level folder, remembered so a commit changing it is refused.
     from cratekit.core import foreign_tree
 
@@ -1183,6 +1226,8 @@ def commit_guarded(
             db.commit()
     finally:
         reconciliation_logger.setLevel(previous)
+    # U978: landed, so an accepted version is confirmed, or the pin's baseline recorded.
+    _versions().after_commit(db)
 
 
 def _live_collection_row(db: Any, content_class: Any, key: str) -> Any:

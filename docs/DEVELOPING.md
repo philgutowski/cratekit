@@ -232,6 +232,7 @@ already had, through the config and writer suites that drove them before.
 | a lock file opened owner only, hardened by the caller, then taken | `core.config.flock_exclusive(target, harden)` |
 | a state document read as JSON, refused rather than read as empty | `core.config.read_json`, `read_json_map`, `read_bytes_if_present`, and `read_json_as_text` for the two stores that read in the platform's encoding |
 | whether one path is inside another | `core.config.is_inside(child, parent)` |
+| whether a path is on a drive that is away, refused before anything is made under it | `core.config.refuse_unless_mounted(path, what=..., origin=...)`, which `mkdir_private` asks itself and which reads `core.preflight.away_slot` (U982) |
 | the device a path is on, read off its nearest ancestor that exists | `core.preflight.device_of`, which a feature package reads as `core.session.device_of` (U331) |
 | which volume this is, what is mounted, and whether two spellings name one path | `core.session.IdentityProvider`, `MountEnumerator`, `normalize_identity`, `names_one_path`, re-exported from `core.preflight` (U331) |
 | whether rekordbox is gone, asked without the rekordbox extra | `core.session.rekordbox_processes_running`, `running_process_names`, `REKORDBOX_PROCESSES`, `ProcessLister`, `AbsenceUnconfirmed`, re-exported from `core.processes` (U331) |
@@ -272,11 +273,14 @@ into parts (U300), and each answers for every name code, scripts and tests
 read through it: they import and patch `rb_writer`, `session` and `restore`,
 never a part. A name nothing reads through its module is not re-exported
 (U953), and a part is imported only by its module and its module's other
-parts.
+parts. One exception: `rb_versions` (U978) is read by name by setup, doctor's
+`rekordbox.pins` and `crate rekordbox accept`, and its clock is patched as
+`rb_versions._today`, because the writer imports it at call time so a verb's
+help that loads the writer loads no more (`tests/test_cli_lazy.py`).
 
 | Module | Its parts |
 |---|---|
-| `core.rb_writer` | `rb_tables` (the whitelist's tables, the column registry), `rb_call_time` (the one call time accessor the other parts share), `rb_probes` (the installed version, the processes, the sync setting), `rb_copies` (the snapshot, disposable and read-only copies, the integrity check, prune), `rb_nodes` (playlist, membership and tag primitives, the node move and removal), `rb_changes` (what a session would write, and its judge), `rb_removal` (Remove from Collection's reads and proof), `rb_positions` (the closing up of a playlist a removal touched, U958) |
+| `core.rb_writer` | `rb_tables` (the whitelist's tables, the column registry), `rb_call_time` (the one call time accessor the other parts share), `rb_probes` (the installed version, the processes, the sync setting), `rb_copies` (the snapshot, disposable and read-only copies, the integrity check, prune), `rb_nodes` (playlist, membership and tag primitives, the node move and removal), `rb_changes` (what a session would write, and its judge), `rb_removal` (Remove from Collection's reads and proof), `rb_positions` (the closing up of a playlist a removal touched, U958), `rb_versions` (the schema fingerprint, the probe of a rekordbox update on a copy, the record of the versions accepted, U978) |
 | `core.session` | `session_call_time` (the one call time accessor the other parts share), `session_holders` (the holder and the library lock), `session_ack` (the backup acknowledgment), `session_volumes` (the volume gates), `session_analysis` (the analysis-file fingerprint) |
 | `core.restore` | `restore_perform`, `restore_retention`, `restore_recovery`, `restore_tags` |
 

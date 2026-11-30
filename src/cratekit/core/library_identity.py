@@ -126,27 +126,36 @@ def fork_state(cfg: config.Config) -> ForkState | None:
     return None if document is None else ForkState(document["state"])
 
 
-def record_fork_started(cfg: config.Config, source: str, *, now: datetime | None = None) -> Path:
+def record_fork_started(
+    cfg: config.Config, source: str, *, now: datetime | None = None,
+    drive: Mapping[str, Any] | None = None,
+) -> Path:
     """The first thing a fork writes: in progress, from the source volume ``source``,
-    so a rerun resumes only its own fork."""
-    return _write(
-        fork_record_path(cfg),
-        {
-            "format": RECORD_FORMAT,
-            "state": str(ForkState.IN_PROGRESS),
-            "source": preflight.normalize_identity(source),
-            "started": _now(now),
-        },
-    )
+    so a rerun resumes only its own fork. ``drive`` is what the fork's drive was
+    named (U981), which a rerun reads rather than asking again."""
+    document: dict[str, Any] = {
+        "format": RECORD_FORMAT,
+        "state": str(ForkState.IN_PROGRESS),
+        "source": preflight.normalize_identity(source),
+        "started": _now(now),
+    }
+    if drive is not None:
+        document["drive"] = dict(drive)
+    return _write(fork_record_path(cfg), document)
 
 
-def record_fork_finished(cfg: config.Config, *, now: datetime | None = None) -> Path:
+def record_fork_finished(
+    cfg: config.Config, *, now: datetime | None = None, drive: Mapping[str, Any] | None = None
+) -> Path:
     """The last thing a fork writes. It names no source: the finished library
-    carries nothing of the first library but what travelled."""
-    return _write(
-        fork_record_path(cfg),
-        {"format": RECORD_FORMAT, "state": str(ForkState.FINISHED), "finished": _now(now)},
-    )
+    carries nothing of the first library but what travelled. ``drive`` is kept,
+    since it names only the fork's own drive."""
+    document: dict[str, Any] = {
+        "format": RECORD_FORMAT, "state": str(ForkState.FINISHED), "finished": _now(now),
+    }
+    if drive is not None:
+        document["drive"] = dict(drive)
+    return _write(fork_record_path(cfg), document)
 
 
 def _at_root(root: Path | str, state_dirname: str, key: str) -> Path:

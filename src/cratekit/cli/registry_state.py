@@ -177,6 +177,20 @@ STATE_VERBS: tuple[Entry, ...] = (
         feature_rows=(27,), source_scripts=("dj-tidal-login",), emits=frozenset({"diagnostic"}),
         output_schema="diagnostic/1", doctor_checks=("keychain.reachable",),
     ),
+    Entry(
+        name="account.rebind",
+        summary="release this library from its streaming account, at a terminal, when it holds no account state or only state its binding adopted",
+        module="cratekit.cli.verbs.account", builder="build_rebind", handler_key="account.rebind",
+        feature_rows=(27,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        gates=(
+            GateSpec(
+                name="account.rebind.confirm", options=("rebind", "abort"),
+                prompt="Release this library from its streaming account?",
+                # Explicit (R34): a person's act, never inline, by config or by environment.
+                explicit=True,
+            ),
+        ),
+    ),
     # ── The write session and its safety spine ──────────────────────────────
     Entry(
         name="session.ack",
@@ -248,6 +262,9 @@ STATE_VERBS: tuple[Entry, ...] = (
         name="fork",
         summary="make a second person their own library on a new drive, carrying no account state",
         module="cratekit.cli.fork", builder="build", handler_key="fork", feature_rows=(12,),
+        # U981: the drive's name is asked at a terminal through ``cli/prompt.py``;
+        # ``--drive-name`` keeps it scriptable.
+        interactive=True,
         emits=frozenset({"plan"}), output_schema="plan/1", writes=frozenset({"files"}),
         destructive=True,
         doctor_checks=("library.mounted", "library.identity", "rekordbox.closed"),

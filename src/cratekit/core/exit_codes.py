@@ -107,6 +107,9 @@ class Remedy(StrEnum):
     # refuses even the owner, so it is not a permission.
     UNLOCK_PATH = "unlock-path"
     REVALIDATE_PINS = "revalidate-pins"
+    #: U978. A rekordbox update whose database a probe found changed, or that
+    #: no recorded fingerprint can judge, is recorded by a person after reading it.
+    ACCEPT_REKORDBOX_VERSION = "accept-rekordbox-version"
     REBUILD_TREE = "rebuild-tree"
     RESTORE_FROM_SNAPSHOT = "restore-from-snapshot"
     DISABLE_CLOUD_SYNC = "disable-cloud-sync"
@@ -147,7 +150,8 @@ class Remedy(StrEnum):
     RELAX_LOSSLESS_POLICY = "relax-lossless-policy"
 
     # Re-authentication. ``reauthenticate`` is a stored credential the keychain
-    # rejected, ``reauthenticate-provider`` one the provider rejected. They sit
+    # rejected, ``reauthenticate-provider`` one the provider rejected or one
+    # signed in as an account other than the library's (U976). They sit
     # close to ``authenticate-provider``, but each is a persisted slug, so
     # merging them needs a migration.
     REAUTHENTICATE = "reauthenticate"

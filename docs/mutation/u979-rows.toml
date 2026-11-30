@@ -1,0 +1,127 @@
+name = "u979"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_null_kind_read_as_zero"
+description = "playlist_kind: read a NULL Attribute as 0, the old or 0 fallback, so a kindless row is a plain playlist"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_organize_mirror_wip_library.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_rotate.py", "tests/test_analyze_check.py", "tests/test_inbox_analyzed.py"]
+old = '''    if value is None:
+        return None
+    try:'''
+new = '''    if value is None:
+        return 0
+    try:'''
+
+[[rows]]
+id = "M2_null_kind_raises_again"
+description = "playlist_kind: drop the None answer, so int(None) raises the sitting's TypeError again"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_organize_mirror_wip_library.py", "tests/test_organize_mirror_wip.py"]
+old = '''    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None'''
+new = '''    return int(value)'''
+
+[[rows]]
+id = "M3_unreadable_kind_raises"
+description = "playlist_kind: let a non numeric Attribute raise rather than read as no kind"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "maintainer"
+tests = ["tests/test_playlist_kind_u979.py"]
+old = '''    except (TypeError, ValueError):
+        return None'''
+new = '''    except TypeError:
+        return None'''
+
+[[rows]]
+id = "M4_absent_field_default"
+description = "playlist_kind: a row with no Attribute field reads 0, a playlist, rather than -1"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "maintainer"
+tests = ["tests/test_playlist_kind_u979.py"]
+old = '''    value = getattr(playlist, "Attribute", -1)'''
+new = '''    value = getattr(playlist, "Attribute", 0)'''
+
+[[rows]]
+id = "M5_guard_wording"
+description = "_plain_playlist: name a kindless row as a folder or a smart playlist, the words it gave before"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_inbox_rotate.py", "tests/test_rb_writer_db.py"]
+old = '''            "a playlist row of no recorded kind"
+            if playlist_kind(playlist) is None'''
+new = '''            "a playlist row of no recorded kind"
+            if False'''
+
+[[rows]]
+id = "M6_rotation_no_kind"
+description = "_classify: drop the no kind branch, so a kindless INBOX row is left as a smart playlist"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_inbox_rotate.py", "tests/test_inbox_unmirrored.py"]
+old = '''    if rb_writer.playlist_kind(row) is None:
+        return left('''
+new = '''    if False:
+        return left('''
+
+[[rows]]
+id = "M7_analyze_find_plain"
+description = "analyze_playlist: take any live row of the name, a kindless one included"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_analyze_check.py", "tests/test_inbox_analyzed.py"]
+old = '''if rb_writer.node_removed(row) or not rb_writer.is_plain_playlist(row):'''
+new = '''if rb_writer.node_removed(row) or rb_writer.is_folder(row):'''
+
+[[rows]]
+id = "M8_wip_names_no_kind"
+description = "take: drop the no kind branch, so a kindless WIP row is named as a smart playlist"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_organize_mirror_wip_library.py", "tests/test_organize_mirror_wip.py"]
+old = '''        if rb_writer.playlist_kind(row) is None:
+            left(path, _NO_KIND)
+        elif not rb_writer.is_plain_playlist(row):'''
+new = '''        if not rb_writer.is_plain_playlist(row):'''
+
+[[rows]]
+id = "M9_genre_folder_plain"
+description = "_folder: take every live row under a genre folder that is not a folder, a kindless one included"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_wip_library.py", "tests/test_organize_mirror_edits.py"]
+old = '''        (row for row in _children(db, parent_id) if rb_writer.is_plain_playlist(row)), key=_by_name'''
+new = '''        (row for row in _children(db, parent_id) if rb_writer.playlist_kind(row) in (0, None)), key=_by_name'''
+
+[[rows]]
+id = "M10_add_names_no_kind"
+description = "add_memberships: drop the refusal of a kindless playlist, so the binding's raw error or a write meets it"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_rb_writer_db.py", "tests/test_inbox_rotate.py"]
+old = '''    _refuse_no_kind(playlist, "adding tracks to", "added to")'''
+new = '''    pass'''
+
+[[rows]]
+id = "M11_edit_rule_genre_plain"
+description = "read_tree: read a kindless row under a genre folder as plain, the old or 0 spelling"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_wip_library.py", "tests/test_organize_mirror_edits.py", "tests/test_playlist_kind_u979.py"]
+old = '''        for row in filter(rb_writer.is_plain_playlist, am._children(db, folder.ID)):'''
+new = '''        for row in filter(lambda one: int(getattr(one, "Attribute", -1) or 0) == 0, am._children(db, folder.ID)):'''
+
+[[rows]]
+id = "M12_remove_names_no_kind"
+description = "remove_memberships: drop the refusal of a kindless playlist, so a move soft deletes a membership from it"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_playlist_kind_u979.py", "tests/test_adopt_move.py", "tests/test_rb_writer_db.py", "tests/test_inbox_rotate.py"]
+old = '''    _refuse_no_kind(playlist, "removing tracks from", "removed from")'''
+new = '''    pass'''
