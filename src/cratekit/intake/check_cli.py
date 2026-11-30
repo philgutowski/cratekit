@@ -190,7 +190,27 @@ def checks_of(found: rc.Check) -> list[dict[str, Any]]:
     checks.append(
         _check("check.key_agreement", "info" if differing or headless else "ok", agreement)
     )
+    checks.append(_check("check.rekordbox_vocal", "info", vocal_line(found)))
     return checks
+
+
+def vocal_line(found: rc.Check) -> str:
+    """How many analysed rows carry rekordbox's vocal reading and how many do not, one sentence (U971).
+
+    A report only: the line is ``info`` whatever it counts, never the verdict.
+    """
+    counts = found.vocal_counts
+    without = len(found.analysed) - counts[rc.READ]
+    line = (
+        f"{counts[rc.READ]} of {len(found.analysed)} analysed row(s) carry rekordbox's own "
+        f"vocal reading and {without} do not"
+    )
+    if without:
+        line += (
+            f" ({counts[rc.ABSENT]} analysed with Vocal off, {counts[rc.MISSING]} with no "
+            f"extended analysis file, {counts[rc.UNREADABLE]} unreadable)"
+        )
+    return line
 
 
 def payload(found: rc.Check) -> dict[str, Any]:
@@ -328,5 +348,6 @@ __all__ = [
     "checks_of",
     "payload",
     "template_of",
+    "vocal_line",
     "warnings_of",
 ]
