@@ -2923,3 +2923,94 @@ suffix against (round two, driven with seams only).
 **Measured cost.** Not driven. By reading, the backup reads the volume identity through `backup._not_the_recorded_volume`, which the suite's conftest disarms, so no change is expected; on the Mac the per file fixture replaces the real adapter, which already answered a foreign identity there.
 
 **Closes when:** the next standing macOS battery reads the file green, which the record's OWED paragraph names. Ledger only: it closes at the Mac's standing battery.
+
+---
+
+## R-2162. A job blocked on the account binding never names the command that continues it
+
+**Found:** at the review of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** The blocked envelope's only step is the binding's
+`LOGIN_STEP`, sign in as the recorded account. The job id is in `detail`, and
+neither it nor `crate job resume` is in the default output; `crate job show`
+prints the job as blocked with no reason outside its JSON.
+
+**Measured cost.** Driven at the review on the hearts sweep, the export and
+both label keys: a person told only to sign in is not told to resume. The
+download job's rendering was not driven. Not made by R-2138, which brought
+three more job kinds to this rendering.
+
+**Closes when:** a park on the binding names `crate job resume JOB_ID` after
+the login step, as the provider gate's ceiling does. Ledger only.
+
+---
+
+## R-2163. A hearts sweep, an export or a label import under a rejected or missing session still fails each item
+
+**Found:** at the build of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** R-2138 parks these jobs on the account binding's own
+refusal (`account_binding.parking`). A session the provider rejects at the
+open, or none stored, is refused `credential-missing` with run scope by
+`modules/outbound/account.resolve` and `label/catalogue.resolve`, and the job
+engine fails the item on it. On a rejected session each item tries the dead
+login again, which `_acquire`'s own comment says can lock the account; with
+no session stored each item fails with no login. Either way the job ends
+FAILED. The download handler parks the rejected road (`_acquire`). The card
+said that road "may share the change"; parking it changes what the outbound
+refusals mean beyond the binding, so the build kept to the binding, the
+conservative call.
+
+**Measured cost.** Driven at the review on a two item hearts sweep. A
+rejected login: 2 logins, both items failed, the job FAILED on `no-evidence`,
+and `crate job resume` refused `job-not-retryable`, "resuming it cannot
+succeed", spawning nothing. No session stored: both items failed
+`credential-missing` with no login, the job FAILED.
+
+**Closes when:** the outbound and label workers park on a run scoped
+`credential-missing` from the account or catalogue open as `_acquire` parks an
+adapter's rejected login, with a test driving a sweep on a rejected session,
+then a renewed one. It earns an issue by the board bar (b), as R-2138 did: the
+FAILED job says a resume cannot succeed, false once the session is renewed.
+
+---
+
+## R-2164. An export queued under another account plans no filing and lands unfiled once resumed
+
+**Found:** at the review of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** `export.cli.planned_filing` swallows any refusal of the
+account read, so `crate export playlist` queued under a session signed in as
+another account freezes an empty `filing` and says nothing. Since R-2138 the
+job parks rather than failing, and its resume under the bound account lands
+the playlist with no filing.
+
+**Measured cost.** Driven at the review: queued under account 222 on a library
+bound to 111, parked, resumed under 111, the export landed with `unfiled: ["the
+gate that queued this export planned no filing"]` and the
+`export-playlist-unfiled` warning; the same export queued under 111 filed into
+Exports. Three sign ins before the block, two at the queue and one at the
+drive. Nothing is lost and the warning is true; the playlist waits at the
+account root until the next `crate organize`.
+
+**Closes when:** the queueing verb refuses or warns on a binding refusal of
+the filing read, rather than freezing an empty filing. Ledger only.
+
+---
+
+## R-2165. The label worker makes its review store under an absent library root before the catalogue open parks
+
+**Found:** at the review of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** `label.cli.handle` opens `review.open_store(cfg)` before
+`catalogue.resolve`, so with the library root away the store is created
+under the absent root and only then does the binding refuse
+`library-volume-unmounted` and park the job.
+
+**Measured cost.** Driven at the review: `sync labels --job` with the root
+renamed away parked correctly, exit 22, after making the review queue
+database under the absent root, a state file where the volume should mount.
+The base was not driven; the order predates R-2138.
+
+**Closes when:** the worker asks the library's presence, or opens the
+catalogue, before it opens the review store. Ledger only.
