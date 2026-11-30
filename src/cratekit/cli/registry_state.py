@@ -245,6 +245,20 @@ STATE_VERBS: tuple[Entry, ...] = (
         # engine refuses by name instead. ``files``: the database is a copied file.
     ),
     Entry(
+        name="fork",
+        summary="make a second person their own library on a new drive, carrying no account state",
+        module="cratekit.cli.fork", builder="build", handler_key="fork", feature_rows=(12,),
+        emits=frozenset({"plan"}), output_schema="plan/1", writes=frozenset({"files"}),
+        destructive=True,
+        doctor_checks=("library.mounted", "library.identity", "rekordbox.closed"),
+        # U975. Bare metal recovery's shape with the library present: the library
+        # checks pass here, unlike there. No gate: it writes only onto a drive that
+        # holds no library, its checks all come before the first write, and a stop
+        # after it leaves a fork setup refuses until a rerun finishes it. No
+        # ``binary.rclone``, as for the recovery; the engine refuses by name.
+        # ``files``: the music, the database and the state are copied files.
+    ),
+    Entry(
         name="converge",
         summary="report, per governed tree, whether declared membership matches the database",
         module="cratekit.cli.converge", builder="build", handler_key="converge",

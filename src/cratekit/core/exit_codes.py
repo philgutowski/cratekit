@@ -122,6 +122,8 @@ class Remedy(StrEnum):
     # U138: over a backup too old to acknowledge, the answer is a backup.
     RUN_BACKUP = "run-backup"
     REPAIR_BACKUP_FACTS = "repair-backup-facts"
+    # U975: library state on a volume it does not belong to is made right by a fork.
+    FORK_LIBRARY = "fork-library"
 
     # External binaries this installation depends on.
     INSTALL_BINARY = "install-binary"

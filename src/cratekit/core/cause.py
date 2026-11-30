@@ -782,6 +782,17 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # A bare-metal target that is not one: the library is reachable, the
         # target is a mount stub, or it holds a library nobody named.
         "recovery-target-refused": ExitCode.PRECONDITION,
+        # ── U975's refusals ──
+        # A fork the target, the snapshot or a half of it refused; the detail
+        # names which, and every refusal before the first write writes nothing.
+        "fork-refused": ExitCode.PRECONDITION,
+        # Library state on a volume it does not belong to: a copy made without
+        # the fork, refused by setup and by every gated session.
+        "library-copied-without-fork": ExitCode.PRECONDITION,
+        # A fork stopped part way, refused until the fork is run again.
+        "library-fork-unfinished": ExitCode.PRECONDITION,
+        # The volume record or the fork record is there and cannot be read.
+        "library-identity-record-unusable": ExitCode.PRECONDITION,
         # Restoring would discard a later committed session: a decision, carrying
         # the trees and counts at stake.
         "restore-discards-committed-work": ExitCode.DECISION_REQUIRED,

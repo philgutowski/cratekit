@@ -605,6 +605,13 @@ def assert_gates(
         identity_provider=identity_provider,
         mount_enumerator=mount_enumerator,
     )
+    # THE STATE IS THIS VOLUME'S (U975): a copy made without the fork, or a fork
+    # stopped part way, refuses here, before anything is written. Imported here,
+    # so a verb that only builds its help loads no more than before.
+    from cratekit.core import library_identity
+
+    belongs_to = getattr(volume, "observed_identity", None) or resolved.library.volume_id
+    library_identity.assert_library_belongs_here(resolved, belongs_to)
     if intent is not Intent.RECOVERY:
         assert_no_unresolved_session(resolved)
         # The unreconciled-restore latch, at the gate so no caller forgets it.
@@ -614,6 +621,9 @@ def assert_gates(
     # One claimant, so the record names the process the lock names.
     claimant = holder or current_holder()
     with session_lock(resolved, path=lock, holder=claimant) as held:
+        # A library made before the record existed gains it at its first
+        # session, against the identity the gate just matched.
+        library_identity.record_volume_if_absent(resolved, belongs_to, now=now)
         # The record a gated session keeps (R-12, R-375) ENDS TERMINAL ON EVERY
         # PATH THAT CAN STILL WRITE THE LOG: a raise or a refused close abandons
         # it, a kill is left to :func:`abandon_orphaned_sessions` (R-598).

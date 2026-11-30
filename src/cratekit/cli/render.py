@@ -59,6 +59,7 @@ _COMMANDS: Mapping[Remedy, str | None] = {
     Remedy.INSTALL_MODULE_EXTRA: None,  # generated per entry, see install_command
     Remedy.ACKNOWLEDGE_BACKUP: "crate session ack",
     Remedy.RUN_BACKUP: "crate backup run",
+    Remedy.FORK_LIBRARY: "crate fork --target <drive>, run on the first library's Mac",
     # Not "crate login", which only records a session (U97); minting is three
     # attended acts, worded in the advice below.
     Remedy.AUTHENTICATE_PROVIDER: None,

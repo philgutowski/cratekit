@@ -1,0 +1,235 @@
+name = "u975"
+pass_kind = "light"
+
+[[rows]]
+id = "F1_target_mounted"
+description = "assert_fork_target: drop the mount point check, so a folder on another volume is forked onto"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''    if not probe(where):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "F3_target_is_the_source"
+description = "assert_fork_target: drop the identity comparison, so the fork writes onto the library's own drive"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        if known is not None and preflight.same_identity(known, observed):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "F4_target_holds_state"
+description = "assert_fork_target: accept a target already holding another library's state"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        if not resuming:
+            raise _refused('''
+new = '''        if False:
+            raise _refused('''
+
+[[rows]]
+id = "F5_resume_only_this_librarys"
+description = "assert_fork_target: resume any unfinished fork, whatever library began it"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''            and preflight.same_identity(str(record.get("source", "")), source_identity)'''
+new = '''            and True'''
+
+[[rows]]
+id = "F6_target_holds_database"
+description = "assert_fork_target: accept a target holding a database where this one lands"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''    if existing and not resuming:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "F7_snapshot_must_be_marked"
+description = "snapshot_for_fork: accept an unmarked snapshot when named"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''            cfg, snapshot=snapshot, accept_unrecorded=False, runner=runner'''
+new = '''            cfg, snapshot=snapshot, accept_unrecorded=True, runner=runner'''
+
+[[rows]]
+id = "F8_snapshot_recency"
+description = "snapshot_for_fork: fork from a snapshot older than the database's last write"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''    if not backup.is_stamp(stamp) or backup.stamp_time(stamp) < written:'''
+new = '''    if not backup.is_stamp(stamp):'''
+
+[[rows]]
+id = "F9_recency_reads_the_sidecars"
+description = "last_database_write: read the database file alone, so a later write held in its log passes"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''    for path in backup.database_fileset(cfg):'''
+new = '''    for path in backup.database_fileset(cfg)[:1]:'''
+
+[[rows]]
+id = "F10_in_progress_first"
+description = "fork_library: write no in progress record, so a stopped fork leaves no mark of being unfinished"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''            library_identity.record_fork_started(forked, source_identity, now=now)'''
+new = '''            pass'''
+
+[[rows]]
+id = "F11_finished_last"
+description = "fork_library: never write the finished record"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''            library_identity.record_fork_finished(forked, now=now)'''
+new = '''            pass'''
+
+[[rows]]
+id = "F12_check_runs"
+description = "_run_music: skip the content check on a real run"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        if dry_run and command.label == FORK_CHECK:'''
+new = '''        if command.label == FORK_CHECK:'''
+
+[[rows]]
+id = "F14_dry_run_flag"
+description = "_run_music: run the rehearsal's copy for real"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        argv = (*command.argv, "--dry-run") if dry_run else command.argv'''
+new = '''        argv = command.argv'''
+
+[[rows]]
+id = "F17_only_travelling_entries"
+description = "travelling_entries: carry every entry but those left behind, so account state starts full"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        and entry.fork is config.ForkAnswer.TRAVELS'''
+new = '''        and entry.fork is not config.ForkAnswer.LEFT_BEHIND'''
+
+[[rows]]
+id = "F19_track_key_follows"
+description = "_routing_intents: move the location and leave the track key a digest of the old one"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        if intent.get("track") == digest:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "L1_unfinished_fork_refused"
+description = "assert_library_belongs_here: let an unfinished fork through"
+file = "src/cratekit/core/library_identity.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''    if fork_state(cfg) is ForkState.IN_PROGRESS:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "L2_copy_refused"
+description = "assert_library_belongs_here: pass state recorded for another volume"
+file = "src/cratekit/core/library_identity.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''    if preflight.same_identity(recorded, identity):
+        return recorded'''
+new = '''    if True:
+        return recorded'''
+
+[[rows]]
+id = "S1_gates_check"
+description = "assert_gates: drop the check, so every gated session runs on a copy made without the fork"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''    library_identity.assert_library_belongs_here(resolved, belongs_to)'''
+new = '''    pass'''
+
+[[rows]]
+id = "S2_gates_record"
+description = "assert_gates: never record the volume, so no library made before U975 gains one"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        library_identity.record_volume_if_absent(resolved, belongs_to, now=now)'''
+new = '''        pass'''
+
+[[rows]]
+id = "P1_setup_prefix_on_a_fork"
+description = "_propose_prefix_map: offer the current drive on a fork, the first person's"
+file = "src/cratekit/cli/setup.py"
+surface = "user"
+tests = ["tests/test_fork.py", "tests/test_paths_resolved.py"]
+old = '''    target = current if current is not None and current != base and not forked else root'''
+new = '''    target = current if current is not None and current != base else root'''
+
+[[rows]]
+id = "P2_setup_refuses_a_copy"
+description = "setup: drop the refusal of state recorded for another volume and of an unfinished fork"
+file = "src/cratekit/cli/setup.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''    library_identity.assert_library_belongs_here(
+        cfg, _observed_identity(cfg.library.root, machine) or cfg.library.volume_id
+    )'''
+new = '''    pass'''
+
+[[rows]]
+id = "R1_recovery_records_the_new_drive"
+description = "bare_metal_session: never record the replacement drive, so a recovered library reads as a copy"
+file = "src/cratekit/core/restore_recovery.py"
+surface = "user"
+tests = ["tests/test_fork.py", "tests/test_restore.py"]
+old = '''            if records_target_volume:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "F21_change_time_read"
+description = "last_database_write: read the modification time alone, which a rollback puts back"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        seen.append(max(facts.st_mtime, facts.st_ctime))'''
+new = '''        seen.append(facts.st_mtime)'''
+
+[[rows]]
+id = "F22_recheck_before_finished"
+description = "fork_library: write the fork finished without asking the database again after the copy"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''            assert_snapshot_current(cfg, resolved.stamp)
+            library_identity.record_volume('''
+new = '''            library_identity.record_volume('''
+
+[[rows]]
+id = "P3_setup_reads_the_forks_drive"
+description = "_resolve_volume_id: keep the configuration's identity at a finished fork made on another drive"
+file = "src/cratekit/cli/setup.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        return _a_forks_own_identity(wizard, root, recorded, machine) or recorded'''
+new = '''        return recorded'''
+
+[[rows]]
+id = "P4_setup_judges_the_volume_it_is_on"
+description = "setup: judge the volume record against the configuration's kept identity, not the volume read"
+file = "src/cratekit/cli/setup.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''        cfg, _observed_identity(cfg.library.root, machine) or cfg.library.volume_id'''
+new = '''        cfg, cfg.library.volume_id'''
+
