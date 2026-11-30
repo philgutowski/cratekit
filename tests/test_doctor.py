@@ -395,7 +395,7 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
         "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
         "library.playlist_numbers", "keychain.reachable",
         "credential.bandcamp", "credential.catalogue", "credential.cyanite", "credential.discogs",
-        "credential.provider", "credential.recognition",
+        "credential.provider", "credential.recognition", "account.binding",
         *(f"binary.{name}" for name in doctor.BINARY_NAMES), "adapter.contract",
         *(f"backup.age.{portion}" for portion in backup_facts.PORTIONS), "backup.acknowledgment",
         "backup.full_comparison", "backup.full_check", "backup.remote", "deadca7.push",

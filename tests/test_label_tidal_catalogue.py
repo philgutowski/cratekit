@@ -6,6 +6,7 @@ import ast
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -159,6 +160,9 @@ class FakeClient:
         self.access_token = access_token
         self.refresh_token = refresh_token
         self.expiry_time = expiry_time
+        # The sessions answer names the account (U976), unless a test gave one.
+        if getattr(self, "user", None) is None:
+            self.user = SimpleNamespace(id=1)
         return self.accept
 
     def playlist(self, playlist_id: str) -> ProviderPlaylist:

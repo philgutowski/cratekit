@@ -180,7 +180,7 @@ STATE_VERBS: tuple[Entry, ...] = (
     Entry(
         name="account.rebind",
         summary="release this library from its streaming account, at a terminal, when it holds no account state",
-        module="cratekit.acquire.account_cli", builder="build_rebind", handler_key="account.rebind",
+        module="cratekit.cli.verbs.account", builder="build_rebind", handler_key="account.rebind",
         feature_rows=(27,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
         gates=(
             GateSpec(

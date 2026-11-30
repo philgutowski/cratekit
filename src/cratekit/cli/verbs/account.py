@@ -7,8 +7,7 @@ stop. Its gate is explicit, so the invocation that raises it cannot answer it.
 It removes the record and opens no account: the next account verb binds the
 library to the account the stored session signs in as, and says so.
 
-Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
-command-line layer, as ``session.cli`` does.
+Beside ``crate login``, the other verb about the streaming account's session.
 """
 
 from __future__ import annotations
@@ -45,7 +44,7 @@ def rebind(ctx, *, terminal=None) -> Envelope:
 
     ``terminal`` is a test seam, not an override.
     """
-    cfg = load_config(("acquire", "account_cli"))
+    cfg = load_config(("cli", "verbs", "account"))
     place = account_binding.where(cfg)
     assert place is not None
     # An unreadable record is shown as such and may be removed: a person at a

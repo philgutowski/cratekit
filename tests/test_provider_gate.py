@@ -834,6 +834,8 @@ class _LoginClient:
         self.request_session.request("POST", "https://auth.invalid/token")
         self.token_type, self.access_token = token_type, access_token
         self.refresh_token, self.expiry_time = refresh_token, expiry_time
+        # The login's answer names the account (U976).
+        self.user = SimpleNamespace(id=1)
         return True
 
 

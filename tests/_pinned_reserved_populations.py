@@ -163,6 +163,10 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'path-locked',
     'path-permission-denied',
     'path-read-only',
+    'provider-account-mismatch',  # 2026-11-30, U976: another account than the library's.
+    'provider-account-rebind-held',  # 2026-11-30, U976: a rebinding over held account state.
+    'provider-account-rebind-no-terminal',  # 2026-11-30, U976: a rebinding with nobody there.
+    'provider-account-record-unreadable',  # 2026-11-30, U976: a binding that cannot be read.
     'provider-blocked',
     'provider-budget',  # 2026-11-12, U278: the hour's line and its reserve joined.
     'provider-call-ceiling',  # 2026-11-02, U193: the call ceiling's stop joined.

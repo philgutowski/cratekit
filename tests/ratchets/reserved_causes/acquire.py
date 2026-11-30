@@ -3,6 +3,14 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-11-30, U976: the account binding.
+    'acquire/account_binding.py': [
+        'provider-account-bound',
+        'provider-account-mismatch',
+        'provider-account-rebind-held',
+        'provider-account-record-unreadable',
+        'utf-8',
+    ],
     'acquire/adapter.py': [
         'adapter-broken',
         'auth-failed',
@@ -170,6 +178,12 @@ NAMED_WITH_INTEGER = frozenset({
 })
 
 LITERAL_HOLDERS = {
+    # 2026-11-30, U976: the account binding.
+    'acquire/account_binding.py': [
+        'provider-account-mismatch',
+        'provider-account-rebind-held',
+        'provider-account-record-unreadable',
+    ],
     'acquire/adapter.py': [
         'adapter-broken',
         'auth-failed',

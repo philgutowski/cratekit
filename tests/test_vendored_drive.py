@@ -120,6 +120,8 @@ class ToolSession:
         if not self.request_session.request("GET", BASE + "sessions").ok:
             return False
         self._get("users/7")
+        # The sessions answer names the account (U976).
+        self.user = SimpleNamespace(id=7)
         return True
 
     def track(self, key: str) -> Any:

@@ -170,6 +170,10 @@ KEBAB_LITERALS = {
         'path-locked',
         'path-permission-denied',
         'path-read-only',
+        'provider-account-mismatch',
+        'provider-account-rebind-held',
+        'provider-account-rebind-no-terminal',
+        'provider-account-record-unreadable',
         'provider-blocked',
         'provider-budget',  # 2026-11-12, U278
          'provider-call-ceiling',  # 2026-11-02, U193
