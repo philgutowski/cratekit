@@ -2313,3 +2313,206 @@ absent (the board bar's d).
 **Measured cost.** Time only. Sitting 108's pass on v0.19.0 was continued once: its second tail's restamp job carried `left_out` empty and measured all 23 files again in 32 seconds (about 1.4 seconds a file), 23 unchanged, nothing written. Sitting 109's pass, not continued, reported 3 of 3 left out. No tag changed and nothing false was said. Not driven on `main`; read there, the restamp step still names only its own tail's run.
 
 **Closes when:** a continued tail leaves out every file an earlier tail of the same pass scored under the active calibration (the pass's tail record keeps the run job that scored each file, matched by the name the file has after `name apply`, or `--scored-by` takes every run job of the pass), with a test of a pass stopped after its tail and continued, which queues no restamp; and the tail record keeps one line per step. Ledger only: a time cost below the board bar.
+
+---
+
+## R-2134. A failed account question escapes the opener as a raw exception
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `account_binding.ask_account` asks the sessions endpoint
+for a client whose login did not name the account. A transport failure of that
+call is not translated, so it leaves `account.resolve` as itself, and the
+refused open holds nothing, so each attempt logs in again.
+
+**Measured cost.** Driven at the review with a fake whose question raised: a raw
+`ConnectionError` and 2 logins for 2 attempts. tidalapi 0.8.11's login sets
+`user` from the sessions answer, so the real client never asks; not driven
+against it.
+
+**Closes when:** the question's failure is translated as a failed login is,
+with a test. Ledger only.
+
+---
+
+## R-2135. An adopted binding stays releasable over the state it adopted, for good
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** A library bound over account state it already held records
+that state as adopted, and `crate account rebind` may release such a binding
+while the state is held: the way back from a first binding taken under the
+wrong login, which round one of the review found blocking. Nothing ends that
+allowance, so every library that existed before U976 can be rebound over its
+pairs, at a terminal through an explicit gate that shows what is held, which
+the brief's rule otherwise refuses. A root that is a directory but not the
+library's volume (an empty mount point) is also read as present.
+
+**Measured cost.** Not driven past the tests. A person who releases a correct
+adopted binding and signs in as another account reads every pair as gone.
+
+**Closes when:** Phillip decides how long the allowance lasts (asked on #1106),
+or the binding confirms itself, for example once the adopted state has been
+read whole under it. Ledger only.
+
+---
+
+## R-2136. Doctor answers an unreadable account record with the remedy report-defect
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `provider-account-record-unreadable` carries a step,
+"repair or restore provider_account.json", and no remedy token. Doctor's
+`account.binding` row falls back to `report-defect` and does not show the step.
+No token fits: a snapshot restore leaves a record that survives rollback.
+
+**Measured cost.** Not produced by the tool, whose writes are atomic; driven at
+the review with a corrupt file written by hand. Doctor said "this is a defect;
+report it".
+
+**Closes when:** the row carries the refusal's step, or a remedy token for a
+state file to repair. Ledger only.
+
+---
+
+## R-2137. U976 guards no test kills, and tests whose names claim more than they assert
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** After round one's tests, these survive mutation, none on a
+path that writes: doctor's provider compare, `ask_account`'s unreadable answer,
+the seen note's provider, and the three string conditions of `_id`.
+`test_every_login_in_the_product_is_followed_by_the_check` compares file names,
+and `test_every_verb_that_opens_the_account_hands_its_library` that an argument
+is present. `test_catalogue_lookups_under_the_app_are_not_checked` drives
+`catalogue_client`, which never read the binding. The restore scenario asserts
+the record's role and path; no restore is driven. Round two added: the re-raise
+of a refusal that is not the binding's, in `acquire/cli.py::_acquire`, which no
+test drives with such a refusal; and an unreadable record over held state
+released by `assert_unheld`, which only a person at the rebind gate reaches.
+
+**Measured cost.** None to a person; a later change can remove a guard with a
+green suite.
+
+**Closes when:** each has a test that fails without it. Ledger only.
+
+---
+
+## R-2138. An outbound or label import job under another account fails every item for good and says a resume cannot succeed
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** A hearts sweep, an export or a label import job (`label.import`
+and `sync.labels`, one worker) whose session signs in as an
+account other than the library's is refused `provider-account-mismatch` per
+item. The outbound handlers park only a rejected login, so each item fails, not
+retryable, and the job ends FAILED. An open the binding refuses holds nothing,
+so the sweep logs in once per item. A rejected session takes the same road
+today, in code U976 did not write; U976 adds a common trigger for it. The
+download handler parks on the binding (`account_binding.parks`).
+
+**Measured cost.** Driven at the review: a hearts sweep made 2 logins for 2
+items, an export 1 for 3; both ended FAILED, and `crate job resume` refused with
+"resuming it cannot succeed" although it would succeed under the right login.
+The queued work must be queued again.
+
+Round two drove the label import: `crate label import`, then its resume under the
+other login, failed the job, one login per item.
+
+**Closes when:** the outbound and label handlers park on `account_binding.parks` as the
+download handler does, a test drives a sweep under another account, then the
+right account, and the resume lands it.
+
+---
+
+## R-2139. The rebind answer is not tied to the binding it was shown
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `crate account rebind` shows the record in its gate's
+context and, on the continuing invocation, removes whatever record is there.
+The answer binds the gate, not the account shown.
+
+**Measured cost.** Driven at the review: the gate showed account 1, the record
+was changed to account 2 between the answer and the continue, and the continued
+run released account 2. It needs a write between the two acts on a library
+whose rebind is allowed.
+
+**Closes when:** the continue compares the record with the one shown and
+refuses a change, with a test. Ledger only.
+
+---
+
+## R-2140. A rebind passes with account work still queued, which then runs on the next account
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `account_binding.held_state` reads the four documents the
+brief names (pairs, marks, the outbound ledger, watermarks). A queued job
+approved against the bound account, a favourites sweep or an export, is none of
+them, so `crate account rebind` releases the library, and the queued job binds
+the next login's account and runs on it.
+
+**Measured cost.** Driven at the review: with a favourites sweep queued, the
+rebind succeeded and the sweep bound account 2 and ran to done, writing on an
+account nobody approved the work for.
+
+**Closes when:** a rebind refuses while an open job that opens the account is
+queued for the library, naming it, with a test.
+
+---
+
+## R-2141. The streamrip adapter cannot say its account, so it is refused on every library
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `streamrip.authenticate` holds its login to the library
+with `account_binding.account_of(self._client)`, which reads `user.id`. A
+client that does not carry one is a session that does not say whose it is, which
+the brief says is never a match, so the alternative adapter is refused bound or
+unbound. Whether the real streamrip client carries the account was not
+measured: the package is not installed in the cloud.
+
+**Measured cost.** Not driven against the real tool. With the branch's fake,
+every download through streamrip refuses `provider-account-mismatch`, and
+`test_the_alternative_adapter_is_checked_too` pins that. The documented
+recovery adapter would be unusable when the vendored one is down.
+
+**Closes when:** streamrip's login is read for its account (or asked once, as
+`ask_account` does), measured against the real package, with a test.
+
+---
+
+## R-2142. crate sync all under another account logs in twice and still raises its favourites gate
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** `sync all` reads the account twice in its plan, and a
+refused open holds nothing, so each read logs in again. The plan honestly
+carries `provider-account-mismatch` for both reads and still offers
+`would_queue: favorites` at `sync.all.favorites.confirm`.
+
+**Measured cost.** Driven at the review: exit 10 at the gate, 2 logins and 4
+account calls. Nothing false is said; a person is asked a question over a sweep
+that cannot run.
+
+**Closes when:** a mismatch in the plan's reads ends the plan before the gate.
+Ledger only.
+
+---
+
+## R-2143. The rebind's terminal rule is passed by a pseudo terminal with a session answer
+
+**Found:** at the review of #1106, U976, 2026-11-30.
+
+**The mechanism.** The rebind refuses without a controlling terminal through
+the standing `session.has_controlling_terminal` probe. A gate answer recorded
+as `session` (or `app`) with no terminal, then a continue under `script`,
+satisfies it.
+
+**Measured cost.** Driven on the real binary at the review: the library was
+released with nobody present. It holds no account state by construction, since
+a held library refuses first (an adopted binding aside).
+
+**Closes when:** the probe, shared by every terminal rule, says a person rather
+than a pseudo terminal, or the rebind gate refuses a non person actor. Ledger only.
