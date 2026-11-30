@@ -19,9 +19,11 @@ import pytest
 
 from cratekit import cli
 from cratekit.cli import gates, output, registry, render, status_glance, sync_night
-from cratekit.core import backup_facts, config, jobs, processes
+from cratekit.core import backup_facts, config, jobs, preflight, processes
 from cratekit.core.cause import Cause, Remediation
 from cratekit.core.exit_codes import Remedy
+from tests import _mounts
+from tests.doctor_machines import VOLUME
 from tests.test_doctor import document_for, fresh_root
 from tests.test_session_log_unlisted import _refuse_listing
 
@@ -85,13 +87,39 @@ def problems(value: Any, schema: dict[str, Any] | None = None, where: str = "gla
 # ═══ Fixtures ═══════════════════════════════════════════════════════════════
 
 
+@pytest.fixture(autouse=True)
+def platform(request, monkeypatch) -> str | None:
+    """U980: the platform's own adapter answers the temp folder's volume, the Mac's shape.
+
+    On every platform, so a fixture that leans on Linux having no adapter fails
+    where units are built. A test names both shapes by parametrizing this
+    fixture indirectly with ``_mounts.PLATFORM_SHAPES``.
+    """
+    return _mounts.platform_shape(request, monkeypatch)
+
+
 @pytest.fixture
-def cfg(tmp_path, monkeypatch) -> config.Config:
+def cfg(tmp_path, monkeypatch, platform) -> config.Config:
     root = fresh_root(tmp_path, monkeypatch, "library")
+    # The root is the recorded volume, so a reader with no injected provider
+    # reads its record whatever the platform's adapter answers (U980).
+    _mounts.recorded_volume(monkeypatch, root, VOLUME)
     built = config.from_dict(document_for(root))
     config.save(built)
     config.reset_cache()
     return config.load()
+
+
+def _ejected_state(platform: str | None) -> str:
+    """What an ejected root resolves to: an absent volume, never the recorded one.
+
+    With an adapter the volume is asked for and is nowhere; with none it cannot
+    be asked and the root is gone. Either way the record is not read (U980).
+    """
+    state = preflight.MountState.IDENTITY_UNAVAILABLE if platform is None else (
+        preflight.MountState.NOT_MOUNTED
+    )
+    return state.value
 
 
 def drive(argv: list[str]) -> tuple[int, str, str]:
@@ -416,7 +444,10 @@ def test_unreadable_backup_facts_read_fail_not_due(cfg):
     assert found["attention"] == status_glance.FAIL
 
 
-def test_backup_ages_off_an_absent_library_volume_are_unreadable_not_never_recorded(cfg):
+@pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
+def test_backup_ages_off_an_absent_library_volume_are_unreadable_not_never_recorded(
+    cfg, platform
+):
     """Review round one: the record is on the volume, so an absent root is not "never"."""
     backed_up(cfg)
     assert glance_of(cfg)["attention"] == status_glance.OK
@@ -425,6 +456,7 @@ def test_backup_ages_off_an_absent_library_volume_are_unreadable_not_never_recor
     found = glance_of(cfg)
     assert status_glance.is_unreadable(found["backup"])
     assert "could not establish that the volume is there" in found["backup"]["unreadable"]
+    assert f"({_ejected_state(platform)})" in found["backup"]["unreadable"]
     assert found["attention"] == status_glance.FAIL
 
 
@@ -668,7 +700,8 @@ def test_the_attention_line_is_gated_on_the_payload_not_the_verb():
     assert "attention" not in render.render(_diagnostic(named))
 
 
-def test_doctor_and_the_glance_agree_that_an_absent_volume_hides_the_backup_ages(cfg):
+@pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
+def test_doctor_and_the_glance_agree_that_an_absent_volume_hides_the_backup_ages(cfg, platform):
     """R-2082: one fixture, the root ejected, and neither verb reads the ages as never."""
     backup_facts.record(
         cfg, backup_facts.Portion.FILES, completed_at=datetime.now(timezone.utc) - 3 * DAY,
@@ -689,4 +722,6 @@ def test_doctor_and_the_glance_agree_that_an_absent_volume_hides_the_backup_ages
         assert check["status"] == "info", check
         assert "could not establish that the volume is there" in check["detail"], check
         assert "could not establish that the volume is there" in found["backup"]["unreadable"]
+        assert f"({_ejected_state(platform)})" in check["detail"], check
+        assert f"({_ejected_state(platform)})" in found["backup"]["unreadable"]
         assert "no completion has been recorded" not in check["detail"], check
