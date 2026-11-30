@@ -202,12 +202,12 @@ new = '''        if opened.pinned:
 
 [[rows]]
 id = "V21_verb_lets_failures_to_gate"
-description = "prepare_acceptance: let a key, DBVersion, integrity or canary failure reach the gate"
+description = "prepare_acceptance: let a key, DBVersion, integrity or canary failure reach the gate (an unreadable shape still refuses)"
 file = "src/cratekit/core/rb_versions.py"
 surface = "user"
 tests = ["tests/test_rb_versions.py"]
-old = '''    if any(result.checks[name] != OK for name in CHECKS if name != "fingerprint"):'''
-new = '''    if False:'''
+old = '''        result.checks[name] != OK for name in CHECKS if name != "fingerprint"'''
+new = '''        False for name in CHECKS if name != "fingerprint"'''
 
 [[rows]]
 id = "V22_verb_needs_no_person"
