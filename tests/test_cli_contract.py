@@ -427,10 +427,10 @@ def test_the_declared_envelope_keys_are_exactly_what_is_serialized():
     assert set(document) == set(output.ENVELOPE_KEYS)
 
 
-def test_exactly_two_verbs_are_interactive_and_one_file_holds_the_stdin_exemption():
-    """The stdin exemption is two verbs and one file, checked against each other (U107)."""
+def test_exactly_three_verbs_are_interactive_and_one_file_holds_the_stdin_exemption():
+    """The stdin exemption is three verbs and one file, checked against each other (U107, U981)."""
     interactive = [entry for entry in registry.entries() if entry.interactive]
-    assert [entry.name for entry in interactive] == ["setup", "label.sync"]
+    assert [entry.name for entry in interactive] == ["setup", "fork", "label.sync"]
     assert len(INTERACTIVE_ALLOWLIST) == 1
 
 

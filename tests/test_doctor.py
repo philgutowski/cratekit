@@ -1607,10 +1607,10 @@ def test_an_unanswered_credential_offer_leaves_it_outstanding_rather_than_empty(
     assert all(note.status is INFO for note in wizard.notes)
 
 
-def test_only_the_wizard_and_the_label_sync_are_interactive_and_neither_reads_stdin():
-    """Both are interactive, yet the stdin allowlist names only ``cli/prompt.py``."""
+def test_only_the_wizard_the_fork_and_the_label_sync_are_interactive_and_none_reads_stdin():
+    """All three are interactive, yet the stdin allowlist names only ``cli/prompt.py``."""
     interactive = [entry.name for entry in registry.entries() if entry.interactive]
-    assert interactive == ["setup", "label.sync"]
+    assert interactive == ["setup", "fork", "label.sync"]
     tree = ast.parse((SRC_ROOT / "cratekit" / "cli" / "setup.py").read_text())
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):

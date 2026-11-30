@@ -14,6 +14,13 @@ finished:
 4. the state, filtered by each inventory entry's fork answer, with the paths a
    travelling entry stores moved onto the fork's root.
 
+Before the first of them, the drive is named as the person chose (U981): the
+first drive's name, a new one, or its own, asked at a terminal or answered by
+``--drive-name``. A rename runs after every check and before the fork record, and
+the drive is found again by its identity, so every path the fork writes is under
+its final mount, and every path the state stores under where it mounts once the
+first drive is not attached.
+
 Then the fork's own volume record, and the fork record FINISHED, last. Every
 check of the library, the target, the snapshot and the state runs before the
 first write; a transfer that fails, rekordbox started, or the database changed
@@ -28,16 +35,21 @@ verb builds with the backup toggle off.
 from __future__ import annotations
 
 import json
+import plistlib
 import re
+import subprocess
+import sys
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
+from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Mapping
 
 from cratekit.cli import exit_codes as reservations
+from cratekit.cli import prompt
 from cratekit.cli.output import Envelope, digest_of, load_config
-from cratekit.core import config, library_identity, locations, preflight, session
+from cratekit.core import config, library_identity, locations, preflight, session, session_ack
 from cratekit.core.cause import Cause, CratekitError, Scope, refuse
 from cratekit.core.exit_codes import Remedy
 
@@ -51,6 +63,10 @@ FORK_CHECK = "fork-check"
 #: Answers "is this directory the root of its own filesystem". A seam, since the
 #: real answer needs a mounted volume.
 MountProbe = Callable[[Path], bool]
+
+#: Builds the prompter the drive's name is asked through, the package's one
+#: reader of standard input. A seam, as ``label.sync_cli.PROMPTER`` is.
+PROMPTER: Callable[[], prompt.Prompter] = prompt.Prompter
 
 
 def _refused(message: str, *, steps: tuple[str, ...] = (), remedy: Remedy | None = None,
@@ -231,6 +247,419 @@ def assert_fork_target(
             target=str(where), holds=[str(path) for path in existing],
         )
     return Target(path=where, identity=observed, resuming=resuming)
+
+
+# ---------------------------------------------------------------------------
+# What the fork's drive is called (U981)
+# ---------------------------------------------------------------------------
+
+
+class DriveAnswer(StrEnum):
+    """What the second person's drive is called. A library is the drive it lives
+    on, so the drive's name is the library's name as Finder and rekordbox show it."""
+
+    #: The first drive's name, so rekordbox's stored paths match on the second
+    #: Mac as they are and no ``library.location_prefix_map`` rule is needed.
+    SOURCE = "source"
+    #: A name the person types.
+    NEW = "new"
+    #: The name the drive already has; no rename.
+    KEEP = "keep"
+
+
+#: The flags that answer the question without a terminal, spelled once.
+DRIVE_FLAG = "--drive-name"
+NEW_NAME_FLAG = "--new-drive-name"
+
+#: ``diskutil`` by its absolute path, so no directory on the search path stands in.
+DISKUTIL = "/usr/sbin/diskutil"
+
+
+@dataclass(frozen=True, slots=True)
+class VolumeFacts:
+    """A mounted volume's name, and its filesystem as ``diskutil`` spells it."""
+
+    name: str
+    filesystem: str | None
+
+
+#: Reads a mounted volume's facts, or None when they cannot be read. A seam,
+#: since the real read needs a mounted volume and ``diskutil``.
+VolumeReader = Callable[[Path], "VolumeFacts | None"]
+
+
+@dataclass(frozen=True, slots=True)
+class RenameResult:
+    """What one rename returned: its exit code and the tail of what it said."""
+
+    returncode: int
+    said: str
+
+
+#: Renames the volume mounted at a path. A seam, so no test renames a volume.
+VolumeRenamer = Callable[[Path, str], RenameResult]
+
+
+def macos_volume_facts(path: Path) -> VolumeFacts | None:
+    """The name and filesystem of the volume at ``path``, from ``diskutil info``.
+
+    A subprocess with no shell; anything it cannot answer reads as None, since
+    "cannot tell" refuses upstream where a rename needs the answer.
+    """
+    try:
+        done = subprocess.run(
+            [DISKUTIL, "info", "-plist", str(path)],
+            capture_output=True, check=False, timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    try:
+        facts = plistlib.loads(done.stdout)
+    except Exception:  # noqa: BLE001 - a plist parser's failures are not a closed set
+        return None
+    if not isinstance(facts, dict):
+        return None
+    name = facts.get("VolumeName")
+    if not isinstance(name, str) or not name:
+        return None
+    filesystem = facts.get("FilesystemType")
+    return VolumeFacts(name=name, filesystem=filesystem if isinstance(filesystem, str) else None)
+
+
+def no_volume_facts(path: Path) -> VolumeFacts | None:
+    """No reader on this platform: every name reads as unknown."""
+    del path
+    return None
+
+
+def default_volume_reader(platform: str | None = None) -> VolumeReader:
+    """The volume reader for ``platform``, this one's by default."""
+    return macos_volume_facts if (platform or sys.platform) == "darwin" else no_volume_facts
+
+
+def diskutil_rename(mount: Path, name: str) -> RenameResult:
+    """``diskutil rename MOUNT NAME``: a subprocess with no shell, the name one
+    argument whatever it holds, its exit code and output read."""
+    try:
+        done = subprocess.run(
+            [DISKUTIL, "rename", str(mount), name],
+            capture_output=True, text=True, check=False, timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return RenameResult(returncode=-1, said=str(exc) or type(exc).__name__)
+    return RenameResult(
+        returncode=done.returncode, said=(done.stderr or done.stdout or "").strip()[-400:]
+    )
+
+
+#: Characters a FAT or exFAT volume name cannot hold.
+_FAT_RESERVED = frozenset('"*+,./:;<=>?[\\]|')
+_EXFAT_RESERVED = frozenset('"*/:<>?\\|')
+
+
+def name_problem(name: str, filesystem: str | None) -> str | None:
+    """What is wrong with ``name`` as the name of a volume of ``filesystem``, or
+    None when it is a legal one. The limits are ``diskutil``'s filesystems':
+    255 bytes on APFS and Mac OS Extended, 15 characters on exFAT, 11 on FAT."""
+    if not name.strip():
+        return "it is empty"
+    if name != name.strip():
+        return "it begins or ends with a space"
+    if ":" in name:
+        return "it holds a colon, which macOS keeps as a separator in a volume's name"
+    if any(ord(character) < 32 or ord(character) == 127 for character in name):
+        return "it holds a control character"
+    if name.startswith("."):
+        return "it begins with a dot, which hides the drive in Finder"
+    kind = (filesystem or "").lower()
+    if kind in ("apfs", "hfs"):
+        size = len(name.encode("utf-8"))
+        if size > 255:
+            return f"it is {size} bytes long, over the 255 a {kind} volume's name holds"
+        return None
+    if kind == "exfat":
+        reserved = sorted(set(name) & _EXFAT_RESERVED)
+        if reserved:
+            return f"it holds {''.join(reserved)!r}, which an exFAT volume's name cannot"
+        units = len(name.encode("utf-16-le")) // 2
+        if units > 15:
+            return f"it is {units} characters long, over the 15 an exFAT volume's name holds"
+        return None
+    if kind == "msdos":
+        if not name.isascii():
+            return "it holds a character outside ASCII, which a FAT volume's name cannot"
+        reserved = sorted(set(name) & _FAT_RESERVED)
+        if reserved:
+            return f"it holds {''.join(reserved)!r}, which a FAT volume's name cannot"
+        if len(name) > 11:
+            return f"it is {len(name)} characters long, over the 11 a FAT volume's name holds"
+        if name != name.upper():
+            return "it holds lowercase letters, which a FAT volume's name keeps as capitals"
+        return None
+    return (
+        f"the drive's filesystem is {filesystem or 'unreadable'}, not one whose naming "
+        f"rules the fork knows (apfs, hfs, exfat, msdos)"
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class DriveName:
+    """What the fork's drive is called: the answer, its name before and after,
+    and whether a rename is part of the fork (run, or in a rehearsal, would run)."""
+
+    answer: DriveAnswer
+    before: str | None
+    after: str | None
+    rename: bool
+
+    def recorded(self) -> dict[str, Any]:
+        """The fork record's ``drive`` block."""
+        return {
+            "answer": str(self.answer), "before": self.before, "after": self.after,
+            "renamed": self.rename,
+        }
+
+
+def _name_refused(refusal: str, message: str, *, steps: tuple[str, ...] = (),
+                  **detail: object) -> Exception:
+    """A refusal over the drive's name: the fork's cause, the stable ``refusal``
+    in its detail, the flag named in its steps."""
+    return _refused(message, steps=steps, refusal=refusal, **detail)
+
+
+def _shown(name: str | None) -> str:
+    return repr(name) if name is not None else "unreadable here"
+
+
+def _ask(prompter: prompt.Prompter, *, source: str | None, before: str | None
+         ) -> tuple[DriveAnswer, str | None]:
+    """The question at a terminal: the answer, and a typed name for ``new``."""
+    chosen = prompter.choose(
+        f"What is the second person's drive called? source takes the first drive's "
+        f"name {_shown(source)}, so rekordbox's paths match with no remap; new takes a "
+        f"name you type; keep leaves the drive's own name {_shown(before)}",
+        tuple(str(answer) for answer in DriveAnswer),
+        default=str(DriveAnswer.KEEP),
+    )
+    answer = DriveAnswer(chosen)
+    if answer is not DriveAnswer.NEW:
+        return answer, None
+    return answer, prompter.ask("The drive's new name")
+
+
+def decide_drive_name(
+    *,
+    target: Path,
+    source_mount: Path,
+    answer: str | None,
+    new_name: str | None,
+    reader: VolumeReader,
+    platform: str,
+    terminal: Callable[[], bool],
+    prompter: Callable[[], prompt.Prompter],
+) -> DriveName:
+    """The drive's name for a fork begun now, before any write: from the flags,
+    else asked at a terminal, else refused naming the flag."""
+    target_facts = reader(target)
+    source_facts = reader(source_mount)
+    before = target_facts.name if target_facts is not None else None
+    source_name = source_facts.name if source_facts is not None else None
+    chosen = DriveAnswer(answer) if answer is not None else None
+    if new_name is not None and chosen not in (None, DriveAnswer.NEW):
+        raise _name_refused(
+            "drive-name-conflict",
+            f"{NEW_NAME_FLAG} names the drive only with {DRIVE_FLAG} new, and "
+            f"{DRIVE_FLAG} {chosen} was given",
+            steps=(f"drop {NEW_NAME_FLAG}, or answer {DRIVE_FLAG} new",),
+        )
+    if chosen is None and new_name is not None:
+        chosen = DriveAnswer.NEW
+    if chosen is None or (chosen is DriveAnswer.NEW and new_name is None):
+        if not terminal():
+            flag = DRIVE_FLAG if chosen is None else NEW_NAME_FLAG
+            raise _name_refused(
+                "drive-name-unanswered",
+                f"what the second person's drive is called is asked at a terminal, and "
+                f"nobody is at one; answer it with {flag}",
+                steps=(
+                    f"run the fork again with {DRIVE_FLAG} source (the first drive's name "
+                    f"{_shown(source_name)}), {DRIVE_FLAG} new {NEW_NAME_FLAG} NAME, or "
+                    f"{DRIVE_FLAG} keep (the drive's own name {_shown(before)})",
+                ),
+                flag=flag,
+            )
+        try:
+            if chosen is None:
+                chosen, new_name = _ask(prompter(), source=source_name, before=before)
+            else:
+                new_name = prompter().ask("The drive's new name")
+        except prompt.PromptUnavailable as exc:
+            raise _name_refused(
+                "drive-name-unanswered",
+                f"what the second person's drive is called was asked and not answered "
+                f"({exc}); answer it with {DRIVE_FLAG}",
+                steps=(f"run the fork again with {DRIVE_FLAG}",), flag=DRIVE_FLAG,
+            ) from exc
+    if chosen is DriveAnswer.KEEP:
+        return DriveName(answer=chosen, before=before, after=before, rename=False)
+    if platform != "darwin":
+        raise _name_refused(
+            "drive-rename-unsupported",
+            f"a drive is renamed with diskutil on macOS only, and this is {platform}; "
+            f"{DRIVE_FLAG} {chosen} cannot be done here",
+            steps=(f"answer {DRIVE_FLAG} keep, or run the fork on a Mac",),
+            platform=platform,
+        )
+    if target_facts is None:
+        raise _name_refused(
+            "drive-name-unreadable",
+            f"the name and filesystem of the drive at {target} could not be read, so "
+            f"whether it can take a name cannot be told",
+            steps=(f"answer {DRIVE_FLAG} keep, or check the drive with diskutil info",),
+        )
+    if chosen is DriveAnswer.SOURCE:
+        if source_name is None:
+            raise _name_refused(
+                "drive-name-unreadable",
+                f"the name of this library's drive at {source_mount} could not be read, "
+                f"so the second drive cannot be given it",
+                steps=(f"answer {DRIVE_FLAG} new {NEW_NAME_FLAG} NAME with that name",),
+            )
+        name = source_name
+    else:
+        name = str(new_name)
+    problem = name_problem(name, target_facts.filesystem)
+    if problem is not None:
+        raise _name_refused(
+            "drive-name-invalid",
+            f"{name!r} cannot name the drive at {target}: {problem}",
+            steps=(f"choose another name with {NEW_NAME_FLAG}, or answer {DRIVE_FLAG} keep",),
+            name=name, problem=problem, filesystem=target_facts.filesystem,
+        )
+    return DriveName(answer=chosen, before=before, after=name, rename=name != before)
+
+
+def resumed_drive_name(
+    record: Mapping[str, Any], *, target: Path, answer: str | None, new_name: str | None,
+    reader: VolumeReader,
+) -> DriveName:
+    """The drive's name for a fork being resumed: read off its record, never
+    asked again, and the drive checked to carry it still. A fork begun before
+    the question existed resumes as ``keep``."""
+    facts = reader(target)
+    now = facts.name if facts is not None else None
+    block = record.get("drive")
+    if block is None:
+        return DriveName(answer=DriveAnswer.KEEP, before=now, after=now, rename=False)
+    try:
+        chosen = DriveAnswer(block["answer"])
+        before, after, renamed = block["before"], block["after"], block["renamed"]
+    except (TypeError, KeyError, ValueError) as exc:
+        raise _name_refused(
+            "drive-name-unreadable",
+            f"the fork record on {target} names the drive's name in a shape that cannot "
+            f"be read, so whether the drive still carries it cannot be told",
+        ) from exc
+    if (answer is not None and DriveAnswer(answer) is not chosen) or (
+        new_name is not None and new_name != after
+    ):
+        raise _name_refused(
+            "drive-name-already-chosen",
+            f"the fork begun on {target} chose {DRIVE_FLAG} {chosen} (the drive named "
+            f"{_shown(after)}), and a resumed fork keeps what it chose",
+            steps=(f"run the fork again without {DRIVE_FLAG} and {NEW_NAME_FLAG}",),
+        )
+    if after is not None and now != after:
+        raise _name_refused(
+            "drive-renamed-since",
+            f"the fork begun on {target} named the drive {_shown(after)}, and it is "
+            f"called {_shown(now)} now; a drive renamed since its fork began is not "
+            f"resumed, since the paths the fork writes follow its name",
+            steps=(f"rename the drive back to {_shown(after)}, then run the fork again",),
+            expected=after, observed=now,
+        )
+    return DriveName(answer=chosen, before=before, after=after, rename=bool(renamed))
+
+
+def rename_target(
+    accepted: Target,
+    drive: DriveName,
+    *,
+    source_identity: str,
+    identity_of: preflight.IdentityProvider,
+    mount_enumerator: preflight.MountEnumerator,
+    renamer: VolumeRenamer,
+    reader: VolumeReader,
+) -> Path:
+    """Rename the target and find it again by identity: where it is mounted now.
+
+    The drive is asked its identity right before the rename, so the first
+    drive is never the one renamed. Anything short of the one volume of the
+    target's identity carrying the chosen name refuses, before any transfer.
+    """
+    name = str(drive.after)
+    observed = identity_of(accepted.path)
+    if observed is None or not preflight.same_identity(observed, accepted.identity) or (
+        preflight.same_identity(observed, source_identity)
+    ):
+        raise _name_refused(
+            "drive-rename-refused",
+            f"the volume at {accepted.path} is {observed or 'of an unreadable identity'}, "
+            f"not the second drive {accepted.identity} the fork accepted, so it is not "
+            f"renamed; nothing was transferred",
+            target=str(accepted.path),
+        )
+    result = renamer(accepted.path, name)
+    if result.returncode != 0:
+        raise _name_refused(
+            "drive-rename-failed",
+            f"diskutil rename of the drive at {accepted.path} to {name!r} exited "
+            f"{result.returncode}, so the fork is not begun; nothing was transferred",
+            steps=("read what diskutil said, then run the fork again",),
+            returncode=result.returncode, said=result.said,
+        )
+    found = list(dict.fromkeys(
+        Path(mount) for mount in mount_enumerator()
+        if (seen := identity_of(Path(mount))) is not None
+        and preflight.same_identity(seen, accepted.identity)
+    ))
+    if len(found) != 1:
+        raise _name_refused(
+            "drive-not-found-after-rename",
+            f"after the rename to {name!r}, {len(found)} mounted volumes are of the second "
+            f"drive's identity {accepted.identity}, so where it is mounted now cannot be "
+            f"told; nothing was transferred",
+            steps=("check the drive is mounted once, then run the fork again",),
+            found=[str(mount) for mount in found],
+        )
+    where = found[0]
+    facts = reader(where)
+    if facts is None or facts.name != name:
+        raise _name_refused(
+            "drive-name-not-taken",
+            f"the drive was renamed to {name!r} and reads as "
+            f"{_shown(facts.name if facts else None)} at {where}, so the fork is not "
+            f"begun; nothing was transferred",
+            steps=(f"choose a name the drive keeps as typed with {NEW_NAME_FLAG}",),
+            expected=name, observed=facts.name if facts else None,
+        )
+    return where
+
+
+def lasting_root(mount: Path, name: str | None, *, platform: str) -> Path:
+    """Where the fork's library lives once the first drive is not attached.
+
+    macOS mounts a drive whose name another mounted volume has under a suffixed
+    path (``/Volumes/DJ 1`` beside ``/Volumes/DJ``); on the second Mac it mounts
+    under the plain name. Only that suffixed form is read back to the plain one.
+    """
+    if platform != "darwin" or not name:
+        return mount
+    if re.fullmatch(re.escape(name) + r" [0-9]+", mount.name):
+        return mount.parent / name
+    return mount
 
 
 # ---------------------------------------------------------------------------
@@ -425,12 +854,16 @@ def _carried(key: str, raw: bytes, source: Path, target: Path) -> bytes:
 
 
 def prepare_state(
-    cfg: config.Config, forked: config.Config
+    cfg: config.Config, forked: config.Config, *, lasting: Path | None = None
 ) -> tuple[tuple[str, Path, bytes], ...]:
     """Every travelling entry this library holds, read and its paths moved,
     with where it lands: all of it before the first write, so a state the fork
-    cannot carry refuses before the music and the database are on the target."""
-    source, target = Path(cfg.library.root), Path(forked.library.root)
+    cannot carry refuses before the music and the database are on the target.
+
+    The paths are moved onto ``lasting``, where the fork lives once the first
+    drive is not attached, and land under ``forked``, where it is mounted now."""
+    source = Path(cfg.library.root)
+    target = Path(lasting) if lasting is not None else Path(forked.library.root)
     prepared = []
     for entry in travelling_entries():
         if entry.medium is not config.Medium.FILE:
@@ -474,6 +907,10 @@ class ForkReport:
     state: tuple[str, ...]
     dry_run: bool
     resumed: bool
+    drive: DriveName
+    #: The fork's configuration as it lasts: rooted where the drive mounts once
+    #: the first drive is not attached, never under a suffixed mount.
+    lasting: config.Config
 
 
 def _music_commands(cfg: config.Config, target: Path, rclone: str) -> tuple[backup.Command, ...]:
@@ -542,6 +979,13 @@ def fork_library(
     mount_probe: MountProbe | None = None,
     process_lister: backup.ProcessLister | None = None,
     now: datetime | None = None,
+    drive_name: str | None = None,
+    new_drive_name: str | None = None,
+    volume_reader: VolumeReader | None = None,
+    volume_renamer: VolumeRenamer | None = None,
+    platform: str | None = None,
+    terminal: Callable[[], bool] | None = None,
+    prompter: Callable[[], prompt.Prompter] | None = None,
 ) -> ForkReport:
     """Make the fork on ``target``.
 
@@ -564,6 +1008,22 @@ def fork_library(
         cfg, target, source_identity=source_identity,
         identity_provider=identity_provider, mount_probe=mount_probe,
     )
+    system = platform or sys.platform
+    read = volume_reader or default_volume_reader(system)
+    if accepted.resuming:
+        drive = resumed_drive_name(
+            library_identity.fork_record(forked_config(cfg, accepted.path, accepted.identity))
+            or {},
+            target=accepted.path, answer=drive_name, new_name=new_drive_name, reader=read,
+        )
+    else:
+        drive = decide_drive_name(
+            target=accepted.path,
+            source_mount=status.mount_point or preflight.containing_mount(Path(cfg.library.root)),
+            answer=drive_name, new_name=new_drive_name, reader=read, platform=system,
+            terminal=terminal or session_ack.has_controlling_terminal,
+            prompter=prompter or PROMPTER,
+        )
     forked = forked_config(cfg, accepted.path, accepted.identity)
     try:
         rclone = backup.rclone_path()
@@ -571,18 +1031,55 @@ def fork_library(
         raise _engine(exc, "the fork copies with rclone") from exc
     resolved = snapshot_for_fork(cfg, snapshot=snapshot, runner=run)
     held = lambda: nullcontext()  # noqa: E731 - the source's lock is held below
-    with session.session_lock(cfg):
+
+    def planned(where: Path) -> backup.RestorePlan:
         try:
-            decided = backup.plan_restore(
-                cfg, target=accepted.path, confirmed=True, snapshot=resolved.stamp,
+            return backup.plan_restore(
+                cfg, target=where, confirmed=True, snapshot=resolved.stamp,
                 accept_unrecorded=False, include_mirror=False, pull_share=True,
                 runner=run, process_lister=process_lister, gates=held,
             )
         except backup.BackupRefused as exc:
             raise _engine(exc, "the database half could not be planned") from exc
-        prepared = prepare_state(cfg, forked)
+
+    def lasting_for(where: Path) -> config.Config:
+        return forked_config(cfg, lasting_root(where, drive.after, platform=system),
+                             accepted.identity)
+
+    with session.session_lock(cfg):
+        decided = planned(accepted.path)
+        prepared = prepare_state(cfg, forked, lasting=lasting_for(accepted.path).library.root)
+        if drive.rename and not dry_run and not accepted.resuming:
+            # THE RENAME, after every check and before the first byte of the fork,
+            # then the drive found again by identity and every check of the target
+            # and the plan made again where it is mounted now.
+            where = rename_target(
+                accepted, drive, source_identity=source_identity,
+                identity_of=identity_provider or preflight.default_identity_provider(),
+                mount_enumerator=mount_enumerator or preflight.local_mount_points,
+                renamer=volume_renamer or diskutil_rename, reader=read,
+            )
+            again = assert_fork_target(
+                cfg, where, source_identity=source_identity,
+                identity_provider=identity_provider, mount_probe=mount_probe,
+            )
+            if not preflight.same_identity(again.identity, accepted.identity) or again.resuming:
+                raise _name_refused(
+                    "drive-not-found-after-rename",
+                    f"the volume found at {where} after the rename is not the empty second "
+                    f"drive the fork accepted; nothing was transferred",
+                    found=[str(where)],
+                )
+            accepted = again
+            forked = forked_config(cfg, accepted.path, accepted.identity)
+            decided = planned(accepted.path)
+            prepared = prepare_state(
+                cfg, forked, lasting=lasting_for(accepted.path).library.root
+            )
         if not dry_run:
-            library_identity.record_fork_started(forked, source_identity, now=now)
+            library_identity.record_fork_started(
+                forked, source_identity, now=now, drive=drive.recorded()
+            )
         music = _run_music(_music_commands(cfg, accepted.path, rclone), runner=run,
                            dry_run=dry_run)
         try:
@@ -613,11 +1110,11 @@ def fork_library(
             assert_snapshot_current(cfg, resolved.stamp)
             library_identity.record_volume(forked, accepted.identity, now=now)
             # LAST: nothing that passes for a finished fork exists before this.
-            library_identity.record_fork_finished(forked, now=now)
+            library_identity.record_fork_finished(forked, now=now, drive=drive.recorded())
     return ForkReport(
         target=accepted.path, identity=accepted.identity, snapshot=resolved.stamp,
         music=music, database=database, state=state, dry_run=dry_run,
-        resumed=accepted.resuming,
+        resumed=accepted.resuming, drive=drive, lasting=lasting_for(accepted.path),
     )
 
 
@@ -641,8 +1138,20 @@ def build(parser, entry) -> None:
         "with this library's identity by default"
     ))
     parser.add_argument("--dry-run", action="store_true", help=(
-        "check every gate and rehearse each transfer, writing nothing"
+        "check every gate and rehearse each transfer, writing nothing; says the name "
+        "the drive would take and renames nothing"
     ))
+    parser.add_argument(
+        DRIVE_FLAG, dest="drive_name", default=None,
+        choices=tuple(str(answer) for answer in DriveAnswer), help=(
+            "what the second person's drive is called: source takes the first drive's "
+            "name, so rekordbox's paths match with no remap; new takes the name given "
+            "by --new-drive-name; keep leaves the drive's own name. Asked at a "
+            "terminal when not given, and required without one"
+        ),
+    )
+    parser.add_argument(NEW_NAME_FLAG, dest="new_drive_name", default=None, metavar="NAME",
+                        help="the drive's new name, with --drive-name new (macOS only)")
     parser.set_defaults(_handler=perform_fork)
 
 
@@ -654,7 +1163,7 @@ def _forked(report: ForkReport) -> dict[str, Any]:
     return {
         "digest": digest_of({
             "kind": "fork", "target": str(report.target), "snapshot": report.snapshot,
-            "dry_run": report.dry_run,
+            "dry_run": report.dry_run, "drive": report.drive.after,
         }),
         "items": items,
         "totals": {
@@ -662,6 +1171,16 @@ def _forked(report: ForkReport) -> dict[str, Any]:
             "snapshot": report.snapshot, "dry_run": report.dry_run,
             "resumed": report.resumed, "state_entries": len(report.state),
             "finished": not report.dry_run,
+            "drive_answer": str(report.drive.answer),
+            "drive_name_before": report.drive.before,
+            "drive_name_after": report.drive.after,
+            # Whether a rename is part of this fork, and whether one ran.
+            "drive_rename": report.drive.rename,
+            "drive_renamed": report.drive.rename and not report.dry_run,
+            # Where the library lives once the first drive is not attached; the
+            # target above is where it is mounted now.
+            "library_root": str(report.lasting.library.root),
+            "db_path": str(report.lasting.library.db_path),
         },
         "chunk": None,
     }
@@ -673,13 +1192,18 @@ def perform_fork(ctx) -> Envelope:
     report = fork_library(
         cfg, target=Path(ctx.args.target).expanduser().absolute(),
         snapshot=ctx.args.snapshot, dry_run=ctx.args.dry_run,
+        drive_name=ctx.args.drive_name, new_drive_name=ctx.args.new_drive_name,
     )
     return ctx.envelope(data=_forked(report))
 
 
 __all__ = [
-    "FORK_CHECK", "FORK_COPY", "REWRITTEN", "ForkReport", "Target", "assert_fork_target",
-    "assert_snapshot_current", "build", "fork_excludes", "fork_library", "forked_config",
-    "last_database_write", "perform_fork", "prepare_state", "snapshot_for_fork",
-    "travelling_entries", "write_state",
+    "DISKUTIL", "DRIVE_FLAG", "FORK_CHECK", "FORK_COPY", "NEW_NAME_FLAG", "PROMPTER",
+    "REWRITTEN", "DriveAnswer", "DriveName", "ForkReport", "RenameResult", "Target",
+    "VolumeFacts", "VolumeReader", "VolumeRenamer", "assert_fork_target",
+    "assert_snapshot_current", "build", "decide_drive_name", "default_volume_reader",
+    "diskutil_rename", "fork_excludes", "fork_library", "forked_config",
+    "last_database_write", "lasting_root", "macos_volume_facts", "name_problem",
+    "no_volume_facts", "perform_fork", "prepare_state", "rename_target",
+    "resumed_drive_name", "snapshot_for_fork", "travelling_entries", "write_state",
 ]
