@@ -1,0 +1,245 @@
+"""Whose a files backup destination is: the one rule, read by every caller (U977).
+
+Two libraries can back up to one cloud drive only if each keeps to its own
+mirror and archive root, so each carries a marker naming the library it belongs
+to, by volume identity: the snapshot marker's file, ``library-volume.<id>``,
+from :func:`backup.identity_marker`. It sits in the destination's top folder,
+and the mirror's exclude set keeps the sync from deleting it there.
+
+:func:`decide` is the rule, over one listing of the destination's top folder;
+:func:`destinations` lists the mirror and the archive root once each and reads
+the facts only when an unmarked destination holds files. The plan, and so the
+run and its rehearsal, ``crate setup``, ``crate doctor`` and the restore of the
+mirror read the verdict from here, so none holds a copy of the rule.
+
+:mod:`cratekit.modules.tools.backup` re-exports every public name here and is
+the module to import.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+
+from cratekit.core import backup_facts, config, session
+from cratekit.modules.tools.backup import (
+    CLAIM_DESTINATION,
+    IDENTITY_MARKER_PREFIX,
+    LIST_DESTINATION,
+    RCLONE_DIRECTORY_NOT_FOUND,
+    Command,
+    CommandResult,
+    Runner,
+    identity_marker,
+)
+
+#: The configuration keys of the two destinations a library must not share.
+MIRROR_KEY = "backup.dest"
+ARCHIVE_KEY = "backup.archive_root"
+DESTINATION_KEYS = (MIRROR_KEY, ARCHIVE_KEY)
+
+
+class Verdict(StrEnum):
+    """Whose one destination is, as its listing and the facts say."""
+
+    #: Its markers name this library and no other.
+    OURS = "ours"
+    #: Empty or absent: the first backup to complete claims it.
+    CLAIMABLE = "claimable"
+    #: Unmarked and holding files, and the facts record a completed files
+    #: backup to the mirror: the library that backs up there today.
+    CLAIMED_BY_RECORD = "recorded"
+    #: A marker names another library.
+    FOREIGN = "foreign"
+    #: Unmarked and holding files the facts do not account for.
+    UNMARKED = "unmarked"
+    #: The listing failed, so whose it is is unknown: an outage, never a pass.
+    UNREADABLE = "unreadable"
+
+
+#: The verdicts a backup to the destination may not proceed past.
+REFUSED = frozenset({Verdict.FOREIGN, Verdict.UNMARKED, Verdict.UNREADABLE})
+#: The verdicts under which a completed backup writes this library's marker.
+CLAIMING = frozenset({Verdict.CLAIMABLE, Verdict.CLAIMED_BY_RECORD})
+
+
+@dataclass(frozen=True, slots=True)
+class Ownership:
+    """One destination's verdict, with what it was read from."""
+
+    key: str
+    location: str
+    verdict: Verdict
+    #: Every identity the destination's markers record, normalized and sorted.
+    owners: tuple[str, ...] = ()
+    #: The marker filename a completed backup writes, or None: nothing to
+    #: claim, or this library has no identity a path can carry.
+    claim: str | None = None
+    detail: str = ""
+
+    @property
+    def refused(self) -> bool:
+        return self.verdict in REFUSED
+
+
+def listing(rclone: str, location: str) -> Command:
+    """The one call that reads a destination: its top folder, files and folders."""
+    return Command(label=LIST_DESTINATION, argv=(rclone, "lsf", f"{location}/"))
+
+
+def claim_command(rclone: str, ownership: Ownership) -> Command | None:
+    """The command writing this library's marker into a destination, or None."""
+    if ownership.claim is None:
+        return None
+    return Command(
+        label=CLAIM_DESTINATION,
+        argv=(rclone, "touch", f"{ownership.location}/{ownership.claim}"),
+    )
+
+
+def _marker_identities(names: Sequence[str]) -> tuple[str, ...]:
+    """The identities the listed marker files record; a folder is never a marker."""
+    return tuple(sorted({
+        session.normalize_identity(name[len(IDENTITY_MARKER_PREFIX):])
+        for name in names
+        if name.startswith(IDENTITY_MARKER_PREFIX) and not name.endswith("/")
+    }))
+
+
+def _same_place(one: str | None, other: str) -> bool:
+    return one is not None and one.rstrip("/") == other.rstrip("/")
+
+
+def decide(
+    key: str, location: str, result: CommandResult, *, identity: str | None,
+    recorded: str | None, mirror: str, unread: str = "",
+) -> Ownership:
+    """The verdict on one destination from its listing.
+
+    ``identity`` is this library's volume identity, ``recorded`` the mirror the
+    files fact records a completed backup to (None when there is none) and
+    ``mirror`` the configured mirror: an unmarked destination holding files is
+    this library's only when the two are the same place, which the archive
+    root reads too, since the facts never named it. ``unread`` is why the
+    facts could not be read, which vouches for nothing and is said.
+    """
+    marker = identity_marker(identity)
+    ours = None if marker is None else marker[len(IDENTITY_MARKER_PREFIX):]
+    if result.returncode == RCLONE_DIRECTORY_NOT_FOUND:
+        names: list[str] = []
+    elif result.returncode != 0:
+        return Ownership(
+            key, location, Verdict.UNREADABLE,
+            detail=(
+                f"{key} ({location}) could not be listed (exit {result.returncode}), so "
+                f"which library it belongs to is unknown and nothing was sent or archived; "
+                f"check the remote is reachable and its credential current, then back up again"
+            ),
+        )
+    else:
+        names = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    owners = _marker_identities(names)
+    if owners:
+        if ours is not None and owners == (ours,):
+            return Ownership(key, location, Verdict.OURS, owners=owners)
+        return Ownership(
+            key, location, Verdict.FOREIGN, owners=owners,
+            detail=(
+                f"{key} ({location}) is marked as the backup of the library on volume "
+                f"{' and '.join(o or '(empty)' for o in owners)}, and "
+                + (
+                    f"this library is volume {ours}"
+                    if ours is not None
+                    else f"this library records no {config.VOLUME_IDENTITY_KEY} a marker can name"
+                )
+                + ". Each library needs its own destination, so nothing was sent or archived; "
+                f"set {key} to a folder of this library's own"
+            ),
+        )
+    held = [name for name in names if name]
+    if not held:
+        return Ownership(key, location, Verdict.CLAIMABLE, claim=marker)
+    if _same_place(recorded, mirror):
+        return Ownership(key, location, Verdict.CLAIMED_BY_RECORD, claim=marker)
+    why = (
+        f"this library's record of its backups could not be read ({unread})"
+        if unread
+        else f"this library's record names no completed backup to {mirror}"
+    )
+    return Ownership(
+        key, location, Verdict.UNMARKED,
+        detail=(
+            f"{key} ({location}) holds files and no marker saying which library they "
+            f"belong to, and {why}, so the folder may be another library's backup and "
+            f"nothing was sent or archived. Each library needs its own destination: "
+            f"set {key} to an empty folder"
+        ),
+    )
+
+
+def _recorded_mirror(cfg: config.Config) -> tuple[str | None, str]:
+    """The mirror the files fact records a completed backup to, or None, and
+    why the facts could not be read, or empty. An unreadable fact file is no
+    record: it vouches for no destination."""
+    try:
+        fact = backup_facts.read_facts(cfg).get(backup_facts.Portion.FILES)
+    except backup_facts.BackupFactsUnreadable as exc:
+        return None, str(exc)
+    return (None if fact is None else fact.destination), ""
+
+
+def destinations(
+    cfg: config.Config, *, rclone: str, runner: Runner, identity: str | None = None,
+) -> tuple[Ownership, ...]:
+    """The mirror's verdict and the archive root's, one listing each.
+
+    ``identity`` replaces this library's for a caller told to expect another;
+    otherwise the configured ``volume_id``.
+    """
+    whose = cfg.library.volume_id if identity is None else identity
+    mirror = str(cfg.backup.dest or "")
+    places = ((MIRROR_KEY, mirror), (ARCHIVE_KEY, str(cfg.backup.archive_root or "")))
+    results = [(key, location, runner(listing(rclone, location))) for key, location in places]
+    recorded: str | None = None
+    unread = ""
+    if any(r.returncode == 0 and r.stdout.strip() for _, _, r in results):
+        recorded, unread = _recorded_mirror(cfg)
+    return tuple(
+        decide(
+            key, location, result, identity=whose, recorded=recorded, mirror=mirror,
+            unread=unread,
+        )
+        for key, location, result in results
+    )
+
+
+def first_refused(found: Sequence[Ownership]) -> Ownership | None:
+    """The first destination a backup may not proceed past, an outage first."""
+    for verdict in (Verdict.UNREADABLE, Verdict.FOREIGN, Verdict.UNMARKED):
+        for ownership in found:
+            if ownership.verdict is verdict:
+                return ownership
+    return None
+
+
+def described(ownership: Ownership) -> str:
+    """One line saying whose a destination is, for doctor and setup."""
+    where = f"{ownership.key} ({ownership.location})"
+    if ownership.verdict is Verdict.OURS:
+        return f"{where} is this library's, volume {ownership.owners[0]}"
+    if ownership.verdict is Verdict.CLAIMABLE:
+        return f"{where} is empty or absent; the next backup that completes claims it"
+    if ownership.verdict is Verdict.CLAIMED_BY_RECORD:
+        return (
+            f"{where} holds this library's last completed backup and no marker yet; "
+            f"the next backup that completes marks it"
+        )
+    return ownership.detail
+
+
+__all__ = [
+    "ARCHIVE_KEY", "CLAIMING", "DESTINATION_KEYS", "MIRROR_KEY", "REFUSED", "Ownership",
+    "Verdict", "claim_command", "decide", "described", "destinations", "first_refused",
+    "listing",
+]

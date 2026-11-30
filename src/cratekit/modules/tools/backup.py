@@ -65,6 +65,10 @@ LIST_SNAPSHOTS = "list-snapshots"
 LIST_SNAPSHOT_CONTENTS = "list-snapshot-contents"
 LIST_SNAPSHOT_IDENTITY = "list-snapshot-identity"
 LIST_SHARE = "list-share"
+#: The one listing that says whose a files destination is, and the marker a
+#: completed backup writes into one it claims (U977).
+LIST_DESTINATION = "list-destination"
+CLAIM_DESTINATION = "claim-destination"
 #: A quick run's commands, reading paths on standard input: added or changed,
 #: rewritten keeping size and time, and removed (moved to the dated archive).
 QUICK_SEND = "quick-send"
@@ -103,8 +107,15 @@ TRANSFERRING_LABELS: frozenset[str] = frozenset(
 SNAPSHOT_IDENTITY_NOT_WRITTEN = "snapshot-identity-not-written"
 #: Warning: the record a quick run reads was not kept, so the next run is full.
 BACKUP_RECORD_NOT_KEPT = "backup-record-not-kept"
+#: Warning: a files backup completed and the marker claiming its destination
+#: for this library could not be written, so the next run writes it.
+DESTINATION_MARKER_NOT_WRITTEN = "destination-marker-not-written"
 #: A snapshot's identity marker: an empty file beside ``db/``, never in it.
 IDENTITY_MARKER_PREFIX = "library-volume."
+#: The same marker in the top folder of a files mirror, kept out of the sync by
+#: this anchored exclude, so the sync never deletes it and no library file of
+#: that name is sent over it (U977).
+DESTINATION_MARKER_EXCLUDE = "/" + IDENTITY_MARKER_PREFIX + "*"
 #: Dated archive folders a prune keeps; every folder since the last completed
 #: mirror counts as one slot, so a retry never purges an attempt's overwrites.
 DEFAULT_ARCHIVE_KEEP = 1
@@ -157,6 +168,11 @@ class Refusal(StrEnum):
     SNAPSHOT_NAME_INVALID = "snapshot-name-invalid"
     SNAPSHOT_LIBRARY_MISMATCH = "snapshot-library-mismatch"
     SNAPSHOT_IDENTITY_UNRECORDED = "snapshot-identity-unrecorded"
+    # U977. The mirror or the archive root is marked for another library, or
+    # holds files no marker or record says are this library's; and a listing
+    # of one that failed, an outage rather than an answer.
+    DESTINATION_FOREIGN = "backup-destination-foreign"
+    DESTINATION_UNREADABLE = "backup-destination-unreadable"
 
 
 #: Every refusal, derived so the reservation check cannot fall behind.
@@ -249,6 +265,11 @@ class PortionPlan:
     root_dev: int = -1
     #: Files outside the state folder the plan found: the census kept.
     held: int = 0
+    #: Whose each files destination is, as the plan read it (U977).
+    destinations: tuple[Mapping[str, str], ...] = field(default_factory=tuple)
+    #: The markers a completed files backup writes, run after its commands and
+    #: never in a rehearsal; apart from ``commands``, so a skip claims too.
+    claims: tuple[Command, ...] = field(default_factory=tuple)
 
     @property
     def will_run(self) -> bool:
@@ -305,6 +326,8 @@ class PortionOutcome:
     changes: Mapping[str, int] | None = None
     #: Wall clock seconds the portion took, its walk included.
     seconds: float | None = None
+    #: Whose each files destination is, as the plan read it (U977).
+    destinations: tuple[Mapping[str, str], ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True, slots=True)
@@ -439,9 +462,10 @@ def database_fileset(cfg: config.Config) -> tuple[Path, ...]:
 
 
 def _mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
-    """Volume clutter, plus the database fileset anchored at the volume root."""
+    """Volume clutter, the destination's own marker, and the database fileset
+    anchored at the volume root."""
     root = cfg.library.root
-    patterns = list(VOLUME_EXCLUDES)
+    patterns = [*VOLUME_EXCLUDES, DESTINATION_MARKER_EXCLUDE]
     for path in database_fileset(cfg):
         try:
             patterns.append("/" + path.relative_to(root).as_posix())
@@ -458,9 +482,11 @@ def plan_backup(
     only: backup_facts.Portion | None = None, emptied: bool = False,
     identity_provider: session.IdentityProvider | None = None,
     mount_enumerator: session.MountEnumerator | None = None,
+    runner: Runner | None = None,
 ) -> BackupPlan:
-    """Decide what a run would do, for the dry run and the run alike. Touches no
-    remote and copies nothing.
+    """Decide what a run would do, for the dry run and the run alike. Copies
+    nothing; the files portion lists its two destinations once each, through
+    ``runner`` (the real one when None), to read whose they are (U977).
 
     ``full`` lists the remote folder by folder; ``check`` (or ``full``) is a full
     check, comparing every file and snapshotting the database regardless.
@@ -492,6 +518,7 @@ def plan_backup(
                 emptied=emptied,
                 identity_provider=identity_provider,
                 mount_enumerator=mount_enumerator,
+                runner=subprocess_runner if runner is None else runner,
             )
         )
     if backup_facts.Portion.DATABASE in wanted:
@@ -569,6 +596,7 @@ def _plan_files(
     asked: str = "a full check was asked for", emptied: bool = False,
     identity_provider: session.IdentityProvider | None = None,
     mount_enumerator: session.MountEnumerator | None = None,
+    runner: Runner | None = None,
 ) -> PortionPlan:
     """The files portion: a full check, a quick run of the difference, or a skip.
 
@@ -590,6 +618,30 @@ def _plan_files(
             refusal=Refusal.LIBRARY_ROOT_FOREIGN,
             detail=foreign,
         )
+    # WHOSE THE DESTINATIONS ARE, BEFORE ANYTHING IS WALKED OR SENT: another
+    # library's mirror would be synced into a copy of this one (U977).
+    owned = backup_owner.destinations(
+        cfg, rclone=rclone, runner=subprocess_runner if runner is None else runner
+    )
+    shown = tuple(
+        {"key": o.key, "location": o.location, "verdict": o.verdict.value} for o in owned
+    )
+    refused = backup_owner.first_refused(owned)
+    if refused is not None:
+        return PortionPlan(
+            portion=backup_facts.Portion.FILES,
+            refusal=(
+                Refusal.DESTINATION_UNREADABLE
+                if refused.verdict is backup_owner.Verdict.UNREADABLE
+                else Refusal.DESTINATION_FOREIGN
+            ),
+            detail=refused.detail, destinations=shown,
+        )
+    claims = tuple(
+        claim for claim in (backup_owner.claim_command(rclone, o) for o in owned)
+        if claim is not None
+    )
+    unclaimable = _unmarked_warning(cfg, owned)
     excludes = _mirror_excludes(cfg)
     state_dirname = cfg.library.state_dirname
     why = asked
@@ -625,7 +677,7 @@ def _plan_files(
             refusal=Refusal.LIBRARY_ROOT_UNPROVEN,
             detail=unproven,
         )
-    proof = {"root_dev": root_dev, "held": held}
+    proof = {"root_dev": root_dev, "held": held, "destinations": shown, "claims": claims}
     # A ROOT HOLDING NONE OF THE LIBRARY'S FILES IS MIRRORED DELETING NOTHING,
     # whatever is on record, unless emptied on purpose: a failed run can have
     # sent files no census counted. A skip runs nothing and a quick run archives
@@ -642,7 +694,7 @@ def _plan_files(
             return PortionPlan(
                 portion=backup_facts.Portion.FILES, kind=KIND_SKIPPED,
                 detail="nothing changed since the last completed backup",
-                changes=found.counts(), basis=before,
+                changes=found.counts(), basis=before, warnings=unclaimable,
                 record_token=manifest.token if manifest is not None else "",
                 **proof,
             )
@@ -665,7 +717,7 @@ def _plan_files(
                     cfg, rclone=rclone, stamp=stamp, archive_keep=archive_keep, found=found
                 ),
                 detail=_rotation_detail(archive_keep), changes=found.counts(), basis=before,
-                **proof,
+                warnings=unclaimable, **proof,
             )
     return PortionPlan(
         portion=backup_facts.Portion.FILES, kind=KIND_FULL, why=why,
@@ -673,8 +725,24 @@ def _plan_files(
             cfg, rclone=rclone, stamp=stamp, archive_keep=archive_keep, full=full,
             move_nothing=move_nothing,
         ),
-        detail=_rotation_detail(archive_keep), basis=before, **proof,
+        detail=_rotation_detail(archive_keep), basis=before, warnings=unclaimable, **proof,
     )
+
+
+def _unmarked_warning(
+    cfg: config.Config, owned: Sequence[backup_owner.Ownership]
+) -> tuple[Mapping[str, str], ...]:
+    """A warning when a destination this backup claims cannot be marked, since
+    this library has no identity a marker can name."""
+    if not any(o.verdict in backup_owner.CLAIMING and o.claim is None for o in owned):
+        return ()
+    why = "not recorded" if cfg.library.volume_id is None else "not a plain name"
+    return (_warning(
+        DESTINATION_MARKER_NOT_WRITTEN,
+        f"the backup destinations will not be marked as this library's, because "
+        f"{config.VOLUME_IDENTITY_KEY} is {why}, so nothing stops another library "
+        f"being pointed at them",
+    ),)
 
 
 def _not_the_recorded_volume(
@@ -965,6 +1033,7 @@ def plan_payload(plan: BackupPlan) -> dict:
                     for c in entry.commands
                 ],
                 "warnings": [dict(warning) for warning in entry.warnings],
+                "destinations": [dict(d) for d in entry.destinations],
                 **_kind_fields(entry.kind, entry.why, entry.changes),
             }
             for entry in plan.portions
@@ -985,6 +1054,7 @@ def outcome_payload(outcome: BackupOutcome) -> dict:
                 "refusal": entry.refusal.value if entry.refusal else None, "detail": entry.detail,
                 "warnings": [dict(warning) for warning in entry.warnings],
                 "comparison": dict(entry.comparison) if entry.comparison is not None else None,
+                "destinations": [dict(d) for d in entry.destinations],
                 # STRICT: both come from the same runner calls, and a mismatch
                 # would pair a return code with the wrong argv.
                 "commands": [
@@ -1029,12 +1099,15 @@ def run_backup(
         if entry.refusal is not None:
             outcomes.append(PortionOutcome(
                 portion=entry.portion, ran=False, refusal=entry.refusal,
-                detail=entry.detail, warnings=entry.warnings,
+                detail=entry.detail, warnings=entry.warnings, destinations=entry.destinations,
             ))
             continue
 
         started = time.monotonic()
-        planned = {"kind": entry.kind, "why": entry.why, "changes": entry.changes}
+        planned = {
+            "kind": entry.kind, "why": entry.why, "changes": entry.changes,
+            "destinations": entry.destinations,
+        }
         if not dry_run and entry.commands:
             # THE RECORD GOES BEFORE THE FIRST TRANSFER IT DESCRIBES, and one that
             # cannot be removed stops the portion, so a failed run never leaves a
@@ -1162,6 +1235,22 @@ def run_backup(
                 seconds=time.monotonic() - started, **planned,
             ))
             continue
+
+        if not dry_run:
+            # THE MARKERS FOLLOW A COMPLETED BACKUP, never a rehearsal: a
+            # destination is claimed only by a library that wrote to it. One
+            # not written is said, and the next run writes it (U977).
+            for claim in entry.claims:
+                result = recorded(claim)
+                results.append(result)
+                if result.returncode != 0:
+                    warnings.append(_warning(
+                        DESTINATION_MARKER_NOT_WRITTEN,
+                        f"the files backup completed and the marker saying "
+                        f"{claim.argv[-1].rsplit('/', 1)[0]} is this library's could "
+                        f"not be written (exit {result.returncode}); the next backup "
+                        f"writes it",
+                    ))
 
         if publish and entry.commands:
             # Only after every command returned zero and only where a record was
@@ -1387,6 +1476,10 @@ def _ran(results: tuple[CommandResult, ...], plan: RestorePlan) -> tuple[Command
     return results
 
 
+# Whose a files destination is (U977), read by the plan above at call time.
+# Imported last for the same reason as the snapshot plans below.
+from cratekit.modules.tools import backup_owner  # noqa: E402
+
 # The snapshot plans, re-exported. Imported last because that module reads this
 # one's names: import this module, never that one first.
 from cratekit.modules.tools.backup_snapshot import (  # noqa: E402, F401
@@ -1412,7 +1505,8 @@ from cratekit.modules.tools.backup_snapshot import (  # noqa: E402, F401
 )
 
 __all__ = [
-    "BACKUP_RECORD_NOT_KEPT", "COMPARISON_FAST", "COMPARISON_FULL", "COMPARISON_QUICK",
+    "BACKUP_RECORD_NOT_KEPT", "CLAIM_DESTINATION", "DESTINATION_MARKER_EXCLUDE",
+    "DESTINATION_MARKER_NOT_WRITTEN", "LIST_DESTINATION", "COMPARISON_FAST", "COMPARISON_FULL", "COMPARISON_QUICK",
     "DEFAULT_ARCHIVE_KEEP", "FAST_LIST", "MIRROR", "MIRROR_STATS_ARGS", "PAYLOAD_VERSION",
     "QUICK_ARCHIVE", "QUICK_LABELS", "QUICK_RESEND", "QUICK_SEND", "KINDS", "KIND_FULL",
     "KIND_QUICK", "KIND_SKIPPED", "KIND_SNAPSHOT", "KIND_UNCHANGED", "RECORD_TOKEN",

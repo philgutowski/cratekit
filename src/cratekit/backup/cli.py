@@ -689,6 +689,9 @@ def perform_backup(
             check=bool(payload.get(CHECK)),
             emptied=bool(payload.get(EMPTIED)),
             only=portion,
+            # The same runner as the run, so the rehearsal lists the
+            # destinations the way the run does (U977).
+            runner=runner,
         )
     except backup.BackupRefused as exc:
         raise _engine_refusal(

@@ -352,6 +352,41 @@ RESERVATIONS: tuple[Reservation, ...] = (
             "backup: a person whose drive just died cannot take one"
         ),
     ),
+    # U977. Whose a files backup destination is: another library's marker, or
+    # files no marker or record accounts for, and a listing that failed.
+    Reservation(
+        cause="backup-destination-foreign",
+        code=ExitCode.PRECONDITION,
+        steps=(
+            "each library needs its own backup.dest and backup.archive_root: set "
+            "the key the refusal names to an empty folder of this library's own, "
+            "then back up again; nothing was sent or archived",
+            "a mirror or archive this library wrote before the markers existed is "
+            "claimed with no step while its record of backups names the mirror; "
+            "if that record was lost, name an empty folder rather than another "
+            "library's",
+        ),
+        note=(
+            "a precondition, like the snapshot mismatch: the remote answered and "
+            "the folder is not this library's, so retrying cannot pass and the "
+            "fix is a configuration value"
+        ),
+    ),
+    Reservation(
+        cause="backup-destination-unreadable",
+        code=ExitCode.UPSTREAM_UNAVAILABLE,
+        steps=(
+            "check the backup remote is reachable from this machine and its "
+            "credential current, reconnecting it in rclone if it expired",
+            "then back up again; nothing was sent or archived, since a "
+            "destination nobody could read is never taken as this library's",
+        ),
+        note=(
+            "an outage, not an answer: the listing that says whose the "
+            "destination is failed, so the upstream code and not the "
+            "precondition its foreign sibling exits with"
+        ),
+    ),
     # ── The mastering module's refusals ─────────────────────────────────────
     #
     # Most are 30: each is a precondition this verb declares, undone by a
