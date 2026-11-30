@@ -1,14 +1,16 @@
 ---
-title: A fork stopped between the drive's rename and its first record leaves a renamed empty drive, and a read back name that differs refuses after the rename
-found: at the build of #1117, U981, 2026-11-30.
+title: A fork stopped between the drive's rename and its first record leaves a renamed empty drive, by any refusal of the checks made again after the rename
+found: at the build of #1117, U981, 2026-11-30, widened at review round one.
 issue: no
 ---
 
 **The mechanism.** The rename is the fork's first write, before the fork
-record, so every path the fork writes is under the final mount. Two refusals
-can follow it before the record: the drive not found again by its identity,
-and a name the drive reads back other than as given (a FAT volume upper
-cases, for one, which the name rule refuses beforehand). Either leaves the
+record, so every path the fork writes is under the final mount. Several refusals
+can follow it before the record: the drive not found again by its identity, a name the
+drive reads back other than as given (a FAT volume upper cases, for one,
+which the name rule refuses beforehand), and every refusal of the checks made
+again where the drive is mounted now (the target's gates, the restore plan,
+which lists the snapshot on the remote, and the state). Each leaves the
 drive renamed and empty, with no fork record, so a rerun is a new fork: it
 asks again, and the name before the rename is no longer known to it.
 

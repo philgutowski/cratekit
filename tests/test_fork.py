@@ -1261,7 +1261,8 @@ def test_a_rehearsal_says_the_rename_and_renames_nothing(library, drives):
 @pytest.mark.parametrize(
     ("name", "problem"),
     [("Bea:Crates", "colon"), ("", "empty"), ("   ", "empty"), ("x" * 256, "255"),
-     (" Bea", "space"), (".Bea", "dot"), ("Bea\tCrates", "control")],
+     (" Bea", "space"), ("Bea ", "space"), (".Bea", "dot"), ("Bea\tCrates", "control"),
+     ("Bea\x7fCrates", "control")],
 )
 def test_a_typed_name_that_cannot_name_the_drive_is_refused(library, drives, name, problem):
     cause = _drive_refused(library, drives, "drive-name-invalid", drive_name="new",
@@ -1275,7 +1276,8 @@ def test_a_typed_name_that_cannot_name_the_drive_is_refused(library, drives, nam
     [
         ("x" * 255, "apfs", None), ("é" * 128, "apfs", "256 bytes"),
         ("x" * 255, "hfs", None), ("x" * 256, "hfs", "255"),
-        ("x" * 15, "exfat", None), ("x" * 16, "exfat", "15"), ("a*b", "exfat", "'*'"),
+        ("x" * 11, "exfat", None), ("x" * 12, "exfat", "11"), ("a*b", "exfat", "'*'"),
+        ("é" * 11, "exfat", None),
         ("DJ CRATES", "msdos", None), ("DJ CRATES 12", "msdos", "11"),
         ("dj", "msdos", "capitals"), ("A.B", "msdos", "'.'"), ("DJÉ", "msdos", "ASCII"),
         ("DJ", "ntfs", "ntfs"), ("DJ", None, "unreadable"),
@@ -1446,8 +1448,8 @@ def test_diskutil_rename_runs_with_no_shell_and_reads_its_exit(monkeypatch):
         return SimpleNamespace(returncode=1, stdout="", stderr="  not renamed \n")
 
     monkeypatch.setattr(fork_cli.subprocess, "run", run)
-    result = fork_cli.diskutil_rename(Path("/Volumes/Untitled"), "Bea; rm -rf /")
-    assert seen["argv"] == ["/usr/sbin/diskutil", "rename", "/Volumes/Untitled", "Bea; rm -rf /"]
+    result = fork_cli.diskutil_rename(Path("/Volumes/<name>"), "Bea; rm -rf /")
+    assert seen["argv"] == ["/usr/sbin/diskutil", "rename", "/Volumes/<name>", "Bea; rm -rf /"]
     assert not seen["keywords"].get("shell") and seen["keywords"]["check"] is False
     assert result == fork_cli.RenameResult(returncode=1, said="not renamed")
 
@@ -1457,7 +1459,7 @@ def test_diskutil_rename_that_cannot_start_reads_as_failed(monkeypatch):
         raise FileNotFoundError("no diskutil")
 
     monkeypatch.setattr(fork_cli.subprocess, "run", run)
-    result = fork_cli.diskutil_rename(Path("/Volumes/Untitled"), "Bea")
+    result = fork_cli.diskutil_rename(Path("/Volumes/<name>"), "Bea")
     assert result.returncode != 0 and "no diskutil" in result.said
 
 
@@ -1467,7 +1469,7 @@ def test_the_volume_read_parses_diskutils_plist(monkeypatch):
     answers = []
 
     def run(argv, **keywords):
-        assert argv == ["/usr/sbin/diskutil", "info", "-plist", "/Volumes/DJ"]
+        assert argv == ["/usr/sbin/diskutil", "info", "-plist", "/Volumes/<name>"]
         assert not keywords.get("shell")
         return answers.pop(0)
 
@@ -1475,27 +1477,36 @@ def test_the_volume_read_parses_diskutils_plist(monkeypatch):
     answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps(
         {"VolumeName": "DJ", "FilesystemType": "apfs"}
     )))
-    assert fork_cli.macos_volume_facts(Path("/Volumes/DJ")) == fork_cli.VolumeFacts("DJ", "apfs")
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) == fork_cli.VolumeFacts("DJ", "apfs")
     answers.append(SimpleNamespace(returncode=1, stdout=b""))
-    assert fork_cli.macos_volume_facts(Path("/Volumes/DJ")) is None
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) is None
     answers.append(SimpleNamespace(returncode=0, stdout=b"not a plist"))
-    assert fork_cli.macos_volume_facts(Path("/Volumes/DJ")) is None
-    answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps({"VolumeName": ""})))
-    assert fork_cli.macos_volume_facts(Path("/Volumes/DJ")) is None
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) is None
+    # A drive with no label answers an empty name, which is a name.
+    answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps(
+        {"VolumeName": "", "FilesystemType": "msdos"}
+    )))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) == fork_cli.VolumeFacts(
+        "", "msdos"
+    )
+    answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps({"Other": "DJ"})))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) is None
+    answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps(["DJ"])))
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) is None
     answers.append(SimpleNamespace(returncode=0, stdout=plistlib.dumps({"VolumeName": "DJ"})))
-    assert fork_cli.macos_volume_facts(Path("/Volumes/DJ")) == fork_cli.VolumeFacts("DJ", None)
+    assert fork_cli.macos_volume_facts(Path("/Volumes/<name>")) == fork_cli.VolumeFacts("DJ", None)
 
 
 @pytest.mark.parametrize(
     ("mount", "name", "platform", "lasting"),
     [
-        ("/Volumes/DJ 1", "DJ", "darwin", "/Volumes/DJ"),
-        ("/Volumes/DJ 12", "DJ", "darwin", "/Volumes/DJ"),
-        ("/Volumes/DJ", "DJ", "darwin", "/Volumes/DJ"),
-        ("/Volumes/DJ 1", "DJ 1", "darwin", "/Volumes/DJ 1"),
-        ("/Volumes/DJ x", "DJ", "darwin", "/Volumes/DJ x"),
-        ("/Volumes/DJ 1", "DJ", "linux", "/Volumes/DJ 1"),
-        ("/Volumes/DJ 1", None, "darwin", "/Volumes/DJ 1"),
+        ("/Volumes/<name> 1", "<name>", "darwin", "/Volumes/<name>"),
+        ("/Volumes/<name> 12", "<name>", "darwin", "/Volumes/<name>"),
+        ("/Volumes/<name>", "<name>", "darwin", "/Volumes/<name>"),
+        ("/Volumes/<name> 1", "<name> 1", "darwin", "/Volumes/<name> 1"),
+        ("/Volumes/<name> x", "<name>", "darwin", "/Volumes/<name> x"),
+        ("/Volumes/<name> 1", "<name>", "linux", "/Volumes/<name> 1"),
+        ("/Volumes/<name> 1", None, "darwin", "/Volumes/<name> 1"),
     ],
 )
 def test_only_a_suffixed_mount_is_read_back_to_the_plain_name(mount, name, platform, lasting):
@@ -1529,3 +1540,137 @@ def test_the_fork_is_interactive_through_the_one_prompt_module():
     assert entry.interactive
     source = Path(fork_cli.__file__).read_text()
     assert "sys.stdin" not in source and "input(" not in source
+
+
+def test_a_rehearsal_states_the_lasting_root_the_real_fork_takes(library, drives):
+    rehearsed = library.fork(**drives.arguments(
+        drive_name="new", new_drive_name="Bea", dry_run=True,
+    ))
+    real = library.fork(**drives.arguments(drive_name="new", new_drive_name="Bea"))
+    assert rehearsed.lasting.library.root == real.lasting.library.root == library.target
+    assert rehearsed.lasting.library.db_path == real.lasting.library.db_path
+    assert fork_cli._forked(rehearsed)["totals"]["library_root"] == str(library.target)
+
+
+def test_a_rehearsal_of_source_beside_the_first_drive_states_the_plain_root(library, drives):
+    rehearsed = library.fork(**drives.arguments(drive_name="source", dry_run=True))
+    assert rehearsed.lasting.library.root == library.target.parent / "DJ"
+
+
+def test_a_resumed_rehearsal_says_the_drive_was_renamed(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    report = library.fork(**drives.arguments(drive_name=None, dry_run=True))
+    assert report.resumed
+    assert fork_cli._forked(report)["totals"]["drive_renamed"] is True
+
+
+def test_a_database_half_stopped_after_a_rename_names_where_the_drive_is_now(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    cause = _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    assert str(library.target) in " ".join(cause.remediation.steps)
+    assert library.target.name == "Bea"
+
+
+def test_a_resumed_fork_whose_drive_name_cannot_be_read_says_so(library, drives):
+    library.rclone.fail_once = backup.RESTORE_DATABASE
+    _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea"))
+    cause = _refused(library.fork, **drives.arguments(drive_name=None, volume_reader=lambda _p: None))
+    assert cause.detail["refusal"] == "drive-name-unreadable", cause
+    assert "rename the drive back" not in " ".join(cause.remediation.steps)
+
+
+def test_keep_on_a_mac_whose_drive_name_cannot_be_read_is_refused(library, drives):
+    _drive_refused(library, drives, "drive-name-unreadable", drive_name="keep",
+                   volume_reader=lambda _path: None)
+
+
+def test_keep_beside_the_first_drive_under_its_name_stores_the_plain_root(library, drives):
+    suffixed = library.target.parent / "DJ 1"
+    library.target.rename(suffixed)
+    library.target = suffixed
+    drives.target_name = "DJ"
+    report = library.fork(**drives.arguments(drive_name="keep"))
+    assert drives.calls == []
+    assert report.lasting.library.root == suffixed.parent / "DJ"
+    forked = fork_cli.forked_config(library.cfg, suffixed, SECOND)
+    intent = json.loads(config.state_path("routing_intents", forked).read_text())
+    assert intent["intents"][0]["location"] == locations.location_url(
+        suffixed.parent / "DJ" / "Music" / "Artist - Title.flac"
+    )
+
+
+def test_an_unreadable_second_drive_refuses_a_rename(library, drives):
+    def read(path):
+        return None if Path(path) == library.target else drives.read(path)
+
+    cause = _drive_refused(library, drives, "drive-name-unreadable", drive_name="new",
+                           new_drive_name="Bea", volume_reader=read)
+    assert "could not be read" in cause.message
+
+
+def test_an_unreadable_first_drive_refuses_source(library, drives):
+    def read(path):
+        return drives.read(path) if Path(path) == library.target else None
+
+    cause = _drive_refused(library, drives, "drive-name-unreadable", drive_name="source",
+                           volume_reader=read)
+    assert "this library's drive" in cause.message
+
+
+def test_a_name_read_back_decomposed_is_the_name_typed(library, drives):
+    import unicodedata
+
+    typed = unicodedata.normalize("NFC", "Café")
+    drives.reads_back = unicodedata.normalize("NFD", typed)
+    report = library.fork(**drives.arguments(drive_name="new", new_drive_name=typed))
+    assert report.drive.after == typed and len(drives.calls) == 1
+
+
+def test_a_drive_swapped_while_the_question_waited_is_refused(library, drives):
+    real = library.identity
+
+    def answer_and_swap():
+        library.identity = lambda path: "0000-1111" if Path(path) == library.target else real(path)
+        return prompt.Prompter(read_line=lambda: "keep", write=lambda _text: None)
+
+    cause = _refused(library.fork, **drives.arguments(
+        drive_name=None, terminal=lambda: True, prompter=answer_and_swap,
+    ))
+    assert cause.reason == "fork-refused" and "0000-1111" in cause.message, cause
+    assert _tree(library.target) == {}
+    assert not any(command.argv[1] == "copy" for command in library.rclone.commands)
+
+
+def test_a_rename_landing_on_a_drive_that_already_holds_a_library_is_refused(library, drives):
+    # The volume found again by identity holds library state, as no empty second
+    # drive does: the checks are made again where it is mounted now.
+    real_rename = drives.rename
+
+    def rename(mount, name):
+        result = real_rename(mount, name)
+        state = config.library_state_dir(fork_cli.forked_config(
+            library.cfg, library.target, SECOND))
+        state.mkdir(parents=True)
+        (state / "stray.json").write_text("{}")
+        return result
+
+    cause = _refused(library.fork, **drives.arguments(
+        drive_name="new", new_drive_name="Bea", volume_renamer=rename,
+    ))
+    assert cause.reason == "fork-refused" and "already holds library state" in cause.message
+    assert not any(command.argv[1] == "copy" for command in library.rclone.commands)
+    assert library_identity.fork_record(library.forked) is None
+
+
+def test_the_digest_names_the_drives_name(library):
+    def report(after):
+        drive = fork_cli.DriveName(fork_cli.DriveAnswer.NEW, "Untitled", after, True)
+        cfg = library.forked
+        return fork_cli.ForkReport(
+            target=Path("/srv/second"), identity=SECOND, snapshot="s", music=(),
+            database=(), state=(), dry_run=True, resumed=False, drive=drive, lasting=cfg,
+        )
+
+    assert (fork_cli._forked(report("Bea"))["digest"]
+            != fork_cli._forked(report("Cy"))["digest"])

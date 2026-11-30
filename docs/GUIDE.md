@@ -2006,19 +2006,22 @@ crate fork --target /path/to/second-drive --drive-name source
   answer takes. Without a terminal answer with `--drive-name source`, `new`
   with `--new-drive-name NAME`, or `keep`; a run with neither refuses before
   anything is copied. A name is checked first against the drive's
-  filesystem: not empty, no colon, no leading dot or space, at most 255 bytes
-  on APFS and Mac OS Extended, 15 characters on exFAT, 11 capitals on FAT. The
-  rename is `diskutil rename`, macOS only (any other platform accepts `keep`
-  alone); it runs after every check and before the first byte of the fork,
-  and the drive is then found again by its volume identity, never by its
-  path. `--dry-run` says the name the drive would take and renames nothing.
+  filesystem: not empty, no colon, no leading dot, no space at either end, at
+  most 255 bytes on APFS and Mac OS Extended, 11 characters on exFAT and 11
+  capitals on FAT; a drive of any other filesystem refuses `source` and `new`,
+  and on a Mac a drive whose name cannot be read is refused whatever the
+  answer. The rename is `diskutil rename`, macOS only (any other platform
+  accepts `keep` alone); it runs after every check and before the first byte
+  of the fork, and the drive is then found again by its volume identity,
+  never by its path. `--dry-run` renames nothing, and its report says the
+  name the drive would take.
   The first person's drive is never renamed. With both drives attached, a
   drive given the first drive's name mounts beside it under a suffixed path
-  such as `/Volumes/DJ 1`; the fork writes there, while every path it stores
-  is under the plain name, `/Volumes/DJ`, where the drive mounts on the
-  second Mac once the first drive is not attached. The fork's report names
-  the answer, the drive's name before and after, whether a rename ran, and
-  that plain root.
+  such as `/Volumes/<name> 1`; the fork writes there, while every path it stores
+  is under the plain name, `/Volumes/<name>`, where the drive mounts on the
+  second Mac once the first drive is not attached. The fork's report, read
+  with `crate --output json fork`, names the answer, the drive's name before
+  and after, whether a rename ran, and that plain root.
 
 - **What it carries.** The music and rekordbox's own `PIONEER` folder, copied
   off this drive with the backup mirror's excludes and checked by content;
@@ -2047,8 +2050,9 @@ crate fork --target /path/to/second-drive --drive-name source
 - **Stopped part way**, by a transfer that failed, rekordbox opened or the
   database changed while the music copied, it leaves a fork record that says so, and setup and
   every writing verb refuse that drive until `crate fork` is run again onto
-  it, which resumes. A resumed fork does not ask the drive's name again: it
-  reads the answer off the fork record, and refuses a drive renamed since. The record says finished only when everything else is
+  it, which resumes; after a rename that is the drive's new mount, which the
+  refusal names. A resumed fork does not ask the drive's name again: it reads
+  the answer off the fork record, and refuses a drive renamed since. The record says finished only when everything else is
   written. The source's configuration, state and backups are as they were.
 - **The second Mac.** The second person installs Cratekit as the README
   says, then runs `crate setup` against the drive. Setup records the drive's

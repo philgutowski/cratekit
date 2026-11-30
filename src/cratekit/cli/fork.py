@@ -39,6 +39,7 @@ import plistlib
 import re
 import subprocess
 import sys
+import unicodedata
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -277,7 +278,8 @@ DISKUTIL = "/usr/sbin/diskutil"
 
 @dataclass(frozen=True, slots=True)
 class VolumeFacts:
-    """A mounted volume's name, and its filesystem as ``diskutil`` spells it."""
+    """A mounted volume's name, empty for a drive with no label, and its
+    filesystem as ``diskutil`` spells it."""
 
     name: str
     filesystem: str | None
@@ -322,7 +324,7 @@ def macos_volume_facts(path: Path) -> VolumeFacts | None:
     if not isinstance(facts, dict):
         return None
     name = facts.get("VolumeName")
-    if not isinstance(name, str) or not name:
+    if not isinstance(name, str):
         return None
     filesystem = facts.get("FilesystemType")
     return VolumeFacts(name=name, filesystem=filesystem if isinstance(filesystem, str) else None)
@@ -362,7 +364,9 @@ _EXFAT_RESERVED = frozenset('"*/:<>?\\|')
 def name_problem(name: str, filesystem: str | None) -> str | None:
     """What is wrong with ``name`` as the name of a volume of ``filesystem``, or
     None when it is a legal one. The limits are ``diskutil``'s filesystems':
-    255 bytes on APFS and Mac OS Extended, 15 characters on exFAT, 11 on FAT."""
+    255 bytes on APFS and Mac OS Extended, 11 UTF-16 characters on exFAT
+    (``newfs_exfat(8)``), 11 on FAT. Any other filesystem, or one that cannot be
+    read, refuses."""
     if not name.strip():
         return "it is empty"
     if name != name.strip():
@@ -384,8 +388,8 @@ def name_problem(name: str, filesystem: str | None) -> str | None:
         if reserved:
             return f"it holds {''.join(reserved)!r}, which an exFAT volume's name cannot"
         units = len(name.encode("utf-16-le")) // 2
-        if units > 15:
-            return f"it is {units} characters long, over the 15 an exFAT volume's name holds"
+        if units > 11:
+            return f"it is {units} characters long, over the 11 an exFAT volume's name holds"
         return None
     if kind == "msdos":
         if not name.isascii():
@@ -427,6 +431,14 @@ def _name_refused(refusal: str, message: str, *, steps: tuple[str, ...] = (),
     """A refusal over the drive's name: the fork's cause, the stable ``refusal``
     in its detail, the flag named in its steps."""
     return _refused(message, steps=steps, refusal=refusal, **detail)
+
+
+def same_name(left: str | None, right: str | None) -> bool:
+    """Whether two spellings are one volume name: compared composed, since a
+    filesystem may hand back decomposed what was typed composed."""
+    if left is None or right is None:
+        return left is right
+    return unicodedata.normalize("NFC", left) == unicodedata.normalize("NFC", right)
 
 
 def _shown(name: str | None) -> str:
@@ -503,6 +515,15 @@ def decide_drive_name(
                 steps=(f"run the fork again with {DRIVE_FLAG}",), flag=DRIVE_FLAG,
             ) from exc
     if chosen is DriveAnswer.KEEP:
+        if platform == "darwin" and before is None:
+            # Where the drive mounts once the first is not attached is read off
+            # its name, so a name that cannot be read is not taken as no name.
+            raise _name_refused(
+                "drive-name-unreadable",
+                f"the name of the drive at {target} could not be read, so where it "
+                f"mounts once the first drive is not attached cannot be told",
+                steps=("check the drive with diskutil info, then run the fork again",),
+            )
         return DriveName(answer=chosen, before=before, after=before, rename=False)
     if platform != "darwin":
         raise _name_refused(
@@ -538,7 +559,8 @@ def decide_drive_name(
             steps=(f"choose another name with {NEW_NAME_FLAG}, or answer {DRIVE_FLAG} keep",),
             name=name, problem=problem, filesystem=target_facts.filesystem,
         )
-    return DriveName(answer=chosen, before=before, after=name, rename=name != before)
+    return DriveName(answer=chosen, before=before, after=name,
+                     rename=not same_name(name, before))
 
 
 def resumed_drive_name(
@@ -571,7 +593,14 @@ def resumed_drive_name(
             f"{_shown(after)}), and a resumed fork keeps what it chose",
             steps=(f"run the fork again without {DRIVE_FLAG} and {NEW_NAME_FLAG}",),
         )
-    if after is not None and now != after:
+    if after is not None and now is None:
+        raise _name_refused(
+            "drive-name-unreadable",
+            f"the fork begun on {target} named the drive {_shown(after)}, and its name "
+            f"cannot be read now, so whether it still carries it cannot be told",
+            steps=("check the drive with diskutil info, then run the fork again",),
+        )
+    if after is not None and not same_name(now, after):
         raise _name_refused(
             "drive-renamed-since",
             f"the fork begun on {target} named the drive {_shown(after)}, and it is "
@@ -636,7 +665,7 @@ def rename_target(
         )
     where = found[0]
     facts = reader(where)
-    if facts is None or facts.name != name:
+    if facts is None or not same_name(facts.name, name):
         raise _name_refused(
             "drive-name-not-taken",
             f"the drive was renamed to {name!r} and reads as "
@@ -652,8 +681,9 @@ def lasting_root(mount: Path, name: str | None, *, platform: str) -> Path:
     """Where the fork's library lives once the first drive is not attached.
 
     macOS mounts a drive whose name another mounted volume has under a suffixed
-    path (``/Volumes/DJ 1`` beside ``/Volumes/DJ``); on the second Mac it mounts
-    under the plain name. Only that suffixed form is read back to the plain one.
+    path (``/Volumes/<name> 1`` beside ``/Volumes/<name>``); on the second Mac it
+    mounts under the plain name. Only that suffixed form is read back to the
+    plain one.
     """
     if platform != "darwin" or not name:
         return mount
@@ -1024,6 +1054,20 @@ def fork_library(
             terminal=terminal or session_ack.has_controlling_terminal,
             prompter=prompter or PROMPTER,
         )
+        # ASKED AGAIN after the question, which can wait minutes at a terminal: the
+        # drive at the target is still the one the gates accepted.
+        again = assert_fork_target(
+            cfg, accepted.path, source_identity=source_identity,
+            identity_provider=identity_provider, mount_probe=mount_probe,
+        )
+        if not preflight.same_identity(again.identity, accepted.identity) or again.resuming:
+            raise _refused(
+                f"the drive at {accepted.path} is {again.identity} now, not the drive "
+                f"{accepted.identity} the fork accepted before asking its name",
+                steps=("run the fork again with the second person's drive mounted",),
+                target=str(accepted.path), observed_identity=again.identity,
+            )
+    first_mount = accepted.path
     forked = forked_config(cfg, accepted.path, accepted.identity)
     try:
         rclone = backup.rclone_path()
@@ -1043,6 +1087,11 @@ def fork_library(
             raise _engine(exc, "the database half could not be planned") from exc
 
     def lasting_for(where: Path) -> config.Config:
+        if drive.rename and drive.after and not accepted.resuming and where == first_mount:
+            # Not renamed yet, in a rehearsal or before the rename: where the
+            # drive mounts under its new name, which a rename never suffixes
+            # once the first drive is not attached.
+            return forked_config(cfg, where.parent / drive.after, accepted.identity)
         return forked_config(cfg, lasting_root(where, drive.after, platform=system),
                              accepted.identity)
 
@@ -1095,8 +1144,8 @@ def fork_library(
         except backup.BackupRefused as exc:
             raise _engine(
                 exc, "the database half failed, so the fork is unfinished and is not used",
-                steps=("check the backup remote is reachable, then run the fork again, which "
-                       "resumes it",),
+                steps=(f"check the backup remote is reachable, then run the fork again "
+                       f"with --target {accepted.path}, which resumes it",),
             ) from exc
         database = tuple(
             command.label for command, _result in zip(decided.commands, ran, strict=True)
@@ -1138,8 +1187,8 @@ def build(parser, entry) -> None:
         "with this library's identity by default"
     ))
     parser.add_argument("--dry-run", action="store_true", help=(
-        "check every gate and rehearse each transfer, writing nothing; says the name "
-        "the drive would take and renames nothing"
+        "check every gate and rehearse each transfer, writing nothing; renames nothing, "
+        "and the JSON report says the name the drive would take"
     ))
     parser.add_argument(
         DRIVE_FLAG, dest="drive_name", default=None,
@@ -1176,7 +1225,7 @@ def _forked(report: ForkReport) -> dict[str, Any]:
             "drive_name_after": report.drive.after,
             # Whether a rename is part of this fork, and whether one ran.
             "drive_rename": report.drive.rename,
-            "drive_renamed": report.drive.rename and not report.dry_run,
+            "drive_renamed": report.drive.rename and (report.resumed or not report.dry_run),
             # Where the library lives once the first drive is not attached; the
             # target above is where it is mounted now.
             "library_root": str(report.lasting.library.root),
