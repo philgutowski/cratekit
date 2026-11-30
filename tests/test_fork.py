@@ -1761,3 +1761,16 @@ def test_the_resume_step_quotes_a_mount_holding_a_space(library, drives):
     library.rclone.fail_once = backup.RESTORE_DATABASE
     cause = _refused(library.fork, **drives.arguments(drive_name="new", new_drive_name="Bea Crates"))
     assert f"'{library.target}'" in " ".join(cause.remediation.steps)
+
+
+def test_a_drive_that_is_not_the_accepted_one_at_the_rename_is_not_renamed(library, drives):
+    """The drive at the target answers another identity at the rename than the
+    one the gates accepted: it is not renamed, whichever drive it is."""
+    accepted = fork_cli.Target(path=library.target, identity=SECOND, resuming=False)
+    drive = fork_cli.DriveName(fork_cli.DriveAnswer.NEW, "Untitled", "Bea", True)
+    cause = _refused(
+        fork_cli.rename_target, accepted, drive, source_identity=SOURCE,
+        identity_of=lambda _path: "0000-1111", mount_enumerator=drives.mounts,
+        renamer=drives.rename, reader=drives.read,
+    )
+    assert cause.detail["refusal"] == "drive-rename-refused" and drives.calls == []
