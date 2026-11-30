@@ -1,0 +1,253 @@
+name = "u977"
+pass_kind = "full"
+
+[[rows]]
+id = "A01_unreadable_is_not_a_pass"
+description = "decide: a listing that failed is read as an empty one, so an outage claims the destination"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_backup_cli.py", "tests/modules/test_tools.py"]
+old = '''    elif result.returncode != 0:
+        return Ownership('''
+new = '''    elif False:
+        return Ownership('''
+
+[[rows]]
+id = "A02_absent_is_empty"
+description = "decide: rclone's directory not found exit read as a failure, so a first backup to a new folder refuses"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_backup_cli.py", "tests/modules/test_tools.py"]
+old = '''    if result.returncode == RCLONE_DIRECTORY_NOT_FOUND:
+        names: list[str] = []'''
+new = '''    if result.returncode == 4:
+        names: list[str] = []'''
+
+[[rows]]
+id = "A03_ours_alone"
+description = "decide: this library's marker beside another's reads as ours"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''        if ours is not None and owners == (ours,):'''
+new = '''        if ours is not None and ours in owners:'''
+
+[[rows]]
+id = "A04_foreign_marker_refuses"
+description = "decide: another library's marker is passed over as no marker, so the files rule decides"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''    owners = _marker_identities(names)
+    if owners:'''
+new = '''    owners = _marker_identities(names)
+    if owners and ours in owners:'''
+
+[[rows]]
+id = "A05_a_folder_is_not_a_marker"
+description = "_marker_identities: a folder named like a marker counts as one"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''        if name.startswith(IDENTITY_MARKER_PREFIX) and not name.endswith("/")'''
+new = '''        if name.startswith(IDENTITY_MARKER_PREFIX)'''
+
+[[rows]]
+id = "A06_files_without_marker_are_not_empty"
+description = "decide: an unmarked destination holding files is claimed as if empty"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''    if not held:
+        return Ownership(key, location, Verdict.CLAIMABLE, claim=marker)'''
+new = '''    if True:
+        return Ownership(key, location, Verdict.CLAIMABLE, claim=marker)'''
+
+[[rows]]
+id = "A07_record_names_this_mirror"
+description = "_same_place: any recorded destination vouches, whatever it named"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''    return isinstance(one, str) and one.rstrip("/") == other.rstrip("/")'''
+new = '''    return isinstance(one, str)'''
+
+[[rows]]
+id = "A08_the_archive_root_is_vouched_by_its_own_record"
+description = "_vouched: a fact naming one archive root vouches for any other"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''        return _same_place(summary[ARCHIVE_RECORDED], location)'''
+new = '''        return True'''
+
+[[rows]]
+id = "A09_facts_read_when_files_are_held"
+description = "destinations: the facts are never read, so the library that backs up today is refused its own unmarked mirror"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''    if any(r.returncode == 0 and r.stdout.strip() for _, _, r in results):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "A10_an_unstarted_rclone_is_unreadable"
+description = "_listed: an rclone that cannot be started raises out of doctor and setup instead of reading as unread"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_doctor.py"]
+old = '''    except OSError as exc:
+        return CommandResult(returncode=-1, stderr=str(exc))'''
+new = '''    except KeyError as exc:
+        return CommandResult(returncode=-1, stderr=str(exc))'''
+
+[[rows]]
+id = "A11_restore_refuses_a_foreign_mirror"
+description = "assert_mirror_restorable: another library's mirror passes, so a restore pulls its files"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_restore_cli.py", "tests/modules/test_tools.py"]
+old = '''    if found.verdict is not Verdict.FOREIGN:
+        return'''
+new = '''    if True:
+        return'''
+
+[[rows]]
+id = "A12_restore_refuses_an_unread_mirror"
+description = "assert_mirror_restorable: a mirror that could not be listed passes as unmarked"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_restore_cli.py", "tests/modules/test_tools.py"]
+old = '''    if found.verdict is Verdict.UNREADABLE:
+        raise BackupRefused('''
+new = '''    if False:
+        raise BackupRefused('''
+
+[[rows]]
+id = "A13_restore_reads_the_stated_identity"
+description = "_plan_restore_inside_the_gates: the mirror is held to the configured identity even when --snapshot-volume names another"
+file = "src/cratekit/modules/tools/backup_snapshot.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_restore_cli.py", "tests/modules/test_tools.py"]
+old = '''            identity=snapshot_volume if snapshot_volume is not None else cfg.library.volume_id,'''
+new = '''            identity=cfg.library.volume_id,'''
+
+[[rows]]
+id = "B01_plan_refuses"
+description = "_plan_files: a refused destination is planned as usual, so the run sends to another library's mirror"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_backup_cli.py", "tests/modules/test_tools.py"]
+old = '''    refused = backup_owner.first_refused(owned)
+    if refused is not None:'''
+new = '''    refused = backup_owner.first_refused(owned)
+    if False:'''
+
+[[rows]]
+id = "B02_outage_has_its_own_slug"
+description = "_plan_files: a listing that failed refuses as another library's destination, sending a person to the configuration"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_backup_cli.py"]
+old = '''                if refused.verdict is backup_owner.Verdict.UNREADABLE'''
+new = '''                if refused.verdict is backup_owner.Verdict.FOREIGN'''
+
+[[rows]]
+id = "B03_no_claim_in_a_rehearsal"
+description = "run_backup: a rehearsal writes the markers"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_backup_cli.py", "tests/test_backup_comparison.py"]
+old = '''        if not dry_run and entry.claims:'''
+new = '''        if entry.claims:'''
+
+[[rows]]
+id = "B04_claims_go_first"
+description = "_claim: no marker is written, so an interrupted first backup is refused at retry"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_backup_cli.py", "tests/test_backup_comparison.py"]
+old = '''    for claim in entry.claims:
+        try:'''
+new = '''    for claim in ():
+        try:'''
+
+[[rows]]
+id = "B05_a_failed_claim_stops_the_portion"
+description = "_claim: a marker that could not be written is passed over and the sync runs"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''        claimed.append((claim, result))
+        if result.returncode != 0:'''
+new = '''        claimed.append((claim, result))
+        if False:'''
+
+[[rows]]
+id = "B06_the_sync_keeps_the_marker"
+description = "_mirror_excludes: the marker is not excluded, so the sync deletes it into the archive"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/modules/test_tools.py", "tests/test_backup_cli.py"]
+old = '''    patterns = [*VOLUME_EXCLUDES, DESTINATION_MARKER_EXCLUDE]'''
+new = '''    patterns = [*VOLUME_EXCLUDES]'''
+
+[[rows]]
+id = "B07_an_unmarkable_library_is_warned"
+description = "_unmarked_warning: a library whose identity cannot be a marker is not told its destinations go unmarked"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''    if not any(o.verdict in backup_owner.CLAIMING and o.claim is None for o in owned):'''
+new = '''    if not any(o.verdict in backup_owner.CLAIMING and o.claim is not None for o in owned):'''
+
+[[rows]]
+id = "B08_the_outcome_names_what_was_read"
+description = "_plan_files: the listings the plan ran leave the outcome, so job show omits commands rclone ran"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_cli.py", "tests/test_backup_destination_owner.py"]
+old = '''        "read": tuple(read),'''
+new = '''        "read": (),'''
+
+[[rows]]
+id = "B09_the_rehearsal_lists_through_the_run_runner"
+description = "perform_backup: the plan lists through the real runner instead of the run's, so the rehearsal and the run read different remotes"
+file = "src/cratekit/backup/cli.py"
+surface = "user"
+tests = ["tests/test_backup_cli.py"]
+old = '''            runner=runner,
+        )
+    except backup.BackupRefused as exc:'''
+new = '''        )
+    except backup.BackupRefused as exc:'''
+
+[[rows]]
+id = "C01_setup_refuses_a_foreign_destination"
+description = "_refuse_another_librarys_destination: another library's destination is saved"
+file = "src/cratekit/cli/setup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_doctor.py"]
+old = '''    if refused is not None:
+        slug = str(backup.Refusal.DESTINATION_FOREIGN)'''
+new = '''    if False:
+        slug = str(backup.Refusal.DESTINATION_FOREIGN)'''
+
+[[rows]]
+id = "D01_doctor_fails_a_foreign_destination"
+description = "_check_backup_destinations: another library's destination reads OK"
+file = "src/cratekit/cli/doctor_backup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py", "tests/test_doctor.py"]
+old = '''    if verdicts & {backup_owner.Verdict.FOREIGN, backup_owner.Verdict.UNMARKED}:'''
+new = '''    if verdicts & {backup_owner.Verdict.UNMARKED}:'''
+
+[[rows]]
+id = "B10_the_fact_records_the_archive_root"
+description = "run_backup: the files fact records no archive root, so the mirror's record vouches for any"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_destination_owner.py"]
+old = '''                        {backup_owner.ARCHIVE_RECORDED: str(cfg.backup.archive_root or "")}'''
+new = '''                        {}'''
+
