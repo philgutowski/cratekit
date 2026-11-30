@@ -7,7 +7,8 @@ under ``analysis-suspect`` when a grid looks wrong. An empty scope ends
 ``no_op``, exit 0, with a warning that nothing was checked. A title whose key
 or tempo differs from rekordbox's is counted and named with the verb that
 gives the title rekordbox's, ``crate analyze adopt``, and never holds the
-visit (U327).
+visit (U327). What rekordbox's own Vocal analysis heard is counted on one
+line, always ``info``, and never moves the exit status (U971).
 
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
@@ -89,7 +90,8 @@ def _check(key: str, status: str, detail: str, remedy: Remedy | None = None) -> 
 
 
 def checks_of(found: rc.Check) -> list[dict[str, Any]]:
-    """The four questions the brief asks, each answered as a check, the scope first."""
+    """The questions the briefs ask, each answered as a check, the scope first and
+    rekordbox's vocal reading last (U971)."""
     scope = found.scope
     passed = "; ".join(why for why in scope.passed_over if why)
     checks = [
