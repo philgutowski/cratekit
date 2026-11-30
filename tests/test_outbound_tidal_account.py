@@ -153,6 +153,8 @@ class Favorites:
 class User:
     def __init__(self, client: FakeClient, hearts: list[str]) -> None:
         self._client = client
+        #: The account the login answered with (U976).
+        self.id = 1
         self.favorites = Favorites(hearts)
         self.created: list[str] = []
         self.create_fail: Exception | None = None

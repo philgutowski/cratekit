@@ -435,10 +435,102 @@ def identity_source(path: Path) -> Path | None:
     while unmounted too.
     """
     resolved = Path(path).resolve()
-    slots = mount_location_ancestors(path)
-    if slots and not any(slot_holds_a_volume(slot) for slot in slots):
+    if unmounted_slot(path) is not None:
         return None
     return containing_mount(resolved)
+
+
+def unmounted_slot(path: Path) -> Path | None:
+    """The mount slot on the way down to ``path`` that holds no volume, or None (U982).
+
+    None when no slot is on the way, ordinary storage, or when one of them holds
+    a volume. Otherwise the deepest slot, whether absent, as macOS leaves
+    ``/Volumes`` when a drive unmounts, or a leftover directory; which of them a
+    drive that is away mounts at is :func:`away_slot`'s to say. Raises over
+    a permission refusal from :func:`is_mount_point` underneath, since a slot
+    that cannot be read is not a slot with nothing in it.
+    """
+    slots = mount_location_ancestors(path)
+    if not slots or any(slot_holds_a_volume(slot) for slot in slots):
+        return None
+    return slots[0]
+
+
+def away_slot(path: Path) -> Path | None:
+    """The mount slot of a drive that is away, on the way down to ``path``, or None (U982).
+
+    The question asked before anything is made under ``path``. A slot that holds
+    no volume and is absent is a drive away whatever else is mounted, as macOS
+    leaves ``/Volumes`` when a drive unmounts, so nothing may be made in its
+    place. One that is there and holds no volume is what an ejected drive left
+    behind only when ``path`` sits on the disk the mount folders live on: a
+    volume mounted at the mount folder itself, deeper than a slot, or at a depth
+    the table does not declare leaves the slot empty while holding ``path``, the
+    exception R-2096 drew for the acknowledgment. Raises over a permission
+    refusal, as :func:`unmounted_slot` does.
+    """
+    slot = unmounted_slot(path)
+    if slot is None:
+        return None
+    # The shallowest slot that is gone is where the drive mounts: under a Linux
+    # mount folder read at two depths, the deeper may be a folder on the drive.
+    # Of slots all left behind, the deepest, as udisks mounts under a user's
+    # folder; a drive mounted one level in by hand and left is named too deep.
+    absent = [one for one in mount_location_ancestors(path) if not _present(one)]
+    if absent:
+        return min(absent, key=lambda one: len(one.parts))
+    mount = containing_mount(Path(path))
+    beside = any(
+        mount == folder or folder in mount.parents for folder, _depth in volume_mount_locations()
+    )
+    return None if beside else slot
+
+
+def _present(path: Path) -> bool:
+    """Whether ``path`` is there at all, a permission refusal raised rather than read as no."""
+
+    def look() -> bool:
+        os.lstat(path)
+        return True
+
+    return _no_unless_refused(look)
+
+
+# Platform seam: the power source
+
+#: macOS's own power report, by its absolute path, since a launchd job's PATH
+#: is not a shell's. Its first line names the source the machine draws from.
+PMSET: tuple[str, ...] = ("/usr/bin/pmset", "-g", "batt")
+#: Long enough for a dark wake, short enough that a hung probe never holds a pass.
+POWER_PROBE_SECONDS = 5
+_POWER_SOURCES: Mapping[str, bool] = MappingProxyType(
+    {"'Battery Power'": True, "'AC Power'": False}
+)
+
+
+def on_battery() -> bool | None:
+    """Whether this machine draws from its battery now, or None when that is unread.
+
+    For the night pass's record (U982): a Mac asleep on battery unmounts its
+    external drives, so a reader sees that pattern without the power log. None
+    wherever ``pmset`` is absent, refuses, hangs, fails or names another source
+    (a UPS among them), and never raises, since a note must not stop a pass.
+    """
+    import subprocess
+
+    try:
+        done = subprocess.run(
+            list(PMSET), capture_output=True, text=True, timeout=POWER_PROBE_SECONDS, check=False
+        )
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if done.returncode != 0:
+        return None
+    first = (done.stdout or "").splitlines()[:1]
+    for source, battery in _POWER_SOURCES.items():
+        if first and source in first[0]:
+            return battery
+    return None
 
 
 def root_can_be_created(configured_root: Path | str) -> bool:

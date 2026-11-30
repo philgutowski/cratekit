@@ -426,7 +426,7 @@ def read_tree(db: Any, declared: Any, registry: Any) -> Tree:
     for folder in am._children(db, am.tree_root(db, declared, registry)):
         if not rb_writer.is_folder(folder):
             continue
-        for row in filter(am._plain, am._children(db, folder.ID)):
+        for row in filter(rb_writer.is_plain_playlist, am._children(db, folder.ID)):
             key = (str(folder.Name), str(row.Name))
             # TWO OF ONE NAME ARE NOT A PLACE A NAME DECIDES: neither is joined.
             playlists[key] = "" if key in playlists else str(row.ID)

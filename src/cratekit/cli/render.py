@@ -118,8 +118,11 @@ _ADVICE: Mapping[Remedy, str] = {
         "no provider session is stored and crate login cannot mint one, it only records "
         "one; " + _PROVIDER_SESSION_PROCEDURE
     ),
+    # Also a session that signed in as an account other than the library's (U976),
+    # whose fix is the same: a session for the right account, minted and recorded.
     Remedy.REAUTHENTICATE_PROVIDER: (
-        "the provider rejected the stored session and crate login cannot mint another, it "
+        "the provider rejected the stored session, or it signed in as an account other "
+        "than the one this library is bound to, and crate login cannot mint another, it "
         "only records one; " + _PROVIDER_SESSION_PROCEDURE
     ),
     Remedy.PAUSE_AND_CHECK_ACCOUNT: (

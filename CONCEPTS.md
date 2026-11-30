@@ -251,6 +251,20 @@ step through its own verb, writing only the rows the backlog showed.
 
 *Avoid:* adoption's **withheld**, which is a routed row the plan will not place.
 
+### Account binding
+The record tying a library to the streaming account its account state
+describes, `provider_account` in the library's state (U976): the provider and
+the account's own id. Bound by the first account session that opens, checked
+where every account login completes (`acquire/account_binding`), and changed
+only by `crate account rebind` at a terminal over a library holding no account
+state, or only state its binding adopted. SURVIVES rollback, since the account does not roll back.
+- **Mismatch**: the stored session signed in as another account, or did not
+  say which; refused `provider-account-mismatch` before any account call. A
+  download job parks on it rather than failing its items.
+- **Adopted**: the account state a library already held when it was bound,
+  named in the record. Nothing proved it was that account's, so rebind may
+  release an adopted binding over it, the way back from a wrong first login.
+
 ### Provider gate
 The one seam every streaming provider call passes, `core/provider_gate`, on the
 transport of every client. It paces calls machine wide, honours `Retry-After`,
@@ -1043,14 +1057,18 @@ days old or with no age) and `ok`. A source that cannot be read is
 ### Night pass
 `crate sync night` (`cli/sync_night.py`, U293): `crate sync land` run with
 nobody watching, for a schedule overnight, stopping at the landing's gate. It
-answers no gate, refuses beside rekordbox, a live job driver, the staging lock
-and a staging folder holding what a landing takes, holds the **night's
+answers no gate, refuses first when the library root or the staging folder is
+on a drive that is not mounted (`library-volume-not-mounted`, U982), then beside
+rekordbox, a live job driver, the staging lock and a staging folder holding
+what a landing takes, holds the **night's
 budget** (`[provider] night_calls`, 1,200, noon to noon across every firing,
 read off the gate's running total and charged before the first call; one
 firing's line is the lower of what is left and one command's ceiling, and its
 hour is lowered to `[provider] night_calls_per_hour`, 600; a call past it parks
 as `provider-night-budget`), continues its own pass a wait would mend, and
-leaves one line, doctor's `sync.night`, that `--last` prints with its fields. A
+leaves one line, doctor's `sync.night`, that `--last` prints with its fields;
+its record carries `on_battery` where `pmset` answered, which `--last` prints as
+the latest firing's power at the start. A
 refused firing keeps a pass still owed; a wait whose pass has landed since, by
 its native landing's record, reads `settled`.
 

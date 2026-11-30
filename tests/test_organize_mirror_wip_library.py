@@ -258,3 +258,62 @@ def test_the_title_rule_the_mirror_and_sync_pair_share():
     assert mirror.wip_title(("WIP", "Phil", "Older", SET)) == ""
     assert mirror.wip_title(("GIG READY", "Phil", SET)) == ""
     assert mirror.wip_title(("WIP",)) == ""
+
+
+# 2. A row of no recorded kind (U979)
+
+
+def test_the_measured_null_kind_row_leaves_the_wip_read_as_it_is_without_it(cfg, db, monkeypatch):
+    """The fixture's soft deleted, nameless, parentless row is in the table and changes nothing."""
+    (found,) = [row for row in db.get_playlist() if row.Attribute is None]
+    assert found.Name is None and found.ParentID is None and rb_writer.node_removed(found)
+    Tree(cfg, db)
+    Wip(db).playlist("warmup", "1")
+    folder = _wip(_read(cfg, db, monkeypatch))
+    assert _shape(folder) == {"WIP warmup": ["1"]} and folder.unmirrored == ()
+
+
+def _kindless(db, name: str, parent):
+    made = db.create_playlist(name, parent=parent)
+    db.add_to_playlist(made, "2")
+    made.Attribute = None
+    db.session.commit()
+    return made
+
+
+def test_a_live_null_kind_row_under_wip_is_named_and_not_mirrored(cfg, db, monkeypatch):
+    Tree(cfg, db)
+    wip = Wip(db)
+    phil = wip.sub("Phil")
+    wip.playlist(SET, "1", under=phil)
+    _kindless(db, "kindless", phil)
+    _kindless(db, "at the top", wip.root)
+    folder = _wip(_read(cfg, db, monkeypatch))
+    assert _shape(folder) == {f"Phil {SET}": ["1"]}
+    named = dict(folder.unmirrored)
+    assert set(named) == {
+        "Phil / kindless, a playlist row of no recorded kind",
+        "at the top, a playlist row of no recorded kind",
+    }
+    assert "copies nothing of it" in named["at the top, a playlist row of no recorded kind"]
+
+
+def test_a_live_null_kind_row_under_a_genre_folder_is_not_mirrored(cfg, db, monkeypatch):
+    tree = Tree(cfg, db)
+    tree.playlist(DEEP, "Low", "1")
+    _kindless(db, "kindless", tree.folder(DEEP))
+    read = _read(cfg, db, monkeypatch)
+    (genre,) = [one for one in read.folders if one.name == DEEP.display]
+    assert [source.name for source in genre.playlists] == [mirror.title(DEEP.display, "Low")]
+
+
+def test_the_edit_rule_reads_no_kindless_row_under_a_genre_folder(cfg, db):
+    from cratekit.core import active_taxonomy, tree_registry
+    from cratekit.organize import mirror_edits as edit_rule
+
+    tree = Tree(cfg, db)
+    tree.playlist(DEEP, "Low", "1")
+    _kindless(db, "kindless", tree.folder(DEEP))
+    read = edit_rule.read_tree(db, active_taxonomy.load(cfg), tree_registry.read(cfg))
+    assert (DEEP.display, "Low") in read.playlists
+    assert (DEEP.display, "kindless") not in read.playlists

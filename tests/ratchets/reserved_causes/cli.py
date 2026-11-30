@@ -3,6 +3,7 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    'cli/verbs/account.py': ['internal-error', 'provider-account-rebind-no-terminal'],  # 2026-11-30, U976
     'cli/__init__.py': [
         'config-unusable',
         # 2026-11-06, R-1334: 'decision-required' left, the screen test moved to render.
@@ -233,6 +234,7 @@ KEBAB_LITERALS = {
         'intake-list-unusable',
         'internal-error',
         'job-driver-held',
+        'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
         'nothing-new',
         'refused-by-policy',
         'sync-night-status-unwritten',
@@ -337,6 +339,7 @@ NAMED_WITH_OWN = {
 
 LITERAL_HOLDERS = {
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
+    'cli/verbs/account.py': ['internal-error', 'provider-account-rebind-no-terminal'],  # 2026-11-30, U976
     'cli/label_sync.py': ['intake-list-unusable'],  # 2026-11-11, R-1499 round one.
     # 2026-10-28, U152: the sync pass driver joined. 2026-11-01, U190: five
     # moved to ``cli/tail.py`` with the tail and the landing.
@@ -350,7 +353,13 @@ LITERAL_HOLDERS = {
     ],
     # 2026-11-01, U190: the tail and the landing, lifted out of the sync pass driver.
     # 2026-11-21, U293: the night pass joined.
-    'cli/sync_night.py': ['intake-list-unusable', 'internal-error', 'job-driver-held', 'refused-by-policy'],
+    'cli/sync_night.py': [
+        'intake-list-unusable',
+        'internal-error',
+        'job-driver-held',
+        'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
+        'refused-by-policy',
+    ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'cli/tail.py': [
         'backup-acknowledgment-missing',

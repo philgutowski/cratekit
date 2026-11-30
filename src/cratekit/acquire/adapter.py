@@ -22,11 +22,14 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from cratekit.core.cause import answered_not_found
 from cratekit.core.config import RemediedError
 from cratekit.core.provider_gate import GateSettings
+
+if TYPE_CHECKING:  # pragma: no cover - read only by the annotation
+    from cratekit.acquire import account_binding
 
 # Remediation vocabulary
 
@@ -458,6 +461,9 @@ class AdapterSettings:
     #: The provider gate's numbers off ``[provider]`` (R-705), so the vendored
     #: session paces like the catalogue and the account.
     gate: GateSettings = GateSettings()
+    #: Where the library's account binding lives (U976), which a download's login
+    #: is held to; None only for settings built with no library.
+    binding: account_binding.Where | None = None
 
     def __post_init__(self) -> None:
         if self.concurrency < 1:
@@ -468,13 +474,16 @@ class AdapterSettings:
     @classmethod
     def from_config(cls, cfg: object) -> AdapterSettings:
         """Build settings from a config passed in, so two policies fit one process."""
+        # Here, so the contract's importers load no state module (doctor's help).
+        from cratekit.acquire import account_binding  # noqa: PLC0415
+
         acquisition = cfg.acquisition  # type: ignore[attr-defined]
         paths = cfg.paths  # type: ignore[attr-defined]
         return cls(
             download_staging=Path(paths.download_staging), quality=acquisition.quality,
             lossless_policy=LosslessPolicy(acquisition.lossless_policy),
             pacing_delay_s=acquisition.pacing_delay_s, concurrency=acquisition.concurrency,
-            gate=GateSettings.from_config(cfg),
+            gate=GateSettings.from_config(cfg), binding=account_binding.where(cfg),
         )
 
 
@@ -701,7 +710,8 @@ class BaseAdapter:
         """Run one acquisition, with the credential live only for its duration.
 
         Adapter failures are caught HERE because both can occur before a source
-        exists, and a caller always gets a result rather than an exception.
+        exists, and a caller gets a result rather than an exception for them; a
+        refusal of the library's account binding (U976) escapes as itself.
         """
 
         ordered = tuple(requests)

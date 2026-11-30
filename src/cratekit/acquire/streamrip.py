@@ -12,7 +12,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
-from cratekit.acquire import provider_session
+from cratekit.acquire import account_binding, provider_session
 from cratekit.acquire.adapter import (
     AdapterAuthFailed,
     AdapterBroken,
@@ -105,6 +105,9 @@ class _StreamripSource:
                 f"{DISTRIBUTION} could not authorise the stored session ({exc})",
                 remedy=Remedy.REAUTHENTICATE_PROVIDER,
             ) from exc
+        # Held to the library's account (U976); a client that does not say whose
+        # it is is never taken as a match.
+        account_binding.require(self._settings.binding, account_binding.account_of(self._client))
 
     def offer(self, request: TrackRequest) -> Offer:
         """Ask the tool for its tier and answer in the contract's vocabulary.

@@ -76,6 +76,37 @@ sign in that the keychain cannot take is not stored, and the verb goes on: it
 says so in a `provider-session-not-stored` warning beside its own answer, and
 the next run signs in again from the stored session.
 
+A library is bound to the streaming account its account state describes: its
+paired playlists, the marks a pass wrote, the outbound ledger and the playlist
+cursors. The binding is one record in the library's state, the provider and the
+account's own id, nothing else about you. A library with no binding takes one
+from the first account session that opens, and that run says so in a
+`provider-account-bound` warning. After that, every verb that opens the account
+(a list, a pair read, a mark, a mirror, a download) compares the signed in
+account with the record before it calls the account, and a session signed in
+as another account, or one that does not say which account it is, is refused
+with `provider-account-mismatch`: sign in as the recorded account with
+`crate login provider-session`. Cratekit's app credentials, used for catalogue
+lookups, are never checked themselves, but a verb reaches them only through the
+account's sign in, so a catalogue lookup is refused under a mismatch too. A
+download job refused this way is blocked rather than failed: its items stay
+queued, and `crate job resume` runs them once the right account is signed in.
+A library whose music folder is not there is never bound or released, since
+its record cannot be read; the run refuses with `library-volume-unmounted`. A rehearsal reads the
+same record, so it refuses as the live run would. `crate doctor` reports the binding as `account.binding`:
+the recorded account, whether the stored session last signed in as it, and an
+unbound library as a note.
+
+To bind a library to another account, run `crate account rebind` from a
+terminal and answer its gate. It refuses while the library holds any account
+state, naming what holds it, since moving that state to another account is not
+supported. The one exception is a binding taken over state the library already
+held, which the binding's warning names: nothing proved that state was the
+binding account's, so if the first sign in was the wrong login, rebind releases
+it, showing what is held, and you then sign in as the right account. It removes
+the binding and opens no account; the next account verb binds the account the
+stored session signs in as.
+
 ## How it works
 
 Cratekit reaches your rekordbox library three ways:
@@ -438,6 +469,12 @@ unattended run needs, each a refusal before any provider call:
   acknowledgment, never writes the database and never opens rekordbox. The
   tail's own `name apply` confirm is the one answer in its chain, as in any
   pass.
+- It refuses first while the library root or the staging folder is on a
+  drive that is not mounted, as `library-volume-not-mounted`, before any
+  provider call. A Mac asleep on battery unmounts its external drives, so a
+  firing in a dark wake meets the drive away; keep the Mac awake with the
+  drive attached at the night's hour, or move the hour with `crate schedule
+  install --at`. No grant of Full Disk Access helps here.
 - It refuses while rekordbox or `rekordboxAgent` is up, while any job has a
   live driver, and while another pass holds the staging lock.
 - A new night pass refuses while the staging folder holds anything a landing
@@ -456,7 +493,10 @@ unattended run needs, each a refusal before any provider call:
   `sync.night`, and `crate sync night --last` prints the line and, a row
   each, the outcome, the gate's run, the pass run, the pass name, the
   staging folder, what to do next and any track the download refused, and
-  runs nothing (`--output json` carries them under `data.summary.night`). A
+  runs nothing; where `pmset` answers, the record also says, as
+  `on_battery`, whether the Mac drew from its battery when the firing
+  started, and `--last`'s power at the start row says it for the latest
+  firing, a refused one kept beside a pass still owed included (`--output json` carries them under `data.summary.night`). A
   firing that refuses keeps a pass still waiting or still to continue, and
   says it was refused in front of the line. A wait whose pass has since
   landed, by its native landing's record, reads as `settled`; an answered
@@ -1367,8 +1407,9 @@ repeatable, plans just those steps; a side with no kind named is not asked.
   account root folder `WIP`: one directly under it as `WIP <playlist>`, one in
   a subfolder as `<subfolder> <playlist>`, so `WIP / Phil / deep and soulful`
   becomes `Phil deep and soulful`. A playlist `sync pair` keeps (a custom
-  playlist twin is one), a smart playlist and a folder two levels down are
-  named on the step and not mirrored, and with no `WIP` folder a fact says so.
+  playlist twin is one), a smart playlist, a folder two levels down and a row
+  rekordbox records no kind for (neither playlist nor folder) are named on the
+  step and not mirrored, and with no `WIP` folder a fact says so.
   An edit you make on Tidal to a WIP playlist stays as you made it and is not
   taken into rekordbox; a WIP playlist you delete or move out of `WIP` keeps
   its account playlist.
@@ -2114,8 +2155,9 @@ crate fork --target /path/to/second-drive --drive-name source
   they are; under any other name rekordbox remaps its stored paths itself. They sign in to their own
   streaming account (`docs/adapters.md`), set their own `[backup]`
   destinations in setup, and take their first `crate backup run`. `crate
-  doctor` on a fresh fork shows no pairs, no marks, no watermarks and that no
-  backup has run.
+  doctor` on a fresh fork shows no pairs, no marks, no watermarks, a library
+  not yet bound to a streaming account, and that no backup has run. The fork's
+  first account verb binds it to the account they signed in as.
 
 ## Answering a gate
 
@@ -2237,6 +2279,7 @@ without one; the menu bar app answers as `app`.
 | `restore.run.confirm` | restore | `restore run` |
 | `session.ack.backup` | acknowledged | `session ack` |
 | `session.release.confirm` | release | `session release` |
+| `account.rebind.confirm` | rebind | `account rebind` |
 | `write.cloudsync.unreadable` | proceed | any database writer |
 
 \* Not explicit: also answered inline with `-d GATE=OPTION`.
@@ -2354,6 +2397,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
 | `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
 | `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
+| `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |
 | `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |

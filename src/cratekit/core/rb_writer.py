@@ -83,10 +83,12 @@ from cratekit.core.rb_nodes import ensure_folder as ensure_folder
 from cratekit.core.rb_nodes import ensure_my_tag_value as ensure_my_tag_value
 from cratekit.core.rb_nodes import ensure_playlist as ensure_playlist
 from cratekit.core.rb_nodes import is_folder as is_folder
+from cratekit.core.rb_nodes import is_plain_playlist as is_plain_playlist
 from cratekit.core.rb_nodes import move_playlist_node as move_playlist_node
 from cratekit.core.rb_nodes import my_tag_writable as my_tag_writable
 from cratekit.core.rb_nodes import node_change_violations as node_change_violations
 from cratekit.core.rb_nodes import node_tables as node_tables
+from cratekit.core.rb_nodes import playlist_kind as playlist_kind
 from cratekit.core.rb_nodes import remove_memberships as remove_memberships
 from cratekit.core.rb_nodes import remove_playlist_node as remove_playlist_node
 from cratekit.core.rb_nodes import top_level_folders as top_level_folders

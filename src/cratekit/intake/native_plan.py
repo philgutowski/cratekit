@@ -674,7 +674,7 @@ def analyze_playlist(db: Any, root_id: str) -> Any | None:
     for row in list(db.get_playlist(Name=ANALYZE)):
         if str(getattr(row, "ParentID", "") or "") != str(root_id):
             continue
-        if rb_writer.node_removed(row) or int(getattr(row, "Attribute", -1)) != 0:
+        if rb_writer.node_removed(row) or not rb_writer.is_plain_playlist(row):
             continue
         return row
     return None

@@ -26,6 +26,7 @@ from typing import Any
 
 import tomli_w
 
+from cratekit.acquire import account_binding
 from cratekit.acquire.adapter import AdapterAuthFailed, AdapterBroken, AdapterError, Remedy
 from cratekit.core import config, provider_gate, secrets
 from cratekit.core.cause import CratekitError, answered_status, failure_links
@@ -374,6 +375,26 @@ class HeldSession:
     blob: str = field(repr=False)
     #: The app client :func:`catalogue_client` built beside it, or None.
     app: Any = None
+    #: The account the login answered with (U976), asked at most once per process.
+    account: str | None = None
+    #: Whether :attr:`account` has been read, so a client that did not say is asked once.
+    identified: bool = False
+
+
+def _held_to(session: HeldSession, cfg: Any) -> None:
+    """Hold the library to the account this session signed in as (U976).
+
+    Every opener reaches it, on a fresh login and on every reuse, before the
+    session is handed out, so nothing lists, reads or writes on another
+    account. The account is read off the login's own answer, or asked once.
+    """
+    place = account_binding.where(cfg)
+    if place is None:
+        return
+    if not session.identified:
+        session.account = account_binding.identify(session.client)
+        session.identified = True
+    account_binding.require(place, session.account)
 
 
 #: The session this process holds, or None.
@@ -419,12 +440,23 @@ def _watch(session: HeldSession) -> None:
     transport.request = watched
 
 
+def hold_to(cfg: Any) -> None:
+    """Hold ``cfg``'s library to the held session's account (U976), for an opener
+    that reuses what it built over the held session rather than asking
+    :func:`session_for` again. A file read, plus the one question of whose the
+    session is when the held session has not yet been asked."""
+    current = _HELD
+    if current is not None:
+        _held_to(current, cfg)
+
+
 def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION) -> HeldSession:
     """The process's logged in session, opened once and reused (U261).
 
     A reuse asks the gate and reads the keychain once, reusing the client only while
     the keychain holds the session it was opened from. The app client is held with it
-    (R-1218).
+    (R-1218). Both the open and every reuse hold ``cfg``'s library to the account
+    the session signed in as (U976), so a verb never checks for itself.
     """
     global _HELD
     settings = (
@@ -441,18 +473,22 @@ def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION
             drop(current)
             raise _to_auth_failure(exc) from exc
         if _canonical(stored) == current.blob:
+            _held_to(current, cfg)
             if current.app is None:
                 current.app = catalogue_client(current.client, gate=current.gate)
             return current
     forget()
     gate = provider_gate.Gate(settings)
     client, refreshed = _login(name, gate)
-    app = catalogue_client(client, gate=gate)
     blob = _canonical(refreshed)
     opened = HeldSession(
         name=str(name), settings=settings, gate=gate, client=client,
-        blob=blob if blob is not None else "", app=app,
+        blob=blob if blob is not None else "",
     )
+    # Checked before the app client or any account call (U976); a refusal, like
+    # a failed login, holds nothing.
+    _held_to(opened, cfg)
+    opened.app = catalogue_client(client, gate=gate)
     _watch(opened)
     _HELD = opened
     return opened
@@ -512,5 +548,6 @@ __all__ = [
     "SESSION_FIELDS", "SESSION_REFUSED_STATUSES", "TOML", "Codec", "ProviderUnavailable",
     "SessionScope", "SESSION_NOT_STORED", "SESSION_PREFIX", "STORE_FAILURES", "answered_status",
     "captured", "catalogue_client", "client_session", "drop", "failure_links", "forget", "held",
+    "hold_to",
     "materialised_session", "session_for", "sweep_orphans", "unstored", "write_back",
 ]
