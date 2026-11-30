@@ -137,12 +137,17 @@ TOGGLE_HOMES = {
 #: place a head is rendered, and building it in a feature package would undo what the
 #: refactor is for. U331 (#980) counts it as an interface name.
 #:
+#: 2026-11-30, U979, raised by two for rb_writer.playlist_kind and rb_writer.is_plain_playlist,
+#: the one reading of a playlist row's kind: intake and organize spelled int(Attribute) by
+#: hand four times, and a NULL kind raised there or was read as a playlist. Put to the
+#: coordinator on the card's thread; the conservative call taken while it was open.
+#:
 #: U331 lowered it from 453 to 432, the count measured once every reach went through the
 #: list: a name re-exported by a listed module replaced the one it stood for,
 #: ``Config.membership()`` replaced ``profiles.resolve``, and the names of the modules that
 #: moved to the feature that used them (``held_plan`` to sync, ``rehearsal`` and ``drift`` to
 #: intake) are core names no longer.
-CORE_NAMES_CEILING = 432
+CORE_NAMES_CEILING = 434
 
 
 # ── Fixtures: a package of synthetic modules ─────────────────────────────────
