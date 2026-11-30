@@ -1,7 +1,10 @@
 """``crate account rebind``: a person releases a library from its streaming account (U976).
 
-The one way a library's binding changes. It refuses while the library holds
-any account state, naming what holds it, unless the binding adopted that state
+The one way a library's binding changes. It refuses while the library has an
+open job that may open the account, naming each, adopted binding or not, since
+that work was approved against the account bound now and would run on
+whichever signs in next (R-2140). It refuses while the library holds any
+account state, naming what holds it, unless the binding adopted that state
 when it was taken (``account_binding.assert_unheld``), and refuses without a controlling
 terminal, since a rebinding nobody sat at is the swap the binding exists to
 stop. Its gate is explicit, so the invocation that raises it cannot answer it.
@@ -13,14 +16,28 @@ Beside ``crate login``, the other verb about the streaming account's session.
 
 from __future__ import annotations
 
+import sqlite3
+
 from cratekit.acquire import account_binding
 from cratekit.cli.output import Envelope, load_config
-from cratekit.core import session
+from cratekit.core import jobs, session
 from cratekit.core.cause import CratekitError, Outcome, Scope, refuse
 from cratekit.core.exit_codes import Remedy
 
 #: The gate this verb asks, by name.
 GATE = "account.rebind.confirm"
+
+#: The job kinds that never open the streaming account, by handler key. Every
+#: other open job of the library is account work a rebind refuses over, a key
+#: this build does not know included, so a worker added later counts until it
+#: is declared here (R-2140).
+OFF_ACCOUNT_JOBS: frozenset[str] = frozenset({
+    "adopt.apply", "adopt.move", "adopt.scan", "analyze.restamp", "analyze.run",
+    "analyze.vocals", "backup.run", "master", "rebuild", "route.resort", "tag.retag",
+})
+
+#: How a job queue that cannot be read is named, since what it holds is not known.
+QUEUE_UNREADABLE = "the job queue (unreadable)"
 
 
 def build_rebind(parser, entry) -> None:
@@ -40,6 +57,43 @@ def _gate(entry):
     )
 
 
+def account_jobs(cfg) -> tuple[str, ...]:
+    """Each open job of this library that may open the account, named (R-2140).
+
+    Read off the queue without writing it, so a library with no queue has
+    none. A queue that cannot be read is named as holding; an unknown state
+    reads as open, as the store reads it.
+    """
+    try:
+        found = jobs.read_jobs(jobs.queue_path(cfg))
+    except (sqlite3.Error, OSError):
+        return (QUEUE_UNREADABLE,)
+    return tuple(
+        f"job {job.job_id} ({job.handler_key}, {job.state})"
+        for job in found
+        if job.is_open()
+        and job.library_id == cfg.library.volume_id
+        and job.handler_key not in OFF_ACCOUNT_JOBS
+    )
+
+
+def _refuse_open_work(cfg, record) -> None:
+    work = account_jobs(cfg)
+    if work:
+        raise refuse(
+            "provider-account-rebind-held",
+            f"this library has account work still open ({', '.join(work)}), approved "
+            f"against the account it is bound to, which would run on whichever account "
+            f"signs in next, so it was not rebound",
+            steps=(
+                "finish each job with crate job resume, or stop it with crate job cancel",
+                "then run crate account rebind again",
+            ),
+            scope=Scope.RUN,
+            detail={"jobs": list(work), "record": str(record)},
+        )
+
+
 def rebind(ctx, *, terminal=None) -> Envelope:
     """Refuse over held account state, show the binding, ask, and remove it.
 
@@ -56,6 +110,9 @@ def rebind(ctx, *, terminal=None) -> Envelope:
     except CratekitError:
         shown = "unreadable"
     # Before the question, so nobody is asked a rebinding that cannot happen.
+    # The invocation that carries the answer runs this again, so work queued
+    # while the question waited refuses it too.
+    _refuse_open_work(cfg, place.record)
     holding = account_binding.assert_unheld(cfg)
     probe = terminal or session.has_controlling_terminal
     if not probe():

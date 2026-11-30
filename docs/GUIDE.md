@@ -103,9 +103,14 @@ state, naming what holds it, since moving that state to another account is not
 supported. The one exception is a binding taken over state the library already
 held, which the binding's warning names: nothing proved that state was the
 binding account's, so if the first sign in was the wrong login, rebind releases
-it, showing what is held, and you then sign in as the right account. It removes
-the binding and opens no account; the next account verb binds the account the
-stored session signs in as.
+it, showing what is held, and you then sign in as the right account. It also
+refuses while the library has an open job that may open the account, a queued
+favourites sweep, export, download or label import, naming each, binding
+adopted or not, since that work was approved against the account bound now and
+would run on whichever signs in next: finish it with `crate job resume` or stop
+it with `crate job cancel`, then rebind. It removes the binding and opens no
+account; the next account verb binds the account the stored session signs in
+as.
 
 ## How it works
 
