@@ -14,11 +14,11 @@ new = '''    if isinstance(value, int):'''
 
 [[rows]]
 id = "A02_absent_root_binds"
-description = "require: a library whose root is not there is bound to whoever signs in, its record read as absent"
+description = "require: a library that is not there is bound to whoever signs in, its record read as absent"
 file = "src/cratekit/acquire/account_binding.py"
 surface = "user"
 tests = ["tests/test_account_binding.py"]
-old = '''        _require_root(place)
+old = '''        require_library(place)
         with _locked(place, "binding it"):'''
 new = '''        with _locked(place, "binding it"):'''
 
