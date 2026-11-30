@@ -360,6 +360,50 @@ def test_a_record_that_cannot_be_read_from_disk_is_unreadable(cfg, monkeypatch):
     assert path.is_dir()
 
 
+def test_a_first_open_that_lost_the_race_reads_the_winner_under_the_lock(cfg, monkeypatch):
+    """Two first opens bind one account: the second reads again once it holds the lock."""
+    import contextlib
+
+    place = account_binding.where(cfg)
+    real = account_binding._locked
+
+    @contextlib.contextmanager
+    def raced(where, doing):
+        bind(cfg, THEIRS)  # the other open bound while this one waited
+        with real(where, doing):
+            yield
+
+    monkeypatch.setattr(account_binding, "_locked", raced)
+
+    cause = refusal(lambda: account_binding.require(place, MINE))
+
+    assert cause.reason == "provider-account-mismatch"
+    assert (cause.detail["recorded"], cause.detail["signed_in"]) == (THEIRS, MINE)
+    assert recorded(cfg)["account"] == THEIRS
+    assert account_binding.bound_notes() == ()
+
+
+def test_a_bind_that_cannot_take_the_lock_refuses_and_writes_nothing(cfg, monkeypatch):
+    class Unavailable:
+        def __init__(self, path):
+            self.path = path
+
+        def __enter__(self):
+            raise config.ConfigLockUnavailable(f"{self.path} is held")
+
+        def __exit__(self, *exc):
+            return False
+
+    unavailable = Unavailable
+
+    monkeypatch.setattr(config, "exclusive_lock", unavailable)
+
+    cause = refusal(lambda: account_binding.require(account_binding.where(cfg), MINE))
+
+    assert cause.reason == "provider-account-record-unreadable"
+    assert recorded(cfg) is None
+
+
 def test_a_reused_session_is_checked_again_for_another_library(cfg, tmp_path, monkeypatch):
     signed_in(monkeypatch, MINE)
     provider_session.session_for(cfg)
