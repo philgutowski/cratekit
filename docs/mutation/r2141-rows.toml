@@ -1,0 +1,51 @@
+name = "r2141"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_logged_in_gate"
+description = "streamrip_account_of: drop the logged_in gate, so a client whose login never ran is taken as its configured account"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    if getattr(client, "logged_in", None) is not True:
+        return None'''
+new = '''    if False:
+        return None'''
+
+[[rows]]
+id = "M2_logged_in_truthy"
+description = "streamrip_account_of: accept any truthy logged_in instead of True"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    if getattr(client, "logged_in", None) is not True:'''
+new = '''    if not getattr(client, "logged_in", None):'''
+
+[[rows]]
+id = "M3_id_reading"
+description = "streamrip_account_of: return config.user_id raw rather than through _id, so an int, an empty string or a bool is taken as an account"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding.py"]
+old = '''    return _id(getattr(getattr(client, "config", None), "user_id", None))'''
+new = '''    return getattr(getattr(client, "config", None), "user_id", None)'''
+
+[[rows]]
+id = "M4_adapter_reads_old_place"
+description = "streamrip authenticate: read user.id again, the defect R-2141 records"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_adapter_contract.py"]
+old = '''            self._settings.binding, account_binding.streamrip_account_of(self._client)'''
+new = '''            self._settings.binding, account_binding.account_of(self._client)'''
+
+[[rows]]
+id = "M5_adapter_skips_binding"
+description = "streamrip authenticate: drop the binding check, so any account downloads into a bound library"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_adapter_contract.py"]
+old = '''        account_binding.require(
+            self._settings.binding, account_binding.streamrip_account_of(self._client)
+        )'''
+new = '''        pass'''
