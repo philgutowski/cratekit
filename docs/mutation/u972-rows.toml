@@ -1,0 +1,88 @@
+name = "u972"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_standard_vocal_off"
+description = "drift.NORMAL_SETTINGS: the standard back to Vocal off, so every printed visit step and the landing's warning tell Phillip the old standard"
+file = "src/cratekit/intake/drift.py"
+surface = "user"
+tests = ["tests/test_drift.py", "tests/test_rekordbox_visit_skill.py", "tests/test_intake_land_dyn_native.py", "tests/test_sync_land.py", "tests/test_label_sync_go.py"]
+old = '''    "Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off"'''
+new = '''    "Analysis Mode Normal, high precision off, BPM/Grid, Phrase and KEY on, Vocal off, CUE off"'''
+
+[[rows]]
+id = "M2_standard_drops_cue"
+description = "drift.NORMAL_SETTINGS: CUE left out of the standard, so the printed steps no longer say the field the dialog must show off"
+file = "src/cratekit/intake/drift.py"
+surface = "user"
+tests = ["tests/test_drift.py", "tests/test_rekordbox_visit_skill.py", "tests/test_intake_land_dyn_native.py", "tests/test_sync_land.py", "tests/test_label_sync_go.py"]
+old = '''    "Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off"'''
+new = '''    "Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on"'''
+
+[[rows]]
+id = "M3_tail_auto_step_vocal_off"
+description = "tail.AUTO_ANALYSIS_STEP: its own Vocal and CUE off back, so the sync stop's printed step says OK on a dialog showing Vocal off"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_drift.py", "tests/test_rekordbox_visit_skill.py", "tests/test_sync_land.py", "tests/test_label_sync_go.py"]
+old = '''    "settings and no field set otherwise, else Cancel it and "'''
+new = '''    "settings with Vocal and CUE off and no field set otherwise, else Cancel it and "'''
+
+[[rows]]
+id = "M4_land_auto_step_vocal_off"
+description = "land_native.AUTO_ANALYSIS_STEP: its own Vocal and CUE off back, so the rows-await-analysis warning says OK on a dialog showing Vocal off"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_drift.py", "tests/test_intake_land_dyn_native.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    "settings and no field set otherwise, else Cancel it and "'''
+new = '''    "settings with Vocal and CUE off and no field set otherwise, else Cancel it and "'''
+
+[[rows]]
+id = "M5_skill_table_vocal_off"
+description = "rekordbox-visit skill: the settings table's Vocal row back to off, so the visit sets and reads back Vocal off"
+file = ".claude/skills/rekordbox-visit/SKILL.md"
+surface = "user"
+tests = ["tests/test_rekordbox_visit_skill.py"]
+old = '''| Vocal | on |'''
+new = '''| Vocal | off |'''
+
+[[rows]]
+id = "M6_skill_dialog_rule_gone"
+description = "rekordbox-visit skill: the rule that the launch dialog is equal only on Vocal on, and is cancelled on Vocal off until A243, removed"
+file = ".claude/skills/rekordbox-visit/SKILL.md"
+surface = "user"
+tests = ["tests/test_rekordbox_visit_skill.py"]
+old = '''**The dialog is equal only when it shows Vocal on**, the table's value in
+step 3.'''
+new = '''The dialog is read against the table in step 3.'''
+
+[[rows]]
+id = "M7_skill_dynamic_run_vocal"
+description = "rekordbox-visit skill: the Dynamic run no longer names Vocal on among the table's fields"
+file = ".claude/skills/rekordbox-visit/SKILL.md"
+surface = "user"
+tests = ["tests/test_rekordbox_visit_skill.py"]
+old = '''2. Analyze Tracks with every field as the table in step 3 says, Vocal on
+   among them, except Analysis Mode'''
+new = '''2. Analyze Tracks with every field as the table in step 3 says
+   except Analysis Mode'''
+
+[[rows]]
+id = "M8_skill_vocal_rows_unnamed"
+description = "rekordbox-visit skill: the rows with no vocal reading are no longer named in the sitting record after the check"
+file = ".claude/skills/rekordbox-visit/SKILL.md"
+surface = "user"
+tests = ["tests/test_rekordbox_visit_skill.py"]
+old = '''`missing` or `unreadable` is named in the sitting record, by its title and'''
+new = '''`missing` or `unreadable` is counted, by its title and'''
+
+[[rows]]
+id = "M9_guide_vocal_off"
+description = "docs/GUIDE.md: the visit's Auto Analysis sentence says Vocal and CUE off again, the standard the sweep forbids"
+file = "docs/GUIDE.md"
+surface = "user"
+tests = ["tests/test_rekordbox_visit_skill.py"]
+old = '''every one of the Normal settings above and no field set
+otherwise'''
+new = '''every one of the Normal settings above with Vocal and CUE off and no field set
+otherwise'''

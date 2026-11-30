@@ -595,7 +595,7 @@ def _colour_notes(placed) -> list[dict[str, str]]:
 AUTO_ANALYSIS_STEP = (
     "or, with Auto Analysis on, open rekordbox with its window in front and press OK "
     "on its Auto Analysis dialog only when it shows every one of those Normal "
-    "settings with Vocal and CUE off and no field set otherwise, else Cancel it and "
+    "settings and no field set otherwise, else Cancel it and "
     "select as above; Auto Analysis runs on its preference's own mode, so the rows "
     f"carrying the dyn My Tag, if any, still take Analyze Tracks with "
     f"{drift.DYNAMIC_SETTINGS}, and then, when they did and a row lacks the tag, one "
