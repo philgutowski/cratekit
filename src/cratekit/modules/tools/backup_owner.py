@@ -4,7 +4,9 @@ Two libraries can back up to one cloud drive only if each keeps to its own
 mirror and archive root, so each carries a marker naming the library it belongs
 to, by volume identity: the snapshot marker's file, ``library-volume.<id>``,
 from :func:`backup.identity_marker`. It sits in the destination's top folder,
-and the mirror's exclude set keeps the sync from deleting it there.
+written as the first act of the first real backup there, before anything is
+sent, so a first backup cut off part way is retried as this library's; the
+mirror's exclude set keeps the sync from deleting it.
 
 :func:`decide` is the rule, over one listing of the destination's top folder;
 :func:`destinations` lists the mirror and the archive root once each and reads
@@ -40,6 +42,9 @@ from cratekit.modules.tools.backup import (
 MIRROR_KEY = "backup.dest"
 ARCHIVE_KEY = "backup.archive_root"
 DESTINATION_KEYS = (MIRROR_KEY, ARCHIVE_KEY)
+#: The files fact's summary key naming the archive root a completed backup
+#: archived into, so an unmarked archive root is vouched for by its own record.
+ARCHIVE_RECORDED = "archive_root"
 
 
 class Verdict(StrEnum):
@@ -118,22 +123,21 @@ def _marker_identities(names: Sequence[str]) -> tuple[str, ...]:
     }))
 
 
-def _same_place(one: str | None, other: str) -> bool:
-    return one is not None and one.rstrip("/") == other.rstrip("/")
+def _same_place(one: object, other: str) -> bool:
+    return isinstance(one, str) and one.rstrip("/") == other.rstrip("/")
 
 
 def decide(
     key: str, location: str, result: CommandResult, *, identity: str | None,
-    recorded: str | None, mirror: str, unread: str = "",
+    vouched: bool = False, unread: str = "",
 ) -> Ownership:
     """The verdict on one destination from its listing.
 
-    ``identity`` is this library's volume identity, ``recorded`` the mirror the
-    files fact records a completed backup to (None when there is none) and
-    ``mirror`` the configured mirror: an unmarked destination holding files is
-    this library's only when the two are the same place, which the archive
-    root reads too, since the facts never named it. ``unread`` is why the
-    facts could not be read, which vouches for nothing and is said.
+    ``identity`` is this library's volume identity. ``vouched`` is whether this
+    library's files fact records a completed backup to this destination (see
+    :func:`_vouched`), the one thing that claims an unmarked destination
+    holding files. ``unread`` is why the facts could not be read, which
+    vouches for nothing and is said.
     """
     marker = identity_marker(identity)
     ours = None if marker is None else marker[len(IDENTITY_MARKER_PREFIX):]
@@ -166,17 +170,25 @@ def decide(
                 )
                 + ". Each library needs its own destination, so nothing was sent or archived; "
                 f"set {key} to a folder of this library's own"
+                + (
+                    f". If it is this same library on a replacement drive, recorded before as "
+                    f"volume {owners[0]}, delete the file {IDENTITY_MARKER_PREFIX}{owners[0]} "
+                    f"from backup.dest and from backup.archive_root (rclone deletefile) and run "
+                    f"this again: this library's own record of its backups then claims them"
+                    if len(owners) == 1 and owners[0]
+                    else ""
+                )
             ),
         )
     held = [name for name in names if name]
     if not held:
         return Ownership(key, location, Verdict.CLAIMABLE, claim=marker)
-    if _same_place(recorded, mirror):
+    if vouched:
         return Ownership(key, location, Verdict.CLAIMED_BY_RECORD, claim=marker)
     why = (
         f"this library's record of its backups could not be read ({unread})"
         if unread
-        else f"this library's record names no completed backup to {mirror}"
+        else f"this library's record of its backups does not name {location}"
     )
     return Ownership(
         key, location, Verdict.UNMARKED,
@@ -189,15 +201,34 @@ def decide(
     )
 
 
-def _recorded_mirror(cfg: config.Config) -> tuple[str | None, str]:
-    """The mirror the files fact records a completed backup to, or None, and
-    why the facts could not be read, or empty. An unreadable fact file is no
-    record: it vouches for no destination."""
+def _files_fact(cfg: config.Config) -> tuple[backup_facts.BackupFact | None, str]:
+    """The files fact, or None, and why the facts could not be read, or empty.
+    An unreadable fact file is no record: it vouches for no destination."""
     try:
-        fact = backup_facts.read_facts(cfg).get(backup_facts.Portion.FILES)
+        return backup_facts.read_facts(cfg).get(backup_facts.Portion.FILES), ""
     except backup_facts.BackupFactsUnreadable as exc:
         return None, str(exc)
-    return (None if fact is None else fact.destination), ""
+
+
+def _vouched(
+    fact: backup_facts.BackupFact | None, key: str, location: str, *, mirror: str
+) -> bool:
+    """Whether the files fact records a completed backup to this destination.
+
+    The mirror is the fact's ``destination``. The archive root is the one the
+    fact records under :data:`ARCHIVE_RECORDED` since U977; a fact from before
+    then names no archive root, and its mirror vouches for the archive root
+    configured beside it, which is how every library backing up today carries
+    on with no step.
+    """
+    if fact is None:
+        return False
+    if key == MIRROR_KEY:
+        return _same_place(fact.destination, location)
+    summary = fact.summary or {}
+    if ARCHIVE_RECORDED in summary:
+        return _same_place(summary[ARCHIVE_RECORDED], location)
+    return _same_place(fact.destination, mirror)
 
 
 def destinations(
@@ -212,14 +243,14 @@ def destinations(
     mirror = str(cfg.backup.dest or "")
     places = ((MIRROR_KEY, mirror), (ARCHIVE_KEY, str(cfg.backup.archive_root or "")))
     results = [(key, location, _listed(runner, rclone, location)) for key, location in places]
-    recorded: str | None = None
+    fact: backup_facts.BackupFact | None = None
     unread = ""
     if any(r.returncode == 0 and r.stdout.strip() for _, _, r in results):
-        recorded, unread = _recorded_mirror(cfg)
+        fact, unread = _files_fact(cfg)
     return tuple(
         decide(
-            key, location, result, identity=whose, recorded=recorded, mirror=mirror,
-            unread=unread,
+            key, location, result, identity=whose,
+            vouched=_vouched(fact, key, location, mirror=mirror), unread=unread,
         )
         for key, location, result in results
     )
@@ -245,8 +276,7 @@ def assert_mirror_restorable(
     """
     location = str(cfg.backup.dest or "")
     found = decide(
-        MIRROR_KEY, location, _listed(runner, rclone, location),
-        identity=identity, recorded=None, mirror=location,
+        MIRROR_KEY, location, _listed(runner, rclone, location), identity=identity,
     )
     if found.verdict is Verdict.UNREADABLE:
         raise BackupRefused(
@@ -274,7 +304,8 @@ def assert_mirror_restorable(
         named = (
             f"is marked as the backup of the library on volume {found.owners[0] or '(empty)'}, "
             f"and {whose}. Restoring it would put another library's files here; if it is "
-            f"the one to restore, name its volume with --snapshot-volume {found.owners[0]}"
+            f"the one to restore, name its volume with --snapshot-volume {found.owners[0]}, "
+            f"which holds the snapshot to that volume too"
         )
     raise BackupRefused(Refusal.DESTINATION_FOREIGN, f"the mirror {location} {named}")
 
@@ -285,17 +316,17 @@ def described(ownership: Ownership) -> str:
     if ownership.verdict is Verdict.OURS:
         return f"{where} is this library's, volume {ownership.owners[0]}"
     if ownership.verdict is Verdict.CLAIMABLE:
-        return f"{where} is empty or absent; the next backup that completes claims it"
+        return f"{where} is empty or absent; the next backup claims it"
     if ownership.verdict is Verdict.CLAIMED_BY_RECORD:
         return (
-            f"{where} holds this library's last completed backup and no marker yet; "
-            f"the next backup that completes marks it"
+            f"{where} is not marked yet, and this library's record of its backups names "
+            f"it; the next backup marks it"
         )
     return ownership.detail
 
 
 __all__ = [
-    "ARCHIVE_KEY", "CLAIMING", "assert_mirror_restorable", "DESTINATION_KEYS", "MIRROR_KEY", "REFUSED", "Ownership",
+    "ARCHIVE_KEY", "ARCHIVE_RECORDED", "CLAIMING", "assert_mirror_restorable", "DESTINATION_KEYS", "MIRROR_KEY", "REFUSED", "Ownership",
     "Verdict", "claim_command", "decide", "described", "destinations", "first_refused",
     "listing",
 ]

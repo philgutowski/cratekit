@@ -357,12 +357,34 @@ def test_a_rehearsal_claims_nothing(ours, remote):
     assert _state(remote, ours) == {"mirror": {}, "archive": {}}
 
 
-def test_a_marker_that_cannot_be_written_is_a_warning_and_not_a_failure(ours, remote):
+def test_a_marker_that_cannot_be_written_stops_the_portion_before_it_sends(ours, remote):
     remote.failing = frozenset({backup.CLAIM_DESTINATION})
     _, done = _backup(ours, remote)
-    assert done.ran
-    codes = [w["code"] for w in done.warnings]
-    assert codes.count(backup.DESTINATION_MARKER_NOT_WRITTEN) == 2, done.warnings
+    assert not done.ran and done.refusal is None
+    assert "failed before sending anything" in done.detail and "could not be written" in done.detail
+    assert backup.MIRROR not in remote.labels()
+    assert _state(remote, ours) == {"mirror": {}, "archive": {}}
+
+
+def test_the_markers_go_before_anything_is_sent(ours, remote):
+    _first(ours, remote)
+    labels = remote.labels()
+    assert labels.index(backup.CLAIM_DESTINATION) < labels.index(backup.MIRROR)
+
+
+def test_an_interrupted_first_backup_is_retried_as_this_librarys(ours, remote):
+    """A first sync cut off part way leaves files and the marker, never files alone."""
+    remote.failing = frozenset({backup.MIRROR})
+    _, failed = _backup(ours, remote)
+    assert not failed.ran and failed.refusal is None
+    assert OUR_MARKER in _state(remote, ours)["mirror"]
+    (remote.place(ours.backup.dest) / "Music").mkdir(parents=True)
+    (remote.place(ours.backup.dest) / "Music" / "partial.flac").write_bytes(b"part")
+
+    remote.failing = frozenset()
+    planned, done = _backup(ours, remote, at=MOMENT + timedelta(hours=1))
+    assert done.ran, planned.detail
+    assert [d["verdict"] for d in planned.destinations] == ["ours", "ours"]
 
 
 # A marker whose identity is not plainly a name never reaches a path
@@ -386,10 +408,9 @@ def test_the_rule_reads_a_listing_alone():
     """The pure rule, every verdict from one listing."""
     listed = backup.CommandResult
 
-    def decide(result, identity=OURS, recorded=None):
-        return backup_owner.decide(
-            "backup.dest", "r:m", result, identity=identity, recorded=recorded, mirror="r:m"
-        ).verdict
+    def decide(result, identity=OURS, vouched=False):
+        return backup_owner.decide("backup.dest", "r:m", result, identity=identity,
+                                   vouched=vouched).verdict
 
     V = backup_owner.Verdict
     assert decide(listed(0, f"{OUR_MARKER}\nMusic/\n")) is V.OURS
@@ -400,8 +421,7 @@ def test_the_rule_reads_a_listing_alone():
     assert decide(listed(0, f"{OUR_MARKER}/\n")) is V.UNMARKED, "a folder is not a marker"
     assert decide(listed(0, "")) is V.CLAIMABLE
     assert decide(listed(backup.RCLONE_DIRECTORY_NOT_FOUND)) is V.CLAIMABLE
-    assert decide(listed(0, "Music/\n"), recorded="r:m/") is V.CLAIMED_BY_RECORD
-    assert decide(listed(0, "Music/\n"), recorded="r:elsewhere") is V.UNMARKED
+    assert decide(listed(0, "Music/\n"), vouched=True) is V.CLAIMED_BY_RECORD
     assert decide(listed(0, "Music/\n")) is V.UNMARKED
     assert decide(listed(1)) is V.UNREADABLE
     assert decide(listed(4, OUR_MARKER)) is V.UNREADABLE
@@ -525,3 +545,101 @@ def test_doctor_says_whose_each_destination_is(ours, remote, tmp_path, monkeypat
 
     remote.failing = frozenset({backup.LIST_DESTINATION})
     assert _doctor(ours, remote, stub_rclone).status is Status.INFO
+
+
+def test_the_record_vouches_for_each_destination_by_what_it_names():
+    fact = backup_facts.BackupFact(
+        portion=FILES, completed_at=MOMENT, destination="r:m/",
+        summary={backup_owner.ARCHIVE_RECORDED: "r:a"},
+    )
+    vouched = backup_owner._vouched  # noqa: SLF001
+    assert vouched(fact, backup_owner.MIRROR_KEY, "r:m", mirror="r:m")
+    assert not vouched(fact, backup_owner.MIRROR_KEY, "r:other", mirror="r:other")
+    assert vouched(fact, backup_owner.ARCHIVE_KEY, "r:a/", mirror="r:m")
+    assert not vouched(fact, backup_owner.ARCHIVE_KEY, "r:b", mirror="r:m")
+    older = replace(fact, summary={"seconds": 1.0})
+    assert vouched(older, backup_owner.ARCHIVE_KEY, "r:b", mirror="r:m"), (
+        "a fact from before U977 names no archive root, and its mirror vouches"
+    )
+    assert not vouched(older, backup_owner.ARCHIVE_KEY, "r:b", mirror="r:other")
+    assert not vouched(None, backup_owner.MIRROR_KEY, "r:m", mirror="r:m")
+
+
+def test_the_files_fact_records_the_archive_root(ours, remote):
+    _first(ours, remote)
+    fact = backup_facts.read_facts(ours)[FILES]
+    assert fact.summary[backup_owner.ARCHIVE_RECORDED] == ours.backup.archive_root
+
+
+def test_an_archive_root_the_record_does_not_name_is_refused(ours, remote, tmp_path, monkeypatch):
+    """Review round one: B's record of its own mirror never vouches for A's archive."""
+    _first(ours, remote)
+    _unmark(remote, ours)
+    (remote.place(ours.backup.archive_root) / "2026-01-01T000000Z").mkdir()
+    other = _as(_library(tmp_path, monkeypatch, "other", OTHER), monkeypatch)
+    other = replace(other, backup=replace(
+        other.backup, dest="remote:b-mirror", archive_root="remote:b-archive"
+    ))
+    _first(other, remote)
+    moved = replace(other, backup=replace(other.backup, archive_root=ours.backup.archive_root))
+    before = _state(remote, ours)
+
+    planned, done = _backup(moved, remote, at=MOMENT + timedelta(hours=1))
+
+    assert planned.refusal is backup.Refusal.DESTINATION_FOREIGN and not done.ran
+    assert "backup.archive_root" in planned.detail
+    assert _state(remote, ours) == before
+
+
+def test_a_skip_claims_its_unmarked_mirror(ours, remote):
+    _first(ours, remote)
+    _unmark(remote, ours)
+    later = MOMENT + timedelta(hours=1)
+    plan = backup.plan_backup(ours, now=later, only=FILES, runner=remote)
+    entry = plan.portion(FILES)
+    assert entry.kind == backup_facts.KIND_SKIPPED and entry.claims, entry
+    outcome = backup.run_backup(ours, plan, runner=remote, now=later)
+    assert outcome.portions[0].ran
+    assert OUR_MARKER in _state(remote, ours)["mirror"]
+
+
+def test_an_unreadable_record_vouches_for_nothing(ours, remote):
+    _first(ours, remote)
+    _unmark(remote, ours)
+    backup_facts.path_for(ours).write_text("{not json")
+
+    planned, _ = _backup(ours, remote, at=MOMENT + timedelta(hours=1))
+
+    assert planned.refusal is backup.Refusal.DESTINATION_FOREIGN
+    assert "could not be read" in planned.detail
+
+
+def test_a_replacement_drive_is_told_how_to_carry_its_markers(
+    ours, remote, tmp_path, monkeypatch
+):
+    """Review round one: a library re-recorded on a new drive keeps its record, and
+    the refusal names the marker to delete; once it is gone the record claims."""
+    _first(ours, remote)
+    replaced = replace(ours, library=replace(ours.library, volume_id="9Z9Z-0001"))
+
+    planned, _ = _backup(replaced, remote, at=MOMENT + timedelta(hours=1))
+    assert planned.refusal is backup.Refusal.DESTINATION_FOREIGN
+    assert f"delete the file {OUR_MARKER}" in planned.detail
+
+    _unmark(remote, ours)
+    planned, done = _backup(replaced, remote, at=MOMENT + timedelta(hours=2))
+    assert done.ran, planned.detail
+    assert [d["verdict"] for d in planned.destinations] == ["recorded", "claimable"]
+    assert backup.identity_marker("9Z9Z-0001") in _state(remote, ours)["mirror"]
+
+
+def test_setup_and_doctor_refuse_an_unmarked_destination_with_no_record(
+    ours, remote, tmp_path, monkeypatch, stub_rclone
+):
+    _first(ours, remote)
+    _unmark(remote, ours)
+    other = _as(_library(tmp_path, monkeypatch, "other", OTHER), monkeypatch)
+    with pytest.raises(CratekitError) as refused:
+        setup_cli._refuse_another_librarys_destination(other, _probes(remote, stub_rclone))
+    assert "holds files and no marker" in refused.value.cause.message
+    assert _doctor(other, remote, stub_rclone).status is Status.FAIL

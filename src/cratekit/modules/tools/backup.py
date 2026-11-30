@@ -267,8 +267,8 @@ class PortionPlan:
     held: int = 0
     #: Whose each files destination is, as the plan read it (U977).
     destinations: tuple[Mapping[str, str], ...] = field(default_factory=tuple)
-    #: The markers a completed files backup writes, run after its commands and
-    #: never in a rehearsal; apart from ``commands``, so a skip claims too.
+    #: The markers a files backup writes before its commands, never in a
+    #: rehearsal; apart from ``commands``, so a skip claims too.
     claims: tuple[Command, ...] = field(default_factory=tuple)
     #: The listings the plan ran and what they answered, carried into the
     #: outcome ahead of the run's own commands.
@@ -1121,6 +1121,27 @@ def run_backup(
             "kind": entry.kind, "why": entry.why, "changes": entry.changes,
             "destinations": entry.destinations,
         }
+        claimed: list[tuple[Command, CommandResult]] = []
+        if not dry_run and entry.claims:
+            # THE MARKERS GO FIRST, BEFORE ANYTHING IS SENT, never in a
+            # rehearsal: a first backup cut off part way leaves a destination
+            # marked as this library's, so its retry is not refused as
+            # another's; one not written stops the portion here (U977).
+            unclaimed = _claim(entry, runner, claimed)
+            if unclaimed:
+                outcomes.append(PortionOutcome(
+                    portion=entry.portion, ran=False,
+                    detail=(
+                        f"{entry.portion.value} portion failed before sending anything: "
+                        f"{unclaimed}"
+                    ),
+                    warnings=entry.warnings, destinations=entry.destinations,
+                    kind=entry.kind, why=entry.why, changes=entry.changes,
+                    commands=tuple(c for c, _ in (*entry.read, *claimed)),
+                    results=tuple(r for _, r in (*entry.read, *claimed)),
+                ))
+                continue
+
         if not dry_run and entry.commands:
             # THE RECORD GOES BEFORE THE FIRST TRANSFER IT DESCRIBES, and one that
             # cannot be removed stops the portion, so a failed run never leaves a
@@ -1149,8 +1170,8 @@ def run_backup(
         failed: CommandResult | None = None
         # Every runner call goes through ``recorded``, the prune's included, so
         # ``executed`` and ``results`` are built by the same calls.
-        executed: list[Command] = [command for command, _ in entry.read]
-        results.extend(result for _, result in entry.read)
+        executed: list[Command] = [command for command, _ in (*entry.read, *claimed)]
+        results.extend(result for _, result in (*entry.read, *claimed))
         comparison: Mapping[str, object] | None = None
         quick: list[tuple[Command, CommandResult]] = []
         marker_failed = False
@@ -1250,22 +1271,6 @@ def run_backup(
             ))
             continue
 
-        if not dry_run:
-            # THE MARKERS FOLLOW A COMPLETED BACKUP, never a rehearsal: a
-            # destination is claimed only by a library that wrote to it. One
-            # not written is said, and the next run writes it (U977).
-            for claim in entry.claims:
-                result = recorded(claim)
-                results.append(result)
-                if result.returncode != 0:
-                    warnings.append(_warning(
-                        DESTINATION_MARKER_NOT_WRITTEN,
-                        f"the files backup completed and the marker saying "
-                        f"{claim.argv[-1].rsplit('/', 1)[0]} is this library's could "
-                        f"not be written (exit {result.returncode}); the next backup "
-                        f"writes it",
-                    ))
-
         if publish and entry.commands:
             # Only after every command returned zero and only where a record was
             # removed above, so a skip keeps its record and a rehearsal neither.
@@ -1302,7 +1307,16 @@ def run_backup(
                     and comparison["mode"] in (COMPARISON_FAST, COMPARISON_FULL)
                 ),
                 kind=entry.kind or None,
-                summary=_summary(entry, comparison, seconds, token=token),
+                summary={
+                    **_summary(entry, comparison, seconds, token=token),
+                    # Which archive root this files backup archived into, so an
+                    # unmarked one is vouched for by its own record (U977).
+                    **(
+                        {backup_owner.ARCHIVE_RECORDED: str(cfg.backup.archive_root or "")}
+                        if entry.portion is backup_facts.Portion.FILES
+                        else {}
+                    ),
+                },
             )
         outcomes.append(PortionOutcome(
             portion=entry.portion, ran=True, results=tuple(results),
@@ -1313,6 +1327,26 @@ def run_backup(
     # ``dry_run`` and not ``not publish``: a real run asked to publish nothing
     # still copied the library.
     return BackupOutcome(stamp=plan.stamp, portions=tuple(outcomes), dry_run=dry_run)
+
+
+def _claim(
+    entry: PortionPlan, runner: Runner, claimed: list[tuple[Command, CommandResult]]
+) -> str:
+    """Write the markers a plan claims, each into ``claimed`` with its result,
+    or say which could not be written, stopping there."""
+    for claim in entry.claims:
+        try:
+            result = runner(claim)
+        except OSError as exc:
+            result = CommandResult(returncode=-1, stderr=str(exc))
+        claimed.append((claim, result))
+        if result.returncode != 0:
+            return (
+                f"the marker saying {claim.argv[-1].rsplit('/', 1)[0]} is this library's "
+                f"could not be written (exit {result.returncode}: {_said(result.stderr)}), "
+                f"so nothing was sent to it; check the remote and back up again"
+            )
+    return ""
 
 
 def _moves_nothing(command: Command) -> bool:

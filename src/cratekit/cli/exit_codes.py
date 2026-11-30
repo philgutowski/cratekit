@@ -358,13 +358,15 @@ RESERVATIONS: tuple[Reservation, ...] = (
         cause="backup-destination-foreign",
         code=ExitCode.PRECONDITION,
         steps=(
-            "each library needs its own backup.dest and backup.archive_root: set "
-            "the key the refusal names to an empty folder of this library's own, "
-            "then back up again; nothing was sent or archived",
-            "a mirror or archive this library wrote before the markers existed is "
-            "claimed with no step while its record of backups names the mirror; "
-            "if that record was lost, name an empty folder rather than another "
-            "library's",
+            "a backup or setup: each library needs its own backup.dest and "
+            "backup.archive_root, so set the key the refusal names to an empty "
+            "folder of this library's own; nothing was sent, archived or saved",
+            "the same library on a replacement drive: delete the marker file the "
+            "message names from both destinations, then run it again, and the "
+            "library's own record of its backups claims them",
+            "a restore: pull this library's own mirror, or name the volume the "
+            "mirror is marked for with --snapshot-volume when its snapshot is "
+            "that volume's too; nothing was pulled or cleared",
         ),
         note=(
             "a precondition, like the snapshot mismatch: the remote answered and "
@@ -378,8 +380,9 @@ RESERVATIONS: tuple[Reservation, ...] = (
         steps=(
             "check the backup remote is reachable from this machine and its "
             "credential current, reconnecting it in rclone if it expired",
-            "then back up again; nothing was sent or archived, since a "
-            "destination nobody could read is never taken as this library's",
+            "then run the backup or the restore again; nothing was sent, "
+            "archived or pulled, since a destination nobody could read is never "
+            "taken as this library's",
         ),
         note=(
             "an outage, not an answer: the listing that says whose the "

@@ -1862,7 +1862,9 @@ long it took and when the next full check is due:
   doctor's `backup.full_comparison` asks for one every thirty days.
 - **quick**: between full checks, the library is compared with Cratekit's own
   record of what the last backup left, and only the files added, changed or
-  removed are sent or moved to the dated archive, without listing the remote.
+  removed are sent or moved to the dated archive, without listing the
+  remote's contents (only the top folders of the mirror and the archive root,
+  below).
 - **skip**: nothing changed, so nothing is sent.
 
 Before any of the three, the files backup proves the root is the library,
@@ -1888,13 +1890,16 @@ may share one cloud drive, never `backup.dest` or `backup.archive_root`: a
 second library synced onto the first one's mirror would turn it into a copy of
 itself. So each of the two carries a marker, the empty file
 `library-volume.<identity>` in its top folder, written by the first files
-backup to complete there (a rehearsal writes none) and kept out of the sync,
+backup there before it sends anything, so a first backup cut off part way is
+retried as this library's (a rehearsal writes none), and kept out of the sync,
 which is why the first backup after upgrading is a full check. Before anything
 is sent, the files backup lists each of the two once and refuses
 `backup-destination-foreign` when one is marked for another library, or holds
-files and no marker while this library's record of its backups names no
-completed backup to `backup.dest`; it refuses `backup-destination-unreadable`
-when one cannot be listed. Nothing is sent or archived either way. An empty or
+files and no marker while this library's record of its backups does not name
+it (the record names the mirror, and since this change the archive root, of
+the last completed files backup); it refuses `backup-destination-unreadable`
+when one cannot be listed, a skip and a quick run included, since each lists
+the two top folders. Nothing is sent or archived either way. An empty or
 absent folder is claimed by the first backup that completes, and a mirror this
 library wrote before the markers existed is claimed with no step. A library
 whose `volume_id` is not recorded, or not a plain name, writes no marker and is
@@ -1947,7 +1952,11 @@ needs `--discard SESSION_ID` for each.
   database file and the companions the refusal names, nothing else, and run
   it again; a mirror half that stopped needs nothing removed. Afterwards run `crate doctor` and
   `crate setup --library-root PATH --volume-id ID` to record the new drive,
-  then `crate converge`.
+  then `crate converge`. The mirror and the archive root still carry the
+  lost drive's marker, so setup refuses `backup-destination-foreign` and
+  names the file `library-volume.<old identity>`: delete it from both with
+  `rclone deletefile`, run setup again, and the recovered library's record
+  of its backups claims them for the new drive at its next backup.
 
 ## Answering a gate
 
