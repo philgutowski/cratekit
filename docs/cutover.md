@@ -3161,7 +3161,7 @@ Every failure fails alone, none is a timing test, and none is new since sitting 
 
 **Decided by the session under Phillip's instruction of 2026-11-21:** no sync pass at the end of this sitting to look for new music for A243 (#1101). New music now would be landed by the session, and A183 (#879) needs a night that reaches its gate with new music; tonight's night pass at 03:17 is that chance, and A243's Vocal on pass follows from its landing. The volume was unmounted as well.
 
-**Met and closed:** A228 (#1029), with R-2004 closed. **Progress, open:** U29 (#29). **Waiting, unchanged:** A183 (#879) on a night with new music; A243 (#1101) on a pass with new music; A246 (#1125) on a rekordbox update past 7.2.20; A241 (#1068) on U979 (#1114); A245 (#1108) and A5 (#178) lines 8 and 9 on hardware; A129 (#711) and A202 (#929) step 1 on a removal Phillip chooses; A72, A160, U969, U970 and A244 on the cloud.
+**Met and closed:** A228 (#1029), with R-2004 closed. **Progress, open:** U29 (#29). **Waiting, unchanged:** A183 (#879) on a night with new music; A243 (#1101) on a pass with new music; A246 (#1125) on a rekordbox update past 7.2.20; A241 (#1068) on the library volume being mounted, since U979 (#1114) merged during the sitting and Phillip, asked, left the run for the next sitting; A245 (#1108) and A5 (#178) lines 8 and 9 on hardware; A129 (#711) and A202 (#929) step 1 on a removal Phillip chooses; A72, A160, U969, U970 and A244 on the cloud.
 
 ## Next sitting
 
