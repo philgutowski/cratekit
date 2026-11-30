@@ -9,6 +9,7 @@ once, a refused one forgotten for every seam, and a failed login holds nothing.
 from __future__ import annotations
 
 import time
+from types import SimpleNamespace
 from typing import Any
 
 import keyring
@@ -89,6 +90,8 @@ class Client:
                 raise HTTPFailure(answer)
         self.token_type, self.refresh_token, self.expiry_time = token_type, refresh_token, expiry_time
         self.access_token = self.refresh_to or access_token
+        # The sessions answer names the account (U976).
+        self.user = SimpleNamespace(id=1)
         return True
 
     def read(self) -> int:

@@ -349,7 +349,7 @@ def test_every_entry_answers_with_its_reason_and_no_installation_entry_travels()
     (config.ForkAnswer.STARTS_EMPTY, (
         "playlist_pairs", "outbound_writes", "source_watermarks", "label_watermarks",
         "sync_mark_record", "sync_unavailable_record", "sync_artifacts", "favorites_state",
-        "bandcamp_fetched",
+        "bandcamp_fetched", "provider_account",
     )),
     (config.ForkAnswer.LEFT_BEHIND, (
         "write_lock", "session_lock", "session_log", "snapshots", "rehearsal_areas",
@@ -392,6 +392,23 @@ def test_the_fork_is_a_landed_verb():
 # ---------------------------------------------------------------------------
 # The fork, read back
 # ---------------------------------------------------------------------------
+
+
+def test_a_fork_does_not_carry_the_account_binding(library):
+    """U976: the record names the first person's account; the fork binds its own."""
+    from cratekit.acquire import account_binding
+
+    place = account_binding.where(library.cfg)
+    place.record.parent.mkdir(parents=True, exist_ok=True)
+    place.record.write_bytes(_json({
+        "version": 1, "provider": "tidal", "account": "111",
+        "bound_at": "2026-11-30T00:00:00+00:00", "adopted": [],
+    }))
+
+    library.fork()
+
+    assert account_binding.read(account_binding.where(library.forked).record) is None
+    assert account_binding.read(place.record).account == "111"
 
 
 def test_each_answer_read_back_file_by_file(library):

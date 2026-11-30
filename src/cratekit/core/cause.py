@@ -1203,6 +1203,16 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # No temporary room for the integrity copy; refused naming the volume,
         # never a failed check. Steps, as for ``snapshot-store-full``.
         "snapshot-check-temp-full": ExitCode.PRECONDITION,
+        # ── U976's refusals ──
+        # The stored session signed in as another account than the library is
+        # bound to, or did not say which; sign in as the recorded one.
+        "provider-account-mismatch": ExitCode.PRECONDITION,
+        # The binding record is present and cannot be read; never bound over.
+        "provider-account-record-unreadable": ExitCode.PRECONDITION,
+        # A rebinding over a library that still holds account state.
+        "provider-account-rebind-held": ExitCode.PRECONDITION,
+        # A rebinding with nobody at a terminal to ask for it.
+        "provider-account-rebind-no-terminal": ExitCode.ACK_REQUIRED,
     }
 )
 
