@@ -4,7 +4,8 @@ Attended sitting 109 found 25 tests green on Linux and red on the Mac: their
 fixtures recorded the synthetic volume over a temp folder and drove a reader
 with no injected provider, which Linux's null adapter let read and the Mac's
 real one refused. The suite now gives every test on a platform with no adapter
-the Mac's shape (``tests/conftest.py``), and these tests witness it.
+the Mac's shape in its own process (``tests/conftest.py``; a child process a
+test launches still has Linux's), and these tests witness it.
 """
 
 from __future__ import annotations
@@ -28,13 +29,11 @@ def _saved(tmp_path, monkeypatch) -> config.Config:
 
 def test_the_temp_folders_volume_has_an_identity_that_is_not_the_synthetic_one(tmp_path):
     """On a platform with no adapter the suite answers the Mac's shape, and on a Mac the real one."""
-    mount = preflight.containing_mount(tmp_path)
-    if sys.platform == "darwin" or sys.platform.startswith("win"):
-        assert preflight.default_identity_provider() is not preflight.null_volume_identity
-    else:
-        observed = preflight.default_identity_provider()(mount)
+    observed = preflight.default_identity_provider()(preflight.containing_mount(tmp_path))
+    assert observed is not None
+    assert not preflight.same_identity(VOLUME, observed)
+    if not (sys.platform == "darwin" or sys.platform.startswith("win")):
         assert observed == _mounts.FOREIGN_PLATFORM_VOLUME
-        assert not preflight.same_identity(VOLUME, observed)
 
 
 def test_a_fixture_that_stands_nothing_in_is_refused_its_record(tmp_path, monkeypatch):
@@ -48,5 +47,15 @@ def test_a_fixture_that_stands_nothing_in_is_refused_its_record(tmp_path, monkey
 def test_the_same_fixture_standing_the_recorded_volume_in_reads_it(tmp_path, monkeypatch):
     cfg = _saved(tmp_path, monkeypatch)
     _mounts.recorded_volume(monkeypatch, cfg.library.root, VOLUME)
+    found = status_glance.backup(cfg, datetime.now(timezone.utc))
+    assert not status_glance.is_unreadable(found), found
+
+
+def test_where_identity_cannot_be_asked_the_glance_reads_the_record_at_the_root(
+    tmp_path, monkeypatch
+):
+    """Linux's own shape, no stand in: the read table's conditional row, as doctor's tests hold it."""
+    _mounts.platform_adapter(monkeypatch, None)
+    cfg = _saved(tmp_path, monkeypatch)
     found = status_glance.backup(cfg, datetime.now(timezone.utc))
     assert not status_glance.is_unreadable(found), found

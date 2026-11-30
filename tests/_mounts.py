@@ -3,7 +3,8 @@
 Only ``preflight.containing_mount``'s climb is replaced; the identity
 comparison, state machine and refusals are the real ones. ``platform_adapter``
 and ``recorded_volume`` (U980) give a fixture the recorded volume on every
-platform, so no test leans on Linux having no identity adapter.
+platform, so a test's own process does not lean on Linux having no identity
+adapter; a child process it launches is not reached.
 """
 
 from __future__ import annotations

@@ -231,10 +231,11 @@ def _a_platform_with_no_adapter_answers_like_a_mac():
     On Linux ``preflight.default_identity_provider`` answers None for every path,
     so a fixture that records the synthetic volume and drives a reader with no
     injected provider reads its record here and is refused on a Mac, where the
-    temp folder's volume has an identity of its own. Every test here sees the
-    Mac's shape instead, so such a fixture fails where units are built. A test
-    that means the null adapter sets ``default_identity_provider`` itself or
-    calls ``preflight.null_volume_identity``; on a Mac the real adapter stands.
+    temp folder's volume has an identity of its own. Every test's own process
+    sees the Mac's shape instead, so such a fixture fails where units are
+    built; a child process a test launches is not reached and keeps Linux's. A
+    test that means the null adapter sets ``default_identity_provider`` itself
+    or calls ``preflight.null_volume_identity``; on a Mac the real adapter stands.
     """
     from cratekit.core import preflight
     from tests import _mounts

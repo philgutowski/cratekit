@@ -19,7 +19,7 @@ import pytest
 
 from cratekit import cli
 from cratekit.cli import gates, output, registry, render, status_glance, sync_night
-from cratekit.core import backup_facts, config, jobs, processes
+from cratekit.core import backup_facts, config, jobs, preflight, processes
 from cratekit.core.cause import Cause, Remediation
 from cratekit.core.exit_codes import Remedy
 from tests import _mounts
@@ -108,6 +108,18 @@ def cfg(tmp_path, monkeypatch, platform) -> config.Config:
     config.save(built)
     config.reset_cache()
     return config.load()
+
+
+def _ejected_state(platform: str | None) -> str:
+    """What an ejected root resolves to: an absent volume, never the recorded one.
+
+    With an adapter the volume is asked for and is nowhere; with none it cannot
+    be asked and the root is gone. Either way the record is not read (U980).
+    """
+    state = preflight.MountState.IDENTITY_UNAVAILABLE if platform is None else (
+        preflight.MountState.NOT_MOUNTED
+    )
+    return state.value
 
 
 def drive(argv: list[str]) -> tuple[int, str, str]:
@@ -280,7 +292,6 @@ def test_a_backup_five_days_old_reads_backup_due(cfg, portion):
     assert glance_of(cfg)["attention"] == status_glance.BACKUP_DUE
 
 
-@pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
 def test_a_backup_just_under_five_days_reads_ok(cfg):
     backed_up(cfg, files=timedelta(days=5) - timedelta(minutes=1))
     assert glance_of(cfg)["attention"] == status_glance.OK
@@ -434,7 +445,9 @@ def test_unreadable_backup_facts_read_fail_not_due(cfg):
 
 
 @pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
-def test_backup_ages_off_an_absent_library_volume_are_unreadable_not_never_recorded(cfg):
+def test_backup_ages_off_an_absent_library_volume_are_unreadable_not_never_recorded(
+    cfg, platform
+):
     """Review round one: the record is on the volume, so an absent root is not "never"."""
     backed_up(cfg)
     assert glance_of(cfg)["attention"] == status_glance.OK
@@ -443,6 +456,7 @@ def test_backup_ages_off_an_absent_library_volume_are_unreadable_not_never_recor
     found = glance_of(cfg)
     assert status_glance.is_unreadable(found["backup"])
     assert "could not establish that the volume is there" in found["backup"]["unreadable"]
+    assert f"({_ejected_state(platform)})" in found["backup"]["unreadable"]
     assert found["attention"] == status_glance.FAIL
 
 
@@ -687,7 +701,7 @@ def test_the_attention_line_is_gated_on_the_payload_not_the_verb():
 
 
 @pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
-def test_doctor_and_the_glance_agree_that_an_absent_volume_hides_the_backup_ages(cfg):
+def test_doctor_and_the_glance_agree_that_an_absent_volume_hides_the_backup_ages(cfg, platform):
     """R-2082: one fixture, the root ejected, and neither verb reads the ages as never."""
     backup_facts.record(
         cfg, backup_facts.Portion.FILES, completed_at=datetime.now(timezone.utc) - 3 * DAY,
@@ -708,4 +722,5 @@ def test_doctor_and_the_glance_agree_that_an_absent_volume_hides_the_backup_ages
         assert check["status"] == "info", check
         assert "could not establish that the volume is there" in check["detail"], check
         assert "could not establish that the volume is there" in found["backup"]["unreadable"]
+        assert f"({_ejected_state(platform)})" in check["detail"], check
         assert "no completion has been recorded" not in check["detail"], check

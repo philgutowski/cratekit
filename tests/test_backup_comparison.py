@@ -56,7 +56,7 @@ def platform(request, monkeypatch) -> str | None:
     """U980: the platform's own adapter answers the temp folder's volume, the Mac's shape.
 
     On every platform, so a doctor drive that leans on Linux having no adapter
-    fails where units are built; ``_mounts.PLATFORM_SHAPES`` names both.
+    fails where units are built.
     """
     return _mounts.platform_shape(request, monkeypatch)
 
@@ -475,7 +475,6 @@ def _finding(cfg, *, now: datetime):
     return found
 
 
-@pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
 def test_doctor_says_how_long_ago_a_full_comparison_last_ran(cfg):
     never = _finding(cfg, now=MOMENT)
     assert never.status is doctor.Status.INFO
