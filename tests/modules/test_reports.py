@@ -1118,7 +1118,9 @@ QUALIFIED_MUTATIONS = frozenset(
         "rb_probes._candidate_app_paths",
         # U978: the rekordbox version record, written at a write open and after a commit.
         "rb_versions._save_quietly",
+        "rb_versions._withdraw",
         "rb_versions.admit",
+        "rb_versions.after_write_open",
         "rb_versions.after_commit",
         "rb_versions.record_acceptance",
         "rb_versions.save_record",
