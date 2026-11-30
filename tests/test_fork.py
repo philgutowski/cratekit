@@ -42,7 +42,7 @@ SOURCE = "F1E2-D3C4"
 SECOND = "A9B8-C7D6"
 STAMP = "2026-08-01T000000Z"
 #: A drive name rekordbox recorded the rows under, which is neither drive.
-BASE_DRIVE = "/Volumes/ORIGINAL"
+BASE_DRIVE = "/srv/original-drive"
 #: The backup remote's name; its folders are local ones here.
 REMOTE = "remote:"
 
@@ -715,7 +715,8 @@ def test_setup_on_a_fork_offers_the_rule_onto_the_forks_own_root(
     """``CurrentDBDrive`` names the first person's drive until rekordbox opens the
     database on the fork; the rule lands on the fork's root either way."""
     library_identity.record_fork_finished(bench.cfg)
-    current = f"{bench.root}/" if opened_there else "/Volumes/FIRST-PERSON/"
+    first = bench.root.parent / "Volumes" / "FIRST-PERSON"
+    current = f"{bench.root}/" if opened_there else f"{first}/"
     bench.set_drives(f"{bench.old_drive}/", current)
     bench.add_rows(old=3, silence=silence)
     offered, document, _wizard = _offer(bench.cfg, _scripted(["yes"]))
@@ -743,10 +744,11 @@ def test_setup_on_a_fork_offers_the_rule_onto_the_forks_own_root(
 def test_setup_on_a_library_that_is_not_a_fork_still_offers_the_current_drive(
     bench, opened, silence  # noqa: F811
 ):
-    bench.set_drives(f"{bench.old_drive}/", "/Volumes/ELSEWHERE/")
+    elsewhere = bench.root.parent / "Volumes" / "ELSEWHERE"
+    bench.set_drives(f"{bench.old_drive}/", f"{elsewhere}/")
     offered, document, _wizard = _offer(bench.cfg, _scripted(["yes"]))
     assert offered is True
-    assert document["library"]["location_prefix_map"][0]["to"] == "/Volumes/ELSEWHERE"
+    assert document["library"]["location_prefix_map"][0]["to"] == str(elsewhere)
 
 
 def test_a_finished_fork_holds_no_account_state_and_no_backup(library):
