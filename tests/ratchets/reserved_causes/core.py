@@ -96,6 +96,7 @@ KEBAB_LITERALS = {
         'favorites-class-undeclared',
         'favorites-pink-colour-missing',
         'favorites-source-missing',
+        'fork-refused',  # 2026-11-30, U975
         'gate-not-reached',  # 2026-11-06, R-1349
         'governed-tree-absent',
         'inspiration-folder-undeclared',
@@ -135,11 +136,14 @@ KEBAB_LITERALS = {
         'label-sync-unusable',
         'label-unknown',
         'label-watermark-unusable',
+        'library-copied-without-fork',  # 2026-11-30, U975
         'library-database-missing',
         'library-database-not-rekordbox',
         'library-directory-missing',
         'library-export-unusable',
         'library-fingerprint-unreadable',
+        'library-fork-unfinished',  # 2026-11-30, U975
+        'library-identity-record-unusable',  # 2026-11-30, U975
         'library-paths-majority-unresolved',
         'library-root-absent',
         'library-root-foreign',  # 2026-11-21, #893
@@ -318,6 +322,7 @@ KEBAB_LITERALS = {
         'fix-binary-override',
         'fix-command-line',
         'fix-config-values',
+        'fork-library',  # 2026-11-30, U975
         'grant-path-access',
         'install-adapter',
         'install-binary',
@@ -357,6 +362,13 @@ KEBAB_LITERALS = {
         'wait-for-holder',
     ],
     # 2026-11-22, U301: the drive loop moved to core/jobs_drive.py.
+    'core/library_identity.py': [  # 2026-11-30, U975
+        'in-progress',
+        'library-copied-without-fork',
+        'library-fork-unfinished',
+        'library-identity-record-unusable',
+        'utf-8',
+    ],
     'core/jobs.py': [
         'internal-error',
         'job-driver-held',
@@ -533,9 +545,11 @@ KEBAB_LITERALS = {
     # 2026-11-22, U299: the state inventory, moved from core/config.py.
     'core/state_files.py': [
         'downloaded-file',
+        'left-behind',  # 2026-11-30, U975
         'never-restored',
         'remote-playlist-prefix',
         'runs-held',  # 2026-11-05, U209: the held plans' state directory.
+        'starts-empty',  # 2026-11-30, U975
         'survives-rollback',
         'trashed-file',
         'written-file-tag',
@@ -641,6 +655,7 @@ NAMED_WITH_OWN = {
         'wait-for-holder',
     ],
     'core/jobs.py': ['cancelled'],
+    'core/library_identity.py': ['in-progress'],  # 2026-11-30, U975
     'core/preflight.py': ['if-root-can-be-created', 'if-root-exists'],
     # 2026-11-02, U193: the call ceiling's stop joined.
     # 2026-11-21, U293: the night pass's line joined.
@@ -663,8 +678,10 @@ NAMED_WITH_OWN = {
     'core/secrets.py': ['install-keychain-backend', 'repair-credential-store', 'set-credential'],
     'core/state_files.py': [  # 2026-11-22, U299
         'downloaded-file',
+        'left-behind',  # 2026-11-30, U975
         'never-restored',
         'remote-playlist-prefix',
+        'starts-empty',  # 2026-11-30, U975
         'survives-rollback',
         'trashed-file',
         'written-file-tag',
@@ -716,6 +733,7 @@ LITERAL_HOLDERS = {
     ],
     'core/jobs_drive.py': ['internal-error', 'mixed-permanent-failures', 'unavailable-transient'],
     # 2026-11-05, U211: the scan's refusal for a process it could not read.
+    'core/library_identity.py': ['library-copied-without-fork', 'library-fork-unfinished', 'library-identity-record-unusable'],  # 2026-11-30, U975
     'core/processes.py': ['rekordbox-absence-unconfirmed'],
     # 2026-11-02, U193: the call ceiling's stop joined.
     # 2026-11-21, U293: the night pass's line joined.
