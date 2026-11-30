@@ -1,0 +1,105 @@
+name = "u971"
+pass_kind = "light"
+
+[[rows]]
+id = "V1_header_length"
+description = "vocal_frames: drop the refusal of a header length other than 24, so a later layout is read as this one"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''    if header_length != VOCAL_HEADER_LENGTH:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "V2_frame_size"
+description = "vocal_frames: drop the refusal of a frame size other than 1024, so seconds and shares are read off the wrong frames"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''    if frame_samples != VOCAL_FRAME_SAMPLES:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "V3_sample_rate"
+description = "vocal_frames: drop the refusal of a rate other than 22050"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''    if rate != VOCAL_SAMPLE_RATE:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "V4_frame_count"
+description = "vocal_frames: drop the refusal of a frame count other than the bytes after the header"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''    if count != len(frames):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "V5_strength_ceiling"
+description = "vocal_frames: let a strength one above the measured 4 through, a realistic nearby bound"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''    if strongest > VOCAL_STRENGTHS[-1]:'''
+new = '''    if strongest > VOCAL_STRENGTHS[-1] + 1:'''
+
+[[rows]]
+id = "V6_share_at_or_above"
+description = "read_vocal: count frames above each strength rather than at or above it"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''            100.0 * sum(1 for frame in frames if frame >= level) / len(frames)'''
+new = '''            100.0 * sum(1 for frame in frames if frame > level) / len(frames)'''
+
+[[rows]]
+id = "V7_tag_kind"
+description = "find_tag: match the grid kind whatever kind is asked, so the vocal section is never found"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''        if tag == kind:'''
+new = '''        if tag == _GRID_KIND:'''
+
+[[rows]]
+id = "V8_vox_refusal_kept_apart"
+description = "vox_marked: let the vox My Tag read's refusal out, so it refuses the whole check"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''        tagged = placements.vox_tagged(db)
+    except CratekitError as exc:'''
+new = '''        tagged = placements.vox_tagged(db)
+    except ValueError as exc:'''
+
+[[rows]]
+id = "V9_file_not_here"
+description = "file_voxlevel: drop the no file guard, so a file gone from this machine is read through the tag reader"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''    if not here:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "V10_verdict_kept_apart"
+description = "Row.suspect_grid: let an unreadable vocal reading make the row suspect, the one thing the brief forbids"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''        return self.grid.state in (ABSENT, MISSING, UNREADABLE)'''
+new = '''        return self.grid.state in (ABSENT, MISSING, UNREADABLE) or (
+            self.vocal is not None and self.vocal.state == UNREADABLE
+        )'''
+
+[[rows]]
+id = "V11_line_without"
+description = "vocal_line: count the rows without the reading as every analysed row, not those less the read"
+file = "src/cratekit/intake/check_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_analyze_adopt.py"]
+old = '''    without = len(found.analysed) - counts[rc.READ]'''
+new = '''    without = len(found.analysed)'''
