@@ -444,9 +444,9 @@ def unmounted_slot(path: Path) -> Path | None:
     """The mount slot on the way down to ``path`` that holds no volume, or None (U982).
 
     None when no slot is on the way, ordinary storage, or when one of them holds
-    a volume. Otherwise the deepest slot, so a caller can name where the drive
-    mounts: absent, as macOS leaves ``/Volumes`` when a drive unmounts, or a
-    leftover directory on the boot disk, since neither is the drive. Raises over
+    a volume. Otherwise the deepest slot, whether absent, as macOS leaves
+    ``/Volumes`` when a drive unmounts, or a leftover directory; which of them a
+    drive that is away mounts at is :func:`away_slot`'s to say. Raises over
     a permission refusal from :func:`is_mount_point` underneath, since a slot
     that cannot be read is not a slot with nothing in it.
     """

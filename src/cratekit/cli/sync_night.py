@@ -4,8 +4,8 @@ It is ``crate sync land`` dispatched in this process, nothing decided again,
 plus what running unattended needs, each refused before any provider call: it
 takes no ``-d`` and no raised ``--calls`` line, so every explicit gate waits for
 the session; it refuses while the library root or the staging folder is on a
-drive that is not mounted, as a Mac asleep on battery leaves it (U982); it runs alone, refusing beside rekordbox, a live job driver or the
-staging lock; it refuses while staging holds anything a landing would take
+drive that is not mounted, as a Mac asleep on battery leaves it (U982); it runs
+alone, refusing beside rekordbox, a live job driver or the staging lock; it refuses while staging holds anything a landing would take
 (R-1499); it holds the night's call budget (:mod:`cratekit.core.night_budget`);
 and it continues its own pass when waiting is what mends the stop.
 

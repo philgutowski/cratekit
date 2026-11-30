@@ -810,9 +810,10 @@ def refuse_unless_mounted(
     ``what`` names ``path`` to a reader ("the library root"). ``remedy`` is
     given only where the drive is known to be the library's, since a folder of
     any other drive told to mount the library volume is told something false;
-    otherwise the step alone is the act. A drive that is away is not a permission, so the refusal names the drive and never Full Disk
-    Access, which cannot bring it back. A permission refusal reading the slot
-    raises as itself, so a real one keeps its own slug and act.
+    otherwise the step alone is the act. A drive that is away is not a
+    permission, so the refusal names the drive and never Full Disk Access, which
+    cannot bring it back. A permission refusal reading the slot raises as
+    itself, so a real one keeps its own slug and act.
     """
     slot = preflight.away_slot(path)
     if slot is None:
