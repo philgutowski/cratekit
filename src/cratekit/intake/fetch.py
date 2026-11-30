@@ -337,7 +337,7 @@ def fetched(
         try:
             if scratch.exists():
                 shutil.rmtree(scratch)
-            scratch.mkdir(parents=True)
+            config.mkdir_mounted(scratch, exist_ok=False)
         except OSError as exc:
             raise ScratchUnusable(
                 f"the scratch folder {scratch} could not be prepared "

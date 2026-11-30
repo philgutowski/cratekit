@@ -856,6 +856,28 @@ def mkdir_private(path: Path) -> None:
             os.chmod(level, PRIVATE_DIR_MODE)
 
 
+def mkdir_mounted(
+    path: Path,
+    *,
+    what: str = "the folder",
+    origin: Sequence[str] = ("core.config.mkdir_mounted",),
+    exist_ok: bool = True,
+) -> None:
+    """Create ``path`` and any missing parent at the umask's mode, never under a drive that is away.
+
+    The recursive mkdir for a folder whose mode is not Cratekit's to set (a
+    destination, a scratch folder, a skills directory), where
+    :func:`mkdir_private` would make it owner only. Before making anything it
+    asks :func:`refuse_unless_mounted`, so a folder under the mount slot of a
+    drive that is away refuses with :data:`VOLUME_NOT_MOUNTED` and is not made
+    on the boot disk (R-2150). A folder that is already there is not asked, so
+    ``exist_ok=False`` still raises ``FileExistsError`` as ``Path.mkdir`` does.
+    """
+    if not path.is_dir():
+        refuse_unless_mounted(path, what=what, origin=origin)
+    path.mkdir(parents=True, exist_ok=exist_ok)
+
+
 def atomic_write_bytes(payload: bytes, path: Path, *, mode: int = PRIVATE_FILE_MODE) -> None:
     """Write ``payload`` to ``path`` atomically at an explicit mode, or not at all.
 

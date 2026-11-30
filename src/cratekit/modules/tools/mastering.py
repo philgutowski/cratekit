@@ -30,7 +30,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
-from cratekit.core import binaries
+from cratekit.core import binaries, config
 
 #: Containers accepted as a source: what a DJ recorder writes, one continuous
 #: audio stream, which the two pass measurement assumes.
@@ -380,7 +380,7 @@ def archive_source(source: Path, archive_dir: Path) -> Path:
     An entry already there under the same name is verified, not assumed:
     recorders name files by counter, so two sets called ``REC001.WAV`` is normal.
     """
-    archive_dir.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(archive_dir)
     destination = archive_dir / source.name
     source_digest = digest(source)
 
@@ -509,9 +509,9 @@ def master(
         )
 
     probe = probe_source(source, runner=runner, ffprobe=ffprobe)
-    target.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(target.parent)
     scratch_dir = workspace or target.parent
-    scratch_dir.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(scratch_dir)
     intermediate = scratch_dir / f".{source.stem}.cratekit-drift.wav"
 
     try:
@@ -607,7 +607,7 @@ def concatenate(
             f"cannot join: {', '.join(str(p) for p in missing)} not found",
         )
     destination = Path(destination)
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(destination.parent)
     listing = destination.parent / f".{destination.stem}.cratekit-parts.txt"
     # The concat demuxer reads single quoted paths and unescapes a doubled quote;
     # an apostrophe written raw silently truncates the entry.
@@ -709,7 +709,7 @@ def master_parts(
     archives = tuple(archive_source(p, p.parent / ARCHIVE_DIRNAME) for p in paths)
 
     scratch = workspace or target.parent
-    scratch.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(scratch)
     join_dir = Path(tempfile.mkdtemp(prefix=".cratekit-join-", dir=scratch))
     try:
         joined = concatenate(paths, join_dir / joined_name(paths), runner=runner)

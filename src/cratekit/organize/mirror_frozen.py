@@ -197,7 +197,7 @@ def freeze(
         "steps": {step.key: _shown_json(step) for step in steps},
         "shown": shown,
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(path.parent)
     config.atomic_write_bytes(json.dumps(document, sort_keys=True).encode("utf-8") + b"\n", path)
     _prune(path)
     if not shown:

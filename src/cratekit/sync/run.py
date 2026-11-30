@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Container, ContextManager, Protocol, Sequence
 
+from cratekit.core import config
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.sync import artifacts, scope
@@ -94,7 +95,7 @@ def _xml_name(value: str) -> str:
 
 
 def _append_intake(path: Path, identities: Sequence[str]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(path.parent)
     if not path.exists():
         path.write_text(
             '<?xml version="1.0" encoding="UTF-8"?>\r\n'
