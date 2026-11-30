@@ -474,6 +474,8 @@ def away_slot(path: Path) -> Path | None:
         return None
     # The shallowest slot that is gone is where the drive mounts: under a Linux
     # mount folder read at two depths, the deeper may be a folder on the drive.
+    # Of slots all left behind, the deepest, as udisks mounts under a user's
+    # folder; a drive mounted one level in by hand and left is named too deep.
     absent = [one for one in mount_location_ancestors(path) if not _present(one)]
     if absent:
         return min(absent, key=lambda one: len(one.parts))

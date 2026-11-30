@@ -503,9 +503,11 @@ def _show_last(ctx: Context) -> Envelope:
         if record and record.get(name):
             rows.append({"key": f"sync.night.{name}", "title": title, "status": "info",
                          "detail": str(record[name]), "remedy": None})
-    if record and isinstance(record.get(POWER_KEY), bool):
-        # Read off the record's top, the firing's own power when it was refused.
-        power = "on battery" if record[POWER_KEY] else "on mains power"
+    # The latest firing's own power: a refused firing kept over an owed record
+    # sits under ``firing``, and the record's top is the owed pass's.
+    latest = record.get("firing") if record and isinstance(record.get("firing"), dict) else record
+    if latest and isinstance(latest.get(POWER_KEY), bool):
+        power = "on battery" if latest[POWER_KEY] else "on mains power"
         rows.append({"key": f"sync.night.{POWER_KEY}", "title": "power at the start",
                      "status": "info", "detail": power, "remedy": None})
     if record and record.get("download_refused"):

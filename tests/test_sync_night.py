@@ -1035,3 +1035,33 @@ def test_last_has_no_power_row_when_the_power_was_not_read(plain, one_pass):
     assert f"sync.night.{sync_night.POWER_KEY}" not in {
         row["key"] for row in envelope["data"]["checks"]
     }
+
+
+def test_last_shows_the_refused_firings_power_over_a_pass_still_owed(plain, one_pass, monkeypatch):
+    """Round two's drive: the owed pass ran on mains, the refused firing on battery."""
+    _write_status(outcome=sync_night.WAITING_GATE, gate_run="G", land_name="P",
+                  staging="/s", on_battery=False)
+    monkeypatch.setattr(preflight, "on_battery", lambda: True)
+    _away(plain, monkeypatch)
+    exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+    assert _status()[sync_night.POWER_KEY] is False, "the owed pass's own power was rewritten"
+
+    envelope = exited(drive(["sync", "night", "--last"]))
+
+    rows = {row["key"]: row["detail"] for row in envelope["data"]["checks"]}
+    assert rows[f"sync.night.{sync_night.POWER_KEY}"] == "on battery"
+
+
+def test_last_has_no_power_row_over_an_owed_pass_when_the_refused_firing_read_none(
+    plain, one_pass, monkeypatch
+):
+    _write_status(outcome=sync_night.WAITING_GATE, gate_run="G", land_name="P",
+                  staging="/s", on_battery=False)
+    _away(plain, monkeypatch)
+    exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    envelope = exited(drive(["sync", "night", "--last"]))
+
+    assert f"sync.night.{sync_night.POWER_KEY}" not in {
+        row["key"] for row in envelope["data"]["checks"]
+    }

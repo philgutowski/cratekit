@@ -1050,7 +1050,7 @@ hour is lowered to `[provider] night_calls_per_hour`, 600; a call past it parks
 as `provider-night-budget`), continues its own pass a wait would mend, and
 leaves one line, doctor's `sync.night`, that `--last` prints with its fields;
 its record carries `on_battery` where `pmset` answered, which `--last` prints as
-the power at the start. A
+the latest firing's power at the start. A
 refused firing keeps a pass still owed; a wait whose pass has landed since, by
 its native landing's record, reads `settled`.
 

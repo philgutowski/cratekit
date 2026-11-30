@@ -463,8 +463,9 @@ unattended run needs, each a refusal before any provider call:
   each, the outcome, the gate's run, the pass run, the pass name, the
   staging folder, what to do next and any track the download refused, and
   runs nothing; where `pmset` answers, the record also says, as
-  `on_battery` and in `--last`'s power at the start row, whether the Mac drew
-  from its battery when the firing started (`--output json` carries them under `data.summary.night`). A
+  `on_battery`, whether the Mac drew from its battery when the firing
+  started, and `--last`'s power at the start row says it for the latest
+  firing, a refused one kept beside a pass still owed included (`--output json` carries them under `data.summary.night`). A
   firing that refuses keeps a pass still waiting or still to continue, and
   says it was refused in front of the line. A wait whose pass has since
   landed, by its native landing's record, reads as `settled`; an answered

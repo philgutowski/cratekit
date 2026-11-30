@@ -1926,13 +1926,16 @@ def test_mkdir_private_creates_on_a_volume_mounted_below_the_mount_folder(tmp_pa
 
 @pytest.mark.parametrize(
     ("made", "named"),
-    [((), "DRIVE"), (("USER",), "USER/DRIVE")],
-    ids=["one-level-in", "two-levels-in"],
+    [((), "DRIVE"), (("USER",), "USER/DRIVE"), (("USER", "USER/DRIVE"), "USER/DRIVE")],
+    ids=["one-level-in", "two-levels-in", "two-levels-in-left-behind"],
 )
 def test_the_refusal_names_where_the_drive_mounts_on_a_two_depth_table(
     tmp_path, monkeypatch, made, named
 ):
-    """Linux mounts at one level in and two: the shallowest slot that is gone is the drive's."""
+    """Linux mounts at one level in and two: the shallowest slot that is gone is the drive's,
+    and of slots all left behind, the deepest, where udisks mounts under a user's folder.
+    A drive mounted one level in by hand and left behind is named one level too deep, a
+    residual of U982."""
     from cratekit.core import preflight
 
     volumes = _volumes(tmp_path, monkeypatch)

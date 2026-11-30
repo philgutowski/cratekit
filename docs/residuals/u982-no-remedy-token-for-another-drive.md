@@ -10,7 +10,7 @@ library root; `mkdir_private` and the staging folder carry no remedy token and
 their act is the attach the drive step, which the human render prints as the
 fix line. A machine reader of the envelope sees `remedy: null` there.
 
-**Measured cost.** Nothing false is said. The menu bar app and any other
+**Measured cost.** Nothing false is said. The human render prints the step twice, as the fix line and as the bullet under it, and the header reads `failed (LIBRARY_UNAVAILABLE)` for a folder on another drive, which the GUIDE row says. The menu bar app and any other
 reader that branches on the token has no token to branch on for this cause.
 
 **Closes when:** a remedy token for attaching a named drive is added and
