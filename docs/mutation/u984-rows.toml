@@ -1,0 +1,42 @@
+name = "u984"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_unmarked_files_pass_as_vouched"
+description = "decide: an unmarked destination holding files is claimed as if the record vouched for it, so the destination order is not pinned"
+file = "src/cratekit/modules/tools/backup_owner.py"
+surface = "user"
+tests = ["tests/test_backup_unproven_root.py", "tests/test_backup_destination_owner.py"]
+old = '''    if vouched:
+        return Ownership(key, location, Verdict.CLAIMED_BY_RECORD, claim=marker)'''
+new = '''    if True:
+        return Ownership(key, location, Verdict.CLAIMED_BY_RECORD, claim=marker)'''
+
+[[rows]]
+id = "M2_empty_root_is_proven"
+description = "_unproven: a root holding no file at all is not refused, so an unmounted volume's empty folder is read as a library"
+file = "src/cratekit/modules/tools/backup_proof.py"
+surface = "user"
+tests = ["tests/test_backup_unproven_root.py"]
+old = '''    if not anything:
+        held_before = ""'''
+new = '''    if False:
+        held_before = ""'''
+
+[[rows]]
+id = "M3_move_nothing_flag_dropped"
+description = "MOVE_NOTHING: the mirror of a root holding none of the library's files no longer carries max-delete 0, so it can move the mirror into the archive"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_unproven_root.py"]
+old = '''MOVE_NOTHING = ("--max-delete", "0")'''
+new = '''MOVE_NOTHING = ()'''
+
+[[rows]]
+id = "M4_marker_exclude_dropped"
+description = "_mirror_excludes: the destination marker is no longer kept out of the sync, so a sync may delete or archive it"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_unproven_root.py", "tests/test_backup_destination_owner.py"]
+old = '''    patterns = [*VOLUME_EXCLUDES, DESTINATION_MARKER_EXCLUDE]'''
+new = '''    patterns = [*VOLUME_EXCLUDES]'''
