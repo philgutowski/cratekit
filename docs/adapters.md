@@ -77,7 +77,10 @@ concurrency = 1                # simultaneous acquisitions, at least 1
 - `allow_lossy_marked` keeps a lossy file and marks it; there is no setting
   for an unmarked lossy file.
 - `streamrip` not installed: `adapter-broken` with `install-adapter`, naming
-  the distribution.
+  the distribution. The adapter holds its login to the library's account by the
+  `config.user_id` streamrip's login keeps once `logged_in` is set; it does not
+  yet drive the streamrip 2 client itself, whose clients are built from a
+  `streamrip.Config` and log in as a coroutine (a residual of R-2141's fix).
 
 Every landed file's codec is probed whichever adapter landed it: under
 `strict` a lossy file is `refused-by-policy`, and under `allow_lossy_marked`
@@ -177,7 +180,10 @@ downloader runs; if both exist the new one wins.
    wrong codec. Any other exception from `offer` or `fetch` is classified per
    track for you. After its login, `authenticate` must hold the session to the
    library's account with `account_binding.require(settings.binding, ...)`,
-   naming the account the login answered with; the shared loop does not do it
+   naming the account the login answered with, read where the tool's client
+   keeps it (`account_binding.account_of` reads tidalapi's `user.id`,
+   `account_binding.streamrip_account_of` streamrip's `config.user_id`); the
+   shared loop does not do it
    for the adapter, and `tests/test_account_binding.py` checks every login site.
 4. Import the tool inside a method, never at module scope, so the adapter can be
    named while its tool is missing or broken.
