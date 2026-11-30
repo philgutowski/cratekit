@@ -312,10 +312,10 @@
       }
     ],
     "summary": {
-      "checked": 43,
+      "checked": 44,
       "counts": {
         "fail": 0,
-        "info": 13,
+        "info": 14,
         "ok": 30
       },
       "failing": 0
