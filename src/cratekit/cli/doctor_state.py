@@ -858,6 +858,10 @@ def _check_night_pass(inputs: _Inputs) -> Finding:
         # The latest firing's time, kept under ``firing`` after a refusal.
         firing = record.get("firing") if isinstance(record.get("firing"), dict) else {}
         detail = f"{record['line']} (ended {firing.get('ended') or record.get('ended')})"
+        # Every refused firing is kept under ``firing``, over an owed record too.
+        if firing.get("reason") == config.VOLUME_NOT_MOUNTED and firing.get("next"):
+            # A drive that was away is said with its act, which no access grant is (U982).
+            detail += f"; {firing['next']}"
     return Finding(key=NIGHT_CHECK, title=title, status=Status.INFO, detail=detail)
 
 

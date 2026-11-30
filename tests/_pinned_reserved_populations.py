@@ -147,6 +147,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'library-paths-majority-unresolved',
     'library-root-unreachable',
     'library-volume-mismatch',
+    'library-volume-not-mounted',  # 2026-11-30, U982: a drive away, read off its mount slot.
     'library-volume-unmounted',
     'link-majority-unclear',
     'link-probe-invalid',
