@@ -57,9 +57,9 @@ def build(parser, entry) -> None:
         metavar="CONTENT_ID",
         help=(
             "leave this row's genre as it is whatever its file says; a genre "
-            "changed by hand in rekordbox since this verb last ran is kept "
-            "without it; repeat it for each row, and give the same rows again "
-            "on the run that applies"
+            "changed by hand in rekordbox after a run that read the row is kept "
+            "without it, and a row held out is never read; repeat it for each "
+            "row, and give the same rows again on the run that applies"
         ),
     )
     parser.set_defaults(_handler=tag_rows)

@@ -552,14 +552,18 @@ def test_a_hand_yes_on_a_row_already_tagged_adds_nothing_and_rehearses_nothing(
     assert count == 1
 
 
-# U1026: a vox changed by hand in rekordbox is a hand answer, against the baseline
+# U1026: a vocal tag changed by hand in rekordbox is a hand answer, against the baseline
 
 
-def _take_off_by_hand(db_path, content_id: str) -> None:
-    """A person taking every vocal tag off the row in rekordbox: each association marked removed."""
+def _take_off_by_hand(db_path, content_id: str, *names: str) -> None:
+    """A person taking the named vocal tags, all three by default, off the row in
+    rekordbox: each association marked removed."""
+    names = names or metadata_cli.VALUES
     with closing(sqlite3.connect(db_path)) as conn:
         conn.execute(
-            "UPDATE djmdSongMyTag SET rb_local_deleted = 1 WHERE ContentID = ?", (content_id,)
+            "UPDATE djmdSongMyTag SET rb_local_deleted = 1 WHERE ContentID = ? AND MyTagID IN "
+            f"(SELECT ID FROM djmdMyTag WHERE Name IN ({', '.join('?' * len(names))}))",
+            (content_id, *names),
         )
         conn.commit()
 
@@ -573,15 +577,15 @@ def _put_on_by_hand(cfg, content_id: str) -> None:
         rb_writer.close_db(db)
 
 
-def _vox_baseline(cfg) -> dict[str, bool]:
-    return dict(row_baseline.read_recorded(cfg).values[row_baseline.VOX])
+def _vocals_baseline(cfg) -> dict[str, tuple[str, ...]]:
+    return dict(row_baseline.read_recorded(cfg).values[row_baseline.VOCALS])
 
 
 def test_a_vox_taken_off_by_hand_after_a_run_is_never_added_back(ready):
     cfg, audio, db_path = ready
     assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
     assert _carried(db_path, "3") == {"vox", "male vox"}
-    assert _vox_baseline(cfg)["3"] is True
+    assert _vocals_baseline(cfg)["3"] == ("male vox", "vox")
     _take_off_by_hand(db_path, "3")
     data = _plan(ExitCode.OK, "--apply")
     assert data["items"] == [{"content_id": "3", "values": [], "path": str(audio), "decided": NO}]
@@ -589,21 +593,33 @@ def test_a_vox_taken_off_by_hand_after_a_run_is_never_added_back(ready):
     assert _carried(db_path, "3") == set()
     # Sticky: a later run still reads it as a hand No.
     assert _decided() == {"3": NO}
-    assert _vox_baseline(cfg)["3"] is True
+    assert _vocals_baseline(cfg)["3"] == ("male vox", "vox")
+
+
+def test_a_gender_taken_off_by_hand_is_never_added_back(ready):
+    cfg, audio, db_path = ready
+    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
+    _take_off_by_hand(db_path, "3", metadata_cli.VALUE_MALE)
+    data = _plan(ExitCode.OK, "--apply")
+    assert data["items"] == [
+        {"content_id": "3", "values": ["vox"], "path": str(audio), "decided": YES}
+    ]
+    assert data["totals"]["written"] == 0
+    assert _carried(db_path, "3") == {"vox"}
 
 
 def test_a_vox_put_on_by_hand_is_kept_against_a_low_score(ready):
     cfg, audio, db_path = ready
     assert tags.write_tags(audio, {"voxlevel": 1})
     assert _plan()["items"] == []
-    assert _vox_baseline(cfg)["3"] is False
+    assert _vocals_baseline(cfg)["3"] == ()
     _put_on_by_hand(cfg, "3")
     data = _plan(ExitCode.OK, "--apply")
     assert data["items"] == [
         {"content_id": "3", "values": ["vox", "male vox"], "path": str(audio), "decided": YES}
     ]
     assert _carried(db_path, "3") == {"vox", "male vox"}
-    assert _vox_baseline(cfg)["3"] is True
+    assert _vocals_baseline(cfg)["3"] == ("male vox", "vox")
 
 
 def test_a_hand_change_in_rekordbox_outranks_an_older_phone_answer(ready):
@@ -612,27 +628,31 @@ def test_a_hand_change_in_rekordbox_outranks_an_older_phone_answer(ready):
     assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
     _take_off_by_hand(db_path, "3")
     assert _decided() == {"3": NO}
+    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 0
     assert _carried(db_path, "3") == set()
 
 
 def test_the_first_run_counts_the_rows_it_could_not_judge(ready):
     cfg, _audio, _db = ready
     assert not row_baseline.path_of(cfg).exists()
-    first = _plan()["totals"]
-    assert first["unjudged"] >= 1
+    assert _plan()["totals"]["unjudged"] >= 1
     assert _plan()["totals"]["unjudged"] == 0
 
 
-def test_the_vocal_writer_moves_the_baseline_so_its_write_is_never_a_hand_change():
-    plan = {"items": [
-        {"content_id": "1", "values": ["vox", "male vox"]},
-        {"content_id": "2", "values": [], "removes": ["vox", "female vox"]},
-        {"content_id": "3", "values": ["male vox"]},
-    ]}
-    assert metadata_cli.vox_written(plan) == {"1": True, "2": False}
+def test_swipe_apply_moves_the_baseline_so_its_write_is_never_a_hand_change(
+    tree, db, on, tmp_path, offline
+):
+    """A No applied from the phone takes the tags off, and the baseline says so."""
+    cfg = on
+    _library(tree, db, cfg, ("2", metadata_cli.VALUE_VOX))
+    _record(tmp_path, cfg, ("2", "vocals", NO))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _carried(cfg.library.db_path, "2") == set()
+    assert _vocals_baseline(cfg)["2"] == ()
 
 
-def test_an_unreadable_baseline_refuses_the_vocal_verb(ready):
+def test_an_unreadable_baseline_refuses_the_vocal_verb_before_any_write(ready):
     cfg, _audio, db_path = ready
     path = row_baseline.path_of(cfg)
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -2140,7 +2140,8 @@ crate inbox rotate
   `route resort` warns `vocal-membership-untagged`, naming each. Settle one by
   tagging it, `crate metadata mytags-vocals --apply`, which since R-2277 also
   tags a row whose tag was taken off and so reads marked removed, unless a hand
-  No stands for it, or in rekordbox, or by
+  No stands for it (a tag taken off by hand in rekordbox after a vocal run read
+  the row is one, U1026), or in rekordbox, or by
   taking it out of the playlist; then `converge` again. A track moved on the
   account keeps or joins its new folder's `with vox` by its tag and leaves
   the old one, so the next `route resort` adds nothing back; an `untagged`
@@ -2270,9 +2271,12 @@ it last left or saw them. `tag rows` reads a row that now says another genre
 than that record, and another than its file, as changed by hand
 (`changed-by-hand`): it never writes over the row, and copies its genre to the
 file with the hand mark, so no later pass changes it either; a genre made blank
-by hand is only left. `metadata mytags-vocals` reads a `vox` taken off by hand
-as a No vocals answer and one put on as a Vocals answer, over the score and
-over an older phone answer. A row with no record yet, every row on the first
+by hand, or one whose file holds several genres, is only left. Every Cratekit
+writer of a row's genre or vocal tags moves the record, so its own change never
+reads as yours. `metadata mytags-vocals` reads a `vox` taken off by hand as a No
+vocals answer and one put on as a Vocals answer, over the score and over an
+older phone answer, and never adds back a value you took off, a gender among
+them. A row with no record yet, every row on the first
 run, is judged as before and counted as not judged (`unjudged`), and a
 database put back from an older copy by hand is judged the same way, since its
 rows would otherwise all read as changed. A restore of a Cratekit session puts

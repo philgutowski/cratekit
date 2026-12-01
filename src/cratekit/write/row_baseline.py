@@ -3,11 +3,14 @@
 Phillip's rule of 2026-12-01: A VALUE A PERSON SET IS NEVER OVERWRITTEN BY AN
 AUTOMATIC PASS. A change made by hand in rekordbox itself leaves no answer,
 mark or record Cratekit can read, so this keeps one: for each row, by content
-id, the genre word and whether it carries the ``vox`` My Tag as Cratekit last
-left or saw them. A row that now says otherwise, with no Cratekit write since
+id, the genre word and the vocal My Tags it carries (``vox``, ``male vox``,
+``female vox``) as Cratekit last left or saw them. A row that now says otherwise, with no Cratekit write since
 to explain it, was changed by hand. ``tag rows`` and ``metadata mytags-vocals``
-read it; each records what it saw and what it wrote, so its own change is
-never read as a hand one.
+read it and record what they saw; EVERY WRITER OF A ROW'S GENRE OR VOCAL TAGS
+records what it wrote (``tag rows``, ``tag suggest``, ``tag set`` and the
+phone's genres, the account's mirror edits, ``mytags-vocals`` and ``swipe
+apply``'s vocals, the native landing), so a Cratekit change is never read as a
+hand one.
 
 A HAND CHANGE IS STICKY UNTIL IT IS SETTLED: a reader records only the rows it
 did not judge changed by hand, so a hand row keeps differing from its baseline
@@ -50,10 +53,14 @@ LOCK_KEY = "row_baseline_lock"
 #: Bumped only on an incompatible change; another version is refused, not guessed.
 SCHEMA_VERSION = 1
 
-#: The two surfaces a baseline keeps: the genre word, and whether ``vox`` is carried.
+#: The two surfaces a baseline keeps: the genre word, and the vocal My Tags
+#: carried, kept sorted.
 GENRE = "genre"
-VOX = "vox"
-FIELDS: tuple[str, ...] = (GENRE, VOX)
+VOCALS = "vocals"
+FIELDS: tuple[str, ...] = (GENRE, VOCALS)
+
+#: How many rows one query names.
+_CHUNK = 500
 
 #: The refusal an unreadable baseline gives.
 UNREADABLE = "row-baseline-unreadable"
@@ -113,15 +120,29 @@ def _unreadable(path: Path, why: str) -> Exception:
     )
 
 
+def vocals(values: Iterable[str]) -> tuple[str, ...]:
+    """The vocal values a row carries, as the baseline keeps them: sorted, once each."""
+    return tuple(sorted(set(values)))
+
+
 def _field(path: Path, found: Any, name: str) -> Mapping[str, Any]:
     kept = found.get(name, {})
     if not isinstance(kept, dict):
         raise _unreadable(path, f"its {name} entries are not a mapping")
-    wanted = str if name == GENRE else bool
+    read: dict[str, Any] = {}
     for content_id, value in kept.items():
-        if type(value) is not wanted:
+        if name == GENRE and type(value) is str:
+            read[content_id] = value
+        elif (
+            name == VOCALS
+            and type(value) is list
+            and all(type(one) is str for one in value)
+            and list(vocals(value)) == value
+        ):
+            read[content_id] = tuple(value)
+        else:
             raise _unreadable(path, f"row {content_id}'s {name} is {value!r}")
-    return MappingProxyType(dict(kept))
+    return MappingProxyType(read)
 
 
 def read_recorded(cfg: config.Config) -> Baseline:
@@ -176,19 +197,52 @@ def record(cfg: config.Config, db: Any, name: str, seen: Mapping[str, Any]) -> N
         values = {
             one: ({} if backward else dict(was.values[one])) for one in FIELDS
         }
-        values[name].update({str(key): value for key, value in seen.items()})
+        values[name].update(
+            {str(key): (vocals(value) if name == VOCALS else value) for key, value in seen.items()}
+        )
         _save(cfg, values, current)
+
+
+def genres(db: Any, content_ids: Iterable[str]) -> dict[str, str]:
+    """Each named live row's genre word as the database holds it, from SQL; a row
+    gone or soft deleted is not named."""
+    from sqlalchemy import bindparam, text
+
+    wanted = sorted({str(one) for one in content_ids})
+    found: dict[str, str] = {}
+    query = text(
+        "SELECT c.ID, g.Name FROM djmdContent c LEFT JOIN djmdGenre g ON g.ID = c.GenreID "
+        "WHERE c.ID IN :ids AND COALESCE(c.rb_local_deleted, 0) = 0"
+    ).bindparams(bindparam("ids", expanding=True))
+    for start in range(0, len(wanted), _CHUNK):
+        for content_id, name in db.session.execute(query, {"ids": wanted[start : start + _CHUNK]}):
+            found[str(content_id)] = str(name or "").strip()
+    return found
+
+
+def record_genres(cfg: config.Config, db: Any, content_ids: Iterable[str]) -> None:
+    """Record each named row's genre as the database now holds it: what every
+    writer of a row's genre calls after its commit, so its own change is never
+    read as a hand one."""
+    record(cfg, db, GENRE, genres(db, content_ids))
 
 
 def _save(cfg: config.Config, values: Mapping[str, Mapping[str, Any]], usn: int) -> None:
     payload = {
         "schema_version": SCHEMA_VERSION,
         "local_usn": usn,
-        **{name: dict(sorted(values[name].items())) for name in FIELDS},
+        GENRE: dict(sorted(values[GENRE].items())),
+        VOCALS: {key: list(value) for key, value in sorted(values[VOCALS].items())},
     }
     config.atomic_write_bytes(
         json.dumps(payload, indent=1, sort_keys=True).encode("utf-8") + b"\n", path_of(cfg)
     )
+
+
+def assert_readable(cfg: config.Config) -> None:
+    """Refuse now, before a write, over a baseline the write could not record into,
+    so no writer commits and then refuses (U1026)."""
+    read_recorded(cfg)
 
 
 def unjudged(verdicts: Iterable[Verdict]) -> int:
@@ -197,6 +251,7 @@ def unjudged(verdicts: Iterable[Verdict]) -> int:
 
 
 __all__: Sequence[str] = (
-    "FIELDS", "GENRE", "LOCK_KEY", "SCHEMA_VERSION", "STATE_KEY", "UNREADABLE", "VOX", "Baseline",
-    "Verdict", "path_of", "read", "read_recorded", "record", "unjudged",
+    "FIELDS", "GENRE", "LOCK_KEY", "SCHEMA_VERSION", "STATE_KEY", "UNREADABLE", "VOCALS",
+    "Baseline", "Verdict", "assert_readable", "genres", "path_of", "read", "read_recorded", "record",
+    "record_genres", "unjudged", "vocals",
 )

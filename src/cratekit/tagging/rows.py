@@ -1,12 +1,14 @@
 """Write a row's genre from its file where the two disagree (R-816).
 
-WHAT IT WRITES IS ``GenreID`` AND NOTHING ELSE, planned by
+WHAT IT WRITES ON A ROW IS ``GenreID`` AND NOTHING ELSE, planned by
 :func:`cratekit.write.metadata.plan_genre_retag` and applied by
 :func:`cratekit.tagging.retag.apply_library`, then read back from SQL: the genre
-must be the file's word and no other column but bookkeeping may move. Nothing
-here writes a file, and a genre lookup row is linked, never created.
+must be the file's word and no other column but bookkeeping may move. The one
+file it writes is a row changed by hand's, below: its genre and hand mark, in
+:func:`copy_files`. A genre lookup row is linked, never created.
 
-EVERY DISAGREEMENT IS READ AS THE ROW LAGGING ITS FILE, except a row held out,
+EVERY DISAGREEMENT IS READ AS THE ROW LAGGING ITS FILE, except a row changed
+by hand in rekordbox (below), a row held out,
 a too coarse file word against a specific row word, a file with several genres,
 and a word with no lookup row, each listed with its reason and left. Every live
 row lands in exactly one outcome, zero filled, an unreadable file apart from a
@@ -18,7 +20,8 @@ differs from its file and from its baseline (:mod:`cratekit.write.row_baseline`)
 is ``changed-by-hand``: its word is copied to its file with the hand mark
 (:mod:`cratekit.write.hand_marks`), the file's old genre and mark kept in the
 session record first, as ``tag set`` keeps them, so a restore puts the file
-back. A hand row made blank is only left. A differing row with no baseline is
+back. A hand row made blank, or whose file holds several genres, is only left,
+since a copy would lose what a restore cannot put back. A differing row with no baseline is
 judged as before and counted ``unjudged``. The plan's read records the rows that
 agree or are left; the apply records what it wrote and copied, so the two
 invocations of a gate digest equal.
@@ -84,9 +87,8 @@ OUTCOMES: tuple[str, ...] = (
 )
 
 #: The outcomes of a row that differs from its file and is left, each an item.
-LEFT: tuple[str, ...] = (
-    HELD_OUT, CHANGED_BY_HAND, FILE_TOO_COARSE, FILE_MULTI_VALUED, GENRE_UNKNOWN,
-)
+#: A row changed by hand is kept on its own line (U1026), since its file may be written.
+LEFT: tuple[str, ...] = (HELD_OUT, FILE_TOO_COARSE, FILE_MULTI_VALUED, GENRE_UNKNOWN)
 
 #: The outcomes in which the file's genre was never learned, named apart.
 UNREAD: tuple[str, ...] = (FILE_UNREADABLE, FILE_ONLINE_ONLY, FILE_MISSING, PATH_UNMAPPED, NO_PATH)
@@ -340,7 +342,7 @@ def plan_rows(
             # NEVER WRITTEN OVER, AND NOT RECORDED: it stays a hand row until
             # its copy reads back. A word made blank is only left.
             counts[CHANGED_BY_HAND] += 1
-            action = COPY if row_word else LEAVE
+            action = COPY if row_word and not _file_words(path) else LEAVE
             items.append(Item(content_id, str(path), row_word, file_word, action, CHANGED_BY_HAND))
             continue
         reason = ""
@@ -513,18 +515,6 @@ def copy_files(
     return tuple(copied), tuple(missed)
 
 
-def recorded(plan: RowsPlan, written: Iterable[str], copied: Iterable[str]) -> dict[str, str]:
-    """What an apply records as each row's word: a written row's file word, a
-    copied row's own (U1026). A hand row not copied is not recorded, so it stays
-    a hand row."""
-    words: dict[str, str] = {}
-    done = set(written)
-    words.update({item.content_id: item.file for item in plan.writes if item.content_id in done})
-    done = set(copied)
-    words.update({item.content_id: item.row for item in plan.copies if item.content_id in done})
-    return words
-
-
 def _empty(value: Any) -> bool:
     return value in rb_writer.FIELD_EMPTIES["GenreID"]
 
@@ -581,6 +571,9 @@ def apply_rows(
     content_ids = [item.content_id for item in writes]
     mapped = row_defaults.read_mapped(db, content_ids)
     assert_rows_as_planned(plan, mapped)
+    # A BASELINE THIS WRITE COULD NOT RECORD INTO REFUSES NOW, never after the
+    # commit (U1026): ``tag suggest`` plans without reading it.
+    row_baseline.assert_readable(cfg)
     # THE EVIDENCE IS READ BEFORE IT IS REPLACED: a fingerprint recorded over a
     # restored database would leave the trees it emptied unmarked.
     convergence.detect_out_of_band_restore(cfg, db, tree_registry.read(cfg))
@@ -624,13 +617,8 @@ def apply_rows(
         session_id = record.session_id
         wrong, moved = judge(writes, before, after, names)
         # AFTER THE COMMIT AND AFTER THE CAPTURE, so a restore takes it back.
-        right = [
-            item.content_id
-            for item in writes
-            if names.get(str((after.get(item.content_id) or {}).get("GenreID") or ""), "")
-            == item.file
-        ]
-        row_baseline.record(cfg, db, row_baseline.GENRE, recorded(plan, right, copied))
+        # A hand row not copied is not recorded, so it stays a hand row.
+        row_baseline.record_genres(cfg, db, [*content_ids, *copied])
 
     # The process wide collection cache holds the words as they were.
     collection.reset_cache()
@@ -680,5 +668,5 @@ __all__ = [
     "FILE_TOO_COARSE", "FILE_UNREADABLE", "GENRE_UNKNOWN", "HELD_OUT", "LEAVE", "LEFT",
     "NAMED_PAIRS", "NO_PATH", "OUTCOMES", "PATH_UNMAPPED", "UNREAD", "WORKFLOW", "WRITE", "Item",
     "RowsPlan", "Tallied", "Written", "apply_rows", "assert_read_back", "assert_rows_as_planned",
-    "befores", "copy_files", "judge", "narrowed", "plan_rows", "recorded", "scanned",
+    "befores", "copy_files", "judge", "narrowed", "plan_rows", "scanned",
 ]

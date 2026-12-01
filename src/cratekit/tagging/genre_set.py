@@ -53,7 +53,7 @@ from cratekit.core import (
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.tagging import rows, suggest
-from cratekit.write import hand_marks, metadata, row_defaults, trees
+from cratekit.write import hand_marks, metadata, row_baseline, row_defaults, trees
 
 _ORIGIN = ("tagging", "genre_set")
 
@@ -603,6 +603,8 @@ def apply_set(
     # THE EVIDENCE IS READ BEFORE IT IS REPLACED, as every content row write reads it.
     convergence.detect_out_of_band_restore(cfg, db, tree_registry.read(cfg))
     metadata.enable((metadata.RETAG_GENRE,))
+    # A BASELINE THIS WRITE COULD NOT RECORD INTO REFUSES BEFORE ANY FILE (U1026).
+    row_baseline.assert_readable(cfg)
     with (
         session.assert_gates(
             cfg, workflow=WORKFLOW, analysis_roots=watched, keep=session.Keep.RECORD
@@ -638,6 +640,9 @@ def apply_set(
         after = row_defaults.read_columns(db, ids)
         names = rows._genre_names(db)
         session_id = record.session_id
+        # AFTER THE COMMIT AND THE CAPTURE, so this write is never read as a
+        # hand change in rekordbox and a restore takes it back (U1026).
+        row_baseline.record_genres(cfg, db, ids)
     # The process wide collection cache holds the words as they were.
     collection.reset_cache()
     wrong, moved = judge(plan.genre, rowed, before, after, names)

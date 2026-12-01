@@ -29,7 +29,7 @@ from cratekit.adopt import placements as adopt_placements
 from cratekit.core import config, convergence, rb_writer, session, tree_registry
 from cratekit.core.cause import CratekitError, Remedy, refuse
 from cratekit.intake import drift, ingest, label_filing, set_playlist
-from cratekit.write import metadata_cli, row_link, trees
+from cratekit.write import metadata_cli, row_baseline, row_link, trees
 
 if TYPE_CHECKING:
     from cratekit.favorites import colour as colour_mod
@@ -751,6 +751,8 @@ def apply_rows(
     DATABASE: every write is pending on one handle until one commit.
     """
     watched = _assert_unchanged(cfg, db, plan, analysis_roots)
+    # A BASELINE THE LANDING COULD NOT RECORD INTO REFUSES BEFORE ANY WRITE (U1026).
+    row_baseline.assert_readable(cfg)
     added_ids: list[tuple[RowPlan, str]] = []
     present: list[RowPlan] = list(plan.present())
     memberships = vox_written = dyn_written = analyze_added = 0
@@ -914,6 +916,9 @@ def apply_rows(
         if failed is not None:
             raise failed
         convergence.record_fingerprint(cfg, db)
+        # EVERY ROW MADE, with the vocal tags it was given, none or ``vox``, so
+        # a tag taken off by hand before the first vocal run is told (U1026).
+        metadata_cli.record_vocals(cfg, db, [content_id for _row, content_id in added_ids])
         if set_written is not None and set_written.playlist_id:
             set_written = replace(
                 set_written, read_back=set_playlist.read_back(db, set_written.playlist_id)

@@ -1267,9 +1267,10 @@ def test_a_word_the_library_has_no_row_for_names_the_act_on_a_run_that_wrote(
 # 4. What the registry and the source say
 
 
-def test_the_verb_declares_the_row_and_no_file():
+def test_the_verb_declares_the_row_and_the_file_it_copies_a_hand_genre_to():
+    """A rehearsal reads the declaration: the copy writes a file (U1026)."""
     entry = registry.entry("tag.rows")
-    assert entry.writes == frozenset({"db_metadata"})
+    assert entry.writes == frozenset({"db_metadata", "files"})
     assert entry.destructive and not entry.long_running
     (confirm,) = [spec for spec in entry.gates if spec.name == GATE]
     assert confirm.explicit and confirm.digest_source == "plan"
@@ -1520,3 +1521,115 @@ def test_a_campaign_narrowing_leaves_a_hand_row_it_did_not_name(acknowledged, si
     (item,) = narrowed.items
     assert (item.action, item.reason) == (rows.LEAVE, rows.CHANGED_BY_HAND)
     assert rows.narrowed(plan, ("10",)).copies == plan.copies
+
+
+# U1026, review round one: every writer moves the baseline, and what a copy may not lose
+
+SET_GATE = "tag.set.confirm"
+
+
+def test_tag_set_moves_the_baseline_so_a_hand_edit_after_it_is_kept(acknowledged, silence):
+    """A tag set, then the person puts the old genre back in rekordbox: kept, not reversed."""
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    code, acted, _refused = acts(["tag", "set", PROGRESSIVE, "--row", "10"], SET_GATE)
+    assert code == int(ExitCode.OK), acted
+    assert _baseline(acknowledged)["10"] == PROGRESSIVE
+    _hand_edit(acknowledged, "10", MELODIC)
+    plan = _planned(acknowledged)
+    (item,) = plan.items
+    assert (item.action, item.reason, item.row) == (rows.COPY, rows.CHANGED_BY_HAND, MELODIC)
+    assert plan.unjudged == 0
+
+
+def test_tag_set_moves_the_baseline_so_a_file_changed_after_it_is_the_truth(
+    acknowledged, silence
+):
+    """A tag set, then the file changes in another tag editor: written from the file, as before."""
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    assert acts(["tag", "set", PROGRESSIVE, "--row", "10"], SET_GATE)[0] == int(ExitCode.OK)
+    assert tags.write_tags(_file(acknowledged, "10"), {"genre": DEEP})
+    (item,) = _planned(acknowledged).items
+    assert (item.action, item.row, item.file) == (rows.WRITE, PROGRESSIVE, DEEP)
+
+
+def test_a_hand_row_over_a_file_with_several_genres_is_left_and_the_file_untouched(
+    acknowledged, silence
+):
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    assert tags.write_tag_values(_file(acknowledged, "10"), "genre", [MELODIC, PROGRESSIVE])
+    _hand_edit(acknowledged, "10", DEEP)
+    files = _files(acknowledged)
+    plan = _planned(acknowledged)
+    (item,) = plan.items
+    assert (item.action, item.reason) == (rows.LEAVE, rows.CHANGED_BY_HAND)
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    assert _files(acknowledged) == files
+    # Still a hand row: never recorded, so never written over later.
+    assert _baseline(acknowledged)["10"] == MELODIC
+
+
+def test_the_copy_is_undone_by_a_restore_of_its_session(acknowledged, silence):
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", DEEP)
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    assert tags.read_tags(_file(acknowledged, "10"), ("genre",))["genre"] == DEEP
+    copied = [
+        one for one in session.records(acknowledged)
+        if one.workflow == rows.WORKFLOW and rows.RECORD_KEY in one.detail
+    ]
+    (record,) = copied
+    assert record.detail[rows.RECORD_KEY] == [
+        {"content_id": "10", "path": str(_file(acknowledged, "10")), "genre": MELODIC,
+         "genrehand": ""}
+    ]
+    code, restored, _refused = acts(
+        ["restore", "run", record.session_id], "restore.run.confirm", "restore"
+    )
+    assert code == int(ExitCode.OK), restored
+    assert tags.read_tags(_file(acknowledged, "10"), ("genre",))["genre"] == MELODIC
+    assert _mark(acknowledged, "10") == ""
+    # The baseline came back with the rows: the row is a hand row again.
+    assert [item.action for item in _planned(acknowledged).items] == [rows.COPY]
+
+
+def test_a_copy_that_did_not_take_is_not_recorded_and_stays_a_hand_row(
+    acknowledged, silence, monkeypatch
+):
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", DEEP)
+    monkeypatch.setattr(tags, "write_tags", lambda *args, **kwargs: False)
+    code, acted, _refused = acts(VERB)
+    assert code == int(ExitCode.OK), acted
+    assert "were not" in acted["warnings"][0]["message"]
+    assert _baseline(acknowledged)["10"] == MELODIC
+    assert [item.action for item in _planned(acknowledged).items] == [rows.COPY]
+
+
+def test_a_row_held_out_is_never_recorded_and_a_left_row_is(acknowledged, silence):
+    build(
+        acknowledged, silence, Track("10", OLD, MELODIC), Track("11", MELODIC, COARSE),
+    )
+    rows_cli.read_plan(acknowledged, DECLARED, ["10"])
+    assert _baseline(acknowledged) == {"11": MELODIC}
+
+
+def test_an_unreadable_baseline_refuses_the_shared_apply_before_any_write(
+    acknowledged, silence
+):
+    """``tag suggest`` applies through this engine and plans without the baseline."""
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    plan = _planned(acknowledged)
+    path = row_baseline.path_of(acknowledged)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{", encoding="utf-8")
+    before = _content(acknowledged)
+    with pytest.raises(CratekitError) as raised:
+        rows_cli.apply_plan(acknowledged, plan)
+    assert raised.value.cause.reason == row_baseline.UNREADABLE
+    assert _content(acknowledged) == before
+    assert not [one for one in session.records(acknowledged) if one.workflow == rows.WORKFLOW]

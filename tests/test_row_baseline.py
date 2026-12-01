@@ -17,7 +17,7 @@ from cratekit.write import row_baseline
 from tests.test_config import valid_data
 
 GENRE = row_baseline.GENRE
-VOX = row_baseline.VOX
+VOCALS = row_baseline.VOCALS
 Verdict = row_baseline.Verdict
 
 
@@ -48,19 +48,25 @@ def _write(cfg, payload) -> None:
 def test_no_baseline_judges_no_row(cfg, usn):
     baseline = row_baseline.read(cfg, None)
     assert baseline.judge(GENRE, "1", "Deep House") is Verdict.UNJUDGED
-    assert baseline.judge(VOX, "1", True) is Verdict.UNJUDGED
+    assert baseline.judge(VOCALS, "1", ("vox",)) is Verdict.UNJUDGED
     assert not row_baseline.path_of(cfg).exists()
 
 
 def test_a_recorded_row_reads_the_same_until_it_changes(cfg, usn):
     row_baseline.record(cfg, None, GENRE, {"1": "Deep House"})
-    row_baseline.record(cfg, None, VOX, {"1": True, "2": False})
+    row_baseline.record(cfg, None, VOCALS, {"1": ["vox", "male vox"], "2": []})
     baseline = row_baseline.read(cfg, None)
     assert baseline.judge(GENRE, "1", "Deep House") is Verdict.SAME
     assert baseline.judge(GENRE, "1", "Melodic House") is Verdict.HAND
     assert baseline.judge(GENRE, "1", "") is Verdict.HAND
-    assert baseline.judge(VOX, "1", False) is Verdict.HAND
-    assert baseline.judge(VOX, "2", False) is Verdict.SAME
+    assert baseline.judge(VOCALS, "1", ("male vox", "vox")) is Verdict.SAME
+    assert baseline.judge(VOCALS, "1", ("vox",)) is Verdict.HAND
+    assert baseline.judge(VOCALS, "1", ()) is Verdict.HAND
+    assert baseline.judge(VOCALS, "2", ()) is Verdict.SAME
+    assert baseline.judge(VOCALS, "2", ("vox",)) is Verdict.HAND
+    assert json.loads(row_baseline.path_of(cfg).read_text(encoding="utf-8"))[VOCALS] == {
+        "1": ["male vox", "vox"], "2": []
+    }
     assert baseline.judge(GENRE, "2", "Deep House") is Verdict.UNJUDGED
 
 
@@ -103,8 +109,10 @@ def test_a_database_moved_forward_still_judges(cfg, usn):
         pytest.param({"schema_version": 1, "local_usn": True}, id="a-boolean-count"),
         pytest.param({"schema_version": 1, "genre": []}, id="genre-not-a-mapping"),
         pytest.param({"schema_version": 1, "genre": {"1": 3}}, id="a-genre-not-text"),
-        pytest.param({"schema_version": 1, "vox": {"1": "yes"}}, id="a-vox-not-boolean"),
-        pytest.param({"schema_version": 1, "vox": {"1": 1}}, id="a-vox-number"),
+        pytest.param({"schema_version": 1, "vocals": {"1": "vox"}}, id="vocals-not-a-list"),
+        pytest.param({"schema_version": 1, "vocals": {"1": [1]}}, id="vocals-not-text"),
+        pytest.param({"schema_version": 1, "vocals": {"1": ["vox", "male vox"]}}, id="unsorted"),
+        pytest.param({"schema_version": 1, "vocals": {"1": ["vox", "vox"]}}, id="repeated"),
     ],
 )
 def test_an_unreadable_baseline_refuses_and_is_never_read_as_empty(cfg, usn, payload):
@@ -129,3 +137,10 @@ def test_the_baseline_is_coupled_with_the_database_and_travels_with_a_fork():
     assert entry.fork is state_files.ForkAnswer.TRAVELS
     lock = state_files.state_file(row_baseline.LOCK_KEY)
     assert lock.snapshot is state_files.SnapshotRole.NEVER_RESTORED
+
+
+def test_assert_readable_refuses_before_a_write_and_passes_a_missing_file(cfg, usn):
+    row_baseline.assert_readable(cfg)
+    _write(cfg, "{")
+    with pytest.raises(CratekitError):
+        row_baseline.assert_readable(cfg)
