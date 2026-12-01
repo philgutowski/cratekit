@@ -192,7 +192,7 @@ def audit_vocals(ctx: Any) -> Envelope:
     """Read a copy of the database, the hand answers and every resolved file's level, and list."""
     cfg = load_config(_ORIGIN)
     with rb_writer.read_only_copy(cfg.library.db_path, cfg=cfg) as db:
-        found = audit(cfg, db, mytags.hand_answers(cfg, db))
+        found = audit(cfg, db, mytags.standing_answers(cfg, db))
     cut = found.cut
     data, to_act_on = audit_listing.payload(
         found.rows,

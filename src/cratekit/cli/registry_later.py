@@ -212,14 +212,17 @@ LATER_VERBS: tuple[Entry, ...] = (
         name="tag.rows",
         summary=(
             "write each library row's genre from its file where the two "
-            "disagree, the genre and nothing else; writes no file"
+            "disagree, the genre and nothing else; a row whose genre was "
+            "changed by hand in rekordbox is kept, its genre copied to its "
+            "file with the hand mark"
         ),
         module="cratekit.tagging.rows_cli", builder="build", handler_key="tag.rows",
         # No feature row or source script. Gated by ``repair``, for
         # ``tag.retag``'s reason.
         module_id="repair", emits=frozenset({"plan"}), output_schema="plan/1",
-        #: The row only, the ``GenreID`` relink (R-246); the file is the authority.
-        writes=frozenset({"db_metadata"}), destructive=True, taxonomy_terms=("genre_energy",),
+        #: The row's ``GenreID`` relink (R-246), the file the authority; and the
+        #: file's genre and hand mark of a row changed by hand (U1026).
+        writes=frozenset({"files", "db_metadata"}), destructive=True, taxonomy_terms=("genre_energy",),
         doctor_checks=(
             "library.mounted",
             "rekordbox.closed",
@@ -230,7 +233,10 @@ LATER_VERBS: tuple[Entry, ...] = (
         gates=(
             GateSpec(
                 name="tag.rows.confirm", options=("apply", "abort"),
-                prompt="Write the genre on these rows from their files?",
+                prompt=(
+                    "Write the genre on these rows from their files, and copy each "
+                    "genre changed by hand in rekordbox to its file?"
+                ),
                 #: Explicit (R34): a write to rows of a live library.
                 explicit=True, digest_source="plan",
             ),

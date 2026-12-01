@@ -235,6 +235,7 @@ KEBAB_LITERALS = {
         'routing-destination-renamed',
         'routing-ledger-unusable',
         'routing-outstanding',
+        'row-baseline-unreadable',  # 2026-12-01, U1026
         'run-not-continuable',  # 2026-10-31, U168
         'schedule-agent-unusable',  # 2026-11-21, U295
         'schedule-agent-unwritten',  # 2026-11-21, U295

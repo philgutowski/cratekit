@@ -64,6 +64,16 @@ HAND_YES = "yes"
 HAND_NO = "no"
 
 
+class HandAnswers(dict):
+    """Each row's standing hand answer by content id; how many rows had no
+    baseline to tell a hand change in rekordbox by (U1026), which the plan's
+    totals carry as ``unjudged``; and each row's vocal values a person took off
+    by hand in rekordbox, which the plan never adds back."""
+
+    unjudged: int = 0
+    withheld: Mapping[str, frozenset[str]] = {}
+
+
 def vocal_tag_values(
     voxlevel: int | None, voxgender: str | None, cut: float, hand: str | None = None
 ) -> list[str]:
@@ -335,6 +345,8 @@ def _plan_from(
     covers the answer; a hand ``no`` is an item with no values.
     """
     cut = vocal_cut(cfg)
+    unjudged = hand.unjudged if isinstance(hand, HandAnswers) else 0
+    withheld = hand.withheld if isinstance(hand, HandAnswers) else {}
     hand = hand or {}
     items: list[dict[str, Any]] = []
     for row, path in survey.resolved:
@@ -344,6 +356,8 @@ def _plan_from(
         values = vocal_tag_values(
             tags.read_vox_from_file(path), tags.read_voxgender_from_file(path), cut, answer
         )
+        taken_off = withheld.get(str(row.content_id), frozenset())
+        values = [value for value in values if value not in taken_off]
         if values or answer is not None:
             item: dict[str, Any] = {"content_id": row.content_id, "values": values, "path": str(path)}
             if answer is not None:
@@ -357,6 +371,7 @@ def _plan_from(
             **survey.totals.as_dict(),
             "cut": cut,
             "decided": sum(1 for item in items if "decided" in item),
+            "unjudged": unjudged,
             "written": 0,
             "already": 0,
         },
@@ -472,6 +487,11 @@ def commit_vocal_tags(
     commit is recorded the instant it returns, or on an exception when the
     witness says it landed. ``removed`` is in the counts.
     """
+    from cratekit.write import row_baseline
+
+    # BEFORE ANY WRITE: a baseline this write could not record into refuses now,
+    # never after the commit (U1026).
+    row_baseline.assert_readable(cfg)
     with session.assert_gates(
         cfg,
         workflow=workflow,
@@ -480,6 +500,7 @@ def commit_vocal_tags(
     ) as gates, rb_writer.commit_witness(db) as witness:
         # The record is what makes the capture an undo (R-375).
         record, _capture = trees.attached_capture(gates, cfg, db)
+        held = _carried(db)
         counts = {"written": 0, "already": 0, "removed": 0}
         try:
             counts = {**apply_mytags(cfg, db, plan), "removed": remove_mytags(db, plan)}
@@ -492,7 +513,43 @@ def commit_vocal_tags(
             raise
         # Recorded the instant the commit returns.
         _record_mytags_commit(record, counts["written"], cfg, counts["removed"])
+        # AFTER THE COMMIT AND THE CAPTURE, so a restore takes it back and this
+        # write is never read as a hand change (U1026).
+        # ONLY THE ROWS IT CHANGED: a row it wrote nothing on, a hand change
+        # in rekordbox among them, keeps its baseline, so stays judged as it was.
+        now = _carried(db)
+        record_vocals(
+            cfg,
+            db,
+            [one for one in {*held, *now} if held.get(one, ()) != now.get(one, ())],
+            now,
+        )
     return counts
+
+
+def _carried(db: Any) -> dict[str, tuple[str, ...]]:
+    """Every row's vocal tags, sorted, for the whole library. Imported here so the
+    doctor's help, which loads this module, loads nothing more."""
+    from cratekit.write import row_baseline, vox_tag
+
+    return {
+        key: row_baseline.vocals(value)
+        for key, value in (vox_tag.vocal_carriers(db) or {}).items()
+    }
+
+
+def record_vocals(
+    cfg: config.Config, db: Any, content_ids: Any, carried: Mapping[str, Any] | None = None
+) -> None:
+    """Record each named row's vocal tags as the database now holds them (or as
+    ``carried`` says, read after the commit), as the baseline a hand change is told
+    by (U1026). After a commit, by every writer of the tags."""
+    from cratekit.write import row_baseline
+
+    now = _carried(db) if carried is None else carried
+    row_baseline.record(
+        cfg, db, row_baseline.VOCALS, {str(one): now.get(str(one), ()) for one in content_ids}
+    )
 
 
 def build_mytags_vocals(parser, entry) -> None:

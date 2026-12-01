@@ -88,10 +88,13 @@ def applied(
     nothing: Callable[[Any], dict[str, str]],
     apply: Callable[[], Any],
     said: Callable[[Any], dict[str, str]],
+    acts: bool | None = None,
 ) -> Envelope:
     """What a gate answered ``apply`` ends in: a no op over a plan that writes
-    nothing, else the write, its counts and what it did ahead of the advisories."""
-    if not plan.writes:
+    nothing, else the write, its counts and what it did ahead of the advisories.
+    ``acts`` says whether the plan does anything, for a plan that acts beyond
+    its ``writes``; by default it is whether there are any."""
+    if not (bool(plan.writes) if acts is None else acts):
         return ctx.envelope(
             data=data, outcome=Outcome.NO_OP, warnings=[nothing(plan), *advisories(plan)]
         )

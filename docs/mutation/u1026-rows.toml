@@ -1,0 +1,239 @@
+name = "u1026"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_backward_check"
+description = "row_baseline.read: a database whose count went backward still judges"
+file = "src/cratekit/write/row_baseline.py"
+surface = "user"
+tests = ["tests/test_row_baseline.py", "tests/test_tag_rows.py"]
+old = '''    if current >= recorded.local_usn:
+        return recorded'''
+new = '''    if True:
+        return recorded'''
+
+[[rows]]
+id = "M02_no_entry_unjudged"
+description = "Baseline.judge: a row with no entry reads as the same, never unjudged"
+file = "src/cratekit/write/row_baseline.py"
+surface = "user"
+tests = ["tests/test_row_baseline.py", "tests/test_tag_rows.py", "tests/test_swipe_vocals.py"]
+old = '''        if content_id not in recorded:
+            return Verdict.UNJUDGED'''
+new = '''        if content_id not in recorded:
+            return Verdict.SAME'''
+
+[[rows]]
+id = "M03_backward_judges_none"
+description = "Baseline.judge: a baseline from a database gone backward judges rows"
+file = "src/cratekit/write/row_baseline.py"
+surface = "user"
+tests = ["tests/test_row_baseline.py", "tests/test_tag_rows.py"]
+old = '''        if self.went_backward:
+            return Verdict.UNJUDGED'''
+new = '''        if False:
+            return Verdict.UNJUDGED'''
+
+[[rows]]
+id = "M04_backward_record_starts_over"
+description = "row_baseline.record: a record over a database gone backward keeps the stale entries"
+file = "src/cratekit/write/row_baseline.py"
+surface = "user"
+tests = ["tests/test_row_baseline.py"]
+old = '''            one: ({} if backward else dict(was.values[one])) for one in FIELDS'''
+new = '''            one: dict(was.values[one]) for one in FIELDS'''
+
+[[rows]]
+id = "M05_genre_type_checked"
+description = "row_baseline._field: a genre entry that is not text is read"
+file = "src/cratekit/write/row_baseline.py"
+surface = "user"
+tests = ["tests/test_row_baseline.py"]
+old = '''        if name == GENRE and type(value) is str:'''
+new = '''        if name == GENRE:'''
+
+[[rows]]
+id = "M06_schema_checked"
+description = "row_baseline.read_recorded: another schema version is read"
+file = "src/cratekit/write/row_baseline.py"
+surface = "user"
+tests = ["tests/test_row_baseline.py"]
+old = '''    if not isinstance(found, dict) or found.get("schema_version") != SCHEMA_VERSION:'''
+new = '''    if not isinstance(found, dict):'''
+
+[[rows]]
+id = "M07_not_json_refuses"
+description = "row_baseline.read_recorded: a file that is not JSON reads as empty"
+file = "src/cratekit/write/row_baseline.py"
+surface = "user"
+tests = ["tests/test_row_baseline.py", "tests/test_tag_rows.py", "tests/test_swipe_vocals.py"]
+old = '''        raise _unreadable(path, f"not JSON: {exc}") from exc'''
+new = '''        return Baseline()'''
+
+[[rows]]
+id = "M08_hand_branch"
+description = "rows.plan_rows: a row changed by hand is read as lagging its file"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''        if verdict is row_baseline.Verdict.HAND:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M09_multi_valued_left"
+description = "rows.plan_rows: a hand row over a file with several genres is copied"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''            action = COPY if row_word and not _file_words(path) else LEAVE'''
+new = '''            action = COPY if row_word else LEAVE'''
+
+[[rows]]
+id = "M10_blank_left"
+description = "rows.plan_rows: a hand row made blank is copied, blanking its file"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''            action = COPY if row_word and not _file_words(path) else LEAVE'''
+new = '''            action = COPY if not _file_words(path) else LEAVE'''
+
+[[rows]]
+id = "M11_leave_outranks_hand"
+description = "rows.plan_rows: a row held out is judged for a hand change"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''        if content_id not in held_out:
+            verdict'''
+new = '''        if True:
+            verdict'''
+
+[[rows]]
+id = "M12_held_out_not_recorded"
+description = "rows.plan_rows: a row held out is recorded as seen"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''            if reason != HELD_OUT:
+                seen[content_id] = row_word'''
+new = '''            if True:
+                seen[content_id] = row_word'''
+
+[[rows]]
+id = "M13_unjudged_counted"
+description = "rows.plan_rows: writes with no baseline are not counted"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''        unjudged=len(unjudged & set(linked)),'''
+new = '''        unjudged=0,'''
+
+[[rows]]
+id = "M14_copy_row_rechecked"
+description = "rows.copy_files: a row changed again since the plan is copied stale"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''        if _row_word(db, item.content_id, names) != item.row:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M15_copy_file_rechecked"
+description = "rows.copy_files: a file changed since the plan is written over"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''        if outcome == FILE_UNREADABLE or word != item.file or _file_words(path):'''
+new = '''        if outcome == FILE_UNREADABLE or _file_words(path):'''
+
+[[rows]]
+id = "M16_copy_read_back"
+description = "rows.copy_files: a copy is counted without reading the genre and mark back"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''        if _file_word(path)[0] != item.row or hand_marks.read_mark(path, "genre") != stamp:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M17_record_keeps_befores"
+description = "rows.apply_rows: the session record keeps no file's genre before the copy"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''            gates.record.detail[RECORD_KEY] = befores(plan.copies)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M18_failed_copy_not_recorded"
+description = "rows.apply_rows: a copy that did not take is recorded as settled"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''        row_baseline.record_genres(cfg, db, [*content_ids, *copied])'''
+new = '''        row_baseline.record_genres(cfg, db, [*content_ids, *(one.content_id for one in plan.copies)])'''
+
+[[rows]]
+id = "M19_apply_refuses_unreadable_first"
+description = "rows.apply_rows: an unreadable baseline is met only after the commit"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''    row_baseline.assert_readable(cfg)
+    # THE EVIDENCE'''
+new = '''    # THE EVIDENCE'''
+
+[[rows]]
+id = "M20_narrowed_leaves_hand"
+description = "rows.narrowed: a hand row the campaign did not name is still copied"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py", "tests/test_tag_campaign.py"]
+old = '''        else replace(item, action=LEAVE)'''
+new = '''        else item'''
+
+[[rows]]
+id = "M21_tag_set_records"
+description = "genre_set.apply_set: tag set moves no baseline"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py", "tests/test_tag_set.py"]
+old = '''        row_baseline.record_genres(cfg, db, ids)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M22_withheld_not_added"
+description = "metadata_cli._plan_from: a vocal value taken off by hand is added back"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py"]
+old = '''        values = [value for value in values if value not in taken_off]'''
+new = '''        pass'''
+
+[[rows]]
+id = "M23_only_changed_rows_recorded"
+description = "metadata_cli.commit_vocal_tags: every planned row is recorded, a hand row it wrote nothing on among them"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py"]
+old = '''            [one for one in {*held, *now} if held.get(one, ()) != now.get(one, ())],'''
+new = '''            [str(item["content_id"]) for item in plan["items"]],'''
+
+[[rows]]
+id = "M24_vox_flip_answers"
+description = "mytags.in_rekordbox: a gender alone changed by hand answers as if vox flipped"
+file = "src/cratekit/vocals/mytags.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py"]
+old = '''            if (vox in carries) != (vox in was):'''
+new = '''            if True:'''
+
+[[rows]]
+id = "M25_landing_records"
+description = "native.apply_rows: the landing records no baseline, vocal or genre"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_vox_native.py"]
+old = '''        metadata_cli.record_vocals(cfg, db, made)
+        row_baseline.record_genres(cfg, db, made)'''
+new = '''        pass'''

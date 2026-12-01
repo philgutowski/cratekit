@@ -46,6 +46,11 @@ def _removed(row: Any, what: str) -> bool:
     )
 
 
+def _categories(db: Any) -> set[str]:
+    """Every live category of the category name, by identifier."""
+    return {str(tag.ID) for tag in db.get_my_tag(Name=CATEGORY) if not _removed(tag, "My Tag")}
+
+
 def vox_tagged(db: Any) -> frozenset[str] | None:
     """Every track carrying the vox My Tag, or None when the library has no such tag.
 
@@ -61,11 +66,7 @@ def vox_tagged(db: Any) -> frozenset[str] | None:
     removed association is a tag a person took off. A row that cannot say
     whether it was removed refuses, through the one read of the marker.
     """
-    categories = {
-        str(tag.ID)
-        for tag in db.get_my_tag(Name=CATEGORY)
-        if not _removed(tag, "My Tag")
-    }
+    categories = _categories(db)
     values = [
         tag
         for tag in db.get_my_tag(Name=VALUE_VOX)
@@ -81,6 +82,44 @@ def vox_tagged(db: Any) -> frozenset[str] | None:
     )
 
 
+def vocal_carriers(db: Any) -> dict[str, frozenset[str]] | None:
+    """Which of the three vocal values every row carries, read once for the whole
+    library (U1026), or None when the library has no live category of the
+    category name, which says nothing about any row. A row carrying none is absent.
+    Read as :func:`vox_tagged` reads the one."""
+    categories = _categories(db)
+    if not categories:
+        return None
+    found: dict[str, set[str]] = {}
+    for name in (VALUE_VOX, VALUE_MALE, VALUE_FEMALE):
+        for value in db.get_my_tag(Name=name):
+            if str(getattr(value, "ParentID", "") or "") not in categories or _removed(value, "My Tag"):
+                continue
+            for song in db.get_my_tag_songs(MyTagID=str(value.ID)):
+                if not _removed(song, "My Tag association"):
+                    found.setdefault(str(song.ContentID), set()).add(name)
+    return {key: frozenset(value) for key, value in found.items()}
+
+
+def taken_off_by_hand(cfg: Any, db: Any) -> dict[str, frozenset[str]]:
+    """Each row's vocal values a person took off by hand in rekordbox since Cratekit
+    last left or saw it (U1026): in its baseline and no longer carried. No writer
+    adds one back, ``mytags-vocals`` and ``swipe apply`` alike. An unreadable
+    baseline refuses; a row with none, or a database gone backward, has none."""
+    from cratekit.write import row_baseline
+
+    baseline = row_baseline.read(cfg, db)
+    if baseline.went_backward:
+        return {}
+    carriers = vocal_carriers(db) or {}
+    found: dict[str, frozenset[str]] = {}
+    for content_id, was in baseline.values[row_baseline.VOCALS].items():
+        gone = frozenset(was) - carriers.get(content_id, frozenset())
+        if gone:
+            found[content_id] = gone
+    return found
+
+
 def vocal_values(db: Any, content_ids: Iterable[str]) -> dict[str, frozenset[str]]:
     """Which of the three vocal values, ``vox`` and the two genders, each named row carries (U999).
 
@@ -89,11 +128,7 @@ def vocal_values(db: Any, content_ids: Iterable[str]) -> dict[str, frozenset[str
     whether it was removed refuses. A row carrying none is absent.
     """
     wanted = {str(one) for one in content_ids}
-    categories = {
-        str(tag.ID)
-        for tag in db.get_my_tag(Name=CATEGORY)
-        if not _removed(tag, "My Tag")
-    }
+    categories = _categories(db)
     found: dict[str, set[str]] = {}
     for name in (VALUE_VOX, VALUE_MALE, VALUE_FEMALE):
         for value in db.get_my_tag(Name=name):

@@ -210,10 +210,12 @@ RELEASE_ID` files one for good.
 
 ### Stale row
 A library row whose genre differs from a non blank genre on its file.
-`crate tag rows` writes the row's genre (only) from the file; nothing writes a
-file from a row. Listed and left: rows a person held, a too coarse file word
-over a specific row word, a file with several genres, or a word with no genre
-lookup row. A row whose file is blank is not stale.
+`crate tag rows` writes the row's genre (only) from the file. Listed and left:
+rows a person held, a too coarse file word over a specific row word, a file
+with several genres, or a word with no genre lookup row. A row changed by hand
+in rekordbox since the Row baseline (U1026) is not written: its genre is copied
+to its file with the hand mark, the one file written from a row, or left when
+it is blank or its file holds several genres. A row whose file is blank is not stale.
 
 ### Held row
 A stale row named with `crate tag rows --leave CONTENT_ID`, kept as it is for one
@@ -1053,7 +1055,8 @@ row carries no `vox` My Tag (R-2056). The tag files the vocal sub (U127), so
 the declaration does not place it, yet it is not left behind: `converge` names
 it `untagged:` and counts it a difference. Tagging it settles it, by `metadata
 mytags-vocals`, which also tags a row whose tag reads marked removed unless a
-hand No stands for it (R-2277), or in rekordbox, as taking it out of the
+hand No stands for it (R-2277), a tag taken off by hand in rekordbox since the
+Row baseline being one (U1026), or in rekordbox, as taking it out of the
 playlist does.
 
 ### Driver
@@ -1245,6 +1248,15 @@ a phone's energy band through `swipe apply` (U1024), which `analyze run` and
 `analyze restamp` then leave; every automatic writer of the field asks
 `write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
 mark that cannot be read counts as a mark.
+
+### Row baseline
+`write.row_baseline`, the COUPLED state file `row_baseline.json` (U1026): each
+row's genre word and the vocal My Tags it carries, by content id, as Cratekit last
+left or saw them, with rekordbox's local update count. A row that now differs
+from it, with no Cratekit write since, was changed by hand in rekordbox:
+`tag rows` keeps it (`changed-by-hand`) and `metadata mytags-vocals` reads it
+as a hand vocals answer. No entry, or a count gone backward, is `unjudged`; an
+unreadable file refuses.
 
 ### Hand off
 `Gates.hand_off`: copies a digest compared decision from one run to a run of
@@ -1487,7 +1499,11 @@ phones. It outranks the model's score everywhere the vocal My Tags are
 derived: `metadata mytags-vocals` reads it first, and `swipe apply` adds `vox`
 for a Vocals answer, with the model's gender, and takes all three vocal values
 off for a No (R-2277), each association marked removed through the guard's one
-untagging admission. The score in the file stays the model's.
+untagging admission. The score in the file stays the model's. A `vox` taken off
+or put on by hand in rekordbox since the Row baseline was recorded is a No or a
+Vocals answer too (U1026), outranking an older phone answer in `metadata
+mytags-vocals`, and no value taken off by hand is added back, by that verb or
+by `swipe apply`.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,
