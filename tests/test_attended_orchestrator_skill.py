@@ -434,6 +434,11 @@ def test_the_session_makes_its_own_account_edits_on_the_streaming_site(text, fla
     for gone in ("batched streaming app step", "give him the change and its undo",
                  "the steps it gives Phillip for the streaming app"):
         assert gone not in flat, gone
+    # The opening and readiness's order agree: the account edits are the session's,
+    # and no step in the order is the streaming app's.
+    assert "makes its own account edits on the streaming site in the browser" in flat
+    order = flat[flat.index("Order the steps so") : flat.index("then choices only he can make")]
+    assert "streaming" not in order, order
     account = _section(text, "**Checks that need a change on the account")
     assert "make the change on the streaming site itself" in account
     assert "make the undo, then read the check once more to show it" in account

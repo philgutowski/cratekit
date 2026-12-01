@@ -473,7 +473,7 @@ leave the cards that needed files open, saying so.
 streaming site).** Where a card says Phillip should act in an app, the
 choice is the session's: pick the safest candidate the card allows (one on
 no playlist of his own and not among his favourites), note it, make the
-change on the streaming site itself, as section 2 says, run the check with
+change on the streaming site itself, as section 1a says, run the check with
 rekordbox gone, make the undo, then read the check once more to show it.
 An undo the session could not make is recorded and named in the closing
 report as his. A change to a playlist of his own stays his, asked at
@@ -490,7 +490,8 @@ the library under the same name with a number, so eject it the moment the
 fork ends.
 
 **`swipe unlist` reads the account whole on every run.** Until a cloud card
-makes it keep what it read, it reads every synced playlist from scratch (about 2,300 calls at 743
+makes it keep what it read (read the board for whether one has landed), it
+reads every synced playlist from scratch (about 2,300 calls at 743
 playlists, sitting 114) and keeps nothing from a run a ceiling or the hour
 stopped. Run it once, with `--calls 3000`, when the account's hour has its
 3,375 reads free (`crate doctor`'s `provider.budget` names when), and never
