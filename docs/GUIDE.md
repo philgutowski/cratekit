@@ -2862,6 +2862,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.favorite_days` | 365 |
 | `swipe.dislike_kept_days` | 365 |
 | `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
+| `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate after each batch, U994) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650.
 

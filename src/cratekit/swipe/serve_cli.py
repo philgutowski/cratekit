@@ -5,7 +5,8 @@ minutes, for its token. ``phones`` lists the phones ever paired and, with
 ``--revoke``, revokes one for good. ``serve`` runs :mod:`cratekit.swipe.service`
 on the loopback address until it is stopped, for Tailscale's HTTPS front to
 reach. None of them opens a rekordbox database for writing or writes anything
-outside the swipe module's own store.
+outside the swipe module's own store, but ``serve`` with ``swipe.auto_apply`` on,
+whose unattended run is ``swipe apply``'s own (U994).
 
 Layer: modules.
 """
@@ -114,6 +115,9 @@ def serve(ctx: Any) -> Envelope:
         run_until_stopped(server)
     finally:
         server.server_close()
+        if app.runner is not None:
+            # An unattended run under way finishes before the service ends (U994).
+            app.runner.join()
     summary = {"address": service.LOOPBACK, "port": bound, "requests": app.served}
     return ctx.envelope(data={"checks": [], "summary": summary})
 

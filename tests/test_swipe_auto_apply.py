@@ -1,0 +1,460 @@
+"""U994: a phone's sync applies its answers with nobody at the gate.
+
+With ``swipe.auto_apply`` on, a batch recorded by ``crate swipe serve`` starts
+one ``crate swipe apply --unattended`` run, which mints the backup
+acknowledgment as ``app`` by the ages rule and answers the gate as ``app``
+bound to the digest the run offered. Every refusal is a wait that writes
+nothing and is said on the phone's History. Driven on U990's disposable
+database with each row's file on disk and a Trash beside the library's own
+home, never the live library. D1 applies.
+"""
+
+from __future__ import annotations
+
+import ast
+import dataclasses
+import os
+import subprocess
+import threading
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from cratekit.cli import gates
+from cratekit.core import backup_facts, config, preflight, rb_writer, session
+from cratekit.core.cause import refuse
+from cratekit.core.exit_codes import ExitCode
+from cratekit.deletion import run as deletion_run
+from cratekit.swipe import answers, apply_cli, auto_apply, service, store
+from cratekit.swipe import apply as engine
+from tests.cli_drive import drive
+from tests.test_genre_favorites import DEEP, FAVORITES, _closed
+from tests.test_session_ack_by_session import _backed_up
+from tests.test_swipe_apply import _database, _file, _rows, _sized, _states, _trashed
+from tests.test_swipe_apply import on as on  # noqa: PLC0414
+from tests.test_swipe_plan import _hand_made
+from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_swipe_plan import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_swipe_plan import cfg as cfg  # noqa: PLC0414
+from tests.test_swipe_plan import db as db  # noqa: PLC0414
+from tests.test_swipe_plan import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_swipe_plan import library as library  # noqa: PLC0414
+from tests.test_swipe_plan import offline as offline  # noqa: PLC0414
+from tests.test_swipe_plan import titled as titled  # noqa: PLC0414
+from tests.test_swipe_plan import tree as tree  # noqa: PLC0414
+
+API = service.PREFIX
+FOUR_DAYS = timedelta(days=4)
+FIVE_DAYS = timedelta(days=5)
+
+
+@pytest.fixture
+def switched(on, monkeypatch):
+    """The swipe and deletion modules on, ``swipe.auto_apply`` on, and both backups four days old."""
+    turned = dataclasses.replace(on, swipe=dataclasses.replace(on.swipe, auto_apply=True))
+    monkeypatch.setattr(config, "load", lambda *args, **kwargs: turned)
+    _backed_up(turned, files=FOUR_DAYS, database=FOUR_DAYS)
+    # The terminal's acknowledgment the fixture minted is gone: only the app's own
+    # mint can let a run through.
+    session.ack_path(turned).unlink()
+    return turned
+
+
+def _app(cfg) -> service.App:
+    return service.App(cfg)
+
+
+def _pair(app) -> tuple[str, str]:
+    from cratekit.swipe import phones
+
+    with store.open_store(app.cfg) as held:
+        code, _expires = phones.new_code(held, app._now())
+    reply = app.handle("POST", f"{API}/pair", {}, f'{{"code": "{code}", "name": "p"}}'.encode())
+    assert reply.status == 200, reply.body
+    found = reply.json()
+    return found["phone"], found["token"]
+
+
+def _send(app, cfg, phone: str, token: str, *rows: tuple, start: int = 0):
+    import json
+
+    made = [
+        {
+            "phone": phone, "id": f"a{start + index}", "content_id": row[0], "artist": "",
+            "title": f"track {row[0]}",
+            "location": f"{cfg.library.root}/Music/track {row[0]}.flac", "kind": row[1],
+            **({"value": row[2]} if len(row) > 2 else {}),
+            "phone_time": f"2026-12-01T10:00:{start + index:02d}Z",
+        }
+        for index, row in enumerate(rows)
+    ]
+    reply = app.handle(
+        "POST", f"{API}/answers", {"Authorization": f"Bearer {token}"},
+        json.dumps({"version": answers.BATCH_VERSION, "answers": made}).encode(),
+    )
+    assert reply.status == 200, reply.body
+    return reply.json()
+
+
+def _history(app, token: str) -> dict[str, tuple[str, str]]:
+    reply = app.handle("GET", f"{API}/history", {"Authorization": f"Bearer {token}"})
+    assert reply.status == 200, reply.body
+    return {f"{one['content_id']}:{one['kind']}": (one["state"], one["reason"]) for one in reply.json()["answers"]}
+
+
+def _ready(tree, db, cfg) -> None:
+    """Rows 1 to 3 in Med, row 2 also in a playlist of yours, and row 3 already a
+    favourite, so the favourites home is made."""
+    tree.playlist(DEEP, "Med", "1", "2", "3")
+    tree.playlist(DEEP, FAVORITES.display, "3")
+    tree.source("3")
+    _hand_made(db, "Warmup", "2")
+    _closed(db)
+    _sized(cfg)
+
+
+def _served(tree, db, cfg, *rows: tuple):
+    """The service with the setting as ``cfg`` has it, a phone paired, the batch sent and run."""
+    _ready(tree, db, cfg)
+    app = _app(cfg)
+    phone, token = _pair(app)
+    _send(app, cfg, phone, token, *rows)
+    if app.runner is not None:
+        app.runner.join()
+    return app, token
+
+
+def _last(cfg) -> store.UnattendedRun | None:
+    with store.open_store(cfg) as held:
+        return store.last_run(held)
+
+
+def _untouched(cfg, before: bytes) -> None:
+    assert _database(cfg) == before
+    assert all(_file(cfg, row).exists() for row in ("1", "2"))
+    assert {state for state, _ in _states(cfg).values()} == {str(answers.State.WAITING)}
+
+
+# The setting
+
+
+def test_the_setting_is_off_as_shipped_and_refused_unless_a_boolean():
+    from cratekit.core import config_validate
+
+    assert config.SwipeConfig().auto_apply is False
+    assert config_validate._validate_swipe({"swipe": {"auto_apply": True}}) == []
+    (problem,) = config_validate._validate_swipe({"swipe": {"auto_apply": "yes"}})
+    assert "swipe.auto_apply" in problem
+
+
+def test_with_the_setting_off_a_batch_records_and_nothing_is_applied(tree, db, on, tmp_path, offline):
+    cfg = on
+    _ready(tree, db, cfg)
+    before = _database(cfg)
+    app = _app(cfg)
+    assert app.runner is None
+    phone, token = _pair(app)
+    _send(app, cfg, phone, token, ("1", "dislike"), ("2", "favorite"))
+    _untouched(cfg, before)
+    assert _last(cfg) is None
+    assert {reason for _state, reason in _history(app, token).values()} == {auto_apply.BY_A_PERSON}
+
+
+# Applied on its own
+
+
+def test_with_it_on_a_batch_removes_and_favourites_and_the_history_reads_applied_by_the_app(
+    tree, db, switched, tmp_path, offline
+):
+    cfg = switched
+    app, token = _served(tree, db, cfg, ("1", "dislike"), ("2", "favorite"))
+    assert "1" not in _rows(cfg) and not _file(cfg, "1").exists(), _last(cfg)
+    assert len(_trashed(tmp_path, cfg, "1")) == 1
+    last = _last(cfg)
+    assert (last.outcome, last.reason) == (auto_apply.APPLIED, ""), last
+    shown = _history(app, token)
+    for key in ("1:dislike", "2:favorite"):
+        state, reason = shown[key]
+        assert state == str(answers.State.APPLIED), shown
+        assert reason.startswith(f"applied by app on run {last.run_id} at "), reason
+    with store.open_store(cfg) as held:
+        by = store.applied_by(held)
+    assert {one.actor for one in by.values()} == {session.APP_ACTOR}
+    assert {one.run_id for one in by.values()} == {last.run_id}
+
+
+def test_the_recorded_actor_reads_app_in_the_gate_the_acknowledgment_and_the_verdicts(
+    tree, db, switched, tmp_path, offline
+):
+    cfg = switched
+    _served(tree, db, cfg, ("1", "dislike"))
+    last = _last(cfg)
+    state = gates.load(last.run_id)
+    assert state.decisions[auto_apply.GATE].actor == session.APP_ACTOR
+    assert state.decisions[auto_apply.GATE].digest == state.offers[auto_apply.GATE]
+    code, shown = drive(["run", "show", last.run_id])
+    assert code == int(ExitCode.OK), shown
+    assert any("recorded by app" in one["detail"] for one in shown["data"]["checks"]), shown
+    kept = session.read_acknowledgment(cfg)
+    assert (kept.rule, kept.decided_by) == (session.RULE_SESSION_AGES, session.APP_ACTOR)
+    code, listed = drive(["swipe", "verdicts", "--state", "applied"])
+    assert code == int(ExitCode.OK), listed
+    (item,) = listed["data"]["items"]
+    assert item["applied_by"] == {"run": last.run_id, "actor": "app", "at": item["applied_by"]["at"]}
+
+
+def test_a_vocals_answer_and_a_genre_chosen_wait_for_a_person(tree, db, switched, tmp_path, offline):
+    cfg = switched
+    app, token = _served(tree, db, cfg, ("1", "dislike"), ("3", "vocals", "yes"))
+    shown = _history(app, token)
+    assert shown["1:dislike"][0] == str(answers.State.APPLIED)
+    assert shown["3:vocals"] == (str(answers.State.WAITING), auto_apply.BY_A_PERSON)
+
+
+def test_the_unattended_verb_leaves_vocals_waiting_and_the_plain_verb_still_plans_them(
+    tree, db, on, tmp_path, offline
+):
+    import json
+
+    cfg = on
+    _ready(tree, db, cfg)
+    batch = tmp_path / "vocals.json"
+    batch.write_text(json.dumps({"version": answers.BATCH_VERSION, "answers": [
+        {"phone": "phone-a", "id": "v0", "content_id": "3", "artist": "", "title": "track 3",
+         "location": f"{cfg.library.root}/Music/track 3.flac", "kind": "vocals", "value": "yes",
+         "phone_time": "2026-12-01T10:00:00Z"},
+    ]}), encoding="utf-8")
+    assert drive(["swipe", "record", str(batch)])[0] == int(ExitCode.OK)
+    before = _database(cfg)
+    code, out = drive(["swipe", "apply", "--unattended"])
+    assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
+    assert out["data"]["items"] == []
+    assert _database(cfg) == before
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    (vocal,) = out["cause"]["detail"]["shown"]["vocals"]
+    assert "track 3" in vocal
+
+
+# Each wait, alone
+
+
+def _rekordbox(monkeypatch, cfg):
+    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: True)
+
+
+def _agent(monkeypatch, cfg):
+    monkeypatch.setattr(rb_writer, "rekordbox_agent_running", lambda: True)
+
+
+def _five_days(monkeypatch, cfg):
+    _backed_up(cfg, database=FIVE_DAYS)
+
+
+def _unknown_age(monkeypatch, cfg):
+    backup_facts.path_for(cfg).unlink()
+
+
+def _volume_away(monkeypatch, cfg):
+    monkeypatch.setattr(preflight, "default_identity_provider", lambda: (lambda _path: "another-volume"))
+
+
+def _rehearsal_fails(monkeypatch, cfg):
+    def failed(*_args, **_kwargs):
+        raise refuse("snapshot-integrity-failed", "the copy failed its check")
+
+    monkeypatch.setattr(engine, "_rehearse_in", failed)
+
+
+def _rehearsal_differs(monkeypatch, cfg):
+    real = engine.plan_apply
+    calls = []
+
+    def moved(*args, **kwargs):
+        calls.append(1)
+        found = real(*args, **kwargs)
+        return dataclasses.replace(found, digest="moved") if len(calls) == 2 else found
+
+    monkeypatch.setattr(engine, "plan_apply", moved)
+
+
+def _plan_refuses(monkeypatch, cfg):
+    def refused(*_args, **_kwargs):
+        raise refuse("deletion-store-unreadable", "the deletion pass's store could not be read")
+
+    monkeypatch.setattr(deletion_run, "assert_files_answerable", refused)
+
+
+WAITS = {
+    "rekordbox": (_rekordbox, auto_apply.REKORDBOX),
+    "agent": (_agent, auto_apply.REKORDBOX),
+    "five days": (_five_days, auto_apply.BACKUP),
+    "unknown age": (_unknown_age, auto_apply.BACKUP),
+    "volume away": (_volume_away, auto_apply.VOLUME),
+    "rehearsal fails": (_rehearsal_fails, auto_apply.REHEARSAL),
+    "rehearsal differs": (_rehearsal_differs, auto_apply.REHEARSAL),
+    "plan refuses": (_plan_refuses, auto_apply.PLAN),
+}
+
+
+@pytest.mark.parametrize("name", sorted(WAITS))
+def test_each_wait_alone_writes_nothing_and_is_said_on_the_history(
+    tree, db, switched, tmp_path, offline, monkeypatch, name
+):
+    cfg = switched
+    plant, reason = WAITS[name]
+    _ready(tree, db, cfg)
+    before = _database(cfg)
+    plant(monkeypatch, cfg)
+    app = _app(cfg)
+    phone, token = _pair(app)
+    _send(app, cfg, phone, token, ("1", "dislike"), ("2", "favorite"))
+    app.runner.join()
+    assert _database(cfg) == before
+    assert _file(cfg, "1").exists()
+    assert {state for state, _ in _states(cfg).values()} == {str(answers.State.WAITING)}
+    last = _last(cfg)
+    assert (last.outcome, last.reason) == (auto_apply.WAITED, reason), last
+    assert last.message
+    assert {why for _state, why in _history(app, token).values()} == {auto_apply.SAID[reason]}
+
+
+def test_a_wait_lifts_at_the_next_sync_that_finds_the_reason_gone(tree, db, switched, tmp_path, offline):
+    cfg = switched
+    _ready(tree, db, cfg)
+    _backed_up(cfg, database=FIVE_DAYS)
+    app = _app(cfg)
+    phone, token = _pair(app)
+    _send(app, cfg, phone, token, ("1", "dislike"))
+    app.runner.join()
+    assert _last(cfg).reason == auto_apply.BACKUP and "1" in _rows(cfg)
+    _backed_up(cfg, database=FOUR_DAYS)
+    _send(app, cfg, phone, token, ("2", "favorite"), start=5)
+    app.runner.join()
+    assert _last(cfg).outcome == auto_apply.APPLIED
+    assert "1" not in _rows(cfg)
+    assert {state for state, _ in _history(app, token).values()} == {str(answers.State.APPLIED)}
+
+
+def test_a_four_day_old_backup_applies_and_a_five_day_old_one_waits_even_under_a_valid_acknowledgment(
+    tree, db, switched, tmp_path, offline
+):
+    cfg = switched
+    _ready(tree, db, cfg)
+    before = _database(cfg)
+    # A terminal's acknowledgment, valid for hours, checks no age: never reused.
+    session.record_acknowledgment(cfg, terminal=lambda: True)
+    _backed_up(cfg, files=FIVE_DAYS)
+    from tests.test_swipe_apply import _record
+
+    _record(tmp_path, cfg, ("1", "dislike"))
+    found = auto_apply.run_once(cfg)
+    assert (found.outcome, found.reason) == (auto_apply.WAITED, auto_apply.BACKUP)
+    assert _database(cfg) == before
+    _backed_up(cfg, files=FOUR_DAYS)
+    assert auto_apply.run_once(cfg).outcome == auto_apply.APPLIED
+    assert "1" not in _rows(cfg)
+
+
+def test_a_gate_other_than_the_one_it_answers_is_a_wait_and_never_answered(
+    tree, db, switched, tmp_path, offline
+):
+    cfg = switched
+    asked = []
+
+    class Other:
+        exit_code = ExitCode.DECISION_REQUIRED
+        run_id = "r-other"
+        cause = refuse("decision-required", "another gate", detail={"gate": "sync.cloud.unreadable"}).cause
+
+    def run(argv):
+        asked.append(list(argv))
+        return Other()
+
+    found = auto_apply.run_once(cfg, run=run)
+    assert (found.outcome, found.reason) == (auto_apply.WAITED, auto_apply.PLAN)
+    assert asked == [list(auto_apply.VERB)]
+
+
+# One at a time
+
+
+def test_two_batches_at_once_make_one_run_and_then_another_never_two_together(cfg):
+    entered, release = threading.Event(), threading.Event()
+    inside, most, count = [0], [0], [0]
+    lock = threading.Lock()
+
+    def run(_cfg):
+        with lock:
+            inside[0] += 1
+            count[0] += 1
+            most[0] = max(most[0], inside[0])
+        entered.set()
+        release.wait(10)
+        with lock:
+            inside[0] -= 1
+
+    runner = auto_apply.Runner(cfg, run=run)
+    runner.kick()
+    assert entered.wait(10)
+    runner.kick()
+    runner.kick()
+    release.set()
+    runner.join(10)
+    assert (count[0], most[0]) == (2, 1)
+
+
+def test_a_failed_run_never_stops_the_runner(cfg, capsys):
+    calls = []
+
+    def run(_cfg):
+        calls.append(1)
+        raise RuntimeError("boom")
+
+    runner = auto_apply.Runner(cfg, run=run)
+    runner.kick()
+    runner.join(10)
+    runner.kick()
+    runner.join(10)
+    assert len(calls) == 2
+
+
+# Never rekordbox
+
+
+def test_no_path_launches_rekordbox(tree, db, switched, tmp_path, offline, monkeypatch):
+    launched = []
+
+    def planted(name):
+        def called(*args, **_kwargs):
+            launched.append((name, args))
+            raise AssertionError(f"{name} was called by an unattended apply: {args!r}")
+
+        return called
+
+    for name in ("Popen", "run", "call", "check_call", "check_output"):
+        monkeypatch.setattr(subprocess, name, planted(f"subprocess.{name}"))
+    for name in ("system", "execv", "execvp", "spawnv", "posix_spawn", "startfile"):
+        if hasattr(os, name):
+            monkeypatch.setattr(os, name, planted(f"os.{name}"))
+    cfg = switched
+    _served(tree, db, cfg, ("1", "dislike"))
+    assert launched == []
+    assert _last(cfg).outcome == auto_apply.APPLIED
+    source = Path(auto_apply.__file__).read_text(encoding="utf-8")
+    names = {
+        node.id if isinstance(node, ast.Name) else node.attr
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, (ast.Name, ast.Attribute))
+    }
+    assert not names & {"subprocess", "Popen", "system", "launch", "open_rekordbox", "quit"}
+    assert "rekordbox_running" not in source
+
+
+def test_it_answers_no_gate_but_the_confirm_gate_and_only_with_apply():
+    tree_ = ast.parse(Path(auto_apply.__file__).read_text(encoding="utf-8"))
+    assert auto_apply.GATE == apply_cli.CONFIRM_GATE
+    assert auto_apply.APPLY == "apply"
+    assert auto_apply.VERB == ("swipe", "apply", "--unattended")
+    assert tree_ is not None

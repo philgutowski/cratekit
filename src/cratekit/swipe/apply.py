@@ -232,6 +232,16 @@ def plan_apply(
     return replace(unsigned, digest=digest_of(identity(unsigned)))
 
 
+#: What an unattended pass plans (U994): the four swipes and an undo; never a
+#: vocals answer or a genre chosen, which wait for a person at the gate.
+UNATTENDED_KINDS: frozenset[answers.Kind] = frozenset(answers.SWIPES | {answers.Kind.UNDO})
+
+
+def unattended(history: Sequence[answers.Recorded]) -> tuple[answers.Recorded, ...]:
+    """The answers an unattended pass may apply, in the order given (U994)."""
+    return tuple(one for one in history if one.answer.kind in UNATTENDED_KINDS)
+
+
 def undone_after_removal(
     history: Sequence[answers.Recorded], records: Sequence[session.SessionRecord]
 ) -> tuple[tuple[answers.Answer, str], ...]:
@@ -357,6 +367,8 @@ def apply(
     records: Sequence[session.SessionRecord],
     analysis_roots: Iterable[Path | str],
     home: Path | None = None,
+    by: tuple[str, str] | None = None,
+    only_swipes: bool = False,
 ) -> Applied:
     """Plan again on this handle, refuse a moved digest, then remove, finish the files, and settle.
 
@@ -366,10 +378,15 @@ def apply(
     own refusals are asked before a row leaves. With nothing to remove or
     finish, no favourite or vocals answer to apply and no genre chosen to
     write, nothing is written, the answers included.
+
+    ``only_swipes`` replans over :func:`unattended`'s answers, as the approved
+    plan was made (U994); ``by``, the run and its gate's actor, is kept beside
+    each answer applied.
     """
+    read = store.history(held)
     again = plan_apply(
         cfg, db, declared=declared, registry=registry, records=records,
-        history=store.history(held),
+        history=unattended(read) if only_swipes else read,
     )
     if again.digest != approved:
         raise refuse(
@@ -440,6 +457,7 @@ def apply(
             *((one.arrival, answers.State(one.answer), one.why) for one in again.genred.settled),
         ],
         now=timestamp(),
+        by=by,
     )
     return Applied(
         removal=removal, files=files, applied=done,
@@ -621,5 +639,6 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 __all__ = [
     "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "genre_half",
-    "identity", "plan_apply", "rehearse", "removed_by_swipe", "undone_after_removal", "waiting_work",
+    "UNATTENDED_KINDS", "identity", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
+    "undone_after_removal", "waiting_work",
 ]
