@@ -52,7 +52,8 @@ ROOT = "/fixture"
 STATE = "/fixture-state"
 
 REGENERATE_HINT = (
-    "regenerate it with REGEN=1 .venv/bin/python -m pytest tests/test_app_fixtures.py, "
+    "regenerate it with REGEN=1 .venv/bin/python -m pytest tests/test_app_fixtures.py "
+    "tests/test_app_gate_fixtures.py, "
     "read the diff, and let the app workflow read the new fixture on the pull request"
 )
 
