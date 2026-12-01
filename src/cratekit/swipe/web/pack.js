@@ -82,17 +82,24 @@ export class Pack {
     });
   }
 
-  /** Change the rows matching a test, or delete them when the change returns null. */
+  /** Change the rows matching a test, or delete them when the change returns null,
+   * read and written in one transaction, so no other change lands between. */
   async update(test, change) {
-    const hit = (await this.rows()).filter(test);
-    if (!hit.length) return 0;
+    let count = 0;
     await this.write((store) => {
-      for (const row of hit) {
-        const next = change(row);
-        if (next) store.put(next); else store.delete(row.content_id);
-      }
+      const cursor = store.openCursor();
+      cursor.onsuccess = () => {
+        const at = cursor.result;
+        if (!at) return;
+        if (test(at.value)) {
+          count += 1;
+          const next = change(at.value);
+          if (next) at.update(next); else at.delete();
+        }
+        at.continue();
+      };
     });
-    return hit.length;
+    return count;
   }
 
   /** Unanswered tracks of this source, oldest first, not in `held`, with their media in memory. */

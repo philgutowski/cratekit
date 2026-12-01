@@ -28,14 +28,17 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-  const waited = new Promise((resolve, reject) => setTimeout(() => reject(new Error("no answer")), WAIT_MS));
-  event.respondWith(Promise.race([fetch(request), waited]).then((response) => {
+  // The fetch goes on past the wait, and a late answer is still kept for next time.
+  const fetched = fetch(request).then((response) => {
     if (response.ok) {
       const copy = response.clone();
-      caches.open(CACHE).then((cache) => cache.put(request, copy));
+      return caches.open(CACHE).then((cache) => cache.put(request, copy)).then(() => response);
     }
     return response;
-  }).catch(() => caches.match(request, { ignoreSearch: true })
+  });
+  event.waitUntil(fetched.catch(() => undefined));
+  const waited = new Promise((resolve, reject) => setTimeout(() => reject(new Error("no answer")), WAIT_MS));
+  event.respondWith(Promise.race([fetched, waited]).catch(() => caches.match(request, { ignoreSearch: true })
     .then((hit) => hit || (request.mode === "navigate" ? caches.match("./") : undefined))
     .then((hit) => hit || Response.error())));
 });
