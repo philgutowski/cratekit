@@ -1,0 +1,82 @@
+name: macOS battery
+
+# The whole battery on a GitHub macOS runner, nightly against main and on
+# demand (U1005), so the tests bound to macOS (APFS filename normalisation,
+# hdiutil, the macOS keychain) have a verdict for a commit without a sitting.
+# It is not a merge gate and never runs on a pull request: a red night is
+# visible on the commit it ran on and blocks nothing. READ docs/METHOD.md,
+# "What CI is for", and "The battery".
+#
+# It needs no secret, no account, no real library and no rekordbox, and adds
+# no skip of its own: a test that needs any of those already reads its absence.
+# What it settles, and what still needs the Mac, is METHOD-local's standing
+# battery. The report (junit, one line summary, failing ids) is uploaded as
+# the artifact macos-battery-<sha>.
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  battery:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      # Full history: some tests and scripts read the log (U200).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+      # The venv is cached by the interpreter's exact version and the digest
+      # of pyproject.toml, which holds every pin (there is no lockfile).
+      - uses: actions/cache@v4
+        id: venv
+        with:
+          path: .venv
+          key: macos-venv-${{ steps.python.outputs.python-version }}-${{ hashFiles('pyproject.toml') }}
+      - name: Install, as docs/DEVELOPING.md says for a Mac
+        if: steps.venv.outputs.cache-hit != 'true'
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -e '.[dev]'
+      - name: Ruff
+        id: ruff
+        continue-on-error: true
+        run: .venv/bin/ruff check src tests scripts
+      - name: Suite
+        id: suite
+        continue-on-error: true
+        run: .venv/bin/python -m pytest --tb=no --junitxml=macos-battery/junit.xml
+      - name: Scan
+        id: scan
+        continue-on-error: true
+        run: .venv/bin/python scripts/scan_repo.py
+      - name: Summary
+        id: summary
+        continue-on-error: true
+        shell: bash
+        run: |
+          .venv/bin/python scripts/macos_battery.py macos-battery/junit.xml \
+            --sha "$GITHUB_SHA" --ruff "${{ steps.ruff.outcome }}" \
+            --suite "${{ steps.suite.outcome }}" --scan "${{ steps.scan.outcome }}" \
+            --out macos-battery | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-battery-${{ github.sha }}
+          path: macos-battery/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Verdict
+        if: steps.summary.outcome != 'success'
+        run: |
+          cat macos-battery/summary.txt
+          exit 1
