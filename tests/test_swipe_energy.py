@@ -1,0 +1,224 @@
+"""U1023: a Low, Med or High energy answer from the phone, kept and not applied yet.
+
+Every name here is synthesized (D1): no real phone, track or path.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+
+import pytest
+
+from cratekit.core import taxonomy
+from cratekit.core.cause import CratekitError
+from cratekit.core.exit_codes import ExitCode
+from cratekit.swipe import answers, apply, auto_apply, deal_cli, store
+from cratekit.swipe.answers import Kind, State
+from tests.test_swipe_deck import _drive, _set_location, library  # noqa: F401 - the disposable library
+from tests.test_swipe_service import API, _get, _pair, _post, served  # noqa: F401
+
+
+def _raw(answer_id, kind="energy", *, phone="phone-a", content_id="101", value=None,
+         at="2026-12-01T10:00:00Z") -> dict:
+    raw = {"phone": phone, "id": answer_id, "content_id": content_id, "artist": "An Artist",
+           "title": "A Title", "location": "Music/a.flac", "kind": kind, "phone_time": at}
+    if value is not None:
+        raw["value"] = value
+    return raw
+
+
+def _batch(*raws) -> str:
+    return json.dumps({"version": 1, "answers": list(raws)})
+
+
+def _parse(*raws):
+    return answers.parse_batch(_batch(*raws), lambda _genre: False)
+
+
+@pytest.fixture
+def held(tmp_path):
+    with store.open_store(path=tmp_path / "swipe" / store.STORE_FILENAME) as opened:
+        yield opened
+
+
+def _record(held, *raws):
+    return store.record(held, _parse(*raws), now="2026-12-01T12:00:00+00:00")
+
+
+def _default() -> taxonomy.Taxonomy:
+    return taxonomy.load_taxonomy(taxonomy.shipped_template_text("default"))
+
+
+# ── the answer ───────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("value", ["low", "medium", "high"])
+def test_each_band_is_recorded_and_waits(held, value):
+    replies = _record(held, _raw("e1", value=value))
+    assert [r.outcome for r in replies] == [store.RECORDED]
+    (one,) = store.history(held)
+    assert (one.answer.kind, one.answer.value, one.state) == (Kind.ENERGY, value, State.WAITING)
+    assert store.standing(held)["101"].energy.answer.value == value
+
+
+@pytest.mark.parametrize(("value", "says"), [
+    ("med", "not low, medium or high"), ("Low", "not low, medium or high"),
+    ("yes", "not low, medium or high"), (None, "no value"),
+])
+def test_any_other_value_refuses_the_whole_batch(held, value, says):
+    with pytest.raises(CratekitError, match=says) as caught:
+        _record(held, _raw("a1", "like"), _raw("e1", value=value))
+    assert caught.value.cause.reason == "swipe-batch-invalid"
+    assert caught.value.cause.detail["answer"] == 1
+    assert store.history(held) == (), "nothing half recorded"
+
+
+def test_the_refused_answer_alone_is_refused_and_the_rest_record_one_at_a_time(held):
+    # What the phone does with a 400: it sends the batch again one answer at a time.
+    good, bad = _raw("a1", "like"), _raw("e1", value="extreme")
+    with pytest.raises(CratekitError):
+        _record(held, good, bad)
+    assert [r.outcome for r in _record(held, good)] == [store.RECORDED]
+    with pytest.raises(CratekitError, match="not low, medium or high"):
+        _record(held, bad)
+    assert [one.answer.answer_id for one in store.history(held)] == ["a1"]
+
+
+def test_the_latest_energy_answer_stands_across_two_phones(held):
+    _record(held,
+            _raw("e1", phone="phone-a", value="low", at="2026-12-01T10:00:00Z"),
+            _raw("e2", phone="phone-b", value="high", at="2026-12-01T10:05:00Z"),
+            _raw("e3", phone="phone-a", value="medium", at="2026-12-01T10:02:00Z"))
+    assert store.standing(held)["101"].energy.answer.answer_id == "e2"
+
+
+def test_energy_keeps_its_own_latest_beside_the_swipe_and_vocals(held):
+    _record(held, _raw("s1", "like"), _raw("v1", "vocals", value="yes"),
+            _raw("e1", value="high", at="2026-12-01T10:01:00Z"))
+    one = store.standing(held)["101"]
+    assert (one.swipe.answer.answer_id, one.vocals.answer.answer_id,
+            one.energy.answer.answer_id) == ("s1", "v1", "e1")
+
+
+def test_an_undo_leaves_an_energy_answer_alone(held):
+    _record(held, _raw("e1", value="low"),
+            _raw("u1", "undo", at="2026-12-01T10:01:00Z"))
+    assert store.history(held)[0].state is State.WAITING
+    assert store.standing(held)["101"].energy.answer.answer_id == "e1"
+
+
+# ── nothing applies it yet ───────────────────────────────────────────────────
+
+def test_an_energy_answer_waits_and_says_u1024_applies_it():
+    for last in (None, store.UnattendedRun(run_id="r", outcome=auto_apply.APPLIED)):
+        for on in (True, False):
+            assert auto_apply.said(last, on=on, kind="energy") == auto_apply.ENERGY_WAITS
+    assert "U1024" in auto_apply.ENERGY_WAITS
+    assert Kind.ENERGY not in auto_apply.APPLIED_KINDS
+    assert Kind.ENERGY not in apply.UNATTENDED_KINDS
+
+
+def test_an_energy_answer_alone_is_no_work_for_a_pass(held):
+    _record(held, _raw("e1", value="medium"))
+    assert apply.waiting_work(store.history(held), ()) is False
+    assert apply.unattended(store.history(held)) == ()
+
+
+def test_verdicts_list_an_energy_answer_waiting_with_its_reason(library):  # noqa: F811 - the fixture imported above
+    with store.open_store(library) as opened:
+        _record(opened, _raw("e1", value="high"))
+    code, out, err = _drive(["swipe", "verdicts"])
+    assert code == int(ExitCode.OK), err or out
+    (item,) = json.loads(out)["data"]["items"]
+    assert (item["kind"], item["value"], item["state"]) == ("energy", "high", "waiting")
+    assert item["waits"] == auto_apply.ENERGY_WAITS
+
+
+def test_swipe_plan_leaves_an_energy_answer_waiting(library):  # noqa: F811 - the fixture imported above
+    with store.open_store(library) as opened:
+        _record(opened, _raw("e1", value="low"))
+    code, out, err = _drive(["swipe", "plan"])
+    assert code == int(ExitCode.OK), err or out
+    assert json.loads(out)["data"]["items"] == []
+    with store.open_store(library) as opened:
+        assert store.history(opened)[0].state is State.WAITING
+
+
+def test_the_phone_history_says_why_an_energy_answer_waits(served):  # noqa: F811 - the fixture imported above
+    phone, token = _pair(served)
+    sent = _post(served, f"{API}/answers", {"version": 1, "answers": [
+        {**_raw("e1", phone=phone, content_id="1", value="medium")}]}, token)
+    assert sent.status == 200, sent.body
+    (shown,) = _get(served, f"{API}/history", token).json()["answers"]
+    assert (shown["kind"], shown["value"], shown["state"]) == ("energy", "medium", "waiting")
+    assert shown["reason"] == auto_apply.ENERGY_WAITS
+
+
+# ── the band the deal marks ──────────────────────────────────────────────────
+
+@pytest.mark.parametrize(("level", "band"), [
+    (1, "low"), (3, "low"), (4, "medium"), (6, "medium"), (7, "high"), (10, "high"),
+])
+def test_the_band_is_the_files_level_through_routing(level, band):
+    assert deal_cli.energy_of(_default(), "Deep House", level) == (band, True)
+
+
+def test_a_bucket_that_splits_with_no_reading_marks_no_band():
+    assert deal_cli.energy_of(_default(), "Deep House", None) == (None, True)
+
+
+@pytest.mark.parametrize("genre", ["Chill / Ambient", "Chillout"])
+def test_a_bucket_with_no_energy_split_has_none(genre):
+    assert deal_cli.energy_of(_default(), genre, 9) == (None, False)
+
+
+def test_a_bucket_routing_by_source_genre_has_no_split():
+    declared = _default()
+    routed = next(b for b in declared.buckets if b.sub_by_source is not None)
+    assert deal_cli.energy_of(declared, routed.display, 9) == (None, False)
+
+
+def test_a_taxonomy_without_three_bands_or_unread_splits_nothing():
+    declared = _default()
+    two = dataclasses.replace(
+        declared, energy=dataclasses.replace(declared.energy, bands=declared.energy.bands[1:]))
+    assert deal_cli.energy_of(two, "Deep House", 9) == (None, False)
+    assert deal_cli.energy_of(None, "Deep House", 9) == (None, False)
+
+
+def _set_genre(content_id, genre):
+    from pyrekordbox.db6 import tables
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from cratekit.core import rb_writer
+
+    engine = create_engine(f"sqlite:///{rb_writer.live_db_path()}")
+    with Session(engine) as session:
+        genre_row = tables.DjmdGenre(ID="901", Name=genre)
+        session.add(genre_row)
+        session.query(tables.DjmdContent).filter_by(ID=content_id).update({"GenreID": "901"})
+        session.commit()
+    engine.dispose()
+
+
+def test_the_deal_carries_the_band_and_the_hand_answer(library, monkeypatch):  # noqa: F811 - the fixture imported above
+    track = library.library.root / "Music" / "a.flac"
+    track.write_bytes(b"synthesized")
+    _set_location(library, "2", str(track))
+    _set_genre("2", "Deep House")
+    monkeypatch.setattr(deal_cli.tags, "read_energy_from_file", lambda path: 8)
+    with store.open_store(library) as opened:
+        _record(opened, _raw("e1", content_id="2", value="low"))
+    code, out, err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
+    assert code == int(ExitCode.OK), err or out
+    (item,) = json.loads(out)["data"]["items"]
+    assert (item["energy_band"], item["energy_split"], item["hand_energy"]) == ("high", True, "low")
+
+
+def test_a_track_with_no_file_marks_no_band(library):  # noqa: F811 - the fixture imported above
+    _set_genre("2", "Deep House")
+    code, out, err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
+    assert code == int(ExitCode.OK), err or out
+    (item,) = json.loads(out)["data"]["items"]
+    assert (item["energy_band"], item["energy_split"], item["hand_energy"]) == (None, True, None)
