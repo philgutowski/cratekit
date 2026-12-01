@@ -34,7 +34,9 @@ does. Its playlists are read once a week rather than every pass: it trusts a
 held read for :data:`MARKED_FOR` while the listing shows the mark it was read
 under, since an add, a removal or a reorder moves the mark, and the six hours
 of :data:`HELD_FOR` were sized for reading time, not for the mark's trust.
-``sync removed`` itself still reads past :data:`HELD_FOR` again.
+``sync removed`` itself still reads past :data:`HELD_FOR` again. Each verb
+says a refused read or write of the store in its warnings, and ``swipe unlist``
+on its gate's screen too.
 
 Written as it goes, every :data:`FLUSH_EVERY` changes and on the way out, the
 call ceiling's park and the hour's included, so a stopped run keeps what it

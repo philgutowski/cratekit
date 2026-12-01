@@ -293,8 +293,9 @@ session once its plan is read,
 and report what it took off and what it left, by name, and the gate
 screen's `reads` figures (held, read, calls). A playlist left keeps every
 version waiting for the next pass. A run the call ceiling or the hour parks
-keeps every playlist it read whole (U1037), so run it again, once the hour
-allows, and it reads only the rest.
+keeps every playlist it read whole and could hold (U1037), so run it again,
+once the hour allows, and it reads only the rest, less a playlist changed in
+the last half hour, which it reads again.
 
 **Then the hearts of the disliked favourites**, once `swipe unlist` is
 answered:

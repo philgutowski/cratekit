@@ -1806,8 +1806,9 @@ crate swipe unheart
   last updated stamp it listed then, for up to a week (U1037); one written
   since is read again. The playlists a waiting version was downloaded from
   are read first, and a run the call ceiling or the account's hour stops
-  keeps every playlist it read whole, so running it again reads only the
-  rest. The gate's screen and the plan's totals say, under `reads`, how many
+  keeps every playlist it read whole and could hold, so running it again
+  reads only the rest; as for `sync removed`, a playlist changed in the last
+  half hour, or listed with a count its read does not match, is read again. The gate's screen and the plan's totals say, under `reads`, how many
   playlists came from held reads, how many were read, and the calls the
   command spent. A version is found on a playlist by its provider id,
   then by an ISRC exactly one listed track carries, then by its artist and

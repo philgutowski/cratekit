@@ -11,7 +11,8 @@ The rules are :mod:`cratekit.swipe.unlist`'s; this is the order a person meets t
 * every playlist the library syncs is read once, through ``sync removed``'s
   reader, those the versions were downloaded from first, and one a held read
   answers is not read at all (U1037); the hearts are not read. What a run the
-  ceiling or the hour stops read whole is held for the next;
+  ceiling or the hour stops read whole and could hold is held for the next,
+  a playlist written in the last half hour or listed with another count not;
 * the explicit gate ``swipe.unlist.confirm`` over the digest, every track shown
   with the playlist it leaves, every doubt and every playlist left said;
 * only ``apply`` resolves the account's client, which writes.
@@ -49,11 +50,12 @@ def build_unlist(parser: argparse.ArgumentParser, entry: Any) -> None:
 
 def _reads(
     cfg: config.Config, found: Any, waiting: Any
-) -> list[engine.Read]:
+) -> tuple[list[engine.Read], list[dict[str, str]]]:
     """Every synced playlist once, against the account's listing read once, through the held reads.
 
     THE STORE IS WRITTEN ON THE WAY OUT whatever stops the run, so a run the
-    ceiling or the hour parks keeps what it read (U1037).
+    ceiling or the hour parks keeps what it read (U1037). Returned with what
+    the store says of a read or a write refused, since that costs the next run calls.
     """
     from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
     from cratekit.modules.outbound import pairs  # noqa: PLC0415
@@ -76,7 +78,7 @@ def _reads(
         raise jobs.Parked(_stopped(exc.cause, kept, reads)) from exc
     finally:
         kept.flush()
-    return reads
+    return reads, [one for one in kept.warnings() if one["code"] != removed_kept.FROM_KEPT]
 
 
 def _stopped(cause: Any, kept: removed_kept.SyncedReads, reads: list[engine.Read]) -> Any:
@@ -124,7 +126,7 @@ def swipe_unlist(ctx) -> Envelope:
     ledger.release_dislike_reservations(cfg)
     records, _unreadable = session.scan_log(cfg)
     found = removed.downloaded(cfg, records)
-    reads = _reads(cfg, found, waiting)
+    reads, warnings = _reads(cfg, found, waiting)
     planned = engine.plan(
         engine.versions(waiting, found),
         reads,
@@ -133,9 +135,11 @@ def swipe_unlist(ctx) -> Envelope:
     data = engine.payload(planned, digest_of)
     data["totals"]["reads"] = cost(reads)
     said = {**engine.shown(planned), "reads": data["totals"]["reads"]}
+    if warnings:
+        said["reads not held"] = [one["message"] for one in warnings]
     remote = gated_account(ctx, cfg, planned, data, said)
     if remote is None:
-        return ctx.envelope(data=data, outcome=Outcome.NO_OP)
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     done = engine.Unlisted()
     try:
         engine.apply(cfg, remote, planned, done)
@@ -143,7 +147,9 @@ def swipe_unlist(ctx) -> Envelope:
         raise _part_way(exc, done) from exc
     applied = {"taken": {key: list(ids) for key, ids in done.taken.items()},
                "settled": list(done.settled)}
-    return ctx.envelope(data={**data, "totals": {**data["totals"], "applied": applied}})
+    return ctx.envelope(
+        data={**data, "totals": {**data["totals"], "applied": applied}}, warnings=warnings
+    )
 
 
 def gated_account(ctx, cfg: config.Config, planned: engine.Taking, data: dict, context: Any) -> Any:

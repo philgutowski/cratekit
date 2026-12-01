@@ -611,3 +611,30 @@ def test_a_read_sync_removed_held_answers_unlist_for_no_call_and_an_older_one_is
     older = removed_kept.SyncedReads(installed)
     assert older.get("pl-a", listed["pl-a"]) is not None
     assert not engine.read(fake, "pl-a", listed, kept=older).held
+
+
+def test_a_day_later_one_changed_playlist_is_read_and_the_rest_stay_held_past_its_write(held):
+    _planned(held)
+    held.clock["now"] = NOW + timedelta(days=1)
+    _relisted(held, "pl-b", updated="2026-11-30T09:15:00+00:00")
+    assert _planned(held)["cause"]["detail"]["shown"]["reads"]["held"] == 3
+    held.clock["now"] = NOW + timedelta(days=1, minutes=5)
+    assert _planned(held)["cause"]["detail"]["shown"]["reads"] == {"held": 4, "read": 0, "calls": 0}
+
+
+def test_a_held_read_another_reader_made_is_read_again(held):
+    _planned(held)
+    path = config.state_path(removed_kept.STATE_KEY, held.cfg)
+    document = json.loads(path.read_text())
+    document["reads"]["pl-c"]["reader"] = removed_kept.READER + 1
+    path.write_text(json.dumps(document))
+    assert _planned(held)["cause"]["detail"]["shown"]["reads"]["held"] == 3
+    assert _asked(held)["pl-c"] == 2
+
+
+def test_a_store_that_cannot_be_written_is_said_on_the_gate_screen(held):
+    config.state_path(removed_kept.STATE_KEY, held.cfg).mkdir(parents=True)
+    out = _planned(held)
+    said = out["cause"]["detail"]["shown"]["reads not held"]
+    assert any("could not be held" in one for one in said), said
+    assert _planned(held)["cause"]["detail"]["shown"]["reads"]["held"] == 0
