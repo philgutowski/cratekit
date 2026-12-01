@@ -157,7 +157,8 @@ def _failure_verdict(failed: Sequence[Cause]) -> tuple[str, bool, Remediation, t
 
 
 def _partial_failure_cause(
-    job_id: str, result: DriveResult, inner: Cause | None, failed: Sequence[Cause]
+    job_id: str, result: DriveResult, inner: Cause | None, failed: Sequence[Cause],
+    earlier: int = 0,
 ) -> Cause:
     reason, retryable, remediation, reasons = _failure_verdict(failed)
     transient = sum(1 for cause in failed if cause.retryable)
@@ -167,6 +168,9 @@ def _partial_failure_cause(
         f"{result.failed}; the failures keep the job from succeeding and the "
         f"successes are already durable"
     )
+    if earlier:
+        # R-2163: a resumed job answers for the items its earlier runs failed.
+        message += f"; {earlier} more failed on an earlier run of this job"
     detail: dict[str, Any] = {
         "job_id": job_id,
         "processed": result.processed,
@@ -174,6 +178,8 @@ def _partial_failure_cause(
         "retryable_failed": transient,
         "permanent_failed": permanent,
     }
+    if earlier:
+        detail["failed_earlier"] = earlier
     if result.declined:
         # U169: said beside the failures, never counted among them.
         message += f"; {result.declined} more were declined and skipped"
@@ -356,6 +362,12 @@ def drive(
         with store.immediate() as conn:
             _touch(conn, job_id, attempts=job.attempts + 1, pid=os.getpid())
         job = transition(store, job_id, JobState.RUNNING, stage=stage)
+        # Items an earlier run of this still open job failed, a parked one's (R-2163):
+        # the verdict answers for them, so a resume never reports a clean success
+        # over a failed row it did not run.
+        earlier = [
+            item.cause for item in _jobs.items(store, job_id) if item.state is ItemState.FAILED
+        ]
 
         driver = f"{os.getpid()}@{lock.name}"
         result = DriveResult(job=job, drifted=drifted)
@@ -456,18 +468,22 @@ def drive(
 
         attempted = result.processed + result.failed
         items_retryable = any(cause.retryable for cause in failed_causes)
-        if not result.failed:
+        if not result.failed and not earlier:
             result.job = transition(store, job_id, JobState.SUCCEEDED, stage=stage)
             return result
+        earlier_causes = [cause for cause in earlier if cause is not None]
         # Recorded BEFORE a total failure raises, so the row never says running.
         result.job = transition(
             store,
             job_id,
             JobState.FAILED,
             stage=stage,
-            cause=_partial_failure_cause(job_id, result, last_cause, failed_causes),
+            cause=_partial_failure_cause(
+                job_id, result, last_cause or (earlier_causes or [None])[-1],
+                [*earlier_causes, *failed_causes], earlier=len(earlier),
+            ),
         )
-        if not result.processed:
+        if not result.processed and result.failed:
             # The last item stays nested, and the recorded verdict's reasons ride
             # on the envelope's own detail (R-391).
             evidence_or_raise(
