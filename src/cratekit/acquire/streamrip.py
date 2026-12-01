@@ -27,12 +27,14 @@ from cratekit.acquire.adapter import (
     AdapterBroken,
     AdapterSettings,
     BaseAdapter,
+    LosslessPolicy,
     LosslessRefused,
     Offer,
     Remedy,
     TrackRequest,
     TrackSource,
 )
+from cratekit.core import provider_gate
 
 #: The distribution that provides this adapter, a name and never an install command (D2).
 DISTRIBUTION = "streamrip"
@@ -49,7 +51,11 @@ CREDENTIAL_FILENAME = "config.toml"
 
 #: The provider's quality names to the tool's tiers, as streamrip 2.1.0 reads them.
 #: A name it does not list reads as tier zero, refused under strict policy.
-PROVIDER_TIERS: dict[str, int] = {"LOW": 0, "HIGH": 1, "LOSSLESS": 2, "HI_RES": 3}
+PROVIDER_TIERS: dict[str, int] = {
+    "LOW": 0, "HIGH": 1, "LOSSLESS": 2, "HI_RES": 3,
+    # The provider's newer lossless name, as the vendored adapter and tidalapi read it.
+    "HI_RES_LOSSLESS": 3,
+}
 
 #: The one extension streamrip gives a lossless download (``flac`` or ``mqa`` codecs).
 LOSSLESS_EXTENSION = "flac"
@@ -169,7 +175,7 @@ class _StreamripSource:
             raise _reauthenticate("the stored provider session carries no access token")
         return stored
 
-    async def _ask_account(self, client: Any, token: str) -> str | None:
+    async def _ask_account(self, client: Any, token: str) -> tuple[str | None, Any]:
         """Ask the provider once whose the token is, through the client's own session.
 
         streamrip's login checks its configured id only when the token has more
@@ -186,13 +192,18 @@ class _StreamripSource:
         finally:
             await session.close()
         if not isinstance(body, dict) or body.get("status", 200) != 200:
-            return None
-        # The same reading of an id the binding gives every provider answer.
-        return account_binding._id(body.get("userId"))  # noqa: SLF001
+            return None, None
+        # The same reading of an id the binding gives every provider answer, and the
+        # country, which streamrip's refresh path never sets and every track call sends.
+        return account_binding._id(body.get("userId")), body.get("countryCode")  # noqa: SLF001
 
     def authenticate(self) -> None:
         # Resolved before any download, so an inexpressible quality stops at track zero.
         self._tier = quality_tier(self._settings)
+        # Asked before anything else, as every opener does: a cooling gate parks the
+        # run with nothing asked of the provider (R-705). The calls themselves are
+        # not yet counted (a residual).
+        provider_gate.Gate(self._settings.gate).assert_open()
         module = self._load()
         # The entry points move between releases, so they are resolved by name and a
         # missing one reported as breakage.
@@ -214,7 +225,9 @@ class _StreamripSource:
             tidal.quality = self._tier
             tidal.user_id = ""
             self._client = client_type(config)
-            confirmed = self._run(self._ask_account(self._client, stored["access_token"]))
+            confirmed, country = self._run(
+                self._ask_account(self._client, stored["access_token"])
+            )
             if confirmed is None:
                 raise _reauthenticate(
                     "the provider did not say which account the stored session is, "
@@ -222,6 +235,8 @@ class _StreamripSource:
                 )
             # Never the binding record, which would make the check circular (R-2168).
             self._client.config.user_id = confirmed
+            if isinstance(country, str):
+                self._client.config.country_code = country
             self._run(self._client.login())
         except (AdapterAuthFailed, AdapterBroken):
             # Already contract vocabulary; re-wrapping would point at the wrong fix.
@@ -251,7 +266,12 @@ class _StreamripSource:
         extension = str(getattr(downloadable, "extension", ""))
         # streamrip steps a tier down when a manifest will not read, so a lossless
         # run is checked against what it was actually handed, before any download.
-        if self._tier >= LOSSLESS_TIER_FLOOR and extension != LOSSLESS_EXTENSION:
+        # Under allow_lossy_marked the file is taken and the shared probe marks it.
+        if (
+            self._settings.lossless_policy is LosslessPolicy.STRICT
+            and self._tier >= LOSSLESS_TIER_FLOOR
+            and extension != LOSSLESS_EXTENSION
+        ):
             raise LosslessRefused(
                 f"{DISTRIBUTION} offered a {extension or 'unnamed'} file for a "
                 f"lossless run",

@@ -114,7 +114,9 @@ reads instead of the exit code.
 The OS keychain holds the provider session. For one invocation the adapter
 writes it to a private file in a private directory, hands the tool that path,
 writes back a refreshed session only if it parses as one and differs from the
-session it read, and erases the file on every exit path. A download job's
+session it read, and erases the file on every exit path. The streamrip adapter
+reads that file itself and builds the tool's configuration in memory, so a
+token streamrip refreshes is not written back (a residual). A download job's
 invocation is one drive of the job: the vendored adapter writes the file and
 logs in once for every track the drive acquires, never again after the
 provider refuses the session, and writes back the session the tool holds when

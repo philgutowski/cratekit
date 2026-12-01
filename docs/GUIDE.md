@@ -217,7 +217,9 @@ before.
 
 Every call to the streaming provider is counted in one gate per account,
 shared by every command, every process and every copy run, whatever
-`CRATEKIT_STATE_DIR` says. Each identity, the account session and Cratekit's
+`CRATEKIT_STATE_DIR` says. The one exception is the `streamrip` adapter, which
+asks the gate before it opens anything and is parked while it cools, but whose
+calls are not yet counted. Each identity, the account session and Cratekit's
 app credentials, may make `[provider] calls_per_hour` calls (1,500) in any
 sixty minutes. A command that only reads stops a quarter short of that
 (`[provider] reserve_share`, 0.25), so 375 calls an hour are always kept for

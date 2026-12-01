@@ -669,18 +669,23 @@ def test_streamrip_binds_an_unbound_library_to_its_account(cfg, tmp_path, monkey
     assert recorded(cfg)["account"] == MINE
 
 
+@pytest.mark.parametrize("left", [_WEEK, _HOUR], ids=["sessions-path", "refresh-path"])
 @pytest.mark.parametrize(
     "answer", [_REFUSED, "", None, True, 0],
     ids=["refused", "empty", "none", "a-bool", "zero"],
 )
 def test_a_streamrip_session_the_provider_does_not_name_is_refused(
-    cfg, tmp_path, monkeypatch, answer
+    cfg, tmp_path, monkeypatch, answer, left
 ):
-    """Never the binding record standing in for the provider's answer (R-2168)."""
+    """Never the binding record standing in for the provider's answer (R-2168).
+
+    On the refresh path streamrip's own login checks nothing, so only the
+    adapter's refusal stands between an unnamed session and the library.
+    """
     from cratekit.acquire import adapter
 
     bind(cfg, MINE)
-    source, provider = _streamrip(cfg, tmp_path, monkeypatch, answer)
+    source, provider = _streamrip(cfg, tmp_path, monkeypatch, answer, left=left)
     with pytest.raises(adapter.AdapterAuthFailed) as excinfo:
         source.authenticate()
     assert excinfo.value.remedy is adapter.Remedy.REAUTHENTICATE_PROVIDER

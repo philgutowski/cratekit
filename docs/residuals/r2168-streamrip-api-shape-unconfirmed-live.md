@@ -14,9 +14,13 @@ shapes are inferred rather than read in use: that the module attribute
 records), and that the session `get_session` returns closes with
 `await session.close()`, as aiohttp's does.
 
-**Measured cost.** None known; a release that moves these names ends
-`adapter-broken` with `switch-adapter` for the entry points, or
-`auth-failed` for the rest.
+**Measured cost.** Driven at the review of #1143 on a stand in lacking
+`get_session`: the run ends `auth-failed` with `reauthenticate-provider`,
+the false remedy R-2168 was filed against, since only the two entry points
+are checked by name and any other reshaping inside `authenticate` is read as
+a refused session. The stand in also leaves out three things the wheel does,
+each its own residual: the lyrics request in `get_metadata`, the refresh
+post under streamrip's own client id, and status carrying aiohttp errors.
 
 **Closes when:** a run of the streamrip adapter on the installed package, at
 an attended sitting that chooses it, downloads a track. Ledger only.

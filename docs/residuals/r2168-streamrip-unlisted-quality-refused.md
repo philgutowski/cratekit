@@ -6,12 +6,11 @@ issue: no
 
 **The mechanism.** `streamrip.provider_tier` reads the track answer's
 `audioQuality` by the four names streamrip 2.1.0 itself maps (`LOW`, `HIGH`,
-`LOSSLESS`, `HI_RES`). Any other name, such as a newer lossless tier the
-provider may answer, reads as tier zero, so a lossless track is refused under
-strict policy.
+`LOSSLESS`, `HI_RES`) and `HI_RES_LOSSLESS`, which the vendored adapter
+reads. Any other name the provider may answer reads as tier zero, so a
+lossless track under it is refused under strict policy.
 
-**Measured cost.** Not measured: no other name was confirmed in streamrip's
-source, and the stand in answers only the four. The cost is a lossless
+**Measured cost.** Not measured: no other name is known in the tree. The cost is a lossless
 track refused, never a lossy one taken.
 
 **Closes when:** the provider's current quality names are confirmed and each

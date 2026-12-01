@@ -956,6 +956,84 @@ def test_the_alternative_refuses_a_lossy_file_its_tool_stepped_down_to(
     assert not [c for c in installed_streamrip.provider.calls if c[0] == "download"]
 
 
+def test_the_alternative_asks_the_gate_before_anything_is_asked_of_the_provider(
+    settings, stored_session, installed_streamrip, monkeypatch
+):
+    """A cooling gate parks the run with nothing asked (R-705), as every opener does."""
+    from cratekit.core import provider_gate
+
+    class Cooling(Exception):
+        pass
+
+    def cooling(self):
+        raise Cooling("cooling")
+
+    monkeypatch.setattr(provider_gate.Gate, "assert_open", cooling)
+    source = streamrip._StreamripSource(settings, Path("unused"))
+    with pytest.raises(Cooling):
+        source.authenticate()
+    assert installed_streamrip.provider.calls == []
+    assert installed_streamrip.provider.clients == []
+
+
+def test_a_lossy_run_takes_the_lossy_file_streamrip_hands_it(
+    stored_session, installed_streamrip, tmp_path
+):
+    settings = AdapterSettings(download_staging=tmp_path, quality="lossy")
+    only = streamrip.StreamripAdapter(settings).acquire([TrackRequest(key="x")]).results[0]
+    assert only.outcome is TrackOutcome.ACQUIRED
+    assert only.path == tmp_path / "x.m4a"
+
+
+def test_under_allow_lossy_marked_a_stepped_down_file_is_taken_for_the_probe_to_mark(
+    stored_session, installed_streamrip, tmp_path, monkeypatch
+):
+    real = installed_streamrip.client.TidalClient.get_downloadable
+
+    async def stepped_down(self, track_id, quality):
+        return await real(self, track_id, quality - 1)
+
+    monkeypatch.setattr(installed_streamrip.client.TidalClient, "get_downloadable", stepped_down)
+    settings = AdapterSettings(
+        download_staging=tmp_path, lossless_policy=LosslessPolicy.ALLOW_LOSSY_MARKED
+    )
+    source = streamrip._StreamripSource(settings, Path("unused"))
+    monkeypatch.setattr(source, "_stored", lambda: dict(FAKE_SESSION))
+    source.authenticate()
+    assert source.fetch(TrackRequest(key="x"), tmp_path) == tmp_path / "x.m4a"
+    source.close()
+
+
+def test_the_refresh_path_keeps_the_country_the_provider_answered(
+    settings, stored_session, installed_streamrip
+):
+    """streamrip 2.1.0 sets the country only on its sessions path; every track call sends it."""
+    streamrip.StreamripAdapter(settings).acquire([TrackRequest(key="acquired")])
+    assert installed_streamrip.provider.clients[-1].config.country_code == "GB"
+
+
+@pytest.mark.parametrize(
+    ("name", "tier"),
+    [("LOW", 0), ("HIGH", 1), ("LOSSLESS", 2), ("HI_RES", 3), ("HI_RES_LOSSLESS", 3),
+     ("SOMETHING_NEW", 0), (None, 0)],
+)
+def test_the_providers_quality_names_read_as_streamrips_tiers(name, tier):
+    assert streamrip.provider_tier({"audioQuality": name}) == tier
+    assert streamrip.provider_tier("not a dict") == 0
+
+
+def test_a_naive_stored_expiry_is_read_as_utc_whatever_the_local_zone(monkeypatch):
+    import time
+
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        assert streamrip.token_expiry("2023-11-14T22:13:20") == "1700000000.0"
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()
+
+
 @pytest.mark.parametrize(
     ("stored", "expected"),
     [(1700000000, "1700000000.0"), ("1700000000.5", "1700000000.5"),
