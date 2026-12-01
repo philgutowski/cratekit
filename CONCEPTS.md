@@ -1373,6 +1373,14 @@ that digest for the gate now (U962). The menu bar app answers as the actor
 `app`, always bound on a gate that shows a plan, and mints the backup
 acknowledgment only by the ages rule a session's answer takes.
 
+### Playlist of yours
+A live playlist membership outside every tree Cratekit made (U990): not the
+intake tree, not the routing tree with its genre folders and their Favorites,
+not a recorded twin of an account playlist, and not All Favorites with the
+dated playlists beside it. It keeps a row from removal in `sync removed` and
+`swipe plan`. A playlist that cannot be proved Cratekit's is a person's, and a
+label year playlist still counts as one (R-1823).
+
 ### Swipe answer
 What one paired phone said about one row (U985): a like, dislike, skip,
 favorite or undo, a vocals answer or a genre answer, with the phone's own time

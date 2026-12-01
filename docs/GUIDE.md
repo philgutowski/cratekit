@@ -1391,6 +1391,7 @@ the `full` profile, or set `modules.swipe = true` in the configuration.
 ```bash
 crate swipe record batch.json
 crate swipe verdicts --state waiting
+crate swipe plan
 ```
 
 - **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
@@ -1413,6 +1414,19 @@ crate swipe verdicts --state waiting
 - **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
   its reason. The answers live in `.cratekit/local/swipe/`, a restore
   leaves them as they are, and a fork starts without them.
+- **What a dislike would do.** `crate swipe plan` answers every waiting
+  dislike against a read only copy of the database and writes nothing: `no
+  effect` when the row is already gone, `left` when the row is no longer the
+  track the phone was shown or two rows claim its file, `kept` when a playlist
+  of yours holds it (each named) or a table rekordbox's removal was never
+  measured on names it, and otherwise `offered` for removal. Only a playlist
+  made by hand protects a track: the intake tree, the routing tree with its
+  genre Favorites, a recorded twin, All Favorites and its month playlists keep
+  nothing, so a favourite can be offered. A playlist Cratekit cannot prove its
+  own keeps the row, and a label year playlist still does. The plan carries a
+  digest and the count of memberships a removal would renumber; it refuses,
+  `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be
+  shown whole. No service is called.
 
 ### Organize
 
