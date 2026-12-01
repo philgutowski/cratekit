@@ -7,6 +7,7 @@ whose facts it projects; a shape the app was not built for; a read that writes.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import io
 import json
@@ -811,3 +812,85 @@ def test_the_cli_glance_carries_the_swipe_facts(cfg):
     backed_up(cfg)
     _swiped(cfg)
     assert status_glance_via_cli()["swipe"]["waiting"] == {"phone-1": 1}
+
+
+# ── R-2353 and R-2084: the polled verb keeps no run record and reads them once ──
+
+
+def _records() -> set[str]:
+    folder = gates.run_dir()
+    return set(os.listdir(folder)) if folder.exists() else set()
+
+
+def test_status_polled_three_times_keeps_no_run_record_and_still_answers_a_run_id(cfg):
+    before = _records()
+    for _ in range(3):
+        code, out, err = drive(["--output", "json", "status"])
+        assert code in (0, 1), err
+        assert json.loads(out)["run_id"]
+    assert _records() == before
+
+
+def test_a_verb_that_does_not_opt_out_still_keeps_its_record(cfg):
+    assert registry.entry("doctor").records_run
+    before = _records()
+    _, out, _ = drive(["--output", "json", "doctor"])
+    run_id = json.loads(out)["run_id"]
+    assert _records() - before == {f"{run_id}.json"}
+
+
+def test_status_is_the_verb_that_opts_out():
+    assert registry.entry("status").records_run is False
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"gates": (registry.GateSpec(name="x.confirm", options=("apply", "abort"), prompt="?"),)},
+        {"writes": frozenset({"xml"})},
+        {"destructive": True},
+        {"adjudicates": True},
+        {"long_running": True, "argv_builder": "cratekit.cli.status:build_status"},
+    ],
+    ids=["gate", "write", "destructive", "adjudicates", "long-running"],
+)
+def test_only_a_plain_read_may_keep_no_run_record(change):
+    plain = dataclasses.replace(registry.entry("status"), records_run=True)
+    dataclasses.replace(plain, **change)  # registers with its record kept
+    with pytest.raises(ValueError, match="only a plain read keeps no run record"):
+        dataclasses.replace(plain, records_run=False, **change)
+
+
+def test_status_loads_each_run_record_once_and_both_readers_still_see_them(cfg, monkeypatch):
+    held = at_gate("intake.land", "intake.land.native")
+    gates.run_path("damaged").write_text("{not json")
+    loads: list[str] = []
+    real = gates.load
+
+    def counted(run_id: str) -> gates.RunState:
+        loads.append(run_id)
+        return real(run_id)
+
+    monkeypatch.setattr(gates, "load", counted)
+    code, out, err = drive(["--output", "json", "status"])
+    assert code in (0, 1), err
+    assert sorted(loads) == sorted([held.run_id, "damaged"])
+    data = json.loads(out)["data"]
+    keys = {check["key"]: check for check in data["checks"]}
+    assert keys[f"run.{held.run_id}"]["status"] == "info"
+    assert keys["run.damaged"]["status"] == "fail"
+    by_run = {item["run_id"]: item for item in data["summary"]["glance"]["gates"]}
+    assert by_run[held.run_id]["gate"] == "intake.land.native"
+    assert status_glance.is_unreadable(by_run["damaged"])
+
+
+def test_a_run_directory_that_cannot_be_listed_is_unreadable_to_the_glance_and_no_run_lines(
+    cfg, monkeypatch
+):
+    backed_up(cfg)
+    at_gate("intake.land", "intake.land.native")
+    _refuse_listing(monkeypatch, gates.run_dir())
+    _, out, _ = drive(["--output", "json", "status"])
+    data = json.loads(out)["data"]
+    assert not [c for c in data["checks"] if c["key"].startswith("run.")]
+    assert status_glance.is_unreadable(data["summary"]["glance"]["gates"])
