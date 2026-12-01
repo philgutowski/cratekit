@@ -2223,3 +2223,8 @@ GUIDE, CONCEPTS and METHOD-local were corrected in the same pull request.
 
 **Closes when:** the constraint names the app's run when rekordbox quits beside a phone's sync,
 or Phillip says the line stands as written. Ledger only.
+
+**Closed 2026-12-01, by Phillip's answer on #1207.** He agreed the line should name both
+triggers; CLAUDE.md's standing constraint now reads "run when a paired phone syncs or when
+the menu bar app sees rekordbox quit with answers waiting on it alone (U1012)". The rules the
+run keeps are unchanged.
