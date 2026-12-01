@@ -714,6 +714,20 @@ def test_nothing_new_with_another_source_refusing_stops_naming_that_source(
     assert tail.calls == [["sync", "all"]]
 
 
+def test_nothing_new_with_a_short_hearts_listing_beside_the_unasked_write_still_stops(
+    tmp_path, monkeypatch, tail
+):
+    """U1014: a failing row with no refusal behind it is never read as nothing new."""
+    _nothing_new(tmp_path, monkeypatch, ShortHearts([], declared=5))
+
+    envelope = failed(drive(["sync", "land"]))
+
+    assert envelope["outcome"] == "failed", envelope
+    rows = envelope["cause"]["detail"]["sources"]["checks"]
+    (short,) = [c for c in rows if c["key"] == "sync.favorites.inbound"]
+    assert short["status"] == "fail" and "5 declared, 0 listed" in short["detail"], short
+
+
 def test_nothing_new_beside_the_unasked_write_keeps_sync_alls_warnings(
     tmp_path, monkeypatch, tail
 ):

@@ -434,9 +434,9 @@ def _queued_nothing(report: _Pass, stop: tail.Stop) -> dict[str, Any]:
     report, every refusal and its warnings. When that refusal is the
     favourites write half's, which this verb never hands an export, the step
     is decided from what remains: another source's refusal stops the pass,
-    named as its own; none is the no op ``sync all`` would have given, its
-    warnings and failing rows kept. A refusal this cannot read is raised as
-    it came.
+    named as its own; another failing row stops it as it came; nothing else
+    is the no op ``sync all`` would have given, its warnings kept. A refusal
+    this cannot read is raised as it came.
     """
     cause = stop.error.cause
     detail = cause.detail or {}
@@ -451,7 +451,8 @@ def _queued_nothing(report: _Pass, stop: tail.Stop) -> dict[str, Any]:
     ):
         raise stop
     envelope: dict[str, Any] = {"outcome": str(Outcome.NO_OP), "data": sources}
-    if not _held(envelope) or tail.summary_of(envelope).get("queued") != 0:
+    held = _held(envelope)
+    if not held or tail.summary_of(envelope).get("queued") != 0:
         raise stop
     others = [r for r in refusals if not isinstance(r, dict) or r.get("reason") != OUTBOUND_UNASKED]
     if others:
@@ -465,6 +466,10 @@ def _queued_nothing(report: _Pass, stop: tail.Stop) -> dict[str, Any]:
         if named.code in gates.GATE_CODES:
             raise tail.Attend(SYNC, ["sync", "all"], named)
         raise tail.Stop.of(SYNC, named)
+    # A FAILING ROW WITH NO REFUSAL BEHIND IT, such as a hearts listing that came
+    # back short, still stops the pass as it did before (U1014).
+    if any(check.get("key") not in held for check in _failing(envelope)):
+        raise stop
     for warning in warnings:
         if isinstance(warning, dict) and warning.get("code"):
             report.warnings.append(
