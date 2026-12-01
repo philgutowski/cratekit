@@ -3475,3 +3475,396 @@ changes. Not driven to any other output.
 
 **Closes when:** `rebuild` declares `rekordbox.pins`, or a reading of every
 consumer of the declaration shows none would change. Ledger only.
+
+---
+
+## R-2190. A resumed job's total failure refusal reads only its own run, while its recorded verdict reads every run
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** Since R-2163 `jobs_drive.drive` records a resumed job's
+verdict over the failed rows an earlier run left as well as its own. The
+total failure refusal beside it (`evidence_or_raise`) still reads this run's
+attempts, successes and retryability alone, and the cause's `failed` count is
+this run's while `retryable_failed` and `permanent_failed` are every run's.
+
+**Measured cost.** Driven at the review through `acquire download` on the
+resume path with the fake adapter: an earlier track's 429 that never cleared,
+a 403 block, then two tracks broken. The refusal printed `no-evidence`, not
+retryable, "the failed items cannot succeed on resume", exit 1, while the job
+record said `unavailable-transient`, retryable, `crate job resume`, and that
+resume works. The refusal and exit are base's for the same input, where the
+record was wrong too. A message can read "failed 0; the failures keep the job
+from succeeding". A run that landed a track before the park is told "all 2
+items failed, so there is no evidence of success" on base and branch alike.
+
+**Closes when:** the refusal and the cause's counts read the same runs as the
+recorded verdict, with an engine test of a resume over earlier failures. It
+earns an issue by the board bar (b): the product says a resume cannot succeed
+when the job's own record says it can.
+
+---
+
+## R-2191. A hearts sweep or an export whose session is rejected part way through is told resuming cannot succeed
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** A write rejected after the open fails its item through
+`account.provider_failure` with an item scoped, non retryable
+`credential-missing`, and drops the session; the next item's open parks
+(R-2163). Once the session is renewed, the resume runs the rest and, since
+R-2163, ends FAILED counting the items an earlier run failed. The verdict reads
+the failed item's cause as permanent, so the job says resuming it cannot
+succeed and `crate job resume` refuses `job-not-retryable`, although on the
+renewed session the failed item would now succeed.
+
+**Measured cost.** Driven at the review over the outbound adapter's fake
+client: a three heart sweep left one heart unwritten, an export of 150 left
+100 tracks off the playlist. Before R-2163 the same input ended FAILED with
+the same refusal, so the wording is base's; R-2163 stopped the resume
+reporting success over it. Whether the live provider's login rejects after
+a write's `Expired token` (R-888) is unmeasured.
+
+**Closes when:** the item a session rejection fails is released for the
+resume, or its cause is retryable once the session is renewed, with a test
+driving the sweep and the export to every item done. It earns an issue by the
+board bar (b) and (c): the product says resuming cannot succeed, and the
+person must queue the whole sweep or export again.
+
+---
+
+## R-2192. A hearts sweep, an export or a label import whose app credentials are rejected, or whose provider is down at the open, still fails each item
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** R-2163 parks these jobs on a run scoped
+`credential-missing` raised at the account or catalogue open. Two run scoped
+refusals reach the item boundary outside that open and still fail the item:
+Cratekit's own app credentials rejected on a catalogue lookup after the open
+(`credential-missing`, run scope), and the provider unreachable at the open
+(`unavailable-transient`, run scope, out of R-2163's scope by its plan).
+
+**Measured cost.** Driven at the review on a three item hearts sweep. App
+credentials answered 401: every item failed, 12 app requests, the job FAILED
+on `no-evidence`, and `crate job resume` refused `job-not-retryable`, saying
+resuming cannot succeed. The login answered 503: 3 logins for 3 items, every
+item failed, FAILED, and the resume refused with the provider back. Base
+drives both identically.
+
+**Closes when:** a run scoped refusal from the app credential lookup and from
+an outage at the open parks these jobs as R-2163's session refusal does, with
+a test driving each, then the fixed state. It earns an issue by the board bar
+(b), as R-2163 did: the product says resuming cannot succeed when it can.
+
+---
+
+## R-2193. The job engine's verdict over an earlier run's failures has four guards no test kills
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** R-2163's fix folds the failed rows an earlier run left
+into `jobs_drive.drive`'s verdict. Its one test is a hearts sweep on the
+single item path; `tests/test_jobs.py` holds nothing on earlier rows, a killed
+driver, a resume of declines only, or a batch.
+
+**Measured cost.** None today: the review drove a batched export, a generic
+batch, a killed driver and a download, and none resumed to success. Reverted
+alone over 79 job engine test files, four guards killed nothing: the verdict
+built without the earlier causes, `inner` without the earlier fallback, the
+filter of an earlier row with no cause, and `and result.failed` on the raise
+(equivalent). Under the first, driven, an earlier failure for good reads as
+retryable and a resume re-arms a track the adapter refused for good.
+
+**Closes when:** engine tests pin what the verdict says over earlier rows,
+retryable or not, batched and killed. Ledger only.
+
+---
+
+## R-2194. R-2163's item scoped rejection test passes on the base and reaches no line the change made
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** `test_a_rejection_on_one_item_fails_only_that_item` raises
+its refusal from the stubbed heart worker, outside `parking()`, and leaves the
+session usable, which `account.provider_failure` never does. The mid run test
+R-2163's fix round added drives the real road.
+
+**Measured cost.** None to a person. It passes on the base and was killed by
+none of the review's 12 mutation rows.
+
+**Closes when:** the test raises through `parking()` or is folded into the mid
+run test. Ledger only.
+
+---
+
+## R-2195. An outbound or label import job parks on an unreadable keychain, and no test kills its removal
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** `account.resolve` and `catalogue.resolve` turn an
+`AdapterBroken` (an unreadable keychain) into a run scoped
+`credential-missing`, which R-2163's `parking()` parks. No test drives that
+road.
+
+**Measured cost.** None today: driven by hand at the review, the job blocked
+with 0 logins and the `repair-credential-store` remedy, and finished once the
+keychain read again. Removing the translation killed none of 74 files.
+
+**Closes when:** a test drives a job over an unreadable keychain to blocked,
+then done. Ledger only.
+
+---
+
+## R-2196. The streamrip 2 driver is proven on a stand in read from the 2.1.0 wheel, never on the installed package
+
+**Found:** at the build of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** The card forbids installing a client that could sign in,
+so the adapter's calls (`Config.defaults()`, `client.TidalClient(config)`, the
+static `get_session`, `login`, `get_metadata`, `get_downloadable`, the
+downloadable's `extension` and `download(path, callback)`) are checked against
+a stand in transcribed from the 2.1.0 wheel's source, read unpacked. Two
+shapes are inferred rather than read in use: that the module attribute
+`client` is bound on `import streamrip` (it is, through `media`, as R-2168
+records), and that the session `get_session` returns closes with
+`await session.close()`, as aiohttp's does.
+
+**Measured cost.** Driven at the review of #1143 on a stand in lacking
+`get_session`: the run ends `auth-failed` with `reauthenticate-provider`,
+the false remedy R-2168 was filed against, since only the two entry points
+are checked by name and any other reshaping inside `authenticate` is read as
+a refused session. The stand in also leaves out three things the wheel does,
+each its own residual: the lyrics request in `get_metadata`, the refresh
+post under streamrip's own client id, and status carrying aiohttp errors.
+Driven at round two: on the refresh path a sessions answer with no usable
+`countryCode` leaves the country empty for every track call, and a
+downloadable with no `extension` would land as `x.`; 2.1.0 always answers
+both, read from the wheel, never run.
+
+**Closes when:** a run of the streamrip adapter on the installed package, at
+an attended sitting that chooses it, downloads a track. Ledger only.
+
+---
+
+## R-2197. The streamrip adapter's provider calls are not counted in the gate
+
+**Found:** at the review of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** The streamrip adapter asks `provider_gate.Gate.assert_open`
+before it opens anything, so a cooling gate parks it, but its calls go out
+through streamrip's own aiohttp session, which the gate cannot attach to as
+it does the vendored client's requests session. The sessions ask, the login
+and each track's metadata, stream lookup and download are neither counted
+nor paced by the gate.
+
+**Measured cost.** Driven at the review of #1143 through `acquire.cli.handle`:
+five provider calls a track, none counted, so the hour's count is short by
+that much and a rate limit answer met inside streamrip never trips the gate.
+Reached only when a user chooses `acquisition.adapter = "streamrip"`.
+
+**Closes when:** the adapter counts each call, by wrapping the client's
+aiohttp session or its request methods, and reads a 429 or 403 into the gate.
+Ledger only while the adapter is the recovery path.
+
+---
+
+## R-2198. streamrip's status errors are classified by their text, so a track id holding 404 reads as not found
+
+**Found:** at the review of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** streamrip raises aiohttp's `ClientResponseError`, which
+carries `.status` and a text naming the URL. `classify_unavailable` reads a
+status off `response.status_code`, which these errors lack, then falls back
+to finding "404" in the text, which the URL holds for a track id containing
+it. A 401 on any track reads as a transient, never as `auth-failed`.
+
+**Measured cost.** Driven at the review of #1143 on errors shaped from
+memory of aiohttp, not installed: key 140455 with a 502, 429 or 401 read
+`unavailable-permanent`; key 123456 with a 502 read transient.
+
+**Closes when:** the adapter reads `.status` off the tool's errors and
+answers the contract's vocabulary itself. Ledger only.
+
+---
+
+## R-2199. An expired stored token is refused by the streamrip adapter's account ask rather than refreshed
+
+**Found:** at the build of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** The adapter asks the provider's sessions endpoint whose the
+stored access token is before streamrip's login, as the card's approach says.
+A token already past its expiry is refused by that endpoint, so the run ends
+`auth-failed` with `reauthenticate-provider`, though streamrip's own refresh
+path, with a valid refresh token, would have opened it.
+
+**Measured cost.** Not reachable on a stand in; read from the order. A user
+who leaves the streamrip adapter unused for longer than the token lives must
+sign in again, where refreshing first and then asking would not. Together
+with the token not being stored after a refresh, a run within a day of
+expiry works and one after it does not.
+
+**Closes when:** the adapter refreshes an expired token first and asks the
+sessions endpoint with the refreshed one, or the stored token is kept fresh.
+Ledger only.
+
+---
+
+## R-2200. The streamrip source's fetch assumes one request at a time and a key safe as a file name
+
+**Found:** at the review of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** The source drives every coroutine on one event loop it
+owns, so two threads sharing it fail with "This event loop is already
+running". `fetch` joins the request key into the landed path unchecked.
+
+**Measured cost.** Not reachable: driven at the review of #1143,
+`acquire_paced` with concurrency two failed six or seven of eight tracks, but
+the one caller checked passes one request per call; a key `../escaped` landed
+outside staging only on a stand in that answers any id.
+
+**Closes when:** the source runs one loop per thread or refuses concurrency,
+and `fetch` names the file from a checked key.
+Ledger only.
+
+---
+
+## R-2201. A file the streamrip adapter lands carries no tags
+
+**Found:** at the review of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** streamrip 2.1.0 tags a file in its media layer's
+postprocess, which the adapter does not reach: it downloads the stream bytes
+from `get_downloadable` alone, so the landed file is untagged.
+
+**Measured cost.** Driven at the review of #1143 with a real untagged FLAC
+through `acquire.cli.handle`: the file read name = the track id, artist and
+genre empty.
+
+**Closes when:** the adapter tags the landed file from the track answer, or
+the intake fills the tags from the provider. Ledger only while the adapter is
+the recovery path.
+
+---
+
+## R-2202. Under allow_lossy_marked the streamrip adapter refuses a lossy file streamrip stepped down to, naming a remedy already taken
+
+**Found:** at the review of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** streamrip 2.1.0's `get_downloadable` steps a tier down on
+its own when a manifest will not read. A lossless run handed an `m4a` is
+refused in `fetch` before anything downloads, under either policy, because
+the offer already read lossless and a file taken there would rest its marker
+on the landing probe alone; round two drove a truncated AAC that the probe
+could not read landing unmarked.
+
+**Measured cost.** Driven at the review of #1143: policy `allow_lossy_marked`,
+quality `lossless`, a stepped down `m4a` reads `refused-by-policy` with
+`relax-lossless-policy`, a remedy already taken. A track the user would have
+kept marked is not acquired.
+
+**Closes when:** the source can tell the shared loop the file it fetched is
+lossy, so the marker is owed whatever the probe reads. Ledger only.
+
+---
+
+## R-2203. A streamrip track with no lyrics may read as permanently unavailable
+
+**Found:** at the review of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** streamrip 2.1.0's `TidalClient.get_metadata` for a track
+also requests its lyrics and catches only `TypeError`, while its request
+helper raises `NonStreamableError("TIDAL: Track not found")` on any 404. If
+the provider answers 404 for a track with no lyrics, as tidalapi's own lyrics
+read expects, `offer` raises that and the track reads `unavailable-permanent`.
+
+**Measured cost.** Read, not driven: the provider's answer was not asked and
+the stand in makes no lyrics call. A track that exists would be quarantined
+and never queued again.
+
+**Closes when:** the offer reads the track's quality without the lyrics
+request, or a not found from the lyrics call is told apart from the track's.
+Ledger only.
+
+---
+
+## R-2204. streamrip refreshes a PKCE session's token under its own client id
+
+**Found:** at the review of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** The stored session is a PKCE one. Within a day of its
+expiry streamrip 2.1.0's login posts its refresh token with the client id and
+secret embedded in streamrip, not the client that minted it.
+
+**Measured cost.** Unmeasured: if the provider refuses that, every run within
+a day of expiry ends `auth-failed` with `reauthenticate-provider`, and a new
+sign in mints another PKCE session with the same life. The first thing for
+an attended sitting that chooses the streamrip adapter to read.
+
+**Closes when:** a refresh under streamrip is seen to work on a real session,
+or the adapter refreshes through the client that minted the session.
+Ledger only.
+
+---
+
+## R-2205. A token streamrip refreshes is not stored, so each run near expiry refreshes again
+
+**Found:** at the build of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** The streamrip adapter builds its client's configuration in
+memory from the materialised session file. streamrip 2.1.0's refresh path
+writes the new access token and expiry into that configuration only, and the
+adapter never writes them back into the file, so `materialised_session`'s
+write back finds the file unchanged and the keychain keeps the old token.
+
+**Measured cost.** Read, not measured live: every run within a day of the
+stored expiry refreshes again, one extra call to the provider's token
+endpoint per run, and once the stored access token expires every run is
+refused by the account ask (its own residual) until the user signs in again.
+Writing the refresh back adds a path that writes, which the card kept out of
+its scope.
+
+**Closes when:** the adapter writes a refreshed token back into the session
+file in the stored session's shape, so the existing write back stores it.
+Ledger only.
+
+---
+
+## R-2206. A provider quality name streamrip 2.1.0 does not list reads as tier zero and is refused
+
+**Found:** at the build of #1143, R-2168, 2026-12-01.
+
+**The mechanism.** `streamrip.provider_tier` reads the track answer's
+`audioQuality` by the four names streamrip 2.1.0 itself maps (`LOW`, `HIGH`,
+`LOSSLESS`, `HI_RES`) and `HI_RES_LOSSLESS`, which the vendored adapter
+reads. Any other name the provider may answer reads as tier zero, so a
+lossless track under it is refused under strict policy.
+
+**Measured cost.** Not measured: no other name is known in the tree. The cost is a lossless
+track refused, never a lossy one taken.
+
+**Closes when:** the provider's current quality names are confirmed and each
+lossless one mapped to a lossless tier. Ledger only.
+
+---
+
+## R-2207. A track under seventy five seconds with no breakdown is labelled loudest though its clip starts at thirty percent without any loudness compared
+
+**Found:** at the review of #1151, U987, 2026-12-01.
+
+**The mechanism.** `swipe.clip_start._loudest_start` looks for the loudest thirty seconds lying wholly between thirty and seventy percent of the track. Under seventy five seconds no such window fits, so the start is pinned to thirty percent and no window is compared, yet the answer still names the rule `loudest`.
+
+**Measured cost.** Driven by the review: a seventy second track of forty seconds of breakdown then thirty full gives a start of 21 seconds, missing the loud stretch at 40. Short tracks are rare in a DJ library and the clip still plays inside the track; nothing calls the detector yet.
+
+**Closes when:** a short track either searches every window that fits or reports its own rule, decided once the first attended card hears real clips. Ledger only.
+
+---
+
+## R-2208. The clip detector holds about five times its input in memory, so a long mix decoded at full rate takes gigabytes
+
+**Found:** at the review of #1151, U987, 2026-12-01.
+
+**The mechanism.** `swipe.clip_start` converts the samples to float64 and takes one FFT over every half second frame at once, so the peak is about five times the size of a float32 input.
+
+**Measured cost.** Measured by the review, one run each: about 861 MB peak for a ten minute track at 44.1 kHz, about 447 MB for the same at 22.05 kHz mono, about 5 GB for a one hour mix at 44.1 kHz. No caller exists yet, so nobody pays it today.
+
+**Closes when:** the card that cuts clips decodes at a low rate (the energy curve needs nothing above a few kilohertz) or the curve is built in blocks. Ledger only.

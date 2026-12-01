@@ -449,7 +449,8 @@ def handle(job, item, cfg) -> jobs.Produced:
     from cratekit.modules.outbound import account, artifacts
 
     payload = dict(job.payload or {})
-    # Another account's session parks the sweep, never fails each heart (R-2138).
+    # Another account's, a rejected or no session parks the sweep, never fails
+    # each heart (R-2138, R-2163).
     with account_binding.parking():
         remote = account.resolve(cfg)
     report = run_heart_item(payload, str(item.item_id), cfg, remote)
