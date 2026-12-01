@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import contextlib
 import hashlib
+import json
 import os
 import shutil
 import sqlite3
@@ -31,6 +32,7 @@ from cratekit.core import (
     locations,
     preflight,
     rb_writer,
+    restore_tags,
     session,
     tags,
     taxonomy,
@@ -39,7 +41,7 @@ from cratekit.core import (
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.tagging import retag, rows, rows_cli
-from cratekit.write import metadata, metadata_cli
+from cratekit.write import hand_marks, metadata, metadata_cli, row_baseline
 from tests._containers import synth_container
 from tests.cli_drive import drive, drive_human
 from tests.test_adopt_move import _sql
@@ -964,7 +966,11 @@ def test_planned_written_and_read_back_through_the_two_acts(acknowledged, silenc
     assert _files(cfg) == files
 
     codes = [warning["code"] for warning in acted["warnings"]]
-    assert codes == [rows_cli.GENRES_WRITTEN, rows_cli.ROWS_LEFT, rows_cli.FILES_NOT_READ]
+    # A first run has no baseline, so its three writes are named as not judged (U1026).
+    assert codes == [
+        rows_cli.GENRES_WRITTEN, rows_cli.ROWS_LEFT, rows_cli.UNJUDGED, rows_cli.FILES_NOT_READ
+    ]
+    assert "3 of 3 row(s) to be written" in acted["warnings"][2]["message"]
     assert "1 row(s) differ from their file and were left alone (1 file-too-coarse)" in (
         acted["warnings"][1]["message"]
     )
@@ -1286,13 +1292,22 @@ def _called(module, on: str | None = "tags") -> set[str]:
     return {call.attr for call in calls if call.value.id == on}
 
 
-def test_the_engine_calls_the_tag_reader_and_no_tag_writer():
-    """Nothing here writes a file from a row. Held on the syntax tree."""
-    assert _called(rows) == {"read_tags_checked", "read_tag_values"}
+def test_the_engine_writes_a_file_only_to_copy_a_hand_rows_genre_with_its_mark():
+    """No file is written from a row but a row a person changed by hand in
+    rekordbox (U1026), its genre and hand mark in one write. Held on the syntax tree."""
+    assert _called(rows) == {"read_tags_checked", "read_tag_values", "write_tags"}
     assert _called(rows_cli) == set()
-    # AND BY WHAT THE WRITERS ARE, not only by what this module calls today:
-    # nothing it reaches on the tag module writes, clears or embeds.
-    assert all(name.startswith("read_") for name in _called(rows))
+    tree = ast.parse(Path(rows.__file__).read_text(encoding="utf-8"))
+    writers = [
+        function.name
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef)
+        and any(
+            isinstance(node, ast.Attribute) and node.attr == "write_tags"
+            for node in ast.walk(function)
+        )
+    ]
+    assert writers == ["copy_files"]
 
 
 def test_the_apply_goes_through_the_policy_the_retag_module_registers():
@@ -1301,3 +1316,207 @@ def test_the_apply_goes_through_the_policy_the_retag_module_registers():
     assert "retag.apply_library" in dotted
     assert "metadata.plan_genre_retag" in dotted
     assert retag.apply_library is not None
+
+
+# U1026: a genre changed by hand in rekordbox is kept, against the baseline
+
+
+def _hand_edit(cfg: config.Config, content_id: str, word: str) -> None:
+    """A person giving the row ``word`` in rekordbox, with plain SQL and no Cratekit."""
+    connection = sqlite3.connect(cfg.library.db_path)
+    try:
+        connection.execute(
+            "UPDATE djmdContent SET GenreID = ? WHERE ID = ?",
+            (_genre_ids().get(word), content_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    collection.reset_cache()
+
+
+def _mark(cfg: config.Config, content_id: str) -> str:
+    return hand_marks.read_mark(_file(cfg, content_id), "genre") or ""
+
+
+def _baseline(cfg: config.Config) -> dict[str, str]:
+    return dict(row_baseline.read_recorded(cfg).values[row_baseline.GENRE])
+
+
+def test_a_row_edited_by_hand_after_a_run_is_kept_and_its_word_copied_to_its_file(
+    acknowledged, silence
+):
+    build(acknowledged, silence, Track("10", OLD, MELODIC), Track("11", DEEP, DEEP))
+    code, acted, _refused = acts(VERB)
+    assert code == int(ExitCode.OK), acted
+    assert _genres(acknowledged, "10") == [MELODIC]
+    assert _baseline(acknowledged) == {"10": MELODIC, "11": DEEP}
+
+    _hand_edit(acknowledged, "10", PROGRESSIVE)
+    plan = _planned(acknowledged)
+    (item,) = plan.items
+    assert (item.action, item.reason, item.row, item.file) == (
+        rows.COPY, rows.CHANGED_BY_HAND, PROGRESSIVE, MELODIC
+    )
+    _counts(plan, agree=1, changed_by_hand=1, no_path=BASELINE)
+    assert plan.unjudged == 0 and not plan.writes
+
+    before = _content(acknowledged)
+    code, acted, refused = acts(VERB)
+    assert code == int(ExitCode.OK), acted
+    messages = " ".join(one["message"] for one in refused["warnings"] + acted["warnings"])
+    assert "changed by hand in rekordbox" in messages
+    assert acted["data"]["totals"]["copies"] == 1
+    # THE ROW IS NOT WRITTEN; ITS FILE NOW SAYS WHAT THE PERSON SET, MARKED.
+    assert _genres(acknowledged, "10") == [PROGRESSIVE]
+    assert moved_columns(before, _content(acknowledged)) == {}
+    assert tags.read_tags(_file(acknowledged, "10"), ("genre",))["genre"] == PROGRESSIVE
+    assert _mark(acknowledged, "10") == hand_marks.stamp(date.today())
+    assert _baseline(acknowledged)["10"] == PROGRESSIVE
+    # Settled: the next run finds the row and its file agreeing.
+    _counts(_planned(acknowledged), agree=2, no_path=BASELINE)
+
+
+def test_a_hand_row_is_kept_on_every_run_until_its_copy_takes(acknowledged, silence):
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", DEEP)
+    for _ in range(2):
+        plan = rows_cli.read_plan(acknowledged, DECLARED, [])
+        assert [item.action for item in plan.items] == [rows.COPY]
+    assert _baseline(acknowledged)["10"] == MELODIC
+
+
+def test_a_row_edited_with_no_baseline_is_written_as_before_and_counted_unjudged(
+    acknowledged, silence
+):
+    build(acknowledged, silence, Track("10", OLD, MELODIC), Track("11", DEEP, DEEP))
+    assert not row_baseline.path_of(acknowledged).exists()
+    plan = _planned(acknowledged)
+    assert [item.action for item in plan.items] == [rows.WRITE]
+    assert plan.unjudged == 1
+    code, acted, refused = acts(VERB)
+    assert code == int(ExitCode.OK), acted
+    assert refused["cause"]["detail"]["shown"]["unjudged"] == 1
+    assert any(one["code"] == rows_cli.UNJUDGED for one in acted["warnings"])
+    assert _genres(acknowledged, "10") == [MELODIC]
+    assert _baseline(acknowledged) == {"10": MELODIC, "11": DEEP}
+    assert _planned(acknowledged).unjudged == 0
+
+
+def test_a_cratekit_write_moves_the_baseline_so_it_is_never_read_as_a_hand_change(
+    acknowledged, silence
+):
+    """The file then changed in another tag editor: the file is the truth, as before."""
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    assert tags.write_tags(_file(acknowledged, "10"), {"genre": DEEP})
+    plan = _planned(acknowledged)
+    (item,) = plan.items
+    assert (item.action, item.row, item.file) == (rows.WRITE, MELODIC, DEEP)
+    assert plan.unjudged == 0
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    assert _genres(acknowledged, "10") == [DEEP]
+    assert _mark(acknowledged, "10") == ""
+
+
+def test_a_plan_shown_and_not_applied_records_no_row_it_would_write(acknowledged, silence):
+    """So the acting invocation judges every row as the shown one did, and the digest holds."""
+    build(acknowledged, silence, Track("10", OLD, MELODIC), Track("11", DEEP, DEEP))
+    first = rows_cli.read_plan(acknowledged, DECLARED, [])
+    assert _baseline(acknowledged) == {"11": DEEP}
+    again = rows_cli.read_plan(acknowledged, DECLARED, [])
+    assert again.digest == first.digest and again.unjudged == 1
+
+
+def test_a_hand_row_made_blank_is_left_and_its_file_untouched(acknowledged, silence):
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", "")
+    files = _files(acknowledged)
+    plan = _planned(acknowledged)
+    (item,) = plan.items
+    assert (item.action, item.reason, item.row) == (rows.LEAVE, rows.CHANGED_BY_HAND, "")
+    code, acted, _refused = acts(VERB)
+    assert code == int(ExitCode.OK), acted
+    assert _files(acknowledged) == files
+    assert _genres(acknowledged, "10") == [""]
+
+
+def test_leave_outranks_a_hand_change_and_copies_nothing(acknowledged, silence):
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", DEEP)
+    plan = _planned(acknowledged, leave=("10",))
+    (item,) = plan.items
+    assert (item.action, item.reason) == (rows.LEAVE, rows.HELD_OUT)
+    assert not plan.copies and plan.unjudged == 0
+
+
+def test_a_database_put_back_by_hand_is_not_read_as_hand_changes(acknowledged, silence):
+    """The baseline's update count above the database's: every row unjudged, none kept."""
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", OLD)
+    path = row_baseline.path_of(acknowledged)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["local_usn"] += 1000
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    plan = _planned(acknowledged)
+    (item,) = plan.items
+    assert (item.action, item.row, item.file) == (rows.WRITE, OLD, MELODIC)
+    assert plan.unjudged == 1
+
+
+def test_an_unreadable_baseline_refuses_the_verb_and_writes_nothing(acknowledged, silence):
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    path = row_baseline.path_of(acknowledged)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{", encoding="utf-8")
+    before = _content(acknowledged)
+    code, refused = drive(VERB)
+    assert code != int(ExitCode.OK)
+    assert refused["cause"]["reason"] == row_baseline.UNREADABLE
+    assert _content(acknowledged) == before and path.read_text(encoding="utf-8") == "{"
+
+
+def test_a_copy_whose_row_or_file_moved_since_the_plan_is_named_and_not_written(
+    acknowledged, silence
+):
+    build(acknowledged, silence, Track("10", OLD, MELODIC), Track("11", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", DEEP)
+    _hand_edit(acknowledged, "11", DEEP)
+    plan = _planned(acknowledged)
+    assert len(plan.copies) == 2
+    _hand_edit(acknowledged, "10", PROGRESSIVE)
+    assert tags.write_tags(_file(acknowledged, "11"), {"genre": COARSE})
+    with opened(acknowledged) as db:
+        copied, missed = rows.copy_files(db, plan.copies, rows._genre_names(db), on=date.today())
+    assert copied == ()
+    assert [one.split(":")[0] for one in missed] == ["10", "11"]
+    assert _mark(acknowledged, "10") == "" and _mark(acknowledged, "11") == ""
+
+
+def test_the_session_record_keeps_each_copied_files_genre_for_a_restore(acknowledged, silence):
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", DEEP)
+    plan = _planned(acknowledged)
+    assert rows.befores(plan.copies) == [
+        {"content_id": "10", "path": str(_file(acknowledged, "10")), "genre": MELODIC,
+         "genrehand": ""}
+    ]
+    assert rows.RECORD_KEY == restore_tags.GENRE_RECORD_KEY
+    assert rows.MARK_KEY == hand_marks.mark_of("genre")
+
+
+def test_a_campaign_narrowing_leaves_a_hand_row_it_did_not_name(acknowledged, silence):
+    build(acknowledged, silence, Track("10", OLD, MELODIC), Track("11", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", DEEP)
+    plan = _planned(acknowledged)
+    narrowed = rows.narrowed(plan, ())
+    (item,) = narrowed.items
+    assert (item.action, item.reason) == (rows.LEAVE, rows.CHANGED_BY_HAND)
+    assert rows.narrowed(plan, ("10",)).copies == plan.copies

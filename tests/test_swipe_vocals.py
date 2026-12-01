@@ -21,7 +21,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.swipe import answers, apply_cli, store, vocals
 from cratekit.swipe import apply as engine
 from cratekit.vocals import mytags
-from cratekit.write import metadata_cli, vox_tag
+from cratekit.write import metadata_cli, row_baseline, vox_tag
 from tests.cli_drive import drive
 from tests.test_genre_favorites import DEEP, _closed
 from tests.test_metadata_cli import ready as ready  # noqa: PLC0414
@@ -550,3 +550,94 @@ def test_a_hand_yes_on_a_row_already_tagged_adds_nothing_and_rehearses_nothing(
     with closing(sqlite3.connect(cfg.library.db_path)) as conn:
         (count,) = conn.execute("SELECT COUNT(*) FROM djmdSongMyTag WHERE ContentID = '1'").fetchone()
     assert count == 1
+
+
+# U1026: a vox changed by hand in rekordbox is a hand answer, against the baseline
+
+
+def _take_off_by_hand(db_path, content_id: str) -> None:
+    """A person taking every vocal tag off the row in rekordbox: each association marked removed."""
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.execute(
+            "UPDATE djmdSongMyTag SET rb_local_deleted = 1 WHERE ContentID = ?", (content_id,)
+        )
+        conn.commit()
+
+
+def _put_on_by_hand(cfg, content_id: str) -> None:
+    """A person putting ``vox`` on the row in rekordbox."""
+    db = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        _tag(db, content_id, metadata_cli.VALUE_VOX)
+    finally:
+        rb_writer.close_db(db)
+
+
+def _vox_baseline(cfg) -> dict[str, bool]:
+    return dict(row_baseline.read_recorded(cfg).values[row_baseline.VOX])
+
+
+def test_a_vox_taken_off_by_hand_after_a_run_is_never_added_back(ready):
+    cfg, audio, db_path = ready
+    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
+    assert _carried(db_path, "3") == {"vox", "male vox"}
+    assert _vox_baseline(cfg)["3"] is True
+    _take_off_by_hand(db_path, "3")
+    data = _plan(ExitCode.OK, "--apply")
+    assert data["items"] == [{"content_id": "3", "values": [], "path": str(audio), "decided": NO}]
+    assert data["totals"]["written"] == 0
+    assert _carried(db_path, "3") == set()
+    # Sticky: a later run still reads it as a hand No.
+    assert _decided() == {"3": NO}
+    assert _vox_baseline(cfg)["3"] is True
+
+
+def test_a_vox_put_on_by_hand_is_kept_against_a_low_score(ready):
+    cfg, audio, db_path = ready
+    assert tags.write_tags(audio, {"voxlevel": 1})
+    assert _plan()["items"] == []
+    assert _vox_baseline(cfg)["3"] is False
+    _put_on_by_hand(cfg, "3")
+    data = _plan(ExitCode.OK, "--apply")
+    assert data["items"] == [
+        {"content_id": "3", "values": ["vox", "male vox"], "path": str(audio), "decided": YES}
+    ]
+    assert _carried(db_path, "3") == {"vox", "male vox"}
+    assert _vox_baseline(cfg)["3"] is True
+
+
+def test_a_hand_change_in_rekordbox_outranks_an_older_phone_answer(ready):
+    cfg, _audio, db_path = ready
+    _hand(ready, ("3", YES))
+    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
+    _take_off_by_hand(db_path, "3")
+    assert _decided() == {"3": NO}
+    assert _carried(db_path, "3") == set()
+
+
+def test_the_first_run_counts_the_rows_it_could_not_judge(ready):
+    cfg, _audio, _db = ready
+    assert not row_baseline.path_of(cfg).exists()
+    first = _plan()["totals"]
+    assert first["unjudged"] >= 1
+    assert _plan()["totals"]["unjudged"] == 0
+
+
+def test_the_vocal_writer_moves_the_baseline_so_its_write_is_never_a_hand_change():
+    plan = {"items": [
+        {"content_id": "1", "values": ["vox", "male vox"]},
+        {"content_id": "2", "values": [], "removes": ["vox", "female vox"]},
+        {"content_id": "3", "values": ["male vox"]},
+    ]}
+    assert metadata_cli.vox_written(plan) == {"1": True, "2": False}
+
+
+def test_an_unreadable_baseline_refuses_the_vocal_verb(ready):
+    cfg, _audio, db_path = ready
+    path = row_baseline.path_of(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("[]", encoding="utf-8")
+    code, out = drive(["metadata", "mytags-vocals", "--apply"])
+    assert code != int(ExitCode.OK)
+    assert out["cause"]["reason"] == row_baseline.UNREADABLE
+    assert _carried(db_path, "3") == set()

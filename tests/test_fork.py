@@ -375,7 +375,7 @@ def test_every_travelling_entry_is_a_file_and_says_whether_it_stores_a_path():
     stores_no_path = {
         "taxonomy_active", "taxonomy_origin", "tree_registry", "tree_convergence",
         "deletion_watermark", "adoption_ledger", "genre_moves", "genre_gaps",
-        "playlist_parole_ledger",
+        "playlist_parole_ledger", "row_baseline",
     }
     keys = {entry.key for entry in travelling}
     assert set(fork_cli.REWRITTEN) | stores_no_path == keys

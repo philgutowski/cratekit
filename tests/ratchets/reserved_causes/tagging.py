@@ -110,6 +110,8 @@ KEBAB_LITERALS = {
         'tag-retag-nothing-coarse',
     ],
     'tagging/rows.py': [
+        'changed-by-hand',  # 2026-12-01, U1026
+        'copy-to-file',  # 2026-12-01, U1026
         'decision-stale',
         'file-blank',
         'file-missing',
@@ -127,10 +129,12 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'tagging/rows_cli.py': [
+        'rows-changed-by-hand',  # 2026-12-01, U1026
         'rows-file-not-read',
         'rows-genre-written',
         'rows-leave-unmatched',
         'rows-left-alone',
+        'rows-not-judged-for-hand-changes',  # 2026-12-01, U1026
         'rows-nothing-to-write',
     ],
     # 2026-11-22, U306: searchers split by source; the literals moved with their code.

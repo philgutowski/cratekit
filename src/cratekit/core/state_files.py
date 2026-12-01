@@ -765,6 +765,24 @@ STATE_FILES: tuple[StateFile, ...] = (
         fork_why="Rows owed a move by adopt move, in the database, which travels. No path.",
     ),
     _library(
+        "row_baseline", "row_baseline.json", SnapshotRole.COUPLED,
+        "Each row's genre and whether it carries vox as Cratekit last left or saw them (U1026), "
+        "so a change made by hand in rekordbox is kept by tag rows and mytags-vocals. COUPLED: a "
+        "restore puts back the rows it describes, and a surviving baseline would read them as "
+        "changed by hand.",
+        # Every entry describes a database row.
+        rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.TRAVELS,
+        fork_why="Values of the database's rows, which travel. No path.",
+    ),
+    _library(
+        "row_baseline_lock", "row_baseline.lock", SnapshotRole.NEVER_RESTORED,
+        "Serializes every update of the row baseline, whose lost update reads a Cratekit write as "
+        "a hand change. NEVER_RESTORED, outside the COUPLED directory.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
+    ),
+    _library(
         "label_sync_lock", "label_sync.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes answers to the guided label sync's record, so a structured answer beside an "
         "interactive run never discards the other. NEVER_RESTORED for the inode reason.",

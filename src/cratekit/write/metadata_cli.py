@@ -26,7 +26,7 @@ from cratekit.cli.output import Envelope, digest_of, load_config
 from cratekit.core import analysis_store, config, locations, rb_writer, session, tags
 from cratekit.core.cause import Cause, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.write import routing_pass, trees
+from cratekit.write import routing_pass, row_baseline, trees
 
 _ORIGIN = ("write", "metadata_cli")
 
@@ -59,6 +59,14 @@ STATE_KEY_VOCAL_CALIBRATION = "vocal_calibration"
 #: A person's two vocals answers, as the phone sends them (U999).
 HAND_YES = "yes"
 HAND_NO = "no"
+
+
+class HandAnswers(dict):
+    """Each row's standing hand answer by content id, and how many rows had no
+    baseline to tell a hand change in rekordbox by (U1026), which the plan's
+    totals carry as ``unjudged``."""
+
+    unjudged: int = 0
 
 
 def vocal_tag_values(
@@ -332,6 +340,7 @@ def _plan_from(
     covers the answer; a hand ``no`` is an item with no values.
     """
     cut = vocal_cut(cfg)
+    unjudged = hand.unjudged if isinstance(hand, HandAnswers) else 0
     hand = hand or {}
     items: list[dict[str, Any]] = []
     for row, path in survey.resolved:
@@ -354,6 +363,7 @@ def _plan_from(
             **survey.totals.as_dict(),
             "cut": cut,
             "decided": sum(1 for item in items if "decided" in item),
+            "unjudged": unjudged,
             "written": 0,
             "already": 0,
         },
@@ -489,7 +499,23 @@ def commit_vocal_tags(
             raise
         # Recorded the instant the commit returns.
         _record_mytags_commit(record, counts["written"], cfg, counts["removed"])
+        # AFTER THE COMMIT AND THE CAPTURE, so a restore takes it back and this
+        # write is never read as a hand change (U1026).
+        row_baseline.record(cfg, db, row_baseline.VOX, vox_written(plan))
     return counts
+
+
+def vox_written(plan: Mapping[str, Any]) -> dict[str, bool]:
+    """Whether each row the plan wrote carries ``vox`` after it: given it, or
+    taken off. A row the plan neither gives nor takes it from is not named."""
+    found: dict[str, bool] = {}
+    for item in plan["items"]:
+        content_id = str(item["content_id"])
+        if VALUE_VOX in item.get("values", ()):
+            found[content_id] = True
+        if VALUE_VOX in item.get("removes", ()):
+            found[content_id] = False
+    return found
 
 
 def build_mytags_vocals(parser, entry) -> None:

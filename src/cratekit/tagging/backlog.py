@@ -385,6 +385,11 @@ def settle(cause: str, reason: str) -> str:
         )
     if reason == rows.HELD_OUT:
         return "held out by a person: left as they set it"
+    if reason == rows.CHANGED_BY_HAND:
+        return (
+            f"changed by hand in rekordbox: kept, and {ROWS_VERB} copies the row's "
+            f"genre to its file with the hand mark"
+        )
     if reason == rows.FILE_MULTI_VALUED:
         return "the file holds several genres: choose one on the file by hand"
     if reason in (suggest.BELOW_BAND, suggest.TIED, suggest.NO_VOTES):

@@ -49,6 +49,8 @@ KEBAB_LITERALS = {
         'utf-8',
         'vocal-calibration-unreadable',
     ],
+    # 2026-12-01, U1026: the record a hand change in rekordbox is told by.
+    'write/row_baseline.py': ['row-baseline-unreadable', 'utf-8'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'write/naming_cli.py': [
         'collection-row-unmapped',
@@ -165,6 +167,8 @@ NAMED_WITHOUT_OWN = {
     'write/metadata_cli.py': ['library-paths-majority-unresolved'],
     # 2026-11-01, U169: the --root refusal is named.
     'write/naming_cli.py': ['root-folder-missing'],
+    # 2026-12-01, U1026: an unreadable row baseline is named.
+    'write/row_baseline.py': ['row-baseline-unreadable'],
     'write/row_link.py': [
         'link-majority-unclear',
         'link-probe-invalid',
@@ -180,6 +184,8 @@ NAMED_WITH_OWN = {
     # 2026-11-01, U169: the --root refusal is named.
     'write/naming_cli.py': ['root-folder-missing'],
     'write/routing_pass.py': ['not-imported', 'not-ready'],
+    # 2026-12-01, U1026: an unreadable row baseline is named.
+    'write/row_baseline.py': ['row-baseline-unreadable'],
     'write/row_link.py': [
         'link-majority-unclear',
         'link-probe-invalid',
@@ -254,6 +260,8 @@ LITERAL_HOLDERS = {
         'library-directory-missing',
         'whitelist-violation',
     ],
+    # 2026-12-01, U1026: an unreadable row baseline is named.
+    'write/row_baseline.py': ['row-baseline-unreadable'],
     'write/row_link.py': [
         'decision-stale',
         'internal-error',

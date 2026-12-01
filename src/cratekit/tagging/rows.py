@@ -13,6 +13,16 @@ row lands in exactly one outcome, zero filled, an unreadable file apart from a
 blank one. ``cratekit.intake.native`` has a ``plan_rows`` and ``apply_rows``
 that mean something else.
 
+A ROW CHANGED BY HAND IN REKORDBOX IS NEVER WRITTEN OVER (U1026). A row that
+differs from its file and from its baseline (:mod:`cratekit.write.row_baseline`)
+is ``changed-by-hand``: its word is copied to its file with the hand mark
+(:mod:`cratekit.write.hand_marks`), the file's old genre and mark kept in the
+session record first, as ``tag set`` keeps them, so a restore puts the file
+back. A hand row made blank is only left. A differing row with no baseline is
+judged as before and counted ``unjudged``. The plan's read records the rows that
+agree or are left; the apply records what it wrote and copied, so the two
+invocations of a gate digest equal.
+
 Layer: modules. It opens no database of its own and names no verb.
 """
 
@@ -20,7 +30,8 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -41,7 +52,7 @@ from cratekit.core import (
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.tagging import retag
-from cratekit.write import metadata, row_defaults, trees
+from cratekit.write import hand_marks, metadata, row_baseline, row_defaults, trees
 
 #: The name a session record carries for this write.
 WORKFLOW = "tag-rows"
@@ -54,6 +65,9 @@ CHANGE_KEY = "content.genre"
 AGREE = "agree"
 WRITE = "write"
 HELD_OUT = "held-out"
+#: A row whose genre differs from its file and from what Cratekit last left or
+#: saw on it: changed by hand in rekordbox (U1026).
+CHANGED_BY_HAND = "changed-by-hand"
 FILE_TOO_COARSE = "file-too-coarse"
 FILE_MULTI_VALUED = "file-multi-valued"
 GENRE_UNKNOWN = "genre-unknown"
@@ -65,12 +79,14 @@ PATH_UNMAPPED = "path-unmapped"
 NO_PATH = "no-path"
 
 OUTCOMES: tuple[str, ...] = (
-    AGREE, WRITE, HELD_OUT, FILE_TOO_COARSE, FILE_MULTI_VALUED, GENRE_UNKNOWN, FILE_BLANK,
+    AGREE, WRITE, HELD_OUT, CHANGED_BY_HAND, FILE_TOO_COARSE, FILE_MULTI_VALUED, GENRE_UNKNOWN, FILE_BLANK,
     FILE_UNREADABLE, FILE_ONLINE_ONLY, FILE_MISSING, PATH_UNMAPPED, NO_PATH,
 )
 
 #: The outcomes of a row that differs from its file and is left, each an item.
-LEFT: tuple[str, ...] = (HELD_OUT, FILE_TOO_COARSE, FILE_MULTI_VALUED, GENRE_UNKNOWN)
+LEFT: tuple[str, ...] = (
+    HELD_OUT, CHANGED_BY_HAND, FILE_TOO_COARSE, FILE_MULTI_VALUED, GENRE_UNKNOWN,
+)
 
 #: The outcomes in which the file's genre was never learned, named apart.
 UNREAD: tuple[str, ...] = (FILE_UNREADABLE, FILE_ONLINE_ONLY, FILE_MISSING, PATH_UNMAPPED, NO_PATH)
@@ -90,6 +106,18 @@ _PROBED: Mapping[adopt_scan.Readability, str] = MappingProxyType(
 #: What an item whose row is not written says it does.
 LEAVE = "leave"
 
+#: What an item does whose row was changed by hand: its word is copied to its
+#: file with the hand mark, and the row is not written.
+COPY = "copy-to-file"
+
+#: Where the session record keeps each copied file's genre and hand mark before
+#: the copy, the key ``tag set`` keeps them under, which a restore reads
+#: (``cratekit.core.restore_tags.GENRE_RECORD_KEY``).
+RECORD_KEY = "genre_set_before"
+
+#: The entry key of a file's hand mark in that record.
+MARK_KEY = "genrehand"
+
 #: How many word pairs a summary names.
 NAMED_PAIRS = 5
 
@@ -99,7 +127,7 @@ _ORIGIN = ("tagging", "rows")
 @dataclass(frozen=True, slots=True)
 class Item:
     """One row whose word differs from a non blank word on its file: a write's
-    ``genre_id``, or a left row's ``reason``."""
+    ``genre_id``, or a left or copied row's ``reason``."""
 
     content_id: str
     path: str
@@ -135,6 +163,11 @@ class Tallied:
         return tuple(item for item in self.items if item.action == WRITE)
 
     @property
+    def copies(self) -> tuple[Any, ...]:
+        """The rows changed by hand whose word is copied to their file (U1026)."""
+        return tuple(item for item in self.items if item.action == COPY)
+
+    @property
     def rows(self) -> int:
         """Every live row the walk counted."""
         return sum(self.counts.values())
@@ -155,6 +188,14 @@ class RowsPlan(Tallied):
     #: ``--leave`` identifiers naming no differing row, shown and digested, since
     #: a mistyped one is a row the person meant to hold and the plan writes.
     leave_unmatched: tuple[str, ...] = ()
+    #: Rows to be written that had no baseline to judge a hand change by, so
+    #: were judged as before U1026; shown and digested, so a first run says how
+    #: many writes it could not judge.
+    unjudged: int = 0
+    #: The word each agreeing or left row was seen with, which the plan's read
+    #: records; never a row to be written or copied, so the next read of an
+    #: unapplied plan judges every row as this one did.
+    seen: Mapping[str, str] = MappingProxyType({})
 
     def unknown_words(self) -> list[tuple[str, int]]:
         """The file words with no lookup row, each with its rows, largest first."""
@@ -172,6 +213,7 @@ class RowsPlan(Tallied):
                 "items": [item.digested() for item in self.items],
                 "counts": dict(self.counts),
                 "leave_unmatched": list(self.leave_unmatched),
+                "unjudged": self.unjudged,
             }
         )
 
@@ -184,7 +226,12 @@ class RowsPlan(Tallied):
 
 @dataclass(frozen=True, slots=True)
 class Written(row_defaults.RowsWritten):
-    """What one apply did, and what the database says afterwards; see :func:`judge`."""
+    """What one apply did, and what the database says afterwards; see :func:`judge`.
+    ``copied`` names each hand row whose word its file now carries with the hand
+    mark, read back; ``not_copied`` each that was not, with why (U1026)."""
+
+    copied: tuple[str, ...] = ()
+    not_copied: tuple[str, ...] = ()
 
 
 def _no_energy(path: Path) -> int | None:
@@ -261,9 +308,12 @@ def plan_rows(
     """
     held_out = frozenset(str(content_id) for content_id in leave)
     counts = dict.fromkeys(OUTCOMES, 0)
+    baseline = row_baseline.read(cfg, db)
     mapped = {str(row.ID): row for row in db.get_content()}
     differing: dict[str, tuple[Any, str, str, str]] = {}
     items: list[Item] = []
+    seen: dict[str, str] = {}
+    unjudged: set[str] = set()
 
     census = scanned(cfg, mapped, declared, probe)
     for track in census:
@@ -279,6 +329,19 @@ def plan_rows(
         row_word = track.genre.strip()
         if row_word == file_word:
             counts[AGREE] += 1
+            seen[content_id] = row_word
+            continue
+        verdict = row_baseline.Verdict.UNJUDGED
+        if content_id not in held_out:
+            verdict = baseline.judge(row_baseline.GENRE, content_id, row_word)
+            if verdict is row_baseline.Verdict.UNJUDGED:
+                unjudged.add(content_id)
+        if verdict is row_baseline.Verdict.HAND:
+            # NEVER WRITTEN OVER, AND NOT RECORDED: it stays a hand row until
+            # its copy reads back. A word made blank is only left.
+            counts[CHANGED_BY_HAND] += 1
+            action = COPY if row_word else LEAVE
+            items.append(Item(content_id, str(path), row_word, file_word, action, CHANGED_BY_HAND))
             continue
         reason = ""
         if content_id in held_out:
@@ -292,6 +355,8 @@ def plan_rows(
         if reason:
             counts[reason] += 1
             items.append(Item(content_id, str(path), row_word, file_word, LEAVE, reason=reason))
+            if reason != HELD_OUT:
+                seen[content_id] = row_word
             continue
         differing[content_id] = (mapped[content_id], str(path), row_word, file_word)
 
@@ -307,6 +372,7 @@ def plan_rows(
         if genre_id is None:
             counts[GENRE_UNKNOWN] += 1
             items.append(Item(content_id, path, row_word, file_word, LEAVE, reason=GENRE_UNKNOWN))
+            seen[content_id] = row_word
             continue
         counts[WRITE] += 1
         items.append(Item(content_id, path, row_word, file_word, WRITE, genre_id=genre_id))
@@ -317,6 +383,8 @@ def plan_rows(
         counts=MappingProxyType(counts),
         changes=changes,
         leave_unmatched=tuple(sorted(held_out - listed)),
+        unjudged=len(unjudged & set(linked)),
+        seen=MappingProxyType(seen),
     )
 
 
@@ -325,11 +393,15 @@ def narrowed(plan: RowsPlan, keep: Iterable[str]) -> RowsPlan:
     holds it, for ``tag campaign`` (U294). Pure."""
     kept = frozenset(str(content_id) for content_id in keep)
     held = {item.content_id for item in plan.writes if item.content_id not in kept}
-    if not held:
+    # A ROW CHANGED BY HAND IS LEFT, NEVER COPIED, unless it is named (U1026).
+    unpicked = {item.content_id for item in plan.copies if item.content_id not in kept}
+    if not held and not unpicked:
         return plan
     items = tuple(
         Item(item.content_id, item.path, item.row, item.file, LEAVE, reason=HELD_OUT)
         if item.content_id in held
+        else replace(item, action=LEAVE)
+        if item.content_id in unpicked
         else item
         for item in plan.items
     )
@@ -346,6 +418,8 @@ def narrowed(plan: RowsPlan, keep: Iterable[str]) -> RowsPlan:
         counts=MappingProxyType(counts),
         changes=changes,
         leave_unmatched=plan.leave_unmatched,
+        unjudged=plan.unjudged,
+        seen=plan.seen,
     )
 
 
@@ -385,6 +459,70 @@ def judge(
         if changed:
             moved.append(f"{item.content_id}: {', '.join(changed)}")
     return tuple(wrong), tuple(moved)
+
+
+def _row_word(db: Any, content_id: str, names: Mapping[str, str]) -> str | None:
+    """The word one live row carries on the write handle, or None for a row gone."""
+    row = db.get_content(ID=content_id)
+    if row is None or trees.soft_delete_marker(row):
+        return None
+    return names.get(str(getattr(row, "GenreID", None) or ""), "")
+
+
+def befores(copies: Sequence[Item]) -> list[dict[str, str]]:
+    """Each copied file's genre and hand mark as they stand, for the session
+    record, in ``tag set``'s form; a mark that cannot be read is kept as none,
+    so a restore clears the mark the copy made."""
+    return [
+        {
+            "content_id": item.content_id,
+            "path": item.path,
+            "genre": item.file,
+            MARK_KEY: hand_marks.read_mark(Path(item.path), "genre") or "",
+        }
+        for item in copies
+    ]
+
+
+def copy_files(
+    db: Any, copies: Sequence[Item], names: Mapping[str, str], *, on: date
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Copy each hand row's word to its file with the hand mark for ``on``, then
+    read both back: (copied, not copied with why). EACH ROW AND FILE IS READ
+    AGAIN FIRST, and one no longer as the plan read it is named and left, so a
+    word a person changed again is never copied stale. Nothing raises for one."""
+    copied: list[str] = []
+    missed: list[str] = []
+    for item in copies:
+        path = Path(item.path)
+        if _row_word(db, item.content_id, names) != item.row:
+            missed.append(f"{item.content_id}: its row changed since the plan")
+            continue
+        word, outcome = _file_word(path)
+        if outcome == FILE_UNREADABLE or word != item.file:
+            missed.append(f"{item.content_id}: its file changed since the plan")
+            continue
+        stamp = hand_marks.stamp(on)
+        if not tags.write_tags(path, {"genre": item.row, hand_marks.mark_of("genre"): stamp}):
+            missed.append(f"{item.content_id}: its file could not be written")
+            continue
+        if _file_word(path)[0] != item.row or hand_marks.read_mark(path, "genre") != stamp:
+            missed.append(f"{item.content_id}: its file does not read back as copied")
+            continue
+        copied.append(item.content_id)
+    return tuple(copied), tuple(missed)
+
+
+def recorded(plan: RowsPlan, written: Iterable[str], copied: Iterable[str]) -> dict[str, str]:
+    """What an apply records as each row's word: a written row's file word, a
+    copied row's own (U1026). A hand row not copied is not recorded, so it stays
+    a hand row."""
+    words: dict[str, str] = {}
+    done = set(written)
+    words.update({item.content_id: item.file for item in plan.writes if item.content_id in done})
+    done = set(copied)
+    words.update({item.content_id: item.row for item in plan.copies if item.content_id in done})
+    return words
 
 
 def _empty(value: Any) -> bool:
@@ -452,12 +590,18 @@ def apply_rows(
         ) as gates,
         rb_writer.commit_witness(db) as witness,
     ):
+        # BEFORE THE CAPTURE IS ATTACHED, WHICH PERSISTS THE RECORD: every
+        # copied file's old genre and mark are on disk before the first copy.
+        if plan.copies:
+            gates.record.detail[RECORD_KEY] = befores(plan.copies)
         record, capture = trees.attached_capture(gates, cfg, db)
 
         if narrow is not None:
             plan = narrow(plan)
             writes = plan.writes
             content_ids = [item.content_id for item in writes]
+        names = _genre_names(db)
+        copied, not_copied = copy_files(db, plan.copies, names, on=date.today())
         before = row_defaults.read_columns(db, content_ids)
         written = 0
         try:
@@ -478,16 +622,26 @@ def apply_rows(
         after = row_defaults.read_columns(db, content_ids)
         names = _genre_names(db)
         session_id = record.session_id
+        wrong, moved = judge(writes, before, after, names)
+        # AFTER THE COMMIT AND AFTER THE CAPTURE, so a restore takes it back.
+        right = [
+            item.content_id
+            for item in writes
+            if names.get(str((after.get(item.content_id) or {}).get("GenreID") or ""), "")
+            == item.file
+        ]
+        row_baseline.record(cfg, db, row_baseline.GENRE, recorded(plan, right, copied))
 
     # The process wide collection cache holds the words as they were.
     collection.reset_cache()
-    wrong, moved = judge(writes, before, after, names)
     return Written(
         session_id=session_id,
         written=written,
         read_back=len(writes) - len(wrong),
         wrong=wrong,
         moved=moved,
+        copied=copied,
+        not_copied=not_copied,
     )
 
 
@@ -522,9 +676,9 @@ def assert_read_back(written: Written) -> None:
 
 
 __all__ = [
-    "AGREE", "CHANGE_KEY", "FILE_BLANK", "FILE_MISSING", "FILE_MULTI_VALUED", "FILE_ONLINE_ONLY",
+    "AGREE", "CHANGED_BY_HAND", "CHANGE_KEY", "COPY", "FILE_BLANK", "FILE_MISSING", "FILE_MULTI_VALUED", "FILE_ONLINE_ONLY",
     "FILE_TOO_COARSE", "FILE_UNREADABLE", "GENRE_UNKNOWN", "HELD_OUT", "LEAVE", "LEFT",
     "NAMED_PAIRS", "NO_PATH", "OUTCOMES", "PATH_UNMAPPED", "UNREAD", "WORKFLOW", "WRITE", "Item",
     "RowsPlan", "Tallied", "Written", "apply_rows", "assert_read_back", "assert_rows_as_planned",
-    "judge", "narrowed", "plan_rows", "scanned",
+    "befores", "copy_files", "judge", "narrowed", "plan_rows", "recorded", "scanned",
 ]

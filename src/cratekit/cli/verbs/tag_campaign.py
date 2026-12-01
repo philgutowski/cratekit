@@ -596,7 +596,7 @@ def _rows_step(
     # A kept row the verb leaves keeps the verb's own reason.
     step.left = {
         item.content_id: item.reason
-        for item in whole.items
+        for item in narrowed.items
         if item.content_id in keep and item.action == rows.LEAVE
     }
     step.left.update(dict.fromkeys(other, ANOTHER_SPELLING))

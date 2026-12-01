@@ -25,17 +25,21 @@ from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, se
 from cratekit.core.cause import Outcome
 from cratekit.tagging import plan_verbs, rows
 from cratekit.tagging.plan_verbs import counted, warning
+from cratekit.write import row_baseline
 
 #: The explicit gate a write is asked behind.
 CONFIRM_GATE = "tag.rows.confirm"
 
 #: The warnings: a file's genre not learned, nothing to write, what was written
-#: and read back, differing rows left, and a ``--leave`` naming no differing row.
+#: and read back, differing rows left, a ``--leave`` naming no differing row,
+#: rows changed by hand kept, and writes not judged for a hand change.
 FILES_NOT_READ = "rows-file-not-read"
 NOTHING_TO_WRITE = "rows-nothing-to-write"
 GENRES_WRITTEN = "rows-genre-written"
 ROWS_LEFT = "rows-left-alone"
 LEAVE_UNMATCHED = "rows-leave-unmatched"
+CHANGED_BY_HAND = "rows-changed-by-hand"
+UNJUDGED = "rows-not-judged-for-hand-changes"
 
 #: What the majority refusal says cannot be done until a prefix rule exists.
 _BLOCKED = "no row's genre can be compared with its file"
@@ -52,21 +56,29 @@ def build(parser, entry) -> None:
         default=[],
         metavar="CONTENT_ID",
         help=(
-            "leave this row's genre as it is whatever its file says, for a "
-            "genre set by hand in rekordbox; repeat it for each row, and give "
-            "the same rows again on the run that applies"
+            "leave this row's genre as it is whatever its file says; a genre "
+            "changed by hand in rekordbox since this verb last ran is kept "
+            "without it; repeat it for each row, and give the same rows again "
+            "on the run that applies"
         ),
     )
     parser.set_defaults(_handler=tag_rows)
 
 
 def _payload(plan: rows.RowsPlan) -> dict[str, Any]:
-    return plan_verbs.payload(plan, rows=plan.rows, outcomes=dict(plan.counts), pairs=plan.pairs())
+    return plan_verbs.payload(
+        plan, rows=plan.rows, outcomes=dict(plan.counts), pairs=plan.pairs(),
+        copies=len(plan.copies), unjudged=plan.unjudged,
+    )
 
 
 def _facts(plan: rows.RowsPlan) -> dict[str, Any]:
-    """What the gate puts in front of the items: the counts and the pairs."""
-    facts: dict[str, Any] = {"rows": plan.rows, "outcomes": dict(plan.counts), "pairs": plan.pairs()}
+    """What the gate puts in front of the items: the counts, the pairs, the
+    copies and the writes not judged for a hand change."""
+    facts: dict[str, Any] = {
+        "rows": plan.rows, "outcomes": dict(plan.counts), "pairs": plan.pairs(),
+        "copies": len(plan.copies), "unjudged": plan.unjudged,
+    }
     if plan.leave_unmatched:
         facts["leave_unmatched"] = list(plan.leave_unmatched)
     return facts
@@ -122,8 +134,42 @@ def _unmatched(plan: rows.RowsPlan) -> list[dict[str, str]]:
     )]
 
 
+def _by_hand(plan: rows.RowsPlan) -> list[dict[str, str]]:
+    """The warning of rows changed by hand in rekordbox, which are kept (U1026)."""
+    count = plan.counts[rows.CHANGED_BY_HAND]
+    if not count:
+        return []
+    copies = len(plan.copies)
+    message = (
+        f"{count} row(s) were changed by hand in rekordbox since Cratekit last "
+        f"read them, so their genre is kept and never written over"
+    )
+    if copies:
+        message += (
+            f"; {copies} of them have their word copied to their file and marked "
+            f"as set by hand, so no later pass changes it"
+        )
+    if count > copies:
+        message += f"; {count - copies} made blank by hand are left as they are"
+    return [warning(CHANGED_BY_HAND, message)]
+
+
+def _unjudged(plan: rows.RowsPlan) -> list[dict[str, str]]:
+    """The warning of writes with no baseline to judge a hand change by (U1026)."""
+    if not plan.unjudged:
+        return []
+    return [warning(
+        UNJUDGED,
+        f"{plan.unjudged} of {len(plan.writes)} row(s) to be written had no "
+        f"record of the genre Cratekit last left on them, so whether a person "
+        f"changed them by hand in rekordbox could not be judged and they are "
+        f"written from their file as before; a hand change made after this run "
+        f"is kept",
+    )]
+
+
 def _advisories(plan: rows.RowsPlan) -> list[dict[str, str]]:
-    return [*_left(plan), *_unmatched(plan), *_not_read(plan)]
+    return [*_by_hand(plan), *_left(plan), *_unmatched(plan), *_unjudged(plan), *_not_read(plan)]
 
 
 def _nothing(plan: rows.RowsPlan) -> dict[str, str]:
@@ -138,13 +184,24 @@ def _written(plan: rows.RowsPlan, written: rows.Written) -> dict[str, str]:
     pairs = "; ".join(
         f"{_word(pair['row'])} to {_word(pair['file'])}, {pair['rows']}" for pair in plan.pairs()
     )
-    return warning(
-        GENRES_WRITTEN,
+    message = (
         f"{written.written} row(s) now carry their file's genre and "
         f"{written.read_back} read back from the database as written, the "
-        f"genre and no other column; the most common: {pairs}; undo with a "
-        f"restore of session {written.session_id}",
+        f"genre and no other column"
     )
+    if pairs:
+        message += f"; the most common: {pairs}"
+    if plan.copies:
+        message += (
+            f"; {len(written.copied)} of {len(plan.copies)} file(s) of rows changed by "
+            f"hand now carry the row's genre and the hand mark, read back"
+        )
+    if written.not_copied:
+        message += (
+            f"; {len(written.not_copied)} were not, each row keeping its genre to "
+            f"be kept again on the next run: {plan_verbs.named(list(written.not_copied))}"
+        )
+    return warning(GENRES_WRITTEN, f"{message}; undo with a restore of session {written.session_id}")
 
 
 def read_plan(cfg: config.Config, declared, leave: list[str]) -> rows.RowsPlan:
@@ -157,9 +214,13 @@ def read_plan(cfg: config.Config, declared, leave: list[str]) -> rows.RowsPlan:
     survey is :func:`cratekit.write.metadata_cli.resolution_totals`, so the
     refusal matches the vocal tag verb's and doctor's ``library.paths_resolved``,
     and it reads no tag, so a drive renamed with no prefix rule opens no file.
+    The rows the plan saw agreeing or left are recorded as the baseline a hand
+    change is told by (U1026), which judges no row of this plan otherwise.
     """
     with plan_verbs.reading(cfg, _BLOCKED) as db:
-        return rows.plan_rows(cfg, db, declared, leave=leave)
+        plan = rows.plan_rows(cfg, db, declared, leave=leave)
+        row_baseline.record(cfg, db, row_baseline.GENRE, plan.seen)
+        return plan
 
 
 def apply_plan(cfg: config.Config, plan: rows.RowsPlan) -> rows.Written:
@@ -194,10 +255,11 @@ def tag_rows(ctx) -> Envelope:
         nothing=_nothing,
         apply=lambda: apply_plan(cfg, plan),
         said=lambda written: _written(plan, written),
+        acts=bool(plan.writes or plan.copies),
     )
 
 
 __all__ = [
-    "CONFIRM_GATE", "FILES_NOT_READ", "GENRES_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
+    "CHANGED_BY_HAND", "CONFIRM_GATE", "FILES_NOT_READ", "UNJUDGED", "GENRES_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
     "ROWS_LEFT", "apply_plan", "build", "read_plan", "tag_rows",
 ]
