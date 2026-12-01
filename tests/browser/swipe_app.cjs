@@ -1,4 +1,4 @@
-// Browser tests of the swipe app's phone screen (U995), run by tests/test_swipe_web.py.
+// Browser tests of the swipe app's phone screen (U995), run by hand with node.
 //
 // Drives src/cratekit/swipe/web/ in Chromium against a fake of the routes in its
 // contract.json, answered by request interception: no server, no socket, no host.
