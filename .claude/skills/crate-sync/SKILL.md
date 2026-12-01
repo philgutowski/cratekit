@@ -286,6 +286,23 @@ session once its plan is read,
 and report what it took off and what it left, by name. A playlist left keeps
 every version waiting for the next pass.
 
+**Then the hearts of the disliked favourites**, once `swipe unlist` is
+answered:
+
+    crate --output json swipe unheart
+
+It takes the heart off the account for each version `crate swipe apply`
+removed that was a favourite when it left (U1002). A run with nothing waiting
+reads nothing and asks nothing; report that. Otherwise it stops at its
+explicit gate, `swipe.unheart.confirm`, whose screen lists each heart it takes
+off, each doubt it leaves, and the hearts left whole when the account would
+not list them all. It writes the account and never the database, so answer it
+as the session once its plan is read,
+
+    crate run decide RUN_ID swipe.unheart.confirm apply --actor session --continue
+
+and report each heart it took off and each it left, by name.
+
 ## 6. One closing report
 
 One message, in this order, and nothing before it except a stop:

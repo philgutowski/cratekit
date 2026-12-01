@@ -1394,7 +1394,9 @@ crate favorites order
 | `favorites order` | Orders the folder: All Favorites, months newest first, `Undated`, then the rest as they were. Positions only. |
 
 A landing that places a heart colours it Pink in the same write. A colour you
-set by hand is never overwritten. Nothing un-hearts or un-colours.
+set by hand is never overwritten. Nothing un-colours, and nothing un-hearts
+but `crate swipe unheart`, for a favourite a dislike took out of the
+collection (below).
 
 ### Answers from a phone
 
@@ -1412,6 +1414,7 @@ crate swipe verdicts --state waiting
 crate swipe plan
 crate swipe apply
 crate swipe unlist
+crate swipe unheart
 ```
 
 - **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
@@ -1476,7 +1479,8 @@ crate swipe unlist
   phones' answers read again, and refuses `decision-stale` if anything moved.
   Then each applied answer reads `applied`, beside a record that its version
   is to come off the account's playlists (read by `crate swipe unlist`, a
-  later step of the sync pass), and each kept or `no effect` answer reads its reason; a `left` one
+  later step of the sync pass), marked a favourite when the row was Pink or
+  in All Favorites, so `crate swipe unheart` takes its heart off too, and each kept or `no effect` answer reads its reason; a `left` one
   stays waiting. A file the Trash refuses stays where it is, is named in the
   report, and `crate delete review` offers it later. A file the deletion pass
   will not call the row's (its size differs, another row points at it, its
@@ -1568,6 +1572,22 @@ crate swipe unlist
   pass read every synced playlist whole and its removals landed. It writes
   the account, so a cloud session never runs it; it is a step of the
   attended sync pass.
+- **Taking a disliked favourite's heart off the account.** `crate swipe
+  unheart` (U1002) reads the versions `swipe apply` recorded as favourites
+  when they left the collection and takes each one's heart off the account,
+  behind the explicit gate `swipe.unheart.confirm`. With nothing recorded and
+  waiting it reads nothing and asks nothing. The account's hearts are read
+  whole, or left and named when the provider will not list them or lists
+  fewer than it counts, and then nothing settles. A heart is found as
+  `swipe unlist` finds a track; two candidates are a doubt, and the heart
+  stays. Each removal is reserved in the outbound ledger just before the
+  account is asked, the one record the client takes it on, and a heart taken
+  off once for a version is never taken off again, since one there later was
+  put back by a person. A heart taken off leaves the ledger's recorded
+  hearts, so if the library still holds a favourite that matches it, the next
+  `crate sync favorites` hearts it again. Nothing else ever removes a heart:
+  `sync favorites` stays add only. It writes the account, so a cloud session
+  never runs it; it is a step of the attended sync pass, after `swipe unlist`.
 
 ```bash
 crate swipe playlists
@@ -2723,7 +2743,8 @@ answered, `session`, `app` or the name given.
 - **The account** is written behind explicit gates. Exports and label
   playlists add only; removals happen only where a verb names them on its
   gate (`export prune`, `label prune`, `label heard`, `sync pair`, organize's
-  `root` and `mirror`).
+  `root` and `mirror`, `swipe unlist`, and `swipe unheart`, the one verb that
+  takes a heart off).
 - **Rollback**: `crate restore list` shows what a restore would undo.
 
 ### Using DEADCA7 beside Cratekit
