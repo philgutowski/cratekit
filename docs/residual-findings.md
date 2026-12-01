@@ -4169,3 +4169,128 @@ refuses, and each zero guard has a test. Ledger only.
 **Measured cost.** The reviewer drove 40,000 bound ids through both SQLite builds without a refusal and the library holds about 10,000 rows; the other two were not driven against a real library.
 
 **Closes when:** each is measured on the live library at the first phone pass, or the planner card says how a no effect dislike should wait. Ledger only.
+
+---
+
+## R-2228. One damaged frame in an MP3 fails its whole swipe clip, though rekordbox plays the file
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** `swipe.clips._run` fails any decode or encode on which ffmpeg prints an error at error level, whatever its exit code, as `analysis.decode` does, so a damaged file never yields the part before the damage. A single damaged MP3 frame prints `Header missing` and exits 0, so the row is reported failed and gets no clip.
+
+**Measured cost.** Driven by the review: 600 bytes zeroed in the middle of an MP3 fail the row, which the run reports and passes over; a truncated MP3 is cut. How many library files carry such a frame is not measured. The track has no clip on the phone, and the listing says so.
+
+**Closes when:** the cutter tolerates a recoverable frame error in the window it encodes, or the first attended card measures the count as negligible. Ledger only.
+
+---
+
+## R-2229. The swipe clip index is rewritten whole after every cut, so a first run over the library writes gigabytes of index
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** `swipe.clips.cut_all` writes `index.json` whole, atomically and fsynced, after every track, so a stopped run resumes where it left off. Its size grows with the clips held, so the total written grows with the square of the row count.
+
+**Measured cost.** Measured by the review at 20,000 entries: 3.84 MB and 0.132 s per write, about 38 GB written to the boot disk and 22 minutes over a first `--all` of 20,000 rows, against about 10.5 hours of cutting. Disk wear and time; nothing is lost.
+
+**Closes when:** the index is appended to or written every N tracks and on stop, keeping the resume. Ledger only.
+
+---
+
+## R-2230. A swipe clip decodes the whole track into memory, and a memory error stops the run rather than passing the file over
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** `swipe.clips.decode` reads the whole first audio stream at 11,025 Hz mono and `clip_start` holds several copies (R-2208 records the detector's peak). A `MemoryError` is not a `ClipFailed`, so `cut_all` does not pass the file over and the run stops; a rerun reaches the same file and stops again.
+
+**Measured cost.** Measured by the review: peak 164 MB for a six minute track, 1,409 MB for a one hour mix, linear, so about 4 GB for a three hour recording. Whether a Mac reaches a memory error is not measured; recorded sets are under `Set_Recordings`, rarely rows.
+
+**Closes when:** the decode is bounded (a window, or a lower rate for long files) or a memory error passes the file over. Ledger only.
+
+---
+
+## R-2231. A non square embedded picture becomes a squashed square swipe cover
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** The cover is made by `art.to_cdj_jpeg_remembered` at 600 pixels, which resizes to a square without cropping, as it does for art embedded for CDJs. A 1200 by 600 picture becomes 600 by 600, squashed.
+
+**Measured cost.** Driven by the review with a patched picture reader; no real file was driven. A distorted image on the phone, nothing lost. Also, the first picture that decodes is taken as the front cover, since `read_pictures` carries no picture type.
+
+**Closes when:** the phone's cover is cropped or letterboxed to a square and chosen by its picture type. Ledger only.
+
+---
+
+## R-2232. A swipe re-cut that fails for a reason not the file's still removes the row's earlier clip
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** When a row's file has changed size or modification time, `swipe.clips.cut_all` cuts it again, and on any `ClipFailed` it removes the earlier clip and cover so the old file's audio is never played for the new file. A full disk, a timeout or a nonzero exit raise the same `ClipFailed` as an undecodable file, so a tag write that only moved the modification time, followed by a failure of that kind, loses a clip of the same audio.
+
+**Measured cost.** Driven by the round two review with a stand in encoder failing on "No space left on device" after the modification time moved: the row's clip and cover were removed and the run listed the row failed, saying so. The next successful run cuts it again; no source is touched. A real full disk was not driven.
+
+**Closes when:** a failure that is not the file's keeps the earlier clip, for example by telling a decode failure from an encode or system failure. Ledger only.
+
+---
+
+## R-2233. A job's total failure refusal says retry later while the job's record says crate job resume
+
+**Found:** at the build of R-2190, #1170, 2026-12-01.
+
+**The mechanism.** `jobs.evidence_or_raise` gives a retryable total failure the
+`retry-later` remedy, while `jobs_drive._failure_verdict` records the same
+job's verdict with `resume-job`. `jobs_drive.drive` raises the first after
+recording the second, fresh job or resumed. #1170's scenario asked that the
+refusal name `crate job resume` as the record does; that clause is not met,
+since `tests/test_jobs.py::test_an_all_failed_job_that_includes_a_retryable_cause_stays_retryable`
+has pinned `retry-later` since U10 and changing it for a resume alone would
+make a fresh refusal and a resumed one disagree.
+
+**Measured cost.** Driven at the review of R-2190 through `acquire download`:
+a total failure of two 429s prints "no-evidence ... fix: the provider is
+unavailable; retry later", exit 1, while the record, and asking the same verb
+again, says "fix: crate job resume <id>", exit 41. When the last item failed
+for a broken adapter the text still blames the provider. Not false, since a
+later resume works, but two answers for one job disagree on what to type.
+
+**Closes when:** a total failure from the job engine names the resume its
+record names, fresh and resumed alike, with the U10 pin re-pinned. Ledger
+only: "retry later" is a weaker instruction, not a false one, so it misses the
+board bar; the review leaned the other way.
+
+---
+
+## R-2234. Three docstrings outside the job engine say every attempted item failing always raises
+
+**Found:** at the review of R-2190, #1170, 2026-12-01.
+
+**The mechanism.** Since R-2190 a run that fails every item it claims, after
+an earlier run of the same job landed one, returns the job failed rather than
+raising `no-evidence`. `cli/handlers.py` (`run_job`), `cli/__init__.py`
+(`Context.run_job`) and a comment in `label/cli.py` still say the engine
+raises whenever every attempted item failed. `jobs_drive.drive`'s own
+docstring was corrected; these three are outside that unit's files.
+
+**Measured cost.** None at the command line: every caller of `run_job` calls
+`raise_for_state` after the drive, so no verb exits OK. A reader of the code
+is told something the engine no longer always does.
+
+**Closes when:** the three say a total failure reads every run of the job.
+Ledger only.
+
+---
+
+## R-2235. Two terms of a resume's total failure refusal can never change its outcome
+
+**Found:** at the review of R-2190, #1170, 2026-12-01.
+
+**The mechanism.** In `jobs_drive.drive` the refusal's `attempted` adds
+`landed_earlier`, which matters only when it is above zero, and then
+`succeeded` is too and `evidence_or_raise` returns before reading `attempted`.
+The guard `verdict is not None` can never be false there, since the FAILED
+transition always records a cause. Both are equivalent mutants, kept for the
+count's honesty and the type checker.
+
+**Measured cost.** None: listed so a later mutation table does not read them
+as gaps in the tests.
+
+**Closes when:** either is removed, or is read as equivalent. Ledger only.
