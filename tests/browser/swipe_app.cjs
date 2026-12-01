@@ -425,6 +425,14 @@ const scenarios = {
     await page.clock.runFor(100);
     const after = await playhead(page);
     assert.ok(after > before + 3, `the playhead moves with playback, from ${before} to ${after}`);
+    const shades = await page.evaluate(() => {
+      // The bar's middle, a little above the floor: solid once played, faint ahead.
+      const canvas = document.querySelector("#wave canvas");
+      const y = Math.round(canvas.height * 0.6);
+      const alpha = (x) => canvas.getContext("2d").getImageData(x, y, 1, 1).data[3];
+      return [alpha(Math.round(canvas.width * 0.03)), alpha(canvas.width - 3)];
+    });
+    assert.ok(shades[0] > 200 && shades[1] < 120, `the part played is drawn solid and the rest faint, not ${shades}`);
     await shot(page, "waveform");
     assert.deepEqual(page.errors, []);
     return page;
