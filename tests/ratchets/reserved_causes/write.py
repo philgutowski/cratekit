@@ -23,6 +23,8 @@ KEBAB_LITERALS = {
         'genre-favorites',
         'session-committed-unverified',
     ],
+    # 2026-12-01, U1025: the reason every automatic writer gives a genre a person set.
+    'write/hand_marks.py': ['set-by-hand'],
     # 2026-11-23, U327: the operation that writes rekordbox's key and tempo into a title.
     'write/metadata.py': [
         'adopt-rekordbox-head',

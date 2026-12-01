@@ -82,11 +82,16 @@ class Fake {
     this.refuse = refuse;
     this.address = address;
     this.next = 1;
+    this.dealt = [];
     this.delay = delay;
     this.log = [];
     this.batches = [];
     this.recorded = [];
     this.status = { reason: "none", last_apply: null, waiting: 0 };
+    // U1010: what waits at the Mac's gate, and the replies its Approve gets, in turn.
+    this.approval = { waiting: false, digest: null, counts: { remove: 0, favourite: 0, genres: 0, vocals: 0 } };
+    this.approveReplies = [];
+    this.approvals = [];
   }
 
   track(n) {
@@ -131,6 +136,7 @@ class Fake {
       const count = Number(url.searchParams.get("count"));
       const tracks = [];
       while (tracks.length < count && this.next <= this.total) tracks.push(this.track(this.next++));
+      this.dealt.push({ query: url.search, ids: tracks.map((t) => String(t.content_id)) });
       return json(200, { version: 1, left: this.total - this.next + 1, tracks });
     }
     let match = url.pathname.match(/^\/api\/v1\/clip\/(\d+)$/);
@@ -169,6 +175,16 @@ class Fake {
     }
     if (url.pathname === "/api/v1/history") return json(200, { version: 1, answers: this.recorded });
     if (url.pathname === "/api/v1/status") return json(200, { version: 1, ...this.status });
+    if (url.pathname === "/api/v1/approval") return json(200, { version: 1, ...this.approval });
+    if (url.pathname === "/api/v1/approve") {
+      this.approvals.push(request.postDataJSON());
+      const [code, error, reason] = this.approveReplies.shift() || [200, null];
+      if (error) {
+        return json(code, { version: 1, error: { code: error, message: `refused: ${error}` },
+          ...(reason ? { reason } : {}) });
+      }
+      return json(200, { version: 1, outcome: code === 204 ? "nothing to apply" : "applied", run_id: "r9" });
+    }
     return refuse(404, "not-found");
   }
 
@@ -345,6 +361,16 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 }
 
+/** The app put away or brought back, as iOS reports it. */
+async function visibility(page, state) {
+  await page.evaluate((s) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}
+
+const clipPaused = (page) => page.$eval("#clip", (a) => a.paused);
+const undoShown = (page) => page.$eval("#quick-undo", (el) => !el.hidden);
 /** The pack's unanswered rows of one source. */
 function sourceRows(page, source) {
   return page.evaluate((wanted) => new Promise((resolve, reject) => {
@@ -650,6 +676,60 @@ const scenarios = {
     const asked = fake.log.filter((r) => r.path === "/api/v1/status");
     assert.ok(asked.length >= 2 && asked.every((r) => r.method === "GET"), "the status is read by GET only");
     await shot(page, "mac-status");
+    return page;
+  },
+
+  async phone_approval(browser) {
+    // U1010: while answers wait for a person, the counts and one Approve, bound to
+    // the digest the counts came with; a changed plan shows its new counts.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await page.waitForFunction(() => !document.querySelector("#mac-status").hidden);
+    assert.equal(await page.$eval("#approval", (el) => el.hidden), true);
+    assert.ok(!fake.log.some((r) => r.path === "/api/v1/approval"), "nothing waits, so no counts are read");
+    await packed(page, 40);
+    fake.status = { reason: "needs_person", waiting: 2, last_apply: null, applying: false };
+    fake.approval = { waiting: true, digest: "d1", counts: { remove: 2, favourite: 1, genres: 0, vocals: 1 } };
+    await swipe(page, "dislike");
+    await send(page);
+    await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+    assert.equal(await page.$eval("#approval-counts", (el) => el.textContent),
+      "To apply: remove 2, favourite 1, 1 vocal tags");
+    await shot(page, "phone-approval");
+    // The plan changed since: the Mac refuses, and the new counts are read.
+    fake.approveReplies.push([409, "approval-stale"]);
+    fake.approval = { waiting: true, digest: "d2", counts: { remove: 3, favourite: 1, genres: 2, vocals: 0 } };
+    await page.click("#approve-button");
+    await page.waitForFunction(() => document.querySelector("#approval-counts").textContent
+      === "To apply: remove 3, favourite 1, 2 genres");
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }]);
+    // The Mac's rules refused: the status line says why, though the Mac's own status
+    // reads a person is needed, until the next status read.
+    fake.approveReplies.push([409, "approval-waits", "rekordbox_open"]);
+    await page.click("#approve-button");
+    await page.waitForFunction(() => document.querySelector("#mac-status").textContent
+      .startsWith("Waiting: rekordbox is open") && document.querySelector("#approval").hidden);
+    // The next sync reads the status and the counts again.
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+    assert.ok((await statusText(page)).startsWith("Waiting: the Mac needs a person"));
+    // Nothing left to apply by the time it ran is said so, never as applied.
+    fake.approveReplies.push([204, null]);
+    await page.click("#approve-button");
+    await page.waitForFunction(() => document.querySelector("#toast").textContent === "Nothing to apply on the Mac.");
+    // Approved: applied, and nothing more to approve.
+    fake.status = { reason: "none", waiting: 0, applying: false, last_apply: {
+      at: new Date(await page.evaluate(() => Date.now())).toISOString(), run_id: "r9",
+      actor: "phone-0123456789ab", removed: 3, favourited: 1, genres: 2 } };
+    fake.approval = { waiting: false, digest: null, counts: { remove: 0, favourite: 0, genres: 0, vocals: 0 } };
+    await page.click("#approve-button");
+    await page.waitForFunction(() => document.querySelector("#approval").hidden
+      && /^Applied just now, removed 3/.test(document.querySelector("#mac-status").textContent));
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }, { digest: "d2" }, { digest: "d2" }, { digest: "d2" }]);
+    assert.ok(fake.log.filter((r) => r.path === "/api/v1/approve").every((r) => r.method === "POST"));
     return page;
   },
 
@@ -1510,6 +1590,233 @@ const scenarios = {
     return page;
   },
 
+  // U1021: the words Keep and Delete, the quick undo after a Delete, and pause.
+
+  async keep_delete_words(browser) {
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    assert.match(await page.textContent("#screen-start .lede"), /right to keep, left to delete, down to skip, up to favourite/);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    const stamps = await page.$$eval("#card .stamp", (els) => els.map((el) => [el.dataset.kind, el.textContent]));
+    assert.deepEqual(stamps, [["like", "Keep"], ["dislike", "Delete"], ["skip", "Skip"], ["favorite", "Favourite"]]);
+    const buttons = await page.$$eval(".act", (els) => els.map((el) => [el.dataset.kind, el.getAttribute("aria-label")]));
+    assert.deepEqual(buttons, [["dislike", "Delete"], ["skip", "Skip"], ["favorite", "Favourite"], ["like", "Keep"]]);
+    const shape = (kind) => page.$eval(`.act[data-kind="${kind}"] path`, (el) => el.getAttribute("d"));
+    assert.match(await shape("favorite"), /^M12 20s/, "Favourite is the heart");
+    assert.match(await shape("like"), /^m5 12\.5/, "Keep is the check mark");
+    const kept = await swipe(page, "like");
+    const deleted = await swipe(page, "dislike");
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]),
+      [[kept, "like"], [deleted, "dislike"]], "the stored kinds are unchanged");
+    await page.click("#history-button");
+    await page.waitForFunction(() => document.querySelectorAll("#history-list .kind").length === 2);
+    assert.deepEqual(await page.$$eval("#history-list .kind", (els) => els.map((el) => el.textContent)), ["Deleted", "Kept"]);
+    return page;
+  },
+
+  async quick_undo(browser) {
+    // Delete, then Undo inside five seconds: the same track is back on top and nothing is sent.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    assert.equal(await undoShown(page), false);
+    const deleted = await swipe(page, "dislike");
+    const next = await shownId(page);
+    assert.equal(await undoShown(page), true, "a Delete offers Undo");
+    await page.clock.fastForward(4000);
+    await page.click("#quick-undo-button");
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, deleted);
+    assert.equal(await page.$eval("#clip", (a) => a.dataset.id), deleted, "its clip is loaded again");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    assert.equal(await page.$eval("#clip", (a) => a.error && a.error.code), null, "its clip is still in memory");
+    assert.ok(await page.$eval("#card .cover", (img) => img.hidden || img.naturalWidth > 0), "its cover is still in memory");
+    assert.equal(await page.$eval("#card-next", (el) => el.dataset.id), next, "the card it uncovered waits behind it");
+    assert.equal(await undoShown(page), false);
+    assert.deepEqual(await outbox(page), []);
+    await send(page);
+    await page.waitForTimeout(200);
+    assert.deepEqual(fake.sent(), [], "the undone Delete never reaches the Mac");
+    assert.equal((await packRows(page)).find((r) => r.content_id === deleted).answer, "", "the pack holds it unanswered");
+    // The deck goes on from it, with nothing dealt twice.
+    assert.equal(await swipe(page, "like"), deleted);
+    assert.equal(await shownId(page), next);
+    return page;
+  },
+
+  async quick_undo_guards(browser) {
+    // The Undo covers no other button, goes when a sheet opens or the next card
+    // starts to fly, and does nothing to a card already leaving.
+    const fake = new Fake();
+    const page = await open(browser, fake, { width: 320, height: 568 });
+    await startDeck(page);
+    await loaded(page, fake, 5);
+    const a = await swipe(page, "dislike");
+    const bar = await page.locator("#quick-undo").boundingBox();
+    for (const other of ["#vocals-yes", "#vocals-no", "#genre-verify", "#genre-change", ".act >> nth=0", ".act >> nth=3", "#pause-button", "#history-button"]) {
+      const box = await page.locator(other).boundingBox();
+      const apart = bar.y + bar.height <= box.y || box.y + box.height <= bar.y || bar.x + bar.width <= box.x || box.x + box.width <= bar.x;
+      assert.ok(apart, `the Undo does not cover ${other}`);
+    }
+    await page.click("#genre-change");
+    assert.equal(await undoShown(page), false, "a sheet dismisses the Undo");
+    await page.click("#screen-genres [data-close]");
+    const b = await swipe(page, "dislike");
+    // A tap on Favourite starts the next card's fly off; an Undo in that moment is ignored.
+    const c = await shownId(page);
+    await page.evaluate(() => {
+      document.querySelector('.act[data-kind="favorite"]').click();
+      document.querySelector("#quick-undo-button").click();
+    });
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, c);
+    assert.equal(await undoShown(page), false, "the next answer dismisses the Undo as it starts");
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]),
+      [[a, "dislike"], [b, "dislike"], [c, "favorite"]], "each answer is for the card it was given to");
+    // The same after a drag: the card is leaving, so the Undo leaves it alone.
+    const e = await swipe(page, "dislike");
+    const f = await shownId(page);
+    const box = await page.locator("#card").boundingBox();
+    await drag(page, box.width * 0.6, 0);
+    await page.evaluate(() => document.querySelector("#quick-undo-button").click());
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, f);
+    const given = (await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]);
+    assert.deepEqual(given.slice(-2), [[e, "dislike"], [f, "like"]], "the Keep is for the card dragged");
+    // An Undo from History takes the bar with it.
+    const d = await swipe(page, "dislike");
+    await page.click("#history-button");
+    const target = (await outbox(page)).find((o) => o.answer.content_id === d).answer.id;
+    await page.click(`#history-list li[data-id="${target}"] .undo`);
+    assert.equal(await undoShown(page), false);
+    return page;
+  },
+
+  async quick_undo_expires(browser) {
+    // Delete, then five seconds: the Undo goes and the Delete is sent when its hold ends.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    const deleted = await swipe(page, "dislike");
+    await page.clock.fastForward(5100);
+    assert.equal(await undoShown(page), false, "the Undo goes after five seconds");
+    assert.deepEqual(fake.sent(), [], "nothing is sent while the Undo shows");
+    await send(page);
+    await settle(page, fake, 1);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind]), [[deleted, "dislike"]]);
+    return page;
+  },
+
+  async quick_undo_next_swipe(browser) {
+    // A new swipe dismisses the Undo and its Delete goes; a second Delete offers its own.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 5);
+    const first = await swipe(page, "dislike");
+    const kept = await swipe(page, "like");
+    assert.equal(await undoShown(page), false, "the next swipe dismisses the Undo");
+    const second = await swipe(page, "dislike");
+    const third = await swipe(page, "dislike");
+    await page.click("#quick-undo-button");
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, third);
+    assert.deepEqual((await outbox(page)).map((o) => o.answer.content_id), [first, kept, second],
+      "only the last Delete is taken back");
+    await send(page);
+    await settle(page, fake, 3);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind]), [[first, "dislike"], [kept, "like"], [second, "dislike"]]);
+    return page;
+  },
+
+  async pause_holds(browser) {
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Pause");
+    await page.click("#pause-button");
+    assert.equal(await clipPaused(page), true, "pause stops the clip");
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Play");
+    const left = await swipe(page, "like");
+    assert.notEqual(await page.$eval("#clip", (a) => a.dataset.id), left, "the next clip is loaded");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "the next track stays silent while paused");
+    await page.click("#pause-button");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Pause");
+    await swipe(page, "skip");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    return page;
+  },
+
+  async hidden_pauses(browser) {
+    // Put away, the clip pauses; back, it plays only if it was not paused by hand.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await visibility(page, "hidden");
+    assert.equal(await clipPaused(page), true, "put away, the clip pauses");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    assert.equal(await clipPaused(page), true, "pagehide pauses it too");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    // A card that arrives while the app is put away stays silent until it is back.
+    await visibility(page, "hidden");
+    const before = await shownId(page);
+    await page.evaluate(() => document.querySelector('.act[data-kind="like"]').click());
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, before);
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "a card that arrives hidden is silent");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await page.click("#pause-button");
+    await visibility(page, "hidden");
+    await visibility(page, "visible");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "paused by hand, it stays paused on return");
+    // Away from the deck, a return plays nothing.
+    await page.click("#pause-button");
+    await page.evaluate(() => { document.querySelector("#clip").pause(); document.querySelector("#app").dataset.screen = "pair"; });
+    await visibility(page, "hidden");
+    await visibility(page, "visible");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "no clip plays on the pairing screen");
+    return page;
+  },
+
+  async lock_screen_pause(browser) {
+    // The lock screen's pause and play reach the same flag as the button.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await page.context().addInitScript(() => {
+      window.__media = {};
+      navigator.mediaSession.setActionHandler = (action, handler) => { window.__media[action] = handler; };
+    });
+    await page.reload();
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await page.evaluate(() => window.__media.pause());
+    assert.equal(await clipPaused(page), true);
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Play");
+    await swipe(page, "like");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "a lock screen pause holds across tracks");
+    await page.evaluate(() => window.__media.play());
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    // From the lock screen, with the app put away, play plays.
+    await page.evaluate(() => window.__media.pause());
+    await visibility(page, "hidden");
+    await page.evaluate(() => window.__media.play());
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    return page;
+  },
+
   async pairing(browser) {
     const fake = new Fake();
     const page = await open(browser, fake, { paired: false });
@@ -1567,6 +1874,38 @@ const scenarios = {
     const deals = fake.log.filter((r) => r.path === "/api/v1/deal");
     assert.match(deals[deals.length - 1].query, /playlist=11/);
     assert.ok(!/playlist=/.test(deals[0].query), "the whole library is the default");
+    // U1027: the first deal after the switch names what the whole library's pack let go.
+    assert.ok(deals.every((r) => !/released=/.test(r.query) || /playlist=11/.test(r.query)),
+      "nothing is released before the switch");
+    const first = deals.find((r) => /playlist=11/.test(r.query));
+    const named = new URLSearchParams(first.query.replace(/^\?/, "")).get("released");
+    assert.ok(named && named.split(",").length >= 3, `the switch named what it let go, ${first.query}`);
+    assert.ok(deals.filter((r) => /released=/.test(r.query)).length === 1, "a release is sent once");
+    return page;
+  },
+
+  async switch_midfill(browser) {
+    // U1027: a switch while a deal is in flight lets go what that deal brought and
+    // the pack never took, so every track dealt is held or named as released.
+    const fake = new Fake({ delay: 120, total: 200 });
+    const page = await open(browser, fake, { packSize: 30 });
+    await startDeck(page);
+    for (let i = 0; i < 400 && fake.dealt.length < 2; i += 1) await page.waitForTimeout(10);
+    await page.waitForTimeout(200);
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await page.waitForTimeout(3000);
+    const held = new Set((await packRows(page)).map((r) => String(r.content_id)));
+    const deals = fake.log.filter((r) => r.path === "/api/v1/deal");
+    const named = deals.flatMap((r) => (new URLSearchParams(r.query.replace(/^\?/, "")).get("released") || "")
+      .split(",").filter(Boolean));
+    assert.equal(new Set(named).size, named.length, "no row is named as released twice");
+    const whole = fake.dealt.filter((d) => !/playlist=/.test(d.query)).flatMap((d) => d.ids);
+    const stranded = whole.filter((id) => !held.has(id) && !named.includes(id));
+    assert.deepEqual(stranded, [], "every track the whole library dealt is held or released");
     return page;
   },
 

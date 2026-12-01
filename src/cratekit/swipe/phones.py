@@ -52,12 +52,16 @@ class Phone:
     revoked_at: str | None
     #: ``remove`` or ``mark`` (U1003); a phone paired before caps reads ``mark``.
     cap: str = rules.UNRECORDED_CAP
+    #: When the Mac last heard from it (U1011): its latest answer recorded or
+    #: card dealt, whichever is later, or None if it never synced.
+    last_synced: str | None = None
 
     def to_json(self) -> dict[str, str | None]:
         # ``label``, never ``name``: the human listing shows a ``name`` alone, and
         # the id a revoke needs and whether the phone is revoked would be lost.
         return {"phone": self.phone, "label": self.name, "cap": self.cap,
-                "paired_at": self.paired_at, "revoked_at": self.revoked_at}
+                "paired_at": self.paired_at, "revoked_at": self.revoked_at,
+                "last_synced": self.last_synced}
 
 
 def stamp(now: datetime) -> str:
@@ -164,13 +168,39 @@ def phone_for(store: AnswerStore, token: str) -> str | None:
     return found
 
 
+def _later(*stamps: str | None) -> str | None:
+    """The latest of ``stamps`` read as instants, as it was stored, or None.
+
+    Compared as times, never as text, so two writers' spellings of an instant
+    cannot order it wrongly. A stamp that is not a time is shown as stored
+    only when no other is a time, so it is never dropped for nothing."""
+    found = [one for one in stamps if one]
+    timed = [(moment, one) for one in found if (moment := _instant(one)) is not None]
+    if timed:
+        return max(timed, key=lambda pair: pair[0])[1]
+    return found[0] if found else None
+
+
+def _instant(text: str) -> datetime | None:
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
 def listed(store: AnswerStore) -> tuple[Phone, ...]:
-    """Every phone ever paired, in the order paired."""
+    """Every phone ever paired, in the order paired, with when it last synced."""
     rows = store.conn.execute(
-        "SELECT phone, name, paired_at, revoked_at, cap FROM phones ORDER BY paired_at, phone")
+        "SELECT phone, name, paired_at, revoked_at, cap, "
+        "(SELECT recorded_at FROM answers AS a WHERE a.phone = phones.phone "
+        " ORDER BY a.arrival DESC LIMIT 1) AS answered, "
+        "(SELECT MAX(dealt_at) FROM dealt AS d WHERE d.phone = phones.phone) AS dealt "
+        "FROM phones ORDER BY paired_at, phone")
     return tuple(
         Phone(r["phone"], r["name"], r["paired_at"], r["revoked_at"],
-              r["cap"] if r["cap"] in rules.CAPS else rules.UNRECORDED_CAP)
+              r["cap"] if r["cap"] in rules.CAPS else rules.UNRECORDED_CAP,
+              _later(r["answered"], r["dealt"]))
         for r in rows
     )
 

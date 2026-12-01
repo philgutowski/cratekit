@@ -94,6 +94,8 @@ KEBAB_LITERALS = {
         'no-answer',
         'no-genre',
         'row-absent',
+        # 2026-12-01, U1025: a genre a person set, passed over.
+        'set-by-hand',
         # 2026-11-01, R-1103: a file that would not take its corrected genre.
         'tag-retag-unwritten',
     ],

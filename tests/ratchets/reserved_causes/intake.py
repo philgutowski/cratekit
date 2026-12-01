@@ -92,6 +92,8 @@ KEBAB_LITERALS = {
     'intake/land_native.py': [
         'account-archive',
         'custom-playlist-twins-left',
+        'differs-in-paths',  # 2026-12-01, U964: the rehearsal's verdicts.
+        'differs-in-writes',
         'dyn-not-written',
         'favorites-colour-held',
         'favorites-placed',
@@ -99,6 +101,7 @@ KEBAB_LITERALS = {
         'intake-land-archive-failed',
         'internal-error',
         'land-native',
+        'rehearsal-verdict-refused',  # 2026-12-01, U964: the app's answer refused.
         'rows-await-analysis',
         'vox-mostly-unscored',
         'vox-not-written',
@@ -252,12 +255,16 @@ KEBAB_LITERALS = {
 }
 
 NAMED_WITHOUT_OWN = {
+    # 2026-12-01, U964: the app's answer refused over its rehearsal's verdict.
+    'intake/land_native.py': ['rehearsal-verdict-refused'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
 }
 
 NAMED_WITH_OWN = {
+    # 2026-12-01, U964: the app's answer refused over its rehearsal's verdict.
+    'intake/land_native.py': ['rehearsal-verdict-refused'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -297,7 +304,7 @@ LITERAL_HOLDERS = {
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/file_cli.py': ['intake-list-unusable'],
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
-    'intake/land_native.py': ['internal-error'],
+    'intake/land_native.py': ['internal-error', 'rehearsal-verdict-refused'],  # 2026-12-01, U964
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/native_plan.py': ['collection-unreadable', 'intake-list-unusable', 'tree-unconverged'],
     # 2026-10-26, U154: the shelve engine and its shell joined.

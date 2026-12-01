@@ -206,6 +206,25 @@ def test_nothing_is_sent_while_the_phone_is_offline() -> None:
     assert flush.index("if (navigator.onLine === false) return null;") < flush.index("one.sent = true;")
 
 
+def test_a_switch_names_what_it_let_go_on_the_next_deal() -> None:
+    """U1027: the rows a source switch drops are sent with the next deal, within
+    the Mac's bound, and forgotten only once a deal reply came."""
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    bound = int(re.search(r"export const RELEASED_MAX = (\d+);", pack).group(1))
+    assert bound == service.RELEASED_MAX
+    switch = pack[pack.index("  switchTo(source) {"):pack.index("  /** What the browser says")]
+    assert "letGo.push(String(row.content_id));" in switch
+    assert switch.index("this.update(") < switch.index("this.released.add(id)")
+    once = pack[pack.index("  async dealOnce("):pack.index("async function fetchRow(")]
+    sent = once.index("reply = await api.deal(count, source, named);")
+    assert once.index("for (const id of named) this.released.delete(id);") < sent
+    assert sent < once.index("for (const id of named) this.released.add(id);")
+    assert once.count("if (run.stop) {") == 2 and once.count("this.released.add(") == 3
+    client = (WEB / "api.js").read_text(encoding="utf-8")
+    assert 'query.set("released", released.join(","));' in client
+    assert "released" in CONTRACT["routes"]["deal"]["query"]
+
+
 def _scenarios() -> list[str]:
     return re.findall(r"^  async (\w+)\(browser\)", SCRIPT.read_text(encoding="utf-8"), re.M)
 
@@ -219,6 +238,9 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U996: the pack offline and the read back.
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
         "cleared_pack", "two_phones", "rapid_swipes",
+        # U1021: Keep and Delete, the quick undo, and pause.
+        "keep_delete_words", "quick_undo", "quick_undo_guards", "quick_undo_expires", "quick_undo_next_swipe",
+        "pause_holds", "hidden_pauses", "lock_screen_pause",
         # U1022: packing for a flight.
         "flight_pack", "fill_stops", "genres_offline", "source_kept_offline",
         "long_flight_lands", "pack_upgrade",
@@ -226,12 +248,45 @@ def test_the_scenarios_cover_the_brief() -> None:
         "mac_status",
         # U1020: the top bar below Safari's status area.
         "top_inset",
+        # U1010: the counts and one Approve.
+        "phone_approval",
+        # U1027: a switch while a deal is in flight releases what it brought.
+        "switch_midfill",
         # U1028: the clip's waveform, its playhead and seeking.
         "waveform_draws", "waveform_seeks", "waveform_playhead", "waveform_offline", "waveform_undecodable",
         # U1023: the energy answer.
         "energy_answer", "energy_hand_answer_shown", "energy_no_split", "energy_offline_undo",
         "energy_pack_before_update", "energy_no_split_shows_no_marks", "energy_undo_a_correction",
     }
+
+
+
+def test_the_quick_undo_shows_inside_the_hold() -> None:
+    """U1021: a Delete's quick Undo is gone before its answer may be sent."""
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    hold = int(re.search(r"export const HOLD_MS = (\d+);", outbox).group(1))
+    quick = int(re.search(r"export const QUICK_UNDO_MS = (\d+);", outbox).group(1))
+    assert quick == 5000
+    assert quick < hold
+
+
+def test_the_phone_says_keep_and_delete_and_stores_the_kinds_as_before() -> None:
+    """U1021: the words change on the phone only; the kinds it sends do not."""
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    assert '<span class="stamp" data-kind="like">Keep</span>' in page
+    assert '<span class="stamp" data-kind="dislike">Delete</span>' in page
+    assert 'data-kind="like" aria-label="Keep"' in page
+    assert 'data-kind="dislike" aria-label="Delete"' in page
+    assert "Dislike" not in page and "Like<" not in page
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    assert 'export const SWIPES = ["like", "dislike", "skip", "favorite"];' in outbox
+
+
+def test_the_cache_version_moved_for_u1021() -> None:
+    """The installed app takes the new files only when the worker's cache name changes."""
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 5
 
 
 def _pack_constant(name: str) -> str:

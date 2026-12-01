@@ -2,7 +2,7 @@
 
 import * as api from "./api.js";
 import { bindDrag, flyOff } from "./gesture.js";
-import { Outbox, SWIPES } from "./outbox.js";
+import { Outbox, QUICK_UNDO_MS, SWIPES } from "./outbox.js";
 import { PACK_SIZES, Pack, SIZE_KEY, wantedSize } from "./pack.js";
 import { TrackQueue } from "./queue.js";
 import { Wave } from "./wave.js";
@@ -18,7 +18,7 @@ const SOURCE_KEY = "swipe.source";
 const GENRES_KEY = "swipe.genres";
 
 const KIND_LABEL = {
-  like: "Liked", dislike: "Disliked", skip: "Skipped", favorite: "Favourited",
+  like: "Kept", dislike: "Deleted", skip: "Skipped", favorite: "Favourited",
   vocals: "Vocals", genre: "Genre", energy: "Energy", undo: "Undone",
 };
 // An energy answer in words, as the history shows it.
@@ -28,6 +28,8 @@ const ENERGY = ["low", "medium", "high"];
 let source = readSource();
 let busy = false;
 let sheetReturn = "deck";
+// Paused by hand: holds across tracks until play is tapped.
+let paused = false;
 
 // The pack and the outbox are separate stores: a clip leaves the phone only when
 // the Mac's reply to the answers names its answer as recorded.
@@ -81,6 +83,7 @@ $("#pair-form").addEventListener("submit", async (event) => {
 });
 
 api.onUnpaired(() => {
+  dismissUndo();
   audio.pause();
   show("pair");
 });
@@ -224,7 +227,7 @@ function renderDeck() {
   if (track && audio.dataset.id !== track.content_id) {
     audio.src = track.clipUrl;
     audio.dataset.id = track.content_id;
-    audio.play().catch(() => {});
+    if (!paused && document.visibilityState !== "hidden") audio.play().catch(() => {});
     glowFrom(track);
   }
   if (!track) {
@@ -241,12 +244,76 @@ function renderBadge() {
   badge.hidden = count === 0;
 }
 
+// Pause and play, by hand, from the lock screen, and when the app is put away.
+
+const DECK_SCREENS = new Set(["deck", "source", "history", "genres"]);
+
+/** Play the shown card's clip, unless paused by hand, the app is put away (the
+ * lock screen's play aside), or no deck is on the screen. */
+function resume({ hidden = false } = {}) {
+  const track = queue.current;
+  if (paused || (!hidden && document.visibilityState === "hidden") || !DECK_SCREENS.has(app.dataset.screen)
+      || !track || audio.dataset.id !== track.content_id) return;
+  audio.play().catch(() => {});
+}
+
+function setPaused(on, { hidden = false } = {}) {
+  paused = on;
+  const button = $("#pause-button");
+  button.dataset.paused = String(on);
+  button.setAttribute("aria-label", on ? "Play" : "Pause");
+  if (on) audio.pause(); else resume({ hidden });
+}
+
+$("#pause-button").addEventListener("click", () => setPaused(!paused));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") audio.pause(); else resume();
+});
+window.addEventListener("pagehide", () => audio.pause());
+if ("mediaSession" in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler("pause", () => setPaused(true));
+    navigator.mediaSession.setActionHandler("play", () => setPaused(false, { hidden: true }));
+  } catch { /* no lock screen controls */ }
+}
+
+// The quick Undo after a Delete. It shows inside the outbox's hold, so the answer
+// is still the phone's while it shows; the next swipe, its time ending or a sheet
+// opening dismisses it.
+
+let quick = null;
+
+function dismissUndo() {
+  if (quick) clearTimeout(quick.timer);
+  quick = null;
+  $("#quick-undo").hidden = true;
+}
+
+function offerUndo(given) {
+  dismissUndo();
+  quick = { answer: given, timer: setTimeout(dismissUndo, QUICK_UNDO_MS) };
+  $("#quick-undo").hidden = false;
+}
+
+$("#quick-undo-button").addEventListener("click", () => {
+  // While the next card flies off, the answer it is about to give is for the card shown.
+  if (busy || card.classList.contains("leaving")) return;
+  const given = quick && quick.answer;
+  dismissUndo();
+  if (!given) return;
+  if (!outbox.undo(given.id)) { toast("Already sent to the Mac."); return; }
+  if (queue.restore(given.content_id)) pack.unanswer(given.id).catch(() => 0);
+  else putBack(given);
+});
+
 /** Answer the card shown with a swipe kind, after it has left the screen. */
 function answer(kind) {
   const track = queue.current;
   if (!track) return;
+  dismissUndo();
   const given = outbox.add(track, kind);
   pack.answered(track.content_id, given.id).catch(() => 0);
+  if (kind === "dislike") offerUndo(given);
   // The card is reused: it returns to the middle with no transition, the style
   // flushed before the transition is put back, or it would slide back in view.
   card.classList.add("arriving");
@@ -273,6 +340,7 @@ for (const button of document.querySelectorAll(".act")) {
     const kind = button.dataset.kind;
     if (busy || card.classList.contains("leaving") || !queue.current || !SWIPES.includes(kind)) return;
     busy = true;
+    dismissUndo();
     stamp(kind, 1);
     flyOff(card, kind).then(() => { stamp("", 0); answer(kind); });
   });
@@ -320,6 +388,7 @@ $("#empty-source").addEventListener("click", () => openSheet("source"));
 // Sheets.
 
 function openSheet(name) {
+  dismissUndo();
   if (app.dataset.screen === "deck") sheetReturn = "deck";
   show(name);
   if (name === "source") loadTree();
@@ -371,6 +440,7 @@ async function choose(id, name) {
     if (mine !== choiceSeq || app.dataset.screen !== "source") return;
     $("#tree-note").textContent = "";
   }
+  dismissUndo();
   source = { id, name };
   try { localStorage.setItem(SOURCE_KEY, JSON.stringify(source)); } catch { /* this page only */ }
   $("#source-name").textContent = name;
@@ -565,6 +635,7 @@ function historyRow(entry, { undoable = false, refused = "" } = {}) {
     undo.className = "undo";
     undo.textContent = "Undo";
     undo.addEventListener("click", () => {
+      if (quick && quick.answer.id === entry.id) dismissUndo();
       if (outbox.undo(entry.id)) {
         item.remove();
         forget(entry);
@@ -704,8 +775,8 @@ function statusLine(facts, now, fresh) {
   const mine = Number(facts.waiting) || 0;
   if (applyingMine(facts, fresh)) return "Applying your answers on the Mac";
   // The reason is the Mac's, over every phone's answers: said here only when
-  // this phone has answers of its own waiting.
-  let line = mine ? WAITS[facts.reason] || "" : "";
+  // this phone has answers of its own waiting, or its own Approve was refused (U1010).
+  let line = mine || facts.refused ? WAITS[facts.reason] || "" : "";
   const last = facts.last_apply;
   if (!line && last) {
     const at = Date.parse(last.at);
@@ -751,13 +822,74 @@ async function refreshStatus() {
     renderStatus(true);
     clearTimeout(refreshStatus.timer);
     if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+    refreshApproval(facts);
   } catch {
     renderStatus(false);
+    hideApproval();
     // A blip while a run is under way is read again, never left on the run before.
     clearTimeout(refreshStatus.timer);
     if (heldStatus && heldStatus.facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
   }
 }
+
+// Approve (U1010): while answers wait for a person, any paired phone shows the
+// counts of what the Mac's plan does and one Approve, bound to the digest the
+// counts were read from. Nothing else of the plan is shown, by Phillip's choice.
+
+let shownApproval = null;
+
+function countsLine(counts) {
+  const parts = [];
+  if (Number(counts.remove)) parts.push(`remove ${Number(counts.remove)}`);
+  if (Number(counts.favourite)) parts.push(`favourite ${Number(counts.favourite)}`);
+  if (Number(counts.genres)) parts.push(`${Number(counts.genres)} genres`);
+  if (Number(counts.vocals)) parts.push(`${Number(counts.vocals)} vocal tags`);
+  return parts.length ? `To apply: ${parts.join(", ")}` : "To apply";
+}
+
+function hideApproval() {
+  shownApproval = null;
+  $("#approval").hidden = true;
+}
+
+async function refreshApproval(facts) {
+  // Only when answers wait for something the next sync will not do on its own.
+  if (facts.reason === "none" || facts.applying) { hideApproval(); return; }
+  try {
+    const reply = await api.approval();
+    if (reply.waiting !== true || typeof reply.digest !== "string" || !reply.digest) { hideApproval(); return; }
+    shownApproval = { digest: reply.digest };
+    $("#approval-counts").textContent = countsLine(reply.counts || {});
+    $("#approve-button").disabled = false;
+    $("#approval").hidden = false;
+  } catch {
+    hideApproval();
+  }
+}
+
+$("#approve-button").addEventListener("click", async () => {
+  const shown = shownApproval;
+  if (!shown) return;
+  $("#approve-button").disabled = true;
+  try {
+    const reply = await api.approve(shown.digest);
+    toast(reply.outcome === "applied" ? "Applied on the Mac." : "Nothing to apply on the Mac.");
+  } catch (error) {
+    if (error.status !== 401) toast(error.message);
+    if (error.code === "approval-waits" && WAITS[error.reason] && heldStatus) {
+      // The Mac's rules refused: the status line says why until the next status
+      // read after the next sync, since with applying on its own off nothing on
+      // the Mac lifts that wait. The counts wait for that read too.
+      heldStatus = { facts: { ...heldStatus.facts, reason: error.reason, applying: false, refused: true }, readAt: Date.now() };
+      renderStatus(true);
+      hideApproval();
+      return;
+    }
+  }
+  // A plan changed since, or applied: the status and the counts are read again.
+  hideApproval();
+  refreshStatus();
+});
 
 // Offline: the app's files from the service worker, the deck from the pack.
 

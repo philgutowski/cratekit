@@ -1308,3 +1308,467 @@ engine's wording and the `none` code are U1009's, left for its module.
 **Measured cost.** Driven by the review: tap High offline, reload, the card shows nothing chosen; the answer is still sent and recorded. The person may tap again, which replaces the unsent answer with the same value.
 
 **Closes when:** `renderJudge` reads an unsent answer for the row from the outbox. Ledger only.
+
+---
+
+## R-2361. The phone says Delete for a dislike that a phone capped to mark only marks
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** U1021 labels the `dislike` answer Delete on the phone, as Phillip asked. A phone whose cap, or a library whose `swipe.dislike` setting, says `mark` never removes the track: `crate swipe apply` puts it in Disliked and reads `kept`. The deal's `swipes.dislike` already tells the phone which it is, and the app does not read it (the ledger's U1003 entry, the phone app does not show what its swipes do).
+
+**Measured cost.** Read, not driven. On a phone capped to mark, the word overstates what the Mac will do; nothing is removed that the word did not promise.
+
+**Closes when:** the app reads `swipes.dislike` and labels the answer Delete only when it removes, or Phillip says Delete stays the word either way. Ledger only.
+
+---
+
+## R-2362. A quick Undo tapped while the next card is held mid drag answers the restored track
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** The quick Undo's click is ignored while a card is `busy` or `leaving`, not while it is held by a drag. Delete track 1, hold track 2 past the Keep threshold, tap Undo with another finger, let go: track 1 is back on top and takes the Keep, and track 2 is never answered. Also, on phones 667 points tall and shorter, the bar covers part of the next card's Keep and Delete stamps for its five seconds.
+
+**Measured cost.** Driven with a mouse held and a programmatic click; two touch sequences through Chromium's touch pipeline did not deliver the click, and iOS Safari was not measured. The stamps were measured by screenshot at 375x667 and 320x568.
+
+**Closes when:** `gesture.js` exposes a drag in progress and the click guard reads it, and the bar sits clear of the stamps on short phones. Ledger only.
+
+---
+
+## R-2363. Quick Undo and pause guards that kill no browser scenario
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** Reverting any of these passes every scenario in `tests/browser/swipe_app.cjs` (both review rounds measured them): the fallback to `putBack` when `TrackQueue.restore` refuses, which Delete on the last card, Look again, Undo reaches every time; `reset` releasing and clearing the card kept for a quick undo; the CSS rule that swaps the pause and play icons; the toast when the quick Undo finds its answer already sent; the bar's `z-index`, which a real tap on a short phone needs; the dismissals in `api.onUnpaired`, `choose`, the History row and the button handler, each covered by another; the `busy` half of the click guard; the visibility test inside `resume`, dead since the one hidden caller passes `hidden`; `resume` ignoring which clip is loaded; `offerUndo` clearing the old timer; `restore` checking the id. Two assertions in `quick_undo_guards` (the next answer dismissing the bar, History taking it) run after the bar is already gone for another reason.
+
+**Measured cost.** None driven today; each is a claim no test holds.
+
+**Closes when:** a scenario drives each, or a guard shown unreachable is removed; the `putBack` fallback is reachable and stays. Ledger only.
+
+---
+
+## R-2364. The quick Undo's five seconds are a timer, the hold is the wall clock
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** The quick Undo after a Delete lives for `QUICK_UNDO_MS` on a `setTimeout`; the outbox's hold is measured from `queuedAt` on the wall clock. If the phone suspends the page's timers for longer than the hold and an `online` event then sends what is due, the Delete can be sent while the bar still shows. The tap then says "Already sent to the Mac." (added in the fix round) and the track does not return.
+
+**Measured cost.** Driven only with a simulated clock (`clock.setSystemTime` with timers held); whether iOS holds a page's timers through a suspension this way was not measured. With ordinary clocks no path sent the Delete while the bar showed.
+
+**Closes when:** the bar's life is measured from the answer's `queuedAt` against the wall clock, or a scenario on an iPhone shows timers are not held. Ledger only.
+
+---
+
+## R-2365. Nothing fails when a new automatic writer of a file's genre does not ask the hand mark
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** The rule in `write/hand_marks.py` is that every automatic writer of a marked field asks `is_hand_set`. Ten call sites write the genre tag today: two mark (`genre_set`, `suggest`), two ask (`retag`, `remap`), two are a person's own act by the card's decision (`taxonomy_word` alias, `organize` mirror edits), two fill only a blank genre (`tag.py`, `guess.py`), and two put back a recorded value (`restore_tags`, `adopt/revert`). No test lists them, so an eleventh can skip the rule silently, and #1243's energy writers will need the same census.
+
+**Measured cost.** None driven; a guard on a future path.
+
+**Closes when:** a static test enumerates every `write_genre` and `write_tags` call naming `genre` under `src` and holds each to one of the classes above. Ledger only.
+
+---
+
+## R-2366. A file written for its hand mark alone is shown at tag set's and swipe apply's gates as a genre change
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** When a person names the genre a track already carries and its file has no `genrehand` mark, `tag set` plans a file write for the mark alone. The gate shows `file_writes` yes with the same word before and after, `swipe apply` reads it as `genre` and counts the file in "N file(s) written", and nothing on either screen names the mark.
+
+**Measured cost.** Wording only: what is written is right, and a restore puts the mark back.
+
+**Closes when:** the plan carries the mark as its own surface and both screens say "marked set by hand" for such a row. Ledger only.
+
+---
+
+## R-2367. No test fails when tag set or tag suggest stops reading back the hand mark it wrote
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `genre_set.write_files` and `suggest.write_files` read the `genrehand` mark back after the one write and name a file `wrong` when it does not carry it. Removing either read back kills no test (rows M1 and M2 of the round's mutation table, 545 collected, 0 failed). Writing the genre and the mark in two `write_tags` calls instead of one also kills nothing (M19).
+
+**Measured cost.** Not driven to a failure: six containers were driven and none reports a write that lacks the mark. The cost would be a genre a person set left unmarked, and so open to `tag retag` and `tag remap`.
+
+**Closes when:** a test drives a writer that takes the genre and drops the mark, and one that fails between two writes. Ledger only.
+
+---
+
+## R-2368. A tag remap item left as set by hand can name the word of one record and the genre wanted by another
+
+**Found:** at review round two of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `remap._settle` turns a planned write on a marked file into a `set-by-hand` item through `left`, which takes `word` and `recorded` from the last record in force while `wanted` comes from the record that explains the file. With two catalogue records on one file (`Pop` wrote `Dance / Pop`, `Alternative` wrote `NonElectronic`) the marked item shows `Alternative` and `NonElectronic` beside a wanted `NonElectronic / Pop`. Neither that item's `wanted` nor the order of the mark against the comparison is pinned by a test (mutations M4 and M5 of round two, 195 passed).
+
+**Measured cost.** Nothing is written; the listed item reads inconsistently. No verb was driven to two such records on one file.
+
+**Closes when:** the item takes `of=` the explaining record, and a test pins the item and the order. Ledger only.
+
+---
+
+## R-2369. A restore of a tag set session from before the hand mark can clear a genre and leave a later mark on the file
+
+**Found:** at review round two of #1244, U1025, 2026-12-01.
+
+**The mechanism.** A `tag set` record written before U1025 keeps no `genrehand`, so a restore leaves the mark as it is by design. When that record's genre is blank and the file now carries a later genre with its mark, the restore clears the genre and leaves the mark, and a pass that fills the blank genre afterwards writes a genre the mark then protects. `tag folder` and `tag guess` neither ask nor clear a mark.
+
+**Measured cost.** Driven on `restore_tags.befores` and `put_back`: the file reads no genre and a mark, `is_hand_set` true. The chain that produces it through the verbs (an old session, an unfile, a later pick, a restore across them) was not driven.
+
+**Closes when:** a restore that clears a marked field clears its mark too, or the fill only writers clear a stale mark in the same write. Ledger only.
+
+---
+
+## R-2370. tag retag counts no file it passed over as set by hand, so its report says nothing of them
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `retag.select` passes over a marked coarse file with `set-by-hand`, but the verb never shows `Selection.passed`, so a run reports `"set-by-hand": 0` in its job summary for such a file; only a file marked after the job was queued, which `retag_one` leaves, is counted. Under the shipped taxonomy no marking verb can produce a marked coarse genre (`tag set` and the phone refuse a coarse word, `review-selection-invalid`), so the input arises only from a mark that outlived its genre, which this card's fix round closed for the account's unfile.
+
+**Measured cost.** Six candidates were driven through the marking verbs and none produces the input; the report's silence is unmeasured beyond that.
+
+**Closes when:** the retag plan shows its passed files with their reasons, or the input is shown unreachable by a test. Ledger only.
+
+---
+
+## R-2371. A genre a person accepts on a tag retag review question is written with no hand mark
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `tag retag` asks a person when it has no specific answer, and writes the genre the person accepts through `retag_one`, with `tags.write_genre`. That is a person's choice, and it carries no `genrehand` mark, so a later automatic pass is not told it was set by hand. The brief named three marking writers (`tag set`, `tag suggest --set`, the phone through `swipe apply`) and this was outside it.
+
+**Measured cost.** Driven: an accepted verdict wrote `Deep House` and the file reads unmarked. No later automatic pass that would overwrite a specific genre was driven: `tag retag` selects only coarse words and `tag remap` only words a tag job recorded, so the cost is unmeasured.
+
+**Closes when:** `retag_one` writes the mark with a genre that came from an accepted review answer, read back. Ledger only.
+
+---
+
+## R-2372. No test fails when organize's unfile stops reading back that the hand mark it cleared is gone
+
+**Found:** at review round two of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `organize/mirror_edits.py: _write_tags` clears the hand mark of every field an unfile clears and reads back that none is still marked. Replacing that read back with `True` kills no test in `tests/test_organize_mirror_edits.py` (97 passed). The read back now asks `hand_marks.is_hand_set`, so a file whose tags cannot be read reads as still marked and is named untagged.
+
+**Measured cost.** Not driven: six containers were driven and none produces a clear that reports success and leaves the mark.
+
+**Closes when:** a test drives a clear that leaves the mark. Ledger only.
+
+---
+
+## R-2373. The human gate screen prints a rehearsal's differing lines twice, once as a list
+
+**Found:** at the review of #1083, U964, 2026-12-01.
+
+**The mechanism.** A native landing's screen carries the lines both in `rehearsal_verdict.lines`, which human output renders as a Python list, and under `differs from the rehearsal`.
+
+**Measured cost.** Cosmetic, driven at review: the human screen is longer, the JSON is as specified.
+
+**Closes when:** the human renderer shows the verdict's word and fields and leaves the lines to the prose key.
+
+---
+
+## R-2374. A label go's landing is never rehearsed, so an app answer to it is always refused none
+
+**Found:** at the review of #1083, U964, 2026-12-01.
+
+**The mechanism.** `label sync --go` runs the shared tail and then `tail.land` alone (`cli/label_sync.py`); only `sync land` and `sync bandcamp` call `tail.rehearse`. Its landing's gate therefore reads `rehearsal_verdict` `none`, and an answer recorded as `app` on it is refused `rehearsal-verdict-refused`. The card's brief said `label sync --go` rehearses inside the verb; it does not, and did not before this card.
+
+**Measured cost.** Not driven: read from the source. A session answering as `session` is unchanged; only the menu bar app cannot land a label go, and no app card drives one yet.
+
+**Closes when:** `label sync --go` rehearses through `tail.rehearse` with its landing's arguments, as `sync land` does, or the app cards say a label go is a terminal's.
+
+---
+
+## R-2375. The rehearsal path set is measured on one plan shape, and a batch folder path inside vox.rows and dyn.rows reads as a write
+
+**Found:** at the build and review of #1083, U964, 2026-12-01.
+
+**The mechanism.** `land_cli.REHEARSAL_PATH_FIELDS` is pinned by a rehearsal driven with the mapping off on the fixture library's plan: no set archive, no account playlists, no label filing. A scratch path in a field only those plans carry is not in the set. `vox.rows` and `dyn.rows` hold the batch folder path beside each row's reading in one field, so a plan whose batch folder alone is spelled differently reads `differs-in-writes`.
+
+**Measured cost.** Conservative in both cases: the verdict reads a write, the app is refused and the session stops and reads the lines. Five candidates for a wrong `differs-in-paths` were driven at review (a renamed file, an extra file, a changed time, a respelled folder, a target with rows added) and none produced one.
+
+**Closes when:** the membership test is driven over a set landing, an account pass and a label filing, and the readings in `vox.rows` and `dyn.rows` are compared apart from their path, or the conservative reading is accepted as the rule.
+
+---
+
+## R-2376. A source switch's release lives only in the page's memory, so a reload before the next deal loses it
+
+**Found:** at the build of #1247, U1027, 2026-12-01.
+
+**The mechanism.** `Pack.switchTo` (`src/cratekit/swipe/web/pack.js`) keeps the
+rows it let go in `this.released`, a set in memory, and the next deal names
+them. `pack.js` keeps nothing in localStorage by `tests/test_swipe_web.py`'s
+separate stores test, and a new IndexedDB store would be a schema change for
+one list. A page reloaded, or a browser that dropped the tab, between the
+switch and the next deal forgets the list, and those rows stay held on the Mac
+for `swipe.unanswered_days`, as before U1027.
+
+**Measured cost.** Not driven. In the app the next deal follows the switch at
+once, so the window is the time one deal takes, or longer while offline.
+
+**Closes when:** the release is kept where a reload reads it back, or the Mac
+learns what the phone holds by another seam. Ledger only.
+
+---
+
+## R-2377. A dealt track the pack never wrote, for a clip that would not load or a refused space, stays held fourteen days
+
+**Found:** at the review of #1247, U1027, 2026-12-01.
+
+**The mechanism.** `Pack.dealOnce` (`src/cratekit/swipe/web/pack.js`) now names
+as released a dealt track it dropped because the source changed (U1027's round
+one). A track dropped because `fetchRow` could not load its clip, or because the
+browser refused the space (`QuotaExceededError`), is not named: the Mac keeps it
+as dealt to that phone and holds it for `swipe.unanswered_days`. Releasing a
+track whose clip will not load would deal it again at once and fail again, so
+the conservative call kept today's hold.
+
+**Measured cost.** Not driven. A clip that fails to load is rare (the deal
+deals only rows with a clip, U993), and the refused space case stops dealing.
+
+**Closes when:** a deal tells the Mac which tracks it could not take, with a
+rule for a clip that keeps failing. Ledger only.
+
+---
+
+## R-2378. Rows a stopped deal lets go after the new source ran out are not named until the next switch
+
+**Found:** at the review of #1247, U1027, round two, 2026-12-01.
+
+**The mechanism.** When a source switch stops a deal in flight, `Pack.dealOnce`
+(`src/cratekit/swipe/web/pack.js`) adds the tracks it never stored to
+`released` only once the clip fetch then under way returns. If the new source
+is exhausted before that (`this.exhausted`, and the queue's own flag), no deal
+follows to name them, so they stay held on the Mac until the DJ switches
+source again, or for `swipe.unanswered_days` if the page reloads first.
+
+**Measured cost.** Simulated by the reviewer with a fake that stalled one clip
+eight seconds while a small playlist ran out; not driven on a phone. At most
+one deal's six rows, on a source whose only unanswered rows were in flight.
+
+**Closes when:** a release added under a stopped run clears the source's
+exhaustion, in the pack and the queue, so a deal follows. Ledger only.
+
+---
+
+## R-2379. Three of U1027's pack guards are held only by their source text, and one by nothing
+
+**Found:** at the review of #1247, U1027, round two, 2026-12-01.
+
+**The mechanism.** In `Pack.dealOnce` (`src/cratekit/swipe/web/pack.js`), the
+`run.stop` check after `fetchRow`, the put back of the named ids when a deal
+throws, and taking them out while the deal is in flight are pinned only by
+`tests/test_swipe_web.py`'s text assertions, since the browser scenarios are
+run by hand and not collected. `this.released.delete(row.content_id)` on a
+write is pinned by nothing. Only the first `run.stop` release, round one's
+defect, is held by a behaviour scenario, `switch_midfill`.
+
+**Measured cost.** None driven. Removing the second check stores a row under
+the old source after a switch, hidden and unreleased until the next switch.
+
+**Closes when:** a browser scenario drives each, or the pack's logic gains a
+Node test the suite collects. Ledger only.
+
+---
+
+## R-2380. The menu bar app's Sync shows a clean "nothing to land" over a no_op pass whose rows failed or warned
+
+**Found:** at the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** `SyncEnding` in `app/Sources/CrateEngine/SyncPass.swift` maps every `sync land` envelope that ends `no_op` with exit 0 to `nothingToLand`, and the menu shows the step it ended at and nothing else. A pass whose every download was refused ends `no_op` with a failing `sync.land.download` row and the `sync-land-download-refused` warning, and a pass with nothing new and one intake job left open ends `no_op` with a failing `sync.land.left-open` row; neither the failing rows nor the warnings reach the menu.
+
+**Measured cost.** Driven by the round one reviewer over the sync land fakes: both read as "Sync found nothing to land". Phillip is not told that tracks were refused or a job was left open, though the envelope says so. Not BLOCKING, since the verb's own outcome is `no_op`.
+
+**Closes when:** the ending shows each failing check row and each warning under "nothing to land". Ledger only: wording in the app, and the gate view card (#1087) reads the same envelopes.
+
+---
+
+## R-2381. The menu bar app's rehearsal verdict is recorded from the real verb only as none
+
+**Found:** at the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** `SyncEnding` reads `data.summary.rehearsal.verdict`, the object U964 (#1083) gave `sync land`'s summary. U964 landed while U967 was in review, and `sync_land_gate.json` was regenerated over it: the sync land suite's fakes land on the xml bridge, where no rehearsal runs, so the one verdict a fixture records is `none`. A matched or differing verdict is read by `SyncTests.testTheRehearsalsVerdictIsNamedWhenTheSummaryCarriesOne` from a summary changed by hand.
+
+**Measured cost.** None driven: the menu names whatever word the summary carries. Only a native intake tree's verdict is untested from a recorded envelope.
+
+**Closes when:** `tests/test_app_fixtures.py` records a gate fixture over a native intake tree with a rehearsal that ran. Ledger only; the gate view card (#1087) reads the same verdict.
+
+---
+
+## R-2382. A night pass that stopped and names a pass to continue is not continued by the menu bar app's Sync
+
+**Found:** at the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** The card asks Sync to pass `--pass-run` when the night record "names a pass to continue". `sync_night._continued` reads that from the record's `continue_pass`, on an outcome of `stopped`, but the glance's `night` carries only `outcome`, `line`, `gate_run`, `pass_run` and `staging` (`status_glance.NIGHT_FIELDS`). So `SyncAvailability.passToContinue` continues only a night pass `waiting-at-acknowledgment`, its `pass_run`; it does not guess from `pass_run` on a `stopped` record, since not every stopped pass continues.
+
+**Measured cost.** Unmeasured on a real night: the record was built by hand. A Sync after such a night starts a fresh pass; the next night firing still continues the stopped one.
+
+**Closes when:** the glance carries `continue_pass` and the app passes it. Ledger only, an engine change for a later card.
+
+---
+
+## R-2383. The menu bar app shows sync land's own vocals gate as a refusal it cannot continue
+
+**Found:** at the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** On a profile with the vocals module, `sync land` can stop at its own gate (`sync.land.without-vocals`), exit 10, outcome `blocked`, resumable. `SyncEnding` reads any refusal as `refused`, showing the cause's message and `remedy: answer-decision`, with no run id, and Sync then starts a fresh pass, which asks the gate again.
+
+**Measured cost.** Driven by the round one reviewer on the full profile. Phillip is told the pass was refused, and Sync alone cannot get past the gate; the session's `crate run decide` and `crate --run` do, as before.
+
+**Closes when:** the gate view card (#1087) shows and answers that gate and continues the pass with `--run`. Ledger only.
+
+---
+
+## R-2384. The pass the menu bar app left waiting is remembered only while the app runs, and a quit loses the pass's envelope
+
+**Found:** at the build of #1086, U967, 2026-12-01.
+
+**The mechanism.** `sync land` writes no night record, so the pass a Sync left at the acknowledgment or at an earlier step's gate is held by `SyncController` in memory, from the ending's `summary.pass_run`. An app restarted in between starts a fresh pass. And a pass runs in its own process group, so quitting the app leaves it running, but its pipes close: the round one reviewer drove crate with both closed and it ran its work to the end and exited 120, its envelope lost.
+
+**Measured cost.** After a restart, a pass begun is not continued from the app; the fresh pass may report nothing to land while its tracks wait in staging, as `u967` round one's first BLOCKING finding drove. The glance still shows the running job and any gate. The run record of the pass keeps its envelope's facts.
+
+**Closes when:** `sync land` records the pass it left waiting where the glance reads it, or the app reads the latest `sync.land` run record on start. Ledger only, an engine change for a later card.
+
+---
+
+## R-2385. A cloud session cannot delete the branches its Swift mutation rows were pushed on
+
+**Found:** at the mutation table of #1086, U967, 2026-12-01.
+
+**The mechanism.** A Swift guard's mutation is read on the App workflow from a pushed commit. U967 pushed each row on its own branch, `cloud/1086-mut-m1` to `cloud/1086-mut-m15`, so the fifteen ran in parallel. Deleting them afterwards was refused by this container's GitHub proxy, both by `git push --delete` and by the REST refs endpoint (HTTP 403).
+
+**Measured cost.** Fifteen stale branches on origin, each one commit off `3e7b8865` with one guard reverted. No pull request names them and nothing merges them, but they show in the branch list.
+
+**Closes when:** Phillip deletes them, or the cloud-unit skill says to push a Swift mutation row on the unit's own branch, reverted and restored in turn. Ledger only.
+
+---
+
+## R-2386. The menu bar app's next Sync continues a pass a person has since landed by hand
+
+**Found:** at round two of the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** A Sync that stopped at the acknowledgment shows the pass's steps, which say to mint the acknowledgment and land with `crate intake land`. If a person does that, the app still holds the pass (`SyncController`, from `summary.pass_run`) and the next Sync passes `--pass-run` for it. That call runs no `sync all`, so it ends "nothing to land" at `missing`, and only the Sync after it fetches the account's new music.
+
+**Measured cost.** Driven by the round two reviewer with the hand landing simulated (the file owned in the library, staging emptied), not driven through `intake land`'s gate: one false "nothing to land" and one lost click. Continuing a pass already landed writes nothing.
+
+**Closes when:** the app drops the pass it holds once the glance or a run record shows its landing, or the gate view card (#1087) answers the landing itself and clears it. Ledger only.
+
+---
+
+## R-2387. A plan that only updates Liked and Disliked shows a phone's Approve with no count beside it
+
+**Found:** at the build of #1205, U1010, 2026-12-01.
+
+**The mechanism.** Phillip chose counts only on the phone: remove, favourite, genres and vocal tags. A plan whose only work is Liked and Disliked, a dislike from a phone capped `mark` or a like with `swipe.like = playlist`, has all four at zero, so the phone shows "To apply" and Approve with nothing counted. The conservative call kept to the four counts the card names rather than add a fifth.
+
+**Measured cost.** Not driven on a phone. A person sees an Approve with no number and may not know what it does; what it does is write the two playlists the terminal's gate shows.
+
+**Closes when:** Phillip says whether the phone should count Liked and Disliked changes too. Ledger only.
+
+---
+
+## R-2388. After the Mac's rules refuse an Approve, the phone shows no Approve again until its next status read
+
+**Found:** at the review of #1205, U1010, 2026-12-01.
+
+**The mechanism.** A 409 `approval-waits` reply puts its reason on the phone's status line and hides the counts and Approve, and the phone does not read the status again at once, since the Mac's own reading (with `swipe.auto_apply` off, `needs_person`) would replace the reason it just said. The status and the counts are next read after a sync's read back, at Start after a reload, or when the connection comes back.
+
+**Measured cost.** Driven by the review in a scratch browser scenario: an hour with no sync left the line "Waiting: rekordbox is open" and no Approve. A person who quits rekordbox swipes once or reopens the app to see Approve again. Friction, nothing false or written.
+
+**Closes when:** the phone reads the counts again after a short wait, or offers Approve again with the refused line kept, with a scenario for it. Ledger only.
+
+---
+
+## R-2389. The refused Approve's line on a phone with none of its own answers waiting is untested
+
+**Found:** at the review of #1205, U1010, 2026-12-01.
+
+**The mechanism.** `statusLine` in `web/app.js` says the wait's reason when this phone has answers of its own waiting or its own Approve was refused (`facts.refused`). The `phone_approval` scenario always has answers of its own waiting, so changing the clause back to `mine` kills no scenario; the line is then empty for a phone approving another phone's answers. On that path `data-waiting` stays `false`, so the line is not emphasised.
+
+**Measured cost.** Driven by the review: the mutation leaves 35 scenarios passing; the path itself works as written when driven by hand. A display path, no write.
+
+**Closes when:** a scenario approves with `waiting: 0` and reads the refused line, and `data-waiting` follows it. Ledger only.
+
+---
+
+## R-2390. A phone's Approve refused as changed inside its run leaves that run open at the swipe apply gate
+
+**Found:** at the review of #1205, U1010, 2026-12-01.
+
+**The mechanism.** `swipe/approve.py` plans and compares the phone's digest before it drives `crate swipe apply`, so an ordinary stale Approve mints and runs nothing. If a batch lands in the window between that check and the run, the run offers another digest, `run decide --expect-digest` refuses with `decision-digest-mismatch`, and the Approve answers 409 `approval-stale` with nothing written. The dispatched run is left waiting at `swipe.apply.confirm` with no decision, so `crate status` reads attention `gate` naming it until a person answers or retires it. U994's unattended run leaves a run the same way on any refusal at its decide.
+
+**Measured cost.** Driven by the review with a planted wrapper on the window: nothing is written, and the glance says `gate` over a run nobody will continue. Maintainer clutter; a later answer is still gated as normal.
+
+**Closes when:** an Approve or an unattended run refused at its decide retires its own run (`run retire`), with a test that the glance reads `ok` after. Ledger only.
+
+---
+
+## R-2391. A phone's Approve holds its request open for the whole apply, rehearsal included
+
+**Found:** at the build of #1205, U1010, 2026-12-01.
+
+**The mechanism.** `POST /api/v1/approve` runs the apply in the request's own thread, under the one apply lock, and answers when it ends, rehearsal on a copy included. A phone that locks its screen or loses the connection meanwhile gets no reply; the apply carries on and is kept as the last run, and the status reads `applying` while the lock is held, then the last apply, so the next status read says what happened.
+
+**Measured cost.** Not driven on a real phone. On a large library a phone may show "The Mac did not answer." for an apply that then succeeded.
+
+**Closes when:** the Approve is answered at once with the run started, as the unattended runner is kicked, and the phone follows `applying` to the end. Ledger only.
+
+---
+
+## R-2392. With rekordbox open a phone shows no Approve and no reason, since the counts cannot be read
+
+**Found:** at the review of #1205, U1010, 2026-12-01.
+
+**The mechanism.** `GET /api/v1/approval` plans on a read only copy, which refuses while rekordbox or its agent runs, so it answers 503 and the phone hides the counts and Approve. With `swipe.auto_apply` off the status reads `needs_person`, as U1009 reads it, so the phone says the Mac needs a person and never that rekordbox is why, until an Approve is tapped, which cannot be shown.
+
+**Measured cost.** Driven by the review: setting off, rekordbox planted running, before any Approve; 503, no Approve, the line reads "Waiting: the Mac needs a person". Nothing is written or claimed falsely; the phone says less than it could.
+
+**Closes when:** the approval route answers a refusal of the copy with the status code (`rekordbox_open`) and the phone shows it on its line, or the status reads rekordbox's state now. Ledger only.
+
+---
+
+## R-2393. The swipe menu's Install before any login item is read takes crate's default port, and its phones list is ordered by when a call started, not when the store answered
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** `SwipePanel` installs on the last login item's port it read; Install is also offered while the service is not read yet or its read failed, and then `crate swipe serve --install` runs with no `--port`, so a login item on another port is replaced on 8473. Separately, a phones list is kept only from a call started after the last one kept, so a read that starts after a revoke but runs its query before the revoke commits is kept, and shows the revoked phone until the next read.
+
+**Measured cost.** Neither Swift path was driven, since the container has no Swift toolchain. The Python half of the first was: an install with no port over a login item on 9000 lands on 8473. Reaching it from the menu needs Install chosen before the launch read returns, or after a failed read.
+
+**Closes when:** Install is withheld until the service has been read, and the phones list is replaced by the latest call to finish, read against the terminal at the next attended sitting. Ledger only.
+
+---
+
+## R-2394. The menu bar app's Restart reinstalls the swipe login item from the app's environment, so a location override set at install is dropped
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** Restart and Install run `crate swipe serve --install`, which writes the night schedule's environment into the plist from the environment it runs in. The app runs crate in a minimal environment (`HOME`, the locale keys, `TMPDIR`, `PATH`), so a `CRATEKIT_LIBRARY_ROOT` or other location override set when the login item was installed from a terminal is not carried over, and `--installed` reports no problem with a plist that lacks it.
+
+**Measured cost.** Driven in the review on the test seams: install with the override set, then the menu's uninstall and install without it, and the plist's override is gone, so the service serves the default library. Whether Phillip's Mac sets any override is unmeasured; the app's other reads already share this environment.
+
+**Closes when:** `--installed` reports the plist's environment overrides and the app's Install passes them, or the app's environment carries the person's overrides. Ledger only.
+
+---
+
+## R-2395. The swipe menu revokes a phone with no confirmation and shows when a phone last synced as a raw stamp
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** The Phones submenu's Revoke runs `crate swipe phones --revoke` on one tap, though a revoke is permanent and pairing again gives a new id; and each phone's line shows `last_synced` as the stored UTC stamp, not a local time or an age.
+
+**Measured cost.** Not driven, no Swift toolchain in the container. A revoke made by mistake costs one pairing; the stamp is true but hard to read.
+
+**Closes when:** Revoke asks once before it runs, and the line shows the stamp as an age or local time, read against the terminal at the next attended sitting. Ledger only.
+
+---
+
+## R-2396. crate swipe serve --installed shows the Mac's Tailscale address without checking that tailscale serve fronts the swipe port
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** `tailscale_address` reads `BackendState` and the MagicDNS name from `tailscale status --json`, and the check row reads `ok` and the menu says "Phones reach it at" whenever the tailnet runs and the name exists. Nothing reads `tailscale serve status`, so a front that was reset, or points at another port, is not seen.
+
+**Measured cost.** Driven on the Python seam in the review: a running tailnet with a name and no serve configured gives an `ok` row. A person told the phone can reach the Mac when it cannot would look elsewhere first; the swipe row's own answering line is still true. The card asked for the address only.
+
+**Closes when:** `--installed` reads `tailscale serve status --json` and says whether the HTTPS front proxies the service's port, with the menu line worded on it. Ledger only.

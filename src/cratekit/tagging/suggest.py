@@ -34,7 +34,7 @@ from cratekit.core import config, tags, taxonomy
 from cratekit.core.cause import CratekitError
 from cratekit.tagging import rows, searchers
 from cratekit.tagging.tag import PublishedGenre, Searcher, SearchHit
-from cratekit.write import metadata, trees
+from cratekit.write import hand_marks, metadata, trees
 
 #: The name a plan digests under and a session record carries.
 WORKFLOW = "tag-suggest"
@@ -820,24 +820,33 @@ class FilesWritten:
         return not (self.moved or self.failed or self.wrong)
 
 
-def write_files(plan: SuggestPlan) -> FilesWritten:
-    """Write each planned genre onto its file and read it back. EACH FILE IS READ
+def write_files(plan: SuggestPlan, *, on: date | None = None) -> FilesWritten:
+    """Write each planned genre onto its file and read it back, a ``--set`` pick
+    with its hand mark for ``on``, today when not given. EACH FILE IS READ
     AGAIN FIRST, and one carrying a genre by now is named and left. Nothing
     raises for one file."""
     read_back: list[str] = []
     moved: list[str] = []
     failed: list[str] = []
     wrong: list[str] = []
+    on = on or date.today()
     for item in plan.writes:
         target = Path(item.path)
         word, outcome = rows._file_word(target)
         if word or outcome != rows.FILE_BLANK:
             moved.append(item.content_id)
             continue
-        if not tags.write_genre(target, item.genre):
+        # A PERSON'S ``--set`` PICK IS MARKED SET BY HAND (U1025), in the same
+        # write; the catalogue's own top answer is not.
+        fields: dict[str, object] = {"genre": item.genre}
+        if item.chosen:
+            fields[hand_marks.mark_of("genre")] = hand_marks.stamp(on)
+        if not tags.write_tags(target, fields):
             failed.append(item.content_id)
             continue
-        if rows._file_word(target)[0] != item.genre:
+        if rows._file_word(target)[0] != item.genre or (
+            item.chosen and hand_marks.read_mark(target, "genre") != hand_marks.stamp(on)
+        ):
             wrong.append(item.content_id)
             continue
         read_back.append(item.content_id)

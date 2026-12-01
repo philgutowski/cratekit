@@ -142,7 +142,8 @@ to) or as a closed list.
 mapping. Reads committed tagging records, resolves each recorded word under the
 current taxonomy, and rewrites a file only if it still carries what was written.
 Outcomes: `agree`, `write`, `changed-since`, `word-declined`,
-`ambiguous-record`, `file-missing`, `file-unreadable`, `outside-library`. Gated,
+`ambiguous-record`, `set-by-hand` (a file it would write carries a hand mark),
+`file-missing`, `file-unreadable`, `outside-library`. Gated,
 writes files only, records each rewrite with a **generation** one past the
 record it replaced; only the highest generation is in force, so a hand edit
 after a rewrite reads `changed-since`. Rows follow with `crate tag rows`.
@@ -357,6 +358,18 @@ playlist under INBOX through the guarded writer (`intake/native.py`), with
 nothing to import and analysis left to rekordbox. `ingest.intake_medium` chooses
 for both `intake land` and `intake file`. Staged files read as missing until
 landed.
+
+### Rehearsal verdict
+What a live native landing's gate says of the newest rehearsal of the same
+folder and batch (`intake land --rehearse`), as `rehearsal_verdict` on its
+screen and `summary.rehearsal` of `crate sync land` (U964,
+`land_cli.rehearsal_verdict`): `equal` when the digests are,
+`differs-in-paths` when every differing line is in the **path set**
+(`REHEARSAL_PATH_FIELDS`, the fields a scratch path is mapped back in) with its
+other side present, `differs-in-writes` for any other difference, `none` when
+no rehearsal was kept, and in a pass's summary `failed` for a rehearsal that
+ended it. An answer recorded as `app` applies only over `equal` or
+`differs-in-paths`.
 
 ### Drift
 How far a track's tempo moves over its length, as a percent, written by
@@ -1223,6 +1236,14 @@ A source's read only half, `inbound_key` on its spec. Favourites' inbound half
 lists the account's hearts as an `intake.playlist` job and is queued whatever the
 outbound confirmation says (`summary.favorites.inbound`).
 
+### Hand mark
+A tag beside a field a person set, named for the field with `hand` after it
+(`genrehand`, `TXXX:CratekitGenreHand`), holding the day it was set (U1025).
+Written by `tag set`, a `tag suggest --set` pick and a phone genre through
+`swipe apply`; every automatic writer of the field asks
+`write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
+mark that cannot be read counts as a mark.
+
 ### Hand off
 `Gates.hand_off`: copies a digest compared decision from one run to a run of
 another verb that declares the same gate option, so its queued job can resume.
@@ -1383,7 +1404,16 @@ An answer recorded only over the plan its screen showed: `crate run decide`
 given `--expect-digest`, refused and nothing recorded unless the run offers
 that digest for the gate now (U962). The menu bar app answers as the actor
 `app`, always bound on a gate that shows a plan, and mints the backup
-acknowledgment only by the ages rule a session's answer takes.
+acknowledgment only by the ages rule a session's answer takes. A paired
+phone's Approve does the same as its own id (see Phone actor).
+
+### Phone actor
+The actor a paired phone's Approve is recorded as (U1010): the phone's own id,
+`phone-` and twelve hex digits, on the gate, the backup acknowledgment and
+each applied answer's `applied_by`, so an audit tells a phone's tap from a
+session or the app. Like `session` and `app` it mints only by the ages rule,
+never the terminal rule, and its answer is always bound to the digest the
+phone's counts were read from.
 
 ### Playlist of yours
 A live playlist membership that keeps a row from removal because Cratekit
@@ -1428,7 +1458,8 @@ planner and writer, after the favourites and before any row leaves; a
 `verified` genre answer is a record only. With `swipe.auto_apply` on (U994),
 `swipe serve` runs it `--unattended` after each batch a phone sends, the
 dislikes and favourites only, answering its gate as `app`; see Unattended
-apply.
+apply. Any paired phone may also approve the whole plan, seeing its counts
+only, answering as the phone (U1010, see Phone actor).
 
 ### Unattended apply
 The one write to the live database with no person at its gate (U994):
@@ -1460,15 +1491,17 @@ untagging admission. The score in the file stays the model's.
 The tracks one phone is given next (U986): rows it never swiped first,
 shuffled, then rows whose wait has lapsed, the longest lapsed first. A wait is
 read from that phone's own standing swipe; a track dealt and not swiped there
-is held back for `swipe.unanswered_days`. What was dealt is kept beside the
-answers.
+is held back for `swipe.unanswered_days`, unless the phone names it as
+released, let go when its source changed (U1027), which ends that hold at
+once. What was dealt is kept beside the answers.
 
 ### Paired phone
 A phone that exchanged a pairing code from `crate swipe pair` for its own id
 and token (U993). The code is eight digits, lives five minutes and is spent
 once; the token is kept only as a digest, and every route of `crate swipe
 serve` but pairing and the app's own files needs it. A revoked phone is
-refused on every route; each answer a phone sends carries its id.
+refused on every route; each answer a phone sends carries its id. When it
+last synced is its latest answer recorded or card dealt (U1011).
 
 ## Findings
 

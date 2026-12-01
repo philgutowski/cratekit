@@ -317,7 +317,7 @@ for it, since their record is on that volume. It only reads, and
 ### The menu bar app
 
 The menu bar app under `app/` shows that glance, and nothing it does not say
-(U966). It is not yet ready to install; until it is, `crate status` is the
+(U966), and below it the swipe menu, read from the swipe verbs (U1011). It is not yet ready to install; until it is, `crate status` is the
 same reading. Its icon is one shape per `attention` word: a check for `ok`, a
 raised hand for `gate`, circling arrows for `running`, a drive with an
 exclamation mark for `backup-due`, a phone for `swipes-waiting` and a
@@ -333,8 +333,8 @@ phone's answers waiting, why they wait and the last apply; a source
 the glance could not read shows its message in its place, and a current
 reading ends with the time it was read.
 
-It runs `crate --output json status` and no other verb, by the path in its
-settings, every minute and when the menu opens, never two calls at once. A
+It runs `crate --output json status` by the path in its settings, every
+minute and when the menu opens, never two status calls at once. A
 call that fails (no `crate` at the path, a refusal, a non zero exit, output
 that is not an envelope, or no answer within 30 seconds) turns the icon to
 `fail` and leads the menu with what went wrong, the time it failed, and the
@@ -342,6 +342,48 @@ last good reading under the time it was read, never as the current one.
 `crate status` keeps no run record of a call that answers, unlike other
 verbs, so the minute refresh never grows the run records it reads, and it
 reads each record once a call.
+
+Its **Sync** item runs a sync pass, the one verb a person would type: `crate
+--output json --progress json sync land`, with `--pass-run` and the pass to
+continue when the night record waits at the backup acknowledgment, or else
+when the app's own last pass stopped at the acknowledgment or at an earlier
+step's gate, or failed at a step whose steps say to continue it, so a pass
+already begun is continued (U967). While the pass runs the menu shows `step N
+of M, name` and the counts of the job the step drives; a line of progress it
+cannot read is counted, never shown as a step. The pass ends on its envelope:
+stopped at the landing gate with the run waiting there and the rehearsal's
+verdict when the pass names one, stopped at the backup acknowledgment or at
+another step's gate, each with the steps the pass names, nothing to land, several earlier passes open with each named, or refused or failed
+with the cause's message and its steps; a `crate` that exits without an
+envelope is a failure with its exit status and its last event, never a
+success. Status is read again when it ends, so the glance shows what waits.
+Sync is greyed out, with its reason under it, while the glance shows a
+running job, a waiting gate, rekordbox open or unknown, a backup five days
+old or more, or before status has been read; `crate`'s own refusals stay the
+authority. One pass runs at a time, in a process group of its own, so
+quitting the app leaves it running, and the next start reads it off the
+glance. The app answers no gate and mints no acknowledgment: run those as the
+pass's steps say, until the gate view lands.
+
+Below Sync, the swipe menu (U1011) shows the phone's side, read at
+launch and when the menu opens and never on the minute, each fact from a verb under
+`--output json`. The swipe row reads `crate swipe serve --installed`: the
+service answering on its port, installed and not answering, or no login item
+installed, with any way the login item differs from what this build writes,
+and the address Tailscale gives the Mac, or why there is none. It offers
+Install the swipe service when no login item is there (`crate swipe serve
+--install`) and Restart the swipe service when one is, which runs
+`--uninstall` and then `--install` on the port the service was read on,
+installing nothing when the uninstall refuses. Phones lists each phone `crate swipe phones` lists that is not
+revoked, with when it last synced and its answers waiting, from the glance;
+each phone's submenu has Never removes, which sets its cap to `mark` when on
+and `remove` when off (`crate swipe phones --cap`), and Revoke (`--revoke`).
+Pair a phone asks whose dislikes may remove or that never removes, runs
+`crate swipe pair --cap` with that cap, and opens a window with the code as a
+QR code and its eight digits. The QR code carries the digits alone, since an
+address would open the browser and not the Home Screen app, which pairs on
+its own; read or copy them into the app's form. A verb that refuses shows its
+reason, its message and its first step in the menu.
 
 Which workflows have run on a real library, and with what result, is recorded
 per workflow in [`cutover.md`](cutover.md). For a workflow not recorded there,
@@ -375,14 +417,25 @@ crate sync land
 (rekordbox closed, no backup running), `sync all`, its intake jobs, the
 missing list, the download, then the tail in this order: `tag folder`, `tag
 guess`, `analyze run`, `analyze vocals --unscored`, `analyze restamp`, `name
-apply`. It then plans `intake land` and stops at `intake.land.native`, printing
-the two commands that answer and apply it and the rekordbox visit after.
+apply`. It then rehearses the landing on a disposable copy of its own, with
+the landing's own arguments, plans `intake land` and stops at
+`intake.land.native`, printing the two commands that answer and apply it and
+the rekordbox visit after. The gate's verdict on that rehearsal is
+`data.summary.rehearsal`: `verdict` (`equal`, `differs-in-paths`,
+`differs-in-writes` or `none`) with `rehearsal_run`, `rehearsal_digest` and
+`plan_digest`, so nothing more is run or read by hand to compare them.
 Each step is a line on standard error as it starts; `crate --output json
 --progress json sync land` writes them, and each job a step drives, as JSON
 events an app follows the pass by (see the root options above).
 
 - A tail step that fails ends the pass there; no landing is planned over
-  files the tail did not run on.
+  files the tail did not run on. A rehearsal that fails ends it too, with
+  `data.summary.rehearsal.verdict` `failed` and the cause beside it, so no
+  gate opens over it; one that needs the backup acknowledgment stops there.
+- No rehearsal runs when the staging folder holds nothing a landing takes
+  (the pass's owned hearts alone) or the intake tree is on the xml bridge; the
+  `sync.land.rehearse` check says which, and `data.summary.rehearsal.verdict`
+  reads `none`.
 - The tail's `analyze restamp` is passed `--scored-by` with the pass's
   `analyze run` job, so it does not measure energy again on a file that run
   just scored: the run measures energy the way the restamp does, over the
@@ -447,11 +500,10 @@ events an app follows the pass by (see the root options above).
 
 Then, in order:
 
-1. Optionally rehearse: the landing command with `--rehearse` (see [Land a
-   batch](#land-a-batch)).
-2. Answer and apply the landing with the two printed commands.
-3. The rekordbox visit, below.
-4. `crate sync mark --pass PASS` to record the finished account playlists as
+1. Read the rehearsal's verdict, then answer and apply the landing with the
+   two printed commands.
+2. The rekordbox visit, below.
+3. `crate sync mark --pass PASS` to record the finished account playlists as
    taken.
 
 **The rekordbox visit.** Cratekit never analyses inside rekordbox and never
@@ -606,7 +658,7 @@ unattended run needs, each a refusal before any provider call:
   cooldown stopped.
 - Whatever the ending it leaves one line: `crate doctor` shows it as
   `sync.night`, and `crate sync night --last` prints the line and, a row
-  each, the outcome, the gate's run, the pass run, the pass name, the
+  each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
   staging folder, what to do next and any track the download refused, and
   runs nothing; where `pmset` answers, the record also says, as
   `on_battery`, whether the Mac drew from its battery when the firing
@@ -619,8 +671,8 @@ unattended run needs, each a refusal before any provider call:
   tracks staged.
 
 At the Mac, a pass that waits at the landing gate goes straight to the
-rehearsal and the landing with the run, pass and staging folder `--last`
-names (the `crate-sync` skill does this); one that waits on the backup
+landing with the run, pass and staging folder `--last` names, its rehearsal
+already run and its verdict in the record (the `crate-sync` skill does this); one that waits on the backup
 acknowledgment takes `crate session ack --as session` and then the `crate
 sync land --pass-run RUN` its line names.
 
@@ -975,9 +1027,19 @@ Tag.
 
 - `--rehearse` copies the database and library state to a scratch folder,
   applies the landing to the copy over clones of the staged files, reports the
-  digest and removes the folder. Nothing live changes. The live landing then
-  says whether its plan equals the newest rehearsal. A failed rehearsal keeps
-  its folder and names it.
+  digest and removes the folder. Nothing live changes. The live landing's
+  gate then carries `rehearsal_verdict` on the newest rehearsal of the same
+  folder and batch: `equal` when the digests are; `differs-in-paths` when
+  every differing line is a path the scratch area stands for (the staging
+  folder, the batch folder or its stored folder path), the other side
+  differing at the same place; `differs-in-writes` for any other difference;
+  `none` when no rehearsal was kept. A failed rehearsal keeps its folder and
+  names it. `crate sync land` rehearses for you.
+- An answer recorded as `app` (the menu bar app) applies only over `equal` or
+  `differs-in-paths`; over any other verdict, and on the pass's owned hearts
+  alone, which no rehearsal covers, it is refused
+  `rehearsal-verdict-refused` before anything moves, and a person at a
+  terminal decides.
 - When the genre tree is native too, the same answer files the new rows into
   BY GENRE + ENERGY; the gate shows each row's bucket. If the plan after the
   commit differs, nothing is filed and the run names `crate adopt apply`.
@@ -1641,7 +1703,8 @@ crate swipe unheart
 - **Applying the genres chosen.** In the same pass, plan, digest and gate
   (U1000), each row's latest genre answer that chose a genre is written as
   `crate tag set` writes one, the rows grouped by the genre chosen: the
-  file's genre tag, then the row's genre once the file reads back, and the
+  file's genre tag with its hand mark, so no automatic pass changes it
+  afterwards, then the row's genre once the file reads back, and the
   genre folder the row leaves recorded so `crate adopt move` takes it out
   and `crate adopt apply` files it under the new one. A refusal `tag set`
   makes before it writes stands, and stops the pass before any disliked row
@@ -1724,7 +1787,8 @@ crate swipe deal phone-a --count 20 --playlist 1234
   genre or energy answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
-  for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
+  for 14 days, then dealt again, unless the phone let it go when its source
+  changed, which deals it again at once. Each wait is a setting under `[swipe]`.
 
 ```bash
 crate swipe clips --playlist 1234
@@ -1782,15 +1846,16 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   nothing; another port, or a location override set or cleared since, replaces
   it and restarts the service. Its output goes to `schedule/swipe-serve.log` in the state
   folder. `--installed` says, writing nothing, whether it is installed,
-  whether launchd has it loaded (or that launchd could not be read) and
-  whether the port answers; `--uninstall` unloads it and deletes it, and with
+  whether launchd has it loaded (or that launchd could not be read),
+  whether the port answers, and the Mac's address on the tailnet, read from
+  `tailscale status`, or why there is none; `--uninstall` unloads it and deletes it, and with
   nothing installed does nothing. All three refuse on a platform without
   launchd and as root. `crate schedule show --swipe-serve` and `crate schedule
   remove --swipe-serve` do what `--installed` and `--uninstall` do and work with
   the swipe module switched off, so uninstall it before switching the module off,
   or remove it this way after. Stop it with `--uninstall`, not Ctrl-C or a kill,
-  which launchd answers by starting it again. The menu bar app will show and
-  manage this login item later; until then these flags are how.
+  which launchd answers by starting it again. The menu bar app's swipe menu
+  shows this login item and installs and restarts it with these flags.
 - **Pairing.** `swipe pair --cap remove` or `--cap mark` shows a code of
   eight digits that lives five minutes, and the phone it pairs gets that cap
   (U1003). The cap is required and has no default, so no phone may remove a
@@ -1805,8 +1870,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   refuses every pairing until the ten minutes pass. Only a digest of each
   token is kept, beside the answers, so a restore leaves the paired phones as
   they are and a fork pairs its own. `swipe phones` lists every phone paired
-  by its id, its label, its cap and when it was paired or revoked, never a
-  token; `--cap PHONE remove|mark` changes a cap, which governs every answer
+  by its id, its label, its cap, when it was paired or revoked and when it
+  last synced, its latest answer recorded or card dealt, never a token; `--cap PHONE remove|mark` changes a cap, which governs every answer
   applied after, those still waiting included; `--revoke` refuses that phone
   on every route from then on, and pairing again gives it a new id. Every
   answer of that phone still waiting is kept at the revoke, its reason naming
@@ -1847,7 +1912,34 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   Mac` while a run is under way with this phone's answers waiting, read again every five
   seconds until it ends. Offline it shows the last line it read and how long ago. It
   only reads, from the same facts `crate status` carries as `swipe`, and a
-  revoked phone is refused it as every route.
+  revoked phone is refused it as every route. The one exception is this
+  phone's own Approve refused by the Mac's rules (below): its reason is shown,
+  whether or not answers of this phone's own wait, until the next read.
+- **Approving from the phone** (U1010). While answers wait for a person (the
+  setting off, a vocals answer or a genre chosen waiting, or the last run
+  waiting), any paired phone shows under the status line the counts of what
+  `crate swipe apply` would do now, `To apply: remove 2, favourite 1, 3
+  genres, 1 vocal tags`, and one Approve, and nothing else of the plan. Approve
+  sends the digest those counts were read from, and the Mac applies that plan
+  as the phone, by the same rules as ever and with no override: it mints the
+  backup acknowledgment by the ages rule with the phone's id as the actor,
+  refusing unless both backups are under five days old (never the terminal
+  rule, even at a terminal), runs `crate swipe apply` with its rehearsal on a
+  copy, and answers its gate as the phone, bound to that digest. A plan changed
+  since (new answers, another phone's Approve, a run of its own) is refused and
+  the phone shows the new counts; rekordbox or its agent running, a stale
+  backup, the volume away or a failed rehearsal refuse and write nothing (one
+  that stops the run after rows have left is kept as partly applied, as for a
+  sync, and the next apply finishes the rest), and
+  the status line says why (`Waiting: rekordbox is open`) until the phone
+  next reads the Mac's status, after a sync, at Start or when the connection
+  comes back, since nothing on the Mac lifts that wait on its own while
+  `swipe.auto_apply` is off. A phone paired as never removes (`--cap mark`)
+  approves only a plan that removes nothing; a revoked phone approves nothing.
+  One apply runs at a time, a sync's or an Approve's, so two phones approving
+  the same counts apply them once. The gate, the acknowledgment and History
+  name the phone's id (`applied by phone-...`), so an audit tells a phone's tap
+  from a session or the app.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
@@ -1877,10 +1969,22 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
 
 - **The card.** One track at a time, the cover in the middle with the artist,
   title and genre, its clip playing on a loop. The first screen asks for one
-  tap, which iOS needs before any audio. Drag right to like, left to dislike,
+  tap, which iOS needs before any audio. Drag right to keep, left to delete,
   down to skip, up to favourite; the card names the answer before you let go,
   and a short drag springs back and answers nothing. Four buttons give the
-  same answers.
+  same answers: a cross for Delete, an arrow for Skip, a heart for Favourite
+  and a check for Keep. Keep and Delete are the phone's words for a like and a
+  dislike, which the Mac stores, lists and acts on as before (U1021).
+- **Undo a Delete at once.** After a Delete, an Undo shows for five seconds;
+  a tap puts the same track back on top and the Mac never sees the Delete.
+  The next swipe, the five seconds ending, or opening History, the source or
+  the genres dismisses it; History's Undo still takes the Delete back
+  while it waits.
+- **Pause.** The button beside History pauses the clip and holds the pause
+  across tracks until it is tapped again; the lock screen's controls do the
+  same, and the lock screen's play plays even while the app is put away.
+  Putting the app away pauses the clip, and coming back plays it again
+  unless it was paused by hand.
 - **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
   model's answer and any hand answer; a hand answer outranks the model from
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
@@ -1956,7 +2060,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   phone reaches `crate swipe serve`. A self signed certificate would have to
   be installed and trusted on every phone first.
 - **Source, history, undo.** The bar at the top picks the whole library or one
-  playlist. History lists recent answers with where each stands. An answer
+  playlist. Switching lets go of the tracks loaded and not yet answered, and
+  the Mac may deal them again at once, under the new source or back under the
+  old one; a track answered keeps its wait. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo
   takes it back; once sent it is the Mac's. An answer the Mac refuses stays
   in History with the Mac's reason and a Remove button, and the others are
@@ -1999,7 +2105,8 @@ repeatable, plans just those steps; a side with no kind named is not asked.
 - An edit on Tidal to a mirrored genre playlist retags the track: moving it
   from `Deep House Low` to `Tech House Med` gives it that genre and an energy
   that files into Med; removing it from every genre playlist clears the
-  file's genre and energy tags so `route unplaced` lists it, while
+  file's genre and energy tags, and any hand mark on them, so `route
+  unplaced` lists it, while
   rekordbox's Genre column keeps the old word until rekordbox reads the file
   again. The first organize after the
   mirror exists reads every difference as rekordbox's.
@@ -2207,8 +2314,8 @@ cannot be placed still fails the whole pass.
 | `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree. |
 | `tag suggest [--band] [--set ID=GENRE] [--catalogue]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues; writes file and row. |
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
-| `tag retag FOLDER` | Replaces a genre too coarse to be final. |
-| `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed. |
+| `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
+| `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
@@ -2229,9 +2336,30 @@ its genre on the row and the file, what changes, and the genre folder it leaves
 (the one the tree files it in under its old genre) at an explicit gate
 (`tag.set.confirm`); a row is left and named when it has left the collection,
 its file is missing or unreadable, its file holds several genres, it already
-carries the genre on both, or `--leave CONTENT_ID` holds it. The run that
+carries the genre on both and its file is marked set by hand, or `--leave
+CONTENT_ID` holds it. The run that
 applies takes the plan again and refuses `decision-stale` if anything moved.
-It writes the file's genre tag and then the row's genre and nothing else.
+It writes the file's genre tag with its hand mark, and then the row's genre,
+and nothing else.
+
+**A genre you set by hand stays set (U1025).** Every genre you choose, with
+`tag set`, with a `tag suggest --set` pick, or on the phone through `swipe
+apply`, is written with a hand mark in the file, a `CratekitGenreHand` tag
+holding the day it was set. A file that already carries the genre you name
+but no mark takes the mark alone, and its row is not written. No automatic
+pass changes a marked genre: `tag retag` passes over a marked file however
+coarse its genre (`set-by-hand`) and never asks about it, and `tag remap`
+leaves it (`set-by-hand`) even when it carries the word a tag job wrote. The
+passes that only fill a blank genre do not ask the mark; an unfile carried in
+from the account clears the mark with the genre, so they meet one only on a
+file whose genre was cleared some other way. A mark is changed only
+by choosing again, with `tag set` or the phone, which marks the new genre;
+an edit on the account that `organize` carries in, and a `taxonomy alias`
+that renames the word, are your own acts and still change it, and the mark
+stays, except that an unfile clears it. A genre you accept on a `tag retag`
+review question is not marked yet. A genre changed by hand in rekordbox itself carries no mark yet
+(#1245), and a `verified` tap on the phone marks nothing. A restore of a
+`tag set` session puts each file's mark back as it was.
 When the library has no genre row for the word yet, as for a genre folder you
 have just added to the taxonomy, the gate shows `genre_row` as `mint`, a run whose gate was declined says so
 (`set-genre-row-to-make`), and the apply makes the one genre row on the
@@ -2634,7 +2762,7 @@ it (rekordbox's analysis files) is mirrored to `analysis-share/` under
 **Restore** puts the database and its coupled state back to a recorded write
 session. It does not undo values written into audio files, with one
 exception: the title tag and key tag an `analyze adopt` session kept, and the
-genre a `tag set` session kept, are put back, for that session and for every session after it, committed or not, the
+genre and its hand mark a `tag set` session kept, are put back, for that session and for every session after it, committed or not, the
 earliest kept value winning, before the restore says it finished. A file that
 does not take its old tags back is named and the restore ends refused under
 `restore-tags-unwritten`; run the same restore again once it can be written.
@@ -2813,7 +2941,8 @@ crate run decide RUN_ID GATE OPTION --expect-digest DIGEST   # only over the pla
 
 A fresh invocation without `--run` mints a new run, which meets the gate again.
 Without `--actor` the answer is recorded as `cli` at a terminal and `session`
-without one; the menu bar app answers as `app`.
+without one; the menu bar app answers as `app`, and a paired phone's Approve
+(U1010) as the phone's own id, `phone-` and twelve hex digits.
 
 - `crate run show RUN_ID` shows the gate the run waits at as its refusal
   showed it, the question, the options, the plan and its digest, from any
@@ -2832,8 +2961,8 @@ without one; the menu bar app answers as `app`.
   it is recorded only while the run offers that digest for the gate, the one
   `run show` printed. If another process planned again in between, it is
   refused as `decision-digest-mismatch`, naming both digests and `crate run
-  show RUN_ID`, and nothing is recorded. An answer as `app` on a gate that
-  shows a plan needs the flag, and is refused without it as
+  show RUN_ID`, and nothing is recorded. An answer as `app`, or as a
+  phone's id, on a gate that shows a plan needs the flag, and is refused without it as
   `decision-digest-required`; a gate with no digest, such as
   `session.ack.backup`, takes the app's answer without one. Without the flag
   an answer binds whatever plan the run offers when it is recorded.
