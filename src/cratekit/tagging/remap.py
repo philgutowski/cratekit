@@ -7,8 +7,9 @@ followed only where it was tagged, and its word resolved again through
 CARRIES WHAT A RECORD SAYS WAS WRITTEN; two records explaining it differently
 leave it as ambiguous. A rewrite is recorded one GENERATION past the record it
 replaced and only the highest is in force, so a genre put back by hand is not
-planned again. One file is one group however its path is spelled; every path
-lands in one outcome. Nothing here opens a database.
+planned again, and A FILE MARKED SET BY HAND IS LEFT whatever a record says
+(U1025, :mod:`cratekit.write.hand_marks`). One file is one group however its
+path is spelled; every path lands in one outcome. Nothing here opens a database.
 
 Layer: modules.
 """
@@ -24,6 +25,7 @@ from cratekit.cli.output import digest_of
 from cratekit.core import config, tags, taxonomy
 from cratekit.tagging import artifacts, published
 from cratekit.tagging.tag import file_genres
+from cratekit.write import hand_marks
 
 #: The name a plan digests under.
 WORKFLOW = "tag-remap"
@@ -40,14 +42,16 @@ AMBIGUOUS_RECORD = "ambiguous-record"
 FILE_MISSING = "file-missing"
 FILE_UNREADABLE = "file-unreadable"
 OUTSIDE_LIBRARY = "outside-library"
+#: A genre a person set (U1025), left whatever a record says was written.
+HAND_SET = hand_marks.SET_BY_HAND
 
 OUTCOMES: tuple[str, ...] = (
-    AGREE, WRITE, CHANGED_SINCE, WORD_DECLINED, AMBIGUOUS_RECORD, FILE_MISSING, FILE_UNREADABLE,
-    OUTSIDE_LIBRARY,
+    AGREE, WRITE, CHANGED_SINCE, WORD_DECLINED, AMBIGUOUS_RECORD, HAND_SET, FILE_MISSING,
+    FILE_UNREADABLE, OUTSIDE_LIBRARY,
 )
 
 #: The outcomes of a file read, not carrying its word's genre, and left; each an item.
-LEFT: tuple[str, ...] = (CHANGED_SINCE, WORD_DECLINED, AMBIGUOUS_RECORD)
+LEFT: tuple[str, ...] = (CHANGED_SINCE, WORD_DECLINED, AMBIGUOUS_RECORD, HAND_SET)
 
 #: The outcomes of a file under the library whose genre was never learned, listed.
 UNREAD: tuple[str, ...] = (FILE_MISSING, FILE_UNREADABLE)
@@ -274,7 +278,15 @@ def _settle(
     if values is None:
         return left(FILE_UNREADABLE)
     current = _JOINED.join(values)
+    outcome, item = _compared(path, values, current, in_force, mine, shown, declared, left)
+    if outcome == WRITE and hand_marks.is_hand_set(target, "genre"):
+        # A PERSON'S GENRE (U1025) IS NEVER WRITTEN; one that agrees still agrees.
+        return left(HAND_SET, current=current, wanted=item.wanted if item else "")
+    return outcome, item
 
+
+def _compared(path, values, current, in_force, mine, shown, declared, left):
+    """One read file's outcome against the records in force, before the hand mark."""
     # THE RECORDS THAT WROTE EXACTLY THE ONE VALUE THE FILE CARRIES.
     explaining = [record for record in in_force if values == (record.written,)]
     if not explaining:
@@ -393,7 +405,8 @@ def apply(cfg: config.Config, remap_plan: RemapPlan) -> Written:
     name = f"{RECORD_PREFIX}{remap_plan.digest}"
     for ordinal, item in enumerate(remap_plan.writes):
         target = Path(item.path)
-        if file_genres(target) != (item.current,):
+        if file_genres(target) != (item.current,) or hand_marks.is_hand_set(target, "genre"):
+            # MARKED SET BY HAND SINCE THE PLAN is a file moved since it too.
             moved.append(item.path)
             continue
         if not tags.write_genre(target, item.wanted):

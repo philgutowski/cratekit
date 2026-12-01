@@ -1356,3 +1356,99 @@ engine's wording and the `none` code are U1009's, left for its module.
 **Measured cost.** Driven only with a simulated clock (`clock.setSystemTime` with timers held); whether iOS holds a page's timers through a suspension this way was not measured. With ordinary clocks no path sent the Delete while the bar showed.
 
 **Closes when:** the bar's life is measured from the answer's `queuedAt` against the wall clock, or a scenario on an iPhone shows timers are not held. Ledger only.
+
+---
+
+## R-2365. Nothing fails when a new automatic writer of a file's genre does not ask the hand mark
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** The rule in `write/hand_marks.py` is that every automatic writer of a marked field asks `is_hand_set`. Ten call sites write the genre tag today: two mark (`genre_set`, `suggest`), two ask (`retag`, `remap`), two are a person's own act by the card's decision (`taxonomy_word` alias, `organize` mirror edits), two fill only a blank genre (`tag.py`, `guess.py`), and two put back a recorded value (`restore_tags`, `adopt/revert`). No test lists them, so an eleventh can skip the rule silently, and #1243's energy writers will need the same census.
+
+**Measured cost.** None driven; a guard on a future path.
+
+**Closes when:** a static test enumerates every `write_genre` and `write_tags` call naming `genre` under `src` and holds each to one of the classes above. Ledger only.
+
+---
+
+## R-2366. A file written for its hand mark alone is shown at tag set's and swipe apply's gates as a genre change
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** When a person names the genre a track already carries and its file has no `genrehand` mark, `tag set` plans a file write for the mark alone. The gate shows `file_writes` yes with the same word before and after, `swipe apply` reads it as `genre` and counts the file in "N file(s) written", and nothing on either screen names the mark.
+
+**Measured cost.** Wording only: what is written is right, and a restore puts the mark back.
+
+**Closes when:** the plan carries the mark as its own surface and both screens say "marked set by hand" for such a row. Ledger only.
+
+---
+
+## R-2367. No test fails when tag set or tag suggest stops reading back the hand mark it wrote
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `genre_set.write_files` and `suggest.write_files` read the `genrehand` mark back after the one write and name a file `wrong` when it does not carry it. Removing either read back kills no test (rows M1 and M2 of the round's mutation table, 545 collected, 0 failed). Writing the genre and the mark in two `write_tags` calls instead of one also kills nothing (M19).
+
+**Measured cost.** Not driven to a failure: six containers were driven and none reports a write that lacks the mark. The cost would be a genre a person set left unmarked, and so open to `tag retag` and `tag remap`.
+
+**Closes when:** a test drives a writer that takes the genre and drops the mark, and one that fails between two writes. Ledger only.
+
+---
+
+## R-2368. A tag remap item left as set by hand can name the word of one record and the genre wanted by another
+
+**Found:** at review round two of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `remap._settle` turns a planned write on a marked file into a `set-by-hand` item through `left`, which takes `word` and `recorded` from the last record in force while `wanted` comes from the record that explains the file. With two catalogue records on one file (`Pop` wrote `Dance / Pop`, `Alternative` wrote `NonElectronic`) the marked item shows `Alternative` and `NonElectronic` beside a wanted `NonElectronic / Pop`. Neither that item's `wanted` nor the order of the mark against the comparison is pinned by a test (mutations M4 and M5 of round two, 195 passed).
+
+**Measured cost.** Nothing is written; the listed item reads inconsistently. No verb was driven to two such records on one file.
+
+**Closes when:** the item takes `of=` the explaining record, and a test pins the item and the order. Ledger only.
+
+---
+
+## R-2369. A restore of a tag set session from before the hand mark can clear a genre and leave a later mark on the file
+
+**Found:** at review round two of #1244, U1025, 2026-12-01.
+
+**The mechanism.** A `tag set` record written before U1025 keeps no `genrehand`, so a restore leaves the mark as it is by design. When that record's genre is blank and the file now carries a later genre with its mark, the restore clears the genre and leaves the mark, and a pass that fills the blank genre afterwards writes a genre the mark then protects. `tag folder` and `tag guess` neither ask nor clear a mark.
+
+**Measured cost.** Driven on `restore_tags.befores` and `put_back`: the file reads no genre and a mark, `is_hand_set` true. The chain that produces it through the verbs (an old session, an unfile, a later pick, a restore across them) was not driven.
+
+**Closes when:** a restore that clears a marked field clears its mark too, or the fill only writers clear a stale mark in the same write. Ledger only.
+
+---
+
+## R-2370. tag retag counts no file it passed over as set by hand, so its report says nothing of them
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `retag.select` passes over a marked coarse file with `set-by-hand`, but the verb never shows `Selection.passed`, so a run reports `"set-by-hand": 0` in its job summary for such a file; only a file marked after the job was queued, which `retag_one` leaves, is counted. Under the shipped taxonomy no marking verb can produce a marked coarse genre (`tag set` and the phone refuse a coarse word, `review-selection-invalid`), so the input arises only from a mark that outlived its genre, which this card's fix round closed for the account's unfile.
+
+**Measured cost.** Six candidates were driven through the marking verbs and none produces the input; the report's silence is unmeasured beyond that.
+
+**Closes when:** the retag plan shows its passed files with their reasons, or the input is shown unreachable by a test. Ledger only.
+
+---
+
+## R-2371. A genre a person accepts on a tag retag review question is written with no hand mark
+
+**Found:** at review round one of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `tag retag` asks a person when it has no specific answer, and writes the genre the person accepts through `retag_one`, with `tags.write_genre`. That is a person's choice, and it carries no `genrehand` mark, so a later automatic pass is not told it was set by hand. The brief named three marking writers (`tag set`, `tag suggest --set`, the phone through `swipe apply`) and this was outside it.
+
+**Measured cost.** Driven: an accepted verdict wrote `Deep House` and the file reads unmarked. No later automatic pass that would overwrite a specific genre was driven: `tag retag` selects only coarse words and `tag remap` only words a tag job recorded, so the cost is unmeasured.
+
+**Closes when:** `retag_one` writes the mark with a genre that came from an accepted review answer, read back. Ledger only.
+
+---
+
+## R-2372. No test fails when organize's unfile stops reading back that the hand mark it cleared is gone
+
+**Found:** at review round two of #1244, U1025, 2026-12-01.
+
+**The mechanism.** `organize/mirror_edits.py: _write_tags` clears the hand mark of every field an unfile clears and reads back that none is still marked. Replacing that read back with `True` kills no test in `tests/test_organize_mirror_edits.py` (97 passed). The read back now asks `hand_marks.is_hand_set`, so a file whose tags cannot be read reads as still marked and is named untagged.
+
+**Measured cost.** Not driven: six containers were driven and none produces a clear that reports success and leaves the mark.
+
+**Closes when:** a test drives a clear that leaves the mark. Ledger only.
