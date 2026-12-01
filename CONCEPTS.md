@@ -1383,7 +1383,16 @@ An answer recorded only over the plan its screen showed: `crate run decide`
 given `--expect-digest`, refused and nothing recorded unless the run offers
 that digest for the gate now (U962). The menu bar app answers as the actor
 `app`, always bound on a gate that shows a plan, and mints the backup
-acknowledgment only by the ages rule a session's answer takes.
+acknowledgment only by the ages rule a session's answer takes. A paired
+phone's Approve does the same as its own id (see Phone actor).
+
+### Phone actor
+The actor a paired phone's Approve is recorded as (U1010): the phone's own id,
+`phone-` and twelve hex digits, on the gate, the backup acknowledgment and
+each applied answer's `applied_by`, so an audit tells a phone's tap from a
+session or the app. Like `session` and `app` it mints only by the ages rule,
+never the terminal rule, and its answer is always bound to the digest the
+phone's counts were read from.
 
 ### Playlist of yours
 A live playlist membership that keeps a row from removal because Cratekit
@@ -1427,7 +1436,8 @@ planner and writer, after the favourites and before any row leaves; a
 `verified` genre answer is a record only. With `swipe.auto_apply` on (U994),
 `swipe serve` runs it `--unattended` after each batch a phone sends, the
 dislikes and favourites only, answering its gate as `app`; see Unattended
-apply.
+apply. Any paired phone may also approve the whole plan, seeing its counts
+only, answering as the phone (U1010, see Phone actor).
 
 ### Unattended apply
 The one write to the live database with no person at its gate (U994):
