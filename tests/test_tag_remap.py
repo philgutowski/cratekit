@@ -1168,3 +1168,12 @@ def test_a_file_marked_after_the_plan_is_named_moved_and_not_written(machine, si
     assert tags.write_tags(path, {"genrehand": "2026-11-30"})
     assert did(remap.apply(machine, plan)) == remap.Written(0, 0, moved=(str(path),))
     assert genre_of(path) == OLD_POP
+
+
+def test_the_left_warning_counts_and_explains_a_file_set_by_hand(machine, silence):
+    """Mutation row M21 of U1025 survived: nothing read the warning for the new reason."""
+    marked = tagged(machine, silence, "marked", OLD_POP, "Pop")
+    assert tags.write_tags(marked, {"genrehand": "2026-11-30"})
+    (left,) = remap_cli._left(planned(machine))
+    assert left["message"].startswith("1 file(s) do not carry")
+    assert "(1 set-by-hand)" in left["message"] and "set-by-hand a genre a person" in left["message"]
