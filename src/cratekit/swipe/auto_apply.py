@@ -10,12 +10,14 @@ and answers with ``run decide --actor app --expect-digest DIGEST --continue``.
 No check the verb makes at a terminal is repeated here, and none is skipped:
 the copy, the rehearsal, the gate and the write handle each still refuse.
 
-**What waits.** Any refusal on the way is a wait, and writes nothing to the
-database: rekordbox or its agent running, a backup five days old or of
+**What waits.** Any refusal on the way is a wait, and one before the write
+writes nothing to the database: rekordbox or its agent running, a backup five days old or of
 unknown age, the library's volume away, a rehearsal that fails or differs, a
 plan that refuses, any gate but the one it answers. The reason is kept in the
 answers store with the run, the phone's History reads it beside each waiting
-answer, and the next batch tries again.
+answer, and the next batch tries again. A refusal the pass makes after rows
+have left or favourites were placed is kept as ``partly applied``, said so,
+and the next run finishes the rest.
 
 **One at a time.** A batch that arrives while a run is under way marks one
 more run, which starts when that one ends; two never run together.
@@ -55,6 +57,9 @@ APPLY = "apply"
 APPLIED = "applied"
 NOTHING = "nothing to apply"
 WAITED = "waiting"
+#: A refusal after rows had left or favourites were placed: part of the plan
+#: stands, and the next run finishes what is left.
+PARTLY = "partly applied"
 
 #: Why a run waited, each said to the phone.
 REKORDBOX = "rekordbox-running"
@@ -79,6 +84,18 @@ SAID: Mapping[str, str] = {
     REHEARSAL: "waits: the rehearsal on a copy of the library failed or differed, so nothing was written",
     PLAN: "waits: the plan refused, so nothing was written",
 }
+
+#: A waiting answer's words after a run that stopped part way.
+PARTLY_SAID = (
+    "waits: the last run applied part of its plan and then stopped; the rest applies at the next "
+    "sync, and crate restore list names the session that was written"
+)
+
+#: The answers an applier settles: a person's run applies all four kinds, the
+#: unattended run the first two. A like, a skip or an undo is never applied.
+APPLIED_KINDS: frozenset[answers.Kind] = frozenset(
+    {answers.Kind.DISLIKE, answers.Kind.FAVORITE, answers.Kind.VOCALS, answers.Kind.GENRE}
+)
 
 #: A waiting answer's words when nothing applies it on its own.
 BY_A_PERSON = "waits for a person to run crate swipe apply"
@@ -111,8 +128,13 @@ def dispatch(argv: Sequence[str]) -> Any:
 
 def _waited(cause: Cause, run_id: str | None) -> store.UnattendedRun:
     why = classify(cause)
+    detail = cause.detail or {}
+    # Display only, as ``classify`` is: the pass's own refusal after a write
+    # names the session it wrote, and the answers it did not settle still wait.
+    partly = "session_id" in detail or "favourites_session" in detail
     return store.UnattendedRun(
-        run_id=run_id or "", outcome=WAITED, reason=why, message=cause.message
+        run_id=run_id or "", outcome=PARTLY if partly else WAITED, reason=why,
+        message=cause.message,
     )
 
 
@@ -121,8 +143,16 @@ def _gate_of(envelope: Any) -> str | None:
     return None if cause is None else (cause.detail or {}).get("gate")
 
 
-def run_once(cfg: config.Config, *, run: Dispatch = dispatch) -> store.UnattendedRun:
-    """Mint by the ages, ask the verb, answer its one gate as the app, and keep what happened."""
+def run_once(cfg: config.Config, *, run: Dispatch = dispatch) -> store.UnattendedRun | None:
+    """Mint by the ages, ask the verb, answer its one gate as the app, and keep what happened.
+
+    The configuration is read again, as the verb reads it, so the acknowledgment is
+    minted for the library the verb then opens; a setting turned off since the
+    service started runs nothing.
+    """
+    cfg = config.load()
+    if not cfg.swipe.auto_apply:
+        return None
     started = timestamp()
     try:
         found = _drive(cfg, run)
@@ -171,13 +201,22 @@ def _unknown(envelope: Any) -> Cause:
     )
 
 
-def said(last: store.UnattendedRun | None, *, on: bool, kind: str) -> str:
-    """What a phone shows beside one waiting answer."""
-    if not on or answers.Kind(kind) not in UNATTENDED_KINDS:
+def said(last: store.UnattendedRun | None, *, on: bool, kind: str) -> str | None:
+    """What a phone shows beside one waiting answer, or None for an answer no
+    applier settles (a like, a skip, an undo), whose own reason stands."""
+    found = answers.Kind(kind)
+    if found not in APPLIED_KINDS:
+        return None
+    if not on or found not in UNATTENDED_KINDS:
         return BY_A_PERSON
-    if last is None or last.outcome != WAITED:
+    if last is None or last.outcome == APPLIED:
         return NEXT_SYNC
-    return SAID.get(last.reason, SAID[PLAN])
+    if last.outcome == PARTLY:
+        return PARTLY_SAID
+    if last.outcome == WAITED:
+        return SAID.get(last.reason, SAID[PLAN])
+    # Nothing to apply: the plan left it, so nothing said is truer than a promise.
+    return None
 
 
 @dataclass
@@ -237,7 +276,7 @@ class Runner:
 
 
 __all__ = [
-    "APPLIED", "BACKUP", "BY_A_PERSON", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
+    "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
     "REKORDBOX", "Runner", "SAID", "VERB", "VOLUME", "WAITED", "classify", "dispatch",
     "run_once", "said",
 ]

@@ -358,7 +358,7 @@ def test_a_four_day_old_backup_applies_and_a_five_day_old_one_waits_even_under_a
 
 
 def test_a_gate_other_than_the_one_it_answers_is_a_wait_and_never_answered(
-    tree, db, switched, tmp_path, offline
+    tree, db, switched, tmp_path, offline, monkeypatch
 ):
     cfg = switched
     asked = []
@@ -372,9 +372,75 @@ def test_a_gate_other_than_the_one_it_answers_is_a_wait_and_never_answered(
         asked.append(list(argv))
         return Other()
 
+    # Even with a confirm offer on the run, another gate is never answered.
+    monkeypatch.setattr(
+        gates, "load", lambda _run: type("S", (), {"offers": {auto_apply.GATE: "d"}})()
+    )
     found = auto_apply.run_once(cfg, run=run)
     assert (found.outcome, found.reason) == (auto_apply.WAITED, auto_apply.PLAN)
     assert asked == [list(auto_apply.VERB)]
+    assert (auto_apply.GATE, auto_apply.APPLY) == (apply_cli.CONFIRM_GATE, "apply")
+
+
+def test_a_refusal_after_rows_left_is_kept_as_partly_applied_and_said_so(
+    tree, db, switched, tmp_path, offline, monkeypatch
+):
+    cfg = switched
+    _ready(tree, db, cfg)
+    real = deletion_run.finish_removed
+
+    def stopped(*args, **kwargs):
+        raise refuse("rekordbox-running", "rekordbox opened while the files were finished")
+
+    monkeypatch.setattr(deletion_run, "finish_removed", stopped)
+    app = _app(cfg)
+    phone, token = _pair(app)
+    _send(app, cfg, phone, token, ("1", "dislike"))
+    app.runner.join()
+    last = _last(cfg)
+    assert (last.outcome, last.reason) == (auto_apply.PARTLY, auto_apply.REKORDBOX), last
+    assert "1" not in _rows(cfg)
+    assert _history(app, token)["1:dislike"] == (str(answers.State.WAITING), auto_apply.PARTLY_SAID)
+    monkeypatch.setattr(deletion_run, "finish_removed", real)
+    _send(app, cfg, phone, token, ("3", "like"), start=5)
+    app.runner.join()
+    assert _history(app, token)["1:dislike"][0] == str(answers.State.APPLIED)
+
+
+def test_a_like_a_skip_and_a_kept_dislike_carry_no_false_wait(tree, db, switched, tmp_path, offline):
+    cfg = switched
+    app, token = _served(tree, db, cfg, ("2", "dislike"), ("3", "like"), ("4", "skip"))
+    assert _last(cfg).outcome == auto_apply.NOTHING
+    shown = _history(app, token)
+    assert shown["3:like"] == (str(answers.State.WAITING), "")
+    assert shown["4:skip"] == (str(answers.State.WAITING), "")
+    # Kept by a playlist of yours, the plan leaves it: nothing promised.
+    assert shown["2:dislike"] == (str(answers.State.WAITING), "")
+
+
+def test_with_the_setting_off_a_like_promises_no_person_will_apply_it(tree, db, on, tmp_path, offline):
+    cfg = on
+    _ready(tree, db, cfg)
+    app = _app(cfg)
+    phone, token = _pair(app)
+    _send(app, cfg, phone, token, ("1", "dislike"), ("3", "like"))
+    shown = _history(app, token)
+    assert shown["1:dislike"][1] == auto_apply.BY_A_PERSON
+    assert shown["3:like"][1] == ""
+
+
+def test_a_setting_turned_off_since_the_service_started_runs_nothing(
+    tree, db, switched, on, tmp_path, offline, monkeypatch
+):
+    cfg = switched
+    _ready(tree, db, cfg)
+    before = _database(cfg)
+    app = _app(cfg)
+    monkeypatch.setattr(config, "load", lambda *args, **kwargs: on)
+    phone, token = _pair(app)
+    _send(app, cfg, phone, token, ("1", "dislike"))
+    app.runner.join()
+    assert _database(cfg) == before and _last(cfg) is None
 
 
 # One at a time
@@ -450,11 +516,3 @@ def test_no_path_launches_rekordbox(tree, db, switched, tmp_path, offline, monke
     }
     assert not names & {"subprocess", "Popen", "system", "launch", "open_rekordbox", "quit"}
     assert "rekordbox_running" not in source
-
-
-def test_it_answers_no_gate_but_the_confirm_gate_and_only_with_apply():
-    tree_ = ast.parse(Path(auto_apply.__file__).read_text(encoding="utf-8"))
-    assert auto_apply.GATE == apply_cli.CONFIRM_GATE
-    assert auto_apply.APPLY == "apply"
-    assert auto_apply.VERB == ("swipe", "apply", "--unattended")
-    assert tree_ is not None

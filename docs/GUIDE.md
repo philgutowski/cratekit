@@ -1629,7 +1629,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   nothing in it is recorded; the phone then sends each answer alone, so an
   answer held under an old pairing stays in its History with the Mac's reason.
 - **Applying on its own.** With `swipe.auto_apply = true` under `[swipe]`
-  (off as shipped, read when `swipe serve` starts), each batch a phone sends
+  (off as shipped, read when `swipe serve` starts and again before each run), each batch a phone sends
   starts one `crate swipe apply --unattended` run once it is recorded, with
   nobody at the gate: the dislikes and the favourites only, since a vocals
   answer and a genre chosen wait for a person to run `crate swipe apply`. The
@@ -1637,11 +1637,13 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   answers the gate as `app`, bound to the digest the run showed, so every
   check the verb makes at a terminal still runs, the rehearsal included. One
   run at a time; a batch that arrives during one is applied by the run after
-  it. It writes nothing and waits while rekordbox or its agent runs, while
+  it. It waits, writing nothing, while rekordbox or its agent runs, while
   either backup is five days old or its age is unknown, while the library's
   volume is away, when the rehearsal fails or differs, or when the plan
-  refuses; the phone's History names the reason beside each waiting answer,
-  and the next batch tries again. It never starts or quits rekordbox. Each
+  refuses; the phone's History names the reason beside each waiting
+  dislike and favourite, and the next batch tries again. Should one of those
+  happen in the seconds after rows have left, the run is kept as partly
+  applied, History says so, and the next run finishes the rest. It never starts or quits rekordbox. Each
   applied answer records its run, who answered (`app`) and when: History
   says so, and `crate swipe verdicts --state applied` gives it as
   `applied_by`, beside `waits` on each waiting answer.

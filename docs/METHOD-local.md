@@ -51,8 +51,9 @@ rekordbox: `crate swipe verdicts --state applied` lists each answer applied,
 its `applied_by` naming the run, the actor (`app` for the service) and the
 time; `crate swipe verdicts --state waiting` gives each waiting answer's
 `waits`, the reason the last unattended run waited; `crate run show RUN`
-reads that run's gate, `recorded by app`. A removal is undone with `crate
-restore` on the session its run's warnings name, as for one a person approved.
+reads that run's gate, `recorded by app`. A removal is undone as one a person
+approved: `crate restore list` names its session, and `crate restore run`
+takes that session back.
 
 ## The board stays true on its own
 

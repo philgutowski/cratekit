@@ -387,7 +387,8 @@ class App:
         """The store's reason, or for a waiting answer why it waits, and for an applied
         one who applied it, on which run and when (U994)."""
         if row.state is answers.State.WAITING:
-            return auto_apply.said(last, on=self.runner is not None, kind=str(row.answer.kind))
+            waits = auto_apply.said(last, on=self.runner is not None, kind=str(row.answer.kind))
+            return row.reason if waits is None else waits
         found = by.get(row.arrival)
         if row.state is answers.State.APPLIED and found is not None:
             return f"applied by {found.actor} on run {found.run_id} at {found.applied_at}"
