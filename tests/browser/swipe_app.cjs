@@ -887,6 +887,60 @@ const scenarios = {
     return page;
   },
 
+  async energy_pack_before_update(browser) {
+    // A track dealt with no word on the split (a pack from before U1023, or a
+    // taxonomy the Mac could not read) takes an energy answer, with no mark.
+    const fake = new Fake({ address: () => ({ energy_split: undefined, energy_band: undefined, hand_energy: undefined }) });
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    const state = await page.evaluate(() => ["low", "medium", "high"].map((v) => {
+      const b = document.querySelector(`#energy-${v}`);
+      return [b.disabled, b.classList.contains("model"), b.querySelector(".tag").textContent];
+    }));
+    assert.deepEqual(state, [[false, false, ""], [false, false, ""], [false, false, ""]]);
+    await page.click("#energy-medium");
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind, o.answer.value]),
+      [[id, "energy", "medium"]]);
+    return page;
+  },
+
+  async energy_no_split_shows_no_marks(browser) {
+    // A bucket with no split shows neither the model's band nor a hand answer as given.
+    const fake = new Fake({ address: () => ({ energy_split: false, energy_band: "high", hand_energy: "low" }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    const marks = await page.evaluate(() => ["low", "medium", "high"].map((v) => {
+      const b = document.querySelector(`#energy-${v}`);
+      return [b.classList.contains("model"), b.classList.contains("chosen")];
+    }));
+    assert.deepEqual(marks, [[false, false], [false, false], [false, false]]);
+    return page;
+  },
+
+  async energy_undo_a_correction(browser) {
+    // Undoing an energy correction puts back the answer the Mac already holds.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await page.click("#energy-high");
+    await send(page);
+    await settle(page, fake, 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]").length === 0);
+    await page.click("#energy-low");
+    await page.click("#history-button");
+    await page.waitForSelector("#history-list .undo");
+    await page.click("#history-list .undo >> nth=0");
+    await page.click("#screen-history [data-close]");
+    const marks = await page.evaluate(() => [
+      document.querySelector("#energy-high").classList.contains("chosen"),
+      document.querySelector("#energy-low").classList.contains("chosen"),
+      document.querySelector("#energy-high .tag").textContent,
+    ]);
+    assert.ok(marks[0] && !marks[1], "the answer the Mac holds is shown again");
+    assert.match(marks[2], /you/);
+    return page;
+  },
+
   async energy_offline_undo(browser) {
     // An energy answer given offline is held and undoable, and sent on return.
     const fake = new Fake();

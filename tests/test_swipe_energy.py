@@ -193,7 +193,29 @@ def test_a_taxonomy_without_three_bands_or_unread_splits_nothing():
     two = dataclasses.replace(
         declared, energy=dataclasses.replace(declared.energy, bands=declared.energy.bands[1:]))
     assert deal_cli.energy_of(two, "Deep House", 9) == (None, False)
-    assert deal_cli.energy_of(None, "Deep House", 9) == (None, False)
+    assert deal_cli.energy_of(None, "Deep House", 9) == (None, None), "unread is unknown, not no split"
+
+
+def test_a_single_sub_named_like_a_band_is_still_no_split():
+    declared = _default()
+    text = taxonomy.shipped_template_text("default").replace(
+        'single_sub = { id = "chill_ambient_all"', 'single_sub = { id = "low"')
+    assert text != taxonomy.shipped_template_text("default")
+    assert deal_cli.energy_of(taxonomy.load_taxonomy(text), "Chill / Ambient", 2) == (None, False)
+    assert deal_cli.energy_of(declared, "Chill / Ambient", 2) == (None, False)
+
+
+def test_an_unreadable_taxonomy_deals_the_split_unknown(library):  # noqa: F811 - the fixture imported above
+    from cratekit.core import config as core_config
+
+    _set_genre("2", "Deep House")
+    active = core_config.state_path("taxonomy_active", library)
+    active.parent.mkdir(parents=True, exist_ok=True)
+    active.write_text("this is [not toml", encoding="utf-8")
+    code, out, err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
+    assert code == int(ExitCode.OK), err or out
+    (item,) = json.loads(out)["data"]["items"]
+    assert (item["energy_band"], item["energy_split"]) == (None, None)
 
 
 def _set_genre(content_id, genre):

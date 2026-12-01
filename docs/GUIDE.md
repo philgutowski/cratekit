@@ -1615,8 +1615,8 @@ crate swipe deal phone-a --count 20 --playlist 1234
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
   `--seed` repeats a shuffle.
 - **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
-  was kept or marked 365, counted from the phone's own time of the swipe; a vocals or
-  genre answer alone starts none. A track whose latest swipe from any phone is
+  was kept or marked 365, counted from the phone's own time of the swipe; a vocals,
+  genre or energy answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
   for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
@@ -1775,7 +1775,10 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the model's energy level files the track in within its genre folder is
   marked, and a tap records your band, held offline and undoable like a
   vocals answer, without moving the card on. A genre folder with no energy
-  split shows them greyed, marked "no split". The Mac keeps the answer, the
+  split, one that files by source genre instead, or a taxonomy whose energy is
+  not three bands, shows them greyed, marked "no split". When the Mac could
+  not read its taxonomy, or the track was carried from before this button
+  existed, they stay live with no band marked. The Mac keeps the answer, the
   latest standing per track, and `crate swipe verdicts` lists it waiting:
   nothing is written to the library from it yet (U1024 will).
 - **Always a track ready.** At least three tracks wait with their clips and

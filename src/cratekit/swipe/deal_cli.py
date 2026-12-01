@@ -188,7 +188,8 @@ def _model_vocals(path: Path | None, cut: float | None) -> str | None:
 
 
 def _declared(cfg: config.Config) -> taxonomy.Taxonomy | None:
-    """The active taxonomy, or None when it cannot be read: the deal then marks no band."""
+    """The active taxonomy, or None when it cannot be read: the deal then marks no
+    band and says the split is unknown."""
     try:
         return active_taxonomy.load(cfg)
     except CratekitError:
@@ -197,26 +198,30 @@ def _declared(cfg: config.Config) -> taxonomy.Taxonomy | None:
 
 def energy_of(
     declared: taxonomy.Taxonomy | None, genre: str, level: int | None
-) -> tuple[str | None, bool]:
+) -> tuple[str | None, bool | None]:
     """The track's energy band as the phone names it, and whether its bucket splits by energy.
 
-    Through :func:`routing.energy_sub`, as routing files the track: the bucket the
-    row's genre resolves to splits when its lowest level lands in the taxonomy's
-    first band. Low, Med and High name a three way split only, so a taxonomy with
-    another count of bands splits nothing here. The band is the place of the sub
-    ``energy_sub`` gives among the bands, so a band with the id ``med`` reads
-    ``medium``; no reading gives no band on a bucket that splits.
+    The bucket the row's genre resolves to splits when it routes by energy, not by
+    source genre, and the taxonomy and the bucket both enable energy: the tiers of
+    :func:`routing.energy_sub`, read off the declaration. Low, Med and High name a
+    three way split only, so a taxonomy with another count of bands splits nothing
+    here. The band is the place of the sub ``energy_sub`` gives among the bands, so
+    a band with the id ``med`` reads ``medium``; no reading gives no band on a
+    bucket that splits. With no taxonomy to read the split is None, unknown, and
+    the phone leaves the buttons live rather than say a genre is not split.
     """
-    if declared is None or len(declared.energy.bands) != len(answers.ENERGY_VALUES):
+    if declared is None:
+        return None, None
+    if len(declared.energy.bands) != len(answers.ENERGY_VALUES):
         return None, False
-    bands = [band.id for band in declared.energy.bands]
-    bucket = routing.resolve_bucket(declared, genre).bucket_id
-    lowest = routing.energy_sub(declared, bucket, declared.energy.bands[0].max, source_genre=genre)
-    if lowest is None or lowest.id != bands[0]:
+    bucket_id = routing.resolve_bucket(declared, genre).bucket_id
+    bucket = declared.bucket(bucket_id)
+    if bucket.sub_by_source is not None or not (declared.energy.enabled and bucket.energy.enabled):
         return None, False
     if level is None:
         return None, True
-    sub = routing.energy_sub(declared, bucket, level, source_genre=genre)
+    sub = routing.energy_sub(declared, bucket_id, level, source_genre=genre)
+    bands = [band.id for band in declared.energy.bands]
     if sub is None or sub.id not in bands:
         return None, True
     return answers.ENERGY_VALUES[bands.index(sub.id)], True

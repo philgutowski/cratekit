@@ -221,5 +221,6 @@ def test_the_scenarios_cover_the_brief() -> None:
         "cleared_pack", "two_phones", "rapid_swipes",
         # U1023: the energy answer.
         "energy_answer", "energy_hand_answer_shown", "energy_no_split", "energy_offline_undo",
+        "energy_pack_before_update", "energy_no_split_shows_no_marks", "energy_undo_a_correction",
     }
 

@@ -70,7 +70,7 @@
             "vocals": "yes, no or null: the model's answer",
             "hand_vocals": "yes, no or null: the standing hand answer",
             "energy_band": "low, medium, high or null: the band the model's level files the track in, through routing.energy_sub over the active taxonomy (U1023)",
-            "energy_split": "true or false: whether the track's bucket splits by energy into three bands; false disables the energy buttons",
+            "energy_split": "true, false or null: whether the track's bucket splits by energy into three bands; false disables the energy buttons, null (the taxonomy could not be read) or an absent field leaves them live with no mark",
             "hand_energy": "low, medium, high or null: the standing hand energy answer",
             "favorite": "true or false",
             "clip": "the address of this track's clip, a path under the prefix",

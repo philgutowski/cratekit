@@ -170,11 +170,14 @@ function renderJudge(track) {
     $(".tag", button).textContent = tags.join(" · ");
     button.disabled = !track;
   }
-  // Energy (U1023): the model's band marked, the hand answer chosen. Only a track
-  // whose bucket the Mac says splits by energy can take one.
-  const split = Boolean(track) && track.energy_split === true;
+  // Energy (U1023): the model's band marked, the hand answer chosen. A track whose
+  // bucket the Mac says does not split by energy takes none; one dealt with no
+  // word on the split (a pack from before U1023, a taxonomy the Mac could not
+  // read) takes one, with no mark, since the Mac records it either way.
+  const split = Boolean(track) && track.energy_split !== false;
   for (const value of ENERGY) {
     const button = $(`#energy-${value}`);
+    if (!button) continue;
     const hand = track ? (track.energyLocal || track.hand_energy) : null;
     const model = split && track.energy_band === value;
     button.classList.toggle("chosen", split && hand === value);
@@ -186,7 +189,8 @@ function renderJudge(track) {
     $(".tag", button).textContent = tags.join(" · ");
     button.disabled = !split;
   }
-  $(".energy").title = track && !split ? "This genre is not sorted by energy" : "";
+  const group = $(".energy");
+  if (group) group.title = track && !split ? "This genre is not sorted by energy" : "";
   const genre = track ? (track.genreLocal || track.genre) : "";
   $("#genre-label").textContent = genre || "No genre";
   const verify = $("#genre-verify");
@@ -279,9 +283,11 @@ for (const button of [$("#vocals-yes"), $("#vocals-no")]) {
 }
 
 for (const value of ENERGY) {
-  $(`#energy-${value}`).addEventListener("click", () => {
+  const button = $(`#energy-${value}`);
+  // A shell cached from before U1023 has no energy buttons; the next load brings them.
+  if (button) button.addEventListener("click", () => {
     const track = queue.current;
-    if (!track || track.energy_split !== true) return;
+    if (!track || track.energy_split === false) return;
     remember(track, "energy");
     outbox.add(track, "energy", value);
     track.energyLocal = value;
