@@ -7,8 +7,10 @@ roll back. One locked JSON document, each map carried through every write:
 ``dated`` ones (U123); ``sets`` and ``set_folders`` (R-837, U142), a root
 folder's NAME to its identifier; ``kind_folders`` (U131); ``mirrors`` (U147)
 with each playlist's ``agreed`` snapshot (U201), ``mirror_links`` and
-``mirror_misses`` (R-1031). :func:`product_made` says which playlists the
-product made (R-836), the only ones that may lose a track.
+``mirror_misses`` (R-1031); ``dislikes`` (U1001), each disliked version's
+removal from the synced playlists. :func:`product_made` says which playlists the
+product made (R-836); beside a pair, the only ones that may lose a track, but
+for a dislike's reserved removal (:mod:`.ledger_dislikes`).
 
 The reservations live in :mod:`.ledger_reserve` and the settlement in
 :mod:`.ledger_settle`, both named here so every caller and patch reads this module.
@@ -50,7 +52,7 @@ def _refused(cfg: config.Config, what: str) -> CratekitError:
 #: Every map the document holds, in the order an empty one is made.
 _MAPS = (
     "playlists", "hearts", "labels", "sets", "set_folders", "kind_folders", "mirrors",
-    "mirror_links", "mirror_misses",
+    "mirror_links", "mirror_misses", "dislikes",
 )
 
 
@@ -153,6 +155,8 @@ def _parsed(path, raw: Mapping[str, Any]) -> dict[str, Any]:
             and isinstance(value.get("under"), list)
             and str(content_id) not in linked
         },
+        # U1001. Each disliked version's removal from the synced playlists.
+        "dislikes": dislikes_document(raw.get("dislikes", {})),
     }
 
 
@@ -643,6 +647,15 @@ def _made_in(document: dict, wanted: str) -> bool:
     return any(str(entry.get("remote_id") or "") == wanted for entry in _mirrored(document))
 
 
+from cratekit.modules.outbound.ledger_dislikes import (  # noqa: E402, F401
+    dislike_removed,
+    dislike_reserved,
+    dislikes_document,
+    record_dislike_removal,
+    reserve_dislike_removal,
+    settle_dislikes,
+    settled_dislikes,
+)
 from cratekit.modules.outbound.ledger_reserve import (  # noqa: E402, F401
     GROWN_DENOMINATOR,
     GROWN_NUMERATOR,

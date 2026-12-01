@@ -9,8 +9,9 @@ by, and :func:`open_account`.
 **THE REMOVALS, BECAUSE THE PROTOCOL DECLARES THEM (R-836).** The suite's scan
 of the adapter's files admits one removal call on the client inside each of
 four members and nowhere else. ``remove_tracks`` takes tracks off a playlist the
-outbound ledger records as the product's or the pairs name, and refuses any
-other before a provider call; ``remove_playlist`` (U123) is that rule for a
+outbound ledger records as the product's or the pairs name, or one a dislike's
+removal holds reserved in the ledger (U1001), and refuses any other before a
+provider call; ``remove_playlist`` (U123) is that rule for a
 whole playlist. The account root's ``remove_root_playlist`` and
 ``remove_legacy_folder`` (U143) remove what the product did not create, each
 narrowed to a kind the provider's own answer must confirm before anything is
@@ -618,16 +619,20 @@ class TidalAccount(Reads):
         self._members[playlist_id] = members
         return members
 
-    def _vouched(self, identifier: str, kept: str) -> None:
+    def _vouched(self, identifier: str, kept: str, *, removal: bool = False) -> None:
         """Refuse, before any provider call, a playlist nothing vouches for changing.
 
-        TWO RECORDS VOUCH, AND ONLY TWO: the outbound ledger, for a playlist the
+        TWO RECORDS VOUCH FOR ANY CHANGE: the outbound ledger, for a playlist the
         product made (R-836), and the playlist pairs, for one of the author's own
         the author marked to stay the same list as a rekordbox playlist (U130).
-        ``kept`` says what was not done.
+        A THIRD VOUCHES FOR A ``removal`` ALONE (U1001): a dislike's removal the
+        ledger holds reserved on that playlist, which ``swipe unlist`` writes
+        just before the call and releases after it. ``kept`` says what was not done.
         """
         if self._cfg is not None and (
-            ledger.product_made(self._cfg, identifier) or pairs.paired(self._cfg, identifier)
+            ledger.product_made(self._cfg, identifier)
+            or pairs.paired(self._cfg, identifier)
+            or (removal and ledger.dislike_reserved(self._cfg, identifier))
         ):
             return
         raise _refused(
@@ -828,7 +833,7 @@ class TidalAccount(Reads):
         """
         identifier = str(playlist_id)
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
-        self._vouched(identifier, "no track was taken off it")
+        self._vouched(identifier, "no track was taken off it", removal=True)
         asked = set(wanted)
         doing = f"take {len(wanted)} tracks off the playlist {identifier}"
         playlist, before = (
