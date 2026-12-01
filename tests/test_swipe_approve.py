@@ -234,7 +234,7 @@ def test_a_body_that_is_not_an_approval_is_refused(tree, db, fresh, tmp_path, of
 
 @pytest.mark.parametrize("name", ["rekordbox", "agent", "five days", "unknown age", "volume away",
                                   "rehearsal fails", "plan refuses"])
-def test_each_mac_rule_refuses_writes_nothing_and_the_status_line_says_why(
+def test_each_mac_rule_refuses_writes_nothing_and_the_reply_says_why(
     tree, db, fresh, tmp_path, offline, monkeypatch, name
 ):
     cfg = fresh
@@ -250,8 +250,11 @@ def test_each_mac_rule_refuses_writes_nothing_and_the_status_line_says_why(
     last = _last(cfg)
     assert (last.outcome, last.reason) == (auto_apply.WAITED, reason), last
     said = {auto_apply.REKORDBOX: status.REKORDBOX_OPEN, auto_apply.BACKUP: status.BACKUP_STALE}
-    # With the setting off, as shipped, the line still names rekordbox or the backup.
-    assert _status(app, token)["reason"] == said.get(reason, status.NEEDS_PERSON)
+    # The reply names the status line's code, which the phone shows until its next
+    # status read; the Mac's own status, with the setting off, keeps U1009's reading,
+    # since nothing here would lift a wait it said (the review's round one).
+    assert reply.json()["reason"] == said.get(reason, status.NEEDS_PERSON)
+    assert _status(app, token)["reason"] == status.NEEDS_PERSON
 
 
 @pytest.mark.parametrize("name", ["five days", "unknown age"])
@@ -441,3 +444,31 @@ def test_a_run_that_offers_another_plan_than_the_phone_saw_writes_nothing(
     assert (reply.status, reply.json()["error"]["code"]) == (409, "approval-stale"), reply.body
     _untouched(cfg, before)
     assert _last(cfg).reason == auto_apply.STALE
+
+
+def test_a_never_removes_phone_counts_a_stopped_passs_rows_to_finish_as_removals(
+    tree, db, fresh, tmp_path, offline, monkeypatch
+):
+    """A pass stopped after its rows left leaves them to finish, which moves their files to
+    the Trash: a removal, so a never removes phone sees it counted and approves nothing."""
+    from cratekit.core.cause import refuse
+    from cratekit.deletion import run as deletion_run
+
+    cfg = fresh
+    app, _phone, token = _waiting(tree, db, cfg, ("1", "dislike"))
+    real = deletion_run.finish_removed
+
+    def stopped(*_args, **_kwargs):
+        raise refuse("rekordbox-running", "rekordbox opened while the files were finished")
+
+    monkeypatch.setattr(deletion_run, "finish_removed", stopped)
+    assert _approve(app, token, _shown(app, token)["digest"]).status == 409
+    assert "1" not in _rows(cfg) and _file(cfg, "1").exists()
+    monkeypatch.setattr(deletion_run, "finish_removed", real)
+    marker, marker_token = _pair(app, cap="mark")
+    _send(app, cfg, marker, marker_token, ("4", "favorite"))
+    shown = _shown(app, marker_token)
+    assert shown["counts"]["remove"] == 1, shown
+    reply = _approve(app, marker_token, shown["digest"])
+    assert (reply.status, reply.json()["error"]["code"]) == (403, "approval-not-allowed"), reply.body
+    assert _file(cfg, "1").exists()

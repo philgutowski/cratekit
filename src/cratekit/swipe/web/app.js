@@ -531,8 +531,8 @@ function statusLine(facts, now, fresh) {
   const mine = Number(facts.waiting) || 0;
   if (applyingMine(facts, fresh)) return "Applying your answers on the Mac";
   // The reason is the Mac's, over every phone's answers: said here only when
-  // this phone has answers of its own waiting.
-  let line = mine ? WAITS[facts.reason] || "" : "";
+  // this phone has answers of its own waiting, or its own Approve was refused (U1010).
+  let line = mine || facts.refused ? WAITS[facts.reason] || "" : "";
   const last = facts.last_apply;
   if (!line && last) {
     const at = Date.parse(last.at);
@@ -628,13 +628,21 @@ $("#approve-button").addEventListener("click", async () => {
   if (!shown) return;
   $("#approve-button").disabled = true;
   try {
-    await api.approve(shown.digest);
-    toast("Applied on the Mac.");
+    const reply = await api.approve(shown.digest);
+    toast(reply.outcome === "applied" ? "Applied on the Mac." : "Nothing to apply on the Mac.");
   } catch (error) {
-    // A plan changed since reads its new counts; a refusal by the Mac's rules is
-    // said here and on the status line, read again below.
     if (error.status !== 401) toast(error.message);
+    if (error.code === "approval-waits" && WAITS[error.reason] && heldStatus) {
+      // The Mac's rules refused: the status line says why until the next status
+      // read after the next sync, since with applying on its own off nothing on
+      // the Mac lifts that wait. The counts wait for that read too.
+      heldStatus = { facts: { ...heldStatus.facts, reason: error.reason, applying: false, refused: true }, readAt: Date.now() };
+      renderStatus(true);
+      hideApproval();
+      return;
+    }
   }
+  // A plan changed since, or applied: the status and the counts are read again.
   hideApproval();
   refreshStatus();
 });

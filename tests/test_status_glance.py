@@ -771,7 +771,7 @@ def test_answers_waiting_on_rekordbox_or_a_stale_backup_raise_attention(cfg, why
 
 @pytest.mark.parametrize("run,on", [
     (("waiting", "volume-away"), True), (("applied", ""), True), (None, True),
-    (("waiting", "volume-away"), False),
+    (("waiting", "rekordbox-running"), False),
 ])
 def test_any_other_wait_leaves_attention_alone(cfg, run, on):
     backed_up(cfg)
@@ -779,16 +779,6 @@ def test_any_other_wait_leaves_attention_alone(cfg, run, on):
     found = glance_of(_auto_apply(cfg, on))
     assert found["swipe"]["waiting"] == {"phone-1": 1}
     assert found["attention"] == status_glance.OK
-
-
-@pytest.mark.parametrize("why", ["rekordbox-running", "backup-not-fresh"])
-def test_with_the_setting_off_a_phones_approval_that_waited_still_raises_attention(cfg, why):
-    """U1010: a phone's Approve keeps its wait as the last run with the setting off, and
-    the phone's status line and the glance both say why it waited."""
-    backed_up(cfg)
-    _swiped(cfg, run=("waiting", why))
-    found = glance_of(_auto_apply(cfg, False))
-    assert found["attention"] == status_glance.SWIPES_WAITING
 
 
 def test_a_recorded_wait_with_nothing_waiting_leaves_attention_alone(cfg):

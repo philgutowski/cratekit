@@ -82,14 +82,19 @@ async function call(path, { method = "GET", body, signal, raw = false } = {}) {
   if (!response.ok) {
     let code = "refused";
     let message = `The Mac refused (${response.status}).`;
+    let reason = "";
     try {
       const document = await response.json();
       if (document && document.error) {
         code = String(document.error.code || code);
         message = String(document.error.message || message);
+        // U1010: an Approve the Mac's rules refused names the status code that says why.
+        if (typeof document.reason === "string") reason = document.reason;
       }
     } catch { /* not JSON: the status says enough */ }
-    throw new ApiError(response.status, code, message);
+    const error = new ApiError(response.status, code, message);
+    error.reason = reason;
+    throw error;
   }
   if (raw) return response.blob();
   const document = await response.json();

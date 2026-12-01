@@ -158,9 +158,12 @@ class Fake {
     if (url.pathname === "/api/v1/approval") return json(200, { version: 1, ...this.approval });
     if (url.pathname === "/api/v1/approve") {
       this.approvals.push(request.postDataJSON());
-      const [code, error] = this.approveReplies.shift() || [200, null];
-      if (error) return json(code, { version: 1, error: { code: error, message: `refused: ${error}` } });
-      return json(200, { version: 1, outcome: "applied", run_id: "r9" });
+      const [code, error, reason] = this.approveReplies.shift() || [200, null];
+      if (error) {
+        return json(code, { version: 1, error: { code: error, message: `refused: ${error}` },
+          ...(reason ? { reason } : {}) });
+      }
+      return json(200, { version: 1, outcome: code === 204 ? "nothing to apply" : "applied", run_id: "r9" });
     }
     return refuse(404, "not-found");
   }
@@ -371,6 +374,21 @@ const scenarios = {
     await page.waitForFunction(() => document.querySelector("#approval-counts").textContent
       === "To apply: remove 3, favourite 1, 2 genres");
     assert.deepEqual(fake.approvals, [{ digest: "d1" }]);
+    // The Mac's rules refused: the status line says why, though the Mac's own status
+    // reads a person is needed, until the next status read.
+    fake.approveReplies.push([409, "approval-waits", "rekordbox_open"]);
+    await page.click("#approve-button");
+    await page.waitForFunction(() => document.querySelector("#mac-status").textContent
+      .startsWith("Waiting: rekordbox is open") && document.querySelector("#approval").hidden);
+    // The next sync reads the status and the counts again.
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+    assert.ok((await statusText(page)).startsWith("Waiting: the Mac needs a person"));
+    // Nothing left to apply by the time it ran is said so, never as applied.
+    fake.approveReplies.push([204, null]);
+    await page.click("#approve-button");
+    await page.waitForFunction(() => document.querySelector("#toast").textContent === "Nothing to apply on the Mac.");
     // Approved: applied, and nothing more to approve.
     fake.status = { reason: "none", waiting: 0, applying: false, last_apply: {
       at: new Date(await page.evaluate(() => Date.now())).toISOString(), run_id: "r9",
@@ -379,7 +397,7 @@ const scenarios = {
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#approval").hidden
       && /^Applied just now, removed 3/.test(document.querySelector("#mac-status").textContent));
-    assert.deepEqual(fake.approvals, [{ digest: "d1" }, { digest: "d2" }]);
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }, { digest: "d2" }, { digest: "d2" }, { digest: "d2" }]);
     assert.ok(fake.log.filter((r) => r.path === "/api/v1/approve").every((r) => r.method === "POST"));
     return page;
   },

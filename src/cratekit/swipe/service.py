@@ -437,8 +437,11 @@ class App:
             return _error(code, reason, done.message)
         found = done.run
         if done.outcome in (auto_apply.WAITED, auto_apply.PARTLY) and found is not None:
-            # The Mac's rules refused: the status line reads the reason kept with the run.
-            return _error(409, approve.WAITS, found.message or auto_apply.SAID.get(found.reason, ""))
+            # The Mac's rules refused: the phone says why on its status line until it
+            # next reads the status, since with the setting off nothing lifts it here.
+            message = found.message or auto_apply.SAID.get(found.reason, "")
+            return _reply(409, {"error": {"code": approve.WAITS, "message": message},
+                                "reason": approve.status_code(found.reason)})
         return _reply(200, {"outcome": done.outcome, "run_id": "" if found is None else found.run_id})
 
     def _reason(self, row: answers.Recorded, last: store.UnattendedRun | None,

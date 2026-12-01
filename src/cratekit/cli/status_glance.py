@@ -291,8 +291,7 @@ def attention(found: Mapping[str, Any]) -> str:
     recorded ahead of now, which doctor fails since it satisfies every freshness
     test. ``backup-due`` when a portion is five days old or more, or its age is
     unknown, since could not tell is never fresh enough. ``swipes-waiting`` when
-    a phone's answers wait because rekordbox was open or a backup stale, the
-    last unattended run's or a phone's Approve's (U1010).
+    a phone's answers wait because rekordbox was open or a backup stale.
     """
     portions = _portions(found)
     future = str(backup_facts.AgeState.RECORDED_IN_THE_FUTURE)

@@ -299,8 +299,8 @@ first: `fail` when something it reads could not be read (the line names what)
 or a backup completion is recorded ahead of now, `gate` when a run
 waits at a gate, `running` when a job is running, `backup-due` when either
 backup portion is five days old or more or has no age on record,
-`swipes-waiting` when a phone's answers wait because the last unattended apply,
-or a phone's Approve (U1010), found rekordbox open or a backup stale, and otherwise `ok`. For an app or a script, `crate --output json status` carries
+`swipes-waiting` when a phone's answers wait because the last unattended apply
+found rekordbox open or a backup stale, and otherwise `ok`. For an app or a script, `crate --output json status` carries
 the same facts as one object, `data.summary.glance`: both backup ages, whether
 rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`
@@ -1815,9 +1815,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   Mac` while a run is under way with this phone's answers waiting, read again every five
   seconds until it ends. Offline it shows the last line it read and how long ago. It
   only reads, from the same facts `crate status` carries as `swipe`, and a
-  revoked phone is refused it as every route. A wait for rekordbox or a backup
-  is said whether `swipe.auto_apply` is on or off, since an Approve below
-  keeps its wait there too.
+  revoked phone is refused it as every route.
 - **Approving from the phone** (U1010). While answers wait for a person (the
   setting off, a vocals answer or a genre chosen waiting, or the last run
   waiting), any paired phone shows under the status line the counts of what
@@ -1832,7 +1830,9 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   since (new answers, another phone's Approve, a run of its own) is refused and
   the phone shows the new counts; rekordbox or its agent running, a stale
   backup, the volume away or a failed rehearsal refuse and write nothing, and
-  the status line says why. A phone paired as never removes (`--cap mark`)
+  the status line says why (`Waiting: rekordbox is open`) until the phone
+  next reads the Mac's status, since nothing on the Mac lifts that wait on
+  its own while `swipe.auto_apply` is off. A phone paired as never removes (`--cap mark`)
   approves only a plan that removes nothing; a revoked phone approves nothing.
   One apply runs at a time, a sync's or an Approve's, so two phones approving
   the same counts apply them once. The gate, the acknowledgment and History

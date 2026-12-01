@@ -22,7 +22,8 @@ plan, by Phillip's choice. Its Approve names that digest, and the Mac:
 Every rule of the Mac holds with no override: rekordbox or its agent running,
 a backup five days old or of unknown age, the volume away, a rehearsal that
 fails or differs, each refuses, writes nothing to the database, and is kept as
-the last run with its reason, which the phone's status line reads (U1009).
+the last run with its reason; the reply carries the status line's code for it,
+which the phone shows until it next reads the status (U1009).
 
 It never starts or quits rekordbox and answers no gate but the apply gate.
 
@@ -50,6 +51,7 @@ from cratekit.swipe import (
     phones,
     plan,
     rules,
+    status,
     store,
     vocals,
 )
@@ -148,6 +150,12 @@ def _kept(cfg: config.Config, found: store.UnattendedRun, started: str) -> Appro
 #: The error code of an approval the Mac's rules refused; the status line says why.
 WAITS = "approval-waits"
 
+def status_code(reason: str) -> str:
+    """The status line's code for a run's wait reason, as ``swipe.status`` says it."""
+    return {auto_apply.REKORDBOX: status.REKORDBOX_OPEN, auto_apply.BACKUP: status.BACKUP_STALE}.get(
+        reason, status.NEEDS_PERSON)
+
+
 #: How each outcome answers the phone: a status and an error code, or 200.
 HTTP: Mapping[str, tuple[int, str]] = {
     STALE: (409, "approval-stale"),
@@ -156,4 +164,4 @@ HTTP: Mapping[str, tuple[int, str]] = {
 }
 
 
-__all__ = ["COUNTS", "HTTP", "NOTHING_WAITS", "NOT_ALLOWED", "REVOKED", "STALE", "VERB", "WAITS", "Approval", "approve", "counts", "shown"]
+__all__ = ["COUNTS", "HTTP", "NOTHING_WAITS", "NOT_ALLOWED", "REVOKED", "STALE", "VERB", "WAITS", "status_code", "Approval", "approve", "counts", "shown"]
