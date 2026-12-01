@@ -324,6 +324,9 @@ const scenarios = {
     await page.click("#screen-history [data-close]");
     held = await outbox(page);
     assert.equal(held.length, 2, "an answer queued offline is undone");
+    const undone = given.find((id) => !held.some((one) => one.answer.content_id === id));
+    assert.equal((await packRows(page)).find((r) => r.content_id === undone).answer, "",
+      "the undone track is back in the deck");
     // Closed and opened again, still offline: the queue is as it was left.
     await page.reload();
     await startDeck(page);

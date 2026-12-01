@@ -1,0 +1,78 @@
+name = "u996"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_clip_kept_until_read_back"
+description = "app.js answer: delete the swiped track's row at the swipe instead of marking it, so a clip leaves before the Mac holds its answer"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  pack.answered(track.content_id, given.id).catch(() => 0);'''
+new = '''  pack.update((row) => row.content_id === track.content_id, () => null).catch(() => 0);'''
+
+[[rows]]
+id = "M2_already_recorded_reads_back"
+description = "pack READ_BACK: only recorded drops a clip, so a resend after a lost reply keeps it for ever"
+file = "src/cratekit/swipe/web/pack.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''export const READ_BACK = new Set(["recorded", "already recorded"]);'''
+new = '''export const READ_BACK = new Set(["recorded"]);'''
+
+[[rows]]
+id = "M3_nothing_sent_offline"
+description = "outbox.flush: send while the browser says it is offline, marking answers sent so undo no longer reaches them"
+file = "src/cratekit/swipe/web/outbox.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (navigator.onLine === false) return null;
+'''
+new = ''''''
+
+[[rows]]
+id = "M4_worker_leaves_routes"
+description = "sw.js fetch: answer and keep the Mac's routes too, so a stale reply could be served offline"
+file = "src/cratekit/swipe/web/sw.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;'''
+new = '''url.origin !== self.location.origin) return;'''
+
+[[rows]]
+id = "M5_shell_has_pack"
+description = "sw.js SHELL: leave pack.js out, so the app opened offline cannot load its deck"
+file = "src/cratekit/swipe/web/sw.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  "pack.js", "queue.js",'''
+new = '''  "queue.js",'''
+
+[[rows]]
+id = "M6_quota_caps_pack"
+description = "pack.dealOnce: a refused write fails the deal instead of capping the pack at what it holds"
+file = "src/cratekit/swipe/web/pack.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''        if (!error || error.name !== "QuotaExceededError") throw error;'''
+new = '''        throw error;'''
+
+[[rows]]
+id = "M7_undo_puts_back"
+description = "app.js putBack: an undone swipe leaves its track marked answered, so it never returns to the deck"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  if (!SWIPES.includes(entry.kind)) return;
+  pack.unanswer(entry.id)'''
+new = '''  return;
+  pack.unanswer(entry.id)'''
+
+[[rows]]
+id = "M8_cap_stops_dealing"
+description = "pack.wants: ignore the cap, so the phone deals tracks it has no space to store"
+file = "src/cratekit/swipe/web/pack.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (this.cap && rows.length >= this.cap) return false;
+'''
+new = ''''''

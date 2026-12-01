@@ -7,7 +7,8 @@ package data. The browser half, ``tests/browser/swipe_app.cjs``, needs Node with
 Playwright and a browser, which the Mac's battery cannot be assumed to have and
 for which no skip may be constructed here, so it is not collected by the suite:
 it is run by hand, ``node tests/browser/swipe_app.cjs <scenario>``, and its
-result is in the unit's record (docs/restart/u995.md).
+result is in the unit's record (docs/restart/u995.md, and docs/restart/u996.md
+for the pack and offline scenarios).
 """
 
 from __future__ import annotations
