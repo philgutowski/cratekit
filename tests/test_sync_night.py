@@ -791,6 +791,25 @@ def test_every_stop_waiting_mends_is_continued(plain, monkeypatch, reason):
     assert _status()["continue_pass"] == "pass-1"
 
 
+def test_the_night_record_carries_the_rehearsal_verdict_beside_the_gate_run(
+    machine, monkeypatch, tail
+):
+    """U964: the pass's rehearsal verdict, lifted from the landing's gate, is in the record."""
+    _ready(machine, monkeypatch, "101")
+    verdict = {"verdict": "differs-in-paths", "rehearsal_run": "r", "rehearsal_digest": "a",
+               "plan_digest": "b", "at": None, "lines": [], "fields": ["folder"]}
+    tail.landing = lambda _argv: _refused(
+        land._gate("land-run", shown={"rehearsal_verdict": verdict}), outcome="blocked"
+    )
+    drive(["sync", "night"])
+    record = _status()
+    assert record["gate_run"] == "land-run"
+    assert record["rehearsal_verdict"] == "differs-in-paths"
+    code, envelope = drive(["sync", "night", "--last"])
+    rows = {row["key"]: row["detail"] for row in envelope["data"]["checks"]}
+    assert rows["sync.night.rehearsal_verdict"] == "differs-in-paths"
+
+
 def test_a_track_the_download_refused_is_named_in_the_record(machine, monkeypatch, tail):
     """Finding 7: a pass that waits at its gate is landed without its own run."""
     cfg, script = _ready(machine, monkeypatch, "101", "107", lossy=("107",))

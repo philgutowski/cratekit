@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from cratekit.cli import sync_land
 from cratekit.core import config, session
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import land_cli, land_native, rehearsal
@@ -253,3 +254,18 @@ def test_an_app_answer_on_owned_hearts_alone_is_refused_and_places_nothing(nativ
     assert "owned hearts" in refused["cause"]["message"]
     assert owned_hearts.hearts._favorites(cfg, folder_id) == before
     assert hashlib.sha256(Path(cfg.library.db_path).read_bytes()).hexdigest() == database
+
+
+# The pass's choice to rehearse
+
+
+def test_sync_land_rehearses_a_staged_native_landing_only(native_library, tmp_path):
+    cfg, _root = native_library
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert "holds no file a landing takes" in sync_land._unrehearsed(cfg, empty)
+    assert "holds no file a landing takes" in sync_land._unrehearsed(cfg, tmp_path / "absent")
+    full = tmp_path / "full"
+    full.mkdir()
+    (full / "One.flac").write_bytes(b"x")
+    assert sync_land._unrehearsed(cfg, full) is None
