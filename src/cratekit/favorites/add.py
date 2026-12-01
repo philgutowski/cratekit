@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-from cratekit.core import config, tree_registry
+from cratekit.core import config, convergence, tree_registry
 from cratekit.core.cause import CratekitError, Remedy, refuse
 from cratekit.favorites import backfill, placement, spine
 from cratekit.write import genre_favorites, trees
@@ -45,7 +45,7 @@ def _invalid(message: str, detail: dict[str, Any]) -> CratekitError:
 
 def day(said: str | None, *, now: datetime | None = None) -> datetime:
     """The moment the rows are dated by: ``YYYY-MM-DD`` at noon UTC, else now in UTC."""
-    if not said:
+    if said is None:
         return (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     try:
         parsed = datetime.strptime(said.strip(), "%Y-%m-%d")
@@ -63,16 +63,17 @@ def row_ids(row: str | None, rows_file: str | None) -> tuple[str, ...]:
     A blank line and a line opening ``#`` are skipped. One of the two is
     required, and both together refuse, so a run never names more than it says.
     """
+    row = (row or "").strip() or None
     if bool(row) == bool(rows_file):
         raise _invalid(
             "name one row id, or a file of row ids with --rows, and not both",
             {"row": row or "", "rows": rows_file or ""},
         )
     if row:
-        said = [row.strip()]
+        said = [row]
     else:
         try:
-            text = Path(str(rows_file)).read_text(encoding="utf-8")
+            text = Path(str(rows_file)).read_text(encoding="utf-8-sig")
         except (OSError, UnicodeDecodeError) as exc:
             raise _invalid(
                 f"the file of row ids {rows_file!r} could not be read: {exc}",
@@ -82,7 +83,8 @@ def row_ids(row: str | None, rows_file: str | None) -> tuple[str, ...]:
     kept = (one for one in said if one and not one.startswith("#"))
     ids = tuple(dict.fromkeys(kept))
     if not ids:
-        raise _invalid(f"the file of row ids {rows_file!r} names no row", {"rows": str(rows_file)})
+        named = f"the file of row ids {rows_file!r}" if rows_file else f"the row {row!r}"
+        raise _invalid(f"{named} names no row", {"row": row or "", "rows": rows_file or ""})
     return ids
 
 
@@ -176,12 +178,17 @@ def predict_genre(
     """
     if genre_favorites.favorites_class(declared) is None:
         return (), 0, ""
+    registry = tree_registry.read(cfg)
     try:
-        plan = genre_favorites.plan_refresh(cfg, db, declared, tree_registry.read(cfg))
+        plan = genre_favorites.plan_refresh(cfg, db, declared, registry)
     except CratekitError as exc:
         if exc.cause.reason != genre_favorites.SOURCE_MISSING:
             raise
-        return (), 0, exc.cause.message
+        # NOT THE REFUSAL'S SENTENCE: the source is empty until the placement fills it.
+        return (), 0, "All Favorites holds no live track until this placement fills it"
+    # THE CHECK THE GENRE WRITE ASKS, asked before the gate, so an unconverged
+    # tree refuses the verb rather than skip the genre half after the placement.
+    convergence.assert_tree_writable(cfg, db, plan.tree_id, registry)
     wanted = frozenset(named)
     after = frozenset(favourites) | wanted
     adds: list[GenreAdd] = []

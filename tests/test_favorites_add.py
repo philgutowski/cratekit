@@ -181,6 +181,9 @@ def test_an_existing_favourite_plans_nothing_and_opens_no_gate(home, tree, cfg, 
     code, acted = drive([*VERB, "2", "--date", NOV])
     assert code == int(ExitCode.OK) and acted["outcome"] == "no_op", acted
     assert _codes(acted) == [add_cli.NOTHING_TO_ADD]
+    said = acted["warnings"][0]["message"]
+    assert "each is Pink or carries a colour a person chose" in said
+    assert "no genre Favorites would take it" in said
     (item,) = acted["data"]["items"]
     assert item["action"] == "already" and item["genre"] == []
     assert acted["data"]["totals"]["genre adds for other favourites"] == 1
@@ -315,6 +318,43 @@ def test_an_undeclared_genre_class_is_said_on_the_screen(home, cfg, db, monkeypa
     assert shown["genre Favorites to join"] == []
 
 
+def test_a_row_in_no_genre_folder_is_not_said_to_be_in_one(home, cfg, db):
+    """The review's driven case: placed once, then asked again, the note claims no genre Favorites."""
+    db.add_to_playlist(db.create_playlist("Loose"), "5")
+    db.session.commit()
+    _closed(db)
+    _approved([*VERB, "5", "--date", NOV])
+    code, acted = drive([*VERB, "5", "--date", NOV])
+    assert code == int(ExitCode.OK) and acted["outcome"] == "no_op", acted
+    said = acted["warnings"][0]["message"]
+    assert "genre folder's Favorites" not in said and "no genre Favorites would take it" in said
+    assert "5" not in _live(cfg, FAVORITES.display)
+
+
+def test_with_no_pink_row_the_rows_are_placed_and_the_note_says_none_is_coloured(home, cfg, db):
+    folder_id, _source_id = home
+    for row in list(db.get_color()):
+        db.session.delete(row)
+    db.session.commit()
+    _closed(db)
+    acted, shown = _approved([*VERB, "1", "--date", NOV])
+    assert shown["rows to colour Pink"].startswith("none, ")
+    assert add_cli.PINK_MISSING in _codes(acted)
+    assert _colour_of(cfg, "1") == "" and _live(cfg, "2026-11", folder_id) == {"1"}
+
+
+def test_an_unconverged_tree_refuses_before_the_gate(home, cfg, db):
+    from cratekit.core import convergence
+    from tests.test_genre_favorites import TREE
+    convergence.mark_unconverged(cfg, [TREE], reason="test")
+    _closed(db)
+    before = _memberships(cfg)
+    code, refused = drive([*VERB, "1", "--date", NOV])
+    assert code != int(ExitCode.DECISION_REQUIRED), refused
+    assert "gate" not in refused["cause"]["detail"]
+    assert _memberships(cfg) == before
+
+
 def test_a_row_rekordbox_removed_names_no_live_track(home, cfg, db):
     db.get_content(ID="3").rb_local_deleted = 1
     db.session.commit()
@@ -324,7 +364,8 @@ def test_a_row_rekordbox_removed_names_no_live_track(home, cfg, db):
     assert refused["cause"]["detail"]["rows"] == ["3"]
 
 
-@pytest.mark.parametrize("argv", [[], ["1", "--rows", "x"], ["1", "--date", "2026-13-01"]])
+@pytest.mark.parametrize("argv", [
+    [], ["1", "--rows", "x"], ["1", "--date", "2026-13-01"], ["1", "--date", ""], [" "], ["#3"]])
 def test_rows_or_a_date_it_cannot_read_refuse(home, db, argv):
     _closed(db)
     code, refused = drive([*VERB, *argv])

@@ -7,7 +7,7 @@ description = "day: ignore --date and date every row today, so a named month is 
 file = "src/cratekit/favorites/add.py"
 surface = "user"
 tests = ["tests/test_favorites_add.py"]
-old = '''    if not said:
+old = '''    if said is None:
         return (now or datetime.now(timezone.utc)).astimezone(timezone.utc)'''
 new = '''    if True:
         return (now or datetime.now(timezone.utc)).astimezone(timezone.utc)'''
@@ -218,3 +218,23 @@ old = '''    if parent is not None:
         _seat_new(db, made, parent_id, source_id)'''
 new = '''    if False:
         _seat_new(db, made, parent_id, source_id)'''
+
+[[rows]]
+id = "M24_unconverged_after_the_gate"
+description = "predict_genre: drop the tree writable check, so an unconverged tree passes the gate and the genre half is skipped after the placement"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '''    convergence.assert_tree_writable(cfg, db, plan.tree_id, registry)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M25_pink_missing_unsaid"
+description = "_notes: drop the note that no row is coloured, so a run with no Pink row reads as coloured"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '''            shown.colour_skipped,
+            PINK_MISSING,'''
+new = '''            False,
+            PINK_MISSING,'''

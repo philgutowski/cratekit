@@ -311,7 +311,7 @@ a dated backup; an entry it cannot add cleanly is **held** and names the edit.
 The `Favorites` playlist inside each genre folder: the folder's tracks that are
 also in All Favorites. A derived, additive sub class (`favorites`,
 `signal = "playlist"`). `crate favorites refresh` adds and removes it behind its
-own gate; adoption adds only; `crate adopt move` takes a row `tag set` moved out
+own gate; adoption and `crate favorites add` add only; `crate adopt move` takes a row `tag set` moved out
 of a genre folder out of that folder's Favorites too, unless another playlist
 there still holds it (R-1965).
 

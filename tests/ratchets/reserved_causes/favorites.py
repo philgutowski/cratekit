@@ -8,7 +8,7 @@ KEBAB_LITERALS = {
         'favorites-add',
         'favorites-add-invalid',
         'favorites-row-unknown',
-        'utf-8',
+        'utf-8-sig',
     ],
     # 2026-12-01, U989: favorites add's notes.
     'favorites/add_cli.py': [

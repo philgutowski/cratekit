@@ -14,7 +14,7 @@ from dataclasses import replace
 
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import active_taxonomy, analysis_store
-from cratekit.favorites import add, backfill, placement, spine
+from cratekit.favorites import add, backfill, colour, placement, spine
 
 #: The gate, explicit: a write to the live library's playlists and colours.
 APPROVE_GATE = "favorites.add.approve"
@@ -24,6 +24,8 @@ NOTHING_TO_ADD = "favorites-add-nothing"
 ADDED = "favorites-added"
 #: A row a person coloured otherwise, left as it is and named.
 COLOUR_HELD = "favorites-add-colour-held"
+#: No live Pink row, so the memberships are placed and nothing is coloured.
+PINK_MISSING = colour.PINK_COLOUR_MISSING
 #: The genre half did not run to its end; the placement stands.
 GENRE_SKIPPED = "favorites-add-genre-skipped"
 
@@ -42,9 +44,30 @@ def build(parser, entry) -> None:
     parser.set_defaults(_handler=favorites_add)
 
 
+def _idle(planned: add.AddPlan, source: str) -> str:
+    """What a plan with nothing to write found, each clause one the plan read."""
+    shown = planned.placed.placements
+    colour = (
+        f"no row is coloured, {shown.colour_skipped}"
+        if shown.colour_skipped
+        else "each is Pink or carries a colour a person chose"
+    )
+    return (
+        f"{len(planned.asked)} row(s) asked for: each is in {source!r} and a month "
+        f"playlist beside it, {colour}, and no genre Favorites would take it; "
+        f"nothing was written"
+    )
+
+
 def _notes(planned: add.AddPlan) -> list[dict[str, str]]:
     shown = planned.placed.placements
     return spine.notes(
+        (
+            shown.colour_skipped,
+            PINK_MISSING,
+            f"no row is coloured: {shown.colour_skipped}; the memberships are placed "
+            f"all the same",
+        ),
         (
             shown.held,
             COLOUR_HELD,
@@ -107,11 +130,7 @@ def favorites_add(ctx) -> Envelope:
         planned=lambda: planned_by(cfg, source=source),
         written=written,
         payload=lambda planned: add.payload(planned, cfg),
-        idle=lambda planned: spine.note(
-            NOTHING_TO_ADD,
-            f"every row asked for is already in {source!r}, a month playlist and its "
-            f"genre folder's Favorites, and coloured or held, so nothing was written",
-        ),
+        idle=lambda planned: spine.note(NOTHING_TO_ADD, _idle(planned, source)),
         told=_notes,
         done=_done,
     )
@@ -132,6 +151,7 @@ __all__ = [
     "COLOUR_HELD",
     "GENRE_SKIPPED",
     "NOTHING_TO_ADD",
+    "PINK_MISSING",
     "build",
     "favorites_add",
 ]

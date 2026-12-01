@@ -10,9 +10,10 @@ All Favorites. The gate then says the genre Favorites are planned after the
 placement, the digest covers only that they were unread, and the half runs
 after the commit with whatever it finds.
 
-**Measured cost.** Only the first favourite of a library meets it; the genre
-adds it makes are the ones a refresh would make, and nothing is removed. Not
-driven through the verb.
+**Measured cost.** Only the first favourite of a library meets it. Driven by
+the review: the gate listed no genre add, and the write made the genre
+folder's Favorites holding the row, the add a refresh would make; nothing is
+removed. The gate's sentence was the refusal's, corrected in the fix round.
 
 **Closes when:** the genre plan takes an empty source when asked to plan
 additions only, and the verb digests those too. Ledger only.
