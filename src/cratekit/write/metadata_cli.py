@@ -581,7 +581,7 @@ def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
     acknowledgment first (R-733); the plan on a handle closed before the gate; a
     plan that names no value writes nothing and asks nothing; ``--apply`` stops at
     :data:`CONFIRM_GATE`, explicit, so it takes no inline answer and is answered
-    by ``crate run decide``, its digest the plan's; ``abort`` writes nothing;
+    by a separate recorded decision, its digest the plan's; ``abort`` writes nothing;
     ``apply`` opens the database to write, takes the plan again on that handle
     and refuses ``decision-stale`` if its digest moved, before the session gates.
     """
