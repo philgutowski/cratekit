@@ -26,6 +26,7 @@ from tests.cli_drive import drive
 from tests.test_genre_favorites import DEEP, _closed
 from tests.test_metadata_cli import ready as ready  # noqa: PLC0414
 from tests.test_metadata_cli import silence as silence  # noqa: PLC0414
+from tests.test_metadata_cli import through_gate
 from tests.test_swipe_apply import _answer, _file, _gated, _rows, _sized, _states, _trashed
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
 from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -99,7 +100,8 @@ def _decided() -> dict[str, str]:
 
 
 def _plan(expected: ExitCode = ExitCode.OK, *extra: str) -> dict:
-    code, out = drive(["metadata", "mytags-vocals", *extra])
+    # ``--apply`` stops at its confirm gate (U1030); both acts drive it here.
+    code, out = through_gate() if "--apply" in extra else drive(["metadata", "mytags-vocals", *extra])
     assert code == int(expected), out
     return out["data"]
 

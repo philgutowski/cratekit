@@ -2520,7 +2520,12 @@ crate metadata mytags-vocals [--apply]
   across the catalogue.
 - `metadata mytags-vocals` plans My Tags from vocal scores, a person's
   Vocals or No vocals answer from the phone read first and marked `decided`;
-  `--apply` writes them.
+  `--apply` stops at the `metadata.mytags-vocals.confirm` gate, which shows
+  the plan's digest and counts and takes no inline answer. Answer it with
+  `crate run decide RUN_ID metadata.mytags-vocals.confirm apply --actor NAME`
+  (or `abort`), then run `crate --run RUN_ID metadata mytags-vocals --apply`,
+  which plans again and writes nothing if the digest moved. A plan with
+  nothing to tag asks nothing.
 
 ### Build a set, master a recording
 
