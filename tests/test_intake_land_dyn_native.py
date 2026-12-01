@@ -136,7 +136,9 @@ def test_the_tag_is_written_under_one_value_and_the_warning_names_and_counts_eac
     # U954: Dynamic first and Normal last, so the next launch's Auto Analysis reads Normal.
     assert message.index(dynamic) < message.index(normal), message
     assert f"{normal}, so the mode the next launch reads is Normal" in message, message
-    assert "Analysis Mode Normal, high precision off, BPM/Grid, Phrase and KEY on" in message
+    assert (
+        "Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off"
+    ) in message
     assert "Analysis Mode Dynamic" in message
     # U319: the selections with Auto Analysis off, then its dialog on, before either's clear.
     off = "rekordbox analyses nothing on its own with Auto Analysis off; open rekordbox, select the"

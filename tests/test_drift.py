@@ -109,15 +109,38 @@ def test_the_auto_analysis_step_cancels_on_any_other_field_and_leaves_dyn_to_dyn
     assert step == (
         "or, with Auto Analysis on, open rekordbox with its window in front and press OK on "
         "its Auto Analysis dialog only when it shows every one of those Normal settings "
-        "with Vocal and CUE off and no field set otherwise, else Cancel it and select as "
+        "and no field set otherwise, else Cancel it and select as "
         "above; Auto Analysis runs on its preference's own mode, so the rows carrying the "
         f"dyn My Tag, if any, still take Analyze Tracks with {drift.DYNAMIC_SETTINGS}, "
         "and then, when they did and a row lacks the tag, one row without it takes "
         f"Analyze Tracks with {drift.NORMAL_SETTINGS} again, so the visit ends on Normal"
     )
     assert drift.NORMAL_SETTINGS == (
-        "Analysis Mode Normal, high precision off, BPM/Grid, Phrase and KEY on"
-    ), "the standard is unchanged"
+        "Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off"
+    ), "the standard, Vocal on since 2026-11-30 (U972)"
+
+
+def test_every_sentence_that_prints_the_standard_says_vocal_on():
+    """U972: the sync stop, the tail's visit step and the landing's warning, each Vocal on."""
+    from types import SimpleNamespace
+
+    from cratekit.cli import tail
+    from cratekit.intake import land_cli, land_native
+    standard = "KEY and Vocal on, CUE off"
+    assert standard in drift.NORMAL_SETTINGS
+    assert drift.NORMAL_SETTINGS in tail.REKORDBOX_STEPS[0]
+    for step in (tail.AUTO_ANALYSIS_STEP, land_cli.AUTO_ANALYSIS_STEP):
+        assert "Vocal and CUE off" not in step and drift.NORMAL_SETTINGS in step
+    assert not any("Vocal off" in step or "Vocal and CUE off" in step for step in tail.REKORDBOX_STEPS)
+    # The landing's warning, driven on each shape of batch: no dyn row, every row, some.
+    for marks in ((False, False), (True, True), (True, False)):
+        rows = [SimpleNamespace(dyn=dyn) for dyn in marks]
+        batch = SimpleNamespace(added=rows, analyze_name="INBOX / Analyze")
+        (warning,) = land_native.awaiting_analysis(batch)
+        assert warning["code"] == land_cli.AWAITING_ANALYSIS
+        message = warning["message"]
+        assert standard in message and "Vocal off" not in message, (marks, message)
+        assert "Vocal and CUE off" not in message, (marks, message)
 
 
 # The cut is configuration

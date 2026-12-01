@@ -9,13 +9,18 @@ KEBAB_LITERALS = {
         'analysis-share-absent',
         'archive-listing-failed',
         'archive-purge-failed',
+        'backup-destination-foreign',  # 2026-11-30, U977.
+        'backup-destination-unreadable',  # 2026-11-30, U977.
         'backup-record-not-kept',  # 2026-11-21, U317
         'backup-restore',
+        'claim-destination',  # 2026-11-30, U977.
         'database-absent',
+        'destination-marker-not-written',  # 2026-11-30, U977.
         'destination-not-configured',
         'library-root-absent',
         'library-root-foreign',  # 2026-11-21, #893
         'library-root-unproven',  # 2026-11-21, #893
+        'list-destination',  # 2026-11-30, U977.
         'list-share',
         'list-snapshot-contents',
         'list-snapshot-identity',
@@ -68,6 +73,8 @@ NAMED_WITHOUT_OWN = {
     # plan to backup_snapshot.py, whose Refusal names the reader resolves in
     # the declaring module only.
     'modules/tools/backup.py': [
+        'backup-destination-foreign',  # 2026-11-30, U977.
+        'backup-destination-unreadable',  # 2026-11-30, U977.
         'destination-not-configured',
         'library-root-absent',
         'library-root-foreign',  # 2026-11-21, #893
@@ -92,6 +99,8 @@ NAMED_WITH_OWN = {
     # plan to backup_snapshot.py, whose Refusal names the reader resolves in
     # the declaring module only.
     'modules/tools/backup.py': [
+        'backup-destination-foreign',  # 2026-11-30, U977.
+        'backup-destination-unreadable',  # 2026-11-30, U977.
         'destination-not-configured',
         'library-root-absent',
         'library-root-foreign',  # 2026-11-21, #893
@@ -117,6 +126,8 @@ NAMED_WITH_INTEGER = frozenset({
 
 LITERAL_HOLDERS = {
     'modules/tools/backup.py': [
+        'backup-destination-foreign',  # 2026-11-30, U977.
+        'backup-destination-unreadable',  # 2026-11-30, U977.
         'database-absent',
         'destination-not-configured',
         'library-root-absent',

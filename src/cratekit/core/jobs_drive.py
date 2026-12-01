@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
-from cratekit.core import config
+from cratekit.core import config, secrets
 from cratekit.core import jobs as _jobs
 from cratekit.core.cause import Cause, CratekitError, Remediation, Scope, refuse
 from cratekit.core.exit_codes import Remedy
@@ -157,23 +157,31 @@ def _failure_verdict(failed: Sequence[Cause]) -> tuple[str, bool, Remediation, t
 
 
 def _partial_failure_cause(
-    job_id: str, result: DriveResult, inner: Cause | None, failed: Sequence[Cause]
+    job_id: str, result: DriveResult, inner: Cause | None, failed: Sequence[Cause],
+    earlier: int = 0,
 ) -> Cause:
     reason, retryable, remediation, reasons = _failure_verdict(failed)
     transient = sum(1 for cause in failed if cause.retryable)
     permanent = sum(1 for cause in failed if not cause.retryable)
+    # R-2190: the count reads every run, as the retryable and permanent counts do.
+    total = result.failed + earlier
     message = (
         f"job {job_id} finished {result.processed} items and failed "
-        f"{result.failed}; the failures keep the job from succeeding and the "
+        f"{total}; the failures keep the job from succeeding and the "
         f"successes are already durable"
     )
+    if earlier:
+        # R-2163: a resumed job answers for the items its earlier runs failed.
+        message += f"; {earlier} of them failed on an earlier run of this job"
     detail: dict[str, Any] = {
         "job_id": job_id,
         "processed": result.processed,
-        "failed": result.failed,
+        "failed": total,
         "retryable_failed": transient,
         "permanent_failed": permanent,
     }
+    if earlier:
+        detail["failed_earlier"] = earlier
     if result.declined:
         # U169: said beside the failures, never counted among them.
         message += f"; {result.declined} more were declined and skipped"
@@ -332,7 +340,10 @@ def drive(
     * the interrupt flag is checked BETWEEN items and BEFORE a commit, never
       inside one;
     * an item's artifact is made durable before its row flips to done;
-    * a total failure records the job as failed and then raises.
+    * a total failure records the job as failed and then raises; a total
+      failure reads every run of the job, so a run that fails each item it
+      claims after an earlier run landed one returns failed rather than
+      raising (R-2190).
 
     ``batch`` hands the items over up to its size at a time (U270) and
     ``handle`` is not called; each item is still settled by its own outcome. A
@@ -356,6 +367,13 @@ def drive(
         with store.immediate() as conn:
             _touch(conn, job_id, attempts=job.attempts + 1, pid=os.getpid())
         job = transition(store, job_id, JobState.RUNNING, stage=stage)
+        # Items an earlier run of this still open job failed, a parked one's (R-2163):
+        # the verdict answers for them, so a resume never reports a clean success
+        # over a failed row it did not run.
+        prior = _jobs.items(store, job_id)
+        earlier = [item.cause for item in prior if item.state is ItemState.FAILED]
+        # Items an earlier run landed (R-2190): evidence of success the refusal reads.
+        landed_earlier = sum(1 for item in prior if item.state is ItemState.DONE)
 
         driver = f"{os.getpid()}@{lock.name}"
         result = DriveResult(job=job, drifted=drifted)
@@ -435,6 +453,13 @@ def drive(
                     result.declined += 1
                     continue
                 except CratekitError as exc:
+                    if exc.cause.reason == secrets.APPROVAL_NEEDED:
+                        # The keychain would ask a person nobody is here to be
+                        # (U1013): a fact about the run, parked so one resume
+                        # after the allow redoes every item, in any worker.
+                        release_claims(store, job_id, driver=driver)
+                        result.job = block(store, job_id, _parked_cause(exc.cause, job_id))
+                        return result
                     failed(item, exc.cause.at("jobs.drive"))
                     continue
                 except Exception as exc:  # noqa: BLE001 - the item boundary converts
@@ -454,31 +479,32 @@ def drive(
             result.job = cancel(store, job_id, stage=stage)
             return result
 
-        attempted = result.processed + result.failed
-        items_retryable = any(cause.retryable for cause in failed_causes)
-        if not result.failed:
+        if not result.failed and not earlier:
             result.job = transition(store, job_id, JobState.SUCCEEDED, stage=stage)
             return result
+        earlier_causes = [cause for cause in earlier if cause is not None]
         # Recorded BEFORE a total failure raises, so the row never says running.
         result.job = transition(
             store,
             job_id,
             JobState.FAILED,
             stage=stage,
-            cause=_partial_failure_cause(job_id, result, last_cause, failed_causes),
+            cause=_partial_failure_cause(
+                job_id, result, last_cause or (earlier_causes or [None])[-1],
+                [*earlier_causes, *failed_causes], earlier=len(earlier),
+            ),
         )
-        if not result.processed:
+        verdict = result.job.cause
+        if not result.processed and result.failed and verdict is not None:
             # The last item stays nested, and the recorded verdict's reasons ride
-            # on the envelope's own detail (R-391).
+            # on the envelope's own detail (R-391). The refusal reads the runs the
+            # verdict reads (R-2190): the failed rows and the landed rows an earlier
+            # run left count, and its retryability is the verdict's.
             evidence_or_raise(
-                attempted=attempted,
-                succeeded=0,
+                attempted=result.failed + len(earlier) + landed_earlier,
+                succeeded=landed_earlier,
                 failed_cause=last_cause,
-                retryable=items_retryable,
-                permanent_reasons=_permanent_reasons_of(result.job.cause).get(
-                    PERMANENT_REASONS, ()
-                )
-                if result.job.cause is not None
-                else (),
+                retryable=verdict.retryable,
+                permanent_reasons=_permanent_reasons_of(verdict).get(PERMANENT_REASONS, ()),
             )
         return result

@@ -13,8 +13,9 @@ bit depth (24 bits on a 16 bit source only makes the file larger than the WAV).
 Binaries are resolved rather than assumed on PATH, the loudness report is parsed
 as JSON, an existing output or archive entry is never overwritten or trusted by
 name, and settings are validated at construction rather than minutes into an
-encode. Every subprocess goes through an injected runner, so each decision is
-testable without encoding audio.
+encode. Every subprocess that does the work goes through an injected runner, so
+each decision is testable without encoding audio; the one exception is the
+``-version`` read a failed stage's refusal names, which runs outside it.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
-from cratekit.core import binaries
+from cratekit.core import binaries, config
 
 #: Containers accepted as a source: what a DJ recorder writes, one continuous
 #: audio stream, which the two pass measurement assumes.
@@ -289,16 +290,104 @@ def apply_filter(settings: Settings, measured: Loudness) -> str:
     )
 
 
+#: FLAC level 8's block length, ms. libavcodec's FLAC encoder picks the largest
+#: block size in FLAC's table within this many milliseconds of the rate.
+FLAC_BLOCK_MS = 105
+#: The block sizes a FLAC frame header names by code. FLAC allows up to 65535.
+FLAC_BLOCK_SIZES: tuple[int, ...] = (
+    192, 256, 512, 576, 1024, 1152, 2048, 2304, 4096, 4608, 8192, 16384, 32768,
+)
+
+
+def flac_block_size(sample_rate: int) -> int:
+    """The block size FLAC level 8 uses at this rate, stated so no build picks it.
+
+    It is the size libavcodec's encoder chooses for itself (4608 at 44.1k and
+    48k, 8192 at 96k), so stating it leaves the samples of a master unchanged.
+    """
+    target = sample_rate * FLAC_BLOCK_MS // 1000
+    return max((size for size in FLAC_BLOCK_SIZES if size <= target), default=FLAC_BLOCK_SIZES[0])
+
+
 def encoder_args(probe: SourceProbe) -> tuple[tuple[str, ...], str, str]:
-    """``(encoder argv fragment, extra filter, human bit depth)`` for the source.
+    """``(encoder argv fragment, conversion filter, human bit depth)`` for the source.
 
     A 16 bit source is dithered back to 16: the chain runs in floating point, and
     truncating without dither adds audible distortion on quiet passages.
+
+    The conversion back to the source's rate and sample format is stated in the
+    filter chain through ``aformat``, so nothing is left to negotiate (U983).
+
+    The FLAC block size is stated twice (#1167): ``asetnsamples`` cuts every
+    frame the chain hands the encoder to the block size, without padding the
+    last, and ``-frame_size`` opens the encoder with it. loudnorm's linear mode
+    hands out a first frame of about two seconds, 88184 samples at 44.1k and
+    95984 at 48k, measured on ffmpeg 6.1; ffmpeg 9.0.2 refused to open the FLAC
+    encoder with exactly those sizes (``invalid block size``), FLAC's largest
+    being 65535. ffmpeg 6.1 cut the frames to the encoder's own size itself.
     """
-    flac = ("-c:a", "flac", "-compression_level", "8")
+    rate = probe.sample_rate
+    block = flac_block_size(rate)
+    flac = ("-c:a", "flac", "-compression_level", "8", "-frame_size", str(block))
+    frames = f"asetnsamples=n={block}:p=0"
     if probe.is_16_bit:
-        return flac, "aresample=out_sample_fmt=s16:dither_method=triangular_hp", "16-bit, dithered"
-    return (*flac, "-sample_fmt", "s32", "-bits_per_raw_sample", "24"), "", "24-bit"
+        return flac, (
+            f"aresample={rate}:out_sample_fmt=s16:dither_method=triangular_hp,"
+            f"aformat=sample_fmts=s16:sample_rates={rate},{frames}"
+        ), "16-bit, dithered"
+    return (*flac, "-bits_per_raw_sample", "24"), (
+        f"aresample={rate}:out_sample_fmt=s32,"
+        f"aformat=sample_fmts=s32:sample_rates={rate},{frames}"
+    ), "24-bit"
+
+
+#: How much of a failed stage's stderr a refusal carries, at most.
+STDERR_TAIL = 400
+#: How many lines naming an error a refusal keeps from before the tail.
+ERROR_LINES = 3
+_ERROR_LINE = re.compile(r"error|invalid|unable|undefined|unknown|not supported|failed", re.I)
+
+
+def stderr_excerpt(stderr_text: str) -> str:
+    """The tail of a failed stage's stderr, led by the lines naming its cause.
+
+    ffmpeg prints the cause early and a generic trailer last ("Conversion
+    failed!"), so a tail alone cut the cause off a long run (U983): the first
+    few lines naming an error are kept ahead of the tail when the tail misses
+    them.
+    """
+    text = stderr_text.strip()
+    tail = text[-STDERR_TAIL:]
+    if len(text) <= STDERR_TAIL:
+        return tail
+    head = text[: len(text) - STDERR_TAIL]
+    causes = [line.strip() for line in head.splitlines() if _ERROR_LINE.search(line)]
+    if not causes:
+        return tail
+    return " | ".join(causes[:ERROR_LINES]) + " ... " + tail
+
+
+def encoder_version(ffmpeg: str, *, timeout: float = 10.0) -> str:
+    """The version ffmpeg reports, or ``unknown`` when it cannot be read.
+
+    Named in every failed stage's refusal, so an encode broken by an upgrade of
+    the encoder is diagnosed from the message (U983). Never raises: the refusal
+    it decorates is the error the caller needs. It runs outside the injected
+    runner, since a stand-in runner answers for stages and not for the binary,
+    but with the runner's environment, credentials stripped.
+    """
+    try:
+        result = subprocess.run(
+            [ffmpeg, "-hide_banner", "-version"], capture_output=True, text=True,
+            errors="replace", timeout=timeout, check=False, env=binaries.subprocess_env(),
+        )
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "unknown"
+    first = (result.stdout or "").strip().splitlines()[:1]
+    parts = first[0].split() if first else []
+    if len(parts) >= 3 and parts[1] == "version":
+        return parts[2]
+    return "unknown"
 
 
 _JSON_BLOCK = re.compile(r"\{[^{}]*\}")
@@ -380,7 +469,7 @@ def archive_source(source: Path, archive_dir: Path) -> Path:
     An entry already there under the same name is verified, not assumed:
     recorders name files by counter, so two sets called ``REC001.WAV`` is normal.
     """
-    archive_dir.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(archive_dir)
     destination = archive_dir / source.name
     source_digest = digest(source)
 
@@ -509,9 +598,9 @@ def master(
         )
 
     probe = probe_source(source, runner=runner, ffprobe=ffprobe)
-    target.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(target.parent)
     scratch_dir = workspace or target.parent
-    scratch_dir.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(scratch_dir)
     intermediate = scratch_dir / f".{source.stem}.cratekit-drift.wav"
 
     try:
@@ -530,10 +619,8 @@ def master(
             ),
         )
         measured = _measure(intermediate, ffmpeg=ffmpeg, settings=settings, runner=runner)
-        encoder, extra_filter, depth = encoder_args(probe)
-        chain = apply_filter(settings, measured)
-        if extra_filter:
-            chain = f"{chain},{extra_filter}"
+        encoder, conversion, depth = encoder_args(probe)
+        chain = f"{apply_filter(settings, measured)},{conversion}"
         applied = _run_or_refuse(
             runner,
             Command(
@@ -541,7 +628,7 @@ def master(
                 argv=(
                     ffmpeg, "-hide_banner", "-nostats", "-y",
                     "-i", str(intermediate), "-af", chain,
-                    *encoder, "-ar", str(probe.sample_rate), str(target),
+                    *encoder, str(target),
                 ),
             ),
         )
@@ -568,7 +655,8 @@ def _run_or_refuse(runner: Runner, command: Command) -> CommandResult:
     if result.returncode != 0:
         raise MasteringRefused(
             Refusal.ENCODER_FAILED,
-            f"the {command.label} stage failed: {result.stderr.strip()[-400:]}",
+            f"the {command.label} stage failed on ffmpeg "
+            f"{encoder_version(command.argv[0])}: {stderr_excerpt(result.stderr)}",
         )
     return result
 
@@ -607,7 +695,7 @@ def concatenate(
             f"cannot join: {', '.join(str(p) for p in missing)} not found",
         )
     destination = Path(destination)
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(destination.parent)
     listing = destination.parent / f".{destination.stem}.cratekit-parts.txt"
     # The concat demuxer reads single quoted paths and unescapes a doubled quote;
     # an apostrophe written raw silently truncates the entry.
@@ -709,7 +797,7 @@ def master_parts(
     archives = tuple(archive_source(p, p.parent / ARCHIVE_DIRNAME) for p in paths)
 
     scratch = workspace or target.parent
-    scratch.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(scratch)
     join_dir = Path(tempfile.mkdtemp(prefix=".cratekit-join-", dir=scratch))
     try:
         joined = concatenate(paths, join_dir / joined_name(paths), runner=runner)
@@ -759,7 +847,7 @@ __all__ = [
     "OUTPUT_SUFFIX", "PAYLOAD_VERSION", "SOURCE_SUFFIXES", "Command", "CommandResult",
     "Loudness", "MasteringRefused", "Refusal", "Report", "Settings", "SourceProbe",
     "apply_filter", "archive_source", "as_payload", "concatenate", "digest", "drift_filter",
-    "encoder_args", "joined_name", "master", "master_parts", "measure_filter",
+    "encoder_args", "flac_block_size", "joined_name", "master", "master_parts", "measure_filter",
     "output_exists_detail", "output_path", "parse_loudness", "parse_output_loudness",
     "planned_output", "probe_source", "subprocess_runner",
 ]

@@ -24,9 +24,31 @@ from cratekit.core.rb_tables import (
 )
 
 
+def playlist_kind(playlist: Any) -> int | None:
+    """A playlist row's recorded kind, its ``Attribute``: 0 a playlist, 1 a folder, else smart.
+
+    THE ONE READING OF IT (U979). None when the row records no kind, or one that is not a
+    number: the live library holds rows whose ``Attribute`` is NULL, and a kind not
+    recorded is never read as a playlist or a folder. A row with no such field at all
+    reads -1, as every caller read it before.
+    """
+    value = getattr(playlist, "Attribute", -1)
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def is_folder(playlist: Any) -> bool:
     """Whether a playlist row is a FOLDER. The one spelling of that question."""
-    return int(getattr(playlist, "Attribute", -1)) == 1
+    return playlist_kind(playlist) == 1
+
+
+def is_plain_playlist(playlist: Any) -> bool:
+    """Whether a playlist row is an ORDINARY playlist, its kind recorded as 0 (U979)."""
+    return playlist_kind(playlist) == 0
 
 
 def ensure_folder(db: Any, name: str, parent: Any = None) -> Any:
@@ -80,8 +102,10 @@ def add_memberships(db: Any, playlist: Any, content_ids: Iterable[str]) -> list[
     or skips. One presence query per call, each insert joining the set. Race-free
     ONLY under the write-session lock. A MEMBERSHIP MARKED REMOVED IS NOT PRESENT
     (R-758), or a track moved back would never return. A playlist it inserted
-    into is closed up at the commit, 1 to N, as a removal's is (U958).
+    into is closed up at the commit, 1 to N, as a removal's is (U958). A ROW OF NO
+    RECORDED KIND IS REFUSED BY NAME (U979), as the removal refuses it.
     """
+    _refuse_no_kind(playlist, "adding tracks to", "added to")
     songs = list(db.get_playlist_songs(PlaylistID=str(playlist.ID)))
     present = {str(song.ContentID) for song in songs if not _writer().membership_removed(song)}
     highest = max((int(song.TrackNo or 0) for song in songs), default=0)
@@ -131,6 +155,7 @@ def remove_memberships(
     """
     from datetime import datetime
 
+    _refuse_no_kind(playlist, "removing tracks from", "removed from")
     wanted = {str(content_id) for content_id in content_ids}
     now = datetime.now()
     removed: list[str] = []
@@ -157,13 +182,34 @@ def _node_refusal(reason: str, message: str, playlist: Any) -> CratekitError:
     )
 
 
-def _plain_playlist(playlist: Any, what: str) -> None:
-    """Refuse anything but a live, ordinary playlist. A folder carries a tree."""
-    if int(getattr(playlist, "Attribute", -1)) != 0:
+def _refuse_no_kind(playlist: Any, doing: str, done: str) -> None:
+    """Refuse a membership write on a playlist row of no recorded kind, by name (U979).
+
+    A find that asks only "not a folder" may hand one to the add or the removal, and
+    a row whose kind is not known is never guessed to be a playlist.
+    """
+    if playlist_kind(playlist) is None:
         raise _node_refusal(
             "whitelist-violation",
-            f"{what} the playlist row {getattr(playlist, 'ID', '?')!r}, which is a "
-            f"folder or a smart playlist; only an ordinary playlist is moved or "
+            f"{doing} the playlist row {getattr(playlist, 'ID', '?')!r}, which is a "
+            f"playlist row of no recorded kind; rekordbox records no kind for it, so "
+            f"whether it is a playlist is not known and nothing is {done} it",
+            playlist,
+        )
+
+
+def _plain_playlist(playlist: Any, what: str) -> None:
+    """Refuse anything but a live, ordinary playlist. A folder carries a tree."""
+    if not is_plain_playlist(playlist):
+        kind = (
+            "a playlist row of no recorded kind"
+            if playlist_kind(playlist) is None
+            else "a folder or a smart playlist"
+        )
+        raise _node_refusal(
+            "whitelist-violation",
+            f"{what} the playlist row {getattr(playlist, 'ID', '?')!r}, which is "
+            f"{kind}; only an ordinary playlist is moved or "
             f"removed, so a node holding other nodes is never taken with it",
             playlist,
         )
@@ -451,19 +497,26 @@ def ensure_my_tag_value(db: Any, category_name: str, value_name: str) -> Any:
 
 
 def add_my_tag(db: Any, value_row: Any, content_id: str) -> bool:
-    """Associate a track with a tag value when absent. True when it inserted."""
+    """Associate a track with a tag value when absent. True when it inserted.
+
+    AN ASSOCIATION MARKED REMOVED IS NOT PRESENT (R-2277, as R-758 says of a
+    membership): it reads the marker as :mod:`cratekit.write.vox_tag` reads it,
+    so a tag :func:`remove_my_tags` took off comes back when asked for, as a
+    fresh row, the marked one left as it is. A row that cannot say refuses.
+    """
     from uuid import uuid4
 
     from pyrekordbox.db6 import tables
 
-    existing = db.get_my_tag_songs(
-        MyTagID=str(value_row.ID), ContentID=str(content_id)
-    ).first()
-    if existing is not None:
+    existing = db.get_my_tag_songs(MyTagID=str(value_row.ID), ContentID=str(content_id))
+    if any(not _writer().my_tag_link_removed(row) for row in existing):
         return False
     db.add(
         tables.DjmdSongMyTag.create(
-            ID=db.generate_unused_id(tables.DjmdSongMyTag),
+            # TEXT, as every row read back is (R-2277): an int beside the text ids of
+            # rows remove_my_tags marked in the same flush cannot be sorted, and the
+            # commit raises.
+            ID=str(db.generate_unused_id(tables.DjmdSongMyTag)),
             UUID=str(uuid4()),
             MyTagID=str(value_row.ID),
             ContentID=str(content_id),
@@ -471,3 +524,26 @@ def add_my_tag(db: Any, value_row: Any, content_id: str) -> bool:
         )
     )
     return True
+
+
+def remove_my_tags(db: Any, value_rows: Iterable[Any], content_id: str) -> list[str]:
+    """Mark each live association of one track with the given tag values removed. Returns their ids.
+
+    THE ONE REMOVAL OF A MY TAG, AND IT IS A SOFT DELETE (R-2277), as a
+    membership's is (R-758): the marker set and ``updated_at`` now, the row
+    kept. A value the track does not carry is skipped. DOES NOT COMMIT: the
+    caller commits through :func:`commit_guarded` naming the link table in
+    ``untags``, and only the vocal My Tag write does.
+    """
+    from datetime import datetime
+
+    now = datetime.now()
+    removed: list[str] = []
+    for value in value_rows:
+        for row in list(db.get_my_tag_songs(MyTagID=str(value.ID), ContentID=str(content_id))):
+            if _writer().my_tag_link_removed(row):
+                continue
+            setattr(row, _writer().SOFT_DELETE_COLUMN, 1)
+            row.updated_at = now
+            removed.append(str(row.ID))
+    return removed

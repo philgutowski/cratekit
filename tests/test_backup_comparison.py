@@ -22,6 +22,8 @@ from cratekit.core import backup_facts, binaries, config, jobs
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.tools import backup
+from tests import _mounts
+from tests.doctor_machines import VOLUME
 
 MOMENT = datetime(2026, 8, 29, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -47,6 +49,16 @@ def _folder(tmp_path: Path, destination: str) -> Path:
 @pytest.fixture(autouse=True)
 def _nothing_is_running(monkeypatch):
     monkeypatch.setattr("cratekit.core.processes.running_process_names", lambda: ())
+
+
+@pytest.fixture(autouse=True)
+def platform(request, monkeypatch) -> str | None:
+    """U980: the platform's own adapter answers the temp folder's volume, the Mac's shape.
+
+    On every platform, so a doctor drive that leans on Linux having no adapter
+    fails where units are built.
+    """
+    return _mounts.platform_shape(request, monkeypatch)
 
 
 @pytest.fixture
@@ -77,7 +89,7 @@ def _configured(
         {
             "schema_version": config.CURRENT_SCHEMA_VERSION,
             "library": {
-                "root": str(root), "volume_id": "F1E2-D3C4",
+                "root": str(root), "volume_id": VOLUME,
                 "db_path": str(root / "db" / "master.db"),
             },
             "paths": {"download_staging": str(tmp_path / "staging")},
@@ -191,7 +203,10 @@ def test_nothing_changed_sends_nothing_and_says_so(cfg, real_rclone, payload, tm
     assert said["sent"] == 0, said
     assert said["checked"] == 3, said
     assert isinstance(said["seconds"], float) and said["seconds"] > 0, said
-    assert _held(_folder(tmp_path, cfg.backup.archive_root)) == {}
+    # Nothing archived: the archive root holds only the marker naming its library (U977).
+    assert _held(_folder(tmp_path, cfg.backup.archive_root)) == {
+        backup.identity_marker(cfg.library.volume_id): b""
+    }
 
 
 @MODES
@@ -446,7 +461,12 @@ def test_a_damaged_full_comparison_entry_refuses_its_own_reader_and_no_other(cfg
 
 
 def _probes(now: datetime) -> doctor.Probes:
-    return replace(doctor.Probes(), now=now)
+    """Doctor's own probes on a machine whose library is on the recorded volume.
+
+    The injection ``doctor_machines.green()`` uses, so the record on the volume
+    is read whatever the platform's adapter answers for the temp folder (U980).
+    """
+    return replace(doctor.Probes(), now=now, identity_provider=lambda _path: VOLUME)
 
 
 def _finding(cfg, *, now: datetime):
@@ -470,6 +490,15 @@ def test_doctor_says_how_long_ago_a_full_comparison_last_ran(cfg):
     assert "--full" not in day_before.detail
     due = _finding(cfg, now=MOMENT + timedelta(days=doctor.FULL_COMPARISON_DUE_DAYS))
     assert due.status is doctor.Status.INFO and "crate backup run --full" in due.detail
+
+
+@pytest.mark.parametrize("platform", [None], indirect=True)
+def test_where_identity_cannot_be_asked_doctor_reads_the_full_comparison_at_the_root(cfg):
+    """Linux's own shape and doctor's own probes, no injection, the record still read (U980)."""
+    _record(cfg, where="a-remote:mirror", full_comparison=True)
+    report = doctor.run(cfg, probes=replace(doctor.Probes(), now=MOMENT + timedelta(days=9)))
+    (found,) = [f for f in report.findings if f.key == "backup.full_comparison"]
+    assert "9 days ago" in found.detail and "a-remote:mirror" in found.detail, found
 
 
 def test_a_record_a_few_minutes_ahead_is_zero_days_old_and_not_minus_one(cfg):

@@ -1363,3 +1363,22 @@ def test_the_emitter_cannot_be_asked_for_a_document_without_saying_where_it_is_m
     for given in ({}, {"root": "/library"}, {"prefix_map": ()}):
         with pytest.raises(TypeError):
             collection_export.render((), (), NOBODY, **given)
+
+
+def test_an_export_onto_a_drive_that_is_away_is_refused_and_makes_nothing(
+    machine, monkeypatch, tmp_path
+):
+    """Its folders are made a level at a time, which no lint of a recursive mkdir sees."""
+    volumes = (tmp_path / "Volumes").resolve()
+    volumes.mkdir()
+    monkeypatch.setattr(preflight, "volume_mount_locations", lambda: ((volumes, 1),))
+    monkeypatch.setattr(preflight, "is_mount_point", lambda path: False)
+    taken = _copies(monkeypatch)
+
+    code, envelope = drive(["export", "collection", str(volumes / "EXT" / "out" / "collection.xml")])
+
+    assert code == int(ExitCode.LIBRARY_UNAVAILABLE), envelope
+    assert envelope["cause"]["reason"] == "library-volume-not-mounted"
+    assert "Full Disk Access" not in envelope["cause"]["message"]
+    assert taken == []
+    assert list(volumes.iterdir()) == [], "a folder was made where the drive mounts"

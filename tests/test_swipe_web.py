@@ -1,0 +1,226 @@
+"""U995: the swipe app's phone screen and its route contract, the static half.
+
+These hold what the screen may load and what it calls: nothing from any host
+but the Mac, the client's paths exactly the contract's, the answers it sends
+exactly the batch ``answers.parse_batch`` reads, and every file shipped as
+package data. The browser half, ``tests/browser/swipe_app.cjs``, needs Node with
+Playwright and a browser, which the Mac's battery cannot be assumed to have and
+for which no skip may be constructed here, so it is not collected by the suite:
+it is run by hand, ``node tests/browser/swipe_app.cjs <scenario>``, and its
+result is in the unit's record (docs/restart/u995.md, and docs/restart/u996.md
+for the pack and offline scenarios).
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import re
+import struct
+import tomllib
+from pathlib import Path
+
+from cratekit.swipe import answers, service, store
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "src" / "cratekit" / "swipe" / "web"
+SCRIPT = ROOT / "tests" / "browser" / "swipe_app.cjs"
+CONTRACT = json.loads((WEB / "contract.json").read_text(encoding="utf-8"))
+
+
+def _web_files() -> list[Path]:
+    return sorted(p for p in WEB.iterdir() if p.is_file())
+
+
+#: The icons are the app's only files that are not text (U996).
+_BINARY = {".png"}
+
+
+def test_no_web_file_names_another_host() -> None:
+    """No CDN, no outside font, no analytics: no address with a host at all."""
+    for path in _web_files():
+        if path.suffix in _BINARY:
+            continue
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"(?i)\b(?:https?|wss?):|(?<![:/\w])//[\w.-]+\.\w", text), path.name
+        assert "@import" not in text, path.name
+
+
+def test_the_page_pins_its_sources_to_its_own_origin() -> None:
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    policy = re.search(r'Content-Security-Policy" content="([^"]+)"', html)
+    assert policy, "the page carries a content security policy"
+    for directive in ("default-src 'self'", "script-src 'self'", "connect-src 'self'",
+                      "style-src 'self'", "media-src 'self' blob:"):
+        assert directive in policy.group(1)
+
+
+def _client_paths() -> dict[str, str]:
+    source = (WEB / "api.js").read_text(encoding="utf-8")
+    block = re.search(r"export const PATHS = \{(.*?)\};", source, re.S)
+    assert block, "api.js declares its paths in one place"
+    prefix = re.search(r'export const PREFIX = "([^"]+)"', source).group(1)
+    return {name: value.replace("${PREFIX}", prefix)
+            for name, value in re.findall(r"(\w+): `([^`]+)`", block.group(1))}
+
+
+def test_the_client_calls_exactly_the_contract_routes() -> None:
+    routes = CONTRACT["routes"]
+    expected = {name: route["path"].split("{")[0] for name, route in routes.items()}
+    assert _client_paths() == expected
+    assert all(route["path"].startswith(CONTRACT["prefix"] + "/") for route in routes.values())
+
+
+def test_the_versions_agree() -> None:
+    source = (WEB / "api.js").read_text(encoding="utf-8")
+    client = int(re.search(r"export const VERSION = (\d+);", source).group(1))
+    assert CONTRACT["version"] == client == answers.BATCH_VERSION
+
+
+def test_the_answers_body_is_the_batch_parse_batch_reads() -> None:
+    """One answer of each kind the phone sends, with exactly the contract's fields
+    and the shapes outbox.js gives them, is read whole by the engine."""
+    fields = set(CONTRACT["routes"]["answers"]["request"]["answers"][0])
+    sent = re.findall(r"^\s+(\w+)[,:]", re.search(
+        r"const answer = \{(.*?)\};", (WEB / "outbox.js").read_text(encoding="utf-8"), re.S).group(1), re.M)
+    assert set(sent) | {"value"} == fields
+    base = {"phone": "phone-1", "content_id": "7", "artist": "A", "title": "T",
+            "location": "/fixture/7.mp3", "phone_time": "2026-12-01T06:20:47.706Z"}
+    batch = [{**base, "id": f"a{i}", "kind": kind, **({"value": value} if value else {})}
+             for i, (kind, value) in enumerate([
+                 ("like", ""), ("dislike", ""), ("skip", ""), ("favorite", ""),
+                 ("vocals", "yes"), ("vocals", "no"), ("genre", "verified"), ("genre", "Techno")])]
+    assert all(set(one) <= fields for one in batch)
+    read = answers.parse_batch(json.dumps({"version": CONTRACT["version"], "answers": batch}),
+                               lambda genre: genre == "Techno")
+    assert [str(a.kind) for a in read] == [one["kind"] for one in batch]
+
+
+def test_the_deal_item_is_the_deal_verbs_item_plus_its_addresses() -> None:
+    item = set(CONTRACT["routes"]["deal"]["reply"]["tracks"][0])
+    verb = (ROOT / "src" / "cratekit" / "swipe" / "deal_cli.py").read_text(encoding="utf-8")
+    facts = set(re.findall(r'"(\w+)": str\(getattr\(row', verb))
+    extra = set(re.findall(r'^\s+"(\w+)": (?:_model_vocals|hand\.|content_id in)', verb, re.M))
+    assert facts and extra
+    assert item == {"content_id"} | facts | extra | {"clip", "cover"}
+
+
+def test_every_web_file_ships_as_package_data() -> None:
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    patterns = data["tool"]["setuptools"]["package-data"]["cratekit.swipe"]
+    for path in _web_files():
+        relative = f"web/{path.name}"
+        assert any(fnmatch.fnmatch(relative, pattern) for pattern in patterns), relative
+
+
+def _png_size(path: Path) -> tuple[int, int]:
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", path.name
+    return struct.unpack(">II", data[16:24])
+
+
+def test_the_app_installs_to_the_home_screen() -> None:
+    """U996: a manifest the page links, standalone, with icons that are what they say."""
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert '<link rel="manifest" href="manifest.webmanifest">' in html
+    assert '<link rel="apple-touch-icon" href="icon-180.png">' in html
+    manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["display"] == "standalone"
+    assert manifest["start_url"] == manifest["scope"] == "./"
+    assert {icon["sizes"] for icon in manifest["icons"]} == {"180x180", "512x512"}
+    for icon in manifest["icons"]:
+        width, height = _png_size(WEB / icon["src"])
+        assert icon["sizes"] == f"{width}x{height}"
+
+
+def _shell() -> set[str]:
+    source = (WEB / "sw.js").read_text(encoding="utf-8")
+    block = re.search(r"const SHELL = \[(.*?)\];", source, re.S)
+    assert block, "sw.js names the files it keeps in one place"
+    return set(re.findall(r'"([^"]+)"', block.group(1)))
+
+
+def test_the_worker_keeps_every_file_the_app_loads() -> None:
+    """Offline, a file missing from the worker's list would leave the app broken."""
+    loaded = {p.name for p in _web_files()} - {"sw.js", "CONTRACT.md", "contract.json"}
+    assert _shell() == loaded | {"./"}
+
+
+def test_the_service_serves_every_file_the_worker_keeps() -> None:
+    """U996: each shell file is a flat name the swipe service serves, with its
+    type; every reply carries no-store (tests/test_swipe_service.py holds it), so
+    a new worker or shell reaches the phone the next time it is online."""
+    for name in _shell() - {"./"}:
+        assert service._WEB_NAME.fullmatch(name), name
+        assert Path(name).suffix in service._WEB_TYPES, name
+    assert service._WEB_TYPES[".webmanifest"] == "application/manifest+json"
+    assert service._WEB_TYPES[".png"] == "image/png"
+    assert service._WEB_TYPES[".js"].startswith("text/javascript")
+
+
+def test_the_worker_leaves_the_routes_alone() -> None:
+    """The Mac's replies are never kept or answered by the worker: answers and
+    clips are the app's own stores, and a cached reply would be a stale read back."""
+    source = (WEB / "sw.js").read_text(encoding="utf-8")
+    fetch = source[source.index('addEventListener("fetch"'):]
+    guard = fetch.index('url.pathname.startsWith("/api/")) return;')
+    assert guard < fetch.index("event.respondWith(")
+    assert 'request.method !== "GET"' in fetch[:guard]
+    assert "url.origin !== self.location.origin" in fetch[:guard]
+
+
+def test_the_worker_registers_only_in_a_secure_context() -> None:
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    assert 'if ("serviceWorker" in navigator && window.isSecureContext) {' in app
+    assert 'navigator.serviceWorker.register("sw.js")' in app
+
+
+def test_only_the_read_back_drops_a_clip() -> None:
+    """U996: a clip leaves the phone when the Mac's reply names its answer as
+    recorded, the store's own two outcomes, and never at the send."""
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    outcomes = re.search(r"export const READ_BACK = new Set\(\[(.*?)\]\);", pack).group(1)
+    assert set(re.findall(r'"([^"]+)"', outcomes)) == {store.RECORDED, store.ALREADY_RECORDED}
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    assert outbox.count("this.onReadBack(") == 1
+    success = outbox[outbox.index("api.sendAnswers("):outbox.index(".catch((error) =>")]
+    assert "this.onReadBack(reply.results || []);" in success
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "onReadBack: (results) => pack.readBack(results)" in app
+
+
+def test_the_answers_and_the_clips_are_separate_stores() -> None:
+    """Clearing the clips loses no answer: the outbox is in localStorage, the pack
+    in IndexedDB, and neither file touches the other's."""
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    assert "indexedDB" not in outbox and "localStorage.setItem(KEY" in outbox
+    assert "indexedDB.open(" in pack and "localStorage.setItem" not in pack
+
+
+def test_nothing_is_sent_while_the_phone_is_offline() -> None:
+    """An answer given offline stays unsent, so it stays undoable."""
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    flush = outbox[outbox.index("async flush("):]
+    assert flush.index("if (navigator.onLine === false) return null;") < flush.index("one.sent = true;")
+
+
+def _scenarios() -> list[str]:
+    return re.findall(r"^  async (\w+)\(browser\)", SCRIPT.read_text(encoding="utf-8"), re.M)
+
+
+
+def test_the_scenarios_cover_the_brief() -> None:
+    assert set(_scenarios()) >= {
+        "four_swipes", "spring_back", "no_request_at_swipe", "slow_network", "vocals_and_genre",
+        "undo_unsent", "pairing", "layout_narrow", "empty_deck", "source_chooser",
+        "refills_ahead", "refuses_other_addresses",
+        # U996: the pack offline and the read back.
+        "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
+        "cleared_pack", "two_phones", "rapid_swipes",
+        # U1009: the Mac's status line.
+        "mac_status",
+        # U1020: the top bar below Safari's status area.
+        "top_inset",
+    }
+

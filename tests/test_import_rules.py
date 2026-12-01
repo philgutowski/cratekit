@@ -109,6 +109,7 @@ TOGGLE_HOMES = {
     "mastering": ("cratekit.master", "cratekit.modules.tools.mastering"),
     "backup": ("cratekit.backup", "cratekit.modules.tools.backup"),
     "skills": ("cratekit.skills",),
+    "swipe": ("cratekit.swipe",),
 }
 
 #: The most distinct core names feature packages may use between them: 437 on the commit
@@ -142,7 +143,24 @@ TOGGLE_HOMES = {
 #: ``Config.membership()`` replaced ``profiles.resolve``, and the names of the modules that
 #: moved to the feature that used them (``held_plan`` to sync, ``rehearsal`` and ``drift`` to
 #: intake) are core names no longer.
-CORE_NAMES_CEILING = 432
+#:
+#: 2026-11-30, R-2096, by the coordinator's call for #1097, raised by one for
+#: session.assert_backup_record_reachable, which ``crate session ack`` asks before it puts
+#: the backup ages into its question and before ``--as`` reads the record on file, so
+#: nobody acknowledges over ages read off an ejected volume. No trade was open: every
+#: core name the verb uses is shared with another package or is a type, and folding the
+#: rule into read_acknowledgment would change five verbs that are R-2095's.
+#:
+#: 2026-11-30, U979, by the coordinator's call for #1114, raised by two for
+#: rb_writer.playlist_kind and rb_writer.is_plain_playlist, the one reading of a playlist
+#: row's kind: intake and organize spelled int(Attribute) by hand four times, and a NULL
+#: kind raised there or was read as a playlist.
+#:
+#: 2026-11-30, R-2150, by the coordinator's call for #1133, raised by one for
+#: config.mkdir_mounted, the recursive mkdir that asks whether the drive is away: sixteen
+#: feature modules made folders with a raw mkdir, and mkdir_private would make a
+#: destination owner only.
+CORE_NAMES_CEILING = 436
 
 
 # ── Fixtures: a package of synthetic modules ─────────────────────────────────

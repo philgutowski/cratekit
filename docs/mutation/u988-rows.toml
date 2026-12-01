@@ -1,0 +1,119 @@
+name = "u988"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_size_fingerprint"
+description = "is_current: a source of another size reads as current"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    if entry.get("size") != size or entry.get("mtime_ns") != mtime:'''
+new = '''    if entry.get("mtime_ns") != mtime:'''
+
+[[rows]]
+id = "M2_mtime_fingerprint"
+description = "is_current: a source with another modification time reads as current"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    if entry.get("size") != size or entry.get("mtime_ns") != mtime:'''
+new = '''    if entry.get("size") != size:'''
+
+[[rows]]
+id = "M3_clip_present"
+description = "is_current: a clip removed from the cache reads as current"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    if not isinstance(clip, str) or not (folder / clip).is_file():'''
+new = '''    if not isinstance(clip, str):'''
+
+[[rows]]
+id = "M4_cover_present"
+description = "is_current: a cover removed from the cache reads as current"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    return cover is None or (isinstance(cover, str) and (folder / cover).is_file())'''
+new = '''    return True'''
+
+[[rows]]
+id = "M5_no_metadata"
+description = "encode_argv: carry the source's metadata into the clip"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''        "-map_metadata", "-1", "-map_chapters", "-1",'''
+new = '''        "-map_chapters", "-1",'''
+
+[[rows]]
+id = "M6_ffmpeg_error_text"
+description = "_run: pass a decode ffmpeg exits 0 on while printing an error"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    if done.returncode != 0 or said:'''
+new = '''    if done.returncode != 0:'''
+
+[[rows]]
+id = "M7_old_cover_removed"
+description = "cut: leave the old cover when the new source holds none"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''        (folder / (name + COVER_SUFFIX)).unlink(missing_ok=True)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M8_missing_file"
+description = "cut_all: hand a row whose file is absent to the cutter"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''        if source.path is None or not source.path.is_file():'''
+new = '''        if source.path is None:'''
+
+[[rows]]
+id = "M9_failed_recut_forgets"
+description = "cut_all: keep the old clip of a replaced source that will not decode"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''                _forget(folder, entries, source.row)'''
+new = '''                pass'''
+
+[[rows]]
+id = "M10_prune_only_gone"
+description = "prune: remove every clip, live row or not"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    gone = sorted(row for row in entries if row not in kept)'''
+new = '''    gone = sorted(row for row in entries)'''
+
+[[rows]]
+id = "M11_volume_first"
+description = "swipe_clips: cut with no volume guard"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    session.assert_volume_identity(cfg)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M12_status_alone"
+description = "swipe_clips: status asks for the volume and the database"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    if args.action == STATUS and not args.prune:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M13_run_counts_own"
+description = "swipe_clips: let the cache's counts overwrite the run's"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    summary.update({f"held_{key}": value for key, value in clips.status(folder).items()})'''
+new = '''    summary.update({key: value for key, value in clips.status(folder).items()})'''

@@ -18,8 +18,12 @@ VERDICTS = (STEADY, VARIABLE, UNKNOWN)
 #: A file with no drift reading at all. Never written to a file.
 UNSCORED = "unscored"
 
-#: Phillip's Analyze Tracks standard, named once so every sentence agrees.
-NORMAL_SETTINGS = "Analysis Mode Normal, high precision off, BPM/Grid, Phrase and KEY on"
+#: Phillip's Analyze Tracks standard, named once so every sentence agrees. Vocal
+#: is on since his decision of 2026-11-30, so rekordbox's own vocal reading
+#: exists for every new row (U972).
+NORMAL_SETTINGS = (
+    "Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off"
+)
 DYNAMIC_SETTINGS = "Analysis Mode Dynamic, every other setting the same"
 
 

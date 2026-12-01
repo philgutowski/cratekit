@@ -1,13 +1,15 @@
-"""``crate doctor`` and ``crate status``: the environment, checked before it is spent.
+"""``crate doctor``: the environment, checked before it is spent.
 
 Doctor answers named checks, each with a remedy token per failure, and
 ``cli/registry.py`` lets every verb declare the checks it depends on, so a
 missing binary or credential is found before a paid step rather than during it
-(R3). What a check answers with and is handed lives in ``doctor_model``, and
+(R3). What a check answers with lives in ``findings``, what it is handed in
+``doctor_model``, and
 the check families in ``doctor_library``, ``doctor_keys``, ``doctor_backup``
-and ``doctor_state``. This hub keeps the table, the verbs and the
+and ``doctor_state``. This hub keeps the table, the verb and the
 ``taxonomy.active`` check, which stays here because the taxonomy reader
-allowlist in ``tests/test_active_taxonomy.py`` names this file.
+allowlist in ``tests/test_active_taxonomy.py`` names this file. ``crate status``
+lives in ``cli.status`` (U1004), so it loads none of this.
 
 * Every check answers on every run, so a consumer can diff two reports.
 * The check order is part of the contract, the interpreter first since every
@@ -26,15 +28,15 @@ token into words (D2).
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-from cratekit.cli import gates, output, registry, render
+from cratekit.cli import output, registry, render
 from cratekit.cli.doctor_backup import (
     FULL_COMPARISON_DUE_DAYS,  # noqa: F401
     _check_backup_acknowledgment,
+    _check_backup_destinations,
     _check_backup_portion,
     _check_backup_remote,
     _check_deadca7_push,
@@ -42,13 +44,17 @@ from cratekit.cli.doctor_backup import (
     _check_full_comparison,
 )
 from cratekit.cli.doctor_keys import (
+    APPROVAL_CHECK,
     BINARY_NAMES,
+    BINDING_CHECK,
     CREDENTIALS_BY_CHECK,
     OFFERED_WHEN_SPENT,
+    _check_account_binding,
     _check_adapter,
     _check_binary,
     _check_credential,
     _check_keychain,
+    _check_keychain_approval,
     contract_members,
 )
 from cratekit.cli.doctor_library import (
@@ -97,7 +103,7 @@ from cratekit.cli.doctor_state import (
     _open_state,  # noqa: F401
 )
 from cratekit.cli.output import Envelope
-from cratekit.core import backup_facts, config, profiles, session, taxonomy, tree_registry
+from cratekit.core import backup_facts, config, profiles, taxonomy
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, Scope, access_remedy
 from cratekit.core.exit_codes import Remedy
 
@@ -249,7 +255,11 @@ CHECKS: tuple[Check, ...] = (
     # Off the same kind of copy, after the paths (U958).
     Check("library.playlist_numbers", _check_playlist_numbers),
     Check("keychain.reachable", _check_keychain),
+    # After the backend, since it reads each item through it (U1013).
+    Check(APPROVAL_CHECK, _check_keychain_approval),
     *(_bound(key, _check_credential) for key in sorted(CREDENTIALS_BY_CHECK)),
+    # After the provider credential it reads the account of (U976).
+    Check(BINDING_CHECK, _check_account_binding),
     *(_bound(f"binary.{name}", _check_binary) for name in BINARY_NAMES),
     Check("adapter.contract", _check_adapter),
     *(
@@ -262,6 +272,7 @@ CHECKS: tuple[Check, ...] = (
     Check("backup.full_comparison", _check_full_comparison),
     Check("backup.full_check", _check_full_check),
     Check("backup.remote", _check_backup_remote),
+    Check("backup.destinations", _check_backup_destinations),
     # After the backup checks, since it compares with the database age (U185).
     Check("deadca7.push", _check_deadca7_push),
     Check("session.unresolved", _check_unresolved_session),
@@ -415,237 +426,6 @@ def doctor(ctx: "Context") -> Envelope:
     )
 
 
-# ---------------------------------------------------------------------------
-# crate status
-# ---------------------------------------------------------------------------
-
-
-def build_status(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
-    parser.set_defaults(_handler=status)
-
-
-#: The key of ``crate status``'s one line for the open gates nobody will
-#: answer (U170). Not under ``run.``, since it is many runs and not one.
-OLD_GATES_KEY = "runs.old"
-
-
-def _run_findings(
-    older_than: timedelta | None = None, now: datetime | None = None
-) -> list[Finding]:
-    """Runs that stopped at a gate or are waiting on a person; :func:`_run_report`'s findings."""
-    return _run_report(older_than, now)[0]
-
-
-def _run_report(
-    older_than: timedelta | None = None, now: datetime | None = None
-) -> tuple[list[Finding], int]:
-    """Runs that stopped at a gate or are waiting on a person, and how many were folded away.
-
-    Read from the dispatcher's run records, the same state ``crate run show``
-    addresses. Open gates idle past ``older_than`` that ``crate run retire``
-    would retire, by :func:`gates.old_gate`, fold into one line (U170); every
-    other run is listed. ``older_than`` None folds nothing.
-    """
-    found: list[Finding] = []
-    old: list[gates.OldGate] = []
-    moment = now or datetime.now(timezone.utc)
-    try:
-        records = sorted(gates.run_dir().glob("*.json"))
-    except OSError:
-        # A walk that refuses costs the report its run records, not the verb.
-        # ``Path.glob`` swallows these errors today, but that is not a promise,
-        # so the handler stays and ``tests/test_doctor.py`` exercises it.
-        records = []
-    for path in records:
-        try:
-            state = gates.load(path.stem)
-        except CratekitError as exc:
-            found.append(
-                Finding(
-                    key=f"run.{path.stem}",
-                    title="run record",
-                    status=Status.FAIL,
-                    detail=exc.cause.message,
-                    remedy=Remedy.REPORT_DEFECT,
-                )
-            )
-            continue
-        if state.open_gate is None and state.pending is None:
-            continue
-        if older_than is not None:
-            aged = gates.old_gate(state, path, older_than=older_than, now=moment)
-            if aged is not None and aged.retirable:
-                old.append(aged)
-                continue
-        waiting = (
-            f"open gate {state.open_gate}"
-            if state.open_gate is not None
-            else f"awaiting {state.pending.kind}"
-        )
-        found.append(
-            Finding(
-                key=f"run.{state.run_id}",
-                title=state.verb,
-                status=Status.INFO,
-                detail=f"{waiting}, started {state.created}",
-                remedy=Remedy.ANSWER_DECISION
-                if state.open_gate is not None
-                else Remedy.COMPLETE_PENDING_ACTION,
-            )
-        )
-    if old and older_than is not None:
-        found.append(_old_gates_line(old, older_than))
-    return found, len(old)
-
-
-def _old_gates_line(old: Sequence[gates.OldGate], older_than: timedelta) -> Finding:
-    """The one line every retirable old gate is folded into, with the command (U170).
-
-    The command is in ``detail`` because it carries the threshold, which a
-    remedy token cannot.
-    """
-    days = older_than.days
-    spans = sorted(one.idle_since[:10] for one in old)
-    gates_word = "gate" if len(old) == 1 else "gates"
-    days_word = "day" if days == 1 else "days"
-    return Finding(
-        key=OLD_GATES_KEY,
-        title="old open gates",
-        status=Status.INFO,
-        detail=(
-            f"{len(old)} open {gates_word} idle for more than {days} {days_word}, "
-            f"from {spans[0]} to {spans[-1]}; crate run retire --older-than {days}d "
-            f"answers each one abort after a confirm"
-        ),
-    )
-
-
-def _source_findings(cfg: config.Config) -> list[Finding]:
-    """Per-source sync state, from the session log and the watermark store.
-
-    Each source's session state shows whether a resume would redo or skip work
-    (R29), and its watermark is its last clean completion (U22). The watermark
-    rows come from ``status_rows``, which derives the source set, so a new
-    source cannot go unreported (P3).
-    """
-    from cratekit.sync import watermarks as sync_watermarks
-
-    found: list[Finding] = []
-    parsed, unreadable = session.scan_log(cfg)
-    if session.log_unlisted(unreadable, cfg):
-        # A log nobody could list is reported, never read as no source in
-        # flight (R-1255).
-        found.append(
-            Finding(
-                key="source.session-log",
-                title="sources in the session log",
-                status=Status.FAIL,
-                detail=(
-                    f"the session log directory {session.log_dir(cfg)} exists and "
-                    f"cannot be listed by this account, so whether a source is "
-                    f"refused or still in flight is unknown"
-                ),
-                remedy=Remedy.REPORT_DEFECT,
-            )
-        )
-    for record in parsed:
-        if record.terminal:
-            continue
-        for source, state in sorted(record.sources.items()):
-            found.append(
-                Finding(
-                    key=f"source.{source}",
-                    title=f"{source} in session {record.session_id}",
-                    status=Status.FAIL
-                    if state == str(session.SourceState.REFUSED)
-                    else Status.INFO,
-                    detail=f"{state} in workflow {record.workflow}",
-                    remedy=Remedy.RESUME_JOB
-                    if state == str(session.SourceState.REFUSED)
-                    else None,
-                )
-            )
-    try:
-        rows = sync_watermarks.status_rows(cfg)
-    except CratekitError as exc:
-        found.append(
-            Finding(
-                key="source.watermarks",
-                title="source watermarks",
-                status=Status.FAIL,
-                detail=exc.cause.message,
-                remedy=exc.cause.remediation.remedy,
-            )
-        )
-        return found
-    for row in rows:
-        found.append(
-            Finding(
-                key=f"source.{row['source_id']}.watermark",
-                title=f"{row['source_id']} watermark",
-                status=Status.INFO,
-                detail=row["detail"],
-            )
-        )
-    return found
-
-
-def _tree_findings(cfg: config.Config) -> list[Finding]:
-    """What medium owns each tree, and whether the registry can be read at all.
-
-    An unreadable registry is a FAIL, never "no record", since no record reads
-    as every tree still on the bridge and would send a byte write at a tree the
-    database owns. This reports the record, not whether the database matches it.
-    """
-    try:
-        found_registry = tree_registry.read(cfg)
-    except CratekitError as exc:
-        return [
-            Finding(
-                key="tree.registry",
-                title="tree registry",
-                status=Status.FAIL,
-                detail=exc.cause.message,
-                remedy=exc.cause.remediation.remedy,
-            )
-        ]
-    return [
-        Finding(
-            key=f"tree.{record.tree_id}",
-            title=f"tree {record.tree_id}",
-            status=Status.INFO,
-            detail=(
-                f"{record.mode}, cutover {record.cutover_on or 'not recorded'}, "
-                f"adopted root {record.root_id or 'none'}"
-            ),
-        )
-        for record in found_registry.trees
-    ]
-
-
-def status(ctx: "Context") -> Envelope:
-    # Here, so ``crate doctor`` and its help load none of what the glance reads.
-    from cratekit.cli import status_glance  # noqa: PLC0415 - status's own assembly
-
-    cfg = config.load()
-    runs, folded = _run_report(timedelta(days=cfg.reports.open_gate_stale_days))
-    findings = runs + _source_findings(cfg) + _tree_findings(cfg)
-    data = {
-        "checks": [finding.to_json() for finding in findings],
-        "summary": {
-            # Every open run, folded ones included.
-            "open_runs": sum(1 for f in findings if f.key.startswith("run.")) + folded,
-            "old_gates": folded,
-            "sources": sum(1 for f in findings if f.key.startswith("source.")),
-            "trees": sum(1 for f in findings if f.key.startswith("tree.")),
-            "library": str(cfg.library.root),
-            # One machine readable object an app shows (U960).
-            "glance": status_glance.glance(cfg),
-        },
-    }
-    return ctx.envelope(data=data, outcome=Outcome.OK if findings else Outcome.NO_OP)
-
-
 __all__ = [
     "BINARY_NAMES",
     "CHECKS",
@@ -662,12 +442,10 @@ __all__ = [
     "Status",
     "answer",
     "build",
-    "build_status",
     "contract_members",
     "doctor",
     "failure_cause",
     "requires_check",
     "run",
     "satisfies",
-    "status",
 ]

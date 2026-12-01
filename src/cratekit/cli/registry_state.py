@@ -168,7 +168,7 @@ STATE_VERBS: tuple[Entry, ...] = (
     ),
     Entry(
         name="status", summary="per-source sync state, open runs, unconverged trees, and a glance an app shows",
-        module="cratekit.cli.doctor", builder="build_status", handler_key="status",
+        module="cratekit.cli.status", builder="build_status", handler_key="status",
         feature_rows=(28,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
     ),
     Entry(
@@ -176,6 +176,27 @@ STATE_VERBS: tuple[Entry, ...] = (
         module="cratekit.cli.verbs.login", builder="build", handler_key="login",
         feature_rows=(27,), source_scripts=("dj-tidal-login",), emits=frozenset({"diagnostic"}),
         output_schema="diagnostic/1", doctor_checks=("keychain.reachable",),
+    ),
+    Entry(
+        name="keychain.allow",
+        summary="raise every keychain prompt this program would meet, at once, so Always Allow is answered at the start of a sitting",
+        module="cratekit.cli.verbs.keychain", builder="build", handler_key="keychain.allow",
+        feature_rows=(27,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        doctor_checks=("keychain.reachable",),
+    ),
+    Entry(
+        name="account.rebind",
+        summary="release this library from its streaming account, at a terminal, when it holds no account state or only state its binding adopted, and no open job that may open the account",
+        module="cratekit.cli.verbs.account", builder="build_rebind", handler_key="account.rebind",
+        feature_rows=(27,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        gates=(
+            GateSpec(
+                name="account.rebind.confirm", options=("rebind", "abort"),
+                prompt="Release this library from its streaming account?",
+                # Explicit (R34): a person's act, never inline, by config or by environment.
+                explicit=True,
+            ),
+        ),
     ),
     # ── The write session and its safety spine ──────────────────────────────
     Entry(
@@ -243,6 +264,23 @@ STATE_VERBS: tuple[Entry, ...] = (
         # ``--accept-replacement``, refused without a terminal, is the explicit
         # act. No ``binary.rclone``, which would fail a slim core install; the
         # engine refuses by name instead. ``files``: the database is a copied file.
+    ),
+    Entry(
+        name="fork",
+        summary="make a second person their own library on a new drive, carrying no account state",
+        module="cratekit.cli.fork", builder="build", handler_key="fork", feature_rows=(12,),
+        # U981: the drive's name is asked at a terminal through ``cli/prompt.py``;
+        # ``--drive-name`` keeps it scriptable.
+        interactive=True,
+        emits=frozenset({"plan"}), output_schema="plan/1", writes=frozenset({"files"}),
+        destructive=True,
+        doctor_checks=("library.mounted", "library.identity", "rekordbox.closed"),
+        # U975. Bare metal recovery's shape with the library present: the library
+        # checks pass here, unlike there. No gate: it writes only onto a drive that
+        # holds no library, its checks all come before the first write, and a stop
+        # after it leaves a fork setup refuses until a rerun finishes it. No
+        # ``binary.rclone``, as for the recovery; the engine refuses by name.
+        # ``files``: the music, the database and the state are copied files.
     ),
     Entry(
         name="converge",

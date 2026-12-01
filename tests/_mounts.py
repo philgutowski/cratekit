@@ -1,13 +1,18 @@
 """Stand directories in as mount points, so a test can hold two volumes on one disk.
 
 Only ``preflight.containing_mount``'s climb is replaced; the identity
-comparison, state machine and refusals are the real ones.
+comparison, state machine and refusals are the real ones. ``platform_adapter``
+and ``recorded_volume`` (U980) give a fixture the recorded volume on every
+platform, so a test's own process does not lean on Linux having no identity
+adapter; a child process it launches is not reached.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Callable, Mapping
+
+import pytest
 
 from cratekit.core import preflight
 
@@ -66,3 +71,52 @@ def stand_in(
     monkeypatch.setattr(preflight, "containing_mount", containing_mount)
     monkeypatch.setattr(preflight, "default_identity_provider", lambda: identity_of)
     monkeypatch.setattr(preflight, "local_mount_points", lambda: listed)
+
+
+#: A volume identity shaped like the macOS adapter's answer, a UUID, belonging to
+#: no disk and never the synthetic one a fixture records. The platform shape a
+#: Mac gives a temp folder, so a test run on Linux sees what the Mac sees.
+FOREIGN_PLATFORM_VOLUME = "4C1D7A52-0B9E-4F3A-9C61-2E8D5B7F0A13"
+
+#: The two platform shapes a reader of the library volume meets: an adapter that
+#: answers the temp folder's own volume (macOS), and none at all (Linux).
+PLATFORM_SHAPES = (
+    pytest.param(FOREIGN_PLATFORM_VOLUME, id="an-adapter"),
+    pytest.param(None, id="no-adapter"),
+)
+
+
+def platform_adapter(monkeypatch, identity: str | None) -> None:
+    """Make the platform's own identity adapter answer ``identity`` for every path.
+
+    ``FOREIGN_PLATFORM_VOLUME`` is the Mac's shape, None is Linux's, so a test
+    that leans on one platform's answer fails on the other where it runs.
+    """
+    monkeypatch.setattr(preflight, "default_identity_provider", lambda: lambda _path: identity)
+
+
+def platform_shape(request, monkeypatch) -> str | None:
+    """A file's autouse ``platform`` fixture: the Mac's shape unless parametrized.
+
+    A test names both shapes with ``@pytest.mark.parametrize("platform",
+    PLATFORM_SHAPES, indirect=True)``.
+    """
+    identity = getattr(request, "param", FOREIGN_PLATFORM_VOLUME)
+    platform_adapter(monkeypatch, identity)
+    return identity
+
+
+def recorded_volume(monkeypatch, root: Path, identity: str) -> None:
+    """Stand ``root`` in as the mount holding the recorded volume ``identity``.
+
+    Every other path answers what the platform's adapter answers for the volume
+    the temp folder is on, asked once here, so a reader that resolves the mount
+    with no injected provider reads the recorded volume on every platform. The
+    volume answers only while ``root`` exists: a test that renames the root away
+    has ejected it, and the reader meets an absent volume, never this one.
+    """
+    root = Path(root)
+    otherwise = preflight.default_identity_provider()(preflight.containing_mount(root.parent))
+    stand_in(
+        monkeypatch, {root: lambda: identity if root.is_dir() else None}, otherwise=otherwise
+    )

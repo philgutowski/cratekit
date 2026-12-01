@@ -58,6 +58,8 @@ from typing import Any
 
 import tomli_w
 
+from cratekit.core import preflight
+from cratekit.core.cause import refuse
 from cratekit.core.config_base import (
     CONFIG_FILENAME,
     CURRENT_SCHEMA_VERSION,
@@ -107,6 +109,7 @@ from cratekit.core.config_schema import (
     RecognitionConfig,
     RekordboxConfig,
     ReportsConfig,
+    SwipeConfig,
     TaxonomyConfig,
     backup_remote_disagreement,
     backup_remote_name,
@@ -210,6 +213,9 @@ from cratekit.core.config_validate import (
     _validate_pair_order_every_pair as _validate_pair_order_every_pair,
 )
 from cratekit.core.config_validate import (
+    _validate_swipe as _validate_swipe,
+)
+from cratekit.core.config_validate import (
     recognition_host_problem as recognition_host_problem,
 )
 from cratekit.core.exit_codes import Remedy as Remedy
@@ -226,6 +232,7 @@ from cratekit.core.state_files import (
     SET_WORKSPACE_DIRNAME,
     SQLITE_SIDECARS,
     STATE_FILES,
+    ForkAnswer,
     InstallationArea,
     Medium,
     RollbackEffect,
@@ -433,6 +440,7 @@ def from_dict(data: Mapping, *, path: Path | None = None) -> Config:
         recognition=_build(RecognitionConfig, data.get("recognition") or {}),
         provider=_build(ProviderConfig, data.get("provider") or {}),
         labels=_build(LabelsConfig, data.get("labels") or {}),
+        swipe=_build(SwipeConfig, data.get("swipe") or {}),
     )
 
 
@@ -782,6 +790,50 @@ PRIVATE_DIR_MODE = 0o700
 _CAN_SET_MODE = hasattr(os, "chmod")
 
 
+#: The reason a path on a drive that is not mounted is refused (U982). Not
+#: ``library-volume-unmounted``, which compares a recorded volume identity: this
+#: is read off the mount slot alone, before anything is made, and its act is to
+#: attach the drive, or keep the Mac awake for the night pass, never a grant.
+VOLUME_NOT_MOUNTED = "library-volume-not-mounted"
+
+#: The act for a drive that was away, worded once for every raiser.
+VOLUME_NOT_MOUNTED_STEP = (
+    "attach the drive that mounts at {slot} and run it again; a Mac asleep on battery "
+    "unmounts its external drives, so the night pass needs the Mac awake with the drive "
+    "attached at its hour, or another hour set with crate schedule install --at HH:MM"
+)
+
+
+def refuse_unless_mounted(
+    path: Path, *, what: str, origin: Sequence[str], remedy: Remedy | None = None
+) -> None:
+    """Refuse when ``path`` lies under the mount slot of a drive that is away (U982).
+
+    :func:`preflight.away_slot` decides: an absent slot always, a leftover one
+    only on the disk the mount folders live on.
+
+    ``what`` names ``path`` to a reader ("the library root"). ``remedy`` is
+    given only where the drive is known to be the library's, since a folder of
+    any other drive told to mount the library volume is told something false;
+    otherwise the step alone is the act. A drive that is away is not a
+    permission, so the refusal names the drive and never Full Disk Access, which
+    cannot bring it back. A permission refusal reading the slot raises as
+    itself, so a real one keeps its own slug and act.
+    """
+    slot = preflight.away_slot(path)
+    if slot is None:
+        return
+    raise refuse(
+        VOLUME_NOT_MOUNTED,
+        f"{what} {path} is on the drive that mounts at {slot}, and no drive was "
+        f"mounted there when this ran, so nothing was made in its place",
+        remedy=remedy,
+        steps=(VOLUME_NOT_MOUNTED_STEP.format(slot=slot),),
+        origin=tuple(origin),
+        detail={"path": str(path), "slot": str(slot)},
+    )
+
+
 def mkdir_private(path: Path) -> None:
     """Create ``path`` and any missing parent, owner-only, on any umask.
 
@@ -789,9 +841,14 @@ def mkdir_private(path: Path) -> None:
     ``parents=True`` intermediate levels get 0o777. Each missing level is
     created then chmodded; levels that already existed belong to the user and
     are never touched. Degrades to a plain mkdir without POSIX modes (R1, KTD6).
+
+    Makes nothing under the mount slot of a drive that is away, refusing with
+    :data:`VOLUME_NOT_MOUNTED` instead (U982): a drive that is away never has
+    its mount point name taken or its folders made on the boot disk.
     """
     if path.is_dir():
         return
+    refuse_unless_mounted(path, what="the folder", origin=("core.config.mkdir_private",))
     for level in [*reversed(path.parents), path]:
         if level.is_dir():
             continue
@@ -802,6 +859,28 @@ def mkdir_private(path: Path) -> None:
             continue
         if _CAN_SET_MODE:
             os.chmod(level, PRIVATE_DIR_MODE)
+
+
+def mkdir_mounted(
+    path: Path,
+    *,
+    what: str = "the folder",
+    origin: Sequence[str] = ("core.config.mkdir_mounted",),
+    exist_ok: bool = True,
+) -> None:
+    """Create ``path`` and any missing parent at the umask's mode, never under a drive that is away.
+
+    The recursive mkdir for a folder whose mode is not Cratekit's to set (a
+    destination, a scratch folder, a skills directory), where
+    :func:`mkdir_private` would make it owner only. Before making anything it
+    asks :func:`refuse_unless_mounted`, so a folder under the mount slot of a
+    drive that is away refuses with :data:`VOLUME_NOT_MOUNTED` and is not made
+    on the boot disk (R-2150). A folder that is already there is not asked, so
+    ``exist_ok=False`` still raises ``FileExistsError`` as ``Path.mkdir`` does.
+    """
+    if not path.is_dir():
+        refuse_unless_mounted(path, what=what, origin=origin)
+    path.mkdir(parents=True, exist_ok=exist_ok)
 
 
 def atomic_write_bytes(payload: bytes, path: Path, *, mode: int = PRIVATE_FILE_MODE) -> None:
@@ -1131,9 +1210,10 @@ __all__ = [
     "LIBRARY_ROOT_TOKEN", "LIBRARY_STATE_LAYOUT_VERSION", "MIGRATIONS", "PRIVATE_DIR_MODE",
     "PRIVATE_FILE_MODE", "REQUIRED_KEYS", "RETIRED_ADAPTER_NAMES", "SET_WORKSPACE_DIRNAME",
     "SQLITE_SIDECARS", "STATE_FILES", "TAXONOMY_TEMPLATE_KEY", "VOLUME_IDENTITY_KEY",
+    "VOLUME_NOT_MOUNTED", "VOLUME_NOT_MOUNTED_STEP",
     "AcquisitionConfig", "AnalysisConfig", "BackupConfig", "Config", "ConfigConflict",
     "ConfigCorrupt", "ConfigError", "ConfigInvalid", "ConfigLockUnavailable", "ConfigMissing",
-    "ConfigTooNew", "InstallationArea", "LibraryConfig", "Medium", "Membership", "Migration",
+    "ConfigTooNew", "ForkAnswer", "InstallationArea", "LibraryConfig", "Medium", "Membership", "Migration",
     "ModulesConfig",
     "NamingConfig", "PathsConfig", "PrefixMapping", "ProfileConfig", "RekordboxConfig",
     "RemediedError", "Remedy", "RollbackEffect", "Sidecar", "SnapshotRole", "StateFile",
@@ -1143,7 +1223,7 @@ __all__ = [
     "installation_state_dir", "library_coupled_dir", "library_history_dir", "library_local_dir",
     "library_state_dir", "load", "load_from_path", "merge_changes", "migrate", "exclusive_lock",
     "flock_exclusive", "held", "install_command", "is_inside", "lock_now", "lock_within",
-    "mkdir_private",
+    "mkdir_mounted", "mkdir_private", "refuse_unless_mounted",
     "out_of_band_effects", "provider_gate_dir", "read_bytes_if_present", "read_json",
     "read_json_as_text", "read_json_map", "rekey_records", "reset_cache", "save", "sidecar_paths",
     "snapshot_sources", "state_file", "state_files_for", "state_path", "template_name_is_usable",

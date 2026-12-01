@@ -426,7 +426,7 @@ def read_tree(db: Any, declared: Any, registry: Any) -> Tree:
     for folder in am._children(db, am.tree_root(db, declared, registry)):
         if not rb_writer.is_folder(folder):
             continue
-        for row in filter(am._plain, am._children(db, folder.ID)):
+        for row in filter(rb_writer.is_plain_playlist, am._children(db, folder.ID)):
             key = (str(folder.Name), str(row.Name))
             # TWO OF ONE NAME ARE NOT A PLACE A NAME DECIDES: neither is joined.
             playlists[key] = "" if key in playlists else str(row.ID)
@@ -918,6 +918,9 @@ def write(
                 done.joined += placed.added
                 done.coloured = len(placed.coloured)
                 done.made = list(placed.created)
+                # RECORDED AS A PLACEMENT RECORDS IT, so ``swipe plan`` reads a
+                # month made here as Cratekit's (R-2239).
+                record.detail[placement.PLACED_KEY] = placed.to_json()
             db.session.flush()
             rb_writer.commit_guarded(db, removals=(rb_writer.MEMBERSHIP_TABLE,))
         except BaseException:

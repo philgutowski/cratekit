@@ -66,11 +66,21 @@ _REMEDIES = {
 SESSION_REFUSED_STATUSES = provider_session.SESSION_REFUSED_STATUSES
 
 
-def _credential_missing(message: str, remedy: Remedy, scope: Scope) -> CratekitError:
+#: The detail mark on a write's 403 alone, a refusal the hearts and export workers
+#: fail the item on rather than park (R-2236); ``account_binding`` reads it.
+REFUSED_ITEM = "item"
+
+
+def _credential_missing(
+    message: str, remedy: Remedy, scope: Scope, *, refused: str | None = None
+) -> CratekitError:
     """A refusal a person answers by recording or renewing the provider session."""
+    detail = {"credential": str(secrets.Credential.PROVIDER_SESSION)}
+    if refused is not None:
+        detail["refused"] = refused
     return refuse(
         "credential-missing", message, remedy=remedy, scope=scope, origin=("outbound", "account"),
-        detail={"credential": str(secrets.Credential.PROVIDER_SESSION)},
+        detail=detail,
     )
 
 
@@ -109,6 +119,25 @@ def _forget_refused() -> None:
         provider_session.drop(over)
 
 
+#: The status that says the session is dead whatever the call (R-2236); a 403
+#: alone may be about the one item the call named.
+SESSION_DEAD_STATUS = 401
+
+
+def _session_dead(exc: BaseException) -> bool:
+    """Whether a failure after login says the session itself is dead (R-2236).
+
+    A 401 on any link, or the client's authentication error by name on the
+    declared cause chain, as :func:`_session_refused` reads them.
+    """
+    for link, declared in failure_links(exc):
+        if answered_status(link) == SESSION_DEAD_STATUS:
+            return True
+        if declared and type(link).__name__ == "AuthenticationError":
+            return True
+    return False
+
+
 def _session_refused(exc: BaseException) -> bool:
     """Whether a failure after login is the provider refusing the session.
 
@@ -134,18 +163,23 @@ def provider_failure(exc: BaseException, doing: str) -> CratekitError:
     cause would read one refused track as a dead sweep. A cause the product
     already raised passes through. A rejected session keeps the reauthenticate
     remedy, since a person told only to wait would wait for an outage that is
-    not happening. Everything else is a wait.
+    not happening. The hearts and export workers park the job on a dead
+    session (a 401, or the client's authentication error) with the item queued
+    rather than failing it (R-2191); a 403 alone may be about the one item, so
+    it is marked ``refused`` and fails the item, or a heart the account may not
+    add would park every resume on it (R-2236). Everything else is a wait.
     """
     if isinstance(exc, CratekitError):
         return exc
     if _session_refused(exc):
-        # The held client is dead, so the next item resolves a fresh one.
+        # The held client may be dead, so the next item resolves a fresh one.
         _forget_refused()
         return _credential_missing(
             f"the streaming provider rejected the session while trying to {doing} "
             f"({exc}); nothing further was written for this item",
             Remedy.REAUTHENTICATE_PROVIDER,
             Scope.ITEM,
+            refused=None if _session_dead(exc) else REFUSED_ITEM,
         )
     return refuse(
         "unavailable-transient",
@@ -177,6 +211,8 @@ def resolve(cfg: config.Config) -> RemoteAccount:
             Scope.RUN,
         )
     if _OPENED is not None and _OPENED_OVER is provider_session.held():
+        # The adapter is reused, so this library is held to its account here (U976).
+        provider_session.hold_to(cfg)
         return _OPENED
     _OPENED = _OPENED_OVER = None
     try:
@@ -216,5 +252,6 @@ def resolve(cfg: config.Config) -> RemoteAccount:
 
 
 __all__ = [
-    "ADAPTER_MODULE", "SESSION_REFUSED_STATUSES", "bound", "forget", "provider_failure", "resolve",
+    "ADAPTER_MODULE", "REFUSED_ITEM", "SESSION_DEAD_STATUS", "SESSION_REFUSED_STATUSES", "bound",
+    "forget", "provider_failure", "resolve",
 ]

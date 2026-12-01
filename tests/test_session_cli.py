@@ -22,6 +22,7 @@ from cratekit import cli
 from cratekit.core import backup_facts, config, preflight, rb_writer, session
 from cratekit.core.exit_codes import ExitCode, Remedy
 from tests import test_restore as restore_suite
+from tests._mounts import stand_in
 from tests._sync_builders import exited
 from tests.test_restore import completed_session
 from tests.test_session_log_unlisted import _refuse_listing
@@ -195,7 +196,7 @@ def test_an_unreadable_fact_file_refuses_and_the_remedy_the_raiser_chose_travels
         os.chmod(facts, 0o000)
         # Asserted rather than skipped: an account the mode bits do not restrain
         # would pass this test over a refusal that never happened.
-        assert not os.access(facts, os.R_OK), "run the battery as an unprivileged account"
+        assert not os.access(facts, os.R_OK, effective_ids=True), "this account reads a 0o000 file, so the refusal never happens"
     elif damage == "corrupt":
         facts.write_text("this is not json")
     else:
@@ -666,3 +667,119 @@ def test_neither_entry_still_claims_to_be_planned(installed):
         assert entry.planned_in is None, name
         assert entry.landed, name
         assert entry.module == "cratekit.session.cli", name
+
+
+# R-2096: the terminal rule off an ejected library volume.
+
+
+def _eject(cfg) -> None:
+    """Rename the library root away, as an ejected volume leaves the configured path."""
+    root = cfg.library.root
+    root.rename(root.with_name(f"{root.name}-ejected"))
+    assert not root.exists()
+
+
+def _remount(cfg) -> None:
+    root = cfg.library.root
+    root.with_name(f"{root.name}-ejected").rename(root)
+
+
+def _recorded_a_day_ago(cfg) -> None:
+    """Both portions a day old, read back through the fact reader before the eject."""
+    done = datetime.now(timezone.utc) - timedelta(days=1)
+    for portion in backup_facts.Portion:
+        backup_facts.record(cfg, portion, completed_at=done, destination="/backups/probe")
+    assert {str(entry.state) for entry in backup_facts.ages(cfg)} == {"known"}
+
+
+def _no_run_waits() -> None:
+    from cratekit.cli import gates
+
+    directory = gates.run_dir()
+    for path in sorted(directory.glob("*.json")) if directory.is_dir() else ():
+        state = gates.load(path.stem)
+        assert state.open_gate is None and state.pending is None, state.run_id
+
+
+def _off_the_volume(cfg, envelope: dict) -> None:
+    """Refused as the volume, with its remedy, never as the ages it did not read."""
+    cause = envelope["cause"]
+    assert cause["reason"] == "library-volume-unmounted", cause
+    assert cause["remediation"]["remedy"] == "mount-library-volume", cause
+    message = cause["message"]
+    assert "library volume" in message and str(cfg.library.root) in message, message
+    for false in ("never recorded", "never-recorded", "not known", "run a backup"):
+        assert false not in message, message
+    assert not cfg.library.root.exists()
+
+
+def test_the_question_is_not_asked_over_ages_read_off_an_ejected_volume(installed):
+    """The first invocation refuses before the gate, so nobody acknowledges a false sheet."""
+    _recorded_a_day_ago(installed)
+    _eject(installed)
+
+    envelope = exited(_drive(["session", "ack"]), ExitCode.LIBRARY_UNAVAILABLE)
+    _off_the_volume(installed, envelope)
+    _no_run_waits()
+
+
+def test_a_volume_ejected_after_the_answer_refuses_the_mint_and_writes_nothing(installed):
+    """Answered while the volume was there, continued once it was gone."""
+    _recorded_a_day_ago(installed)
+    refused = exited(_drive(["session", "ack"]), ExitCode.DECISION_REQUIRED)
+    _answer(refused["run_id"], ACK_GATE, "acknowledged")
+    _eject(installed)
+
+    envelope = exited(
+        _drive(["--run", refused["run_id"], "session", "ack"]), ExitCode.LIBRARY_UNAVAILABLE
+    )
+    _off_the_volume(installed, envelope)
+
+    _remount(installed)
+    assert session.read_acknowledgment(installed) is None
+    # The volume back, the same answer mints by the terminal rule as it always did.
+    exited(_drive(["--run", refused["run_id"], "session", "ack"]))
+    kept = session.read_acknowledgment(installed)
+    assert (kept.rule, kept.decided_by) == ("terminal", "a-person")
+
+
+def _left_behind(cfg, monkeypatch) -> None:
+    """The volume unmounted and its mount folder left at the root, on a platform
+    that reads no identity: only the write rule tells it from a library."""
+    stand_in(monkeypatch, {}, otherwise=None, slots_under=cfg.library.root.parent)
+
+
+def _ejected_off_another_disk(cfg, monkeypatch) -> None:
+    """The volume gone and the root's path now on another disk."""
+    stand_in(monkeypatch, {}, otherwise="0000-0000")
+    _eject(cfg)
+
+
+@pytest.mark.parametrize(
+    ("setup", "state", "found"),
+    [
+        (_left_behind, "identity_unavailable", "what an ejected volume leaves behind"),
+        (_ejected_off_another_disk, "not_mounted", "the library volume is not mounted"),
+    ],
+    ids=["a-folder-left-behind", "not-mounted"],
+)
+def test_the_question_is_not_asked_where_the_volume_is_not_mounted(
+    installed, monkeypatch, setup, state, found
+):
+    """Through the real dispatcher, as the review drove it on a real unmount: refused
+    before the gate, saying what was found, and nothing written under the root."""
+    _recorded_a_day_ago(installed)
+    setup(installed, monkeypatch)
+    root = installed.library.root
+    before = sorted(root.rglob("*")) if root.exists() else None
+
+    envelope = exited(_drive(["session", "ack"]), ExitCode.LIBRARY_UNAVAILABLE)
+    cause = envelope["cause"]
+    assert (cause["reason"], cause["detail"]["state"]) == ("library-volume-unmounted", state)
+    assert cause["remediation"]["remedy"] == "mount-library-volume", cause
+    assert found in cause["message"] and str(root) in cause["message"], cause["message"]
+    for false in ("never recorded", "never-recorded", "not known", "run a backup"):
+        assert false not in cause["message"], cause["message"]
+    assert (sorted(root.rglob("*")) if root.exists() else None) == before
+    _no_run_waits()
+

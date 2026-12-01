@@ -267,6 +267,43 @@ rehearsal reads only what the account shows written since and what is
 never held (a playlist changed lately or holding a track twice, the hearts). The files are not touched:
 `crate delete review`, which only Phillip runs, offers them to the Trash.
 
+**Then the disliked tracks the swipe app took out of the collection**, once
+`sync removed` is answered:
+
+    crate --output json swipe unlist
+
+It takes each version `crate swipe apply` removed off the synced playlists
+on the account that still list it (U1001). A run with nothing waiting reads
+nothing and asks nothing; report that. Otherwise it stops at its explicit
+gate, `swipe.unlist.confirm`, whose screen lists each track by the playlist
+it leaves, each doubt left on a playlist, and each synced playlist left
+because it could not be read whole. It writes the account and never the
+database, so no rehearsal or backup acknowledgment applies: answer it as the
+session once its plan is read,
+
+    crate run decide RUN_ID swipe.unlist.confirm apply --actor session --continue
+
+and report what it took off and what it left, by name. A playlist left keeps
+every version waiting for the next pass.
+
+**Then the hearts of the disliked favourites**, once `swipe unlist` is
+answered:
+
+    crate --output json swipe unheart
+
+It takes the heart off the account for each version `crate swipe apply`
+removed that was a favourite when it left and that no favourite the library
+keeps shares an artist and title with (U1002). A run with nothing waiting
+reads nothing and asks nothing; report that. Otherwise it stops at its
+explicit gate, `swipe.unheart.confirm`, whose screen lists each heart it takes
+off, each doubt it leaves, and the hearts left whole when the account would
+not list them all. It writes the account and never the database, so answer it
+as the session once its plan is read,
+
+    crate run decide RUN_ID swipe.unheart.confirm apply --actor session --continue
+
+and report each heart it took off and each it left, by name.
+
 ## 6. One closing report
 
 One message, in this order, and nothing before it except a stop:

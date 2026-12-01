@@ -1204,6 +1204,9 @@ class _Remote:
         if command.label == backup.LIST_SHARE:
             # A MIRRORED SHARE IS ALWAYS HELD, so an outside layout plans its transfer.
             return backup.CommandResult(0, "PIONEER/\n")
+        if command.label == backup.LIST_DESTINATION:
+            # A mirror written before the markers (U977): unmarked, so it is pulled.
+            return backup.CommandResult(0, "Music/\n")
         if command.label in self.failing:
             return backup.CommandResult(3)
         if "--dry-run" in command.argv:

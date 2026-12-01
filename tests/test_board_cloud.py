@@ -103,6 +103,11 @@ _DIFFERENT = (
     "**Brainstorms**", "**Brainstorm notes**", "**Brainstorms.**", "Brainstorm notes.",
     "**Brainstorm**s", "Question.", "**Pre brainstorm.**", "Not **Withdrawn**, held",
 )
+_NOTES = (
+    "Sequenced after #1171", "**Sequenced.** After #1171", "## Orchestrator note: order",
+    "Orchestrator note on order", "**Coordinator note.** Order",
+    "Resequenced by the orchestrator so a lane does not sit idle",
+)
 
 # Each case is a state and its card's comments: `first line@hours ago` each, `;`
 # between them, `!` before the person's, and `s` the stale window.
@@ -138,6 +143,13 @@ STATES = [
         ("Withdrawn.", "ready"),
     )],
     *[("underway", f"{first}@1") for first in _DIFFERENT],
+    # An orchestrator's note is never a hold and never refreshes one (U1007).
+    *[("ready", f"{note}@1") for note in _NOTES],
+    ("underway", "## Started@2; Sequenced after #1171@1"),
+    ("resume", "## Started@s+1; Sequenced after #1171@1"),
+    ("ready", "## Started@3; ## Withdrawn@2; Sequenced after #1171@1"),
+    (_WAIT, "## Brainstorm@3; Sequenced after #1171@1"),
+    *[("underway", f"{first}@1") for first in ("Sequencing notes", "Orchestrator notes", "Unsequenced")],
     *[("resume", f"{first}@s+2") for first in _DIFFERENT],
 ]
 
@@ -235,6 +247,18 @@ def test_cloud_offers_answered_before_resumable_before_fresh(board, monkeypatch,
     assert "cloud/2-answered" in out
 
 
+def test_a_hold_is_dated_by_its_started_not_a_later_note(board):
+    node = board.build_graph([issue(1, "U1: a")])[1]
+    started = _mine("## Started", 2)
+    state, why = board.cloud_state(node, [started, _mine("Sequenced after #2", 1)])
+    assert (state, why) == ("underway", f"started {started['created_at'][:16]}")
+
+
+def test_a_blocked_card_with_a_note_stays_blocked(board):
+    node = board.build_graph([issue(1, "U1: a", body="**Depends on:** #2"), issue(2, "U2: b")])[1]
+    assert board.cloud_state(node, [_mine("Sequenced after #2", 1)])[0] == "blocked"
+
+
 def _held(hours: dict) -> dict:
     return {n: [_mine("## Started", h)] for n, h in hours.items()}
 
@@ -244,15 +268,22 @@ def _held(hours: dict) -> dict:
     [
         (1, 2, _held({1: 1}), 0, ["Every lane is held"], ["Take #"]),
         (3, 5, _held({1: 2, 2: 1}), 0, ["Held, 2 of 3 lane(s): #1, #2", "Take #3 (ready)"], []),
-        (None, 12, _held({n: n / 10 for n in range(1, 10)}), 0,
-         ["Held, 9 of 10 lane(s): ", "Take #10 (ready)"], []),
-        (None, 12, _held({n: n / 10 for n in range(1, 11)}), 0,
-         ["Held, 10 of 10 lane(s): ", "Every lane is held"], ["Take #"]),
+        (None, 22, _held({n: n / 10 for n in range(1, 20)}), 0,
+         ["Held, 19 of 20 lane(s): ", "Take #20 (ready)"], []),
+        (None, 22, _held({n: n / 10 for n in range(1, 21)}), 0,
+         ["Held, 20 of 20 lane(s): ", "Every lane is held"], ["Take #"]),
+        # Two builders' holds together, fourteen as on 2026-12-01: nobody withdraws.
+        (None, 16, _held({n: n / 10 for n in range(1, 15)}), 0,
+         ["Held, 14 of 20 lane(s): ", "Take #15 (ready)"], ["MORE CARDS ARE HELD"]),
         # More holds than lanes: the earliest keep theirs and nothing is offered.
         (1, 3, _held({1: 0.5, 2: 1}), 1, ["#2, #1", "#2 held first and keep its lane"],
          ["Take #"]),
         (3, 5, _held({1: 4, 2: 3, 3: 1, 4: 2}), 1,
          ["#1, #2, #4 held first and keep their lanes"], []),
+        # Notes on two more cards take no lane, so four holds fill four lanes (U1007).
+        (4, 7, {**_held({1: 4, 2: 3, 3: 2, 4: 1}),
+                5: [_mine("Sequenced after #1", 1)], 6: [_mine("Sequenced after #2", 1)]}, 0,
+         ["Held, 4 of 4 lane(s): ", "Every lane is held"], ["MORE CARDS", "#5", "#6"]),
         (None, 1, {1: [_mine("## Brainstorm", 1)]}, 0, ["Nothing for the cloud to take"], []),
         (None, 0, {}, 0, ["No open unit or residual card"], []),
     ],
@@ -268,14 +299,16 @@ def test_the_lanes_bound_what_is_offered(
     assert not any(line in out for line in unsaid), out
 
 
-def test_the_cloud_runs_ten_lanes_and_its_help_says_so(board, monkeypatch, capsys):
-    assert board.CLOUD_LANES == 10, "Phillip's cap of 2026-11-21 (U291), raised from five"
+def test_the_cloud_runs_twenty_lanes_and_its_help_says_so(board, monkeypatch, capsys):
+    assert board.CLOUD_LANES == 20, (
+        "every builder's lanes together, Phillip of 2026-12-01 (U1015), raised from ten"
+    )
     monkeypatch.setattr(board.sys, "argv", ["board.py", "cloud", "--help"])
     with pytest.raises(SystemExit) as stop:
         board.main()
     assert stop.value.code == 0
     out = capsys.readouterr().out
-    assert re.search(r"\(default\s+10\)", out), out
+    assert re.search(r"\(default\s+20\)", out), out
 
 
 def test_local_lists_attended_cards_ready_and_waiting(board, monkeypatch, capsys):
@@ -294,3 +327,42 @@ def test_local_lists_attended_cards_ready_and_waiting(board, monkeypatch, capsys
     _wire(board, monkeypatch, [issue(1, "U1: a")])
     assert board.cmd_local(None) == 0
     assert "Nothing waits on your Mac." in capsys.readouterr().out
+
+
+def test_a_card_on_phillips_hold_is_never_offered(board, monkeypatch, capsys):
+    # #1085 on 2026-12-01: paused by Phillip, its dead hold offered as a resume.
+    issues = [issue(1, "U1: paused", labels=("unit", "on-hold")), issue(2, "U2: free")]
+    _wire(board, monkeypatch, issues, {1: [_mine("## Started", 30)]})
+    assert board.cmd_cloud(SimpleNamespace(lanes=None)) == 0
+    out = capsys.readouterr().out
+    assert "#1    on-hold" in out, out
+    assert "Take #2 (ready)" in out, out
+
+
+@pytest.mark.parametrize(
+    ("comments", "twice"),
+    [
+        # #1200 and #1203 on 2026-12-01: two sessions, two Started, no release.
+        ([_mine("## Started", 2), _mine("## Started", 1)], True),
+        ([_mine("## Started #1200", 2), _mine("## Started", 1)], True),
+        # A brainstorm or a question ends the first hold; Phillip's reply, then a new taker.
+        ([_mine("## Started", 4), _mine("## Brainstorm", 3), _theirs("B", 2),
+          _mine("## Started", 1)], False),
+        ([_mine("## Started", 4), _mine("## Question for Phillip", 3), _theirs("B", 2),
+          _mine("## Started", 1)], False),
+        ([_mine("## Started", 3), _mine("## Withdrawn", 2), _mine("## Started", 1)], False),
+        ([_mine("## Started", 3), _mine("## Landed on main as abc", 2),
+          _mine("## Started", 1)], False),
+        # A replacement thread resumes the same hold; that is one session's card.
+        ([_mine("## Started", 9), _mine("## Resumed", 1)], False),
+        ([_mine("## Started", 2), _mine("## Progress", 1)], False),
+        # Phillip's reply is not a session's hold.
+        ([_mine("## Started", 2), _theirs("Started", 1)], False),
+    ],
+)
+def test_a_card_started_by_two_sessions_is_named(board, monkeypatch, capsys, comments, twice):
+    assert board.started_twice(comments) is twice
+    _wire(board, monkeypatch, _cards(3), {1: comments})
+    board.cmd_cloud(SimpleNamespace(lanes=None))
+    out = capsys.readouterr().out
+    assert ("HELD TWICE: #1." in out) is twice, out

@@ -21,6 +21,14 @@ THE VERDICT:
   is the one kept, and ``crate analyze adopt`` gives it to the title.
 * **done** otherwise. An empty scope says so rather than calling nothing done.
 
+WHAT REKORDBOX'S VOCAL ANALYSIS HEARD (U971) is read beside the grid on every
+analysed row, from the ``PVDI`` section of the ``.2EX`` file next to the row's
+analysis file, with the file's own ``voxlevel`` and its ``vox`` My Tag. It is a
+report and nothing more: it NEVER REACHES THE VERDICT OR THE EXIT STATUS. Its
+layout was measured on rekordbox 7.2.x, so a section that departs from it in
+any field whose value was measured reads ``unreadable``, never a guess; the one
+field whose meaning is unknown is not held to its measured 1.
+
 Layer: modules. In ``intake``, the landing the visit follows, because no toggle
 gates the verb (U331): the helpers it borrows from the analysis module
 are imported where they are called, so the verb builds with that module off.
@@ -33,7 +41,16 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
-from cratekit.core import analysis_store, config, rb_writer, session, taxonomy, tree_registry
+from cratekit.core import (
+    analysis_store,
+    config,
+    locations,
+    rb_writer,
+    session,
+    tags,
+    taxonomy,
+    tree_registry,
+)
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.naming import NameTemplate, pad_camelot, parse_camelot, parse_head
 from cratekit.intake import analyzed, native, refill
@@ -52,6 +69,8 @@ SCOPE_PASS = "pass"
 SCOPE_SESSION = "session"
 SCOPE_ANALYZE = "analyze"
 SCOPE_UNANALYSED = "unanalysed"
+#: Every active row of the collection, which only ``analyze adopt --library`` asks for (U1018).
+SCOPE_LIBRARY = "library"
 
 #: What a row is, before its grid is read.
 ANALYSED = "analysed"
@@ -66,6 +85,8 @@ MISSING = "missing"
 UNREADABLE = "unreadable"
 #: The grid of a row that is not analysed, which nobody looked for.
 NOT_READ = "not_read"
+#: rekordbox's vocal section read (U971); it shares ABSENT, MISSING and UNREADABLE.
+READ = "read"
 
 #: The title key against rekordbox's key.
 KEY_EQUAL = "equal"
@@ -85,6 +106,21 @@ TEMPO_TOLERANCE = 1
 _HEADER = struct.Struct(">4sII")
 _FILE_KIND = b"PMAI"
 _GRID_KIND = b"PQTZ"
+
+#: rekordbox's Vocal analysis section in a row's ``.2EX`` (U971), as measured on
+#: 7.2.x: after the tag header, the frame size in samples, the sample rate, a
+#: field whose meaning is unknown, and the frame count, then one byte a frame.
+_VOCAL_KIND = b"PVDI"
+_VOCAL_FIELDS = struct.Struct(">IHHI")
+VOCAL_HEADER_LENGTH = _HEADER.size + _VOCAL_FIELDS.size
+VOCAL_FRAME_SAMPLES = 1024
+VOCAL_SAMPLE_RATE = 22050
+#: The strengths a frame was measured to carry, 0 for no vocal.
+VOCAL_STRENGTHS = (1, 2, 3, 4)
+#: The extended analysis file beside a row's ``.DAT`` carries the same name and
+#: this suffix (U971). Spelled here, not in ``core.analysis_store``, since a new
+#: core name would cross the ceiling ``tests/test_import_rules.py`` holds.
+EXTENDED_SUFFIX = ".2EX"
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,21 +154,19 @@ class Grid:
         }
 
 
-def grid_ticks(data: bytes) -> list[Any] | None:
-    """The beat grid tag's entries from one analysis file's bytes, or None when it has none.
+def find_tag(data: bytes, kind: bytes) -> tuple[int, int] | None:
+    """Where the first tag of ``kind`` is in one analysis file's bytes, its offset
+    and whole length, or None when the file has none.
 
     Raises ``ValueError`` for bytes that are not an analysis file, a stated
     length that is not the size, or a tag past the end, so a damaged file is
-    never read as one with no grid.
+    never read as one without the tag. ONE WALK for the ``.DAT`` and the ``.2EX``.
     """
-    from construct import ConstructError
-    from pyrekordbox.anlz import structs
-
     if len(data) < _HEADER.size:
         raise ValueError(f"{len(data)} bytes is shorter than an analysis file's header")
-    kind, header_length, file_length = _HEADER.unpack_from(data, 0)
-    if kind != _FILE_KIND:
-        raise ValueError(f"the file begins {kind!r}, not {_FILE_KIND!r}")
+    begins, header_length, file_length = _HEADER.unpack_from(data, 0)
+    if begins != _FILE_KIND:
+        raise ValueError(f"the file begins {begins!r}, not {_FILE_KIND!r}")
     if file_length != len(data):
         raise ValueError(
             f"the header says {file_length} bytes and the file holds {len(data)}"
@@ -146,14 +180,30 @@ def grid_ticks(data: bytes) -> list[Any] | None:
             raise ValueError(
                 f"the {tag!r} tag at byte {offset} says {tag_length} bytes and does not fit"
             )
-        if tag == _GRID_KIND:
-            try:
-                parsed = structs.PQTZ.parse(data[offset + _HEADER.size : offset + tag_length])
-            except ConstructError as exc:
-                raise ValueError(f"the grid tag would not parse: {exc}") from exc
-            return list(parsed.entries)
+        if tag == kind:
+            return offset, tag_length
         offset += tag_length
     return None
+
+
+def grid_ticks(data: bytes) -> list[Any] | None:
+    """The beat grid tag's entries from one analysis file's bytes, or None when it has none.
+
+    Raises ``ValueError`` as :func:`find_tag` does, and for a grid that will
+    not parse, so a damaged file is never read as one with no grid.
+    """
+    from construct import ConstructError
+    from pyrekordbox.anlz import structs
+
+    found = find_tag(data, _GRID_KIND)
+    if found is None:
+        return None
+    offset, tag_length = found
+    try:
+        parsed = structs.PQTZ.parse(data[offset + _HEADER.size : offset + tag_length])
+    except ConstructError as exc:
+        raise ValueError(f"the grid tag would not parse: {exc}") from exc
+    return list(parsed.entries)
 
 
 def read_grid(path: Path | None) -> Grid:
@@ -177,6 +227,181 @@ def read_grid(path: Path | None) -> Grid:
     return Grid(
         state=CONSTANT if low == high else VARIABLE, beats=len(ticks), low=low, high=high
     )
+
+
+def vocal_frames(data: bytes) -> bytes | None:
+    """The vocal section's frames from one ``.2EX`` file's bytes, or None when it has none.
+
+    Raises ``ValueError`` as :func:`find_tag` does, and for a section that
+    departs from the measured layout in any field whose value was measured
+    (U971): read on one rekordbox version, it is never guessed at on another.
+    Bytes 18 to 19, read 1 on every file measured and of unknown meaning, are
+    not held to it, since the brief names no reading that depends on them.
+    """
+    found = find_tag(data, _VOCAL_KIND)
+    if found is None:
+        return None
+    offset, tag_length = found
+    _kind, header_length, _ = _HEADER.unpack_from(data, offset)
+    if header_length != VOCAL_HEADER_LENGTH:
+        raise ValueError(
+            f"the vocal section's header is {header_length} bytes, not {VOCAL_HEADER_LENGTH}"
+        )
+    if tag_length < VOCAL_HEADER_LENGTH:
+        raise ValueError(
+            f"the vocal section says {tag_length} bytes, shorter than its own header"
+        )
+    frame_samples, rate, _unknown, count = _VOCAL_FIELDS.unpack_from(
+        data, offset + _HEADER.size
+    )
+    if frame_samples != VOCAL_FRAME_SAMPLES:
+        raise ValueError(
+            f"the vocal section's frames are {frame_samples} samples, not {VOCAL_FRAME_SAMPLES}"
+        )
+    if rate != VOCAL_SAMPLE_RATE:
+        raise ValueError(f"the vocal section's rate is {rate}, not {VOCAL_SAMPLE_RATE}")
+    frames = data[offset + VOCAL_HEADER_LENGTH : offset + tag_length]
+    if count != len(frames):
+        raise ValueError(
+            f"the vocal section says {count} frames and holds {len(frames)} bytes of them"
+        )
+    if not frames:
+        # A PERCENT OF NO FRAMES WOULD READ AS NO VOCAL, which nothing measured.
+        raise ValueError("the vocal section holds no frames")
+    strongest = max(frames)
+    if strongest > VOCAL_STRENGTHS[-1]:
+        raise ValueError(
+            f"a vocal frame carries {strongest}, above the {VOCAL_STRENGTHS[-1]} measured"
+        )
+    return frames
+
+
+@dataclass(frozen=True, slots=True)
+class VocalReading:
+    """What rekordbox's own Vocal analysis heard on one row (U971), or why it was not read."""
+
+    state: str
+    #: How many frames the section carries, zero when it was not read.
+    frames: int = 0
+    #: The percent of frames at or above each of :data:`VOCAL_STRENGTHS`, in order.
+    shares: tuple[float, ...] = ()
+    #: Why a reading is absent, missing or unreadable, empty when read.
+    why: str = ""
+
+    @property
+    def seconds(self) -> float:
+        """The length the frames cover, which is the track's."""
+        return self.frames * VOCAL_FRAME_SAMPLES / VOCAL_SAMPLE_RATE
+
+    def as_dict(self) -> dict[str, Any]:
+        read = self.state == READ
+        return {
+            "state": self.state,
+            "frames": self.frames if read else None,
+            "seconds": round(self.seconds, 2) if read else None,
+            "percent_at_or_above": (
+                {str(level): share for level, share in zip(VOCAL_STRENGTHS, self.shares)}
+                if read
+                else None
+            ),
+            **({"why": self.why} if self.why else {}),
+        }
+
+
+def extended_file(path: Path) -> Path:
+    """The extended analysis file beside one row's analysis file: its path, the suffix changed."""
+    return path.with_suffix(EXTENDED_SUFFIX)
+
+
+def read_vocal(path: Path | None) -> VocalReading:
+    """Read rekordbox's vocal section from the ``.2EX`` beside one row's analysis file.
+
+    ``path`` is the row's ``.DAT``, None when the row names none. Every failure
+    is named, never folded: no ``.2EX`` is ``missing``, a ``.2EX`` with no
+    section, as on every row analysed with Vocal off, is ``absent``.
+    """
+    if path is None:
+        return VocalReading(state=MISSING, why="the row names no analysis file")
+    extended = extended_file(path)
+    try:
+        data = extended.read_bytes()
+    except FileNotFoundError:
+        return VocalReading(state=MISSING, why=f"no extended analysis file at {extended}")
+    except OSError as exc:
+        return VocalReading(state=UNREADABLE, why=f"{extended} could not be read: {exc}")
+    try:
+        frames = vocal_frames(data)
+    except ValueError as exc:
+        return VocalReading(state=UNREADABLE, why=f"{extended}: {exc}")
+    if frames is None:
+        return VocalReading(
+            state=ABSENT,
+            why=f"{extended} holds no vocal section, as a row analysed with Vocal off",
+        )
+    return VocalReading(
+        state=READ,
+        frames=len(frames),
+        shares=tuple(
+            100.0 * sum(1 for frame in frames if frame >= level) / len(frames)
+            for level in VOCAL_STRENGTHS
+        ),
+    )
+
+
+def file_voxlevel(
+    cfg: config.Config, content: Any, *, rules: Sequence[Any]
+) -> tuple[int | None, str]:
+    """The ``voxlevel`` the row's own file carries, and why when it was not read (U971).
+
+    None with no reason is a file that carries none; a file this machine does
+    not hold, or whose tags will not read, says so, never a file with none.
+    """
+    recorded = str(getattr(content, "FolderPath", "") or "")
+    if not recorded:
+        return None, "the row names no file"
+    resolved = locations.resolve_recorded_path(
+        recorded, root=cfg.library.root, prefix_map=rules
+    )
+    if resolved.path is None:
+        return None, f"the row's file {recorded} maps to no path on this machine"
+    path = Path(resolved.path)
+    try:
+        # A PATH THIS MACHINE CANNOT EVEN STAT (a name too long, a folder it may
+        # not enter) is a level not read, never the check's failure (review round one).
+        here = path.is_file()
+    except OSError as exc:
+        return None, f"the row's file {path} could not be read: {exc}"
+    if not here:
+        return None, f"no file at {path}"
+    try:
+        value = tags.read_tags_checked(path, ("voxlevel",))["voxlevel"]
+    except tags.TagReadFailed as exc:
+        return None, f"the tags of {path} could not be read: {exc}"
+    if value is None:
+        return None, ""
+    try:
+        return int(value), ""
+    except ValueError:
+        return None, f"{path} carries a voxlevel of {value!r}, not a whole number"
+
+
+def vox_marked(db: Any) -> tuple[frozenset[str] | None, str]:
+    """Every row carrying the vox My Tag as adoption reads it, or None and why (U971).
+
+    A library with no such tag has no row carrying it. A read the library
+    refuses is the reading's reason, never the check's refusal.
+    """
+    from cratekit.adopt import placements
+
+    try:
+        tagged = placements.vox_tagged(db)
+    except CratekitError as exc:
+        return None, exc.cause.message
+    except Exception as exc:  # noqa: BLE001 - a tag row the binding cannot load is a tag not read
+        # NEVER THE CHECK'S FAILURE (review round two): a My Tag row whose dates
+        # the binding cannot parse ended the check exit 1 where main ends 0.
+        return None, f"the vox My Tag could not be read: {type(exc).__name__}: {exc}"
+    return tagged or frozenset(), ""
 
 
 def key_relation(head: str | None, reference: str | None) -> str:
@@ -331,23 +556,55 @@ def analyze_members(
     return tuple(dict.fromkeys(members)), ""
 
 
-def _unanalysed(db: Any) -> dict[str, Any]:
-    """Every live collection row rekordbox has not analysed, by the clear's own reading,
-    each with the row the one read of the collection holds, in the collection's order.
-
-    ONE STATEMENT, NOT ONE A ROW (U259), each row judged as the read hands it
-    over. A ROW WHOSE ID IS STORED AS BYTES IS LEFT OUT, as the read by ID never
-    found it; an integer ID is found by its text, so it stays in.
-    """
-    waiting: dict[str, Any] = {}
+def _judged(db: Any) -> tuple[tuple[tuple[Any, analyzed.Member], ...], int]:
+    """Every collection row with the clear's judgment of it, in the collection's
+    order, read in ONE STATEMENT, NOT ONE A ROW (U259), and how many rows were left
+    out because their ID is stored as bytes, which the read by ID never finds; an
+    integer ID is found by its text, so it stays in."""
+    judged: list[tuple[Any, analyzed.Member]] = []
+    as_bytes = 0
     for content in db.get_content():
         if isinstance(content.ID, bytes):
+            as_bytes += 1
             continue
-        content_id = str(content.ID)
-        one = analyzed.judge(content_id, content)
-        if one.why == analyzed.NOT_ANALYSED or one.why == analyzed.NO_ANALYSIS_PATH:
-            waiting[one.content_id] = content
-    return waiting
+        judged.append((content, analyzed.judge(str(content.ID), content)))
+    return tuple(judged), as_bytes
+
+
+def _unanalysed(db: Any) -> dict[str, Any]:
+    """Every live collection row rekordbox has not analysed, by the clear's own reading,
+    each with the row the one read of the collection holds, in the collection's order."""
+    judged, _as_bytes = _judged(db)
+    return {
+        one.content_id: content
+        for content, one in judged
+        if one.why == analyzed.NOT_ANALYSED or one.why == analyzed.NO_ANALYSIS_PATH
+    }
+
+
+def library_scope(db: Any) -> Scope:
+    """Every active row of the collection, read once and carried with the scope (U1018).
+
+    A row rekordbox removed is out of it. AN EMPTY SCOPE SAYS WHY, and a row whose
+    ID is stored as bytes is counted in what the scope passed over, never dropped
+    unsaid.
+    """
+    judged, as_bytes = _judged(db)
+    rows = {one.content_id: content for content, one in judged if one.why != analyzed.ROW_REMOVED}
+    passed: list[str] = []
+    if not rows:
+        passed.append("the collection holds no active row")
+    if as_bytes:
+        passed.append(
+            f"{as_bytes} collection row(s) whose ID is stored as bytes were not read"
+        )
+    return Scope(
+        kind=SCOPE_LIBRARY,
+        name="every active row of the collection",
+        content_ids=tuple(rows),
+        passed_over=tuple(passed),
+        read=rows,
+    )
 
 
 #: How many IDs one statement asks for, under every SQLite build's variable limit.
@@ -464,6 +721,13 @@ class Row:
     #: a tempo; a head read off the file name alone is not one.
     headed: bool = False
     dyn: bool = False
+    #: What rekordbox's Vocal analysis heard (U971), None on a row not analysed.
+    vocal: VocalReading | None = None
+    #: The file's own ``voxlevel``, None when it carries none or was not read, and why.
+    voxlevel: int | None = None
+    voxlevel_why: str = ""
+    #: Whether the row carries the vox My Tag, None when that was not read.
+    vox_tag: bool | None = None
 
     @property
     def differs(self) -> bool:
@@ -497,6 +761,17 @@ class Row:
             "differs": self.differs,
             "dyn": self.dyn,
             "suspect": self.suspect_grid,
+            **(self._vocal_dict() if self.vocal is not None else {}),
+        }
+
+    def _vocal_dict(self) -> dict[str, Any]:
+        """rekordbox's vocal reading with the file's own level and tag beside it (U971)."""
+        assert self.vocal is not None
+        return {
+            "rekordbox_vocal": self.vocal.as_dict(),
+            "voxlevel": self.voxlevel,
+            **({"voxlevel_why": self.voxlevel_why} if self.voxlevel_why else {}),
+            "vox_tag": self.vox_tag,
         }
 
 
@@ -517,12 +792,16 @@ def read_row(
     dyn: frozenset[str],
     template: NameTemplate,
     content: Any = _UNREAD,
+    vox: frozenset[str] | None = None,
+    rules: Sequence[Any] = (),
 ) -> Row:
     """Read one row: analysed or not, then its grid, its key and its mark.
 
     ONE READ OF THE ROW (U259): everything comes off ``content``, the row the
     caller holds (``None`` for one the collection lacks); a call that hands
-    none reads it once by ID.
+    none reads it once by ID. An analysed row also carries rekordbox's vocal
+    reading, its file's ``voxlevel`` and, unless ``vox`` is None (not read),
+    whether it carries the vox My Tag (U971); ``rules`` map its file here.
     """
     if content is _UNREAD:
         content = db.get_content(ID=content_id)
@@ -547,12 +826,23 @@ def read_row(
     }
     if one.action != analyzed.CLEAR:
         return Row(state=NOT_ANALYSED, why=one.why, **common)
+    voxlevel, voxlevel_why = file_voxlevel(cfg, content, rules=rules)
+    common.update(
+        voxlevel=voxlevel,
+        voxlevel_why=voxlevel_why,
+        vox_tag=None if vox is None else content_id in vox,
+    )
     stored = str(getattr(content, "AnalysisDataPath", "") or "")
     try:
         path = analysis_store.analysis_file(cfg, stored)
     except ValueError as exc:
-        return Row(state=ANALYSED, grid=Grid(state=UNREADABLE, why=str(exc)), **common)
-    return Row(state=ANALYSED, grid=read_grid(path), **common)
+        return Row(
+            state=ANALYSED,
+            grid=Grid(state=UNREADABLE, why=str(exc)),
+            vocal=VocalReading(state=UNREADABLE, why=str(exc)),
+            **common,
+        )
+    return Row(state=ANALYSED, grid=read_grid(path), vocal=read_vocal(path), **common)
 
 
 @dataclass(frozen=True, slots=True)
@@ -561,6 +851,8 @@ class Check:
 
     scope: Scope
     rows: tuple[Row, ...]
+    #: Why which rows carry the vox My Tag was not read, empty when it was (U971).
+    vox_unread: str = ""
 
     def counted(self, state: str) -> int:
         return sum(1 for row in self.rows if row.state == state)
@@ -604,6 +896,15 @@ class Check:
         )
 
     @property
+    def vocal_counts(self) -> dict[str, int]:
+        """How many analysed rows read each way for rekordbox's vocal section (U971)."""
+        counts = {READ: 0, ABSENT: 0, MISSING: 0, UNREADABLE: 0}
+        for row in self.analysed:
+            if row.vocal is not None:
+                counts[row.vocal.state] += 1
+        return counts
+
+    @property
     def verdict(self) -> str:
         if not self.rows or self.counted(GONE) == len(self.rows):
             return NOTHING
@@ -642,6 +943,8 @@ class Check:
             ),
             "differs": len(self.differing),
             "headless": len(self.headless),
+            "rekordbox_vocal": self.vocal_counts,
+            **({"vox_tag_unread": self.vox_unread} if self.vox_unread else {}),
         }
 
 
@@ -656,6 +959,8 @@ def check_rows(
     """
     keys = {str(key.ID): key.ScaleName for key in db.get_key()}
     dyn = dyn_marked(db)
+    vox, vox_unread = vox_marked(db)
+    rules = locations.prefix_rules(cfg.resolved_prefix_map())
     held: dict[str, Any] | None = dict(scope.read)
     try:
         held.update(
@@ -674,11 +979,13 @@ def check_rows(
             dyn=dyn,
             template=template,
             content=_UNREAD if held is None else held.get(content_id),
+            vox=vox,
+            rules=rules,
         )
         for content_id in scope.content_ids
     )
     # THE ROWS THE SCOPE CARRIED STAY WITH THE HANDLE, whose session closes.
-    return Check(scope=replace(scope, read={}), rows=rows)
+    return Check(scope=replace(scope, read={}), rows=rows, vox_unread=vox_unread)
 
 
 def check(
@@ -717,6 +1024,7 @@ __all__: Sequence[str] = (
     "CONSTANT",
     "DONE",
     "DYN_VALUE",
+    "EXTENDED_SUFFIX",
     "GONE",
     "KEY_EQUAL",
     "KEY_FAR",
@@ -726,7 +1034,9 @@ __all__: Sequence[str] = (
     "NOTHING",
     "NOT_ANALYSED",
     "NOT_READ",
+    "READ",
     "SCOPE_ANALYZE",
+    "SCOPE_LIBRARY",
     "SCOPE_PASS",
     "SCOPE_SESSION",
     "SCOPE_UNANALYSED",
@@ -734,21 +1044,33 @@ __all__: Sequence[str] = (
     "TEMPO_TOLERANCE",
     "UNREADABLE",
     "VARIABLE",
+    "VOCAL_FRAME_SAMPLES",
+    "VOCAL_HEADER_LENGTH",
+    "VOCAL_SAMPLE_RATE",
+    "VOCAL_STRENGTHS",
     "WAITING",
     "Check",
     "Grid",
     "Row",
     "Scope",
+    "VocalReading",
     "check",
     "check_rows",
     "dyn_marked",
+    "extended_file",
+    "file_voxlevel",
+    "find_tag",
     "grid_ticks",
     "head_key",
     "head_tempo",
     "key_relation",
+    "library_scope",
     "read_grid",
     "read_row",
+    "read_vocal",
     "reference_tempo",
     "resolve_scope",
     "tempo_differs",
+    "vocal_frames",
+    "vox_marked",
 )

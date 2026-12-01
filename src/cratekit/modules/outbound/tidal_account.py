@@ -8,9 +8,11 @@ by, and :func:`open_account`.
 
 **THE REMOVALS, BECAUSE THE PROTOCOL DECLARES THEM (R-836).** The suite's scan
 of the adapter's files admits one removal call on the client inside each of
-four members and nowhere else. ``remove_tracks`` takes tracks off a playlist the
-outbound ledger records as the product's or the pairs name, and refuses any
-other before a provider call; ``remove_playlist`` (U123) is that rule for a
+five members and nowhere else. ``remove_heart`` (U1002) takes off only a heart
+a disliked favourite's removal holds reserved in the ledger. ``remove_tracks`` takes tracks off a playlist the
+outbound ledger records as the product's or the pairs name, or one a dislike's
+removal holds reserved in the ledger (U1001), and refuses any other before a
+provider call; ``remove_playlist`` (U123) is that rule for a
 whole playlist. The account root's ``remove_root_playlist`` and
 ``remove_legacy_folder`` (U143) remove what the product did not create, each
 narrowed to a kind the provider's own answer must confirm before anything is
@@ -24,7 +26,10 @@ provider makes no second write.
 **A PROVIDER FAILURE IS THE ITEM'S CAUSE, NOT A DEAD SESSION.** Every call is
 translated by ``account.provider_failure``, which asks the not found question
 FIRST (the ordering ``acquire.vendored.raise_if_session_dead`` argues) and
-raises at item scope, so the job engine fails that item and claims the next.
+raises at item scope, so the job engine fails that item and claims the next;
+a dead session (a 401, or the client's authentication error) is the exception,
+which the hearts and export workers park the job on with the item queued
+(R-2191); a 403 alone fails the item (R-2236).
 
 **ONE RETRY ON A WRITE, NO MORE**, through ``listing.fetch_with_retry``: a
 ladder of five would hold a sweep for a minute per item against a provider that
@@ -296,6 +301,33 @@ class TidalAccount(Reads):
                 RuntimeError("the provider did not accept the heart"), doing
             )
         hearts.add(identifier)
+
+    def remove_heart(self, remote_id: str) -> bool:
+        """Take the heart off one track, refused before any call unless a dislike holds it reserved.
+
+        THE ONE HEART REMOVAL (U1002): the outbound ledger must hold this heart
+        reserved by ``swipe unheart`` for a favourite a dislike took out of the
+        collection, which it writes just before the call and releases after it.
+        Retried, since taking off a heart already off changes nothing; the
+        provider's not found is that.
+        """
+        identifier = str(remote_id)
+        if not (self._cfg is not None and identifier and ledger.heart_reserved(self._cfg, identifier)):
+            raise _refused(
+                f"the outbound ledger holds no dislike's removal of the heart on {identifier}, "
+                f"so the heart was kept and the provider was not asked",
+                "take the heart off by hand in the provider's own player",
+                Scope.SOURCE, track_id=identifier, problem="heart-not-reserved",
+            )
+        doing = f"take the heart off the track {identifier}"
+        accepted = self._call(doing, lambda: self._session.user.favorites.remove_track(identifier))
+        if accepted is False:
+            raise account.provider_failure(
+                RuntimeError("the provider did not accept the removal of the heart"), doing
+            )
+        if self._hearts is not None:
+            self._hearts.discard(identifier)
+        return True
 
     # ── playlists ───────────────────────────────────────────────────────────
 
@@ -615,16 +647,22 @@ class TidalAccount(Reads):
         self._members[playlist_id] = members
         return members
 
-    def _vouched(self, identifier: str, kept: str) -> None:
+    def _vouched(
+        self, identifier: str, kept: str, *, removal: tuple[str, ...] = ()
+    ) -> None:
         """Refuse, before any provider call, a playlist nothing vouches for changing.
 
-        TWO RECORDS VOUCH, AND ONLY TWO: the outbound ledger, for a playlist the
+        TWO RECORDS VOUCH FOR ANY CHANGE: the outbound ledger, for a playlist the
         product made (R-836), and the playlist pairs, for one of the author's own
         the author marked to stay the same list as a rekordbox playlist (U130).
-        ``kept`` says what was not done.
+        A THIRD VOUCHES FOR A ``removal`` ALONE (U1001): a dislike's removal the
+        ledger holds reserved for every one of those tracks on that playlist,
+        which ``swipe unlist`` writes just before the call and releases after it. ``kept`` says what was not done.
         """
         if self._cfg is not None and (
-            ledger.product_made(self._cfg, identifier) or pairs.paired(self._cfg, identifier)
+            ledger.product_made(self._cfg, identifier)
+            or pairs.paired(self._cfg, identifier)
+            or (removal and ledger.dislike_reserved(self._cfg, identifier, removal))
         ):
             return
         raise _refused(
@@ -825,7 +863,7 @@ class TidalAccount(Reads):
         """
         identifier = str(playlist_id)
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
-        self._vouched(identifier, "no track was taken off it")
+        self._vouched(identifier, "no track was taken off it", removal=tuple(wanted))
         asked = set(wanted)
         doing = f"take {len(wanted)} tracks off the playlist {identifier}"
         playlist, before = (

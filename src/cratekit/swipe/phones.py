@@ -1,0 +1,216 @@
+"""Paired phones: a short lived code shown on the Mac, exchanged once for a token.
+
+``crate swipe pair`` makes a code of eight digits that lives five minutes and is
+spent by the first exchange; a newer code ends every older one. A phone that
+sends a live code gets an id minted here and a token, and only the token's
+SHA-256 is kept. Every wrong code counts against every live code, and a code
+with five wrong tries against it is spent, so a code cannot be guessed in its
+lifetime. Making a code removes every older one, used or not, since a newer
+code ends them all. A token is compared in constant time against every phone, revoked
+ones included, so neither a missing, a wrong nor a revoked token is told apart
+by the time it takes. A revoked phone is refused everywhere a token is read.
+
+Both tables live in the answers store (U985) beside the answers, so they take
+its state answers: never restored, since a rollback would bring back a phone
+revoked since, and empty in a fork, which pairs its own phones.
+
+Layer: modules. It opens no rekordbox database and calls no outside service.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+import unicodedata
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+
+from cratekit.core.cause import refuse
+from cratekit.swipe import rules
+from cratekit.swipe.store import REVOKED, AnswerStore, keep_waiting_of
+
+_ORIGIN = ("swipe", "phones")
+
+#: How many digits a pairing code has, how long it lives and how many wrong
+#: tries spend it.
+CODE_DIGITS = 8
+CODE_SECONDS = 300
+CODE_TRIES = 5
+
+
+#: The longest label a phone may give itself; a longer one is cut.
+NAME_LIMIT = 64
+
+@dataclass(frozen=True, slots=True)
+class Phone:
+    """One paired phone as listed: never its token, which is not kept."""
+
+    phone: str
+    name: str
+    paired_at: str
+    revoked_at: str | None
+    #: ``remove`` or ``mark`` (U1003); a phone paired before caps reads ``mark``.
+    cap: str = rules.UNRECORDED_CAP
+
+    def to_json(self) -> dict[str, str | None]:
+        # ``label``, never ``name``: the human listing shows a ``name`` alone, and
+        # the id a revoke needs and whether the phone is revoked would be lost.
+        return {"phone": self.phone, "label": self.name, "cap": self.cap,
+                "paired_at": self.paired_at, "revoked_at": self.revoked_at}
+
+
+def stamp(now: datetime) -> str:
+    """A fixed width UTC instant, so stored times compare as text."""
+    return now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _digest(secret: str) -> str:
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
+
+
+def code_of(text: object) -> str | None:
+    """A typed code with its spaces and hyphens taken out, or None if it is not
+    eight digits."""
+    if not isinstance(text, str):
+        return None
+    plain = "".join(ch for ch in text if ch not in " -")
+    if len(plain) != CODE_DIGITS or not all(ch in "0123456789" for ch in plain):
+        return None
+    return plain
+
+
+def name_of(text: object) -> str:
+    """A phone's label as kept: printable, trimmed, at most ``NAME_LIMIT`` long."""
+    if not isinstance(text, str):
+        return ""
+    shown = "".join(ch for ch in text if not unicodedata.category(ch).startswith("C"))
+    return shown.strip()[:NAME_LIMIT]
+
+
+def _cap(cap: object) -> str:
+    if cap not in rules.CAPS:
+        raise refuse(
+            "swipe-cap-invalid",
+            f"a phone's cap is remove or mark, and {cap!r} is neither, so nothing was changed",
+            steps=("name remove, to let the phone's dislikes remove, or mark",),
+            origin=_ORIGIN, detail={"cap": cap},
+        )
+    return str(cap)
+
+
+def new_code(store: AnswerStore, now: datetime, cap: str | None = None) -> tuple[str, str]:
+    """A fresh code and when it expires, carrying the cap the phone it pairs gets
+    (U1003). Every older code is removed, so a repeat of digits made before never
+    collides with its row. A code made with no cap pairs a phone that reads ``mark``."""
+    held = None if cap is None else _cap(cap)
+    code = f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
+    expires = stamp(now + timedelta(seconds=CODE_SECONDS))
+    with store.immediate() as conn:
+        conn.execute("DELETE FROM pair_codes")
+        conn.execute(
+            "INSERT INTO pair_codes (code_hash, made_at, expires_at, cap) VALUES (?, ?, ?, ?)",
+            (_digest(code), stamp(now), expires, held),
+        )
+    return code, expires
+
+
+def exchange(store: AnswerStore, code: object, name: object,
+             now: datetime) -> tuple[str, str] | None:
+    """Spend a live code for a new phone's id and token, or None.
+
+    A refused code, whatever the reason, counts one try against every live code.
+    """
+    typed = code_of(code)
+    wanted = _digest(typed) if typed is not None else ""
+    at = stamp(now)
+    with store.immediate() as conn:
+        live = conn.execute(
+            "SELECT code_hash, cap FROM pair_codes WHERE used IS NULL AND expires_at > ? "
+            "AND tries < ?", (at, CODE_TRIES),
+        ).fetchall()
+        found = None
+        cap = None
+        for row in live:
+            if hmac.compare_digest(row["code_hash"], wanted):
+                found, cap = row["code_hash"], row["cap"]
+        if found is None:
+            conn.execute(
+                "UPDATE pair_codes SET tries = tries + 1 WHERE used IS NULL AND expires_at > ?",
+                (at,),
+            )
+            return None
+        conn.execute("UPDATE pair_codes SET used = ? WHERE code_hash = ?", (at, found))
+        phone = "phone-" + secrets.token_hex(6)
+        token = secrets.token_urlsafe(32)
+        conn.execute(
+            "INSERT INTO phones (phone, name, token_hash, paired_at, cap) VALUES (?, ?, ?, ?, ?)",
+            (phone, name_of(name), _digest(token), at, cap),
+        )
+    return phone, token
+
+
+def phone_for(store: AnswerStore, token: str) -> str | None:
+    """The unrevoked phone this token is, or None.
+
+    Every phone's hash is compared, a revoked one included, with no early end.
+    """
+    wanted = _digest(token)
+    found = None
+    for row in store.conn.execute("SELECT phone, token_hash, revoked_at FROM phones"):
+        matched = hmac.compare_digest(row["token_hash"], wanted)
+        if matched and row["revoked_at"] is None:
+            found = row["phone"]
+    return found
+
+
+def listed(store: AnswerStore) -> tuple[Phone, ...]:
+    """Every phone ever paired, in the order paired."""
+    rows = store.conn.execute(
+        "SELECT phone, name, paired_at, revoked_at, cap FROM phones ORDER BY paired_at, phone")
+    return tuple(
+        Phone(r["phone"], r["name"], r["paired_at"], r["revoked_at"],
+              r["cap"] if r["cap"] in rules.CAPS else rules.UNRECORDED_CAP)
+        for r in rows
+    )
+
+
+def _known(conn, phone: str, doing: str) -> None:
+    if conn.execute("SELECT phone FROM phones WHERE phone = ?", (phone,)).fetchone() is None:
+        raise refuse(
+            "swipe-phone-unknown",
+            f"no phone {phone!r} was ever paired with this library, so none was {doing}",
+            steps=("pick a phone `crate swipe phones` lists",),
+            origin=_ORIGIN, detail={"phone": phone},
+        )
+
+
+def set_cap(store: AnswerStore, phone: str, cap: str) -> Phone:
+    """Change one phone's cap (U1003). It governs every answer applied after, those
+    still waiting included. Only the Mac calls this; no route of the service does."""
+    held = _cap(cap)
+    with store.immediate() as conn:
+        _known(conn, phone, "changed")
+        conn.execute("UPDATE phones SET cap = ? WHERE phone = ?", (held, phone))
+    return next(one for one in listed(store) if one.phone == phone)
+
+
+def revoke(store: AnswerStore, phone: str, now: datetime) -> Phone:
+    """Revoke one phone for good. Revoking a revoked phone changes nothing.
+
+    Every answer of the phone still waiting is kept, with :data:`REVOKED` as its
+    reason, in the revoke's own transaction, so ``swipe apply`` never applies an
+    answer of a phone revoked as lost (R-2270). An answer already applied stays.
+    """
+    with store.immediate() as conn:
+        _known(conn, phone, "revoked")
+        conn.execute("UPDATE phones SET revoked_at = ? WHERE phone = ? AND revoked_at IS NULL",
+                     (stamp(now), phone))
+        keep_waiting_of(conn, phone, REVOKED)
+    return next(one for one in listed(store) if one.phone == phone)
+
+
+__all__ = [
+    "CODE_DIGITS", "CODE_SECONDS", "CODE_TRIES", "NAME_LIMIT", "REVOKED", "Phone", "code_of",
+    "exchange", "listed", "name_of", "new_code", "phone_for", "revoke", "set_cap", "stamp",
+]

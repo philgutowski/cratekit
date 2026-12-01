@@ -77,6 +77,7 @@ from cratekit.intake import cli as intake_cli
 from cratekit.sync import playlists, twins, unavailable
 from cratekit.sync.watermarks import WatermarkStore
 from cratekit.write import trees
+from cratekit.write.row_defaults import watched_roots
 
 if TYPE_CHECKING:
     from cratekit.label import catalogue
@@ -660,7 +661,7 @@ def _under(path: str, folders: Iterable[str]) -> bool:
     return False
 
 
-def _twins(records: Iterable[session.SessionRecord]) -> dict[str, frozenset[str]]:
+def recorded_twins(records: Iterable[session.SessionRecord]) -> dict[str, frozenset[str]]:
     """The custom playlist twins standing landings recorded, by the account playlist they copy."""
     found: dict[str, set[str]] = {}
     for record in _standing(records):
@@ -678,12 +679,17 @@ def _twins(records: Iterable[session.SessionRecord]) -> dict[str, frozenset[str]
 
 
 def _routing_nodes(db: Any, declared: taxonomy.Taxonomy, registry: tree_registry.Registry) -> frozenset[str]:
-    """Every live node of the routing tree, when the registry holds it database native.
+    """Every live node of the routing tree, when the registry holds it database native."""
+    return tree_nodes(db, declared.tree.id, registry)
+
+
+def tree_nodes(db: Any, tree_id: str, registry: tree_registry.Registry) -> frozenset[str]:
+    """Every live node of one tree Cratekit made, its root included, when the registry holds it database native.
 
     A BRIDGE TREE OR AN UNANCHORED ROOT NAMES NOTHING, so its memberships keep
-    the row, the side that removes less.
+    the row, the side that removes less. ``sync removed`` and ``swipe plan``
+    both read Cratekit's own nodes through it (U990).
     """
-    tree_id = declared.tree.id
     if not registry.is_database_native(tree_id):
         return frozenset()
     try:
@@ -713,6 +719,16 @@ def memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tuple[st
     for content_id, playlist_id, name in db.session.execute(statement, {"ids": wanted}).fetchall():
         held.setdefault(str(content_id), []).append((str(playlist_id), str(name or "")))
     return {key: tuple(value) for key, value in held.items()}
+
+
+def in_yours(held_by: Iterable[tuple[str, str]], own: frozenset[str]) -> tuple[str, ...]:
+    """The playlists of a person's that hold a row: each live membership outside ``own``, by name, each once.
+
+    THE ONE KEPT REASON BOTH PLANNERS SHARE (U990): ``sync removed`` and
+    ``swipe plan`` each pass the set of Cratekit's own nodes they can prove,
+    and every other playlist is a person's. One with no name is shown by id.
+    """
+    return tuple(dict.fromkeys(name or playlist_id for playlist_id, name in held_by if playlist_id not in own))
 
 
 @dataclass
@@ -787,7 +803,7 @@ def plan_removed(
                 held.carried = True
                 if _under(path, folders.get(one.pass_name, ())):
                     held.brought = True
-        made = _twins(records)
+        made = recorded_twins(records)
         members = memberships(db, reached)
         unmeasured = rb_writer.CollectionRemoval.held(db, reached)
         for held in reached.values():
@@ -849,7 +865,7 @@ def _answer(
     )
     if still:
         return replace(shown, why=ON_ANOTHER, kept_by=still)
-    yours = tuple(dict.fromkeys(name or playlist_id for playlist_id, name in held_by if playlist_id not in own))
+    yours = in_yours(held_by, own)
     if yours:
         return replace(shown, why=IN_YOURS, kept_by=yours)
     if unmeasured:
@@ -924,13 +940,7 @@ def apply_removed(
     names every row removed, so ``restore list`` names them and ``crate delete
     review`` offers their files (R-1037).
     """
-    watched = [Path(root) for root in analysis_roots]
-    if not watched:
-        raise ValueError(
-            "analysis_roots is empty, so the analysis-file watch would watch nothing "
-            "and this session would report itself clean whatever happened to the "
-            "library's grids; name the roots this write could touch"
-        )
+    watched = watched_roots(analysis_roots)
     again = plan_removed(
         cfg,
         db,
@@ -953,7 +963,6 @@ def apply_removed(
     offered = plan.offered
     if not offered:
         return Removed(session_id="", rows=(), deleted={}, sequence=None)
-    convergence.assert_tree_writable(cfg, db, declared.intake.id, registry)
     about = {
         one.content_id: {
             "artist": one.artist,
@@ -963,14 +972,48 @@ def apply_removed(
         }
         for one in offered
     }
+    done = commit_removal(
+        cfg,
+        db,
+        [one.content_id for one in offered],
+        about=about,
+        workflow=WORKFLOW,
+        intake_tree=declared.intake.id,
+        registry=registry,
+        analysis_roots=watched,
+    )
+    return replace(done, rows=offered)
+
+
+def commit_removal(
+    cfg: config.Config,
+    db: Any,
+    content_ids: Sequence[str],
+    *,
+    about: Mapping[str, Mapping[str, Any]],
+    workflow: str,
+    intake_tree: str,
+    registry: tree_registry.Registry,
+    analysis_roots: Iterable[Path | str],
+) -> Removed:
+    """Take the named rows out of the collection in one guarded commit, and read it back.
+
+    THE ONE REMOVAL PATH, shared by ``sync removed`` and ``swipe apply`` (U991):
+    the session gates, the capture, rekordbox's own Remove from Collection, the
+    deletion pass's first position, the record under ``workflow`` naming every
+    row with what ``about`` says of it, and the read back from SQL. The caller
+    has already planned again on this handle. ``rows`` is the caller's to fill.
+    """
+    watched = watched_roots(analysis_roots)
+    convergence.assert_tree_writable(cfg, db, intake_tree, registry)
     with (
         session.assert_gates(
-            cfg, workflow=WORKFLOW, analysis_roots=watched, keep=session.Keep.RECORD
+            cfg, workflow=workflow, analysis_roots=watched, keep=session.Keep.RECORD
         ) as gates,
         rb_writer.commit_witness(db) as witness,
     ):
         record, capture = trees.attached_capture(gates, cfg, db)
-        removal = rb_writer.CollectionRemoval.prepare(db, [one.content_id for one in offered])
+        removal = rb_writer.CollectionRemoval.prepare(db, list(content_ids))
         first = _first_deletion_position(cfg, db)
         try:
             removal.commit()
@@ -997,7 +1040,7 @@ def apply_removed(
         session_id = record.session_id
     return Removed(
         session_id=session_id,
-        rows=offered,
+        rows=(),
         deleted=dict(removal.deleted),
         sequence=sequence,
         renumbered=len(removal.renumbered),
@@ -1066,7 +1109,7 @@ __all__ = [
     "COLLECTION", "EMPTY", "GONE", "HEARTS", "HELD_BEFORE", "IN_YOURS", "KEPT", "LEFT",
     "NOT_THIS_PASS", "OFFERED", "ON_ANOTHER", "PARTIAL_READ", "READ", "SHORT", "UNMEASURED",
     "UNREADABLE", "Answer", "Downloaded", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
-    "account_listing", "apply_removed", "downloaded", "identity", "job_playlists", "memberships",
-    "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording",
-    "removals", "synced"
+    "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists",
+    "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording",
+    "recorded_twins", "removals", "synced", "tree_nodes"
 ]

@@ -94,6 +94,13 @@
         "title": "OS keychain"
       },
       {
+        "detail": "not asserted: this keychain backend keeps no list of the programs allowed to read an item, so no read here waits on a prompt",
+        "key": "keychain.approval",
+        "remedy": null,
+        "status": "info",
+        "title": "keychain items this program may read"
+      },
+      {
         "detail": "recorded: bandcamp-session",
         "key": "credential.bandcamp",
         "remedy": null,
@@ -134,6 +141,13 @@
         "remedy": null,
         "status": "ok",
         "title": "credentials for recognition"
+      },
+      {
+        "detail": "not yet bound to a streaming account; the first verb that opens the account binds it to the account the stored session signs in as",
+        "key": "account.binding",
+        "remedy": null,
+        "status": "info",
+        "title": "the library's streaming account"
       },
       {
         "detail": "/opt/probe/bin/yt-dlp",
@@ -227,6 +241,13 @@
         "title": "backup remote"
       },
       {
+        "detail": "backup.dest or backup.archive_root is not recorded, so there is no destination to read; backup.remote says how to record them",
+        "key": "backup.destinations",
+        "remedy": null,
+        "status": "info",
+        "title": "backup destinations"
+      },
+      {
         "detail": "DEADCA7 is not installed here, so nothing else writes the library beside rekordbox",
         "key": "deadca7.push",
         "remedy": null,
@@ -298,10 +319,10 @@
       }
     ],
     "summary": {
-      "checked": 42,
+      "checked": 45,
       "counts": {
         "fail": 0,
-        "info": 12,
+        "info": 15,
         "ok": 30
       },
       "failing": 0

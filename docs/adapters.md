@@ -7,7 +7,7 @@ An adapter wraps one downloading tool behind the contract in
 | Key | Tool |
 |---|---|
 | `vendored` | the vendored downloader (default; see [`vendoring.md`](vendoring.md)) |
-| `streamrip` | the third-party `streamrip` package, if installed |
+| `streamrip` | the third-party `streamrip` package, if installed, driven as streamrip 2 (below) |
 
 The vendored downloader's upstream no longer exists, so when a provider change
 breaks it the recovery is switching to another adapter, not patching it.
@@ -25,6 +25,10 @@ breaks it the recovery is switching to another adapter, not patching it.
 
 **Per invocation**, exactly one `InvocationOutcome`: `ok`, `auth-failed` (the
 provider rejected the session) or `adapter-broken` (the adapter cannot run).
+The one exception is a session signed in as an account other than the
+library's, or a library whose binding cannot be read (U976): `authenticate`
+refuses with the binding's own cause, which escapes the invocation, and a
+download job parks on it with its items left queued.
 
 The result types refuse to be built in an illegal shape:
 
@@ -74,6 +78,15 @@ concurrency = 1                # simultaneous acquisitions, at least 1
   for an unmarked lossy file.
 - `streamrip` not installed: `adapter-broken` with `install-adapter`, naming
   the distribution.
+- `streamrip` 2 installed: the adapter builds its provider client from a
+  `streamrip.Config` holding the stored session, asks the provider once whose
+  the token is, configures that answer as the account, never the binding
+  record, and drives the client's coroutines on one event loop per run. A
+  session the provider does not name is `auth-failed` with
+  `reauthenticate-provider`; after the login the adapter holds the client to
+  the library's account by the `config.user_id` it carries with `logged_in`
+  set. A lossless run handed a lossy file, which streamrip falls back to on its
+  own, is `refused-by-policy` before anything downloads.
 
 Every landed file's codec is probed whichever adapter landed it: under
 `strict` a lossy file is `refused-by-policy`, and under `allow_lossy_marked`
@@ -101,14 +114,18 @@ reads instead of the exit code.
 The OS keychain holds the provider session. For one invocation the adapter
 writes it to a private file in a private directory, hands the tool that path,
 writes back a refreshed session only if it parses as one and differs from the
-session it read, and erases the file on every exit path. A download job's
+session it read, and erases the file on every exit path. The streamrip adapter
+reads that file itself and builds the tool's configuration in memory, so a
+token streamrip refreshes is not written back (a residual). A download job's
 invocation is one drive of the job: the vendored adapter writes the file and
 logs in once for every track the drive acquires, never again after the
 provider refuses the session, and writes back the session the tool holds when
 the drive ends or fails, so a ten track job spends two login calls and four a
 track rather than six a track. Each directory is named for its process, and
 every new one first removes those a killed process left. The label catalogue
-and the outbound account share one login per process. A catalogue open reuses
+and the outbound account share one login per process, once it is held: an open
+refused by the library's account binding holds nothing, so the next open logs
+in again. A catalogue open reuses
 it only while the keychain still holds the session it was opened from; the
 account keeps the adapter it opened until the provider refuses the session,
 the session is no longer recorded, or a catalogue open finds it replaced.
@@ -169,7 +186,14 @@ downloader runs; if both exist the new one wins.
 3. Raise `AdapterAuthFailed` for a rejected session, `AdapterBroken` when the
    tool cannot run, and `LosslessRefused` from `fetch` for a landed file of the
    wrong codec. Any other exception from `offer` or `fetch` is classified per
-   track for you.
+   track for you. After its login, `authenticate` must hold the session to the
+   library's account with `account_binding.require(settings.binding, ...)`,
+   naming the account the login answered with, read where the tool's client
+   keeps it (`account_binding.account_of` reads tidalapi's `user.id`,
+   `account_binding.streamrip_account_of` streamrip's `config.user_id`, which
+   the adapter sets from the provider's answer before the login); the
+   shared loop does not do it
+   for the adapter, and `tests/test_account_binding.py` checks every login site.
 4. Import the tool inside a method, never at module scope, so the adapter can be
    named while its tool is missing or broken.
 5. Add one line to `ADAPTERS`. `tests/test_adapter_contract.py` parametrises

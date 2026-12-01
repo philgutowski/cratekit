@@ -153,6 +153,8 @@ class Favorites:
 class User:
     def __init__(self, client: FakeClient, hearts: list[str]) -> None:
         self._client = client
+        #: The account the login answered with (U976).
+        self.id = 1
         self.favorites = Favorites(hearts)
         self.created: list[str] = []
         self.create_fail: Exception | None = None
@@ -1195,6 +1197,8 @@ ADMITTED_REMOVALS = {
     "remove_playlist": "delete",
     "remove_root_playlist": "delete",
     "remove_legacy_folder": "remove_folders_playlists",
+    #: U1002. A disliked favourite's heart, reserved by ``swipe unheart``.
+    "remove_heart": "remove_track",
 }
 
 

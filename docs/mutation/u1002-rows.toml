@@ -1,0 +1,250 @@
+name = "u1002"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_queue_favourite"
+description = "queued: queue every recorded version, favourite or not"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''if one.favourite and one.arrival not in done'''
+new = '''if one.arrival not in done'''
+
+[[rows]]
+id = "M02_queue_settled"
+description = "queued: plan a version a pass already settled"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''if one.favourite and one.arrival not in done'''
+new = '''if one.favourite'''
+
+[[rows]]
+id = "M03_short_read"
+description = "read: read a short listing as whole"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''    if short is not None:
+        return unlist.Read('''
+new = '''    if False:
+        return unlist.Read('''
+
+[[rows]]
+id = "M04_unreadable"
+description = "read: raise every catalogue failure instead of leaving the hearts"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''        if exc.cause.reason not in playlists.PER_PLAYLIST_REASONS:
+            raise
+        return unlist.Read("", HEARTS, unlist.UNREADABLE'''
+new = '''        raise
+        return unlist.Read("", HEARTS, unlist.UNREADABLE'''
+
+[[rows]]
+id = "M05_left_settles"
+description = "plan: settle every version while the hearts were not read whole"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''        return Plan(left=hearts, queued=len(waiting))'''
+new = '''        return Plan(left=hearts, queued=len(waiting), settles=tuple(one.arrival for one in waiting))'''
+
+[[rows]]
+id = "M06_put_back"
+description = "plan: match again a version that had a heart taken off"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''        if removed_before(version.arrival):
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "M07_taken_once"
+description = "plan: let a second version take a heart this pass already takes"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''        if take and take[0] in taking:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M08_doubt_left"
+description = "plan: drop a doubt silently instead of naming the heart left"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''        elif why:
+            steps.append(Step(version, LEFT, why=why.replace('''
+new = '''        elif False:
+            steps.append(Step(version, LEFT, why=why.replace('''
+
+[[rows]]
+id = "M09_reserve"
+description = "apply: ask the account without reserving the heart first"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''        ledger.reserve_heart_removal(cfg, step.version.arrival, step.heart)
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "M10_said_off"
+description = "apply: read any answer as the heart off"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''            gone = account.remove_heart(step.heart) is True'''
+new = '''            gone = account.remove_heart(step.heart) is not False'''
+
+[[rows]]
+id = "M11_unsaid_refuses"
+description = "apply: settle when the account did not say the heart is off"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''        if not gone:
+            raise refuse('''
+new = '''        if False:
+            raise refuse('''
+
+[[rows]]
+id = "M12_digest_heart"
+description = "identity: leave the heart out of the digest"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''[one.version.arrival, one.action, one.heart, one.why] for one in self.steps'''
+new = '''[one.version.arrival, one.action, one.why] for one in self.steps'''
+
+[[rows]]
+id = "M13_release_first"
+description = "verb: release standing reservations only when something waits"
+file = "src/cratekit/swipe/unheart_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''    ledger.release_heart_reservations(cfg)
+    waiting = engine.queued('''
+new = '''    waiting = engine.queued('''
+
+[[rows]]
+id = "M14_removed_before"
+description = "verb: plan with nothing recorded as taken off before"
+file = "src/cratekit/swipe/unheart_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py"]
+old = '''        removed_before=lambda arrival: ledger.heart_removed(cfg, arrival),
+'''
+new = ''''''
+
+[[rows]]
+id = "M15_client_voucher"
+description = "client: take off a heart no reservation names"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py", "tests/modules/test_outbound.py", "tests/test_outbound_tidal_account.py"]
+old = '''        if not (self._cfg is not None and identifier and ledger.heart_reserved(self._cfg, identifier)):'''
+new = '''        if not (self._cfg is not None and identifier):'''
+
+[[rows]]
+id = "M16_client_refused"
+description = "client: read a refused removal as done"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py", "tests/modules/test_outbound.py", "tests/test_outbound_tidal_account.py"]
+old = '''        if accepted is False:
+            raise account.provider_failure(
+                RuntimeError("the provider did not accept the removal of the heart")'''
+new = '''        if False:
+            raise account.provider_failure(
+                RuntimeError("the provider did not accept the removal of the heart")'''
+
+[[rows]]
+id = "M17_placing"
+description = "plan_apply: leave the pass's own favourites out of those the library keeps"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_unheart.py"]
+old = '''            placing=(one.content_id for one in favoured.placed),'''
+new = '''            placing=(),'''
+
+[[rows]]
+id = "M18_reserved_names"
+description = "ledger: vouch for any heart while any reservation stands"
+file = "src/cratekit/modules/outbound/ledger_dislikes.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py", "tests/modules/test_outbound.py", "tests/test_outbound_tidal_account.py"]
+old = '''        wanted in entry["heart"]["reserved"] for entry in'''
+new = '''        bool(entry["heart"]["reserved"]) for entry in'''
+
+[[rows]]
+id = "M19_record_release"
+description = "ledger: leave the reservation standing after the call"
+file = "src/cratekit/modules/outbound/ledger_dislikes.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py", "tests/modules/test_outbound.py", "tests/test_outbound_tidal_account.py"]
+old = '''        heart = _entry(document, arrival)["heart"]
+        heart["reserved"] = []
+'''
+new = '''        heart = _entry(document, arrival)["heart"]
+'''
+
+[[rows]]
+id = "M20_record_forget"
+description = "ledger: keep a heart taken off among the recorded hearts"
+file = "src/cratekit/modules/outbound/ledger_dislikes.py"
+surface = "user"
+tests = ["tests/test_swipe_unheart.py", "tests/modules/test_outbound.py", "tests/test_outbound_tidal_account.py"]
+old = '''            document["hearts"].pop(str(remote_id), None)
+'''
+new = ''''''
+
+[[rows]]
+id = "M21_store_flag"
+description = "store: record no version as a favourite"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_unheart.py"]
+old = '''[(one.arrival,) for one in applied if one.favourite]'''
+new = '''[(one.arrival,) for one in applied if False]'''
+
+[[rows]]
+id = "M22_pink"
+description = "favourites_among: read no row as Pink"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_unheart.py"]
+old = '''        every = set(colour.pink_content_ids(db))'''
+new = '''        every = set()'''
+
+[[rows]]
+id = "M23_home"
+description = "favourites_among: read no member of All Favorites"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_unheart.py"]
+old = '''            if str(getattr(row, "PlaylistID", "") or "") == home'''
+new = '''            if False'''
+
+[[rows]]
+id = "M24_kept_name"
+description = "favourites_among: take the heart off a favourite the library keeps under the same name"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_unheart.py"]
+old = '''if (name := _named(db, one)) is not None and name not in kept'''
+new = '''if (name := _named(db, one)) is not None'''
+
+[[rows]]
+id = "M25_finishing"
+description = "plan_apply: record a finishing row as no favourite"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_unheart.py"]
+old = '''        | {one.content_id for one in finishing if one.arrival in removed_favourites(records)},'''
+new = '''        | set(),'''

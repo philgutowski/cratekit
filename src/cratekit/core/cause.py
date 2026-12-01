@@ -599,6 +599,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # the gates that keeps its run (``cli.gates``).
         "rekordbox-absence-unconfirmed": ExitCode.REKORDBOX_OPEN,
         "library-volume-unmounted": ExitCode.LIBRARY_UNAVAILABLE,
+        # U982. A path under the mount slot of a drive that is away, read off the
+        # slot before anything is made: a drive away, never Full Disk Access.
+        "library-volume-not-mounted": ExitCode.LIBRARY_UNAVAILABLE,
         # U27. A directory on the way to the library root cannot be opened, so
         # none of the positive claims below was made; its own remedy token.
         "library-root-unreachable": ExitCode.LIBRARY_UNAVAILABLE,
@@ -618,6 +621,11 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # S2: an unrecorded application pin refuses, never adopted from the
         # machine, since a pin copied from what is installed refuses nothing.
         "app-version-pin-unrecorded": ExitCode.VERSION_PIN,
+        # U978. A rekordbox update a probe of a copy refused, naming the check
+        # that failed; only a changed fingerprint is a person's to accept.
+        "app-version-probe-refused": ExitCode.VERSION_PIN,
+        # U978. ``rekordbox accept`` with no installed application to record.
+        "app-version-unlocated": ExitCode.VERSION_PIN,
         "tree-unconverged": ExitCode.UNCONVERGED,
         "database-open-failed": ExitCode.LIBRARY_UNREADABLE,
         "canary-read-failed": ExitCode.LIBRARY_UNREADABLE,
@@ -668,6 +676,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # The ``core.secrets`` presence sidecar is unreadable: no answer, unlike
         # ``credential-missing`` (R-116). An OS refusal reclassifies it.
         "credential-index-unreadable": ExitCode.PRECONDITION,
+        # U1013. macOS would ask a person before this program reads or saves a
+        # keychain item, and none is here, so the run stopped instead of waiting.
+        "keychain-approval-needed": ExitCode.PRECONDITION,
         # U10. A job not in the queue, or a queue from another build. Not USAGE,
         # which is argparse's; steps, since neither fix is a command.
         "job-unknown": ExitCode.PRECONDITION,
@@ -700,6 +711,30 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # An export or decision store unusable. Not config's slug: the file is
         # data a person may have carried between machines.
         "review-file-unusable": ExitCode.PRECONDITION,
+        # U985. A phone's batch with one malformed answer is refused whole.
+        "swipe-batch-invalid": ExitCode.PRECONDITION,
+        # U985. The answers store unusable, or a state moved from a settled answer.
+        "swipe-store-unusable": ExitCode.PRECONDITION,
+        # U990. The walk of the playlist memberships could not be shown whole.
+        "swipe-plan-incomplete": ExitCode.PRECONDITION,
+        # U986. A deal named a playlist id that is not a live plain playlist.
+        "swipe-playlist-unknown": ExitCode.PRECONDITION,
+        # U993. A revoke named a phone never paired with this library.
+        "swipe-phone-unknown": ExitCode.PRECONDITION,
+        # U993. The loopback port could not be listened on.
+        "swipe-serve-unavailable": ExitCode.PRECONDITION,
+        # U1003. A playlist Cratekit made to mirror the answers is gone while it
+        # has rows to hold, or two are recorded for one role.
+        "swipe-playlist-missing": ExitCode.PRECONDITION,
+        "swipe-playlist-doubled": ExitCode.PRECONDITION,
+        # U1003. A phone's cap named neither remove nor mark.
+        "swipe-cap-invalid": ExitCode.PRECONDITION,
+        # U1008: the login item that keeps crate swipe serve running.
+        "swipe-login-item-unsupported": ExitCode.PRECONDITION,
+        "swipe-login-item-port-unfixed": ExitCode.PRECONDITION,
+        "swipe-login-item-crate-unresolved": ExitCode.PRECONDITION,
+        "swipe-login-item-launchctl-failed": ExitCode.PRECONDITION,
+        "swipe-login-item-unwritten": ExitCode.PRECONDITION,
         "backup-acknowledgment-missing": ExitCode.ACK_REQUIRED,
         # U8. No controlling terminal to mint the acknowledgment; that caller is
         # the one R34 forbids from satisfying this gate.
@@ -777,6 +812,17 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # A bare-metal target that is not one: the library is reachable, the
         # target is a mount stub, or it holds a library nobody named.
         "recovery-target-refused": ExitCode.PRECONDITION,
+        # ── U975's refusals ──
+        # A fork the target, the snapshot or a half of it refused; the detail
+        # names which, and every refusal before the first write writes nothing.
+        "fork-refused": ExitCode.PRECONDITION,
+        # Library state on a volume it does not belong to: a copy made without
+        # the fork, refused by setup and by every gated session.
+        "library-copied-without-fork": ExitCode.PRECONDITION,
+        # A fork stopped part way, refused until the fork is run again.
+        "library-fork-unfinished": ExitCode.PRECONDITION,
+        # The volume record or the fork record is there and cannot be read.
+        "library-identity-record-unusable": ExitCode.PRECONDITION,
         # Restoring would discard a later committed session: a decision, carrying
         # the trees and counts at stake.
         "restore-discards-committed-work": ExitCode.DECISION_REQUIRED,
@@ -923,6 +969,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "snapshot-name-invalid": ExitCode.PRECONDITION,
         "snapshot-library-mismatch": ExitCode.PRECONDITION,
         "snapshot-identity-unrecorded": ExitCode.PRECONDITION,
+        # U977. A files destination another library's, and one unread.
+        "backup-destination-foreign": ExitCode.PRECONDITION,
+        "backup-destination-unreadable": ExitCode.UPSTREAM_UNAVAILABLE,
         # ── U40's refusal ──
         # An empty folder for the destructive genre correction; never defaulted
         # to the working directory.
@@ -1115,6 +1164,10 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # ── R-228's refusal ──
         # No live Pink colour row, so the favourites sweep cannot tell pink rows.
         "favorites-pink-colour-missing": ExitCode.PRECONDITION,
+        # ── U989's refusals ──
+        # ``favorites add`` named a row no live track is, or rows or a date it cannot read.
+        "favorites-row-unknown": ExitCode.PRECONDITION,
+        "favorites-add-invalid": ExitCode.PRECONDITION,
         # ── U123's refusals ──
         # ``label heard`` was given a year or date that is not one.
         "label-heard-invalid": ExitCode.PRECONDITION,
@@ -1184,6 +1237,16 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # No temporary room for the integrity copy; refused naming the volume,
         # never a failed check. Steps, as for ``snapshot-store-full``.
         "snapshot-check-temp-full": ExitCode.PRECONDITION,
+        # ── U976's refusals ──
+        # The stored session signed in as another account than the library is
+        # bound to, or did not say which; sign in as the recorded one.
+        "provider-account-mismatch": ExitCode.PRECONDITION,
+        # The binding record is present and cannot be read; never bound over.
+        "provider-account-record-unreadable": ExitCode.PRECONDITION,
+        # A rebinding over a library that still holds account state.
+        "provider-account-rebind-held": ExitCode.PRECONDITION,
+        # A rebinding with nobody at a terminal to ask for it.
+        "provider-account-rebind-no-terminal": ExitCode.ACK_REQUIRED,
     }
 )
 

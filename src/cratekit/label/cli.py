@@ -16,7 +16,7 @@ from collections.abc import Callable, Container
 from pathlib import Path
 from typing import Any
 
-from cratekit.acquire import listing, match_cli
+from cratekit.acquire import account_binding, listing, match_cli
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import active_taxonomy, config, jobs, review, routing, taxonomy
 from cratekit.core.cause import CratekitError, Outcome, refuse
@@ -1130,7 +1130,10 @@ def handle(job, item, cfg) -> jobs.Produced | None:
         # (R-685).
         declared = active_taxonomy.load(cfg)
         asked = _asked_for(cfg, entry.label_id)
-        found = catalogue.resolve(cfg)
+        # Another account's, a rejected or no session parks the job, never fails
+        # each label (R-2138, R-2163).
+        with account_binding.parking():
+            found = catalogue.resolve(cfg)
         # One reader for ownership and the genre gate, which read the same rows.
         tracks = catalogue.ReleaseTracks(found)
         owned = sweep.OwnedReleases(cfg, tracks, library=_job_library(job, cfg))

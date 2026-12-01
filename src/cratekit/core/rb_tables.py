@@ -109,6 +109,16 @@ PLAYLIST_TABLE = "djmdPlaylist"
 #: :func:`remove_playlist_node` and :func:`assert_node_changes_confined`. Never content.
 REMOVABLE_TABLES = frozenset({MEMBERSHIP_TABLE, PLAYLIST_TABLE})
 
+#: The My Tag link table, a track's association with one tag value, named once for its removal.
+MYTAG_LINK_TABLE = "djmdSongMyTag"
+
+#: Tables a commit may be ASKED to admit an UNTAGGING (a soft delete marker change) in, and the
+#: whole of them, by ``untags`` (R-2277): the My Tag link table alone, for the one removal a
+#: person's No vocals answer makes. Its own admission, apart from :data:`REMOVABLE_TABLES`, so
+#: the membership and playlist removals cannot reach a tag and this one cannot reach a playlist.
+#: A hard delete stays refused here as everywhere outside ``deletions``.
+UNTAGGABLE_TABLES = frozenset({MYTAG_LINK_TABLE})
+
 #: The tables rekordbox's own Remove from Collection deletes a track's rows from OUTRIGHT,
 #: content first (A178, A185); admitted only by ``deletions`` (U288). Not done here: the
 #: orphaned artist and album rows, and the analysis folder.

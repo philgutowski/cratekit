@@ -461,7 +461,7 @@ def place_files(
     fresh = not destination.exists()
     wrote = False
     try:
-        destination.parent.mkdir(parents=True, exist_ok=True)
+        config.mkdir_mounted(destination.parent)
         destination.write_bytes(bytes(content))
         wrote = True
         session.mark_awaiting_import(

@@ -6,6 +6,8 @@ can get them. Nothing below names a real volume, person or machine (D1).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from cratekit import __version__
@@ -288,3 +290,38 @@ def test_the_skills_are_found_when_the_package_is_imported_from_a_zip(tmp_path):
     assert (into / name / "SKILL.md").read_bytes() == (
         skills_cli.packaged_root() / name / "SKILL.md"
     ).read_bytes()
+
+
+def _volumes(tmp_path, monkeypatch, *mounted: str):
+    """A temporary directory declared as the volumes directory; ``mounted`` names hold a drive."""
+    from cratekit.core import preflight
+
+    volumes = (tmp_path / "Volumes").resolve()
+    volumes.mkdir()
+    held = {volumes / name for name in mounted}
+    for slot in held:
+        slot.mkdir()
+    monkeypatch.setattr(preflight, "volume_mount_locations", lambda: ((volumes, 1),))
+    monkeypatch.setattr(preflight, "is_mount_point", lambda path: Path(path).resolve() in held)
+    return volumes
+
+
+def test_an_install_onto_a_drive_that_is_away_refuses_and_makes_nothing(tmp_path, monkeypatch):
+    """Not ``path-permission-denied`` with Full Disk Access advice: the drive is away (R-2150)."""
+    volumes = _volumes(tmp_path, monkeypatch)
+
+    code, envelope = _install(volumes / "EXT" / "agent")
+
+    assert code == int(ExitCode.LIBRARY_UNAVAILABLE), envelope
+    assert envelope["cause"]["reason"] == "library-volume-not-mounted"
+    assert list(volumes.iterdir()) == [], "a folder was made where the drive mounts"
+
+
+def test_an_install_onto_a_mounted_drive_writes_as_before(tmp_path, monkeypatch):
+    volumes = _volumes(tmp_path, monkeypatch, "EXT")
+    into = volumes / "EXT" / "agent"
+
+    code, envelope = _install(into)
+
+    assert code == int(ExitCode.OK), envelope
+    assert {d.name for d in into.iterdir() if d.is_dir()} == set(skills_cli.shipped_names())

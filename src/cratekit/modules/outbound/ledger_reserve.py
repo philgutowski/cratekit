@@ -169,6 +169,8 @@ class Reserved:
     ``key`` is where the record lives now. ``adopted_from`` is the key THIS call
     moved it from, under the lock, so two drivers never both report one move.
     ``added`` and ``rows`` (R-836) ride along because the caller asks next.
+    ``owes_filing`` (R-2191) is a playlist created on an earlier call whose
+    filing was never tried, since that call stopped before it.
     """
 
     remote_id: str
@@ -177,6 +179,7 @@ class Reserved:
     key: str = ""
     added: frozenset[str] = frozenset()
     rows: Mapping[str, str] = field(default_factory=dict)
+    owes_filing: bool = False
 
 
 def _moved_on(what: str, **detail: str) -> CratekitError:
@@ -190,6 +193,10 @@ def _moved_on(what: str, **detail: str) -> CratekitError:
         origin=("outbound.ledger",),
         detail=dict(detail),
     )
+
+
+#: A created playlist's record while its filing is still to be tried (R-2191).
+FILING_OWED = "filing_owed"
 
 
 def reserve_playlist(
@@ -241,8 +248,19 @@ def reserve_playlist(
         record = playlists.get(playlist_key) or {"added": []}
         record["remote_id"] = remote_id
         record.setdefault("added", [])
+        # OWED UNTIL TRIED (R-2191): a call stopped between the create and the
+        # filing, by a rejected add, leaves it for the call that resumes.
+        record[FILING_OWED] = True
         playlists[playlist_key] = record
         return _settled(cfg, document, playlist_key, held, created=True, dirty=True)
+
+
+def settle_filing(cfg: config.Config, playlist_key: str) -> None:
+    """Record that a created playlist's filing was tried, so it is never tried again."""
+    with _open(cfg) as document:
+        record = document["playlists"].get(playlist_key)
+        if record is not None and record.pop(FILING_OWED, None) is not None:
+            ledger._write(cfg, document)
 
 
 def _note_written(
@@ -286,6 +304,7 @@ def _settled(
     return Reserved(
         remote_id=str(record["remote_id"]), created=created, adopted_from=adopted_from, key=key,
         added=frozenset(_listed(record, "added")), rows=_rows(record),
+        owes_filing=bool(record.get(FILING_OWED)),
     )
 
 

@@ -22,7 +22,7 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 
-from cratekit.acquire import provider_session
+from cratekit.acquire import account_binding, provider_session
 from cratekit.acquire.adapter import (
     AdapterAuthFailed,
     AdapterBroken,
@@ -255,6 +255,10 @@ class _VendoredSource:
             if self._tool is not None:
                 apply_settings(self._tool.data, self._settings)
             self._gate.attach(self._session)
+            # Held to the library's account like a fresh login (U976).
+            account_binding.require(
+                self._settings.binding, account_binding.identify(self._session)
+            )
             return
 
         try:
@@ -300,6 +304,9 @@ class _VendoredSource:
             )
         self._tidal = tidal
         self._session = tidal.session
+        # The login's answer names the account; a library bound to another is
+        # refused before any track is asked for (U976).
+        account_binding.require(self._settings.binding, account_binding.identify(tidal.session))
 
     def offer(self, request: TrackRequest) -> Offer:
         """What the provider has for this track; any lossless tier counts."""
@@ -327,6 +334,12 @@ class _VendoredSource:
     def _fetch(self, request: TrackRequest, destination: Path) -> Path:
         from cratekit._vendor.downloader.constants import MediaType  # noqa: PLC0415
 
+        # The tool makes its folders with a raw os.makedirs, so the destination is made
+        # here first, and one on a drive that is away is refused rather than made on
+        # the boot disk (R-2150).
+        config.mkdir_mounted(
+            destination, what="the fetch destination", origin=("acquire.vendored",)
+        )
         event_abort, event_run = download_events()
         progress, progress_overall = disabled_progress()
         downloader_class = self._downloader or _vendored_downloader()

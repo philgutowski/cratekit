@@ -487,8 +487,8 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "after the rekordbox visit, give each landed title whose key or tempo "
             "differs rekordbox's, and each with no head one built from them, in the "
-            "row's title, the file's title tag and its key tag; never a key column, a "
-            "tempo field or a file name"
+            "row's title, the file's title tag and its key tag, or over the whole "
+            "library with --library; never a key column, a tempo field or a file name"
         ),
         module="cratekit.analysis.head_adopt_cli", builder="build",
         handler_key="analyze.adopt",
@@ -587,6 +587,32 @@ LATER_VERBS: tuple[Entry, ...] = (
             GateSpec(
                 name="favorites.backfill.approve", options=("approve", "abort"),
                 prompt="Put these landed hearts into All Favorites and their month " "playlists?",
+                #: Explicit (R34): a write to the live library's playlists.
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
+    # ── One row made a favourite by its id (U989) ───────────────────────────
+    # The backfill's placement and writer, from row ids in place of hearts.
+    Entry(
+        name="favorites.add",
+        summary=(
+            "make the rows named by id favourites, as a landed heart is: All Favorites, "
+            "the month's playlist, Pink when uncoloured and the genre folder's Favorites, "
+            "adding and never removing"
+        ),
+        module="cratekit.favorites.add_cli", builder="build", handler_key="favorites.add",
+        # No feature row: the source had no verb that favourited one row.
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: Memberships added, and the colour on rows with none.
+        writes=frozenset({"db_tree", "db_metadata"}), destructive=True,
+        taxonomy_terms=("favorites",),
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+        gates=(
+            GateSpec(
+                name="favorites.add.approve", options=("approve", "abort"),
+                prompt="Make these rows favourites, adding them and taking nothing out?",
                 #: Explicit (R34): a write to the live library's playlists.
                 explicit=True, digest_source="plan",
             ),
@@ -933,5 +959,200 @@ LATER_VERBS: tuple[Entry, ...] = (
             ),
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
+    ),
+    # ── A rekordbox update recorded after a person reads it (U978) ──────────
+    Entry(
+        name="rekordbox.accept",
+        summary=(
+            "probe the installed rekordbox on a copy of the database and, after you read "
+            "the schema difference, record it as the version a write intent open is judged by"
+        ),
+        module="cratekit.cli.verbs.rekordbox_accept", builder="build",
+        handler_key="rekordbox.accept",
+        # No feature row. Core: every write opens under the version it records.
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: Installation state only, never the configuration and never the
+        #: database, which it reads through a disposable copy.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+        gates=(
+            GateSpec(
+                name="rekordbox.accept.apply", options=("apply", "abort"),
+                prompt="Record this rekordbox version and its database schema as the baseline?",
+                #: Explicit: every later write is judged against what it records.
+                explicit=True, digest_source="plan",
+            ),
+        ),
+    ),
+    # ── What a phone answered about a track (U985, idea #1148) ─────────────
+    Entry(
+        name="swipe.record",
+        summary="record a batch of answers a phone gave about tracks, whole or not at all",
+        module="cratekit.swipe.cli", builder="build_record", handler_key="swipe.record",
+        # No feature row: the swipe app postdates the inventory.
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+    ),
+    Entry(
+        name="swipe.verdicts",
+        summary="list the answers phones gave, by state",
+        module="cratekit.swipe.cli", builder="build_verdicts", handler_key="swipe.verdicts",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+    ),
+    Entry(
+        name="swipe.plan",
+        summary=(
+            "say what each row's standing dislike would do: offered for removal, marked, "
+            "kept and by what, or left"
+        ),
+        module="cratekit.swipe.cli", builder="build_plan", handler_key="swipe.plan",
+        # U990. A plan only: a read only copy of the database, nothing written,
+        # no gate; ``swipe apply`` (U991) removes what it offers.
+        module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+    ),
+    Entry(
+        name="swipe.apply",
+        summary=(
+            "take each disliked track swipe plan offers out of the rekordbox collection, "
+            "its file into the Trash and its version tombstoned, give each row the vox My Tag "
+            "a vocals answer decides, make each swiped up track a favourite, give each the "
+            "genre chosen on the phone, and keep Liked and Disliked as the settings and the "
+            "phones' caps say, rehearsed first and behind one gate"
+        ),
+        module="cratekit.swipe.apply_cli", builder="build_apply", handler_key="swipe.apply",
+        module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
+        #: U991. The collection, as ``sync removed`` writes it, then the files,
+        #: as ``delete review`` moves them: into the Trash, never unlinked.
+        writes=frozenset({"db_tree", "db_metadata", "files"}), destructive=True,
+        doctor_checks=(
+            "library.mounted", "library.identity", "library.trash", "rekordbox.closed",
+            "rekordbox.pins", "library.paths_resolved",
+        ),
+        gates=(
+            GateSpec(
+                name="swipe.apply.confirm", options=("apply", "abort"),
+                prompt=(
+                    "Apply these answers: the disliked tracks out of the collection and into "
+                    "the Trash, the vocals answers' My Tags, the swiped up tracks made "
+                    "favourites, the genres chosen, and Liked and Disliked kept as the answers "
+                    "stand?"
+                ),
+                #: Explicit (R34): a removal from the collection and a move to the Trash,
+                #: the favourites placed (U992) and the genres chosen (U1000), in one plan.
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
+    Entry(
+        name="swipe.unlist",
+        summary=(
+            "take each version a dislike removed off the account's synced playlists, "
+            "behind a gate, at an attended sync"
+        ),
+        module="cratekit.swipe.unlist_cli", builder="build_unlist", handler_key="swipe.unlist",
+        module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
+        #: U1001. The account only: ``remove_tracks`` on a synced playlist, vouched
+        #: for by the dislike's reservation in the outbound ledger. Never a heart.
+        writes=frozenset({"remote"}), destructive=True, doctor_checks=("credential.provider",),
+        gates=(
+            GateSpec(
+                name="swipe.unlist.confirm", options=("apply", "abort"),
+                prompt="Take these disliked tracks off the account's playlists?",
+                #: Explicit, as every account write is (R34).
+                explicit=True, digest_source="plan",
+            ),
+        ),
+    ),
+    Entry(
+        name="swipe.unheart",
+        summary=(
+            "take the heart off each favourite a dislike removed, on the account, behind a "
+            "gate, at an attended sync"
+        ),
+        module="cratekit.swipe.unheart_cli", builder="build_unheart", handler_key="swipe.unheart",
+        module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
+        #: U1002. The account only: ``remove_heart`` on a heart the dislike's
+        #: reservation in the outbound ledger names. Never a playlist.
+        writes=frozenset({"remote"}), destructive=True, doctor_checks=("credential.provider",),
+        gates=(
+            GateSpec(
+                name="swipe.unheart.confirm", options=("apply", "abort"),
+                prompt="Take the hearts off these disliked favourites on the account?",
+                #: Explicit, as every account write is (R34).
+                explicit=True, digest_source="plan",
+            ),
+        ),
+    ),
+    Entry(
+        name="swipe.playlists",
+        summary="list the library's playlist tree with live track counts, from a copy",
+        module="cratekit.swipe.deal_cli", builder="build_playlists",
+        handler_key="swipe.playlists",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        doctor_checks=("library.mounted", "rekordbox.closed"),
+    ),
+    Entry(
+        name="swipe.deal",
+        summary="deal a phone its next tracks, never judged ones first, from a copy",
+        module="cratekit.swipe.deal_cli", builder="build_deal", handler_key="swipe.deal",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed"),
+    ),
+    # ── The swipe app's clips (U988) ────────────────────────────────────────
+    Entry(
+        name="swipe.clips",
+        summary=(
+            "cut a thirty second clip and a cover for every row of a playlist or the library, "
+            "kept in installation state off the DJ volume, or report what the cache holds"
+        ),
+        module="cratekit.swipe.clips_cli", builder="build", handler_key="swipe.clips",
+        # No feature row: the source had no swipe app. Gated by the swipe
+        # module, as every verb its package builds is (U985).
+        module_id="swipe",
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Its own cache in installation state only; the files and the database
+        #: are read, the database through a disposable copy.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed", "binary.ffmpeg"),
+    ),
+    # ── The swipe app's service and its paired phones (U993) ───────────────
+    Entry(
+        name="swipe.pair",
+        summary="show a short lived code a phone exchanges once for its token, with its cap",
+        module="cratekit.swipe.serve_cli", builder="build_pair", handler_key="swipe.pair",
+        module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+    ),
+    Entry(
+        name="swipe.phones",
+        summary="list the paired phones and their caps, change a cap, or revoke one for good",
+        module="cratekit.swipe.serve_cli", builder="build_phones", handler_key="swipe.phones",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+    ),
+    Entry(
+        name="swipe.serve",
+        summary=(
+            "serve the phone app and its routes to paired phones on the loopback address, "
+            "for Tailscale's HTTPS front, until stopped; or, on macOS, install, uninstall or "
+            "show a launchd login item that keeps it running"
+        ),
+        module="cratekit.cli.swipe_login", builder="build_serve", handler_key="swipe.serve",
+        module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Only the module's own store; the database is read through a copy and
+        #: the clip cache read only. With swipe.auto_apply on, its unattended run
+        #: dispatches swipe.apply, which writes under that verb's own entry,
+        #: guards and gate (U994), never under this one. The login item flags
+        #: (U1008) write only the person's own LaunchAgents plist and its log, as
+        #: schedule install does.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed"),
     ),
 )

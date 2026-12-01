@@ -12,7 +12,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from cratekit.core import analysis_store, backup_facts, config, session
-from cratekit.modules.tools import backup_record
+from cratekit.modules.tools import backup_owner, backup_record
 from cratekit.modules.tools.backup import (
     ANALYSIS_SHARE_ABSENT,
     IDENTITY_MARKER_PREFIX,
@@ -577,6 +577,12 @@ def _plan_restore_inside_the_gates(
     base = f"{cfg.backup.db_dest_root}/{chosen}/db"
     commands = []
     if include_mirror:
+        # ANOTHER LIBRARY'S MIRROR IS NOT PULLED unless its volume is named (U977).
+        backup_owner.assert_mirror_restorable(
+            cfg, rclone=rclone, runner=runner,
+            identity=snapshot_volume if snapshot_volume is not None else cfg.library.volume_id,
+            stated=snapshot_volume is not None,
+        )
         commands.append(
             Command(
                 label=RESTORE_MIRROR,

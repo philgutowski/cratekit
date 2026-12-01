@@ -1,0 +1,52 @@
+name = "u993-composite"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_cache_containment_whole"
+description = "cached: composite of M15 and M16, the bare name and the parent check both removed, so an index name is followed anywhere"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''    if not isinstance(named, str) or not named or Path(named).name != named:
+        return None
+    try:
+        root = folder.resolve(strict=True)
+        target = (root / named).resolve(strict=True)
+    except (OSError, RuntimeError):
+        return None
+    if target.parent != root or not target.is_file():
+        return None'''
+new = '''    if not isinstance(named, str) or not named:
+        return None
+    try:
+        root = folder.resolve(strict=True)
+        target = (root / named).resolve(strict=True)
+    except (OSError, RuntimeError):
+        return None
+    if not target.is_file():
+        return None'''
+
+[[rows]]
+id = "C2_web_containment_whole"
+description = "_web: composite of M17 and M18, the name pattern and the parent check both removed"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        kind = _WEB_TYPES.get(Path(name).suffix) if _WEB_NAME.fullmatch(name) else None
+        if kind is None:
+            return _error(404, NOT_FOUND, "there is no such file")
+        try:
+            root = self.web_root.resolve(strict=True)
+            target = (root / name).resolve(strict=True)
+        except (OSError, RuntimeError):
+            return _error(404, NOT_FOUND, "there is no such file")
+        if target.parent != root or not target.is_file():'''
+new = '''        kind = _WEB_TYPES.get(Path(name).suffix)
+        if kind is None:
+            return _error(404, NOT_FOUND, "there is no such file")
+        try:
+            root = self.web_root.resolve(strict=True)
+            target = (root / name).resolve(strict=True)
+        except (OSError, RuntimeError):
+            return _error(404, NOT_FOUND, "there is no such file")
+        if not target.is_file():'''

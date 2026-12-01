@@ -86,8 +86,8 @@ def volume_matches(cfg, monkeypatch):
 
 
 def acknowledge(cfg, **kwargs):
-    """Mint an acknowledgment with the terminal check answered yes."""
-    return session.record_acknowledgment(cfg, terminal=lambda: True, **kwargs)
+    """Mint an acknowledgment with the terminal check answered yes, on the volume (R-2096)."""
+    return session.record_acknowledgment(cfg, terminal=lambda: True, **open_gates(cfg), **kwargs)
 
 
 def _gates_refusal(cfg, **arguments):
@@ -714,7 +714,9 @@ def test_the_lock_left_by_another_machine_with_this_host_name_is_not_releasable(
 
 def test_an_agent_shaped_invocation_cannot_mint_the_acknowledgment(cfg):
     """The gate protecting the operation that removes files is not self-servable."""
-    cause = _refusal(session.record_acknowledgment, cfg, terminal=lambda: False)
+    cause = _refusal(
+        session.record_acknowledgment, cfg, terminal=lambda: False, **open_gates(cfg)
+    )
     assert cause.code is ExitCode.ACK_REQUIRED
     assert cause.reason == "backup-acknowledgment-no-terminal"
     assert session.read_acknowledgment(cfg) is None
@@ -1521,7 +1523,7 @@ def test_the_terminal_probe_the_mint_uses_by_default_is_the_real_one(cfg, monkey
         return False
 
     monkeypatch.setattr(session, "has_controlling_terminal", probe)
-    cause = _refusal(session.record_acknowledgment, cfg)
+    cause = _refusal(session.record_acknowledgment, cfg, **open_gates(cfg))
     assert asked, "the mint did not consult the real probe"
     assert cause.reason == "backup-acknowledgment-no-terminal"
 
@@ -1890,14 +1892,15 @@ def test_every_capture_taken_in_src_is_attached_to_a_record_and_its_commit_recor
         "favorites/split.py::apply",  # U145, the quarters split into months.
         "favorites/order.py::apply",  # U180, the Favorites folder ordered.
         "write/genre_favorites.py::apply_refresh",  # U119, the genre Favorites refresh.
-        "write/metadata_cli.py::mytags_vocals",
+        "write/metadata_cli.py::commit_vocal_tags",  # U999, shared by mytags-vocals and swipe apply.
+        "swipe/marks.py::apply_marks",  # U1003, Liked and Disliked in swipe apply.
         "write/playlist_pair.py::apply",  # U130, a playlist pair's rekordbox side.
         "write/numbers.py::apply",  # U958, the product's playlists numbered 1 to N.
         "write/row_defaults.py::apply_rows",  # R-923, rekordbox's defaults on bare rows.
         "write/row_link.py::apply_probes",  # A32, the row probe's values.
         "sync/twins.py::write",  # U149, the custom playlist twins.
         "sync/pair_reverse.py::create",  # U202, a pair's rekordbox side for an account playlist.
-        "sync/removed.py::apply_removed",  # U288, offered rows taken out of the collection.
+        "sync/removed.py::commit_removal",  # U288, offered rows taken out of the collection; shared with swipe apply by U991.
         # R-758. One capture before two commits, and both are recorded.
         "write/trees.py::move_tree_membership",
         "write/trees.py::write_tree_membership",

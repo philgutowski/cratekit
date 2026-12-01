@@ -36,9 +36,13 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'anlz-modified',
     'app-version-pin-drift',
     'app-version-pin-unrecorded',
+    'app-version-probe-refused',  # 2026-11-30, U978: a rekordbox update a probe refused.
+    'app-version-unlocated',  # 2026-11-30, U978: rekordbox accept with nothing installed.
     'auth-failed',
     'awaiting-human-action',
     'awaiting-import',
+    'favorites-add-invalid',  # 2026-12-01, U989: favorites add given rows or a date it cannot read.
+    'favorites-row-unknown',  # 2026-12-01, U989: favorites add given a row no live track is.
     # 2026-10-12, U138: the session's age rule refusal joined.
     'backup-acknowledgment-backup-too-old',
     'backup-acknowledgment-missing',
@@ -92,6 +96,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'favorites-class-undeclared',
     'favorites-pink-colour-missing',
     'favorites-source-missing',
+    'fork-refused',  # 2026-11-30, U975: the fork and the volume record joined.
     'gate-not-reached',  # 2026-11-06, R-1349: a decide on a gate its run has not reached.
     'governed-tree-absent',
     'inspiration-folder-undeclared',
@@ -108,6 +113,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'job-not-retryable',
     'job-schema-mismatch',
     'job-unknown',
+    'keychain-approval-needed',  # 2026-12-01, U1013
     'label-catalogue-unbound',
     'label-heard-ambiguous',
     'label-heard-invalid',
@@ -133,14 +139,18 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'label-sync-unusable',
     'label-unknown',
     'label-watermark-unusable',
+    'library-copied-without-fork',  # 2026-11-30, U975: the fork and the volume record joined.
     'library-database-missing',
     'library-database-not-rekordbox',
     'library-directory-missing',
     'library-export-unusable',
     'library-fingerprint-unreadable',
+    'library-fork-unfinished',  # 2026-11-30, U975: the fork and the volume record joined.
+    'library-identity-record-unusable',  # 2026-11-30, U975: the fork and the volume record joined.
     'library-paths-majority-unresolved',
     'library-root-unreachable',
     'library-volume-mismatch',
+    'library-volume-not-mounted',  # 2026-11-30, U982: a drive away, read off its mount slot.
     'library-volume-unmounted',
     'link-majority-unclear',
     'link-probe-invalid',
@@ -163,6 +173,10 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'path-locked',
     'path-permission-denied',
     'path-read-only',
+    'provider-account-mismatch',  # 2026-11-30, U976: another account than the library's.
+    'provider-account-rebind-held',  # 2026-11-30, U976: a rebinding over held account state.
+    'provider-account-rebind-no-terminal',  # 2026-11-30, U976: a rebinding with nobody there.
+    'provider-account-record-unreadable',  # 2026-11-30, U976: a binding that cannot be read.
     'provider-blocked',
     'provider-budget',  # 2026-11-12, U278: the hour's line and its reserve joined.
     'provider-call-ceiling',  # 2026-11-02, U193: the call ceiling's stop joined.
@@ -226,6 +240,21 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'snapshot-store-full',
     'soft-delete-marker-unreadable',
     'staging-held',  # 2026-11-21, U293: one pass stages at a time.
+    'swipe-batch-invalid',  # 2026-12-01, U985: a phone's batch refused whole.
+    'swipe-cap-invalid',  # 2026-12-01, U1003: a phone's cap named neither remove nor mark.
+    # 2026-12-01, U1008: the login item that keeps crate swipe serve running.
+    'swipe-login-item-crate-unresolved',
+    'swipe-login-item-launchctl-failed',
+    'swipe-login-item-port-unfixed',
+    'swipe-login-item-unsupported',
+    'swipe-login-item-unwritten',
+    'swipe-phone-unknown',  # 2026-12-01, U993: a revoke named no paired phone.
+    'swipe-plan-incomplete',  # 2026-12-01, U990: the membership walk not shown whole.
+    'swipe-playlist-doubled',  # 2026-12-01, U1003: two Liked or Disliked recorded.
+    'swipe-playlist-missing',  # 2026-12-01, U1003: a recorded Liked or Disliked gone.
+    'swipe-playlist-unknown',  # 2026-12-01, U986: a deal named no live playlist.
+    'swipe-serve-unavailable',  # 2026-12-01, U993: the loopback port was taken.
+    'swipe-store-unusable',  # 2026-12-01, U985: the swipe answers store.
     'sync-artifacts-unusable',
     'sync-mark-record-unusable',
     'sync-marks-blocked',
@@ -280,7 +309,8 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
 # Reserved table size. Moves only when a reservation is added or removed.
 # 2026-11-05, U211: rekordbox-absence-unconfirmed joined the backup reservations.
 # 2026-11-21, #893: library-root-foreign and library-root-unproven joined them.
-PINNED_RESERVED_CAUSE_COUNT = 31
+# 2026-11-30, U977: backup-destination-foreign and backup-destination-unreadable joined them.
+PINNED_RESERVED_CAUSE_COUNT = 33
 
 #: What a package's file may define, and the table each one feeds:
 #: ``KEBAB_LITERALS`` (kebab-shaped literals per module), ``NAMED_WITHOUT_OWN``

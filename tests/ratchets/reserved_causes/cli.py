@@ -3,6 +3,11 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
+    'cli/verbs/account.py': [
+        'internal-error', 'provider-account-mismatch', 'provider-account-rebind-held',
+        'provider-account-rebind-no-terminal',
+    ],
     'cli/__init__.py': [
         'config-unusable',
         # 2026-11-06, R-1334: 'decision-required' left, the screen test moved to render.
@@ -45,6 +50,8 @@ KEBAB_LITERALS = {
     'cli/exit_codes.py': [
         'archive-holds-a-different-recording',
         'archive-verify-failed',
+        'backup-destination-foreign',  # 2026-11-30, U977.
+        'backup-destination-unreadable',  # 2026-11-30, U977.
         'database-absent',
         'destination-not-configured',
         'encoder-failed',
@@ -87,6 +94,27 @@ KEBAB_LITERALS = {
         'library-export-unusable',
         'output-exists',
         'path-permission-denied',
+    ],
+    'cli/fork.py': [  # 2026-11-30, U975
+        # 2026-11-30, U981: the drive name refusals, a detail under fork-refused.
+        'drive-name-already-chosen',
+        'drive-name-conflict',
+        'drive-name-invalid',
+        'drive-name-not-taken',
+        'drive-name-unanswered',
+        'drive-name-unreadable',
+        'drive-not-found-after-rename',
+        'drive-rename-failed',
+        'drive-rename-refused',
+        'drive-rename-unsupported',
+        'drive-renamed-since',
+        'fork-check',
+        'fork-copy',
+        'fork-refused',
+        'rclone-missing',
+        'rekordbox-running',
+        'utf-16-le',
+        'utf-8',
     ],
     'cli/gates.py': [
         'blocked-by-pending-action',
@@ -170,6 +198,15 @@ KEBAB_LITERALS = {
         'schedule-launchctl-failed',
         'schedule-platform-unsupported',
     ],
+    # 2026-12-01, U1008: the swipe service's login item joined.
+    'cli/swipe_login.py': [
+        'refused-by-policy',
+        'swipe-login-item-crate-unresolved',
+        'swipe-login-item-launchctl-failed',
+        'swipe-login-item-port-unfixed',
+        'swipe-login-item-unsupported',
+        'swipe-login-item-unwritten',
+    ],
     'cli/setup.py': [
         'config-unusable',
         'library-database-not-rekordbox',
@@ -194,7 +231,7 @@ KEBAB_LITERALS = {
         'vocal-scoring-unavailable',  # 2026-11-01, U181
     ],
     # 2026-11-25, U960: crate status's glance, whose attention word is no cause.
-    'cli/status_glance.py': ['backup-due'],
+    'cli/status_glance.py': ['backup-due', 'swipes-waiting'],
     # 2026-11-01, U179: the Bandcamp source of the same driver, its fetch verb's
     # words and the closing report's three warnings.
     'cli/sync_bandcamp.py': [
@@ -210,6 +247,7 @@ KEBAB_LITERALS = {
         'intake-list-unusable',
         'internal-error',
         'job-driver-held',
+        'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
         'nothing-new',
         'refused-by-policy',
         'sync-night-status-unwritten',
@@ -283,6 +321,8 @@ KEBAB_LITERALS = {
 }
 
 NAMED_WITHOUT_OWN = {
+    # 2026-11-30, R-2140: a rebind retires closed account work under the binding's reason.
+    'cli/verbs/account.py': ['provider-account-mismatch'],
     # 2026-10-28, U152: the sync pass driver's two stops and the unasked write.
     # 2026-11-01, U190: the two stops moved to ``cli/tail.py`` with the landing.
     'cli/sync_land.py': [
@@ -298,6 +338,8 @@ NAMED_WITHOUT_OWN = {
 }
 
 NAMED_WITH_OWN = {
+    # 2026-11-30, R-2140: the retiring cause carries its own steps.
+    'cli/verbs/account.py': ['provider-account-mismatch'],
     # 2026-10-28, U152: the sync pass driver's two stops and the unasked write.
     # 2026-11-01, U190: the two stops moved to ``cli/tail.py`` with the landing.
     'cli/sync_land.py': [
@@ -313,6 +355,12 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
+    # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
+    'cli/verbs/account.py': [
+        'internal-error', 'provider-account-mismatch', 'provider-account-rebind-held',
+        'provider-account-rebind-no-terminal',
+    ],
     'cli/label_sync.py': ['intake-list-unusable'],  # 2026-11-11, R-1499 round one.
     # 2026-10-28, U152: the sync pass driver joined. 2026-11-01, U190: five
     # moved to ``cli/tail.py`` with the tail and the landing.
@@ -326,7 +374,13 @@ LITERAL_HOLDERS = {
     ],
     # 2026-11-01, U190: the tail and the landing, lifted out of the sync pass driver.
     # 2026-11-21, U293: the night pass joined.
-    'cli/sync_night.py': ['intake-list-unusable', 'internal-error', 'job-driver-held', 'refused-by-policy'],
+    'cli/sync_night.py': [
+        'intake-list-unusable',
+        'internal-error',
+        'job-driver-held',
+        'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
+        'refused-by-policy',
+    ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'cli/tail.py': [
         'backup-acknowledgment-missing',
@@ -388,6 +442,15 @@ LITERAL_HOLDERS = {
         'schedule-launchctl-failed',
         'schedule-platform-unsupported',
     ],
+    # 2026-12-01, U1008: the swipe service's login item joined.
+    'cli/swipe_login.py': [
+        'refused-by-policy',
+        'swipe-login-item-crate-unresolved',
+        'swipe-login-item-launchctl-failed',
+        'swipe-login-item-port-unfixed',
+        'swipe-login-item-unsupported',
+        'swipe-login-item-unwritten',
+    ],
     'cli/setup.py': [
         'config-unusable',
         'library-database-not-rekordbox',
@@ -413,9 +476,10 @@ LITERAL_HOLDERS = {
     ],
 }
 
+# 2026-12-01, U1004: cli/doctor.py left the set when crate status moved out of it.
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
-    'cli/doctor.py',
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
+    'cli/fork.py',  # 2026-11-30, U981: a volume name's length limits.
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.
     'cli/output.py',
 })

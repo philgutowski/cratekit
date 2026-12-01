@@ -37,6 +37,7 @@ MODULES: tuple[str, ...] = (
     "mastering",  # row 30: set recording mastering
     "backup",  # row 31: library backup, which feeds the backup-age warning
     "skills",  # row 33: the operator skill layer
+    "swipe",  # U985: answers a phone gave about tracks, idea #1148
 
     # setbuilder, mastering and backup need an external binary, not a Python
     # dependency, so they have no extras group; doctor reports the binary (U35).

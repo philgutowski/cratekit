@@ -3,20 +3,27 @@
 A streaming account is mutated by adding a heart, adding a track to a playlist,
 retitling a playlist, making a folder, putting a playlist in one, and by taking
 tracks off, or removing, a playlist THE PRODUCT ITSELF CREATED. There is no
-un-heart, no un-color, and no delete of anything anybody else made, save the
-account root's kinds below (U143); deletion in the library never propagates to a
-streaming service (R36). The type is the rule: a caller that wants any other
-remove has nowhere to call it, and the suite's removal scans admit the four
-removal members by name and nothing else.
+un-color, no un-heart but a disliked favourite's below (U1002), and no delete
+of anything anybody else made, save the account root's kinds below (U143);
+deletion in the library never propagates to a streaming service (R36), save
+through those two swipe verbs. The type is the rule: a caller that wants any
+other remove has nowhere to call it, and the suite's removal scans admit the
+five removal members by name and nothing else.
 
 **THE REMOVALS, EACH THE NARROWEST THAT DOES THE JOB.**
 
 * ``remove_tracks`` (R-836) takes tracks out of one playlist, refused before any
   provider call unless the outbound ledger records it as the product's
   (``ledger.product_made``) or the author paired it with a rekordbox playlist
-  (U130, decided 2026-10-10: a removal on either side is applied on both). A
-  playlist the source system or a person made, a label year playlist adopted by
-  its name included, is never touched.
+  (U130, decided 2026-10-10: a removal on either side is applied on both), or,
+  for a removal alone, ``swipe unlist`` holds a dislike's removal reserved on it
+  in the ledger (U1001, decision 4 of the swipe app). Any other playlist the
+  source system or a person made, a label year playlist adopted by its name
+  included, is never touched.
+* ``remove_heart`` (U1002) takes the heart off one track, refused before any
+  provider call unless ``swipe unheart`` holds it reserved in the outbound
+  ledger for a favourite a dislike took out of the collection (decision 11 of
+  the swipe app). ``sync favorites`` stays add only.
 * ``remove_playlist`` (U123) removes one playlist on the ledger's rule;
   ``label heard`` is its one caller, for a label's dated playlist once its
   tracks sit in the year playlist.
@@ -144,6 +151,12 @@ class RemoteAccount(Protocol):
     def has_heart(self, remote_id: str) -> bool:
         """Whether the account already hearts this remote track."""
 
+    def remove_heart(self, remote_id: str) -> bool:
+        """Take the heart off one track a dislike's removal holds reserved (U1002); whether it is off.
+
+        Refused with nothing sent for any heart the ledger does not hold reserved.
+        """
+
     def create_playlist(self, name: str) -> str:
         """Create one remote playlist, private, and return its stable remote identifier.
 
@@ -225,6 +238,7 @@ class RemoteAccount(Protocol):
     def remove_tracks(self, playlist_id: str, remote_ids: tuple[str, ...]) -> tuple[str, ...]:
         """Take tracks off one playlist the product created or the author paired.
 
+        Or one a dislike's removal holds reserved in the ledger (U1001).
         REFUSED BEFORE ANY PROVIDER CALL for any other playlist (U130). Every
         occurrence of an asked track comes off; nothing else moves. Returns every
         asked identifier the playlist no longer holds, so a resume asking again

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from cratekit import acquire
-from cratekit.acquire import download, match, match_cli, vendored
+from cratekit.acquire import account_binding, download, match, match_cli, vendored
 from cratekit.acquire.adapter import (
     FAILED_INVOCATIONS,
     AdapterSettings,
@@ -606,7 +606,15 @@ def _acquire(job, item, cfg) -> jobs.Produced:
     adapter = acquire.build(cfg.acquisition.adapter, per_item)
     request = request_for(item, payload)
 
-    run = download.acquire_paced(adapter, (request,), sleep=_SLEEP)
+    try:
+        run = download.acquire_paced(adapter, (request,), sleep=_SLEEP)
+    except CratekitError as exc:
+        if account_binding.parks(exc):
+            # Parked like a rejected login: the session is the wrong account or the
+            # library's record cannot be used, a fact about the run, so the rest stay
+            # queued and one resume after the fix redoes them (U976).
+            raise jobs.Parked(exc.cause) from exc
+        raise
 
     if run.parked is not None:
         raise jobs.Parked(run.parked)

@@ -427,10 +427,10 @@ def test_the_declared_envelope_keys_are_exactly_what_is_serialized():
     assert set(document) == set(output.ENVELOPE_KEYS)
 
 
-def test_exactly_two_verbs_are_interactive_and_one_file_holds_the_stdin_exemption():
-    """The stdin exemption is two verbs and one file, checked against each other (U107)."""
+def test_exactly_three_verbs_are_interactive_and_one_file_holds_the_stdin_exemption():
+    """The stdin exemption is three verbs and one file, checked against each other (U107, U981)."""
     interactive = [entry for entry in registry.entries() if entry.interactive]
-    assert [entry.name for entry in interactive] == ["setup", "label.sync"]
+    assert [entry.name for entry in interactive] == ["setup", "fork", "label.sync"]
     assert len(INTERACTIVE_ALLOWLIST) == 1
 
 
@@ -983,6 +983,17 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "review.import": [str(library / "no-such-export.json")],
         "converge": [],  # U36. Read only, it opens the database only for a native tree: OK.
         "tombstone.list": [],  # U24. An empty store is not a failure.
+        # U985. An empty store lists nothing; an absent batch refuses from the vocabulary.
+        "swipe.verdicts": [], "swipe.record": [str(library / "no-such-batch.json")],
+        # U986. Both read a copy of the database; with none there they refuse from the vocabulary.
+        "swipe.playlists": [], "swipe.deal": ["phone-a"],
+        # U993. A code and the phones list are the store alone; serve's sample is lazy.
+        # U1003. A code takes the phone's cap, with no default.
+        "swipe.pair": ["--cap", "mark"], "swipe.phones": [], "swipe.serve": _swipe_serve_stopped_at_once,
+        "swipe.plan": [],  # U990. An empty store plans nothing and opens no database: OK.
+        "swipe.apply": [],  # U991. An empty store applies nothing and opens no database: OK.
+        "swipe.unlist": [],  # U1001. An empty store plans nothing and reads no account: OK.
+        "swipe.unheart": [],  # U1002. An empty store plans nothing and reads no account: OK.
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
         "match.run": [no_list],  # U16. An absent path, refused from the vocabulary.
         # U42. Download freezes an absent list unread and audit reads an empty music folder: OK.
@@ -994,13 +1005,15 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U23. The census takes no positional (R19) and queues without a database.
         # U49. The session verbs take no positional or actor flag (R34); ``--as session``
         # (U184) is in tests/test_session_ack_by_session.py.
-        "session.ack": [], "session.release": [],
+        "session.ack": [], "session.release": [], "account.rebind": [],
         "adopt.scan": [],
         "adopt.apply": [],  # U27. No positional (R19): an explicit gate over an empty plan.
         "adopt.move": [],  # R-758. It reads the acknowledgment before its gate (R-733).
         # U119. Lazy: the tree cut over, the source made, so NO_OP; tests/test_genre_favorites.py.
         "favorites.refresh": _routing_tree_cut_over_with_a_source,
         "favorites.backfill": _a_source_playlist,  # U120. No hearts job, so NO_OP.
+        # U989. Row 1 a favourite already, so NO_OP; a write meets the unreadable cloud sync.
+        "favorites.add": _a_favourite_already,
         "favorites.split": _a_source_playlist,  # U145. No quarter, no gate (UNREACHABLE_GATES).
         "favorites.order": _a_source_playlist_in_a_folder,  # U180. In order, so NO_OP.
         "sync.all": ["--export", outbound],  # U61. The favourites export reaches the gate.
@@ -1016,6 +1029,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U27. The wizard answers everything from the recorded file and reaches no prompt.
         "setup": [], "doctor": [], "status": [],
         "login": ["provider-session"],  # A credential is never an argument: the refusal.
+        "keychain.allow": [],  # U1013. Off the macOS keychain: nothing to allow.
         # U37. Identify refuses a missing recording before any paid call; set (U129) is lazy.
         "intake.set": _intake_set_reaching_account_gate,
         "intake.identify": [str(library / "no-such-set.mp3")],
@@ -1040,6 +1054,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "setbuild": [str(library / "Music" / "no-such-anchor.aiff")],
         # U44. OK: the path is queued unread; the refusal is in tests/test_master_cli.py.
         "master": [str(library / "Music" / "no-such-recording.wav")],
+        # U988. Status reads the cache alone: OK; the cut is in tests/test_swipe_clips.py.
+        "swipe.clips": ["status"],
         # U45. Queued off the configured destinations; tests/test_backup_cli.py refuses.
         "backup.run": [], "name.apply": [],
         "repair.paths": ["--apply"],  # U102. The confirm gate over an empty queue.
@@ -1077,9 +1093,12 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U27. An absent export under the library (R1) refuses; tests/modules/test_reports.py.
         "audit.coverage": [absent_export], "audit.duplicates": [absent_export],
         "report.library": [absent_export], "report.intake-aging": [absent_export],
+        "audit.titles": [], "audit.vocals": [],  # U1017. Each reads a copy of the fixture.
         "restore.list": [], "restore.run": [],  # U27. An empty session log restores nothing.
         # U96. It refuses here, the behaviour under test, and declares no gate.
         "restore.bare-metal": ["--target", str(library / "replacement"), "--accept-replacement"],
+        # U975. It refuses here, a target that is not a mounted drive, and declares no gate.
+        "fork": ["--target", str(library / "second-drive")],
         # U33, U51. A real export (R1), since an absent one refuses before the gate.
         "export.playlist": ["crate-export", "--export", outbound],
         "sync.favorites": ["--export", outbound],
@@ -1122,6 +1141,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "sync.taken": _an_account_with_no_year_folder,
         "sync.strip": _an_account_with_no_year_folder,
         "sync.removed": _an_account_with_no_year_folder,  # U287. The account is never asked.
+        # U978. No fingerprint recorded: the gate shows the first baseline, apply records it.
+        "rekordbox.accept": _an_installed_rekordbox,
     }[entry.name]
     if not callable(sample):
         return sample
@@ -1129,6 +1150,34 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
     if monkeypatch is not None and "monkeypatch" in inspect.signature(sample).parameters:
         return sample(monkeypatch)
     return sample()
+
+
+_HELD_PORTS: list = []
+
+
+def _swipe_serve_stopped_at_once(monkeypatch=None) -> list[str]:
+    """``swipe serve`` on a free loopback port, stopped as soon as it listens (U993).
+
+    With no monkeypatch to stop it, the port is one this test already holds, so
+    the verb refuses rather than serving for ever."""
+    if monkeypatch is not None:
+        from cratekit.swipe import serve_cli
+        monkeypatch.setattr(serve_cli, "run_until_stopped", lambda server: None)
+        return ["--port", "0"]
+    import socket
+    held = socket.socket()
+    held.bind(("127.0.0.1", 0))
+    held.listen(1)
+    _HELD_PORTS.append(held)
+    return ["--port", str(held.getsockname()[1])]
+
+
+def _an_installed_rekordbox(monkeypatch=None) -> list[str]:
+    """An installed rekordbox the probe can name; with none located the verb refuses (U978)."""
+    if monkeypatch is not None:
+        from cratekit.core import rb_writer
+        monkeypatch.setattr(rb_writer, "read_installed_app_version", lambda **_: "9.9.9.0001")
+    return []
 
 
 def _run_retire_over_one_old_gate() -> list[str]:
@@ -1356,6 +1405,21 @@ def _routing_tree_cut_over_with_a_source() -> list[str]:
     return []
 
 
+def _a_favourite_already() -> list[str]:
+    """The routing tree cut over, row 1 in All Favorites and a month beside it. Answers that row."""
+    from cratekit.core import rb_writer
+    _routing_tree_cut_over_with_a_source()
+    cfg = config.load()
+    handle = rb_writer.open_db(rb_writer.live_db_path(cfg), cfg=cfg)
+    try:
+        if not [row for row in handle.get_playlist(Name="2026-10") if not rb_writer.is_folder(row)]:
+            handle.add_to_playlist(handle.create_playlist("2026-10"), "1")
+            handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
+    return ["1"]
+
+
 def _intake_cut_over() -> list[str]:
     """Record the configured library's intake tree database native. Answers no arguments."""
     from datetime import date
@@ -1503,6 +1567,21 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "track taken off on the account; the fixture downloaded nothing, so NO_OP with no gate "
             "(U288). Driven in tests/test_sync_removed.py."
         ),
+        "swipe.apply.confirm": (
+            "asked only when a waiting dislike is offered or a stopped pass left a row to "
+            "finish; the sample's answers store is empty, so NO_OP with no database opened "
+            "(U991). Driven in tests/test_swipe_apply.py."
+        ),
+        "swipe.unlist.confirm": (
+            "asked only when a version swipe apply recorded is waiting and a synced playlist "
+            "lists it; the sample's answers store is empty, so NO_OP with no account read "
+            "(U1001). Driven in tests/test_swipe_unlist.py."
+        ),
+        "swipe.unheart.confirm": (
+            "asked only when a favourite swipe apply recorded is waiting and the account "
+            "hearts it; the sample's answers store is empty, so NO_OP with no account read "
+            "(U1002). Driven in tests/test_swipe_unheart.py."
+        ),
         "sync.removed.retire": (
             "asked only by --retire over a synced playlist whose id answered not found; the "
             "sample passes no flag, so NO_OP with no gate (U320). Driven in "
@@ -1522,6 +1601,11 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "asked only beside a quarter playlist, and approving writes, refused for the unpinned "
             "rekordbox (S2); with no quarter it asks nothing (U145), so NO_OP. Driven in "
             "tests/test_favorites_split.py."
+        ),
+        "favorites.add.approve": (
+            "asked only when a named row takes something, and approving writes, which meets the "
+            "unreadable cloud sync here; a row already a favourite asks nothing (U989), so NO_OP. "
+            "Driven in tests/test_favorites_add.py."
         ),
         "favorites.order.approve": (
             "asked only over a Favorites folder out of order, and approving writes, refused for "
@@ -1584,7 +1668,7 @@ ACKNOWLEDGED_BEFORE_THE_GATE = {
     for name in (
         "inbox.analyzed", "inbox.refill", "adopt.move", "inbox.rotate", "tag.rows",
         "analyze.adopt", "repair.rows", "repair.link", "repair.numbers", "favorites.refresh",
-        "favorites.backfill",
+        "favorites.backfill", "favorites.add",
         "favorites.split", "favorites.order", "tag.suggest", "tag.set", "tag.campaign",
         "intake.inspiration",
         # U112. Only its database area is refused without one; its own suite drives the rest.
@@ -2221,9 +2305,11 @@ def test_the_unreachable_exemption_covers_one_named_gate_and_expires_on_its_own(
 #: Exact membership: adding a gate is a red suite, as with ``EXPECTED_PENDING``.
 EXPECTED_UNREACHABLE_GATES = frozenset({
     "write.cloudsync.unreadable", "intake.land.native", "intake.file.native", "export.set.rename",
-    "favorites.split.approve", "favorites.order.approve", "intake.shelve.native",
+    "favorites.split.approve", "favorites.order.approve", "favorites.add.approve",
+    "intake.shelve.native",
     "label.playlists.crawl", "sync.twins.approve", "rebuild.accept", "sync.removed.confirm",
-    "sync.removed.retire",
+    "sync.removed.retire", "swipe.apply.confirm", "swipe.unlist.confirm",
+    "swipe.unheart.confirm",
 })
 
 

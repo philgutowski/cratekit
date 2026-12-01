@@ -1,0 +1,104 @@
+name = "u980"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_glance_stand_in"
+description = "test_status_glance cfg: drop the stand in of the recorded volume, so the fixture leans on the platform having no adapter (the brief's row)"
+file = "tests/test_status_glance.py"
+surface = "maintainer"
+tests = ["tests/test_status_glance.py"]
+old = '''    _mounts.recorded_volume(monkeypatch, root, VOLUME)
+'''
+new = '''    pass
+'''
+
+[[rows]]
+id = "M2_comparison_injection"
+description = "test_backup_comparison _probes: drop the injected provider, so doctor reads the platform's adapter (the brief's row)"
+file = "tests/test_backup_comparison.py"
+surface = "maintainer"
+tests = ["tests/test_backup_comparison.py"]
+old = '''    return replace(doctor.Probes(), now=now, identity_provider=lambda _path: VOLUME)'''
+new = '''    return replace(doctor.Probes(), now=now)'''
+
+[[rows]]
+id = "M3_suite_guard_patch"
+description = "conftest: the guard yields without forcing the adapter, so Linux answers None again"
+file = "tests/conftest.py"
+surface = "maintainer"
+tests = ["tests/test_platform_volume_shape.py", "tests/test_status_glance.py", "tests/test_backup_comparison.py"]
+old = '''        _mounts.platform_adapter(monkeypatch, _mounts.FOREIGN_PLATFORM_VOLUME)
+        yield'''
+new = '''        yield'''
+
+[[rows]]
+id = "M4_suite_guard_condition"
+description = "conftest: the guard's condition inverted, so it forces only where a real adapter exists"
+file = "tests/conftest.py"
+surface = "maintainer"
+tests = ["tests/test_platform_volume_shape.py", "tests/test_status_glance.py", "tests/test_backup_comparison.py"]
+old = '''    if preflight.default_identity_provider() is not preflight.null_volume_identity:'''
+new = '''    if preflight.default_identity_provider() is preflight.null_volume_identity:'''
+
+[[rows]]
+id = "M5_foreign_is_synthetic"
+description = "_mounts: the foreign identity set to the synthetic one, so the Mac's shape answers the recorded volume everywhere"
+file = "tests/_mounts.py"
+surface = "maintainer"
+tests = ["tests/test_platform_volume_shape.py", "tests/test_status_glance.py", "tests/test_backup_comparison.py"]
+old = '''FOREIGN_PLATFORM_VOLUME = "4C1D7A52-0B9E-4F3A-9C61-2E8D5B7F0A13"'''
+new = '''FOREIGN_PLATFORM_VOLUME = "F1E2-D3C4"'''
+
+[[rows]]
+id = "M6_adapter_ignores_shape"
+description = "_mounts.platform_adapter: answer None whatever shape it is given"
+file = "tests/_mounts.py"
+surface = "maintainer"
+tests = ["tests/test_platform_volume_shape.py", "tests/test_status_glance.py", "tests/test_backup_comparison.py"]
+old = '''    monkeypatch.setattr(preflight, "default_identity_provider", lambda: lambda _path: identity)'''
+new = '''    monkeypatch.setattr(preflight, "default_identity_provider", lambda: lambda _path: None)'''
+
+[[rows]]
+id = "M7_shape_default_linux"
+description = "_mounts.platform_shape: a file's default shape is Linux's, not the Mac's"
+file = "tests/_mounts.py"
+surface = "maintainer"
+tests = ["tests/test_platform_volume_shape.py", "tests/test_status_glance.py", "tests/test_backup_comparison.py"]
+old = '''    identity = getattr(request, "param", FOREIGN_PLATFORM_VOLUME)'''
+new = '''    identity = getattr(request, "param", None)'''
+
+[[rows]]
+id = "M8_ejection_not_modelled"
+description = "_mounts.recorded_volume: the stand in answers the recorded volume even after the root is renamed away"
+file = "tests/_mounts.py"
+surface = "maintainer"
+tests = ["tests/test_platform_volume_shape.py", "tests/test_status_glance.py", "tests/test_backup_comparison.py"]
+old = '''        monkeypatch, {root: lambda: identity if root.is_dir() else None}, otherwise=otherwise'''
+new = '''        monkeypatch, {root: lambda: identity}, otherwise=otherwise'''
+
+[[rows]]
+id = "M9_otherwise_linux"
+description = "_mounts.recorded_volume: every other path answers None instead of the platform's answer for the temp folder"
+file = "tests/_mounts.py"
+surface = "maintainer"
+tests = ["tests/test_platform_volume_shape.py", "tests/test_status_glance.py", "tests/test_backup_comparison.py"]
+old = '''    otherwise = preflight.default_identity_provider()(preflight.containing_mount(root.parent))'''
+new = '''    otherwise = None'''
+
+[[rows]]
+id = "M10_glance_withholds_unaskable"
+description = "status_glance.backup: withhold the record wherever identity cannot be asked, the read table's conditional row (review round one's finding 1)"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_platform_volume_shape.py", "tests/test_status_glance.py"]
+old = '''        if not preflight.library_state_is_readable(mount):'''
+new = '''        if not preflight.library_state_is_readable(mount) or mount.state is preflight.MountState.IDENTITY_UNAVAILABLE:'''
+
+[[rows]]
+id = "M11_doctor_withholds_unaskable"
+description = "doctor_library: withhold library state wherever identity cannot be asked, so doctor reads no record on a platform with no adapter (review round two's finding 2)"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_backup_comparison.py", "tests/test_platform_volume_shape.py", "tests/test_status_glance.py"]
+old = '''    if status is None or preflight.library_state_is_readable(status):'''
+new = '''    if status is None or (preflight.library_state_is_readable(status) and status.state is not preflight.MountState.IDENTITY_UNAVAILABLE):'''

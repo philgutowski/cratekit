@@ -1,0 +1,151 @@
+{
+  "name": "u995",
+  "measured_at": "d21377ea, M15 again with the three_wait_ahead scenario added",
+  "runner": "node tests/browser/swipe_app.cjs --all, once per row, the row applied to a scratch copy",
+  "scenarios": 24,
+  "null_control": "24 passed, 0 failed, unmutated",
+  "rows": [
+    {
+      "id": "M1_drag_threshold",
+      "file": "src/cratekit/swipe/web/gesture.js",
+      "description": "gesture.answerFor: drop the threshold, so any drag answers and nothing springs back",
+      "deaths": 2,
+      "killed_by": [
+        "spring_back",
+        "stamp_names_answer"
+      ]
+    },
+    {
+      "id": "M2_refill_after_swipe",
+      "file": "src/cratekit/swipe/web/queue.js",
+      "description": "queue.advance: start the refill at the swipe rather than after it",
+      "deaths": 1,
+      "killed_by": [
+        "no_request_at_swipe"
+      ]
+    },
+    {
+      "id": "M3_refill_at_all",
+      "file": "src/cratekit/swipe/web/queue.js",
+      "description": "queue.fill: never deal again once a card shows, so the deck runs out after the first deal",
+      "deaths": 1,
+      "killed_by": [
+        "no_request_at_swipe"
+      ]
+    },
+    {
+      "id": "M4_hold_before_send",
+      "file": "src/cratekit/swipe/web/outbox.js",
+      "description": "outbox: send every answer as it is made, leaving undo no window",
+      "deaths": 8,
+      "killed_by": [
+        "undo_clears_the_card",
+        "undo_a_correction",
+        "tap_during_flyoff",
+        "four_swipes",
+        "buttons_answer",
+        "no_request_at_swipe",
+        "vocals_and_genre",
+        "undo_unsent"
+      ]
+    },
+    {
+      "id": "M5_undo_only_unsent",
+      "file": "src/cratekit/swipe/web/outbox.js",
+      "description": "outbox.undo: take back an answer already sent, which the Mac then keeps while the phone forgets it",
+      "deaths": 0,
+      "killed_by": []
+    },
+    {
+      "id": "M6_second_answer_replaces",
+      "file": "src/cratekit/swipe/web/outbox.js",
+      "description": "outbox.add: keep an unsent vocals or genre answer beside a second one of its kind",
+      "deaths": 1,
+      "killed_by": [
+        "vocals_and_genre"
+      ]
+    },
+    {
+      "id": "M7_same_origin_media",
+      "file": "src/cratekit/swipe/web/api.js",
+      "description": "api.media: fetch any address the deal names, another host included",
+      "deaths": 1,
+      "killed_by": [
+        "refuses_other_addresses"
+      ]
+    },
+    {
+      "id": "M8_unpaired_forgets",
+      "file": "src/cratekit/swipe/web/api.js",
+      "description": "api.call: keep a token the Mac refused, so the phone never shows pairing again",
+      "deaths": 1,
+      "killed_by": [
+        "revoked_token"
+      ]
+    },
+    {
+      "id": "M9_tap_during_flyoff",
+      "file": "src/cratekit/swipe/web/app.js",
+      "description": "app.js buttons: drop the guard on a card already flying off, so a second tap answers the next card unseen",
+      "deaths": 1,
+      "killed_by": [
+        "tap_during_flyoff"
+      ]
+    },
+    {
+      "id": "M10_refused_batch_split",
+      "file": "src/cratekit/swipe/web/outbox.js",
+      "description": "outbox.flush: keep a refused batch whole, so one bad answer holds back every other",
+      "deaths": 1,
+      "killed_by": [
+        "refused_batch"
+      ]
+    },
+    {
+      "id": "M11_undo_clears_card",
+      "file": "src/cratekit/swipe/web/app.js",
+      "description": "app.js history: undo leaves the card showing the vocals or genre answer it took back",
+      "deaths": 2,
+      "killed_by": [
+        "undo_clears_the_card",
+        "undo_a_correction"
+      ]
+    },
+    {
+      "id": "M12_clip_failure_backoff",
+      "file": "src/cratekit/swipe/web/queue.js",
+      "description": "queue.load: a deal whose clips all fail reads as an empty source",
+      "deaths": 1,
+      "killed_by": [
+        "clips_fail"
+      ]
+    },
+    {
+      "id": "M13_undo_restores_held_mark",
+      "file": "src/cratekit/swipe/web/app.js",
+      "description": "app.js forget: clear the mark an undone answer replaced instead of restoring the one the Mac holds",
+      "deaths": 1,
+      "killed_by": [
+        "undo_a_correction"
+      ]
+    },
+    {
+      "id": "M14_only_400_parks",
+      "file": "src/cratekit/swipe/web/outbox.js",
+      "description": "outbox refusedWhole: park an answer on any 4xx, so a 429 or a 408 loses it",
+      "deaths": 1,
+      "killed_by": [
+        "failures_are_sent_again"
+      ]
+    },
+    {
+      "id": "M15_ahead_is_three",
+      "file": "src/cratekit/swipe/web/queue.js",
+      "description": "queue.fill: stop refilling once three wait, so a swipe can leave two",
+      "deaths": 1,
+      "killed_by": [
+        "three_wait_ahead"
+      ]
+    }
+  ]
+}

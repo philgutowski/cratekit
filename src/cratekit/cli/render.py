@@ -50,6 +50,7 @@ _COMMANDS: Mapping[Remedy, str | None] = {
     Remedy.QUIT_REKORDBOX: None,
     Remedy.MOUNT_LIBRARY_VOLUME: None,
     Remedy.REVALIDATE_PINS: "crate doctor",
+    Remedy.ACCEPT_REKORDBOX_VERSION: "crate rekordbox accept",
     Remedy.REBUILD_TREE: "crate rebuild <tree>",
     Remedy.RESTORE_FROM_SNAPSHOT: "crate restore list",
     Remedy.DISABLE_CLOUD_SYNC: None,
@@ -58,6 +59,7 @@ _COMMANDS: Mapping[Remedy, str | None] = {
     Remedy.INSTALL_MODULE_EXTRA: None,  # generated per entry, see install_command
     Remedy.ACKNOWLEDGE_BACKUP: "crate session ack",
     Remedy.RUN_BACKUP: "crate backup run",
+    Remedy.FORK_LIBRARY: "crate fork --target <drive>, run on the first library's Mac",
     # Not "crate login", which only records a session (U97); minting is three
     # attended acts, worded in the advice below.
     Remedy.AUTHENTICATE_PROVIDER: None,
@@ -110,14 +112,21 @@ _ADVICE: Mapping[Remedy, str] = {
     Remedy.SET_CREDENTIAL: "store the credential named below, then retry",
     Remedy.INSTALL_KEYCHAIN_BACKEND: "install a keychain backend so credentials can be stored",
     Remedy.REPAIR_CREDENTIAL_STORE: "the credential store is unreadable; repair or recreate it",
+    Remedy.ALLOW_KEYCHAIN_ACCESS: (
+        "macOS asks before this program reads a credential; at the Mac, run the keychain "
+        "allow command below and answer Always Allow"
+    ),
     Remedy.REAUTHENTICATE: "the stored credential was rejected; authenticate again",
     # Three acts in order, because no command does it (R-411).
     Remedy.AUTHENTICATE_PROVIDER: (
         "no provider session is stored and crate login cannot mint one, it only records "
         "one; " + _PROVIDER_SESSION_PROCEDURE
     ),
+    # Also a session that signed in as an account other than the library's (U976),
+    # whose fix is the same: a session for the right account, minted and recorded.
     Remedy.REAUTHENTICATE_PROVIDER: (
-        "the provider rejected the stored session and crate login cannot mint another, it "
+        "the provider rejected the stored session, or it signed in as an account other "
+        "than the one this library is bound to, and crate login cannot mint another, it "
         "only records one; " + _PROVIDER_SESSION_PROCEDURE
     ),
     Remedy.PAUSE_AND_CHECK_ACCOUNT: (

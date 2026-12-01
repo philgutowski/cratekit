@@ -13,6 +13,7 @@ import ast
 import fcntl
 import json
 import os
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,7 +23,15 @@ import pytest
 
 from cratekit.cli import doctor, gates, label_sync, registry, sync_night
 from cratekit.cli import tail as tail_chain
-from cratekit.core import config, jobs, night_budget, provider_gate, rb_writer, staging_lock
+from cratekit.core import (
+    config,
+    jobs,
+    night_budget,
+    preflight,
+    provider_gate,
+    rb_writer,
+    staging_lock,
+)
 from cratekit.core.cause import Cause, Remediation, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import native
@@ -53,9 +62,15 @@ SOURCE = Path(sync_night.__file__)
 NIGHT_AT = datetime(2026, 11, 22, 3, 0, tzinfo=timezone.utc)
 
 
+#: The real power probe, kept before the stand in below replaces it.
+REAL_ON_BATTERY = preflight.on_battery
+
+
 @pytest.fixture(autouse=True)
 def at_night(monkeypatch):
     monkeypatch.setattr(sync_night, "_clock", lambda: NIGHT_AT)
+    # No firing here asks the machine's power source, which a test cannot hold still.
+    monkeypatch.setattr(preflight, "on_battery", lambda: None)
 
 
 def _night() -> str:
@@ -490,6 +505,21 @@ def test_a_pass_with_nothing_new_says_so(plain, one_pass):
     assert "nothing new to land" in record["line"]
 
 
+def test_a_night_with_nothing_new_beside_the_unasked_favourites_write_says_so(
+    tmp_path, monkeypatch, tail
+):
+    """U1014: the favourites write half's refusal never makes a night with nothing new a stop."""
+    land._nothing_new(tmp_path, monkeypatch)
+
+    code, envelope = drive(["sync", "night"])
+
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert "nothing new to land" in record["line"]
+    assert land.EXPORT_STEP not in json.dumps(record)
+
+
 def test_a_record_that_cannot_be_read_continues_nothing(plain, monkeypatch):
     _status_text("{not json")
     stand_in = _standing(monkeypatch)
@@ -788,3 +818,265 @@ def test_a_gate_unreadable_at_the_close_is_said_not_read_as_nothing(plain, monke
     record = _status()
     assert record["calls"] is None and record["spent_tonight"] is None
     assert "provider calls not read at the close" in record["line"]
+
+
+# 9. U982: a drive that is away, and the power the pass started on
+
+
+def _away(plain: config.Config, monkeypatch, *, leftover: bool = False) -> Path:
+    """The library root's drive away: its slot under a declared volumes directory, empty.
+
+    ``tmp_path`` stands in as the volumes directory, so the library root is a
+    slot there; with ``leftover`` the slot is a directory on the boot disk,
+    otherwise it is gone, as macOS leaves ``/Volumes`` when a drive unmounts.
+    """
+    root = plain.library.root
+    volumes = root.parent.resolve()
+    monkeypatch.setattr(preflight, "volume_mount_locations", lambda: ((volumes, 1),))
+    monkeypatch.setattr(preflight, "is_mount_point", lambda _path: False)
+    if not leftover:
+        shutil.rmtree(root)
+    return root
+
+
+def _tree(top: Path) -> set[Path]:
+    return set(top.rglob("*")) if top.exists() else set()
+
+
+@pytest.mark.parametrize("leftover", [False, True], ids=["absent", "leftover"])
+def test_a_night_with_the_library_drive_away_says_so_and_spends_nothing(
+    plain, one_pass, monkeypatch, leftover
+):
+    root = _away(plain, monkeypatch, leftover=leftover)
+    before = _tree(root.parent)
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    cause = envelope["cause"]
+    assert cause["reason"] == "library-volume-not-mounted"
+    assert cause["remediation"]["remedy"] == Remedy.MOUNT_LIBRARY_VOLUME.value
+    assert str(root) in cause["message"]
+    assert one_pass.calls == [], "the pass ran with the drive away"
+    assert not night_budget.ledger_path().exists(), "the night was charged with the drive away"
+    assert _tree(root.parent) == before, "something was made where the drive mounts"
+    record = _status()
+    assert record["outcome"] == sync_night.REFUSED
+    assert record["reason"] == "library-volume-not-mounted"
+    assert "asleep on battery" in record["next"]
+    assert "crate schedule install --at" in record["next"]
+    assert "Full Disk Access" not in json.dumps(record)
+
+
+def test_a_night_with_only_the_staging_drive_away_says_so_naming_the_folder(
+    plain, one_pass, monkeypatch
+):
+    volumes = (plain.library.root.parent / "Volumes").resolve()
+    volumes.mkdir()
+    staging = volumes / "INBOX" / "staging"
+    monkeypatch.setenv(config.ENV_DOWNLOAD_STAGING, str(staging))
+    config.reset_cache()
+    monkeypatch.setattr(preflight, "volume_mount_locations", lambda: ((volumes, 1),))
+    monkeypatch.setattr(preflight, "is_mount_point", lambda _path: False)
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    assert envelope["cause"]["reason"] == "library-volume-not-mounted"
+    assert f"the staging folder {staging}" in envelope["cause"]["message"]
+    # Its drive is not known to be the library's, so the act is the step alone.
+    assert envelope["cause"]["remediation"]["remedy"] is None
+    assert envelope["cause"]["remediation"]["steps"][0].startswith(
+        f"attach the drive that mounts at {volumes / 'INBOX'}"
+    )
+    assert one_pass.calls == []
+    assert list(volumes.iterdir()) == [], "the staging folder was made where its drive mounts"
+
+
+def test_a_permission_refusal_on_a_mounted_library_still_reads_as_one(
+    plain, one_pass, monkeypatch
+):
+    """Not every refusal near the drive is the drive: a real one keeps its own words."""
+
+    real = preflight.unmounted_slot
+    root = plain.library.root.expanduser().absolute()
+
+    def refused(path):
+        if Path(path) == root:
+            raise PermissionError(13, "Permission denied", str(root))
+        return real(path)
+
+    monkeypatch.setattr(preflight, "unmounted_slot", refused)
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.PRECONDITION)
+
+    assert envelope["cause"]["reason"] == "path-permission-denied"
+    assert envelope["cause"]["remediation"]["remedy"] == Remedy.GRANT_PATH_ACCESS.value
+    assert one_pass.calls == []
+    assert _status()["reason"] == "path-permission-denied"
+
+
+def test_doctor_reads_a_night_the_drive_was_away_with_its_remedy_and_no_full_disk_access(
+    plain, one_pass, monkeypatch
+):
+    _away(plain, monkeypatch)
+    exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    row = _doctor_row(plain)
+
+    assert row.status is doctor.Status.INFO
+    assert "no drive was mounted there" in row.detail
+    assert "asleep on battery" in row.detail and "crate schedule install --at" in row.detail
+    assert "Full Disk Access" not in row.detail
+
+
+def test_doctor_reads_a_drive_away_firing_over_a_pass_still_owed(plain, one_pass, monkeypatch):
+    """The remedy follows the latest firing, kept under ``firing`` beside an owed wait."""
+    _write_status(outcome=sync_night.WAITING_GATE, gate_run="G", land_name="P",
+                  staging="/s", next="answer the landing gate")
+    _away(plain, monkeypatch)
+    exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    record = _status()
+    assert record["outcome"] == sync_night.WAITING_GATE, "a refusal erased what is owed"
+    row = _doctor_row(plain)
+    assert "asleep on battery" in row.detail
+    assert record["next"] == "answer the landing gate"
+
+
+@pytest.mark.parametrize("power", [True, False])
+def test_the_record_says_whether_the_pass_started_on_battery(plain, one_pass, monkeypatch, power):
+    monkeypatch.setattr(preflight, "on_battery", lambda: power)
+    exited(drive(["sync", "night"]))
+    assert _status()["on_battery"] is power
+
+
+def test_a_refused_firing_records_the_power_it_started_on(plain, one_pass, monkeypatch):
+    monkeypatch.setattr(preflight, "on_battery", lambda: True)
+    _away(plain, monkeypatch)
+    exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+    record = _status()
+    assert record["on_battery"] is True
+    assert record["firing"]["on_battery"] is True
+
+
+def test_an_unread_power_source_leaves_the_field_out_and_fails_nothing(plain, one_pass):
+    # The autouse stand in answers None, as a machine with no pmset does.
+    exited(drive(["sync", "night"]))
+    assert "on_battery" not in _status()
+
+
+@pytest.mark.parametrize(
+    ("stdout", "code", "expected"),
+    [
+        ("Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t80%; discharging\n", 0, True),
+        ("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged\n", 0, False),
+        ("Now drawing from 'UPS Power'\n", 0, None),
+        ("", 0, None),
+        ("Now drawing from 'Battery Power'\n", 1, None),
+    ],
+    ids=["battery", "ac", "ups", "empty", "failed"],
+)
+def test_the_power_probe_reads_pmset_and_answers_none_when_it_cannot(
+    monkeypatch, stdout, code, expected
+):
+    import subprocess
+
+    seen: list[list[str]] = []
+
+    def run(argv, **kwargs):
+        seen.append(list(argv))
+        assert kwargs.get("timeout"), "the probe could hang the night"
+        return subprocess.CompletedProcess(argv, code, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert REAL_ON_BATTERY() is expected
+    assert seen == [list(preflight.PMSET)]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [FileNotFoundError(2, "No such file"), PermissionError(13, "denied"),
+     __import__("subprocess").TimeoutExpired(["pmset"], 5)],
+    ids=["absent", "refused", "timed-out"],
+)
+def test_the_power_probe_never_fails_the_night(monkeypatch, error):
+    import subprocess
+
+    def run(argv, **kwargs):
+        raise error
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert REAL_ON_BATTERY() is None
+
+
+def test_the_drive_away_is_said_first_even_beside_a_held_staging_lock(
+    plain, one_pass, monkeypatch, foreign
+):
+    """The drive is asked before the lock is taken, so the lock is never its first word."""
+    foreign(verb="crate sync land")
+    _away(plain, monkeypatch)
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    assert envelope["cause"]["reason"] == "library-volume-not-mounted"
+    assert one_pass.calls == []
+
+
+def test_doctor_appends_no_act_to_a_refusal_that_is_not_a_drive_away(plain, one_pass):
+    """Only the drive away gains its act; another refusal's next stays in --last."""
+    _staging(plain, "waiting.flac")
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+    step = _status()["next"]
+    assert step
+
+    row = _doctor_row(plain)
+
+    assert step not in row.detail
+
+
+@pytest.mark.parametrize(("power", "words"), [(True, "on battery"), (False, "on mains power")])
+def test_last_shows_the_power_the_firing_started_on(plain, one_pass, monkeypatch, power, words):
+    monkeypatch.setattr(preflight, "on_battery", lambda: power)
+    exited(drive(["sync", "night"]))
+
+    envelope = exited(drive(["sync", "night", "--last"]))
+
+    rows = {row["key"]: row["detail"] for row in envelope["data"]["checks"]}
+    assert rows[f"sync.night.{sync_night.POWER_KEY}"] == words
+
+
+def test_last_has_no_power_row_when_the_power_was_not_read(plain, one_pass):
+    exited(drive(["sync", "night"]))
+    envelope = exited(drive(["sync", "night", "--last"]))
+    assert f"sync.night.{sync_night.POWER_KEY}" not in {
+        row["key"] for row in envelope["data"]["checks"]
+    }
+
+
+def test_last_shows_the_refused_firings_power_over_a_pass_still_owed(plain, one_pass, monkeypatch):
+    """Round two's drive: the owed pass ran on mains, the refused firing on battery."""
+    _write_status(outcome=sync_night.WAITING_GATE, gate_run="G", land_name="P",
+                  staging="/s", on_battery=False)
+    monkeypatch.setattr(preflight, "on_battery", lambda: True)
+    _away(plain, monkeypatch)
+    exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+    assert _status()[sync_night.POWER_KEY] is False, "the owed pass's own power was rewritten"
+
+    envelope = exited(drive(["sync", "night", "--last"]))
+
+    rows = {row["key"]: row["detail"] for row in envelope["data"]["checks"]}
+    assert rows[f"sync.night.{sync_night.POWER_KEY}"] == "on battery"
+
+
+def test_last_has_no_power_row_over_an_owed_pass_when_the_refused_firing_read_none(
+    plain, one_pass, monkeypatch
+):
+    _write_status(outcome=sync_night.WAITING_GATE, gate_run="G", land_name="P",
+                  staging="/s", on_battery=False)
+    _away(plain, monkeypatch)
+    exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    envelope = exited(drive(["sync", "night", "--last"]))
+
+    assert f"sync.night.{sync_night.POWER_KEY}" not in {
+        row["key"] for row in envelope["data"]["checks"]
+    }

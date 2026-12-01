@@ -1,0 +1,139 @@
+// The phone's client for the Mac's routes, contract.json version 1.
+// Same origin only: every address is a path, so nothing here can reach another host.
+
+export const VERSION = 1;
+export const PREFIX = "/api/v1";
+export const PATHS = {
+  pair: `${PREFIX}/pair`,
+  playlists: `${PREFIX}/playlists`,
+  deal: `${PREFIX}/deal`,
+  clip: `${PREFIX}/clip/`,
+  cover: `${PREFIX}/cover/`,
+  genres: `${PREFIX}/genres`,
+  answers: `${PREFIX}/answers`,
+  history: `${PREFIX}/history`,
+  status: `${PREFIX}/status`,
+};
+
+const TOKEN_KEY = "swipe.token";
+const PHONE_KEY = "swipe.phone";
+
+/** A refusal or a failure, with the status the Mac answered (0 for no answer). */
+export class ApiError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function read(key) {
+  try { return localStorage.getItem(key) || ""; } catch { return ""; }
+}
+
+function write(key, value) {
+  try {
+    if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
+  } catch { /* private mode: held for this page only */ }
+}
+
+export const session = {
+  token: read(TOKEN_KEY),
+  phone: read(PHONE_KEY),
+  paired() { return Boolean(this.token && this.phone); },
+  save(token, phone) {
+    this.token = token; this.phone = phone;
+    write(TOKEN_KEY, token); write(PHONE_KEY, phone);
+  },
+  forget() { this.save("", ""); },
+};
+
+/** Listeners told when the Mac refuses the token, so the app shows pairing again. */
+const unpairedListeners = new Set();
+export function onUnpaired(listener) { unpairedListeners.add(listener); }
+
+/** Only a same origin path under the prefix is ever fetched. */
+export function sameOriginPath(address) {
+  return typeof address === "string" && address.startsWith(`${PREFIX}/`) && !address.includes("//")
+    && !address.includes("..");
+}
+
+async function call(path, { method = "GET", body, signal, raw = false } = {}) {
+  const headers = {};
+  if (session.token) headers.Authorization = `Bearer ${session.token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let response;
+  try {
+    response = await fetch(path, {
+      method, headers, signal, cache: "no-store", credentials: "omit",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    if (error && error.name === "AbortError") throw error;
+    throw new ApiError(0, "network", "The Mac did not answer.");
+  }
+  if (response.status === 401) {
+    session.forget();
+    for (const listener of unpairedListeners) listener();
+    throw new ApiError(401, "unpaired", "This phone is not paired.");
+  }
+  if (!response.ok) {
+    let code = "refused";
+    let message = `The Mac refused (${response.status}).`;
+    try {
+      const document = await response.json();
+      if (document && document.error) {
+        code = String(document.error.code || code);
+        message = String(document.error.message || message);
+      }
+    } catch { /* not JSON: the status says enough */ }
+    throw new ApiError(response.status, code, message);
+  }
+  if (raw) return response.blob();
+  const document = await response.json();
+  if (!document || document.version !== VERSION) {
+    throw new ApiError(response.status, "version",
+      "The Mac speaks another version of the swipe routes. Update Cratekit on both.");
+  }
+  return document;
+}
+
+export async function pair(code, name) {
+  const saved = session.token;
+  session.token = "";
+  try {
+    const reply = await call(PATHS.pair, { method: "POST", body: { code, name } });
+    if (!reply.token || !reply.phone) throw new ApiError(200, "pair", "The Mac sent no token.");
+    session.save(String(reply.token), String(reply.phone));
+    return reply;
+  } catch (error) {
+    session.token = saved;
+    throw error;
+  }
+}
+
+export const playlists = () => call(PATHS.playlists);
+
+export function deal(count, playlist) {
+  const query = new URLSearchParams({ count: String(count) });
+  if (playlist) query.set("playlist", playlist);
+  return call(`${PATHS.deal}?${query}`);
+}
+
+/** A clip or cover, fetched with the token into memory. */
+export function media(address, signal) {
+  if (!sameOriginPath(address)) {
+    return Promise.reject(new ApiError(0, "address", "The Mac dealt an address off its own routes."));
+  }
+  return call(address, { raw: true, signal });
+}
+
+export const genres = () => call(PATHS.genres);
+
+export const sendAnswers = (answers) =>
+  call(PATHS.answers, { method: "POST", body: { version: VERSION, answers } });
+
+export const history = (limit = 50) => call(`${PATHS.history}?limit=${limit}`);
+
+/** The Mac's status: why answers wait, the last apply, and this phone's count waiting. */
+export const status = () => call(PATHS.status);

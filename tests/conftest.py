@@ -139,7 +139,12 @@ def _isolate_keychain():
     def _delete(service: str, username: str) -> None:
         store.pop((service, username), None)
 
+    from cratekit.core import secrets  # noqa: PLC0415 - after keyring, as above
+
     with _own_patch() as monkeypatch:
+        # The macOS seam calls Security itself, past keyring's functions, so it is
+        # switched off too; a test that drives it binds a double (U1013).
+        monkeypatch.setattr(secrets, "_security", lambda: None)
         monkeypatch.setattr(keyring, "set_password", _set)
         monkeypatch.setattr(keyring, "get_password", _get)
         monkeypatch.setattr(keyring, "delete_password", _delete)
@@ -204,6 +209,62 @@ def _no_real_mix_download():
 
     with _own_patch() as monkeypatch:
         monkeypatch.setattr(fetch, "fetcher", refused)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _no_live_rclone_account(tmp_path_factory):
+    """Point rclone at an empty configuration, so no test reaches an account (U977).
+
+    The backup lists its destinations through rclone and doctor and setup read
+    them, so on a machine with rclone and a configured remote a test naming
+    that remote would list it. A test that drives rclone names its own
+    configuration, which replaces this one.
+    """
+    empty = tmp_path_factory.getbasetemp() / "rclone-empty.conf"
+    if not empty.exists():
+        empty.write_text("")
+    with _own_patch() as monkeypatch:
+        monkeypatch.setenv("RCLONE_CONFIG", str(empty))
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _a_platform_with_no_adapter_answers_like_a_mac():
+    """Where the platform has no volume identity adapter, answer a foreign one (U980).
+
+    On Linux ``preflight.default_identity_provider`` answers None for every path,
+    so a fixture that records the synthetic volume and drives a reader with no
+    injected provider reads its record here and is refused on a Mac, where the
+    temp folder's volume has an identity of its own. Every test's own process
+    sees the Mac's shape instead, so such a fixture fails where units are
+    built; a child process a test launches is not reached and keeps Linux's. A
+    test that means the null adapter sets ``default_identity_provider`` itself
+    or calls ``preflight.null_volume_identity``; on a Mac the real adapter stands.
+    """
+    from cratekit.core import preflight
+    from tests import _mounts
+
+    if preflight.default_identity_provider() is not preflight.null_volume_identity:
+        yield
+        return
+    with _own_patch() as monkeypatch:
+        _mounts.platform_adapter(monkeypatch, _mounts.FOREIGN_PLATFORM_VOLUME)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _root_meets_the_permissions_an_account_does():
+    """Under root on Linux, every test meets file mode bits as the Mac's account does (U1006).
+
+    A cloud container runs the suite as root, whose overrides open every
+    ``0o000`` seal a test sets, so a test of how the code answers a refusal
+    failed there for the machine's reason. ``tests._account`` drops those two
+    capabilities for the test's own thread; the kernel enforces the bits.
+    """
+    from tests import _account
+
+    with _account.ordinary_account():
         yield
 
 

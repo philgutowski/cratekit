@@ -67,6 +67,9 @@ _TEMPLATES: dict[tuple[bool, str], bytes] = {}
 #: The files SQLite keeps for a database, a path holding any is built from nothing (U256).
 _DATABASE_FILES = ("", "-wal", "-shm", "-journal")
 
+#: The playlist row with a NULL ``Attribute`` every disposable database carries (U979).
+NULL_KIND_ID = "97900"
+
 #: SQLite's default database file mode, ``SQLITE_DEFAULT_FILE_PERMISSIONS``.
 _SQLITE_FILE_MODE = 0o644
 
@@ -117,6 +120,9 @@ def _build_from_nothing(db_path: Path, *, with_tag_category: bool, db_version: s
         session.add(_row(tables.DjmdProperty, DBID="1", DBVersion=db_version))
         session.add(_row(tables.DjmdContent, ID="1", Title="a track", rb_local_deleted=0))
         session.add(_row(tables.DjmdContent, ID="2", Title="another track", rb_local_deleted=0))
+        # THE ROW THE LIVE LIBRARY HOLDS FIVE OF (U979): soft deleted, nameless, no parent,
+        # no Seq, no members, and no Attribute, so every library test reads a NULL kind.
+        session.add(_row(tables.DjmdPlaylist, ID=NULL_KIND_ID, rb_local_deleted=1))
         if with_tag_category:
             session.add(
                 _row(

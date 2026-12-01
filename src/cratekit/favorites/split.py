@@ -474,9 +474,20 @@ class Split:
 
 
 def _record_split_commit(
-    record: session.SessionRecord, *, added: int, retired: int, cfg: config.Config
+    record: session.SessionRecord,
+    *,
+    added: int,
+    retired: int,
+    cfg: config.Config,
+    placed: placement.Placed | None = None,
 ) -> None:
-    """Record a commit on the session, as rows created and rows changed under the favourites key."""
+    """Record a commit on the session, as rows created and rows changed under the favourites key.
+
+    THE MONTHS IT WROTE AND MADE ARE RECORDED as a placement records them, so
+    ``swipe plan`` reads a month the split made as Cratekit's (R-2239).
+    """
+    if placed is not None and (placed.months or placed.created):
+        record.detail[placement.PLACED_KEY] = placed.to_json()
     if added > 0 or retired > 0:
         session.record_commit(record, placement.RECORD_KEY, spine.change(added, retired), cfg)
 
@@ -543,7 +554,14 @@ def apply(
         # ── the additions, and their own commit ────────────────────────────
         added = 0
         with spine.witnessed(
-            db, lambda: _record_split_commit(record, added=added, retired=0, cfg=cfg)
+            db,
+            lambda: _record_split_commit(
+                record, added=added, retired=0, cfg=cfg,
+                placed=placement.Placed(
+                    source_name=home.source_name, source_id=home.source_id, added_source=0,
+                    months=tuple(written), created=tuple(name for name, _parent in made.values()),
+                ),
+            ),
         ):
             parent = None
             if home.folder_id:

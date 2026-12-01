@@ -251,9 +251,31 @@ step through its own verb, writing only the rows the backlog showed.
 
 *Avoid:* adoption's **withheld**, which is a routed row the plan will not place.
 
+### Account binding
+The record tying a library to the streaming account its account state
+describes, `provider_account` in the library's state (U976): the provider and
+the account's own id. Bound by the first account session that opens, checked
+where every account login completes (`acquire/account_binding`), and changed
+only by `crate account rebind` at a terminal over a library holding no account
+state, or only state its binding adopted, and with no open job that may open
+the account, its closed and resumable account jobs retired (R-2140). SURVIVES rollback, since the account does not roll back.
+- **Mismatch**: the stored session signed in as another account, or did not
+  say which; refused `provider-account-mismatch` before any account call. A
+  download, hearts sweep, export or label import job parks on it rather than
+  failing its items (`account_binding.parks`, which the outbound and label
+  workers ask through `account_binding.parking`, which also parks a session
+  the provider rejects at the open, or none stored, R-2163, and one it rejects
+  as dead, a 401, on a heart or an add after the open, R-2191, where a 403
+  alone fails that item, R-2236, and a provider not reached at the open,
+  R-2192).
+- **Adopted**: the account state a library already held when it was bound,
+  named in the record. Nothing proved it was that account's, so rebind may
+  release an adopted binding over it, the way back from a wrong first login.
+
 ### Provider gate
 The one seam every streaming provider call passes, `core/provider_gate`, on the
-transport of every client. It paces calls machine wide, honours `Retry-After`,
+transport of every client, except the `streamrip` adapter's, which asks it only
+whether it is cooling (a residual). It paces calls machine wide, honours `Retry-After`,
 counts calls and rate limits, and allows one call in flight. Settings are
 `[provider]`.
 - **Trip**: six consecutive rate limit answers, or a `Retry-After` at or above
@@ -293,7 +315,7 @@ a dated backup; an entry it cannot add cleanly is **held** and names the edit.
 The `Favorites` playlist inside each genre folder: the folder's tracks that are
 also in All Favorites. A derived, additive sub class (`favorites`,
 `signal = "playlist"`). `crate favorites refresh` adds and removes it behind its
-own gate; adoption adds only; `crate adopt move` takes a row `tag set` moved out
+own gate; adoption and `crate favorites add` add only; `crate adopt move` takes a row `tag set` moved out
 of a genre folder out of that folder's Favorites too, unless another playlist
 there still holds it (R-1965).
 
@@ -518,8 +540,10 @@ uncoloured. Add only, never moved between months. With no single live All
 Favorites the placement is skipped with a warning; bridge landings place nothing.
 `crate favorites backfill` places, gated, every reported heart the library holds
 that has no dated playlist yet, skipping hearts the person took back, and
-colours uncoloured All Favorites members. `crate favorites split` turned the old
-quarter playlists into months.
+colours uncoloured All Favorites members. `crate favorites add` places, gated, rows
+named by id the same way, dated by the day given, then runs the genre
+Favorites' additive half. `crate favorites split` turned the old quarter
+playlists into months.
 
 ### Month playlist
 See **Landed heart**: the playlist under the Favorites folder for the UTC month
@@ -528,15 +552,18 @@ a track was hearted (`2026-10`, or `Undated`).
 ### Pink favourite
 A track coloured Pink in rekordbox, the standing favourite signal. Outbound,
 `crate sync favorites` sends pink rows and All Favorites members as hearts.
-Inbound, landings and `crate favorites backfill` colour placed hearts Pink, fill
-only, through the `track-color` policy (`favorites/colour.py`, looked up by name
-in `djmdColor`). No live Pink row means nothing is coloured and a warning.
+Inbound, landings, `crate favorites backfill` and `crate favorites add` colour
+placed hearts Pink, fill only, through the `track-color` policy
+(`favorites/colour.py`, looked up by name in `djmdColor`). No live Pink row
+means nothing is coloured and a warning.
 
 ### Owned heart
 A heart on a track the library already held, reported `owned`. A native landing
 given `--pass` places it into All Favorites and its month like a landed heart.
 Both sides only add: dropping a favourite is un-hearting on the account and
-removing from All Favorites by hand.
+removing from All Favorites by hand. The one exception is a favourite a
+dislike takes out of the collection, whose heart `swipe unheart` takes off
+(U1002).
 
 ### Withheld
 A track the provider counts in a collection but leaves off every page (usually
@@ -609,12 +636,47 @@ dated snapshot, after the database set. Only a snapshot marked for this library
 can be a restore's default; others restore only when **named**, typed by a
 person.
 
+### Destination marker
+The same empty file `library-volume.<identity>` in the top folder of a files
+mirror (`backup.dest`) and its archive root (`backup.archive_root`), naming the
+library they belong to (U977). Written as the first act of the first files
+backup to them, before anything is sent, kept out of the sync by an anchored
+exclude, and read by one rule
+(`modules/tools/backup_owner.py`) that the backup, setup, doctor and the
+restore of the mirror share. Two libraries may share a snapshot root, never a
+marked destination.
+
 ### Bare metal recovery
 Recovery onto a replacement drive when the library volume is gone, unlike a
 **restore** to an earlier state. It passes substitute gates (library truly
 unreachable, a target that is a real filesystem and holds no database where
 this library's lands, a person at a terminal, an installation scoped lock) and runs in two **halves**, mirror then database. A target that is
 the empty folder a lost volume leaves is a **stub**.
+
+### Fork
+`crate fork` (U975): a second person's own library, made on a drive of its own
+from this one while this one is present, with none of the first person's
+account state. The music and rekordbox's folder come off the live drive, the
+database from a snapshot of this library, and the state entry by entry by its
+**fork answer**. A fork is **unfinished** until its fork record says finished,
+which is written last; setup and the gates refuse an unfinished one. Its
+**drive name** (U981) is one of three, `source` (the first drive's name),
+`new` or `keep`, asked or given by `--drive-name`, recorded on the fork record
+and read from it on a resume; the drive's **lasting root** is where it mounts
+once the first drive is not attached, the plain name for a suffixed mount.
+
+### Fork answer
+What a fork does with one state entry, declared on `StateFile.fork` with no
+default and its reason on `fork_why`: it **travels** (copied, its paths moved
+onto the fork), **starts empty** (its records name the first person's account,
+or would act on it) or is **left behind** (this machine, this drive's history,
+this library's backups). Installation entries are always left behind.
+
+### Volume record
+The `volume_record` state entry: which volume this library's state belongs to.
+State on a volume of another identity is a **copy made without the fork**,
+refused by setup and every gated session. A library with none gains one at its
+next gated session; a recovery records the replacement drive's.
 
 ### Kept record
 The session record the gates hold open for a body declared `keep=Keep.RECORD`,
@@ -657,7 +719,8 @@ agree; an entry they disagree on is a **doubt** that matches nothing.
 ### Census
 How many files outside the library's own state folder the last completed
 files backup walked, for this library root and mirror (installation state,
-never removed before a transfer, unlike the backup record). A backup refuses
+never removed before a transfer, unlike the backup record). A backup, once its
+destinations are read as this library's, refuses
 `library-root-unproven` when the root holds none of the library's files while
 the census, or failing it the record or the library's files fact, says a
 backup held some, or under a tenth of the census; `library-root-foreign` when
@@ -692,6 +755,24 @@ a test; not every test is a guard. A guard can hold nothing when:
 
 A guard whose remedies only make it report more is a design finding, never a
 reason to widen it.
+
+### Schema fingerprint
+A digest of every table in the rekordbox database and each column's name,
+declared type, primary key and not null, read through the binding and never a
+row, in any table order (U978). Recorded once as the **baseline** in the
+installation's `rekordbox_versions` state, by setup, by the first committed
+write under the pinned version of a verb that opens the database to write, or
+by `rekordbox accept`; never in `config.toml`.
+
+### Accepted version
+A rekordbox version that is not the pin, let through because a probe of a
+disposable copy read the key, `DBVersion`, the integrity check, the canary and
+the fingerprint all as the baseline's (U978). Probed once, **unconfirmed**
+until the first committed write under it records its date. A version whose
+probe failed, or whose database no longer matches after it was accepted, is
+**refused**: write intent opens refuse and probe it again each time, and a
+person may accept only a changed fingerprint, never a changed key, schema
+version, integrity check or canary.
 
 ### Layer
 A module's rank, enforced by `tests/test_layering.py`: foundation, domain,
@@ -774,6 +855,16 @@ to it and `core.analysis_store` joins them. Not `PIONEER/USBANLZ`. When the
 database sits outside the library root, the backup mirrors it to
 `analysis-share/<volume identity>/current`; a restore onto the live library
 leaves it.
+
+### rekordbox vocal reading
+What rekordbox's own Vocal analysis heard on an analysed row (U971), read by
+`crate analyze check` from the `PVDI` section of the row's `.2EX` analysis file:
+the frame count, the seconds it covers, and the percent of frames at or above
+each strength 1 to 4. It reads `read`, `absent` (analysed with Vocal off),
+`missing` (no `.2EX`) or `unreadable` (off the layout measured on 7.2.x in a field
+whose value was measured). The check's json items carry it beside the file's
+`voxlevel` and its `vox` My Tag; its default output counts the rows in one line.
+A report only: it never moves the check's verdict.
 
 ### Pending register
 `tests/_pending.py`: the one declaration of guards whose subject does not exist
@@ -917,7 +1008,9 @@ name keeps its old head, so every reader that would put it back (`name apply`,
 the library index) reads the title tag's head first. Never writes `KeyID`, the
 BPM column, a grid or a tempo tag. A title with no head is **stamped** (U342):
 given the naming engine's head of rekordbox's key and tempo before the whole
-title, both halves or none.
+title, both halves or none. Its scope is a landing by default; `--library`
+(U1018) takes every active row of the collection, for a title audit of the
+whole library.
 
 *Avoid:* adoption, `crate adopt`, which takes a library's playlists over; and
 re-stamping, which is `analyze restamp`'s energy tag alone.
@@ -946,8 +1039,9 @@ A membership in a bucket's vocal sub whose file clears the vocal cut and whose
 row carries no `vox` My Tag (R-2056). The tag files the vocal sub (U127), so
 the declaration does not place it, yet it is not left behind: `converge` names
 it `untagged:` and counts it a difference. Tagging it settles it, by `metadata
-mytags-vocals` for a row that never carried the tag or in rekordbox for one
-whose tag was taken off, as taking it out of the playlist does.
+mytags-vocals`, which also tags a row whose tag reads marked removed unless a
+hand No stands for it (R-2277), or in rekordbox, as taking it out of the
+playlist does.
 
 ### Driver
 The job driver: claims items, runs the handler, takes the driver lock, releases
@@ -968,10 +1062,13 @@ acquires. A resume is a new drive.
 object a menu bar app reads, the two backup ages, `rekordbox` as `closed`,
 `open` or `unknown`, the running jobs, every run at a gate with `old` as
 `crate run retire` would read it, and the last night pass as `sync night
---last` reads it, each from the reader the verb that owns it uses. Its
+--last` reads it, and `swipe`, the phones' answers waiting, the last apply
+and why answers wait (`swipe/status.py`, U1009, the facts a phone's status
+line reads), each from the reader the verb that owns it uses. Its
 **attention** is one word, the first of `fail` (a source unreadable, or a
 backup recorded ahead of now), `gate`, `running`, `backup-due` (a portion five
-days old or with no age) and `ok`. A source that cannot be read is
+days old or with no age), `swipes-waiting` (answers waiting because the last
+unattended apply found rekordbox open or a backup stale) and `ok`. A source that cannot be read is
 `{"unreadable": ...}` in its own key, never empty, none or closed;
 `tests/schemas/status_glance.v1.json` is its shape.
 
@@ -980,14 +1077,18 @@ days old or with no age) and `ok`. A source that cannot be read is
 ### Night pass
 `crate sync night` (`cli/sync_night.py`, U293): `crate sync land` run with
 nobody watching, for a schedule overnight, stopping at the landing's gate. It
-answers no gate, refuses beside rekordbox, a live job driver, the staging lock
-and a staging folder holding what a landing takes, holds the **night's
+answers no gate, refuses first when the library root or the staging folder is
+on a drive that is not mounted (`library-volume-not-mounted`, U982), then beside
+rekordbox, a live job driver, the staging lock and a staging folder holding
+what a landing takes, holds the **night's
 budget** (`[provider] night_calls`, 1,200, noon to noon across every firing,
 read off the gate's running total and charged before the first call; one
 firing's line is the lower of what is left and one command's ceiling, and its
 hour is lowered to `[provider] night_calls_per_hour`, 600; a call past it parks
 as `provider-night-budget`), continues its own pass a wait would mend, and
-leaves one line, doctor's `sync.night`, that `--last` prints with its fields. A
+leaves one line, doctor's `sync.night`, that `--last` prints with its fields;
+its record carries `on_battery` where `pmset` answered, which `--last` prints as
+the latest firing's power at the start. A
 refused firing keeps a pass still owed; a wait whose pass has landed since, by
 its native landing's record, reads `settled`.
 
@@ -1073,7 +1174,8 @@ identified track in set order. Written by a landing given
 A playlist the outbound ledger records as created here (`ledger.product_made`).
 An adopted label year is recorded but not product made. `remove_tracks` and
 `order_tracks` refuse any playlist that is neither product made nor half of a
-playlist pair.
+playlist pair, except that `remove_tracks` also takes off tracks a dislike's
+removal holds reserved in the ledger for that playlist (U1001, `swipe unlist`).
 
 ### Prune
 `crate label prune` or `crate export prune`: takes ledger-added tracks off a
@@ -1282,6 +1384,90 @@ given `--expect-digest`, refused and nothing recorded unless the run offers
 that digest for the gate now (U962). The menu bar app answers as the actor
 `app`, always bound on a gate that shows a plan, and mints the backup
 acknowledgment only by the ages rule a session's answer takes.
+
+### Playlist of yours
+A live playlist membership that keeps a row from removal because Cratekit
+cannot show it made the playlist. For `swipe plan` (U990) it is any playlist
+outside the intake tree, the routing tree with everything under it, every
+recorded twin of an account playlist, Liked and Disliked (U1003), and the playlist All Favorites with the
+playlists beside it whose names file by date (a month, `Undated`, a quarter),
+so a playlist made by hand under one of those trees, or named like a month
+beside All Favorites, counts as Cratekit's. For `sync removed` it is narrower
+by one: only the twin of the playlist the track was taken off is excluded, and
+All Favorites is a playlist of yours. Either way a playlist that cannot be
+proved Cratekit's is a person's, and a label year playlist still counts as one
+(R-1823).
+
+### Swipe answer
+What one paired phone said about one row (U985): a like, dislike, skip,
+favorite or undo, a vocals answer or a genre answer, with the phone's own time
+and an id the phone made. For the four swipes the latest phone time stands per
+row across every phone, a tie to the later arrival; vocals and genre each keep
+their own latest. Its state is `waiting` until an applier settles it as
+`applied`, `kept` or `no effect`, or an undo from its phone takes it back to
+`no effect`; an undo itself is recorded settled, and so is a swipe that
+arrives after an undo its phone made later. History is never rewritten.
+
+### Swipe apply
+The one gated pass that acts on a phone's dislike (U991), on its vocals
+answer (U999, see Hand vocals answer), on its favorite (U992) and on its genre
+chosen (U1000): each row `swipe plan`
+offers leaves the collection through `sync removed`'s own removal, its file
+goes to its volume's Trash through `delete review`'s own checks, its version is
+tombstoned, and its answer reads `applied` beside a record that the version is
+to come off the account's playlists. Rehearsed on a copy first. A row a
+stopped pass removed is shown as `finish` and completed by the next, unless
+its dislike was undone since; that row is named with the session to restore. A dislike its settings or its phone's cap only
+let mark removes nothing (U1003, see Phone cap).
+In the same plan, digest and gate (U992), each row's standing favorite is
+placed as `favorites add` places one, dated by the month of its swipe, before
+any row is removed; a favourite that cannot be placed refuses the whole pass.
+Each genre chosen on the phone (U1000) is written there too, by `tag set`'s own
+planner and writer, after the favourites and before any row leaves; a
+`verified` genre answer is a record only. With `swipe.auto_apply` on (U994),
+`swipe serve` runs it `--unattended` after each batch a phone sends, the
+dislikes and favourites only, answering its gate as `app`; see Unattended
+apply.
+
+### Unattended apply
+The one write to the live database with no person at its gate (U994):
+`crate swipe apply --unattended`, started by `swipe serve` after a phone's
+batch when `swipe.auto_apply` is on. It mints the backup acknowledgment as
+`app` by the ages rule, answers `swipe.apply.confirm` as `app` bound to the
+digest its run offered, and waits, writing nothing, on any refusal before
+the write; the reason is said on the phone's History. Each applied answer
+keeps its run, actor and time (`applied_by`).
+
+### Phone cap
+What one paired phone's dislikes may do (U1003): `remove` or `mark`, set on the
+Mac by `swipe pair --cap` and changed by `swipe phones --cap`, never by the
+phone. A dislike removes only when both `swipe.dislike` and its phone's cap say
+`remove`; the weaker decides, read when the pass plans. A marked dislike
+removes nothing, puts the track in Disliked and reads `kept`. Liked and
+Disliked are Cratekit's own playlists, found by recorded row, mirroring the
+standing answers, and protect nothing.
+
+### Hand vocals answer
+A phone's Vocals or No vocals for a row (U999), the latest standing across
+phones. It outranks the model's score everywhere the vocal My Tags are
+derived: `metadata mytags-vocals` reads it first, and `swipe apply` adds `vox`
+for a Vocals answer, with the model's gender, and takes all three vocal values
+off for a No (R-2277), each association marked removed through the guard's one
+untagging admission. The score in the file stays the model's.
+
+### Swipe deal
+The tracks one phone is given next (U986): rows it never swiped first,
+shuffled, then rows whose wait has lapsed, the longest lapsed first. A wait is
+read from that phone's own standing swipe; a track dealt and not swiped there
+is held back for `swipe.unanswered_days`. What was dealt is kept beside the
+answers.
+
+### Paired phone
+A phone that exchanged a pairing code from `crate swipe pair` for its own id
+and token (U993). The code is eight digits, lives five minutes and is spent
+once; the token is kept only as a digest, and every route of `crate swipe
+serve` but pairing and the app's own files needs it. A revoked phone is
+refused on every route; each answer a phone sends carries its id.
 
 ## Findings
 

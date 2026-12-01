@@ -36,6 +36,8 @@ KEBAB_LITERALS = {
         'anlz-modified',
         'app-version-pin-drift',
         'app-version-pin-unrecorded',
+        'app-version-probe-refused',  # 2026-11-30, U978
+        'app-version-unlocated',  # 2026-11-30, U978
         'archive-holds-a-different-recording',
         'archive-verify-failed',
         'auth-failed',
@@ -45,6 +47,8 @@ KEBAB_LITERALS = {
         'backup-acknowledgment-backup-too-old',
         'backup-acknowledgment-missing',
         'backup-acknowledgment-no-terminal',
+        'backup-destination-foreign',  # 2026-11-30, U977.
+        'backup-destination-unreadable',  # 2026-11-30, U977.
         'backup-facts-unreadable',
         'backup-nothing-ran',
         'backup-transfer-failed',
@@ -93,9 +97,12 @@ KEBAB_LITERALS = {
         'export-set-ambiguous',
         # 2026-10-13, U140: the set rename's refusal joined.
         'export-set-rename-unresolved',
+        'favorites-add-invalid',  # 2026-12-01, U989
         'favorites-class-undeclared',
         'favorites-pink-colour-missing',
+        'favorites-row-unknown',  # 2026-12-01, U989
         'favorites-source-missing',
+        'fork-refused',  # 2026-11-30, U975
         'gate-not-reached',  # 2026-11-06, R-1349
         'governed-tree-absent',
         'inspiration-folder-undeclared',
@@ -112,6 +119,7 @@ KEBAB_LITERALS = {
         'job-not-retryable',
         'job-schema-mismatch',
         'job-unknown',
+        'keychain-approval-needed',  # 2026-12-01, U1013
         'label-catalogue-unbound',
         'label-heard-ambiguous',
         'label-heard-invalid',
@@ -135,17 +143,21 @@ KEBAB_LITERALS = {
         'label-sync-unusable',
         'label-unknown',
         'label-watermark-unusable',
+        'library-copied-without-fork',  # 2026-11-30, U975
         'library-database-missing',
         'library-database-not-rekordbox',
         'library-directory-missing',
         'library-export-unusable',
         'library-fingerprint-unreadable',
+        'library-fork-unfinished',  # 2026-11-30, U975
+        'library-identity-record-unusable',  # 2026-11-30, U975
         'library-paths-majority-unresolved',
         'library-root-absent',
         'library-root-foreign',  # 2026-11-21, #893
         'library-root-unproven',  # 2026-11-21, #893
         'library-root-unreachable',
         'library-volume-mismatch',
+        'library-volume-not-mounted',  # 2026-11-30, U982: a drive away, read off its slot.
         'library-volume-unmounted',
         'link-majority-unclear',
         'link-probe-invalid',
@@ -170,6 +182,10 @@ KEBAB_LITERALS = {
         'path-locked',
         'path-permission-denied',
         'path-read-only',
+        'provider-account-mismatch',
+        'provider-account-rebind-held',
+        'provider-account-rebind-no-terminal',
+        'provider-account-record-unreadable',
         'provider-blocked',
         'provider-budget',  # 2026-11-12, U278
          'provider-call-ceiling',  # 2026-11-02, U193
@@ -245,6 +261,20 @@ KEBAB_LITERALS = {
         'source-missing',
         'source-unsupported',
         'staging-held',  # 2026-11-21, U293
+        'swipe-batch-invalid',  # 2026-12-01, U985
+        'swipe-cap-invalid',  # 2026-12-01, U1003
+        'swipe-login-item-crate-unresolved',  # 2026-12-01, U1008
+        'swipe-login-item-launchctl-failed',  # 2026-12-01, U1008
+        'swipe-login-item-port-unfixed',  # 2026-12-01, U1008
+        'swipe-login-item-unsupported',  # 2026-12-01, U1008
+        'swipe-login-item-unwritten',  # 2026-12-01, U1008
+        'swipe-phone-unknown',  # 2026-12-01, U993
+        'swipe-plan-incomplete',  # 2026-12-01, U990
+        'swipe-playlist-doubled',  # 2026-12-01, U1003
+        'swipe-playlist-missing',  # 2026-12-01, U1003
+        'swipe-playlist-unknown',  # 2026-12-01, U986
+        'swipe-serve-unavailable',  # 2026-12-01, U993
+        'swipe-store-unusable',  # 2026-12-01, U985
         'sync-artifacts-unusable',
         'sync-mark-record-unusable',
         'sync-marks-blocked',
@@ -295,7 +325,10 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-23, U329: config.Remedy is exit_codes.Remedy, its six tokens
     # declared there once.
-    'core/config.py': ['utf-8'],
+    'core/config.py': [
+        'library-volume-not-mounted',  # 2026-11-30, U982: no folder made where a drive mounts.
+        'utf-8',
+    ],
     'core/config_schema.py': ['utf-8'],  # 2026-11-22, U299
     'core/convergence.py': [
         'library-fingerprint-unreadable',
@@ -308,7 +341,9 @@ KEBAB_LITERALS = {
     ],
     'core/discovery.py': ['folder-unreadable', 'internal-error', 'linked-folder-skipped'],
     'core/exit_codes.py': [
+        'accept-rekordbox-version',  # 2026-11-30, U978
         'acknowledge-backup',
+        'allow-keychain-access',  # 2026-12-01, U1013
         'answer-decision',
         'authenticate-provider',
         'change-policy-or-input',
@@ -318,6 +353,7 @@ KEBAB_LITERALS = {
         'fix-binary-override',
         'fix-command-line',
         'fix-config-values',
+        'fork-library',  # 2026-11-30, U975
         'grant-path-access',
         'install-adapter',
         'install-binary',
@@ -357,6 +393,13 @@ KEBAB_LITERALS = {
         'wait-for-holder',
     ],
     # 2026-11-22, U301: the drive loop moved to core/jobs_drive.py.
+    'core/library_identity.py': [  # 2026-11-30, U975
+        'in-progress',
+        'library-copied-without-fork',
+        'library-fork-unfinished',
+        'library-identity-record-unusable',
+        'utf-8',
+    ],
     'core/jobs.py': [
         'internal-error',
         'job-driver-held',
@@ -388,6 +431,8 @@ KEBAB_LITERALS = {
     'core/rb_removal.py': ['soft-delete-marker-unreadable', 'utf-8', 'whitelist-violation'],
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/rb_tables.py': ['row-defaults', 'row-file-id', 'row-probe', 'track-color'],
+    # 2026-11-30, U978: the probe of a rekordbox update and the accept verb's refusal.
+    'core/rb_versions.py': ['app-version-probe-refused', 'app-version-unlocated', 'utf-8'],
     # 2026-11-12, U267: the shared read's refusal of a use it was not made for.
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/rb_writer.py': [
@@ -483,6 +528,8 @@ KEBAB_LITERALS = {
         'identify-key',
         'identify-signing-key',
         'install-keychain-backend',
+        'keychain-approval-needed',  # 2026-12-01, U1013
+        'needs-approval',  # 2026-12-01, U1013
         'provider-session',
         'repair-credential-store',
         'set-credential',
@@ -504,6 +551,8 @@ KEBAB_LITERALS = {
         'backup-acknowledgment-no-terminal',
         'backup-facts-unreadable',
         'internal-error',
+        'library-volume-mismatch',  # 2026-11-30, R-2096: the mint refuses off another volume.
+        'library-volume-unmounted',  # 2026-11-30, R-2096: the mint refuses off an absent volume.
         'session-ages',
         'utf-8',
     ],
@@ -533,9 +582,11 @@ KEBAB_LITERALS = {
     # 2026-11-22, U299: the state inventory, moved from core/config.py.
     'core/state_files.py': [
         'downloaded-file',
+        'left-behind',  # 2026-11-30, U975
         'never-restored',
         'remote-playlist-prefix',
         'runs-held',  # 2026-11-05, U209: the held plans' state directory.
+        'starts-empty',  # 2026-11-30, U975
         'survives-rollback',
         'trashed-file',
         'written-file-tag',
@@ -590,6 +641,8 @@ NAMED_WITHOUT_OWN = {
         'unsupported-platform',
     ],
     # 2026-11-23, U329: core/config.py left, config.Remedy is exit_codes.Remedy.
+    # 2026-11-30, U982: core/config.py joined, naming the drive that is away.
+    'core/config.py': ['library-volume-not-mounted'],
     'core/jobs.py': ['cancelled'],
     # 2026-11-02, U193: the call ceiling's stop joined.
     # 2026-11-21, U293: the night pass's line joined.
@@ -597,11 +650,17 @@ NAMED_WITHOUT_OWN = {
     # 2026-11-21, U293: the staging lock joined.
     'core/staging_lock.py': ['staging-held'],
     'core/session.py': ['awaiting-import'],
+    # 2026-12-01, U1013: the keychain read that would prompt with nobody here.
+    'core/secrets.py': ['keychain-approval-needed'],
+    # 2026-11-30, U978: the probe's refusal, named once as a constant.
+    'core/rb_versions.py': ['app-version-probe-refused'],
 }
 
 NAMED_WITH_OWN = {
     # 2026-11-05, U211: the scan's refusal for a process it could not read.
     'core/processes.py': ['rekordbox-absence-unconfirmed'],
+    # 2026-11-30, U978: the probe's refusal, named once as a constant.
+    'core/rb_versions.py': ['app-version-probe-refused'],
     'core/backup_facts.py': [
         'grant-path-access',
         'never-recorded',
@@ -617,6 +676,8 @@ NAMED_WITH_OWN = {
         'unsupported-platform',
     ],
     # 2026-11-23, U329: core/config.py left, config.Remedy is exit_codes.Remedy.
+    # 2026-11-30, U982: core/config.py joined, naming the drive that is away.
+    'core/config.py': ['library-volume-not-mounted'],
     'core/convergence.py': ['rows-moved-at-a-standstill', 'sequence-went-backward'],
     'core/exit_codes.py': [
         'acknowledge-backup',
@@ -641,6 +702,7 @@ NAMED_WITH_OWN = {
         'wait-for-holder',
     ],
     'core/jobs.py': ['cancelled'],
+    'core/library_identity.py': ['in-progress'],  # 2026-11-30, U975
     'core/preflight.py': ['if-root-can-be-created', 'if-root-exists'],
     # 2026-11-02, U193: the call ceiling's stop joined.
     # 2026-11-21, U293: the night pass's line joined.
@@ -660,11 +722,19 @@ NAMED_WITH_OWN = {
     ],
     # 2026-11-22, U301: core/review.py's entry left with the surfaces table.
     'core/routing.py': ['not-judged'],
-    'core/secrets.py': ['install-keychain-backend', 'repair-credential-store', 'set-credential'],
+    'core/secrets.py': [
+        'install-keychain-backend',
+        'keychain-approval-needed',  # 2026-12-01, U1013
+        'needs-approval',  # 2026-12-01, U1013
+        'repair-credential-store',
+        'set-credential',
+    ],
     'core/state_files.py': [  # 2026-11-22, U299
         'downloaded-file',
+        'left-behind',  # 2026-11-30, U975
         'never-restored',
         'remote-playlist-prefix',
+        'starts-empty',  # 2026-11-30, U975
         'survives-rollback',
         'trashed-file',
         'written-file-tag',
@@ -693,6 +763,8 @@ LITERAL_HOLDERS = {
         'yt-dlp-missing',  # 2026-11-23, U331: the refusal joined from core/binary_refusal.py.
     ],
     # 2026-11-23, U329: core/config.py left, config.Remedy is exit_codes.Remedy.
+    # 2026-11-30, U982: core/config.py joined, naming the drive that is away.
+    'core/config.py': ['library-volume-not-mounted'],
     'core/convergence.py': ['library-fingerprint-unreadable', 'tree-convergence-unusable', 'tree-unconverged'],
     'core/discovery.py': ['internal-error'],
     'core/exit_codes.py': [
@@ -716,6 +788,7 @@ LITERAL_HOLDERS = {
     ],
     'core/jobs_drive.py': ['internal-error', 'mixed-permanent-failures', 'unavailable-transient'],
     # 2026-11-05, U211: the scan's refusal for a process it could not read.
+    'core/library_identity.py': ['library-copied-without-fork', 'library-fork-unfinished', 'library-identity-record-unusable'],  # 2026-11-30, U975
     'core/processes.py': ['rekordbox-absence-unconfirmed'],
     # 2026-11-02, U193: the call ceiling's stop joined.
     # 2026-11-21, U293: the night pass's line joined.
@@ -730,6 +803,8 @@ LITERAL_HOLDERS = {
     'core/rb_removal.py': ['soft-delete-marker-unreadable', 'whitelist-violation'],
     # 2026-11-12, U267: the shared read's refusal of a use it was not made for.
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
+    # 2026-11-30, U978: the probe of a rekordbox update and the accept verb's refusal.
+    'core/rb_versions.py': ['app-version-probe-refused', 'app-version-unlocated'],
     'core/rb_writer.py': [
         'app-version-pin-drift',
         'app-version-pin-unrecorded',
@@ -783,7 +858,7 @@ LITERAL_HOLDERS = {
     # 2026-11-22, U301: the exchange and the grouping moved to modules of their own.
     'core/review_exchange.py': ['review-file-unusable'],
     'core/review_groups.py': ['review-selection-invalid'],
-    'core/secrets.py': ['credential-index-unreadable'],
+    'core/secrets.py': ['credential-index-unreadable', 'keychain-approval-needed'],  # 2026-12-01, U1013
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/session.py': ['awaiting-import', 'internal-error', 'session-committed-unverified'],
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
@@ -793,6 +868,8 @@ LITERAL_HOLDERS = {
         'backup-acknowledgment-no-terminal',
         'backup-facts-unreadable',
         'internal-error',
+        'library-volume-mismatch',  # 2026-11-30, R-2096: the mint refuses off another volume.
+        'library-volume-unmounted',  # 2026-11-30, R-2096: the mint refuses off an absent volume.
     ],
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/session_analysis.py': ['anlz-modified'],

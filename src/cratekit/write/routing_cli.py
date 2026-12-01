@@ -493,7 +493,8 @@ def apply_inbox(cfg: config.Config, planned: InboxPlan) -> dict[str, Any]:
     skipped = 0
     # WHICH FILES, AND WHY, kept rather than counted (R-318).
     missed: dict[str, tuple[trees.RowMatch, list[str]]] = {}
-    handle = rb_writer.open_db(cfg=cfg)
+    # WRITE INTENT (R-2132): the pin, the probe of an update and a running rekordbox, at the open.
+    handle = rb_writer.open_db(cfg=cfg, require_closed=True)
     try:
         known = {str(row.ID) for row in handle.get_playlist()}
         rows = list(routing_pass.content_rows(handle))
@@ -950,7 +951,8 @@ def route_pending(ctx) -> Envelope:
         )
 
     declared = active_taxonomy.load(cfg)
-    handle = rb_writer.open_db(cfg=cfg)
+    # WRITE INTENT (R-2132), as ``apply_inbox`` opens.
+    handle = rb_writer.open_db(cfg=cfg, require_closed=True)
     try:
         known = {str(row.ID) for row in handle.get_playlist()}
         rows = list(routing_pass.content_rows(handle))

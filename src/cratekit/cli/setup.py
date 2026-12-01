@@ -31,9 +31,11 @@ from cratekit.cli import doctor, output, prompt, registry, render
 from cratekit.cli.output import Envelope
 from cratekit.core import (
     config,
+    library_identity,
     preflight,
     processes,
     profiles,
+    rb_versions,
     rb_writer,
     secrets,
     taxonomy,
@@ -394,14 +396,15 @@ def _resolve_volume_id(
     """The library's identity: named, kept, or read off the volume holding it.
 
     Never re-derived, since that would record whatever disk is mounted, a
-    restored clone included. Never derived through an empty mount slot, since
+    restored clone included, with one exception: a root holding a finished fork
+    made on the volume mounted there records that volume (U975). Never derived through an empty mount slot, since
     the walk would then read the boot disk: ``preflight.identity_source`` asks
     whether a volume is mounted at each mount location on the way down. The
     provider comes from the run's ``Probes`` so doctor reads the same volume.
     """
     recorded = _get(wizard.document, "library.volume_id")
     if not flag and isinstance(recorded, str) and recorded.strip():
-        return recorded
+        return _a_forks_own_identity(wizard, root, recorded, machine) or recorded
     if flag:
         wizard.asked.append("library.volume_id (from the command line)")
         return flag
@@ -448,6 +451,34 @@ def _resolve_volume_id(
             "(a UUID or serial, never a mount path)"
         ),
     )
+
+
+def _observed_identity(root: str | Path, machine: doctor.Probes) -> str | None:
+    """The identity of the volume holding ``root``, or None when it cannot be read.
+    Never through an empty mount slot, as :func:`_resolve_volume_id` asks."""
+    provider = machine.identity_provider or preflight.default_identity_provider()
+    try:
+        source = preflight.identity_source(Path(root))
+    except OSError:
+        return None
+    return None if source is None else provider(source)
+
+
+def _a_forks_own_identity(
+    wizard: _Wizard, root: str, recorded: str, machine: doctor.Probes
+) -> str | None:
+    """The fork's drive, when ``root`` holds a finished fork made on the volume
+    mounted there and the kept identity names another (U975): the configuration
+    predates the fork, and keeping it would refuse the fork as somebody else's."""
+    state_dirname = _get(wizard.document, "library.state_dirname") or ".cratekit"
+    forked = library_identity.finished_fork_identity(root, str(state_dirname))
+    if forked is None or preflight.same_identity(forked, recorded):
+        return None
+    observed = _observed_identity(root, machine)
+    if observed is None or not preflight.same_identity(observed, forked):
+        return None
+    wizard.asked.append("library.volume_id (read from the fork's own drive)")
+    return observed
 
 
 #: The question per destination, keyed as the validator keys them.
@@ -767,6 +798,58 @@ def _seed_taxonomy(wizard: _Wizard, cfg: config.Config, machine: doctor.Probes) 
     )
 
 
+def _record_library_volume(wizard: _Wizard, cfg: config.Config, machine: doctor.Probes) -> None:
+    """Record which volume this library's state belongs to, when it records none (U975).
+
+    Only on a volume whose identity this run proved, since the record is what
+    later tells this library from a copy of it; a fork already records its own.
+    Every failure is a note: the configuration is saved.
+    """
+    try:
+        status = preflight.resolve_mount_state(
+            cfg.library.root,
+            cfg.library.volume_id,
+            identity_provider=machine.identity_provider,
+            mount_enumerator=machine.mount_enumerator,
+        )
+        proved = status.state is preflight.MountState.OK and status.observed_identity
+        written = proved and library_identity.record_volume_if_absent(
+            cfg, status.observed_identity
+        )
+    except (OSError, CratekitError) as exc:
+        wizard.note(
+            "setup.volume_record",
+            "library volume record",
+            doctor.Status.INFO,
+            f"which volume this library belongs to was not recorded: {exc}",
+            error=exc,
+        )
+        return
+    if not proved:
+        wizard.note(
+            "setup.volume_record",
+            "library volume record",
+            doctor.Status.INFO,
+            (
+                f"the volume at {cfg.library.root} could not be proved to be "
+                f"{cfg.library.volume_id} ({status.state.value}), so which volume this "
+                f"library belongs to was not recorded; its first gated session records it"
+            ),
+        )
+        return
+    wizard.note(
+        "setup.volume_record",
+        "library volume record",
+        doctor.Status.OK,
+        (
+            f"this library's state recorded as belonging to volume {status.observed_identity}"
+            if written
+            else f"this library's state already records volume "
+            f"{library_identity.recorded_volume(cfg)}"
+        ),
+    )
+
+
 def _refuse_a_database_that_is_not_one(cfg: config.Config) -> None:
     """Refuse, writing nothing, a database path whose copy is not a library (R-663).
 
@@ -796,11 +879,57 @@ def _refuse_a_database_that_is_not_one(cfg: config.Config) -> None:
         pass
 
 
+def _refuse_another_librarys_destination(cfg: config.Config, machine: doctor.Probes) -> str:
+    """Refuse, writing nothing, a mirror or archive root another library holds (U977).
+
+    The rule is the backup's own, over one listing of each destination. Asked
+    only when the backup module is on and both are recorded; a destination
+    nobody could read, or no rclone, is said and left to the first backup,
+    which refuses it then. Returns what was read, or empty when not asked.
+    """
+    if "backup" not in cfg.membership().modules:
+        return ""
+    if not (cfg.backup.dest or "").strip() or not (cfg.backup.archive_root or "").strip():
+        return ""
+    rclone = machine.find_binary("rclone")
+    if rclone is None:
+        return (
+            "rclone is not installed here, so whose the backup destinations are was "
+            "not read; the first backup reads it and refuses another library's"
+        )
+    from cratekit.cli import exit_codes as reservations
+    from cratekit.modules.tools import backup, backup_owner
+
+    owned = backup_owner.destinations(cfg, rclone=rclone, runner=machine.backup_runner)
+    refused = next(
+        (o for o in owned if o.verdict in (backup_owner.Verdict.FOREIGN,
+                                           backup_owner.Verdict.UNMARKED)),
+        None,
+    )
+    if refused is not None:
+        slug = str(backup.Refusal.DESTINATION_FOREIGN)
+        raise CratekitError(
+            Cause(
+                reason=slug,
+                message=refused.detail.replace(
+                    "nothing was sent or archived", "nothing was saved"
+                ),
+                remediation=reservations.remediation_for(slug),
+                scope=Scope.RUN,
+                origin=("cli.setup",),
+                detail={"key": refused.key, "location": refused.location,
+                        "verdict": refused.verdict.value, "owners": list(refused.owners)},
+            )
+        )
+    return "; ".join(backup_owner.described(o) for o in owned)
+
+
 def _propose_pin(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) -> bool:
     """Offer the installed rekordbox version as the pin. Return whether it was taken.
 
     Recorded only on a yes (S2). ``rekordbox.validated_on`` is never written,
-    since this verb has made no real write to confirm the pin against.
+    since this verb has made no real write to confirm the pin against. The
+    database fingerprint is recorded with it (U978), read off a copy.
     """
     if cfg.rekordbox.pinned_app_version:
         wizard.note(
@@ -847,7 +976,47 @@ def _propose_pin(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) 
             f"confirmed against a real write is still unset, and doctor reports it"
         ),
     )
+    _record_fingerprint(wizard, cfg, installed)
     return True
+
+
+def _record_fingerprint(wizard: _Wizard, cfg: config.Config, installed: str) -> None:
+    """Record the database's schema fingerprint beside the pin, read off a copy (U978).
+
+    A rekordbox update is accepted on its own only against a recorded
+    fingerprint. One already recorded, or a record that cannot be read, is
+    left alone; a database this cannot copy (rekordbox running, no file) is
+    noted, and the first write under the pin records it instead.
+    """
+    title = "rekordbox database fingerprint"
+    record = rb_versions.load_record()
+    if record.unreadable is not None or record.baseline is not None:
+        wizard.note(
+            "setup.fingerprint", title, doctor.Status.INFO,
+            "a fingerprint record is already present; left alone",
+        )
+        return
+    try:
+        with rb_writer.read_only_copy(Path(cfg.library.db_path), cfg=cfg) as db:
+            shape = rb_versions.schema_shape(db)
+        record.baseline = rb_versions.baseline_entry(installed, shape, "setup")
+        rb_versions.save_record(record)
+    except (CratekitError, OSError, processes.AbsenceUnconfirmed) as exc:
+        wizard.note(
+            "setup.fingerprint", title, doctor.Status.INFO,
+            (
+                f"not recorded, since a copy of the database could not be read ({exc}); "
+                f"the first write under the pin records it"
+            ),
+        )
+        return
+    wizard.note(
+        "setup.fingerprint", title, doctor.Status.OK,
+        (
+            f"recorded under rekordbox {installed}, so a rekordbox update over an "
+            f"unchanged database is accepted at its first write"
+        ),
+    )
 
 
 def _propose_prefix_map(wizard: _Wizard, document: dict[str, Any], cfg: config.Config) -> bool:
@@ -982,8 +1151,11 @@ def _propose_prefix_map(wizard: _Wizard, document: dict[str, Any], cfg: config.C
         )
         return False
     # The current drive when it differs from the base, else the configured root,
-    # spelled as the token so the rule follows the root.
-    target = current if current is not None and current != base else root
+    # spelled as the token so the rule follows the root. ON A FORK, ALWAYS THE
+    # ROOT (U975): until rekordbox opens the database there, its current drive
+    # still names the first person's drive, which is never offered.
+    forked = library_identity.fork_state(cfg) is library_identity.ForkState.FINISHED
+    target = current if current is not None and current != base and not forked else root
     spelled = config.LIBRARY_ROOT_TOKEN if target == root else target
     if not wizard.optional(
         f"rekordbox records this library's paths under {base}, and the library is "
@@ -1432,6 +1604,18 @@ def setup(ctx: "Context") -> Envelope:
     cfg = config.from_dict(document)
     # Before anything is proposed or saved (R-663).
     _refuse_a_database_that_is_not_one(cfg)
+    # Library state another volume's, or a fork stopped part way, is not set up
+    # against (U975); a finished fork is a library like any other.
+    # Against the volume the root is on, read now, never the identity a
+    # configuration kept from another drive.
+    library_identity.assert_library_belongs_here(
+        cfg, _observed_identity(cfg.library.root, machine) or cfg.library.volume_id
+    )
+    # Another library's backup destination is refused here, not at the first
+    # backup (U977); what was read is said.
+    said = _refuse_another_librarys_destination(cfg, machine)
+    if said:
+        wizard.note("setup.backup_destinations", "backup destinations", doctor.Status.INFO, said)
     # The pin and the drive rule go into the same document so the file is saved
     # once, leaving no window with them missing (R-372).
     _propose_pin(wizard, document, cfg)
@@ -1450,6 +1634,7 @@ def setup(ctx: "Context") -> Envelope:
     )
 
     _seed_taxonomy(wizard, cfg, machine)
+    _record_library_volume(wizard, cfg, machine)
     _capture_credentials(wizard, cfg)
     _link_discogs(wizard, cfg, relink=bool(args.relink_discogs))
 

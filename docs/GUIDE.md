@@ -16,8 +16,21 @@ crate doctor
   identity, download staging, the profile, the taxonomy and the backup
   destinations. It offers to record each credential the profile needs, and
   proposes a rekordbox version pin and any location prefix rule, which only a
-  yes adopts. Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
-  answers unless a flag changes one, and ends by running doctor.
+  yes adopts. With the pin it records the database's schema fingerprint, read
+  off a copy, which is what lets a rekordbox update through on its own
+  ([When rekordbox updates itself](#when-rekordbox-updates-itself)). Every other answer is also a flag (`crate setup --help`). Re-running keeps earlier
+  answers unless a flag changes one, and ends by running doctor. The one
+  exception is a library root holding a finished fork made on the drive
+  mounted there, whose identity setup records in place of the one kept.
+- Setup records, in the library's state folder, which volume that state
+  belongs to, once the volume's identity is read. It refuses state that
+  records another volume, which is a copy of someone's library made without
+  `crate fork`, and a fork that stopped part way
+  (`library-copied-without-fork`, `library-fork-unfinished`), judged by the
+  identity of the volume the library is on now, never by the one a
+  configuration kept. Every gated
+  session refuses the same two, and a library that records no volume gains
+  the record at its next gated session.
 - Linking Discogs is a step of its own. Setup says what Discogs does for
   genre tagging, that it is free with a Discogs account, and where to make a
   personal access token (discogs.com/settings/developers, Generate new
@@ -56,12 +69,101 @@ crate login NAME --from-file PATH
 | `cyanite-key` | Optional. An integration access token from your Cyanite account's integrations section, for the Cyanite trial below and nothing else. Doctor reports it and never fails on it; setup does not offer it. |
 | `discogs-token` | Optional. A personal access token from your Discogs account's developer settings. With it, `tag folder`, `tag retag`, `tag suggest --catalogue`, `tag backlog --catalogue` and `tag campaign --catalogue` ask Discogs first, and Beatport only when Discogs gives no genre; without it Discogs is recorded as not asked on every file that needs a genre and Beatport is asked as before, a file Beatport misses stays askable rather than `no-hit`, and the sweep's summary and a warning say how many files Discogs was not asked about. A token Discogs refuses does not stop Beatport being asked: a file Beatport settles is tagged as before, a file it cannot settle fails with the token's refusal while the sweep goes on, and the sweep warns how many files Discogs was not read for because it refused the token. Setup links it as its own step, checking the token with Discogs before storing it (above); doctor reports it and never fails on it. |
 
+On macOS each keychain item keeps a list of the programs allowed to read it,
+and every Python that runs Cratekit (an installed copy, a checkout, the night's
+own) is a separate program. Saving a credential again updates the item in
+place, so every program you allowed stays allowed. A run with no controlling
+terminal (a job's worker, which runs in a session of its own, or the night
+pass under launchd) never waits on a keychain prompt: a read that would ask
+stops at once as `keychain-approval-needed`, naming the item and the Python,
+and `crate sync night --last` and doctor carry it. A job that meets it blocks
+with its items queued, so `crate job resume` runs them once the Python is
+allowed. A command typed at a terminal may still ask, even under `nohup`. Doctor's
+`keychain.approval` row reads every recorded item without a prompt and says
+which need approval for the Python running it. To answer them all at once, at
+the start of a sitting, run the `crate` beside the Python that needs them:
+
+```bash
+crate keychain allow
+```
+
+Answer Always Allow to each prompt it raises. It prints each recorded item's
+name with readable, needs-approval (nobody at a terminal was asked), denied,
+absent or unreadable, and never a value.
+
 A provider that rejects the stored session is reported as rejected, with the
-sign in step. A provider that fails or cannot be reached is reported as an
+sign in step. A hearts sweep, an export or a label import job whose stored
+session the provider rejects when it signs in, whose session the keychain
+cannot read, or with no session stored, is blocked rather than failed, after
+at most one sign in: its items stay queued, and `crate job resume` runs them
+once the session is renewed with `crate login provider-session`, or the
+keychain repaired where the job's remedy says so. A session the provider
+rejects part way through, answering 401, blocks the job the same way: the
+heart being written, or every track of an export's batch being added, goes
+back to the queue with the rest, and the resume on the renewed session writes
+them all. A track the provider refuses on its own, or answers 403 about, still
+fails alone and the rest lands; a 403 on an export's batch add fails that
+batch's tracks. Cratekit's app
+credentials rejected, or a keychain that cannot be read, on a heart or an add
+after the sign in, block the job the same way, resumed once they are fixed.
+A provider that cannot be reached when such a job signs in blocks it the same
+way after that one sign in, its items queued, and `crate job resume` runs them
+once the provider answers.
+A playlist the export created before its first add was rejected is filed on
+the resume, as its gate showed. A resume that ends
+with a failed item ends failed, saying how many items failed in all and how
+many of them on an earlier run, so a job is never reported done over work it
+did not do. A resume whose every
+item fails is refused as having no evidence of success, retryable when any
+run's failure was; when an earlier run landed an item it ends failed with the
+job's own cause instead, naming `crate job resume` when a failure was
+retryable.
+A provider that fails or cannot be reached is reported as an
 outage to wait out; the session is kept. A session the provider refreshed at
 sign in that the keychain cannot take is not stored, and the verb goes on: it
 says so in a `provider-session-not-stored` warning beside its own answer, and
 the next run signs in again from the stored session.
+
+A library is bound to the streaming account its account state describes: its
+paired playlists, the marks a pass wrote, the outbound ledger and the playlist
+cursors. The binding is one record in the library's state, the provider and the
+account's own id, nothing else about you. A library with no binding takes one
+from the first account session that opens, and that run says so in a
+`provider-account-bound` warning. After that, every verb that opens the account
+(a list, a pair read, a mark, a mirror, a download) compares the signed in
+account with the record before it calls the account, and a session signed in
+as another account, or one that does not say which account it is, is refused
+with `provider-account-mismatch`: sign in as the recorded account with
+`crate login provider-session`. Cratekit's app credentials, used for catalogue
+lookups, are never checked themselves, but a verb reaches them only through the
+account's sign in, so a catalogue lookup is refused under a mismatch too. A
+download, a hearts sweep, an export or a label import job refused this way is
+blocked rather than failed, after one sign in: its items stay queued, and
+`crate job resume` runs them once the right account is signed in.
+A library whose music folder is not there is never bound or released, since
+its record cannot be read; the run refuses with `library-volume-unmounted`. A rehearsal reads the
+same record, so it refuses as the live run would. `crate doctor` reports the binding as `account.binding`:
+the recorded account, whether the stored session last signed in as it, and an
+unbound library as a note.
+
+To bind a library to another account, run `crate account rebind` from a
+terminal and answer its gate. It refuses while the library holds any account
+state, naming what holds it, since moving that state to another account is not
+supported. The one exception is a binding taken over state the library already
+held, which the binding's warning names: nothing proved that state was the
+binding account's, so if the first sign in was the wrong login, rebind releases
+it, showing what is held, and you then sign in as the right account. It also
+refuses while the library has an open job that may open the account, a queued
+favourites sweep, export, download or label import, naming each, binding
+adopted or not, since that work was approved against the account bound now and
+would run on whichever signs in next: finish it with `crate job resume` or stop
+it with `crate job cancel`, then rebind. Its question lists each cancelled or
+retryably failed job of those kinds, and answering it retires each such job it
+finds when the answer runs, naming them in its report, under
+`provider-account-mismatch`, a cause that is not retryable, so no later resume
+runs them on the next account; queue that work again once the new account is
+bound. It removes the binding and opens no account; the next account verb binds
+the account the stored session signs in as.
 
 ## How it works
 
@@ -87,7 +189,9 @@ Cratekit reaches your rekordbox library three ways:
   rekordbox.
 - **The guarded write** is the only path to the live database. It refuses
   unless the recorded library volume is mounted, rekordbox and
-  `rekordboxAgent` are both closed, the pinned versions match and a backup
+  `rekordboxAgent` are both closed, the pinned versions match (or a rekordbox
+  update was accepted by a probe of a copy,
+  [When rekordbox updates itself](#when-rekordbox-updates-itself)) and a backup
   acknowledgment is on record. It snapshots first, reads the copy back, and
   flushes it to the library's drive before recording it as verified, so the
   restore point is on the disk before anything is written; a snapshot that
@@ -161,7 +265,9 @@ before.
 
 Every call to the streaming provider is counted in one gate per account,
 shared by every command, every process and every copy run, whatever
-`CRATEKIT_STATE_DIR` says. Each identity, the account session and Cratekit's
+`CRATEKIT_STATE_DIR` says. The one exception is the `streamrip` adapter, which
+asks the gate before it opens anything and is parked while it cools, but whose
+calls are not yet counted. Each identity, the account session and Cratekit's
 app credentials, may make `[provider] calls_per_hour` calls (1,500) in any
 sixty minutes. A command that only reads stops a quarter short of that
 (`[provider] reserve_share`, 0.25), so 375 calls an hour are always kept for
@@ -192,13 +298,17 @@ where each identity stands in the hour and any cooldown.
 first: `fail` when something it reads could not be read (the line names what)
 or a backup completion is recorded ahead of now, `gate` when a run
 waits at a gate, `running` when a job is running, `backup-due` when either
-backup portion is five days old or more or has no age on record, and
-otherwise `ok`. For an app or a script, `crate --output json status` carries
+backup portion is five days old or more or has no age on record,
+`swipes-waiting` when a phone's answers wait because the last unattended apply
+found rekordbox open or a backup stale, and otherwise `ok`. For an app or a script, `crate --output json status` carries
 the same facts as one object, `data.summary.glance`: both backup ages, whether
 rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`
-would retire it), and the last night pass as `crate sync night --last` reads
-it. A source it could not read is `{"unreadable": "..."}` in its own key,
+would retire it), the last night pass as `crate sync night --last` reads
+it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
+and how many dislikes, favourites and genres it applied) and why answers
+wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, the
+same facts a paired phone reads as its status line. A source it could not read is `{"unreadable": "..."}` in its own key,
 never an empty list, `never-recorded` or `closed`; the backup ages read
 unreadable while the library root is absent, or is not on the volume recorded
 for it, since their record is on that volume. It only reads, and
@@ -343,17 +453,20 @@ Then, in order:
 **The rekordbox visit.** Cratekit never analyses inside rekordbox and never
 writes a grid. Open rekordbox, select `INBOX / Analyze` and run Analyze Tracks:
 rows with the `dyn` My Tag first, with Analysis Mode Dynamic; then rows without
-`dyn` last, with Analysis Mode Normal, high precision off, BPM/Grid, Phrase and
-KEY on, the Dynamic run's other settings the same. The order matters: the last
+`dyn` last, with Analysis Mode Normal, high precision off, BPM/Grid, Phrase,
+KEY and Vocal on, CUE off, the Dynamic run's other settings the same. Vocal is
+on so that rekordbox's own vocal reading exists for every new row. The order matters: the last
 Analyze Tracks run sets the mode the next launch's Auto Analysis dialog shows,
 so a visit that ends on Dynamic leaves that dialog reading Dynamic.
 
 With Auto Analysis on in rekordbox's preferences the visit is shorter. Open
 rekordbox and bring its window to the front: it raises one dialog saying Auto
 Analysis is starting, with the fields it will use. Press OK only when it shows
-every one of the Normal settings above with Vocal and CUE off and no field set
+every one of the Normal settings above and no field set
 otherwise, and it analyses every row waiting with no selection; otherwise,
-Cancel it and select as above. Auto Analysis runs on its preference's own
+Cancel it and select as above. Until rekordbox's own Analysis preference has
+Vocal on, the dialog is expected to show Vocal off, and then it is cancelled
+and Analyze Tracks sets it. Auto Analysis runs on its preference's own
 mode, so rows with `dyn` still take Analyze Tracks with Dynamic, and after
 them one row without `dyn` takes Analyze Tracks with Normal again, so the
 visit ends on Normal; a batch whose every row has `dyn` ends on Dynamic, and
@@ -378,7 +491,15 @@ which rekordbox gave both a key and a tempo (`headless`), every such row a
 landing since U343 added, and names `crate analyze adopt` for them, which
 plans each a head built from them; a row it cannot stamp is left and named
 there. The key floor it once held the title keys to went with the run's own
-key (U343).
+key (U343). It also reads what rekordbox's own Vocal analysis heard on every
+analysed row (U971), from the vocal section of the row's `.2EX` analysis file:
+one line says how many rows carry that reading and how many do not, and each
+row in the `--output json` items carries the share of frames at or above each
+strength 1 to 4, beside the file's `voxlevel` and whether the row carries the
+`vox` My Tag. A row analysed with Vocal off
+carries none (`absent`), and a section off the layout measured on rekordbox
+7.2.x, in any field whose value was measured, reads `unreadable`, never a guess. The reading never changes the verdict
+or the exit status.
 `--pass` or `--session` names one landing.
 
 `analyze adopt` gives each analysed row whose title head names another key or
@@ -403,11 +524,20 @@ and tempo behind an explicit gate (`analyze.adopt.confirm`), and `--leave
 CONTENT_ID` holds a row out, given again on the run that applies. A row is
 left and named when it has left the collection, rekordbox has not analysed it,
 its title has no head and rekordbox did not give both a key and a tempo, its
-title has no head at the front but carries one at its end or holds nothing
-after the lossy marker (`no-head`), its head could not be read back once
-built, rekordbox gave neither a key nor a
+title has no head at the front but ends like one, so the stamp is refused
+(`head-at-end`), or otherwise cannot be stamped, such as one holding nothing
+after the lossy marker (`no-head`), its title
+has no head this engine reads but begins, after any bracketed marker, with a
+key and a tempo spaced as the engine writes them, its letter upper case, such
+as `13A - 124 - Alpha`,
+`06A - 124` or `[MP3] 8A - 125 - Alpha` (`head-unread`, rather than given a
+second head; a head in another spacing or case, such as `8A - 125 Kilo` or
+`13a - 124 - Romeo`, is not recognised and is still stamped), its head could not be read back
+once built, rekordbox gave neither a key nor a
 tempo, its file's path resolves to no file on this machine or the file is
-missing or unreadable, the file's title tag says another title (for a title
+missing or unreadable, its file lies outside the library root, through a
+prefix rule or a path that climbs out of it (`outside-root`, by adoption's own
+test), the file's title tag says another title (for a title
 with no head, anything but that title or the stamped one), or `--leave` holds
 it; on a title with a head a missing key never stops the tempo, nor a missing
 tempo the key. The tempo compared is
@@ -415,11 +545,24 @@ rekordbox's rounded half up to a whole beat. A file that cannot take its new
 title keeps its row's old title, and the run ends refused under
 `analyze-adopt-unwritten` naming it, after the rest landed; run it again once
 the file can be written, and every row left is named on that answer as on any
-other. An intake tree that cannot be read, one still on the XML bridge, refuses
-before the gate with its own reason; an INBOX / Analyze that is absent or empty
+other. Over INBOX / Analyze, an intake tree that cannot be read, one still on
+the XML bridge, refuses before the gate with its own reason; an INBOX / Analyze that is absent or empty
 plans nothing and says why (`adopt-scope-empty`). The scope is
 the check's: INBOX / Analyze by default, `--pass` or `--session` for a landing
-already cleared from it, never the back catalogue. The run's session record
+already cleared from it, never the back catalogue unasked. `--library`
+(U1018) asks for the back catalogue: every active row of the collection, for a
+title audit of the whole library, so a track landed before heads were adopted,
+or added by hand, takes rekordbox's key and tempo too. It plans, gates, writes
+and records exactly as a pass does, any two of `--pass`, `--session` and
+`--library` refuse together, and the gate shows what the plan would change
+(`changes`: stamped, key changed, tempo changed, file only for a title already
+correct whose file is not, and left by reason), so the size of the write is
+read before it is approved; the answer carries the same counts in
+`data.totals.changes`. It reads no intake tree. A row whose ID is stored as
+bytes cannot be read and is said under `adopt-rows-unread` beside the rows
+planned, or under `adopt-scope-empty` when no other row is active. Rows rekordbox has not
+analysed are left `not-analysed`, never guessed; run it after rekordbox has
+analysed the collection. The run's session record
 keeps each file's old title and key tag beside the database capture; a restore
 of that session puts the rows back and then each file's title tag and key tag,
 read back, a key tag the file did not have before removed again. A file it
@@ -437,6 +580,12 @@ unattended run needs, each a refusal before any provider call:
   acknowledgment, never writes the database and never opens rekordbox. The
   tail's own `name apply` confirm is the one answer in its chain, as in any
   pass.
+- It refuses first while the library root or the staging folder is on a
+  drive that is not mounted, as `library-volume-not-mounted`, before any
+  provider call. A Mac asleep on battery unmounts its external drives, so a
+  firing in a dark wake meets the drive away; keep the Mac awake with the
+  drive attached at the night's hour, or move the hour with `crate schedule
+  install --at`. No grant of Full Disk Access helps here.
 - It refuses while rekordbox or `rekordboxAgent` is up, while any job has a
   live driver, and while another pass holds the staging lock.
 - A new night pass refuses while the staging folder holds anything a landing
@@ -455,7 +604,10 @@ unattended run needs, each a refusal before any provider call:
   `sync.night`, and `crate sync night --last` prints the line and, a row
   each, the outcome, the gate's run, the pass run, the pass name, the
   staging folder, what to do next and any track the download refused, and
-  runs nothing (`--output json` carries them under `data.summary.night`). A
+  runs nothing; where `pmset` answers, the record also says, as
+  `on_battery`, whether the Mac drew from its battery when the firing
+  started, and `--last`'s power at the start row says it for the latest
+  firing, a refused one kept beside a pass still owed included (`--output json` carries them under `data.summary.night`). A
   firing that refuses keeps a pass still waiting or still to continue, and
   says it was refused in front of the line. A wait whose pass has since
   landed, by its native landing's record, reads as `settled`; an answered
@@ -475,6 +627,8 @@ on launchd, so it runs overnight without being typed:
     crate schedule install --at 02:40 # another time, HH:MM on the 24 hour clock
     crate schedule show               # installed or not, the time, the crate, loaded, last night
     crate schedule remove             # unload it and delete it
+    crate schedule show --swipe-serve   # the swipe service's login item instead
+    crate schedule remove --swipe-serve # (crate swipe serve --install)
 
 - `install` writes one launchd agent, `cratekit.sync-night.plist`, in your own
   `Library/LaunchAgents` and loads it for your login with `launchctl
@@ -1297,6 +1451,8 @@ longer holds.
 ```bash
 crate sync favorites --export /path/to/collection-export.xml
 crate favorites backfill
+crate favorites add ROW_ID [--date YYYY-MM-DD]
+crate favorites add --rows FILE [--date YYYY-MM-DD]
 crate favorites refresh
 crate favorites split
 crate favorites order
@@ -1307,12 +1463,459 @@ crate favorites order
 | `sync favorites` | Hearts the library's favourites on the account. Add only; writes nothing locally. |
 | `intake playlist favorites` | Queues hearts the library does not own for acquisition. |
 | `favorites backfill` | Puts every owned heart into All Favorites and its month playlist, coloured Pink when uncoloured. Adds only. |
+| `favorites add` | Makes the row named by id, or the rows listed one per line in `--rows FILE`, favourites as a landed heart is: All Favorites, the month of `--date` (today in UTC when absent), Pink when uncoloured, and the genre folder's Favorites. Adds only. A row already in all of them, coloured, plans nothing and opens no gate; an id naming no live track refuses before the gate, and so does a routing tree not cut over, or not converged when the genre half would run. The genre half also adds what other favourites are owed, counted on the gate. |
 | `favorites refresh` | Makes each genre folder's Favorites playlist mirror All Favorites. |
 | `favorites split` | Splits quarter playlists into month playlists and retires the emptied quarters. |
 | `favorites order` | Orders the folder: All Favorites, months newest first, `Undated`, then the rest as they were. Positions only. |
 
 A landing that places a heart colours it Pink in the same write. A colour you
-set by hand is never overwritten. Nothing un-hearts or un-colours.
+set by hand is never overwritten. Nothing un-colours, and nothing un-hearts
+but `crate swipe unheart`, for a favourite a dislike took out of the
+collection (below).
+
+### Answers from a phone
+
+The swipe app (idea #1148) is being built. Its first piece is where the
+answers land: with the `swipe` module on, a batch of answers a phone gave is
+recorded, and listed by where each stands, and a phone is dealt its next
+tracks. Recording an answer changes nothing in rekordbox; only `crate swipe
+apply`, behind its gate, acts on a dislike, a favorite, a genre chosen, or a
+like when `swipe.like` says `playlist`. The module is on in the `full`
+profile, or set `modules.swipe = true` in the configuration.
+
+```bash
+crate swipe record batch.json
+crate swipe verdicts --state waiting
+crate swipe plan
+crate swipe apply
+crate swipe unlist
+crate swipe unheart
+```
+
+- **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
+  each answer naming its `phone`, an `id` the phone made, the row it was shown
+  (`content_id`, `artist`, `title`, `location`), its `kind` and the
+  `phone_time` with its offset. Kinds are `like`, `dislike`, `skip`,
+  `favorite`, `undo`, `vocals` with a `value` of `yes` or `no`, and `genre`
+  with `verified` or a genre the active taxonomy declares.
+- **Whole or not at all.** One malformed answer, an unknown kind, an unknown
+  genre or an answer with no phone refuses the whole batch and records
+  nothing. A batch sent twice is recorded once.
+- **Which answer stands.** For the four swipes, the latest by the phone's own
+  time wins on a row across every phone, a tie going to the one that arrived
+  later. Vocals and genre each keep their own latest. Every answer stays in
+  the history.
+- **Undo.** Retracts that phone's last swipe on the row made at or before it, while
+  it waits; one already applied is not undone, and the reply says so. A batch
+  is taken in the phones' time order, and a swipe that arrives after the undo
+  its phone made later is recorded as undone.
+- **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
+  its reason. The answers live in `.cratekit/local/swipe/`, a restore
+  leaves them as they are, and a fork starts without them.
+- **What a dislike would do.** `crate swipe plan` answers each row's
+  standing dislike, the one the latest rule picks, against a read only copy
+  of the database and writes nothing to it: `no effect` when the row is
+  already gone, `left` when the row is no longer the track the phone was
+  shown, two rows claim its file, or its file resolves to no row of its own
+  (a file outside the library, say), `kept` when a playlist of yours holds it
+  (each named) or a table rekordbox's removal was never measured on names it,
+  and otherwise `offered` for removal. A playlist counts as Cratekit's, and
+  protects nothing, when it is in the intake tree or the routing tree (genre
+  Favorites included, and anything under either root), is a recorded twin,
+  is Liked or Disliked (U1003), or is All Favorites or a playlist beside it named by date (a month,
+  `Undated`, a quarter) that a favourites placement recorded making; so a
+  favourite can be offered, and a playlist of your own made under one of
+  those trees does not protect a track. A dated playlist beside All Favorites
+  that no placement recorded making, one you named `2019-06` yourself say, is
+  yours and keeps the row, as does a month made before its making was
+  recorded (by a split or a mirror before R-2239, say). A playlist Cratekit cannot prove its own
+  keeps the row, and a label year playlist still does. The plan carries a
+  digest and the count of memberships a removal would renumber; it refuses,
+  `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be
+  shown whole. No service is called, and like the other two verbs it makes
+  the answers store when there is none.
+- **Applying the dislikes.** `crate swipe apply` (U991) takes what `swipe
+  plan` offers and, behind the explicit gate `swipe.apply.confirm`, takes each
+  offered row out of the collection exactly as `sync removed` does, moves its
+  file into its own volume's Trash under every check `delete review` makes,
+  and tombstones that version so no sync acquires it again. Nothing is ever
+  deleted. Before the gate it asks for the volume and a valid backup
+  acknowledgment, refuses while rekordbox or its agent runs, and REHEARSES:
+  the removal is applied first to a copy of the database with the library
+  state redirected, and unless the plan made there is the live plan, and the
+  copy reads back sound, it stops with nothing written. The screen lists every
+  offered, kept and left row with its reason; the menu bar app answers only
+  over the digest it was shown. When a row leaves or a stopped one finishes,
+  it also refuses, before the gate and again before the row leaves, what
+  would first stop `delete review`'s own plan:
+  an active row whose path cannot be resolved, a volume away, or an
+  unreadable store of declines or tombstones.
+  On `apply` the plan is made again on the database opened to write, over the
+  phones' answers read again, and refuses `decision-stale` if anything moved.
+  Then each applied answer reads `applied`, beside a record that its version
+  is to come off the account's playlists (read by `crate swipe unlist`, a
+  later step of the sync pass), marked a favourite when the row was Pink or
+  in All Favorites and no favourite the library keeps carries its artist and
+  title (a row a stopped pass removed is marked as that pass read it), so
+  `crate swipe unheart` takes its heart off too, and each kept or `no effect` answer reads its reason; a `left` one
+  stays waiting. A file the Trash refuses stays where it is, is named in the
+  report, and `crate delete review` offers it later. A file the deletion pass
+  will not call the row's (its size differs, another row points at it, its
+  version is ambiguous) also stays, and the report names it and says that
+  `delete review` does not offer it while that holds. A pass stopped after its
+  removal says so, and the next run shows those rows as `finish` and completes
+  them, whatever answer another phone has given the row since, unless the
+  dislike itself was undone on the phone: then the run, and every run after,
+  names the row and the session whose restore brings it back, and does
+  nothing more to it. An undo that lands while a pass runs is told the same
+  way. With nothing offered, nothing to finish, no favorite or vocals answer
+  to apply, no genre chosen to write, no dislike to mark and nothing for
+  Liked or Disliked, it writes nothing, the answers included.
+- **What a like and a dislike do** (U1003). Each answer is decided when the
+  pass plans, from `swipe.like`, `swipe.dislike` and the cap of the phone that
+  sent it, the weaker of the setting and the cap deciding a dislike: with the
+  shipped `keep` and `remove` and a phone capped `remove`, nothing differs
+  from the above. A dislike that only marks is shown `marked`, removes
+  nothing, puts the track in Disliked and reads `kept` with the marked reason;
+  with `swipe.like` at `playlist`, a like puts the track in Liked. Each
+  playlist mirrors the standing answers: when a row's latest swipe changes,
+  it leaves, so a like after a marked dislike moves it from Disliked to
+  Liked, and a later skip takes it out of Liked. Cratekit makes each at the
+  playlist root the first time it has a track for it and finds it by its row
+  ever after, never by name, so either may be renamed; one recorded and gone
+  (deleted in rekordbox, or taken back by `crate restore run`), with tracks
+  to hold, refuses the pass by name (`swipe-playlist-missing`), and `crate
+  swipe apply --remake-missing` makes it again with the tracks the answers
+  now give it; two live ones recorded for one role refuse it
+  (`swipe-playlist-doubled`). The
+  memberships are planned in the same plan and digest, rehearsed, behind the
+  same gate, the additions in one commit and the departures in a second.
+  Neither playlist protects a track: one in Liked and in no playlist of yours
+  is still offered when a later dislike removes.
+- **Applying the favorites.** In the same pass, in the same plan and digest
+  and behind the same gate (U992), each row's standing favorite is made a
+  favourite exactly as `crate favorites add` makes one: All Favorites, the
+  playlist of the month the phone swiped it (in UTC, not the day of the
+  apply), Pink where the row has no colour, and, once the pass is done, its
+  genre folder's Favorites; so the next `crate sync favorites` offers its
+  heart. It only adds. A favorite whose row is already gone is `no effect`,
+  and one whose row is no longer the track the phone was shown is `left` and
+  waits. A row's latest swipe decides: a favorite then a later dislike
+  removes it and favourites nothing, a dislike then a later favorite
+  favourites it and removes nothing. If All Favorites is missing or there
+  are two, the whole pass refuses by name before the gate, the removals
+  included, so one gate never half applies. The favourites are placed
+  before any row is removed, after the vocal tags, and the rehearsal does
+  each on its copy; a
+  pass stopped between the two finds the favourites already placed on its
+  next run and applies their answers. A row already placed still has its
+  answer applied. The genre Favorites are added as `favorites add` adds
+  them: a skip is said, the placement stands, and `crate favorites refresh`
+  adds what is owed. A favorite undone on the phone while the pass runs is
+  named, with the session whose restore takes its placement back out.
+- **Applying a vocals answer.** A person's Vocals or No vocals outranks the
+  model (U999). `crate swipe apply` plans each row's latest waiting vocals
+  answer into the same plan, digest and gate: Vocals adds the `vox` My Tag,
+  with the gender the model's file tag names, whatever the score; No vocals
+  adds none, and takes `vox`, `male vox` and `female vox` off a row that
+  already carries them (R-2277), the gate saying `takes off` and naming each.
+  The tags are added or taken off first, before the favourites, the genres
+  and the removals, through the same guarded commit
+  `metadata mytags-vocals` uses, rehearsed on the copy and read back, and the
+  answer reads `applied`. A tag taken off is marked removed and its row kept
+  (whether rekordbox marks one it takes off the same way is read at the
+  first real phone sync), and the guard admits that in the My Tag link
+  table alone and for this write alone; a later Vocals answer adds it back.
+  The model's score in the file is never written. An
+  answer on a row that is gone, leaves on this pass, or is no longer the track
+  the phone was shown reads `no effect`, and so does an earlier waiting answer
+  a later one replaced. From then on `metadata mytags-vocals` reads the hand
+  answer before the score, so it never adds `vox` back over a No, and its
+  plan marks each decided row with `decided`. Where the row files follows the
+  tag through the verbs that already read it, `route resort` among them.
+- **Applying the genres chosen.** In the same pass, plan, digest and gate
+  (U1000), each row's latest genre answer that chose a genre is written as
+  `crate tag set` writes one, the rows grouped by the genre chosen: the
+  file's genre tag, then the row's genre once the file reads back, and the
+  genre folder the row leaves recorded so `crate adopt move` takes it out
+  and `crate adopt apply` files it under the new one. A refusal `tag set`
+  makes before it writes stands, and stops the pass before any disliked row
+  leaves. A file that does not take the write, which `tag set` itself
+  refuses over once the rest has landed, leaves its answer waiting here and
+  is named, and the pass goes on. A `verified` answer is a record only: it
+  writes nothing, never starts a pass of its own, and reads `no effect` once
+  a pass runs. A genre the active taxonomy no longer declares is `kept` with
+  that reason, and so is a file holding several genres. A row the pass takes
+  out of the collection gets the removal alone, its genre answer `no
+  effect`; a dislike kept by a playlist of yours, or left, does not hold the
+  genre back. A file that cannot be read leaves the genre `left` and waiting
+  while the rest of the pass goes on; with the library volume itself away,
+  every write of the pass still refuses at its session gate. The genres are
+  written after the favourites and the vocal tags and before the removals;
+  the rehearsal compares them on its copy but writes none there, since the
+  first write is the file itself.
+- **Taking a disliked track off the account.** `crate swipe unlist` (U1001)
+  reads the versions `swipe apply` recorded as taken out of the collection
+  and takes each one off the account's playlists the library syncs (the
+  downloaded, swept, taken and paired ones), behind the explicit gate
+  `swipe.unlist.confirm`. With nothing recorded and waiting it reads nothing
+  and asks nothing. Each playlist is read whole through `sync removed`'s own
+  reader, or left and named: one the account no longer lists, cannot be
+  read, is short of the count it declares, or reads empty while the account
+  says it holds tracks. A version is found on a playlist by its provider id,
+  then by an ISRC exactly one listed track carries, then by its artist and
+  full title, the version included, exactly one listed track carries; two
+  candidates are a doubt, and the track stays. The hearts are never read or
+  touched. Each removal is reserved in the outbound ledger just before the
+  account is asked and settled once it lands, and a track taken off a
+  playlist once is never taken off it again, since one there later was put
+  back by a person. A version is settled, and never planned again, once a
+  pass read every synced playlist whole and its removals landed. It writes
+  the account, so a cloud session never runs it; it is a step of the
+  attended sync pass.
+- **Taking a disliked favourite's heart off the account.** `crate swipe
+  unheart` (U1002) reads the versions `swipe apply` recorded as favourites
+  when they left the collection and takes each one's heart off the account,
+  behind the explicit gate `swipe.unheart.confirm`. With nothing recorded and
+  waiting it reads nothing and asks nothing. The account's hearts are read
+  whole, or left and named when the provider will not list them or lists
+  fewer than it counts, and then nothing settles. A heart is found as
+  `swipe unlist` finds a track; two candidates are a doubt, and the heart
+  stays. Each removal is reserved in the outbound ledger just before the
+  account is asked, the one record the client takes it on. At most one heart
+  is ever taken off for a version, and two versions matching one heart take
+  it off once; once a version's heart is off it is not matched again, since a
+  heart there later was put back by a person. A favourite the library keeps
+  under the same artist and title, one this pass makes a favourite included,
+  keeps the heart (`swipe apply` records the removed version as no
+  favourite), and a heart taken off
+  leaves the ledger's recorded hearts, so should another favourite still
+  match it, the next `crate sync favorites` hearts it again. A file the
+  hearts job downloaded carries no provider id or ISRC in its report, so it
+  is matched by artist and title alone. Nothing else ever removes a heart:
+  `sync favorites` stays add only. It writes the account, so a cloud session
+  never runs it; it is a step of the attended sync pass, after `swipe unlist`.
+
+```bash
+crate swipe playlists
+crate swipe deal phone-a --count 20 --playlist 1234
+```
+
+- **Playlists.** The library's playlist tree as JSON, each node with its id,
+  name, kind (`playlist`, `folder`, `smart`, or `unknown` for a node that
+  records none) and, for a playlist, how many
+  live tracks it holds. Read from a copy of the database, with rekordbox
+  closed.
+- **Dealing.** A phone's next tracks, from the whole library or one playlist
+  by its id, each with its row id, artist, title, genre, file location, the
+  model's vocals answer, any hand answer from a phone, and whether it is Pink.
+  Tracks this phone never swiped come first, shuffled; then those whose wait
+  has lapsed, the longest lapsed first. Each phone has its own deck and waits.
+  `--seed` repeats a shuffle.
+- **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
+  was kept or marked 365, counted from the phone's own time of the swipe; a vocals or
+  genre answer alone starts none. A track whose latest swipe from any phone is
+  a dislike still waiting, or applied, is never dealt, nor is one removed from
+  the collection. A track dealt to a phone and not swiped there is held back
+  for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
+
+```bash
+crate swipe clips --playlist 1234
+crate swipe clips --all
+crate swipe clips status
+crate swipe clips --all --prune
+```
+
+- **Clips.** `swipe clips` cuts a thirty second clip and a cover for each row
+  of one playlist, named by its identifier, or of the whole library, so the
+  swipe app plays tracks without the DJ volume. The clip starts about ten
+  seconds before the drop that ends the first breakdown (else the loudest
+  thirty seconds of the middle), fades in and out, and is AAC in an `.m4a` a
+  phone's browser plays; the cover is the file's embedded picture as a 600
+  pixel JPEG, and a track with none is listed. Clips live in the
+  installation's state folder, never on the DJ volume or in the library's
+  `.cratekit/`, and carry no tags, no tempo and no BPM. The source files are
+  only read. A row already cut is skipped unless its file changed size or
+  date, so a stopped run picks up where it left off and a second run cuts
+  nothing. A file that will not decode is listed and passed over. The DJ
+  volume away refuses before anything is made, and ffmpeg missing refuses with
+  doctor's remedy. `status` counts the clips and covers and their sizes, and
+  reads only the cache. `--prune` removes the clips of rows no longer in the
+  library; otherwise a clip goes only when its file changed and then would not
+  cut, since it is the old file's.
+
+```bash
+crate swipe serve
+crate swipe serve --install
+crate swipe serve --installed
+crate swipe serve --uninstall
+crate swipe pair --cap mark
+crate swipe phones
+crate swipe phones --cap phone-1a2b3c4d5e6f remove
+crate swipe phones --revoke phone-1a2b3c4d5e6f
+```
+
+- **Serving the phone.** `swipe serve` runs until stopped (Ctrl-C) and serves
+  the phone app, which ships inside the package, and the routes it calls. It
+  listens on the loopback address, port 8473 unless `--port` names another, and
+  on nothing else: there is no option to listen anywhere else. It reads the
+  database only through a copy, reads the clip cache, and writes only the
+  answers store, unless `swipe.auto_apply` is on (below); it opens rekordbox
+  for nothing and calls no outside service.
+  A phone is dealt only tracks that have a clip, so run `swipe clips` first.
+  While rekordbox or its background agent runs, a deal and the playlist tree
+  are refused and the phone shows why; quit rekordbox and the next deal
+  answers. Answers, clips and the history are served either way.
+- **Keeping it running.** On macOS, `swipe serve --install` writes a launchd
+  login item of your own, `cratekit.swipe-serve` in your LaunchAgents, that
+  runs `crate swipe serve` on the port `--port` names (8473 unless it names
+  another, never 0) at every login and starts it again whenever it exits, so
+  the phone finds the Mac after a restart or a crash with no terminal open.
+  Installing it again on the same port from the same environment changes
+  nothing; another port, or a location override set or cleared since, replaces
+  it and restarts the service. Its output goes to `schedule/swipe-serve.log` in the state
+  folder. `--installed` says, writing nothing, whether it is installed,
+  whether launchd has it loaded (or that launchd could not be read) and
+  whether the port answers; `--uninstall` unloads it and deletes it, and with
+  nothing installed does nothing. All three refuse on a platform without
+  launchd and as root. `crate schedule show --swipe-serve` and `crate schedule
+  remove --swipe-serve` do what `--installed` and `--uninstall` do and work with
+  the swipe module switched off, so uninstall it before switching the module off,
+  or remove it this way after. Stop it with `--uninstall`, not Ctrl-C or a kill,
+  which launchd answers by starting it again. The menu bar app will show and
+  manage this login item later; until then these flags are how.
+- **Pairing.** `swipe pair --cap remove` or `--cap mark` shows a code of
+  eight digits that lives five minutes, and the phone it pairs gets that cap
+  (U1003). The cap is required and has no default, so no phone may remove a
+  track without someone saying so: a phone capped `mark` never removes, its
+  dislikes only marking, whatever `swipe.dislike` says, and one capped
+  `remove` removes only when `swipe.dislike` says `remove` too. A phone paired
+  before caps existed reads as `mark`. The deal tells the phone what its like
+  and dislike do now, and no route of the service changes a cap or a
+  setting. The phone sends it once, with a label of its own, and gets its id
+  and a token; the code is spent, a newer code ends an older one, and five
+  wrong codes spend a live one. Ten wrong codes in ten minutes and the service
+  refuses every pairing until the ten minutes pass. Only a digest of each
+  token is kept, beside the answers, so a restore leaves the paired phones as
+  they are and a fork pairs its own. `swipe phones` lists every phone paired
+  by its id, its label, its cap and when it was paired or revoked, never a
+  token; `--cap PHONE remove|mark` changes a cap, which governs every answer
+  applied after, those still waiting included; `--revoke` refuses that phone
+  on every route from then on, and pairing again gives it a new id. Every
+  answer of that phone still waiting is kept at the revoke, its reason naming
+  the revoke, and one `swipe record` brings in naming it later is kept the
+  same way, so `swipe apply` applies none of them; an answer applied before
+  the revoke stays applied. Every route but pairing and the app's own files
+  needs the token. A batch naming any phone but the one sending it is refused whole and
+  nothing in it is recorded; the phone then sends each answer alone, so an
+  answer held under an old pairing stays in its History with the Mac's reason.
+- **Applying on its own.** With `swipe.auto_apply = true` under `[swipe]`
+  (off as shipped, read when `swipe serve` starts and again before each run), each batch a phone sends
+  starts one `crate swipe apply --unattended` run once it is recorded, with
+  nobody at the gate: the dislikes and the favourites only, since a vocals
+  answer and a genre chosen wait for a person to run `crate swipe apply`. A
+  dislike that only marks (U1003) is settled `kept` there, but Liked and
+  Disliked are written only by a run with a person at the gate, which gives
+  them their rows. The
+  service mints the backup acknowledgment as `app` by the ages rule and
+  answers the gate as `app`, bound to the digest the run showed, so every
+  check the verb makes at a terminal still runs, the rehearsal included. One
+  run at a time; a batch that arrives during one is applied by the run after
+  it. It waits, writing nothing, while rekordbox or its agent runs, while
+  either backup is five days old or its age is unknown, while the library's
+  volume is away, when the rehearsal fails or differs, or when the plan
+  refuses; the phone's History names the reason beside each waiting
+  dislike and favourite, and the next batch tries again. Should one of those
+  happen in the seconds after rows have left, the run is kept as partly
+  applied, History says so, and the next run finishes the rest. It never starts or quits rekordbox. Each
+  applied answer records its run, who answered (`app`) and when: History
+  says so, and `crate swipe verdicts --state applied` gives it as
+  `applied_by`, beside `waits` on each waiting answer.
+- **The Mac's status on the phone.** Above the card the phone shows one line
+  about the Mac, read at start, after each sync and when the connection comes
+  back: `Applied 2h ago, removed 9, favourited 1` after an apply, or why
+  answers wait (`Waiting: rekordbox is open`, `Waiting: a backup is due`,
+  `Waiting: the Mac needs a person`, said only while this phone has answers
+  of its own waiting), with how many wait, or `Applying your answers on the
+  Mac` while a run is under way with this phone's answers waiting, read again every five
+  seconds until it ends. Offline it shows the last line it read and how long ago. It
+  only reads, from the same facts `crate status` carries as `swipe`, and a
+  revoked phone is refused it as every route.
+- **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
+  and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
+  in the tailnet's admin settings, then put Tailscale's HTTPS front before the
+  service, which keeps it inside the tailnet:
+
+  ```bash
+  tailscale serve --bg 8473
+  tailscale serve status
+  ```
+
+  With Tailscale's Mac app rather than its command line install, the
+  `tailscale` command is the one inside the app,
+  `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
+
+  `status` prints the Mac's private HTTPS address. Open it in the phone's
+  browser and add it to the Home Screen (Share, Add to Home Screen) first,
+  then open the app from the Home Screen, type the code `swipe pair` shows,
+  and the phone is paired. On an iPhone the Home Screen app keeps its own
+  storage, apart from Safari's, so a pairing made in Safari does not carry
+  over and the app asks for a code of its own; `swipe phones --revoke` then
+  takes away the Safari pairing nobody uses. Never use
+  `tailscale funnel`, which would put the service on the public internet.
+  `tailscale serve reset` takes the front down.
+
+The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
+`crate swipe serve` hands it to a paired phone. What it does:
+
+- **The card.** One track at a time, the cover in the middle with the artist,
+  title and genre, its clip playing on a loop. The first screen asks for one
+  tap, which iOS needs before any audio. Drag right to like, left to dislike,
+  down to skip, up to favourite; the card names the answer before you let go,
+  and a short drag springs back and answers nothing. Four buttons give the
+  same answers.
+- **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
+  model's answer and any hand answer; a hand answer outranks the model from
+  the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
+  a tap; the button beside it opens the active taxonomy's genres to choose
+  another. Neither moves the card on.
+- **Always a track ready.** At least three tracks wait with their clips and
+  covers already loaded, so the next card is there the moment you swipe. When
+  the network is slow you keep swiping through those; when they run out the
+  screen says it is loading, and an empty source says so with its own screen.
+- **A pack, offline.** Airplane mode leaves Wi-Fi on when it was on before,
+  so to swipe offline turn Wi-Fi off as well. Added to the Home Screen (Share, Add to Home Screen),
+  the app opens with no connection: its own files are kept by a service
+  worker, and the phone carries a pack of 100 tracks with their clips and
+  covers in the browser's own storage, topped up in deals of six whenever it
+  reaches the Mac. Answers given offline wait on the phone, each undoable,
+  and are sent when it is back online. A track's clip and cover leave the
+  phone only when the Mac's reply names its answer as recorded, never at the
+  send, so a reply lost on the way keeps the clip and the answer is sent
+  again, recorded once. History shows how much the phone holds and whether
+  the browser keeps it; when the browser clears that storage the pack is
+  filled again with other tracks, since the Mac holds back what it dealt for
+  fourteen days, and the answers, kept apart, are not lost with it. When the browser refuses more
+  space the pack holds what it has. Choosing another source lets go of the
+  tracks dealt from the old one and not yet answered. Each phone has its own
+  pack.
+- **HTTPS with a trusted certificate.** A browser keeps an app's files for
+  offline use, and installs it, only from a secure address: a plain `http`
+  address on the home network opens the app but never offline. Tailscale's
+  HTTPS front (`tailscale serve`) gives the Mac a private `https://` name on
+  the tailnet with a certificate the iPhone already trusts, which is how the
+  phone reaches `crate swipe serve`. A self signed certificate would have to
+  be installed and trusted on every phone first.
+- **Source, history, undo.** The bar at the top picks the whole library or one
+  playlist. History lists recent answers with where each stands. An answer
+  waits on the phone for ten seconds before it is sent, and until then Undo
+  takes it back; once sent it is the Mac's. An answer the Mac refuses stays
+  in History with the Mac's reason and a Remove button, and the others are
+  sent without it.
+- **Pairing.** The phone asks once for the pairing code the Mac shows. A wrong
+  or expired code is refused on the screen.
+
+The routes it calls are written down in `cratekit/swipe/web/CONTRACT.md`.
 
 ### Organize
 
@@ -1366,8 +1969,9 @@ repeatable, plans just those steps; a side with no kind named is not asked.
   account root folder `WIP`: one directly under it as `WIP <playlist>`, one in
   a subfolder as `<subfolder> <playlist>`, so `WIP / Phil / deep and soulful`
   becomes `Phil deep and soulful`. A playlist `sync pair` keeps (a custom
-  playlist twin is one), a smart playlist and a folder two levels down are
-  named on the step and not mirrored, and with no `WIP` folder a fact says so.
+  playlist twin is one), a smart playlist, a folder two levels down and a row
+  rekordbox records no kind for (neither playlist nor folder) are named on the
+  step and not mirrored, and with no `WIP` folder a fact says so.
   An edit you make on Tidal to a WIP playlist stays as you made it and is not
   taken into rekordbox; a WIP playlist you delete or move out of `WIP` keeps
   its account playlist.
@@ -1432,6 +2036,8 @@ crate converge                    # does each tree match the database
 crate rebuild --tree TREE_ID --actor YOUR_NAME
 crate audit coverage EXPORT
 crate audit duplicates EXPORT
+crate audit titles [--limit N]   # every title missing or disagreeing in its head
+crate audit vocals [--limit N]   # every track not vocal tagged right
 crate report library EXPORT
 crate report intake-aging EXPORT
 crate report genres
@@ -1471,8 +2077,9 @@ crate inbox rotate
   a difference but not a leftover: `route resort`'s gate counts it under
   `vocal untagged`, apart from `left behind`, and a driven `rebuild` or
   `route resort` warns `vocal-membership-untagged`, naming each. Settle one by
-  tagging it, `crate metadata mytags-vocals --apply` for a row that never
-  carried the tag or in rekordbox for one whose tag was taken off, or by
+  tagging it, `crate metadata mytags-vocals --apply`, which since R-2277 also
+  tags a row whose tag was taken off and so reads marked removed, unless a hand
+  No stands for it, or in rekordbox, or by
   taking it out of the playlist; then `converge` again. A track moved on the
   account keeps or joins its new folder's `with vox` by its tag and leaves
   the old one, so the next `route resort` adds nothing back; an `untagged`
@@ -1484,6 +2091,24 @@ crate inbox rotate
   and `route resort` files it. Only `route inbox --export` and `route
   unplaced --export`, which read an export and no database, still file `with
   vox` by the vocal score, the rule a landing writes the tag by.
+- `audit titles` and `audit vocals` read the whole collection off a copy of
+  the database, and each file, and write nothing; both refuse while rekordbox
+  runs. `audit titles` sorts every row as `agrees`, `differs` (the head's key
+  or tempo is not rekordbox's), `no-head` (rekordbox has a key or a tempo for
+  it), `no-head-unanalysed`, `tag-differs` (the row's title and the file's
+  title tag disagree about the head), `tag-unread` (the title would agree or
+  be unchecked, but its file was not found or its tags could not be read) or
+  `unchecked` (a head with nothing to check it by), and notes a near head, one
+  the parser does not read as leading. `crate analyze adopt` corrects a
+  `differs` row, and stamps a `no-head` row rekordbox gave both a key and a
+  tempo, on the landed rows, or on every analysed row with `--library`. `audit
+  vocals` sorts every row by the tagger's own answer, as `agrees`,
+  `untagged-vocal`, `tagged-under-cut`, `no-level`, `hand-differs` (a phone
+  answer and the `vox` tag disagree), `file-unreadable` or `no-file`; `crate
+  metadata mytags-vocals --apply` tags an `untagged-vocal` row that never
+  carried the tag. Each lists the rows to act on, every line opening with the
+  track's artist and title, up to `--limit` (200), and ends with a line
+  counting every kind whatever the limit.
 - Audits and reports are read only. `audit duplicates` never deletes and
   remembers intentional alternates. `report genres` names genres with 50 or
   more tracks and no top level folder.
@@ -1713,8 +2338,8 @@ the `library.location_prefix_map` rule that would resolve it; rows that are no
 local file, rekordbox's streaming rows and `soundcloud:` locations among them,
 are left out and counted on the gate. A row rekordbox deletes outright on
 Remove from Collection leaves no mark for it to read, so its file is offered
-when a Cratekit record names the row: `crate sync removed` took it out and
-recorded it, or a native landing made it, since every landing names the rows
+when a Cratekit record names the row: `crate sync removed` or `crate swipe
+apply` took it out and recorded it, or a native landing made it, since every landing names the rows
 it makes on its session record. Such a removal is numbered the first time a
 review sees the row gone, so it is offered once, and the review that takes a
 library's first position takes the ones already gone as history. A track no
@@ -1834,8 +2459,9 @@ crate metadata mytags-vocals [--apply]
   fit samples 500 tracks at an even stride (`--sample N`); `--vocal-cut`
   sets the vocal cut by hand. `analyze restamp` carries a new calibration
   across the catalogue.
-- `metadata mytags-vocals` plans My Tags from vocal scores; `--apply` writes
-  them.
+- `metadata mytags-vocals` plans My Tags from vocal scores, a person's
+  Vocals or No vocals answer from the phone read first and marked `decided`;
+  `--apply` writes them.
 
 ### Build a set, master a recording
 
@@ -1887,14 +2513,18 @@ long it took and when the next full check is due:
   doctor's `backup.full_comparison` asks for one every thirty days.
 - **quick**: between full checks, the library is compared with Cratekit's own
   record of what the last backup left, and only the files added, changed or
-  removed are sent or moved to the dated archive, without listing the remote.
+  removed are sent or moved to the dated archive, without listing the
+  remote's contents (only the top folders of the mirror and the archive root,
+  below).
 - **skip**: nothing changed, so nothing is sent.
 
 Before any of the three, the files backup proves the root is the library,
 since an empty folder left where an unmounted volume was would otherwise be
 mirrored as a library with no files, moving the whole remote into the
 archive. It refuses `library-root-foreign` when the library's recorded volume
-identity is read and is not the root's, and `library-root-unproven` when the
+identity is read and is not the root's. Once the two destinations are read as
+this library's (below, which is checked before the root's files), it refuses
+`library-root-unproven` when the
 root holds no file at all, none outside the library's own state folder while
 the last completed backup held some, or under a tenth of what it held. The
 refused files backup sends no file, archives nothing and leaves the files age
@@ -1907,6 +2537,39 @@ one emptied before, is mirrored with rclone told to delete nothing from the
 remote, so a remote holding files it lacks fails that run rather than
 archiving them; a skip and a quick run of its state folder are planned as
 any other.
+
+**Each library backs up to its own mirror and archive root.** Two libraries
+may share one cloud drive, never `backup.dest` or `backup.archive_root`: a
+second library synced onto the first one's mirror would turn it into a copy of
+itself. So each of the two carries a marker, the empty file
+`library-volume.<identity>` in its top folder, written by the first files
+backup there before it sends anything, so a first backup cut off part way is
+retried as this library's (a rehearsal writes none; a marker that cannot be
+written stops the backup before it sends), and kept out of the sync, which is
+why the first backup after upgrading is a full check. Before anything
+is sent, the files backup lists each of the two once and refuses
+`backup-destination-foreign` when one is marked for another library, or holds
+files and no marker while this library's record of its backups does not name
+it (the record names the mirror of the last completed files backup, and its
+archive root once a backup since the markers were introduced has completed); it refuses `backup-destination-unreadable`
+when one cannot be listed, a skip and a quick run included, since each lists
+the two top folders. Nothing is sent or archived either way. An empty or
+absent folder is claimed by the first backup to it, and a mirror this library
+wrote before the markers existed is claimed with no step while the record
+naming it is readable, which is the library's own state folder: a root that is
+an emptied mount point has none, so a mirror with no marker is refused
+`backup-destination-foreign` there before `library-root-unproven` is reached,
+sending and archiving nothing. A library whose
+`volume_id` is not a plain name, a UUID or serial, writes no marker and is
+warned: nothing then keeps another library off its destinations, and a first
+backup of it cut off part way is refused when retried, which an empty folder
+answers. `crate setup` reads the same markers when the module is on and refuses
+another library's destination before saving, and doctor's
+`backup.destinations` says whose each one is. `db_dest_root` **may** be shared:
+each dated snapshot carries its own marker, the analysis share is kept per
+identity, and a restore with no stamp takes the newest of the eight newest
+snapshots marked for this library, so a library whose snapshots are more than
+eight behind another's on the same root is restored by naming its stamp.
 
 A quick run that completes resets the files age, since the remote then holds
 everything. A skip resets it too, because the comparison proved nothing
@@ -1935,7 +2598,9 @@ needs `--discard SESSION_ID` for each.
 - `--from-backup` pulls the newest snapshot of this library's volume;
   `--snapshot STAMP` names one; `--snapshot-volume IDENTITY` accepts a
   snapshot taken before a drive was replaced, for that one restore;
-  `--include-mirror` pulls the music too.
+  `--include-mirror` pulls the music too, and refuses a mirror marked for
+  another library unless `--snapshot-volume` names that library's volume, as
+  `restore bare-metal` does.
 - `--target DIR` rehearses the database half elsewhere, rolling nothing back,
   and refuses the library or anything inside it. It puts `share` back beside
   the restored database; a live restore withholds it, so move it into place
@@ -1945,9 +2610,143 @@ needs `--discard SESSION_ID` for each.
   target holding a database or the empty mount point the lost drive left, or
   with nobody at a terminal. If it stops in the database half, remove the
   database file and the companions the refusal names, nothing else, and run
-  it again; a mirror half that stopped needs nothing removed. Afterwards run `crate doctor` and
+  it again; a mirror half that stopped needs nothing removed. A recovery that
+  completes records the recovered state as the new drive's. Afterwards run `crate doctor` and
   `crate setup --library-root PATH --volume-id ID` to record the new drive,
-  then `crate converge`.
+  then `crate converge`. The mirror and the archive root still carry the
+  lost drive's marker, so setup refuses `backup-destination-foreign` and
+  names the file `library-volume.<old identity>`: delete it from both with
+  `rclone deletefile` and run setup again. The recovered library's record of
+  its backups claims them for the new drive at its next backup when the
+  mirror carried that record, which it does from the second backup sent to
+  it; a library recovered after only one, refused again, backs up to empty
+  folders instead.
+
+### When rekordbox updates itself
+
+A verb that opens the database to write is judged against the rekordbox
+version you pinned, the tree writes of `route` and `rebuild` among them. When
+rekordbox updates itself, the first such write under the new version copies the
+database to a temporary folder and checks five things there: the key still
+opens it, its schema version is the pinned one, SQLite's integrity check reads
+ok, the tables Cratekit reads still read, and the schema fingerprint (every
+table and column, never a row) is the one recorded. All five hold and the new
+version is accepted, recorded in the installation's state folder, and the
+write goes on; the pin in `config.toml` stays as you wrote it. It is probed
+once, and doctor's `rekordbox.pins` line reads ok, naming the version, the day
+it was accepted and whether a write has confirmed it.
+
+The fingerprint is recorded by `crate setup` with the pin, or by the first
+committed write under the pinned version of a verb that opens the database to
+write. Until one is, a new version refuses those writes as before
+(`app-version-pin-drift`). A version accepted earlier whose database no longer
+matches its fingerprint refuses with `app-version-probe-refused`, read off the
+open database with no copy, and loses its acceptance.
+
+When the check fails, those writes refuse with `app-version-probe-refused`,
+naming the check and, for the fingerprint, the tables and columns added,
+removed or changed. A refused version is probed again at the next write, so a
+database put back as it was is accepted with no one asked. For a changed
+fingerprint, read the difference, then:
+
+```bash
+crate rekordbox accept
+```
+
+It runs the same check, with rekordbox and its agent quit, shows the
+difference at its gate, and on `apply` records the installed version and the
+new fingerprint as the baseline, naming at the gate a version record it could
+not read and would replace. It refuses a changed schema version or a key that
+does not open, which need a Cratekit update, and a failed integrity check or
+canary read, which are the database's own trouble, not a new pin. Over an
+unchanged database it records the version with no gate.
+
+### Give a second person their own library
+
+Two people who shared one library part ways with `crate fork`, run on the
+first person's Mac with both drives attached. It makes on the second drive a
+library the second person owns from then on, and the two are never merged or
+synced afterwards.
+
+```bash
+crate backup run --check
+crate fork --target /path/to/second-drive --drive-name source --dry-run
+crate fork --target /path/to/second-drive --drive-name source
+```
+
+- **What the drive is called.** A library is the drive it lives on, so the
+  drive's name is the library's name in Finder and rekordbox. The fork asks
+  which of three, showing both drives' names: `source` gives the second drive
+  the first drive's name, so rekordbox's stored paths match on the second Mac
+  as they are and no `library.location_prefix_map` rule is needed; `new` takes
+  a name you type; `keep` leaves the drive's own name, and is what an empty
+  answer takes. Without a terminal answer with `--drive-name source`, `new`
+  with `--new-drive-name NAME`, or `keep`; a run with neither refuses before
+  anything is copied. A name is checked first against the drive's
+  filesystem: not empty, no colon, no leading dot, no space at either end, at
+  most 255 bytes on APFS and Mac OS Extended, 11 characters on exFAT and 11
+  capitals on FAT; a drive of any other filesystem refuses `source` and `new`,
+  and on a Mac a drive whose name cannot be read is refused whatever the
+  answer. The rename is `diskutil rename`, macOS only (any other platform
+  accepts `keep` alone); it runs after every check and before the first byte
+  of the fork, and the drive is then found again by its volume identity,
+  never by its path. `--dry-run` renames nothing, and its report says the
+  name the drive would take.
+  The first person's drive is never renamed. With both drives attached, a
+  drive given the first drive's name mounts beside it under a suffixed path
+  such as `/Volumes/<name> 1`; the fork writes there, while every path it stores
+  is under the plain name, `/Volumes/<name>`, where the drive mounts on the
+  second Mac once the first drive is not attached. The fork's report, read
+  with `crate --output json fork`, names the answer, the drive's name before
+  and after, whether a rename ran, and that plain root.
+
+- **What it carries.** The music and rekordbox's own `PIONEER` folder, copied
+  off this drive with the backup mirror's excludes and checked by content;
+  the database, from the newest snapshot this library's backup took, marked
+  with its volume identity; and the library's own decisions: the taxonomy,
+  the tree registry and convergence, routing intents, tombstones and
+  declines, the adoption ledger and genre moves, the calibrations. The paths
+  a carried record stores are moved onto the new drive.
+- **What it leaves.** Nothing of the first person's accounts: no playlist
+  pairs, outbound record, source or label watermarks, mark record, favorites
+  state, review queue, phone answers or Bandcamp record. Nothing of this drive's history or
+  backups either: no session log, snapshots, backup facts or
+  acknowledgment, undo logs or caches. Nothing from this Mac's configuration
+  or keychain. Each state entry declares which of the three it is, travels,
+  starts empty or left behind, and why.
+- **What it refuses**, before writing a byte: a target that is not a mounted
+  drive of its own, that is this library's drive (told by identity, never by
+  name), that holds a rekordbox database where this one lands or a library
+  state folder; a snapshot that is missing, says it is another library's, or
+  is older than the database's last change (read off the file's change time
+  as well, so a database a restore rolled back counts as changed); and state
+  it cannot read in the shape it is written in. The refusal over the snapshot
+  asks for `crate backup run --check` first, which snapshots the database even
+  when its bytes match the last snapshot, as a rolled back one's do; a plain
+  `crate backup run` takes no snapshot then. The live database is never opened.
+- **Stopped part way**, by a transfer that failed, rekordbox opened or the
+  database changed while the music copied, it leaves a fork record that says so, and setup and
+  every writing verb refuse that drive until `crate fork` is run again onto
+  it, which resumes; after a rename that is the drive's new mount, which a
+  failed transfer's refusal names. A resumed fork does not ask the drive's name again: it reads
+  the answer off the fork record, and refuses a drive renamed since. The record says finished only when everything else is
+  written. The source's configuration, state and backups are as they were.
+- **The second Mac.** The second person installs Cratekit as the README
+  says, then runs `crate setup` against the drive. Setup records the drive's
+  identity, even where a configuration on that Mac still names the first
+  drive, and when rekordbox recorded the tracks under another drive name
+  it offers a `library.location_prefix_map` rule onto the fork's own root,
+  never onto the first person's drive. A rule a configuration on that Mac
+  already records is left as it is, so on a Mac set up for the first library,
+  remove `library.location_prefix_map` from the configuration before running
+  setup at the fork. A drive given the first drive's name (`--drive-name
+  source`) needs no rule at all, since rekordbox's stored paths match it as
+  they are; under any other name rekordbox remaps its stored paths itself. They sign in to their own
+  streaming account (`docs/adapters.md`), set their own `[backup]`
+  destinations in setup, and take their first `crate backup run`. `crate
+  doctor` on a fresh fork shows no pairs, no marks, no watermarks, a library
+  not yet bound to a streaming account, and that no backup has run. The fork's
+  first account verb binds it to the account they signed in as.
 
 ## Answering a gate
 
@@ -2031,8 +2830,10 @@ without one; the menu bar app answers as `app`.
 | `inbox.refill.approve` | apply | `inbox refill` |
 | `sync.removed.confirm` | apply | `sync removed` |
 | `sync.removed.retire` | retire | `sync removed --retire` |
+| `swipe.apply.confirm` | apply | `swipe apply` |
 | `inbox.analyzed.approve` | apply | `inbox analyzed` |
 | `favorites.backfill.approve` | approve | `favorites backfill` |
+| `favorites.add.approve` | approve | `favorites add` |
 | `favorites.refresh.approve` | approve | `favorites refresh` |
 | `favorites.split.approve` | approve | `favorites split` |
 | `favorites.order.approve` | approve | `favorites order` |
@@ -2069,6 +2870,7 @@ without one; the menu bar app answers as `app`.
 | `restore.run.confirm` | restore | `restore run` |
 | `session.ack.backup` | acknowledged | `session ack` |
 | `session.release.confirm` | release | `session release` |
+| `account.rebind.confirm` | rebind | `account rebind` |
 | `write.cloudsync.unreadable` | proceed | any database writer |
 
 \* Not explicit: also answered inline with `-d GATE=OPTION`.
@@ -2116,7 +2918,19 @@ crate session ack --as app
 It mints only while both backup ages are under five days, and refuses
 otherwise, or when either age is unknown, as
 `backup-acknowledgment-backup-too-old`; an acknowledgment already valid is
-reported, not minted again. The app is held to the ages even at a terminal,
+reported, not minted again. When it can tell the library volume is not at
+the configured root, every way of minting, from a terminal or in one
+command, refuses before it reads an age or writes
+anything, as `library-volume-unmounted` or `library-volume-mismatch`, and
+says what it found at the configured root. Mount the library volume there
+and run it again. Where the volume's identity can be read, as on a Mac
+with the identity setup records, that covers the volume ejected, even where
+it leaves its folder behind, mounted somewhere else, another volume at the
+root, and the library folder missing from the volume. Where none can be
+read, it refuses a root that is not there and a folder left where volumes
+mount on the system's own disk, and it cannot tell another volume, or a
+folder on one, at the root, nor a volume mounted by hand outside the
+system's mount folders. The app is held to the ages even at a terminal,
 and so is an answer to the gate given `--actor app`. The record says which
 rule minted it, `session-ages` or `terminal`, and in `decided_by` who
 answered, `session`, `app` or the name given.
@@ -2127,13 +2941,15 @@ answered, `session`, `app` or the name given.
   ANLZ grid, in any container. rekordbox does its own analysis.
 - **The live database** is written only through the guarded write (see [How it
   works](#how-it-works)). Verbs that only read take a copy.
-- **Files** are trashed only by `delete review`, to the system Trash.
+- **Files** are trashed only by `delete review` and `swipe apply`, to the
+  system Trash, never deleted.
   Renames go through `name apply` and `repair paths --apply`, behind gates;
   `analyze run` renames nothing since U343.
 - **The account** is written behind explicit gates. Exports and label
   playlists add only; removals happen only where a verb names them on its
   gate (`export prune`, `label prune`, `label heard`, `sync pair`, organize's
-  `root` and `mirror`).
+  `root` and `mirror`, `swipe unlist`, and `swipe unheart`, the one verb that
+  takes a heart off).
 - **Rollback**: `crate restore list` shows what a restore would undo.
 
 ### Using DEADCA7 beside Cratekit
@@ -2168,9 +2984,19 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-agent-unwritten` | The night pass's plist could not be written or removed, the reason in the message. On a replace, the earlier schedule is booted out and its plist kept until the next login. Make your `Library/LaunchAgents` writable and install again. |
 | `schedule-platform-unsupported` | `crate schedule install`, `show` and `remove` need launchd, which is macOS's. Run `crate sync night` from this platform's own scheduler, or by hand. |
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
+| `swipe-login-item-launchctl-failed` | launchctl refused to load or unload the swipe service's login item, or launchd could not be read; its own words are in the message, which says whether the plist was kept. Read `crate schedule show --swipe-serve`, then run the verb again. |
+| `swipe-login-item-unwritten` | The login item's plist could not be read, written or removed, the reason in the message. Grant the path, or remove what stands in its way. |
+| `swipe-login-item-unsupported` | `crate swipe serve --install`, `--uninstall` and `--installed`, and `crate schedule show` and `remove` with `--swipe-serve`, need launchd, which is macOS's. Run `crate swipe serve` by hand or from this platform's own service manager. |
+| `swipe-login-item-port-unfixed` | A login item needs a fixed port, so `--install` refuses `--port 0`. Leave `--port` out for 8473, or name one. |
+| `swipe-login-item-crate-unresolved` | The `crate` an install would keep running is not an executable file. Run `crate swipe serve --install` from the crate you installed. |
+| `app-version-pin-drift` | rekordbox updated and no database fingerprint is recorded to judge it by. `crate rekordbox accept` with rekordbox quit ([When rekordbox updates itself](#when-rekordbox-updates-itself)). |
+| `app-version-probe-refused` | rekordbox updated and a check failed, on a copy or, for a version accepted earlier, on the open database; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. A failed integrity check or canary read: the database's own trouble, `crate doctor` first. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
-| `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |
+| `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
+| `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
+| `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |
+| `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. On a root that is an empty mount point, a mirror holding files and no marker is refused `backup-destination-foreign` first: mounting the volume answers that too. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |
 | A tree "unconverged" | `crate converge`, `crate rebuild`, `crate converge`. Lines reading `untagged:` are settled by tagging or taking out, not by the rebuild. |
@@ -2195,9 +3021,9 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, ISRC answers | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
-| Library state, active taxonomy, write sessions, snapshots | `.cratekit/` under the library root |
+| Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |
 | Backups | the rclone remotes in `[backup]` |
 
@@ -2205,7 +3031,7 @@ The configuration is TOML. `crate setup` writes it. Its sections are
 `[library]`, `[paths]`, `[profile]`, `[modules]` (one toggle per module, which
 wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 `[analysis]`, `[rekordbox]`, `[backup]`, `[reports]`, `[outbound]`,
-`[recognition]`, `[provider]` and `[labels]`. Every key, with its default
+`[recognition]`, `[provider]`, `[labels]` and `[swipe]`. Every key, with its default
 (required keys have none, and setup asks for each):
 
 | Key | Default |
@@ -2240,7 +3066,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `rekordbox.pinned_pyrekordbox` | `"0.4.4"` |
 | `rekordbox.pinned_db_version` | `"6000"` |
 | `rekordbox.pinned_app_version` | unset (unset refuses every database write; setup proposes one) |
-| `rekordbox.validated_on` | unset (the date the pin was confirmed against a real write) |
+| `rekordbox.validated_on` | unset (the date the pin was confirmed against a real write; a version accepted after an update keeps its own date in `rekordbox_versions.json`, never here) |
 | `rekordbox.app_path` | unset |
 | `backup.remote` | unset (read from the destinations) |
 | `backup.dest` | unset, an rclone `remote:path` |
@@ -2264,6 +3090,18 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `provider.night_calls_per_hour` | 600 (the hour the night pass holds the account to) |
 | `labels.offer_per_sweep` | 10 |
 | `labels.new_playlist_age_days` | 30 |
+| `swipe.skip_days` | 7 |
+| `swipe.like_days` | 180 |
+| `swipe.favorite_days` | 365 |
+| `swipe.dislike_kept_days` | 365 |
+| `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
+| `swipe.like` | "keep" (a like records only; "playlist" also puts the track in Liked) |
+| `swipe.dislike` | "remove" (a dislike removes as `swipe apply` does; "mark" removes nothing and puts the track in Disliked) |
+| `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate after each batch, U994) |
+
+Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
+`keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap
+can only weaken the dislike (see Pairing).
 
 An ISRC answer is shared by every verb, so a rehearsal and the live run pay
 for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point

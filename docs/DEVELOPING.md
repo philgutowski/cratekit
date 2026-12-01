@@ -76,6 +76,16 @@ Nothing merges until all three are clean:
   for personal literals (home directories, volumes, accounts, machine names)
   and credential-shaped content.
 - ruff skips `src/cratekit/_vendor`; see [`vendoring.md`](vendoring.md).
+- The swipe app's phone screen, `src/cratekit/swipe/web/`, is plain files
+  with no build step. `tests/test_swipe_web.py` holds its static checks. Its
+  browser scenarios, `tests/browser/swipe_app.cjs`, drive it in Chromium with
+  Node's Playwright against a fake of `contract.json` answered by request
+  interception; the suite does not collect them, since a machine without Node
+  Playwright could only skip them and no skip may be built outside
+  `tests/_pending.py`, so a change to the screen runs them by hand,
+  `node tests/browser/swipe_app.cjs --list` and then each name, and says so in
+  its record. `SWIPE_SHOTS=<folder>` with the `screens` scenario writes a
+  screenshot of each screen.
 - `scripts/analyze_stages.py` measures where an `analyze run` spends its
   time: `stages` for wall time per stage, `memory` for one light worker's
   peak per track, `batch` for one worker against the pool, each over a folder
@@ -232,6 +242,8 @@ already had, through the config and writer suites that drove them before.
 | a lock file opened owner only, hardened by the caller, then taken | `core.config.flock_exclusive(target, harden)` |
 | a state document read as JSON, refused rather than read as empty | `core.config.read_json`, `read_json_map`, `read_bytes_if_present`, and `read_json_as_text` for the two stores that read in the platform's encoding |
 | whether one path is inside another | `core.config.is_inside(child, parent)` |
+| whether a path is on a drive that is away, refused before anything is made under it | `core.config.refuse_unless_mounted(path, what=..., origin=...)`, which `mkdir_private` and `mkdir_mounted` ask themselves and which reads `core.preflight.away_slot` (U982) |
+| a folder and its missing parents at the umask's mode (a destination, a scratch folder), never made under a drive that is away | `core.config.mkdir_mounted(path, what=..., origin=..., exist_ok=True)`; a recursive `mkdir` or `os.makedirs` anywhere else under `src`, outside the vendored downloader whose caller asks, fails `tests/test_config.py`, which sees those two spellings only (R-2150) |
 | the device a path is on, read off its nearest ancestor that exists | `core.preflight.device_of`, which a feature package reads as `core.session.device_of` (U331) |
 | which volume this is, what is mounted, and whether two spellings name one path | `core.session.IdentityProvider`, `MountEnumerator`, `normalize_identity`, `names_one_path`, re-exported from `core.preflight` (U331) |
 | whether rekordbox is gone, asked without the rekordbox extra | `core.session.rekordbox_processes_running`, `running_process_names`, `REKORDBOX_PROCESSES`, `ProcessLister`, `AbsenceUnconfirmed`, re-exported from `core.processes` (U331) |
@@ -272,11 +284,14 @@ into parts (U300), and each answers for every name code, scripts and tests
 read through it: they import and patch `rb_writer`, `session` and `restore`,
 never a part. A name nothing reads through its module is not re-exported
 (U953), and a part is imported only by its module and its module's other
-parts.
+parts. One exception: `rb_versions` (U978) is read by name by setup, doctor's
+`rekordbox.pins` and `crate rekordbox accept`, and its clock is patched as
+`rb_versions._today`, because the writer imports it at call time so a verb's
+help that loads the writer loads no more (`tests/test_cli_lazy.py`).
 
 | Module | Its parts |
 |---|---|
-| `core.rb_writer` | `rb_tables` (the whitelist's tables, the column registry), `rb_call_time` (the one call time accessor the other parts share), `rb_probes` (the installed version, the processes, the sync setting), `rb_copies` (the snapshot, disposable and read-only copies, the integrity check, prune), `rb_nodes` (playlist, membership and tag primitives, the node move and removal), `rb_changes` (what a session would write, and its judge), `rb_removal` (Remove from Collection's reads and proof), `rb_positions` (the closing up of a playlist a removal touched, U958) |
+| `core.rb_writer` | `rb_tables` (the whitelist's tables, the column registry), `rb_call_time` (the one call time accessor the other parts share), `rb_probes` (the installed version, the processes, the sync setting), `rb_copies` (the snapshot, disposable and read-only copies, the integrity check, prune), `rb_nodes` (playlist, membership and tag primitives, the node move and removal), `rb_changes` (what a session would write, and its judge), `rb_removal` (Remove from Collection's reads and proof), `rb_positions` (the closing up of a playlist a removal touched, U958), `rb_versions` (the schema fingerprint, the probe of a rekordbox update on a copy, the record of the versions accepted, U978) |
 | `core.session` | `session_call_time` (the one call time accessor the other parts share), `session_holders` (the holder and the library lock), `session_ack` (the backup acknowledgment), `session_volumes` (the volume gates), `session_analysis` (the analysis-file fingerprint) |
 | `core.restore` | `restore_perform`, `restore_retention`, `restore_recovery`, `restore_tags` |
 
@@ -394,6 +409,12 @@ signs it ad hoc (no Apple account), and zips it. No container compiles Swift,
 so `.github/workflows/app.yml` does all three on a macOS runner whenever `app/`,
 the fixture test or the workflow changes, and uploads the zip for seven days;
 the repository is public, so those minutes cost nothing.
+`.github/workflows/macos-battery.yml` runs the whole Python battery on a
+macOS runner nightly against `main` and on demand (U1005), caching the venv
+by the digest of `pyproject.toml` and installing ffmpeg and rclone with
+Homebrew; its job log and run summary carry the one line verdict
+`scripts/macos_battery_summary.py` writes, and its `macos-battery-<sha>`
+artifact holds that line and the junit report.
 
 ## Deferred guards
 

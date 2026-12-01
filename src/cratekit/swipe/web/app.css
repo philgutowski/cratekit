@@ -1,0 +1,430 @@
+/* Sift: the swipe app's phone screen. System fonts only, nothing loaded from any host. */
+
+:root {
+  --paper: #f4efe6;
+  --paper-2: #ebe4d7;
+  --ink: #1d1a17;
+  --ink-2: #5d564d;
+  --line: rgb(29 26 23 / 0.12);
+  --card: #fffdf8;
+  --shadow: 0 18px 40px -18px rgb(60 40 20 / 0.45), 0 2px 6px rgb(60 40 20 / 0.08);
+  --like: #1c9a6c;
+  --dislike: #e0533d;
+  --skip: #6b7280;
+  --favorite: #e0428f;
+  --accent: #d9822b;
+  --glow: #d9822b;
+  --radius: 26px;
+  --display: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+  --body: system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121014;
+    --paper-2: #1c1920;
+    --ink: #f3ede4;
+    --ink-2: #a79f95;
+    --line: rgb(243 237 228 / 0.12);
+    --card: #1f1c22;
+    --shadow: 0 22px 44px -18px rgb(0 0 0 / 0.8), 0 2px 6px rgb(0 0 0 / 0.4);
+    --like: #3cc98f;
+    --dislike: #ff6a52;
+    --skip: #9ca3af;
+    --favorite: #ff5fab;
+    --accent: #f0a04b;
+  }
+}
+
+/* A Safari tab on an iPhone draws the page under its blurred status area and
+   reports no top inset there, so the top bar keeps below a floor as tall as the
+   tallest Dynamic Island inset. The Home Screen app and browsers outside
+   WebKit keep a floor of nothing; other iOS browsers run WebKit and take it
+   too (U1020). */
+:root { --top-floor: 0px; }
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: browser) {
+    :root { --top-floor: 62px; }
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.35 var(--body);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.45; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none !important; }
+
+#app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: max(env(safe-area-inset-top), var(--top-floor)) max(14px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px, env(safe-area-inset-left));
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Absolute, not fixed: Safari tints its top bar from a fixed element at the top
+   edge, and this blurred glow read there as a grey band (U1020). */
+#app::before {
+  content: "";
+  position: absolute;
+  inset: -20% -20% 40% -20%;
+  z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 38%, transparent), transparent);
+  filter: blur(30px);
+  transition: background 0.5s ease;
+  pointer-events: none;
+}
+
+.display { font-family: var(--display); font-weight: 800; letter-spacing: -0.02em; }
+
+/* The top bar. */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  flex: none;
+}
+.mark svg { width: 28px; height: 28px; color: var(--accent); stroke-width: 1.8; }
+.source {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  font-weight: 600;
+  font-size: 15px;
+}
+.source span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.source svg { flex: none; width: 18px; height: 18px; }
+.icon {
+  position: relative;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: transparent;
+}
+.badge {
+  position: absolute; top: 2px; right: 0;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+}
+
+/* Screens: one shows at a time; a sheet covers the deck. */
+
+.screen { display: none; }
+#app[data-screen="pair"] .topbar, #app[data-screen="start"] .topbar, #app[data-screen="boot"] .topbar { visibility: hidden; }
+#app[data-screen="pair"] #screen-pair,
+#app[data-screen="start"] #screen-start { display: flex; }
+#app[data-screen="deck"] #screen-deck,
+#app[data-screen="source"] #screen-deck,
+#app[data-screen="history"] #screen-deck,
+#app[data-screen="genres"] #screen-deck { display: flex; }
+#app[data-screen="source"] #screen-source,
+#app[data-screen="history"] #screen-history,
+#app[data-screen="genres"] #screen-genres { display: flex; }
+
+.pane { flex: 1; align-items: center; justify-content: center; }
+.pane-body { width: 100%; max-width: 360px; }
+.pane h1 { font-size: 34px; margin: 0 0 8px; }
+.lede { color: var(--ink-2); margin: 0 0 24px; }
+code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 1px 5px; border-radius: 6px; background: var(--paper-2); }
+
+.field { display: block; margin-bottom: 14px; }
+.field span { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+.field input {
+  width: 100%; height: 52px; padding: 0 16px;
+  border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--card); color: var(--ink);
+  font: 600 20px var(--body); letter-spacing: 0.06em;
+}
+#pair-name { font-size: 17px; letter-spacing: 0; font-weight: 500; }
+.field input:focus { outline: none; border-color: var(--accent); }
+.error { color: var(--dislike); font-weight: 600; margin: 0 0 14px; }
+
+.primary, .ghost {
+  height: 50px; padding: 0 22px;
+  border-radius: 14px; border: 0;
+  font-weight: 700;
+}
+.primary { width: 100%; background: var(--ink); color: var(--paper); }
+.ghost { background: transparent; border: 1.5px solid var(--line); }
+
+.start {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  max-width: 320px;
+  padding: 24px;
+  border: 0; background: transparent; text-align: center;
+}
+.start .display { font-size: 32px; }
+.start .lede { margin: 0; }
+.start-disc {
+  width: 132px; height: 132px; border-radius: 50%;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(circle, var(--accent) 0 17%, var(--ink) 18% 19%, transparent 20%),
+    repeating-radial-gradient(circle, #1d1a17 0 2px, #2a2622 2px 4px);
+  box-shadow: var(--shadow);
+  animation: spin 6s linear infinite;
+}
+.start-disc svg { width: 30px; height: 30px; fill: #fff; stroke: none; margin-left: 4px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* The deck. */
+
+.deck { flex: 1; min-height: 0; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+}
+
+.card {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: min(100cqw, calc((100cqh - 4px) * 0.8));
+  translate: -50% -50%;
+  display: flex; flex-direction: column;
+  padding: 12px 12px 0;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.28s cubic-bezier(.2,.9,.3,1.2);
+  will-change: transform;
+}
+.card.under { transform: scale(0.94) translateY(14px); opacity: 0.75; pointer-events: none; }
+.card.top { z-index: 2; }
+.card.dragging { transition: none; }
+.card.leaving { transition: transform 0.22s ease-in; pointer-events: none; }
+.card.arriving { transition: none; }
+
+.cover-wrap {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: calc(var(--radius) - 10px);
+  overflow: hidden;
+  background: var(--paper-2);
+}
+.cover, .cover-fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+.cover-fallback {
+  display: grid; place-items: center;
+  font: 800 64px var(--display); color: rgb(255 255 255 / 0.9);
+  background:
+    radial-gradient(circle at 30% 25%, hsl(calc(var(--h, 30) * 1deg) 80% 70%), transparent 60%),
+    linear-gradient(140deg, hsl(calc(var(--h, 30) * 1deg) 60% 45%), hsl(calc((var(--h, 30) + 60) * 1deg) 55% 28%));
+}
+
+.meta { padding: 10px 6px 14px; min-width: 0; }
+.meta p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artist { color: var(--ink-2); font-size: 15px; font-weight: 600; }
+.title { font: 800 21px/1.2 var(--display); letter-spacing: -0.01em; }
+
+.stamp {
+  position: absolute;
+  padding: 4px 12px;
+  border: 3px solid currentColor;
+  border-radius: 10px;
+  font: 900 26px var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgb(255 255 255 / 0.82);
+  opacity: 0;
+  pointer-events: none;
+}
+.stamp[data-kind="like"] { top: 18px; left: 16px; color: var(--like); rotate: -14deg; }
+.stamp[data-kind="dislike"] { top: 18px; right: 16px; color: var(--dislike); rotate: 14deg; }
+.stamp[data-kind="skip"] { top: 18px; left: 50%; translate: -50% 0; color: var(--skip); }
+.stamp[data-kind="favorite"] { bottom: 18px; left: 50%; translate: -50% 0; color: var(--favorite); }
+.card[data-lean="like"] .stamp[data-kind="like"],
+.card[data-lean="dislike"] .stamp[data-kind="dislike"],
+.card[data-lean="skip"] .stamp[data-kind="skip"],
+.card[data-lean="favorite"] .stamp[data-kind="favorite"] { opacity: var(--lean, 0); }
+
+.deck-note {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; text-align: center; padding: 0 20px;
+}
+.deck-note p { margin: 0; }
+.display.small { font-size: 24px; }
+.quiet { color: var(--ink-2); font-size: 14px; }
+.mac-status {
+  flex: none; margin: 0; min-height: 18px;
+  text-align: center; font-size: 13px; color: var(--ink-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mac-status[data-waiting="true"] { color: var(--ink); font-weight: 600; }
+.row { display: flex; gap: 10px; margin-top: 10px; }
+.row .primary { width: auto; }
+#app[data-deck="loading"] .card, #app[data-deck="empty"] .card { visibility: hidden; }
+
+.spinner {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid var(--line); border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+
+/* Vocals and genre: large, so a thumb finds them without looking. */
+
+.judge { flex: none; display: grid; gap: 8px; }
+.vocals, .genre { display: grid; gap: 8px; }
+.vocals { grid-template-columns: 1fr 1fr; }
+.genre { grid-template-columns: 1fr 56px; }
+.big {
+  position: relative;
+  min-height: 56px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 4px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  font-weight: 700; font-size: 17px;
+  min-width: 0;
+}
+.big span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big .tag { font-size: 11px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.06em; min-height: 14px; }
+.big.model { border-style: dashed; border-color: var(--accent); }
+.big.chosen { background: var(--ink); color: var(--paper); border-color: var(--ink); border-style: solid; }
+.big.chosen .tag { color: color-mix(in srgb, var(--paper) 70%, transparent); }
+.genre-more svg { width: 22px; height: 22px; }
+
+/* The four answers without a swipe. */
+
+.actions {
+  flex: none;
+  display: flex; justify-content: space-evenly; align-items: center;
+  padding-top: 2px;
+}
+.act {
+  display: grid; place-items: center;
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  transition: transform 0.12s ease;
+}
+.act:active { transform: scale(0.9); }
+.act svg { width: 28px; height: 28px; stroke-width: 2.6; }
+.act.skip, .act.favorite { width: 50px; height: 50px; }
+.act.skip svg, .act.favorite svg { width: 24px; height: 24px; }
+.act.like { color: var(--like); }
+.act.dislike { color: var(--dislike); }
+.act.skip { color: var(--skip); }
+.act.favorite { color: var(--favorite); }
+.act.like svg, .act.favorite svg { fill: currentColor; stroke-width: 1.5; }
+
+/* Sheets. */
+
+.sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: var(--paper);
+  animation: rise 0.22s ease-out;
+}
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+.sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px max(16px, env(safe-area-inset-left)) 8px;
+}
+.sheet-head h2 { margin: 0; font: 800 24px var(--display); }
+.close { width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--paper-2); display: grid; place-items: center; }
+.sheet-body { flex: 1; overflow-y: auto; padding: 0 16px 24px; -webkit-overflow-scrolling: touch; }
+.section-label { margin: 20px 0 6px; font-size: 12px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.08em; }
+
+.choice, .leaf, .genres button {
+  width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 52px; padding: 8px 14px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--card);
+  text-align: left;
+}
+.choice { flex-direction: column; align-items: flex-start; justify-content: center; }
+.choice small, .leaf small { color: var(--ink-2); }
+.leaf span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leaf.current, .genres button.current { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.tree, .tree ul, .genres, .history { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tree ul { padding: 6px 0 0 14px; }
+.tree summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.genres { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.genres button { justify-content: center; text-align: center; font-weight: 600; }
+
+.history li {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--card);
+}
+.history .what { min-width: 0; display: flex; flex-direction: column; }
+.history .what strong, .history .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history .what span { color: var(--ink-2); font-size: 14px; }
+.history .state { grid-column: 1; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.history .state small { color: var(--ink-2); }
+.kind { font-weight: 700; }
+.kind.like { color: var(--like); }
+.kind.dislike { color: var(--dislike); }
+.kind.skip { color: var(--skip); }
+.kind.favorite { color: var(--favorite); }
+.undo { grid-column: 2; grid-row: 1 / span 2; height: 40px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; font-weight: 700; }
+
+.toast {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 92px);
+  translate: -50% 0; z-index: 20;
+  max-width: calc(100% - 32px);
+  padding: 10px 16px; border-radius: 12px;
+  background: var(--ink); color: var(--paper);
+  font-size: 14px; font-weight: 600;
+}
+
+/* Short phones: tighter, so the card keeps most of the height. */
+@media (max-height: 640px) {
+  .topbar { height: 44px; }
+  .big { min-height: 48px; font-size: 16px; }
+  .act { width: 52px; height: 52px; }
+  .act.skip, .act.favorite { width: 44px; height: 44px; }
+  .meta { padding: 6px 6px 10px; }
+  .title { font-size: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .card.leaving { transition-duration: 0.01s; }
+  .start-disc { animation: none; }
+}
+
+/* With no card, the answers have nothing to answer. */
+#app[data-deck="loading"] .judge, #app[data-deck="empty"] .judge,
+#app[data-deck="loading"] .actions, #app[data-deck="empty"] .actions { visibility: hidden; }

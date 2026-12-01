@@ -3445,12 +3445,13 @@ def test_the_at_risk_population_is_recomputed_from_the_tree_and_pinned():
         and not isinstance(node.value, bool)
         and low <= node.value < high
     ]
-    # Re-pinned by U27 and U138, as members joined the Remedy enum.
+    # Re-pinned by U27 and U138, as members joined the Remedy enum, by U975 (fork-library)
+    # by U978 (accept-rekordbox-version) and by U1013 (allow-keychain-access).
     assert (
         len(declared_in_its_own_enum),
         len(declared_in_its_own_enum & CAUSES),
         len(integers),
-    ) == (46, 7, 28), "core/exit_codes.py, the residual's sharpest case, moved its figures"
+    ) == (49, 7, 28), "core/exit_codes.py, the residual's sharpest case, moved its figures"
 
 
 def test_the_static_enum_rule_agrees_with_the_interpreter_over_the_whole_package():

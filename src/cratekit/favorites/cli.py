@@ -7,7 +7,9 @@ unioned with every pink row, read from a read only open of the live database
 
 **NO LOCAL WRITE HAPPENS HERE, AND NOTHING SAYS OTHERWISE (R-424)**: ``colors``
 is ``None`` and :data:`LOCAL_WRITE_WARNING` says so where a person reads it.
-**ADD ONLY IS A PROPERTY OF THE TYPE**: ``RemoteAccount`` declares no remove.
+**ADD ONLY IS A PROPERTY OF THE VERB**: ``hearts.heart_back`` has no remove path,
+and ``RemoteAccount``'s one heart removal, ``remove_heart``, is refused for any
+heart the outbound ledger does not hold reserved by ``swipe unheart`` (U1002).
 
 Layer: modules.
 """
@@ -445,10 +447,16 @@ def handle(job, item, cfg) -> jobs.Produced:
     same track. ``cfg`` is the frozen configuration (KTD9), so a sweep records
     its hearts in the library it was queued for.
     """
+    from cratekit.acquire import account_binding
     from cratekit.modules.outbound import account, artifacts
 
     payload = dict(job.payload or {})
-    report = run_heart_item(payload, str(item.item_id), cfg, account.resolve(cfg))
+    # Another account's, a rejected or no session parks the sweep, never fails
+    # each heart (R-2138, R-2163); so does a session rejected on this heart's
+    # write, which goes back to the queue for the renewed session (R-2191).
+    with account_binding.parking():
+        remote = account.resolve(cfg)
+        report = run_heart_item(payload, str(item.item_id), cfg, remote)
     return artifacts.produced(cfg, job, item, report)
 
 

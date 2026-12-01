@@ -107,6 +107,9 @@ class Remedy(StrEnum):
     # refuses even the owner, so it is not a permission.
     UNLOCK_PATH = "unlock-path"
     REVALIDATE_PINS = "revalidate-pins"
+    #: U978. A rekordbox update whose database a probe found changed, or that
+    #: no recorded fingerprint can judge, is recorded by a person after reading it.
+    ACCEPT_REKORDBOX_VERSION = "accept-rekordbox-version"
     REBUILD_TREE = "rebuild-tree"
     RESTORE_FROM_SNAPSHOT = "restore-from-snapshot"
     DISABLE_CLOUD_SYNC = "disable-cloud-sync"
@@ -119,6 +122,8 @@ class Remedy(StrEnum):
     # U138: over a backup too old to acknowledge, the answer is a backup.
     RUN_BACKUP = "run-backup"
     REPAIR_BACKUP_FACTS = "repair-backup-facts"
+    # U975: library state on a volume it does not belong to is made right by a fork.
+    FORK_LIBRARY = "fork-library"
 
     # External binaries this installation depends on.
     INSTALL_BINARY = "install-binary"
@@ -130,6 +135,8 @@ class Remedy(StrEnum):
     SET_CREDENTIAL = "set-credential"
     INSTALL_KEYCHAIN_BACKEND = "install-keychain-backend"
     REPAIR_CREDENTIAL_STORE = "repair-credential-store"
+    #: macOS would ask before this program reads a keychain item (U1013).
+    ALLOW_KEYCHAIN_ACCESS = "allow-keychain-access"
 
     # Upstream.
     AUTHENTICATE_PROVIDER = "authenticate-provider"
@@ -145,7 +152,8 @@ class Remedy(StrEnum):
     RELAX_LOSSLESS_POLICY = "relax-lossless-policy"
 
     # Re-authentication. ``reauthenticate`` is a stored credential the keychain
-    # rejected, ``reauthenticate-provider`` one the provider rejected. They sit
+    # rejected, ``reauthenticate-provider`` one the provider rejected or one
+    # signed in as an account other than the library's (U976). They sit
     # close to ``authenticate-provider``, but each is a persisted slug, so
     # merging them needs a migration.
     REAUTHENTICATE = "reauthenticate"

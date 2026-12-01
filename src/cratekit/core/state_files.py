@@ -134,6 +134,29 @@ class SnapshotRole(StrEnum):
     NEVER_RESTORED = "never-restored"
 
 
+class ForkAnswer(StrEnum):
+    """What a fork does with this entry (U975). Declared, never inferred.
+
+    A fork makes a second person's library from this one, so each entry answers
+    whether it is as true of the copy as of the source.
+    """
+
+    #: As true of the fork as of the source: copied, with any path it stores
+    #: moved onto the fork's root.
+    TRAVELS = "travels"
+    #: Its records name something on the first person's account, or would make
+    #: the fork act on that account: the fork starts without it.
+    STARTS_EMPTY = "starts-empty"
+    #: It describes this machine, this drive's history or this library's
+    #: backups: it stays with the source.
+    LEFT_BEHIND = "left-behind"
+
+
+#: The reason every installation entry gives: a fork copies nothing out of the
+#: installation's configuration, state or keychain.
+INSTALLATION_STAYS = "Installation state, which a fork never copies out of this machine."
+
+
 class RollbackEffect(StrEnum):
     """What a COUPLED entry's records caused outside the set a restore replaces.
 
@@ -218,7 +241,8 @@ class StateFile:
 
     ``why`` is phrased as a failure (second install, reinstall, migration
     overlap) so it is checkable. ``snapshot`` has no default, so no entry is
-    added without deciding whether a restore rolls it back.
+    added without deciding whether a restore rolls it back, and ``fork`` none, so
+    none is added without deciding what a fork does with it.
     """
 
     key: str
@@ -228,6 +252,11 @@ class StateFile:
     why: str
     #: What a KTD21b restore does to this entry. Required.
     snapshot: SnapshotRole
+    #: What a fork does with this entry (U975). Required, as ``snapshot`` is, so
+    #: no entry is added without deciding.
+    fork: ForkAnswer
+    #: Why, phrased as what the fork would get wrong otherwise. Required.
+    fork_why: str
     #: Which physical installation directory this lives in. Read only when
     #: ``root is StateRoot.INSTALLATION``.
     installation_area: InstallationArea = InstallationArea.STATE
@@ -259,7 +288,8 @@ def _installation(
     medium: Medium = Medium.FILE,
     area: InstallationArea = InstallationArea.STATE,
 ) -> StateFile:
-    """An installation entry. Never restored: a library snapshot covers a library."""
+    """An installation entry. Never restored: a library snapshot covers a library.
+    Never forked: a fork copies nothing out of the installation."""
     return StateFile(
         key=key,
         root=StateRoot.INSTALLATION,
@@ -267,6 +297,8 @@ def _installation(
         relative=relative,
         why=why,
         snapshot=SnapshotRole.NEVER_RESTORED,
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why=INSTALLATION_STAYS,
         installation_area=area,
     )
 
@@ -277,10 +309,12 @@ def _library(
     snapshot: SnapshotRole,
     why: str,
     *,
+    fork: ForkAnswer,
+    fork_why: str,
     medium: Medium = Medium.FILE,
     **extra: Any,
 ) -> StateFile:
-    """A library entry, with what a restore does to it."""
+    """A library entry, with what a restore and a fork do to it."""
     return StateFile(
         key=key,
         root=StateRoot.LIBRARY,
@@ -288,6 +322,8 @@ def _library(
         relative=relative,
         why=why,
         snapshot=snapshot,
+        fork=fork,
+        fork_why=fork_why,
         **extra,
     )
 
@@ -315,6 +351,12 @@ STATE_FILES: tuple[StateFile, ...] = (
         "and the session fields cannot be updated apart into a half-refreshed session that fails "
         "like an outage.",
         medium=Medium.KEYCHAIN,
+    ),
+    _installation(
+        "rekordbox_versions", "rekordbox_versions.json",
+        "The schema fingerprint a rekordbox update is judged by, and each version accepted or "
+        "refused against it (U978). A fact about this machine's rekordbox, beside the config whose "
+        "pin it extends; never in the config, which only a person changes.",
     ),
     _installation(
         "provider_folder_cache", "provider_folder_cache.json",
@@ -361,6 +403,11 @@ STATE_FILES: tuple[StateFile, ...] = (
         "Where launchd appends the scheduled night pass's output (U295), the one place a night "
         "that never reached its own record says why. Installation state; losing it loses only "
         "output.",
+    ),
+    _installation(
+        "swipe_serve_log", "schedule/swipe-serve.log",
+        "Where launchd appends the swipe service's output when crate swipe serve --install "
+        "keeps it running (U1008). Installation state; losing it loses only output.",
     ),
     _installation(
         "staging_lock", "staging.lock",
@@ -512,17 +559,25 @@ STATE_FILES: tuple[StateFile, ...] = (
         rollback_effects=(RollbackEffect.NONE,),
         # The only SQLite database, so the only entry with sidecars (KTD21b).
         sidecars=SQLITE_SIDECARS,
+        fork=ForkAnswer.TRAVELS,
+        fork_why=(
+            "The library itself, from a snapshot of this library's own, never the live file."
+        ),
     ),
     _library(
         "write_lock", "write.lock", SnapshotRole.NEVER_RESTORED,
         "KTD17 and R31: under the installation root, a second install holds a lock the first "
         "cannot see, and the old system needs it beside the library in the overlap. "
         "NEVER_RESTORED: replacing its directory swaps the inode a live flock holds.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "session_lock", "session.lock", SnapshotRole.NEVER_RESTORED,
         "The whole-run lock for a destructive session (R31). Per-installation placement makes two "
         "machines invisible to each other, and like the write lock a restore never replaces it.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "session_log", "sessions", SnapshotRole.SURVIVES_ROLLBACK,
@@ -530,6 +585,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "database (KTD21b) and read in the overlap. SURVIVES rollback, which would erase which "
         "sessions are restorable.",
         medium=Medium.DIRECTORY,
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="This library's run history, whose sessions the fork cannot restore.",
     ),
     _library(
         "snapshots", "snapshots", SnapshotRole.SURVIVES_ROLLBACK,
@@ -537,6 +594,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "SURVIVES rollback, since capturing the store would nest every earlier snapshot in each "
         "new one.",
         medium=Medium.DIRECTORY,
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="Snapshots of this library's database, on this drive's history.",
     ),
     _library(
         "favorites_state", "favorites_state.json", SnapshotRole.COUPLED,
@@ -545,42 +604,62 @@ STATE_FILES: tuple[StateFile, ...] = (
         "exists.",
         # The reverse sweep hearts tracks at the provider, which never rolls back.
         rollback_effects=(RollbackEffect.REMOTE_PLAYLIST_PREFIX,),
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why=(
+            "Rows colored for the first person's account favorites; a fork would act on them."
+        ),
     ),
     _library(
         "favorites_state_lock", "favorites_state.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the favorites state's read-modify-write; library-scoped so a second machine "
         "sees it. NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "energy_calibration", "energy_calibration.json", SnapshotRole.NEVER_RESTORED,
         "Cut points fitted to THIS library's values (KTD21); losing them silently reroutes "
         "unchanged tracks. NEVER_RESTORED: the restamp they drove wrote files, which a database "
         "restore does not roll back.",
+        fork=ForkAnswer.TRAVELS,
+        fork_why=(
+            "Fitted to the music, which travels; the note's folder is moved onto the fork."
+        ),
     ),
     _library(
         "energy_feature_cache", "energy_features.json", SnapshotRole.NEVER_RESTORED,
         "Per-file signal features keyed on this library's files; losing them costs a full "
         "re-analysis. NEVER_RESTORED: files do not roll back and the cache is re-derivable.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A cache keyed on this drive's paths, re-derived from the music.",
     ),
     _library(
         "energy_undo_log", "energy_undo.json", SnapshotRole.NEVER_RESTORED,
         "The ONLY copy of each file's pre-restamp energy value. Never rolled back: the restamp "
         "wrote files a database restore does not undo, so losing the log is data loss.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="Undo history of this library's own restamps, which the fork never ran.",
     ),
     _library(
         "vocal_calibration", "vocal_calibration.json", SnapshotRole.NEVER_RESTORED,
         "The hand-set vocal cut for this library; losing it silently changes routing. "
         "NEVER_RESTORED like energy calibration, since its effects landed on files.",
+        fork=ForkAnswer.TRAVELS,
+        fork_why="Set for the music, which travels; the note's folder is moved onto the fork.",
     ),
     _library(
         "genre_gaps", "genre_gaps.json", SnapshotRole.NEVER_RESTORED,
         "Incoming genre strings with no folder in THIS library's taxonomy, keyed by vendor string "
         "so R19's re-key does not apply. NEVER_RESTORED: a gap is a fact about what arrived.",
+        fork=ForkAnswer.TRAVELS,
+        fork_why="Genre strings the taxonomy lacks, a fact about the music. No path.",
     ),
     _library(
         "genre_tag_undo_log", "genre_tag_undo.json", SnapshotRole.NEVER_RESTORED,
         "Each file's original value for reverting on-disk tag writes. Losing it or rolling it "
         "back makes hundreds of file writes permanent, as with the energy undo log.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="Undo history of this library's tag writes, which the fork never made.",
     ),
     _library(
         "playlist_parole_ledger", "playlist_parole.json", SnapshotRole.COUPLED,
@@ -589,11 +668,15 @@ STATE_FILES: tuple[StateFile, ...] = (
         # Dates for database rows only.
         rollback_effects=(RollbackEffect.NONE,),
         rekey_from_display_name=True,
+        fork=ForkAnswer.TRAVELS,
+        fork_why="Dates for playlists in the database, which travels. No path.",
     ),
     _library(
         "track_provider_id_cache", "track_provider_ids.json", SnapshotRole.NEVER_RESTORED,
         "File location to provider track id, keyed on THIS library's paths, so any other library "
         "only misses. NEVER_RESTORED: paths do not move on restore and it is re-derivable.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A cache keyed on this drive's paths, re-derived.",
     ),
     _library(
         "review_queue", "review", SnapshotRole.COUPLED,
@@ -603,6 +686,20 @@ STATE_FILES: tuple[StateFile, ...] = (
         medium=Medium.DIRECTORY,
         # An item is a question, and asking one changes nothing outside.
         rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Candidates the first person's sources offered; answering one acquires.",
+    ),
+    _library(
+        "swipe_answers", "swipe", SnapshotRole.NEVER_RESTORED,
+        "What each paired phone answered about each track of THIS library (U985), the "
+        "history whole. NEVER_RESTORED: a phone drops its clips once its answers are read "
+        "back, so a rollback would lose answers nobody can send again.",
+        medium=Medium.DIRECTORY,
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why=(
+            "One person's judgment of their own library; the second person has answered "
+            "nothing, and a carried dislike would remove a track from their library."
+        ),
     ),
     _library(
         "label_outcomes", "label_outcomes", SnapshotRole.COUPLED,
@@ -611,6 +708,10 @@ STATE_FILES: tuple[StateFile, ...] = (
         medium=Medium.DIRECTORY,
         # The landed audio stays on the volume after its rows roll back.
         rollback_effects=(RollbackEffect.DOWNLOADED_FILE,),
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why=(
+            "What the first person's label sweeps took, coupled with the label watermarks."
+        ),
     ),
     _library(
         "label_watermarks", "label_watermarks.json", SnapshotRole.COUPLED,
@@ -622,12 +723,19 @@ STATE_FILES: tuple[StateFile, ...] = (
             RollbackEffect.DOWNLOADED_FILE,
             RollbackEffect.REMOTE_PLAYLIST_PREFIX,
         ),
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why=(
+            "Cursors over the first person's label sources; kept, a sweep skips what the "
+            "second has not taken."
+        ),
     ),
     _library(
         "label_watermarks_lock", "label_watermarks.lock", SnapshotRole.NEVER_RESTORED,
         "Without it two sweeps both write and the second rename discards the first label's "
         "advance. NEVER_RESTORED, under local not coupled, for the inode reason every lock "
         "shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "label_sync", "label_sync.json", SnapshotRole.COUPLED,
@@ -636,11 +744,15 @@ STATE_FILES: tuple[StateFile, ...] = (
         "back run is never asked again.",
         # A download an answer leads to is declared by U108's intake records.
         rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Questions the first person's guided label sync asked and answered.",
     ),
     _library(
         "tag_suggest_catalogue", "tag_suggest_catalogue.json", SnapshotRole.NEVER_RESTORED,
         "Catalogue answers for each row tag suggest offered a genre for (U114), kept a week so "
         "applying rebuilds the plan the gate showed. NEVER_RESTORED: replayable from the network.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A week's cache of catalogue answers, replayable.",
     ),
     _library(
         "genre_moves", "genre_moves.json", SnapshotRole.COUPLED,
@@ -649,11 +761,15 @@ STATE_FILES: tuple[StateFile, ...] = (
         "take back the move it asks for, or the next move empties a folder the row is filed in.",
         # An entry is a question for the next move, and changes nothing outside.
         rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.TRAVELS,
+        fork_why="Rows owed a move by adopt move, in the database, which travels. No path.",
     ),
     _library(
         "label_sync_lock", "label_sync.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes answers to the guided label sync's record, so a structured answer beside an "
         "interactive run never discards the other. NEVER_RESTORED for the inode reason.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "tree_registry", "tree_registry.json", SnapshotRole.COUPLED,
@@ -662,12 +778,16 @@ STATE_FILES: tuple[StateFile, ...] = (
         "prevents.",
         # A cutover's effect is in the database; see cratekit.core.reconcile.
         rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.TRAVELS,
+        fork_why="Cutover modes and root row ids of the database, which travels. No path.",
     ),
     _library(
         "tree_registry_lock", "tree_registry.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the registry's read, add, write cycle; a lost flip sends that tree's next "
         "write through the XML bridge, which replaces the native tree (U9's A2). NEVER_RESTORED, "
         "outside the COUPLED directory.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "routing_intents", "routing_intents.json", SnapshotRole.COUPLED,
@@ -676,12 +796,18 @@ STATE_FILES: tuple[StateFile, ...] = (
         "placed in no playlist.",
         # Intents and marks, both about database rows.
         rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.TRAVELS,
+        fork_why=(
+            "Placements owed to tracks on the drive; each location is moved onto the fork."
+        ),
     ),
     _library(
         "routing_intents_lock", "routing_intents.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the multi-source ledger, whose lost update closes a run clean over an "
         "unplaced track; beside the library so a second install and the old system contend. "
         "NEVER_RESTORED for the write lock's inode reason.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     # NONE on purpose (U32): every record names rows the restore replaces.
     _library(
@@ -690,11 +816,15 @@ STATE_FILES: tuple[StateFile, ...] = (
         "trees. COUPLED, or a surviving fingerprint flags our own restore, a node map duplicates "
         "rows, a flag outlives its damage.",
         rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.TRAVELS,
+        fork_why="Fingerprints and node ids of the database's trees, which travel. No path.",
     ),
     _library(
         "tree_convergence_lock", "tree_convergence.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the rebuild, check and governed writes on the convergence document, whose "
         "lost update drops an unconverged flag. NEVER_RESTORED, outside the COUPLED directory.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "tombstones", "tombstones.json", SnapshotRole.COUPLED,
@@ -703,6 +833,11 @@ STATE_FILES: tuple[StateFile, ...] = (
         # Removal means the Trash, and the file does not leave it on rollback.
         rollback_effects=(RollbackEffect.TRASHED_FILE,),
         decision_store=True,
+        fork=ForkAnswer.TRAVELS,
+        fork_why=(
+            "What this library declined to hold; the Trash path is emptied, the file stays "
+            "behind."
+        ),
     ),
     _library(
         "declines", "declines.json", SnapshotRole.COUPLED,
@@ -711,6 +846,11 @@ STATE_FILES: tuple[StateFile, ...] = (
         # A decline suppresses an acquisition that never happened.
         rollback_effects=(RollbackEffect.NONE,),
         decision_store=True,
+        fork=ForkAnswer.TRAVELS,
+        fork_why=(
+            "Candidates a person rejected; the resolved path is moved, FolderPath maps by the "
+            "rule."
+        ),
     ),
     _library(
         "decision_store_locks", "decision_locks", SnapshotRole.NEVER_RESTORED,
@@ -718,6 +858,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "kept seventy one. NEVER_RESTORED outside the COUPLED stores, and a directory so each "
         "lock derives from its store's key.",
         medium=Medium.DIRECTORY,
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "deletion_watermark", "deletion_watermark.json", SnapshotRole.COUPLED,
@@ -726,12 +868,16 @@ STATE_FILES: tuple[StateFile, ...] = (
         "back.",
         # A position; the Trash effect is declared on tombstones.
         rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.TRAVELS,
+        fork_why="A position in the database's deletion markers, which travel. No path.",
     ),
     _library(
         "deletion_watermark_lock", "deletion_watermark.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the deletion watermark's read and advance; a dropped advance re-offers "
         "answered removals, a dropped re-baseline a whole library's. NEVER_RESTORED, outside the "
         "COUPLED directory.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "source_watermarks", "source_watermarks.json", SnapshotRole.COUPLED,
@@ -742,50 +888,70 @@ STATE_FILES: tuple[StateFile, ...] = (
             RollbackEffect.DOWNLOADED_FILE,
             RollbackEffect.REMOTE_PLAYLIST_PREFIX,
         ),
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Cursors over the first person's account sources.",
     ),
     _library(
         "source_watermarks_lock", "source_watermarks.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the source watermark document so two increments never discard each other's "
         "advance. NEVER_RESTORED, since a lock in the COUPLED directory has its inode swapped.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "bandcamp_fetched", "bandcamp_fetched.json", SnapshotRole.NEVER_RESTORED,
         "U176: every Bandcamp purchase fetched into staging, by purchase id rather than a "
         "checkpoint that hid older purchases. NEVER_RESTORED: the fetch happened on disk and at "
         "the account, so a rollback fetches again.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Purchases fetched from the first person's seller account.",
     ),
     _library(
         "bandcamp_fetched_lock", "bandcamp_fetched.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the fetch record so two fetches never drop each other's purchase and fetch it "
         "again next run. NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "sync_mark_record", "sync_marks.json", SnapshotRole.NEVER_RESTORED,
         "R-838: which account playlists a sync pass prefixed, with each title before and after, "
         "so ``sync unmark`` can undo a mark and refuse one it never wrote. NEVER_RESTORED: the "
         "renames live on the provider's server.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why=(
+            "Renames made on the first person's account playlists; unmark would act there."
+        ),
     ),
     _library(
         "sync_mark_record_lock", "sync_marks.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the mark record so two marks landing at once never drop each other's entries. "
         "NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "sync_unavailable_record", "sync_unavailable.json", SnapshotRole.NEVER_RESTORED,
         "U320: synced playlists ``sync removed`` found gone with ids answering not found, and "
         "which are retired, so a deleted one stops holding back removals. NEVER_RESTORED: it "
         "records the provider's answers.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="What the first person's account answered about its playlists.",
     ),
     _library(
         "sync_unavailable_record_lock", "sync_unavailable.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the unavailable record so two runs never drop each other's sightings. "
         "NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "sync_removed_reads", "sync_removed_reads.json", SnapshotRole.NEVER_RESTORED,
         "R-1716: each synced playlist ``sync removed`` read whole, with the count and stamp the "
         "account listed, so a run stopped at a ceiling continues without reading it again. "
         "NEVER_RESTORED: it records the provider's answers. Losing it costs calls.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Reads of the first person's account playlists.",
     ),
     _library(
         "sync_artifacts", "sync_artifacts.json", SnapshotRole.COUPLED,
@@ -793,28 +959,38 @@ STATE_FILES: tuple[StateFile, ...] = (
         "becomes intake. COUPLED, so a restore forgets registrations for removed intake and those "
         "files are debris again.",
         rollback_effects=(RollbackEffect.DOWNLOADED_FILE,),
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Files a sync from the first person's account registered in staging.",
     ),
     _library(
         "sync_artifacts_lock", "sync_artifacts.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes concurrent registrations, since a lost one hides crash debris that then looks "
         "like intake. NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
         "backup_ack", "backup_ack.json", SnapshotRole.NEVER_RESTORED,
         "KTD18's queue-time acknowledgment and the backup age it showed, for a backup of THIS "
         "library. NEVER_RESTORED: the backup is off this volume, so a rollback would demand a "
         "fresh acknowledgment.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="An acknowledgment of this library's backup, which is not the fork's.",
     ),
     _library(
         "backup_facts", "backup_facts.json", SnapshotRole.NEVER_RESTORED,
         "When each portion of THIS library was last backed up, per portion since the database can "
         "refuse while the mirror completes (R15, KTD23). Library-scoped so installs agree; "
         "NEVER_RESTORED, the backup is off this volume.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="When this library was backed up; the fork has had no backup.",
     ),
     _library(
         "setbuilder_index_cache", "setbuilder_index.json", SnapshotRole.NEVER_RESTORED,
         "Per-file ranking signals keyed on THIS library's paths and mtimes, saving a minutes-long "
         "tag scan. NEVER_RESTORED: files do not roll back and entries re-derive from them.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A cache keyed on this drive's paths and mtimes, re-derived.",
     ),
     _library(
         "taxonomy_active", "taxonomy.toml", SnapshotRole.COUPLED,
@@ -823,6 +999,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "one decision in two files.",
         # Nothing outside the database reads it.
         rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.TRAVELS,
+        fork_why="The taxonomy the database tree was built from. No path.",
     ),
     _library(
         "taxonomy_origin", "taxonomy.origin.toml", SnapshotRole.COUPLED,
@@ -831,6 +1009,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "edited.",
         # A record about the active copy. Nothing routes by it; doctor reads it.
         rollback_effects=(RollbackEffect.NONE,),
+        fork=ForkAnswer.TRAVELS,
+        fork_why="The template the taxonomy came from, coupled with it. No path.",
     ),
     _library(
         "active_run_sentinel", ".cratekit_active_run.json", SnapshotRole.NEVER_RESTORED,
@@ -838,6 +1018,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "ROOT so another system finds it without this layout. NEVER_RESTORED: restoring it "
         "advertises a run that ended.",
         at_library_root=True,
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A heartbeat of a run on this library, never the fork's.",
     ),
     _library(
         "set_workspaces", "", SnapshotRole.NEVER_RESTORED,
@@ -845,6 +1027,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "composed by ``state_path``, never the sets directory, whose recordings every inventory "
         "pass would then sweep up.",
         medium=Medium.DIRECTORY,
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="Stage artifacts of this library's set runs, excluded from the music copy.",
     ),
     # U32's entries. Append, never insert, so a duplicate key conflicts textually.
     _library(
@@ -852,12 +1036,16 @@ STATE_FILES: tuple[StateFile, ...] = (
         "What a restore could not undo (downloaded audio, provider renames, trashed files) and "
         "each disposition, plus trees a pre-cutover restore marks. SURVIVES rollback, or a later "
         "restore erases what is still owed.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="What this library's restores still owe, on this drive's history.",
     ),
     _library(
         "restore_reconciliation_lock", "restore_reconciliation.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the reconciliation record's read and write, a lost update two units shipped. "
         "NEVER_RESTORED, under local apart from the history document, as the restoring process "
         "holds it.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _installation(
         "recovery_lock", "recovery.lock",
@@ -873,11 +1061,17 @@ STATE_FILES: tuple[StateFile, ...] = (
         "undid.",
         # Every COUPLED entry names its effect; tests/test_restore.py checks.
         rollback_effects=(RollbackEffect.WRITTEN_FILE_TAG,),
+        fork=ForkAnswer.TRAVELS,
+        fork_why=(
+            "Applied entries of an adoption plan over the database, which travels. No path."
+        ),
     ),
     _library(
         "adoption_tag_revert_log", "adoption_tag_revert.json", SnapshotRole.NEVER_RESTORED,
         "The only copy of each file's tag value before adoption overwrote it. NEVER_RESTORED like "
         "the undo logs, and its own entry because the adoption ledger has the opposite role.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="Undo history of this library's adoption tag writes.",
     ),
     _library(
         "adoption_locks", "adoption_locks", SnapshotRole.NEVER_RESTORED,
@@ -885,6 +1079,8 @@ STATE_FILES: tuple[StateFile, ...] = (
         "record loses a tag. NEVER_RESTORED outside the COUPLED ledger, and a directory so no "
         "document arrives lockless.",
         medium=Medium.DIRECTORY,
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     # U33's entries, appended for the reason above.
     _library(
@@ -892,11 +1088,17 @@ STATE_FILES: tuple[StateFile, ...] = (
         "Remote ids a playlist export or heart-back wrote on THIS library's account (U33). "
         "SURVIVES rollback: the account does not roll back, and a forgotten id makes the next "
         "export duplicate a playlist.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why=(
+            "Remote ids written on the first person's account; kept, an export edits theirs."
+        ),
     ),
     _library(
         "outbound_writes_lock", "outbound_writes.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the outbound ledger so two exports never both create a remote playlist and "
         "lose one. NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     # U130's entries, appended.
     _library(
@@ -904,11 +1106,42 @@ STATE_FILES: tuple[StateFile, ...] = (
         "U130: account and rekordbox playlists kept as one list, with each side's last synced "
         "state; losing it makes the next sync add only. SURVIVES rollback for the outbound "
         "ledger's reason.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Account playlists paired with rekordbox ones, on the first person's account.",
     ),
     _library(
         "playlist_pairs_lock", "playlist_pairs.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the playlist pairs so two syncs never discard each other's snapshot. "
         "NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
+    ),
+    # U976's entries, appended.
+    _library(
+        "provider_account", "provider_account.json", SnapshotRole.SURVIVES_ROLLBACK,
+        "U976: the streaming account this library's account state belongs to, the provider and "
+        "the account's own id; lost, a library opened under another login reads every paired "
+        "playlist as gone and marks the wrong account. SURVIVES rollback for the outbound "
+        "ledger's reason: the account does not roll back, and the pairs and ledger it vouches "
+        "for survive a restore too.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why=(
+            "Names the first person's streaming account; kept, the fork refuses the second "
+            "person's login. It binds their account on its first open."
+        ),
+    ),
+    _library(
+        "provider_account_lock", "provider_account.lock", SnapshotRole.NEVER_RESTORED,
+        "Serializes the first binding and a rebinding, so two first opens never bind two "
+        "accounts. NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
+    ),
+    _installation(
+        "provider_account_seen", "provider_account_seen.json",
+        "U976: which account the stored session last signed in as, so doctor says whether it "
+        "matches a library's binding with no provider call. Installation-scoped beside the "
+        "keychain entry it describes, and cleared when that entry is recorded again.",
     ),
     _library(
         "mirror_plans", "mirror_plans", SnapshotRole.NEVER_RESTORED,
@@ -916,12 +1149,16 @@ STATE_FILES: tuple[StateFile, ...] = (
         "applies the approved digest. NEVER_RESTORED: a frozen plan belongs to a run, and a "
         "restored one applies what nobody saw.",
         medium=Medium.DIRECTORY,
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="Plans frozen at this library's organize gate, belonging to its runs.",
     ),
     _library(
         "rehearsal_areas", "rehearsals", SnapshotRole.NEVER_RESTORED,
         "The volume half of each rehearsal's scratch (U162), on the library volume so clones stay "
         "clones, kept only on failure. NEVER_RESTORED: a scratch copy is nobody's state.",
         medium=Medium.DIRECTORY,
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="Scratch of this library's rehearsals.",
     ),
     _installation(
         "rehearsals", "rehearsals",
@@ -929,6 +1166,32 @@ STATE_FILES: tuple[StateFile, ...] = (
         "digest and lines, which the live run compares against (U162). Installation-scoped beside "
         "the run records.",
         medium=Medium.DIRECTORY,
+    ),
+    _installation(
+        "swipe_clips", "swipe_clips",
+        "U988: the swipe app's clips and covers, one folder per library keyed by its volume "
+        "identity and root, cut from the library's files so nobody needs the DJ volume while "
+        "swiping. Installation-scoped, never on the DJ volume: a cache derived from the music, "
+        "so a fork, a new machine or a lost folder cuts its own again. NEVER_RESTORED and left "
+        "behind by a fork for that reason.",
+        medium=Medium.DIRECTORY,
+    ),
+    # U975's entries, appended.
+    _library(
+        "volume_record", "volume.json", SnapshotRole.NEVER_RESTORED,
+        "The identity of the volume this library's state belongs to, so state found on a volume "
+        "of another identity reads as a copy made without the fork. NEVER_RESTORED: a restore "
+        "lands on the same volume, and a recovery records the replacement drive's.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="Names the source's volume; the fork writes its own drive's.",
+    ),
+    _library(
+        "fork_record", "fork.json", SnapshotRole.NEVER_RESTORED,
+        "Says this library is a fork, in progress until the fork writes it finished, last, so "
+        "a fork stopped part way never passes for a library. NEVER_RESTORED: it records how "
+        "this copy was made, which no restore changes.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A fork of a fork writes its own record; the source's is not the fork's.",
     ),
 )
 

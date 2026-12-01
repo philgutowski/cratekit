@@ -13,6 +13,7 @@ from cratekit.core import (
     binaries,
     secrets,
 )
+from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import Remedy
 from cratekit.tagging import searchers
 
@@ -61,6 +62,65 @@ def _check_keychain(inputs: _Inputs) -> Finding:
         ),
         remedy=Remedy.INSTALL_KEYCHAIN_BACKEND,
     )
+
+
+#: The key of the per program keychain check (U1013).
+APPROVAL_CHECK = "keychain.approval"
+
+#: Each answer in words, in the order a finding lists them.
+_ACCESS_WORDS: Mapping[secrets.Access, str] = MappingProxyType(
+    {
+        secrets.Access.NEEDS_APPROVAL: "needs approval for this program",
+        secrets.Access.DENIED: "denied to this program",
+        secrets.Access.UNREADABLE: "could not be read",
+        secrets.Access.ABSENT: "recorded here and absent from the keychain",
+        secrets.Access.READABLE: "readable",
+    }
+)
+
+
+def _check_keychain_approval(inputs: _Inputs) -> Finding:
+    """Whether this program reads each recorded item with no prompt (U1013).
+
+    Each item is read with interaction not allowed, so the check never raises
+    a prompt and never shows a value. An item macOS would ask about fails,
+    since an unattended run stops on it; the remedy is the allow command.
+    """
+    key, title = APPROVAL_CHECK, "keychain items this program may read"
+    answers = inputs.probes.keychain_access()
+    if answers is None:
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=(
+                "not asserted: this keychain backend keeps no list of the programs "
+                "allowed to read an item, so no read here waits on a prompt"
+            ),
+        )
+    program = secrets.interpreter()
+    if not answers:
+        return Finding(
+            key=key, title=title, status=Status.OK,
+            detail=f"no credential is recorded, so {program} has nothing to be allowed",
+        )
+    parts = []
+    for access, words in _ACCESS_WORDS.items():
+        names = sorted(name for name, answer in answers.items() if answer is access)
+        if names:
+            parts.append(f"{words}: {', '.join(names)}")
+    detail = f"read by {program} with no prompt allowed; " + "; ".join(parts)
+    waiting = (secrets.Access.NEEDS_APPROVAL, secrets.Access.DENIED)
+    if any(answer in waiting for answer in answers.values()):
+        return Finding(
+            key=key, title=title, status=Status.FAIL,
+            detail=(
+                f"{detail}. An unattended run stops on such an item; at the Mac, "
+                f"run {secrets.allow_command()} and answer Always Allow"
+            ),
+            remedy=Remedy.ALLOW_KEYCHAIN_ACCESS,
+        )
+    if all(answer is secrets.Access.READABLE for answer in answers.values()):
+        return Finding(key=key, title=title, status=Status.OK, detail=detail)
+    return Finding(key=key, title=title, status=Status.INFO, detail=detail)
 
 
 #: Which stored credentials each check key asks about, declared because the
@@ -196,6 +256,85 @@ def _check_catalogue(key: str, inputs: _Inputs) -> Finding:
             )
             + f"; {counts}. To move them: {catalogue_api.LOGIN_STEPS}"
         ),
+    )
+
+
+#: The key of the account binding's check (U976).
+BINDING_CHECK = "account.binding"
+
+
+def _check_account_binding(inputs: _Inputs) -> Finding:
+    """The streaming account this library is bound to, and whether the stored
+    session last signed in as it (U976).
+
+    No provider call: the session's account is the one the last account open
+    saw, cleared when a session is recorded again. An unbound library is a
+    note, since its first account open binds it; a recorded account the stored
+    session did not sign in as fails, since every account verb refuses there.
+    """
+    # Imported here, so doctor's help loads only what the doctor itself imports.
+    from cratekit.acquire import account_binding  # noqa: PLC0415
+
+    key, title = BINDING_CHECK, "the library's streaming account"
+    if inputs.cfg is None:
+        return _unchecked(key, title)
+    place = account_binding.where(inputs.cfg)
+    if not account_binding.library_present(place):
+        # Not "unbound": a record on a library that is not there reads as absent.
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=(
+                f"not asserted: this library's music folder {place.music} is not there, "
+                f"so whether it is bound to a streaming account was not read. The volume "
+                f"is reported by its own checks"
+            ),
+        )
+    try:
+        recorded = account_binding.read(place.record)
+    except CratekitError as exc:
+        return Finding(
+            key=key, title=title, status=Status.FAIL, detail=exc.cause.message,
+            remedy=exc.cause.remediation.remedy or Remedy.REPORT_DEFECT,
+        )
+    account, known = account_binding.seen()
+    if recorded is None:
+        said = (
+            f"; the stored session last signed in as the {account_binding.PROVIDER} "
+            f"account {account}, which the first account verb will bind"
+            if known and account is not None
+            else ""
+        )
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=(
+                f"not yet bound to a streaming account; the first verb that opens the "
+                f"account binds it to the account the stored session signs in as{said}"
+            ),
+        )
+    bound = f"bound to the {recorded.provider} account {recorded.account}"
+    if not known:
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=(
+                f"{bound}; the stored session has not signed in since it was recorded, "
+                f"so the next account verb checks it"
+            ),
+        )
+    if account == recorded.account and recorded.provider == account_binding.PROVIDER:
+        return Finding(
+            key=key, title=title, status=Status.OK,
+            detail=f"{bound}, the account the stored session last signed in as",
+        )
+    other = (
+        f"the account {account}" if account is not None else "a session that did not say which"
+    )
+    return Finding(
+        key=key, title=title, status=Status.FAIL,
+        detail=(
+            f"{bound}, and the stored session last signed in as {other}, so every verb "
+            f"that opens the account refuses; {account_binding.LOGIN_STEP}"
+        ),
+        remedy=Remedy.REAUTHENTICATE_PROVIDER,
     )
 
 

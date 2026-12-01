@@ -1,0 +1,194 @@
+{
+  "name": "cratekit swipe routes",
+  "version": 1,
+  "about": "The routes the phone app calls, written by U995 for U993 to implement exactly. Every path is under the prefix. Every reply is JSON carrying version, except a clip and a cover. Every route but pair and the app's own files needs the header Authorization: Bearer <token>; a missing, wrong or revoked token gets 401 with the error shape, the same for each. CONTRACT.md is the prose.",
+  "prefix": "/api/v1",
+  "error": {
+    "version": 1,
+    "error": {
+      "code": "text, a refusal code such as swipe-batch-invalid",
+      "message": "text a person can read"
+    }
+  },
+  "routes": {
+    "pair": {
+      "method": "POST",
+      "path": "/api/v1/pair",
+      "token": false,
+      "request": {
+        "code": "the code crate swipe pair shows",
+        "name": "the phone's own label, may be empty"
+      },
+      "reply": {
+        "version": 1,
+        "phone": "this phone's id, sent back on every answer",
+        "token": "the bearer token"
+      },
+      "refusals": {
+        "403": "the code is wrong, used or expired",
+        "429": "too many attempts"
+      }
+    },
+    "playlists": {
+      "method": "GET",
+      "path": "/api/v1/playlists",
+      "token": true,
+      "reply": {
+        "version": 1,
+        "items": [
+          {
+            "id": "text",
+            "name": "text",
+            "kind": "folder, playlist, smart or unknown",
+            "tracks": "number for a playlist, else null",
+            "children": [
+              "the same shape"
+            ]
+          }
+        ]
+      },
+      "note": "items is crate swipe playlists' tree as it stands; only a node of kind playlist can be dealt from"
+    },
+    "deal": {
+      "method": "GET",
+      "path": "/api/v1/deal",
+      "token": true,
+      "query": {
+        "count": "how many tracks, 1 to 50",
+        "playlist": "a playlist id, absent for the whole library at random"
+      },
+      "reply": {
+        "version": 1,
+        "left": "how many more could be dealt from this source",
+        "tracks": [
+          {
+            "content_id": "text",
+            "artist": "text",
+            "title": "text",
+            "genre": "text, may be empty",
+            "location": "text, sent back unchanged on every answer",
+            "vocals": "yes, no or null: the model's answer",
+            "hand_vocals": "yes, no or null: the standing hand answer",
+            "favorite": "true or false",
+            "clip": "the address of this track's clip, a path under the prefix",
+            "cover": "the address of this track's cover, a path under the prefix, or null"
+          }
+        ],
+        "swipes": {
+          "like": "keep or playlist: what this phone's like does now, read from the library's settings",
+          "dislike": "remove or mark: what this phone's dislike does now, the weaker of the library's setting and this phone's cap"
+        }
+      },
+      "refusals": {
+        "404": "the playlist id names no live playlist"
+      },
+      "note": "a track with no clip yet is not dealt; every track dealt is recorded as dealt to this phone"
+    },
+    "clip": {
+      "method": "GET",
+      "path": "/api/v1/clip/{content_id}",
+      "token": true,
+      "reply": "the clip's audio bytes, with its media type",
+      "refusals": {
+        "404": "no clip for that id"
+      }
+    },
+    "cover": {
+      "method": "GET",
+      "path": "/api/v1/cover/{content_id}",
+      "token": true,
+      "reply": "the cover's image bytes, with its media type",
+      "refusals": {
+        "404": "no cover for that id"
+      }
+    },
+    "genres": {
+      "method": "GET",
+      "path": "/api/v1/genres",
+      "token": true,
+      "reply": {
+        "version": 1,
+        "taxonomy": "the active taxonomy's name",
+        "genres": [
+          "text"
+        ]
+      },
+      "note": "exactly the names an answer's genre may carry: each listed genre passes the test parse_batch is given, cratekit.tagging.suggest.suggestable over the active taxonomy, so a genre the phone offers is never refused; the phone asks again each time its chooser opens"
+    },
+    "answers": {
+      "method": "POST",
+      "path": "/api/v1/answers",
+      "token": true,
+      "request": {
+        "version": 1,
+        "answers": [
+          {
+            "phone": "the id pair gave",
+            "id": "a fresh id per answer, the same when the batch is sent again",
+            "content_id": "text",
+            "artist": "text",
+            "title": "text",
+            "location": "text, as dealt",
+            "kind": "like, dislike, skip, favorite, vocals or genre",
+            "value": "yes or no for vocals, verified or a genre for genre, absent otherwise",
+            "phone_time": "ISO 8601 instant with an offset"
+          }
+        ]
+      },
+      "reply": {
+        "version": 1,
+        "results": [
+          {
+            "phone": "the answer's phone",
+            "id": "the answer's id",
+            "outcome": "recorded, already recorded, undone or not undone",
+            "detail": "text, may be empty"
+          }
+        ]
+      },
+      "refusals": {
+        "400": "the batch is malformed, so none of it was recorded"
+      },
+      "note": "the request is exactly the batch cratekit.swipe.answers.parse_batch reads, and each result is store.Reply.to_json for its answer; every answer's phone must be the token's phone, or the batch is refused whole with 400; a batch sent twice is recorded once and read back the same; a result is the read back the phone waits for before it drops an answer; on a 400 the phone sends that batch's answers again one at a time and parks only an answer refused alone; any other failure is sent again unchanged after a wait"
+    },
+    "history": {
+      "method": "GET",
+      "path": "/api/v1/history",
+      "token": true,
+      "query": {
+        "limit": "how many, newest first, 1 to 200"
+      },
+      "reply": {
+        "version": 1,
+        "answers": [
+          {
+            "id": "text",
+            "content_id": "text",
+            "artist": "text",
+            "title": "text",
+            "kind": "text",
+            "value": "text",
+            "phone_time": "text",
+            "state": "waiting, applied, kept or no effect",
+            "reason": "text"
+          }
+        ]
+      },
+      "note": "this phone's answers only; an undone swipe is no effect with the reason store gives, such as undone on the phone"
+    },
+    "status": {
+      "method": "GET",
+      "path": "/api/v1/status",
+      "token": true,
+      "reply": {
+        "version": 1,
+        "reason": "none, rekordbox_open, backup_stale or needs_person",
+        "last_apply": "null, or {at, run_id, actor, removed, favourited, genres}",
+        "waiting": "how many of this phone's answers wait, a whole number",
+        "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false"
+      },
+      "note": "read only, from cratekit.swipe.status.facts, the function crate status's glance reads; reason is why answers wait, as the last unattended run recorded it; a request changes nothing"
+    }
+  },
+  "headers": "every reply carries X-Content-Type-Options: nosniff, and the app's own files Content-Security-Policy: frame-ancestors 'none', which a page's own meta element cannot set"
+}

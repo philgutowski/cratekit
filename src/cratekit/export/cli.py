@@ -19,6 +19,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from cratekit.acquire import account_binding
 from cratekit.cli.output import Envelope, digest_of
 from cratekit.core import config, jobs
 from cratekit.core.cause import CratekitError, Outcome, refuse
@@ -427,8 +428,11 @@ def run_export_items(
 
     EACH TRACK IS PLANNED ON ITS OWN, so a missing row or refused match fails that
     track alone; the rest go in ONE :func:`apply`, whose raise is all their
-    outcomes. A :class:`jobs.Parked` is raised. ``stop`` is asked between tracks,
-    and when true nothing is written and None returned.
+    outcomes. A :class:`jobs.Parked` is raised, and so is a session the provider
+    rejects while a track is planned or at the add (R-2191), as ``Parked``, so
+    the driver puts the whole batch back for the renewed session rather than
+    failing it. ``stop`` is asked between tracks, and when true nothing is
+    written and None returned.
     """
     exported = Path(str(payload[EXPORT]))
     library = source.read_library(exported)
@@ -457,6 +461,7 @@ def run_export_items(
         except jobs.Parked:
             raise
         except Exception as exc:  # noqa: BLE001 - this track's outcome
+            account_binding.park_refused(exc)
             answered[track_id] = exc
     if not planned:
         return answered
@@ -470,6 +475,7 @@ def run_export_items(
     except jobs.Parked:
         raise
     except Exception as exc:  # noqa: BLE001 - every written track's outcome
+        account_binding.park_refused(exc)
         answered.update({track_id: exc for track_id in planned})
         return answered
     reported = False
@@ -522,7 +528,12 @@ def handle(job, item, cfg) -> jobs.Produced:
     (KTD9); the account is resolved at call time through the module attribute.
     """
     payload = dict(job.payload or {})
-    report = run_export_item(payload, str(item.item_id), cfg, account.resolve(cfg))
+    # Another account's, a rejected or no session parks the export, never fails
+    # each track (R-2138, R-2163); so does a session rejected on this track's
+    # add, which goes back to the queue for the renewed session (R-2191).
+    with account_binding.parking():
+        remote = account.resolve(cfg)
+        report = run_export_item(payload, str(item.item_id), cfg, remote)
     return artifacts.produced(cfg, job, item, report)
 
 
@@ -536,9 +547,9 @@ def handle_batch(job, items, cfg, stop) -> dict[str, jobs.Produced | Exception]:
     Each item gets the artifact or failure :func:`handle` would give it.
     """
     payload = dict(job.payload or {})
-    answered = run_export_items(
-        payload, [str(item.item_id) for item in items], cfg, account.resolve(cfg), stop
-    )
+    with account_binding.parking():
+        remote = account.resolve(cfg)
+    answered = run_export_items(payload, [str(item.item_id) for item in items], cfg, remote, stop)
     if answered is None:
         return {}
     outcomes: dict[str, jobs.Produced | Exception] = {}

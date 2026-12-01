@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -42,10 +43,15 @@ _PLACED: dict[str, str] = {
     "cratekit.core.convergence": "write",
     "cratekit.core.exit_codes": "foundation",
     "cratekit.core.identity": "domain",
+    # U1013: the Security calls ``secrets`` makes, on keyring and the standard library.
+    "cratekit.core.keychain_mac": "foundation",
     "cratekit.core.locations": "foundation",
     "cratekit.core.match": "domain",
     "cratekit.core.naming": "foundation",
     "cratekit.core.output": "foundation",
+    # U982: ``config.mkdir_private`` asks ``preflight`` whether a drive is away before
+    # it makes a folder; it imports only ``cause`` and the standard library.
+    "cratekit.core.preflight": "foundation",
     "cratekit.core.profiles": "foundation",
     # The restore takes the same exception: a WRITE concern under core/ that reads
     # the tree registry. Nothing beneath the write layer imports it.
@@ -60,6 +66,8 @@ _PLACED: dict[str, str] = {
     "cratekit.core.taxonomy": "domain",
     "cratekit.core.taxonomy_build": "domain",
     "cratekit.core.taxonomy_model": "domain",
+    # U1013: the controlling terminal test the gates and the keychain read share.
+    "cratekit.core.terminal": "foundation",
     "cratekit.core.tombstone": "domain",
     "cratekit.core.tree_registry": "write",
     "cratekit.core.types": "foundation",
@@ -89,7 +97,7 @@ MODULE_PACKAGES = frozenset(
     {
         "acquire", "intake", "analysis", "vocals", "label", "favorites",
         "setbuilder", "reports", "backup", "web", "desktop", "sync",
-        "maintenance", "tagging", "master", "deletion", "export", "outbound",
+        "maintenance", "tagging", "master", "deletion", "export", "outbound", "swipe",
         # U23. Adoption is always available (R5), which makes a dynamic import of it
         # from below more likely, not less.
         "adopt",
@@ -606,3 +614,58 @@ def _imported_cratekit_modules(source: str) -> set[str]:
             found.add(node.module)
             found.update(f"{node.module}.{alias.name}" for alias in node.names)
     return {name for name in found if name.startswith("cratekit")}
+
+
+#: What ``core.preflight`` may import, being placed as foundation (U982): ``cause`` of
+#: this package, the standard library, and ``psutil``, the one third party module it
+#: reads the mount table through, inside the function that needs it.
+PREFLIGHT_MAY_IMPORT = frozenset({"cratekit.core.cause", "psutil"})
+
+
+def _imports_of(source: str) -> set[str]:
+    """Every module a source imports, a lazy import inside a function included."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            dots, module = "." * node.level, node.module or ""
+            if module and not module.startswith("cratekit"):
+                found.add(dots + module)
+                continue
+            # Each name of this package, or of a relative import, is a module of its own.
+            joint = "." if module else ""
+            found.update(f"{dots}{module}{joint}{alias.name}" for alias in node.names)
+    return found
+
+
+def _off_the_preflight_list(source: str) -> list[str]:
+    stdlib = sys.stdlib_module_names
+    return sorted(
+        name
+        for name in _imports_of(source)
+        if name != "__future__"
+        and name.split(".")[0] not in stdlib
+        and name not in PREFLIGHT_MAY_IMPORT
+    )
+
+
+def test_the_preflight_list_bites_on_anything_but_cause_and_the_standard_library():
+    """Proved to bite before it reads the module, a lazy and a relative import included."""
+    assert _off_the_preflight_list("import os\nfrom cratekit.core import cause\n") == []
+    assert _off_the_preflight_list("from cratekit.core import config\n") == [
+        "cratekit.core.config"
+    ]
+    assert _off_the_preflight_list("def f():\n    from cratekit.core import session\n") == [
+        "cratekit.core.session"
+    ]
+    assert _off_the_preflight_list("from . import jobs\n") == [".jobs"]
+    assert _off_the_preflight_list("import requests\n") == ["requests"]
+
+
+def test_preflight_stays_honest_foundation():
+    """``config`` asks ``preflight`` before it makes a folder, so ``preflight`` is placed
+    as foundation; that holds only while it imports nothing of this package but ``cause``."""
+    assert layer_of("cratekit.core.preflight") == "foundation"
+    source = (SRC_ROOT / "cratekit" / "core" / "preflight.py").read_text(encoding="utf-8")
+    assert _off_the_preflight_list(source) == []

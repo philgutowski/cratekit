@@ -1098,6 +1098,8 @@ QUALIFIED_MUTATIONS = frozenset(
         "config.lock_now",
         "config.lock_within",
         "config.mkdir_private",
+        # The recursive mkdir that asks whether the drive is away (folders a raw mkdir made).
+        "config.mkdir_mounted",
         "config._write_lock",
         "config.load",
         "config.load_from_path",
@@ -1116,6 +1118,14 @@ QUALIFIED_MUTATIONS = frozenset(
         "rb_copies.restore_from_snapshot",
         "rb_copies.snapshot_db",
         "rb_probes._candidate_app_paths",
+        # U978: the rekordbox version record, written at a write open and after a commit.
+        "rb_versions._save_quietly",
+        "rb_versions._withdraw",
+        "rb_versions.admit",
+        "rb_versions.after_write_open",
+        "rb_versions.after_commit",
+        "rb_versions.record_acceptance",
+        "rb_versions.save_record",
         "rb_probes.read_installed_app_version",
         "rb_probes.rekordbox_processes_running",
         "session_ack.record_acknowledgment",
@@ -1191,6 +1201,12 @@ QUALIFIED_MUTATIONS = frozenset(
         "tree_registry.write",
         # U298: calls ``config.load``, which writes back; a report is handed its config.
         "output.load_config",
+        # U975: the volume record and the fork record, which the gates write.
+        "library_identity._write",
+        "library_identity.record_fork_finished",
+        "library_identity.record_fork_started",
+        "library_identity.record_volume",
+        "library_identity.record_volume_if_absent",
     }
 )
 

@@ -1,0 +1,606 @@
+// The phone screen: one track at a time, a swipe answers it, the next is already loaded.
+
+import * as api from "./api.js";
+import { bindDrag, flyOff } from "./gesture.js";
+import { Outbox, SWIPES } from "./outbox.js";
+import { Pack } from "./pack.js";
+import { TrackQueue } from "./queue.js";
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const app = $("#app");
+const audio = $("#clip");
+const card = $("#card");
+const under = $("#card-next");
+const SOURCE_KEY = "swipe.source";
+
+const KIND_LABEL = {
+  like: "Liked", dislike: "Disliked", skip: "Skipped", favorite: "Favourited",
+  vocals: "Vocals", genre: "Genre", undo: "Undone",
+};
+
+let source = readSource();
+let busy = false;
+let sheetReturn = "deck";
+
+// The pack and the outbox are separate stores: a clip leaves the phone only when
+// the Mac's reply to the answers names its answer as recorded.
+const pack = new Pack({ onChange: () => queue.fill() });
+const outbox = new Outbox({ onChange: renderBadge, onReadBack: (results) => pack.readBack(results).catch(() => 0)
+  .finally(() => { refreshStatus(); }) });
+const queue = new TrackQueue({ pack, onChange: renderDeck, source: source.id });
+
+function readSource() {
+  try {
+    const held = JSON.parse(localStorage.getItem(SOURCE_KEY) || "null");
+    if (held && typeof held.id === "string") return { id: held.id, name: String(held.name || "Playlist") };
+  } catch { /* the default */ }
+  return { id: "", name: "Whole library" };
+}
+
+function show(screen) {
+  app.dataset.screen = screen;
+}
+
+function toast(text) {
+  const box = $("#toast");
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { box.hidden = true; }, 2200);
+}
+
+// Pairing.
+
+$("#pair-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const error = $("#pair-error");
+  const button = $("#pair-submit");
+  error.hidden = true;
+  button.disabled = true;
+  try {
+    await api.pair($("#pair-code").value.trim(), $("#pair-name").value.trim());
+    $("#pair-code").value = "";
+    outbox.schedule();
+    show("start");
+  } catch (failure) {
+    error.textContent = failure.status === 403 || failure.status === 401
+      ? "That code was not accepted. Codes work once and expire, so ask the Mac for a new one."
+      : failure.status === 429 ? "Too many tries. Wait a minute, then ask the Mac for a new code."
+        : failure.message;
+    error.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+api.onUnpaired(() => {
+  audio.pause();
+  show("pair");
+});
+
+// The one tap iOS needs before audio may play.
+
+function silentClip() {
+  const rate = 8000;
+  const samples = 800;
+  const buffer = new ArrayBuffer(44 + samples);
+  const view = new DataView(buffer);
+  const text = (at, value) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF"); view.setUint32(4, 36 + samples, true); text(8, "WAVE"); text(12, "fmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate, true); view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true); text(36, "data"); view.setUint32(40, samples, true);
+  new Uint8Array(buffer, 44).fill(128);
+  return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+}
+
+$("#start-button").addEventListener("click", () => {
+  audio.src = silentClip();
+  audio.dataset.id = "";
+  audio.play().catch(() => {});
+  show("deck");
+  queue.reset(source.id);
+  refreshStatus();
+});
+
+// The deck.
+
+function hue(text) {
+  let hash = 0;
+  for (const c of String(text)) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  return hash % 360;
+}
+
+function initials(track) {
+  const words = `${track.artist || ""} ${track.title || ""}`.split(/\s+/).filter(Boolean);
+  return words.slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+}
+
+function fillCard(element, track) {
+  const img = $(".cover", element);
+  const fallback = $(".cover-fallback", element);
+  element.hidden = !track;
+  if (!track) return;
+  element.dataset.id = track.content_id;
+  $(".artist", element).textContent = track.artist || "Unknown artist";
+  $(".title", element).textContent = track.title || "Untitled";
+  if (track.coverUrl) {
+    if (img.getAttribute("src") !== track.coverUrl) img.src = track.coverUrl;
+    img.hidden = false;
+    fallback.hidden = true;
+  } else {
+    img.removeAttribute("src");
+    img.hidden = true;
+    fallback.hidden = false;
+    fallback.textContent = initials(track);
+    fallback.style.setProperty("--h", hue(track.content_id));
+  }
+}
+
+function glowFrom(track) {
+  if (!track || !track.coverUrl) { app.style.removeProperty("--glow"); return; }
+  if (track.glow) { app.style.setProperty("--glow", track.glow); return; }
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1; canvas.height = 1;
+      const context = canvas.getContext("2d");
+      context.drawImage(img, 0, 0, 1, 1);
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+      track.glow = `rgb(${r} ${g} ${b})`;
+      if (queue.current === track) app.style.setProperty("--glow", track.glow);
+    } catch { /* no glow */ }
+  };
+  img.src = track.coverUrl;
+}
+
+function renderJudge(track) {
+  const yes = $("#vocals-yes");
+  const no = $("#vocals-no");
+  for (const button of [yes, no]) {
+    const value = button.dataset.value;
+    const hand = track ? (track.handLocal || track.hand_vocals) : null;
+    button.classList.toggle("chosen", hand === value);
+    button.classList.toggle("model", Boolean(track) && track.vocals === value);
+    const tags = [];
+    if (track && track.vocals === value) tags.push("model");
+    if (hand === value) tags.push(track.handLocal ? "you" : "by hand");
+    $(".tag", button).textContent = tags.join(" · ");
+    button.disabled = !track;
+  }
+  const genre = track ? (track.genreLocal || track.genre) : "";
+  $("#genre-label").textContent = genre || "No genre";
+  const verify = $("#genre-verify");
+  verify.classList.toggle("chosen", Boolean(track && track.genreAnswered));
+  $(".tag", verify).textContent = track && track.genreAnswered ? (track.genreLocal ? "chosen" : "verified") : "tap to verify";
+  verify.disabled = !track || !genre;
+  $("#genre-change").disabled = !track;
+}
+
+function renderDeck() {
+  if (app.dataset.screen !== "deck" && app.dataset.screen !== "source" && app.dataset.screen !== "history"
+      && app.dataset.screen !== "genres") return;
+  const status = queue.status;
+  const track = queue.current;
+  $("#deck-loading").hidden = status !== "loading";
+  $("#deck-empty").hidden = status !== "empty";
+  $("#deck-error").textContent = queue.error && queue.error.status !== 401 ? queue.error.message : "";
+  app.dataset.deck = status;
+  if (!busy) {
+    fillCard(card, track);
+    fillCard(under, queue.ready[0] || null);
+  }
+  renderJudge(track);
+  for (const button of document.querySelectorAll(".act")) button.disabled = !track;
+  if (track && audio.dataset.id !== track.content_id) {
+    audio.src = track.clipUrl;
+    audio.dataset.id = track.content_id;
+    audio.play().catch(() => {});
+    glowFrom(track);
+  }
+  if (!track) {
+    audio.pause();
+    audio.dataset.id = "";
+  }
+}
+
+function renderBadge() {
+  const count = outbox.items.length;
+  const badge = $("#pending-count");
+  badge.textContent = String(count);
+  badge.hidden = count === 0;
+}
+
+/** Answer the card shown with a swipe kind, after it has left the screen. */
+function answer(kind) {
+  const track = queue.current;
+  if (!track) return;
+  const given = outbox.add(track, kind);
+  pack.answered(track.content_id, given.id).catch(() => 0);
+  // The card is reused: it returns to the middle with no transition, the style
+  // flushed before the transition is put back, or it would slide back in view.
+  card.classList.add("arriving");
+  card.classList.remove("leaving");
+  card.style.transform = "";
+  busy = false;
+  queue.advance();
+  void card.offsetWidth;
+  card.classList.remove("arriving");
+}
+
+function stamp(kind, amount) {
+  card.dataset.lean = kind;
+  card.style.setProperty("--lean", String(amount));
+}
+
+bindDrag(card, {
+  onLean: stamp,
+  onAnswer: (kind) => { stamp("", 0); answer(kind); },
+});
+
+for (const button of document.querySelectorAll(".act")) {
+  button.addEventListener("click", () => {
+    const kind = button.dataset.kind;
+    if (busy || card.classList.contains("leaving") || !queue.current || !SWIPES.includes(kind)) return;
+    busy = true;
+    stamp(kind, 1);
+    flyOff(card, kind).then(() => { stamp("", 0); answer(kind); });
+  });
+}
+
+for (const button of [$("#vocals-yes"), $("#vocals-no")]) {
+  button.addEventListener("click", () => {
+    const track = queue.current;
+    if (!track) return;
+    remember(track, "vocals");
+    outbox.add(track, "vocals", button.dataset.value);
+    track.handLocal = button.dataset.value;
+    renderJudge(track);
+  });
+}
+
+$("#genre-verify").addEventListener("click", () => {
+  const track = queue.current;
+  if (!track || !(track.genreLocal || track.genre)) return;
+  remember(track, "genre");
+  if (track.genreLocal) outbox.add(track, "genre", track.genreLocal);
+  else outbox.add(track, "genre", "verified");
+  track.genreAnswered = true;
+  renderJudge(track);
+});
+
+$("#genre-change").addEventListener("click", () => openSheet("genres"));
+
+$("#empty-again").addEventListener("click", () => queue.reset(source.id));
+$("#empty-source").addEventListener("click", () => openSheet("source"));
+
+// Sheets.
+
+function openSheet(name) {
+  if (app.dataset.screen === "deck") sheetReturn = "deck";
+  show(name);
+  if (name === "source") loadTree();
+  if (name === "history") loadHistory();
+  if (name === "genres") loadGenres();
+}
+
+for (const close of document.querySelectorAll("[data-close]")) {
+  close.addEventListener("click", () => show(sheetReturn));
+}
+
+$("#source-button").addEventListener("click", () => {
+  if (app.dataset.screen === "deck") openSheet("source");
+});
+$("#history-button").addEventListener("click", () => {
+  if (app.dataset.screen === "deck") openSheet("history");
+});
+
+function choose(id, name) {
+  source = { id, name };
+  try { localStorage.setItem(SOURCE_KEY, JSON.stringify(source)); } catch { /* this page only */ }
+  $("#source-name").textContent = name;
+  show("deck");
+  queue.reset(id);
+}
+
+$("#screen-source .choice").addEventListener("click", () => choose("", "Whole library"));
+
+function treeItem(node) {
+  const item = document.createElement("li");
+  if (node.kind === "folder") {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = node.name;
+    const list = document.createElement("ul");
+    for (const child of node.children || []) list.append(treeItem(child));
+    details.append(summary, list);
+    item.append(details);
+    return item;
+  }
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "leaf";
+  button.dataset.playlist = node.id;
+  const name = document.createElement("span");
+  name.textContent = node.name;
+  const count = document.createElement("small");
+  button.append(name, count);
+  if (node.kind === "playlist") {
+    count.textContent = node.tracks == null ? "" : String(node.tracks);
+    button.addEventListener("click", () => choose(node.id, node.name));
+  } else {
+    button.disabled = true;
+    count.textContent = node.kind === "smart" ? "smart" : "";
+  }
+  button.classList.toggle("current", node.id === source.id);
+  item.append(button);
+  return item;
+}
+
+async function loadTree() {
+  const tree = $("#tree");
+  const note = $("#tree-note");
+  note.textContent = "Loading playlists";
+  try {
+    const reply = await api.playlists();
+    tree.replaceChildren(...(reply.items || []).map(treeItem));
+    note.textContent = (reply.items || []).length ? "" : "The library has no playlists.";
+  } catch (failure) {
+    note.textContent = failure.message;
+  }
+}
+
+async function loadGenres() {
+  const list = $("#genre-list");
+  const note = $("#genres-note");
+  const track = queue.current;
+  try {
+    // Asked each time the sheet opens, so a genre the Mac no longer declares is never offered.
+    list.replaceChildren();
+    note.textContent = "Loading genres";
+    const genreCache = await api.genres();
+    note.textContent = genreCache.taxonomy ? `From the ${genreCache.taxonomy} taxonomy` : "";
+    const held = track ? (track.genreLocal || track.genre) : "";
+    list.replaceChildren(...(genreCache.genres || []).map((genre) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = genre;
+      button.classList.toggle("current", genre === held);
+      button.addEventListener("click", () => {
+        const now = queue.current;
+        if (now) {
+          remember(now, "genre");
+          outbox.add(now, "genre", genre);
+          now.genreLocal = genre;
+          now.genreAnswered = true;
+        }
+        show("deck");
+        renderJudge(queue.current);
+      });
+      item.append(button);
+      return item;
+    }));
+  } catch (failure) {
+    note.textContent = failure.message;
+  }
+}
+
+const MARKS = { vocals: ["handLocal"], genre: ["genreLocal", "genreAnswered"] };
+
+/** Keep the card's vocals or genre mark as it stood before the phone's unsent
+ * answer of that kind, the mark the Mac holds, so an undo can put it back. */
+function remember(track, kind) {
+  if (outbox.hasUnsent(track.content_id, kind)) return;
+  track.base = track.base || {};
+  track.base[kind] = Object.fromEntries(MARKS[kind].map((field) => [field, track[field]]));
+}
+
+/** Put back on the card the mark an undone vocals or genre answer replaced. */
+function forget(entry) {
+  const track = queue.current;
+  const marks = MARKS[entry.kind];
+  if (!track || track.content_id !== entry.content_id || !marks) return;
+  const before = (track.base && track.base[entry.kind]) || {};
+  for (const field of marks) {
+    if (before[field] === undefined) delete track[field]; else track[field] = before[field];
+  }
+  renderJudge(track);
+}
+
+/** A swipe taken back: its track returns to the deck from the pack. */
+function putBack(entry) {
+  if (!SWIPES.includes(entry.kind)) return;
+  pack.unanswer(entry.id).then(() => queue.revive(), () => 0);
+}
+
+function historyRow(entry, { undoable = false, refused = "" } = {}) {
+  const item = document.createElement("li");
+  item.dataset.id = entry.id;
+  const what = document.createElement("div");
+  what.className = "what";
+  const title = document.createElement("strong");
+  title.textContent = entry.title || "Untitled";
+  const artist = document.createElement("span");
+  artist.textContent = entry.artist || "Unknown artist";
+  what.append(title, artist);
+  const state = document.createElement("div");
+  state.className = "state";
+  const kind = document.createElement("span");
+  kind.className = `kind ${entry.kind}`;
+  kind.textContent = KIND_LABEL[entry.kind] + (entry.value ? `: ${entry.value}` : "");
+  const where = document.createElement("small");
+  where.textContent = refused ? `refused by the Mac: ${refused}`
+    : undoable ? "on this phone" : [entry.state, entry.reason].filter(Boolean).join(", ");
+  state.append(kind, where);
+  item.append(what, state);
+  if (undoable) {
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.className = "undo";
+    undo.textContent = "Undo";
+    undo.addEventListener("click", () => {
+      if (outbox.undo(entry.id)) {
+        item.remove();
+        forget(entry);
+        putBack(entry);
+        toast("Taken back. The Mac never saw it.");
+      } else {
+        toast("Already sent to the Mac.");
+        loadHistory();
+      }
+    });
+    item.append(undo);
+  }
+  if (refused) {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "undo";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      if (outbox.discard(entry.id)) { item.remove(); forget(entry); putBack(entry); }
+    });
+    item.append(remove);
+  }
+  return item;
+}
+
+async function loadHistory() {
+  const list = $("#history-list");
+  const note = $("#history-note");
+  const local = outbox.items.slice().reverse();
+  showStorage();
+  const rows = local.map((one) => historyRow(one.answer, { undoable: !one.sent && !one.refused, refused: one.refused || "" }));
+  list.replaceChildren(...rows);
+  note.textContent = "Loading what the Mac recorded";
+  try {
+    const reply = await api.history(50);
+    const shown = new Set(local.map((one) => one.answer.id));
+    const sent = (reply.answers || []).filter((entry) => !shown.has(String(entry.id)));
+    list.append(...sent.map((entry) => historyRow(entry, { undoable: false })));
+    note.textContent = list.children.length ? "" : "No answers yet.";
+  } catch (failure) {
+    note.textContent = failure.message;
+  }
+}
+
+/** What the phone carries, and whether the browser keeps it, under the history. */
+async function showStorage() {
+  const line = $("#storage-note");
+  try {
+    const held = await pack.usage();
+    const megabytes = (held.bytes / 1e6).toFixed(1);
+    line.textContent = `This phone carries ${held.tracks} tracks to answer`
+      + (held.waiting ? ` and ${held.waiting} answered, kept until the Mac reads them back` : "")
+      + `, ${megabytes} MB. `
+      + (held.refused ? `The browser refused more space, so the pack holds ${held.size}. ` : "")
+      + (held.kept ? "The browser keeps it." : "The browser may clear it when space runs short; it is fetched again.");
+  } catch {
+    line.textContent = "";
+  }
+}
+
+// The Mac's status (U1009): one line, read at start, after each sync and back
+// online, and kept, so offline it shows the last line read and how long ago.
+
+const STATUS_KEY = "swipe.status";
+// While a run is under way, the status is read again this often until it ends.
+const STATUS_AGAIN_MS = 5000;
+const WAITS = {
+  rekordbox_open: "Waiting: rekordbox is open",
+  backup_stale: "Waiting: a backup is due",
+  needs_person: "Waiting: the Mac needs a person",
+};
+
+function ago(ms) {
+  const minutes = Math.floor(Math.max(0, ms) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
+}
+
+// Only this phone's own answers under way are said as applying: a run another
+// phone started is the Mac's business, as its reason is.
+function applyingMine(facts, fresh) {
+  return Boolean(facts.applying && fresh && Number(facts.waiting));
+}
+
+function statusLine(facts, now, fresh) {
+  const mine = Number(facts.waiting) || 0;
+  if (applyingMine(facts, fresh)) return "Applying your answers on the Mac";
+  // The reason is the Mac's, over every phone's answers: said here only when
+  // this phone has answers of its own waiting.
+  let line = mine ? WAITS[facts.reason] || "" : "";
+  const last = facts.last_apply;
+  if (!line && last) {
+    const at = Date.parse(last.at);
+    line = Number.isNaN(at) ? "Applied" : `Applied ${ago(now - at)}`;
+    if (last.removed) line += `, removed ${last.removed}`;
+    if (last.favourited) line += `, favourited ${last.favourited}`;
+    if (last.genres) line += `, ${last.genres} genres written`;
+  }
+  if (!line) line = "Nothing applied yet";
+  if (mine) line += `. ${mine} of yours waiting`;
+  return line;
+}
+
+function readStatus() {
+  try {
+    const held = JSON.parse(localStorage.getItem(STATUS_KEY) || "null");
+    if (held && held.facts && typeof held.readAt === "number") return held;
+  } catch { /* none kept */ }
+  return null;
+}
+
+let heldStatus = readStatus();
+
+function renderStatus(fresh) {
+  const element = $("#mac-status");
+  const held = heldStatus;
+  if (!held) { element.hidden = true; return; }
+  const now = Date.now();
+  element.textContent = statusLine(held.facts, now, fresh) + (fresh ? "" : ` (read ${ago(now - held.readAt)})`);
+  element.dataset.waiting = String(Boolean(WAITS[held.facts.reason] && Number(held.facts.waiting))
+    && !applyingMine(held.facts, fresh));
+  element.hidden = false;
+}
+
+async function refreshStatus() {
+  if (!api.session.paired()) return;
+  try {
+    const reply = await api.status();
+    const facts = { reason: String(reply.reason || "none"), last_apply: reply.last_apply || null,
+      waiting: Number(reply.waiting) || 0, applying: reply.applying === true };
+    heldStatus = { facts, readAt: Date.now() };
+    try { localStorage.setItem(STATUS_KEY, JSON.stringify(heldStatus)); } catch { /* this page only */ }
+    renderStatus(true);
+    clearTimeout(refreshStatus.timer);
+    if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+  } catch {
+    renderStatus(false);
+    // A blip while a run is under way is read again, never left on the run before.
+    clearTimeout(refreshStatus.timer);
+    if (heldStatus && heldStatus.facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+  }
+}
+
+// Offline: the app's files from the service worker, the deck from the pack.
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => false);
+pack.prune(new Set(outbox.items.map((one) => one.answer.id))).catch(() => 0);
+window.addEventListener("online", () => {
+  outbox.flush();
+  refreshStatus();
+  if (app.dataset.screen === "deck") queue.revive();
+});
+
+// Start.
+
+$("#source-name").textContent = source.name;
+renderBadge();
+show(api.session.paired() ? "start" : "pair");

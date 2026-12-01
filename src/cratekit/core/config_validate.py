@@ -269,6 +269,7 @@ def validate(data: Mapping) -> list[str]:
     problems += _validate_recognition(data)
     problems += _validate_provider(data)
     problems += _validate_labels(data)
+    problems += _validate_swipe(data)
 
     return problems
 
@@ -297,6 +298,41 @@ def _validate_labels(data: Mapping) -> list[str]:
             f"playlist may sit before organize reports it, found {age!r}."
         ]
     return []
+
+
+#: The longest wait a swipe setting may name, ten years (U986).
+MAX_SWIPE_DAYS = 3650
+
+
+def _validate_swipe(data: Mapping) -> list[str]:
+    """The swipe app's waits (U986), each a whole number of days from one up, and
+    what a like and a dislike do (U1003).
+
+    Zero is refused, since a wait of none deals a judged track straight back,
+    and so is one past ten years, which would carry a date out of range.
+    """
+    problems: list[str] = []
+    for name in ("skip_days", "like_days", "favorite_days", "dislike_kept_days",
+                 "unanswered_days"):
+        key = f"swipe.{name}"
+        days = _dig(data, key)
+        if days is not None and (
+            not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= MAX_SWIPE_DAYS
+        ):
+            problems.append(
+                f"{key} must be a whole number of days from 1 to {MAX_SWIPE_DAYS}, found {days!r}."
+            )
+    # U1003: what a like and a dislike do, each one of its two words.
+    for name, allowed in (("like", ("keep", "playlist")), ("dislike", ("remove", "mark"))):
+        key = f"swipe.{name}"
+        value = _dig(data, key)
+        if value is not None and value not in allowed:
+            problems.append(f"{key} must be {' or '.join(allowed)}, found {value!r}.")
+    # U994. A switch, never a word read as one.
+    auto = _dig(data, "swipe.auto_apply")
+    if auto is not None and not isinstance(auto, bool):
+        problems.append(f"swipe.auto_apply must be true or false, found {auto!r}.")
+    return problems
 
 
 def _validate_provider(data: Mapping) -> list[str]:
