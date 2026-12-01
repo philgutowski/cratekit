@@ -246,7 +246,9 @@ def _mac_read(security: keychain_mac.Security, name: str, interaction: bool) -> 
     if status == keychain_mac.INTERACTION_NOT_ALLOWED:
         raise _approval_needed(name, "read")
     if status == keychain_mac.USER_CANCELED:
-        raise CredentialMissing(
+        # Unavailable, not missing: the item is there, and no caller may read a
+        # Deny as "not recorded" (review round two).
+        raise CredentialBackendUnavailable(
             f"the keychain item {name!r} was not read: the person at the prompt "
             f"answered Deny for {interpreter()}. Run it again and answer Always Allow",
             name=name,

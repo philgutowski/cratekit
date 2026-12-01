@@ -211,7 +211,7 @@ def test_an_attended_read_the_person_denies_says_deny_not_install_a_backend(mac,
     mac.answer = "deny"
     mac.hold(SESSION, CANARY, "installed")
 
-    with pytest.raises(secrets.CredentialMissing) as raised:
+    with pytest.raises(secrets.CredentialBackendUnavailable) as raised:
         secrets.get(SESSION)
 
     assert "answered Deny" in str(raised.value) and "canary" not in str(raised.value)
@@ -398,12 +398,8 @@ def test_allow_with_nobody_at_a_terminal_asks_nobody(mac):
 # A job
 
 
-def test_a_download_job_parks_on_the_refusal_so_one_resume_after_allow_redoes_it(
-    mac, tmp_path, monkeypatch
-):
-    """Review round one: a per item worker failed every item for good on it."""
-    from cratekit.cli import registry
-    from cratekit.core import config, jobs
+def _library(tmp_path, monkeypatch):
+    from cratekit.core import config
     from tests.test_config import valid_data
 
     root = tmp_path / "library"
@@ -415,6 +411,17 @@ def test_a_download_job_parks_on_the_refusal_so_one_resume_after_allow_redoes_it
     )
     config.save(cfg)
     config.reset_cache()
+    return cfg
+
+
+def test_a_download_job_parks_on_the_refusal_so_one_resume_after_allow_redoes_it(
+    mac, tmp_path, monkeypatch
+):
+    """Review round one: a per item worker failed every item for good on it."""
+    from cratekit.cli import registry
+    from cratekit.core import jobs
+
+    cfg = _library(tmp_path, monkeypatch)
     mac.hold(SESSION, CANARY, "installed")
     _index(SESSION)
     key = registry.entry("acquire.download").handler_key
@@ -567,3 +574,36 @@ def test_doctor_fails_a_denied_item(mac):
     row = _approval_row(keychain_access=lambda: {SESSION: secrets.Access.DENIED})
 
     assert row.status is doctor.Status.FAIL and f"denied to this program: {SESSION}" in row.detail
+
+
+def test_any_job_worker_parks_on_the_refusal_not_only_the_download(mac, tmp_path, monkeypatch):
+    """Review round two: the tag sweep's worker failed every file for good on it."""
+    from cratekit.core import jobs
+
+    calls = []
+
+    def _handle(job, item):
+        calls.append(item.item_id)
+        secrets.get("discogs-token")
+
+    cfg = _library(tmp_path, monkeypatch)
+    mac.hold("discogs-token", CANARY, "installed")
+    with jobs.open_store() as store:
+        job = jobs.enqueue(
+            store, handler_key="tag.folder", payload={}, cfg=cfg, item_ids=("a", "b"),
+        )
+        result = jobs.drive(store, job.job_id, _handle, root=tmp_path)
+        assert result.job.state is jobs.JobState.BLOCKED
+        assert result.job.cause.reason == secrets.APPROVAL_NEEDED
+        assert {item.state for item in jobs.items(store, job.job_id)} == {jobs.ItemState.PENDING}
+    assert calls == ["a"]
+
+
+def test_a_save_whose_seam_raises_is_the_typed_keychain_refusal(mac, monkeypatch):
+    def _broken(*_a, **_k):
+        raise OSError("the framework went away")
+
+    monkeypatch.setattr(mac, "update", _broken)
+    with pytest.raises(secrets.CredentialBackendUnavailable):
+        secrets.set(SESSION, "new")
+    assert not secrets.exists(SESSION)

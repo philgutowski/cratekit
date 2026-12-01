@@ -51,8 +51,11 @@ prompt at once at the start of a sitting.
 - Never save a keychain credential through `keyring.set_password` on macOS
   where more than one program reads it; go through `core.secrets.set`.
 - A job that meets `keychain-approval-needed` must park, not fail its items:
-  `account_binding.parks` names the reason, so a resume after the allow
-  redoes them.
+  the job engine (`jobs_drive.drive`) parks any worker's item on that reason,
+  and `account_binding.parks` names it for the download's own catch, so a
+  resume after the allow redoes them.
+- A Deny is `CredentialBackendUnavailable`, never `CredentialMissing`, since
+  every credential caller reads missing as "not recorded".
 - A test of a keychain path binds a double at the Security boundary; the
   autouse keychain fixture switches the seam off, so no test reaches a real
   Mac keychain.

@@ -1,0 +1,265 @@
+name = "u1013"
+pass_kind = "light"
+
+[[rows]]
+id = "K1_save_adds_when_present"
+description = "_mac_save: add whenever the update did not succeed, not only when the item is absent"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''        if status == keychain_mac.ITEM_NOT_FOUND:
+            status = security.add(SERVICE, name, value)'''
+new = '''        if status != keychain_mac.OK:
+            status = security.add(SERVICE, name, value)'''
+
+[[rows]]
+id = "K2_save_never_adds"
+description = "_mac_save: never add an absent item, so a first save fails"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''        if status == keychain_mac.ITEM_NOT_FOUND:
+            status = security.add(SERVICE, name, value)'''
+new = '''        if False:
+            status = security.add(SERVICE, name, value)'''
+
+[[rows]]
+id = "K3_save_prompts_unattended"
+description = "_mac_save: save with interaction allowed whatever the terminal"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''    interaction = attended()
+    try:'''
+new = '''    interaction = True
+    try:'''
+
+[[rows]]
+id = "K4_save_refusal_dropped"
+description = "_mac_save: drop the approval refusal on a save, so it reads as an unknown status"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''    if status == keychain_mac.INTERACTION_NOT_ALLOWED:
+        raise _approval_needed(name, "save")'''
+new = '''    if False:
+        raise _approval_needed(name, "save")'''
+
+[[rows]]
+id = "K5_save_unknown_status_accepted"
+description = "_mac_save: accept any status as saved"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''    if status != keychain_mac.OK:
+        raise CredentialBackendUnavailable(
+            f"the keychain refused to save'''
+new = '''    if False:
+        raise CredentialBackendUnavailable(
+            f"the keychain refused to save'''
+
+[[rows]]
+id = "K6_read_refusal_dropped"
+description = "_mac_read: a read that would prompt reads as an unknown status, not the approval refusal"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''    if status == keychain_mac.INTERACTION_NOT_ALLOWED:
+        raise _approval_needed(name, "read")'''
+new = '''    if False:
+        raise _approval_needed(name, "read")'''
+
+[[rows]]
+id = "K7_read_absent_is_value"
+description = "_mac_read: an absent item returns the empty value slot rather than None"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''    if status == keychain_mac.ITEM_NOT_FOUND:
+        return None
+    if status == keychain_mac.INTERACTION_NOT_ALLOWED:'''
+new = '''    if status == keychain_mac.ITEM_NOT_FOUND:
+        return "absent"
+    if status == keychain_mac.INTERACTION_NOT_ALLOWED:'''
+
+[[rows]]
+id = "K8_read_deny_unknown"
+description = "_mac_read: a Deny reads as an unknown status"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''    if status == keychain_mac.USER_CANCELED:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "K9_get_prompts_unattended"
+description = "get: read with interaction allowed whatever the terminal"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''        value = _mac_read(security, str(name), attended())'''
+new = '''        value = _mac_read(security, str(name), True)'''
+
+[[rows]]
+id = "K10_get_bypasses_seam"
+description = "get: read through keyring even when the macOS seam is chosen"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''    security = _security()
+    if security is not None:
+        value = _mac_read('''
+new = '''    security = _security()
+    if False:
+        value = _mac_read('''
+
+[[rows]]
+id = "K11_set_bypasses_seam"
+description = "set: save through keyring's delete and add even when the macOS seam is chosen"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''        security = _security()
+        if security is not None:
+            stored = _mac_save('''
+new = '''        security = _security()
+        if False:
+            stored = _mac_save('''
+
+[[rows]]
+id = "K12_seam_any_backend"
+description = "_security: choose the seam on every backend"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''        if not isinstance(keyring.get_keyring(), macOS.Keyring):
+            return None'''
+new = '''        if False:
+            return None'''
+
+[[rows]]
+id = "K13_cause_retryable_scope"
+description = "_approval_needed: item scope, so a job reads it as the item's"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''            scope=Scope.RUN,
+            origin=("core", "secrets"),
+            detail={"credential": name, "interpreter": program, "action": action},'''
+new = '''            scope=Scope.ITEM,
+            origin=("core", "secrets"),
+            detail={"credential": name, "interpreter": program, "action": action},'''
+
+[[rows]]
+id = "K14_cause_no_step"
+description = "_approval_needed: no allow command as the step"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''                steps=(
+                    f"at the Mac, run {allow_command()} and answer Always Allow "
+                    f"for each item it asks about",
+                ),'''
+new = '''                steps=(),'''
+
+[[rows]]
+id = "K15_access_maps_all_readable"
+description = "access: every status reads as readable"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_doctor.py"]
+old = '''        answers[name] = by_status.get(status, Access.UNREADABLE)'''
+new = '''        answers[name] = Access.READABLE'''
+
+[[rows]]
+id = "K16_access_prompts"
+description = "access: read with interaction allowed whatever the caller asked"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_doctor.py"]
+old = '''            status, _value = security.read(SERVICE, name, interaction=interaction)'''
+new = '''            status, _value = security.read(SERVICE, name, interaction=True)'''
+
+[[rows]]
+id = "K17_parks_dropped"
+description = "account_binding.parks: the keychain refusal no longer parks a job"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_account_binding.py", "tests/test_account_binding_jobs.py"]
+old = '''    return tuple(cause.origin) == ORIGIN or cause.reason == secrets.APPROVAL_NEEDED'''
+new = '''    return tuple(cause.origin) == ORIGIN'''
+
+[[rows]]
+id = "K18_doctor_waiting_not_fail"
+description = "doctor keychain.approval: an item needing approval is a note, not a failure"
+file = "src/cratekit/cli/doctor_keys.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_doctor.py"]
+old = '''    if any(answer in waiting for answer in answers.values()):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "K19_doctor_all_ok"
+description = "doctor keychain.approval: an absent item still reads ok"
+file = "src/cratekit/cli/doctor_keys.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_doctor.py"]
+old = '''    if all(answer is secrets.Access.READABLE for answer in answers.values()):'''
+new = '''    if True:'''
+
+[[rows]]
+id = "K20_mac_ui_attribute"
+description = "MacSecurity._query: never set the no prompt attribute"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py"]
+old = '''        if not interaction:
+            fields["kSecUseAuthenticationUI"]'''
+new = '''        if False:
+            fields["kSecUseAuthenticationUI"]'''
+
+[[rows]]
+id = "K21_mac_legacy_switch"
+description = "MacSecurity._asking: never turn the legacy prompt switch off"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py"]
+old = '''        if interaction or setter is None or getter is None:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "K22_mac_switch_not_restored"
+description = "MacSecurity._asking: leave the legacy switch off after the call"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py"]
+old = '''        finally:
+            setter(before)'''
+new = '''        finally:
+            pass'''
+
+[[rows]]
+id = "K23_allow_asks_nobody"
+description = "keychain allow: never ask, even at a terminal"
+file = "src/cratekit/cli/verbs/keychain.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_cli_contract.py"]
+old = '''    answers = secrets.access(interaction=asked)'''
+new = '''    answers = secrets.access(interaction=False)'''
+
+[[rows]]
+id = "K24_attended_always"
+description = "attended: always true, so every run lets macOS ask"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_config.py", "tests/test_account_binding_jobs.py"]
+old = '''    return terminal.has_controlling_terminal()'''
+new = '''    return True'''
+[[rows]]
+id = "K25_engine_park_dropped"
+description = "jobs_drive.drive: a worker's keychain refusal fails its item for good instead of parking the job"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_jobs.py"]
+old = '''                    if exc.cause.reason == secrets.APPROVAL_NEEDED:'''
+new = '''                    if False:'''
