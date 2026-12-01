@@ -271,6 +271,17 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 }
 
+/** The app put away or brought back, as iOS reports it. */
+async function visibility(page, state) {
+  await page.evaluate((s) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}
+
+const clipPaused = (page) => page.$eval("#clip", (a) => a.paused);
+const undoShown = (page) => page.$eval("#quick-undo", (el) => !el.hidden);
+
 const scenarios = {
   // U996: the pack the phone carries, offline, and the read back that drops a clip.
 
@@ -867,6 +878,163 @@ const scenarios = {
     await page.waitForFunction(() => document.querySelectorAll("#history-list li").length === 1
       && !document.querySelector("#history-list .undo"));
     assert.match(await page.textContent("#history-list li"), /waiting/);
+    return page;
+  },
+
+  // U1021: the words Keep and Delete, the quick undo after a Delete, and pause.
+
+  async keep_delete_words(browser) {
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    assert.match(await page.textContent("#screen-start .lede"), /right to keep, left to delete, down to skip, up to favourite/);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    const stamps = await page.$$eval("#card .stamp", (els) => els.map((el) => [el.dataset.kind, el.textContent]));
+    assert.deepEqual(stamps, [["like", "Keep"], ["dislike", "Delete"], ["skip", "Skip"], ["favorite", "Favourite"]]);
+    const buttons = await page.$$eval(".act", (els) => els.map((el) => [el.dataset.kind, el.getAttribute("aria-label")]));
+    assert.deepEqual(buttons, [["dislike", "Delete"], ["skip", "Skip"], ["favorite", "Favourite"], ["like", "Keep"]]);
+    const shape = (kind) => page.$eval(`.act[data-kind="${kind}"] path`, (el) => el.getAttribute("d"));
+    assert.match(await shape("favorite"), /^M12 20s/, "Favourite is the heart");
+    assert.match(await shape("like"), /^m5 12\.5/, "Keep is the check mark");
+    const kept = await swipe(page, "like");
+    const deleted = await swipe(page, "dislike");
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]),
+      [[kept, "like"], [deleted, "dislike"]], "the stored kinds are unchanged");
+    await page.click("#history-button");
+    await page.waitForFunction(() => document.querySelectorAll("#history-list .kind").length === 2);
+    assert.deepEqual(await page.$$eval("#history-list .kind", (els) => els.map((el) => el.textContent)), ["Deleted", "Kept"]);
+    return page;
+  },
+
+  async quick_undo(browser) {
+    // Delete, then Undo inside five seconds: the same track is back on top and nothing is sent.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    assert.equal(await undoShown(page), false);
+    const deleted = await swipe(page, "dislike");
+    const next = await shownId(page);
+    assert.equal(await undoShown(page), true, "a Delete offers Undo");
+    await page.clock.fastForward(4000);
+    await page.click("#quick-undo-button");
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, deleted);
+    assert.equal(await page.$eval("#clip", (a) => a.dataset.id), deleted, "its clip plays again");
+    assert.equal(await page.$eval("#card-next", (el) => el.dataset.id), next, "the card it uncovered waits behind it");
+    assert.equal(await undoShown(page), false);
+    assert.deepEqual(await outbox(page), []);
+    await send(page);
+    await page.waitForTimeout(200);
+    assert.deepEqual(fake.sent(), [], "the undone Delete never reaches the Mac");
+    assert.equal((await packRows(page)).find((r) => r.content_id === deleted).answer, "", "the pack holds it unanswered");
+    // The deck goes on from it, with nothing dealt twice.
+    assert.equal(await swipe(page, "like"), deleted);
+    assert.equal(await shownId(page), next);
+    return page;
+  },
+
+  async quick_undo_expires(browser) {
+    // Delete, then five seconds: the Undo goes and the Delete is sent when its hold ends.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    const deleted = await swipe(page, "dislike");
+    await page.clock.fastForward(5100);
+    assert.equal(await undoShown(page), false, "the Undo goes after five seconds");
+    assert.deepEqual(fake.sent(), [], "nothing is sent while the Undo shows");
+    await send(page);
+    await settle(page, fake, 1);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind]), [[deleted, "dislike"]]);
+    return page;
+  },
+
+  async quick_undo_next_swipe(browser) {
+    // A new swipe dismisses the Undo and its Delete goes; a second Delete offers its own.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 5);
+    const first = await swipe(page, "dislike");
+    const kept = await swipe(page, "like");
+    assert.equal(await undoShown(page), false, "the next swipe dismisses the Undo");
+    const second = await swipe(page, "dislike");
+    const third = await swipe(page, "dislike");
+    await page.click("#quick-undo-button");
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, third);
+    assert.deepEqual((await outbox(page)).map((o) => o.answer.content_id), [first, kept, second],
+      "only the last Delete is taken back");
+    await send(page);
+    await settle(page, fake, 3);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind]), [[first, "dislike"], [kept, "like"], [second, "dislike"]]);
+    return page;
+  },
+
+  async pause_holds(browser) {
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Pause");
+    await page.click("#pause-button");
+    assert.equal(await clipPaused(page), true, "pause stops the clip");
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Play");
+    const left = await swipe(page, "like");
+    assert.notEqual(await page.$eval("#clip", (a) => a.dataset.id), left, "the next clip is loaded");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "the next track stays silent while paused");
+    await page.click("#pause-button");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Pause");
+    await swipe(page, "skip");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    return page;
+  },
+
+  async hidden_pauses(browser) {
+    // Put away, the clip pauses; back, it plays only if it was not paused by hand.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await visibility(page, "hidden");
+    assert.equal(await clipPaused(page), true, "put away, the clip pauses");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    assert.equal(await clipPaused(page), true, "pagehide pauses it too");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await page.click("#pause-button");
+    await visibility(page, "hidden");
+    await visibility(page, "visible");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "paused by hand, it stays paused on return");
+    return page;
+  },
+
+  async lock_screen_pause(browser) {
+    // The lock screen's pause and play reach the same flag as the button.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await page.context().addInitScript(() => {
+      window.__media = {};
+      navigator.mediaSession.setActionHandler = (action, handler) => { window.__media[action] = handler; };
+    });
+    await page.reload();
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await page.evaluate(() => window.__media.pause());
+    assert.equal(await clipPaused(page), true);
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Play");
+    await swipe(page, "like");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "a lock screen pause holds across tracks");
+    await page.evaluate(() => window.__media.play());
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
     return page;
   },
 

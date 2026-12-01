@@ -8,6 +8,9 @@
 import * as api from "./api.js";
 
 export const HOLD_MS = 10000;
+/** How long the quick Undo shows after a Delete: inside the hold, so the answer
+ * it offers to take back has not been sent while it shows. */
+export const QUICK_UNDO_MS = 5000;
 const KEY = "swipe.outbox";
 const RETRY_MS = 5000;
 

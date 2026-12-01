@@ -2,7 +2,7 @@
 
 import * as api from "./api.js";
 import { bindDrag, flyOff } from "./gesture.js";
-import { Outbox, SWIPES } from "./outbox.js";
+import { Outbox, QUICK_UNDO_MS, SWIPES } from "./outbox.js";
 import { Pack } from "./pack.js";
 import { TrackQueue } from "./queue.js";
 
@@ -14,13 +14,15 @@ const under = $("#card-next");
 const SOURCE_KEY = "swipe.source";
 
 const KIND_LABEL = {
-  like: "Liked", dislike: "Disliked", skip: "Skipped", favorite: "Favourited",
+  like: "Kept", dislike: "Deleted", skip: "Skipped", favorite: "Favourited",
   vocals: "Vocals", genre: "Genre", undo: "Undone",
 };
 
 let source = readSource();
 let busy = false;
 let sheetReturn = "deck";
+// Paused by hand: holds across tracks until play is tapped.
+let paused = false;
 
 // The pack and the outbox are separate stores: a clip leaves the phone only when
 // the Mac's reply to the answers names its answer as recorded.
@@ -194,7 +196,7 @@ function renderDeck() {
   if (track && audio.dataset.id !== track.content_id) {
     audio.src = track.clipUrl;
     audio.dataset.id = track.content_id;
-    audio.play().catch(() => {});
+    if (!paused && document.visibilityState !== "hidden") audio.play().catch(() => {});
     glowFrom(track);
   }
   if (!track) {
@@ -210,12 +212,68 @@ function renderBadge() {
   badge.hidden = count === 0;
 }
 
+// Pause and play, by hand, from the lock screen, and when the app is put away.
+
+/** Play the shown card's clip, unless paused by hand or the app is put away. */
+function resume() {
+  const track = queue.current;
+  if (paused || document.visibilityState === "hidden" || !track || audio.dataset.id !== track.content_id) return;
+  audio.play().catch(() => {});
+}
+
+function setPaused(on) {
+  paused = on;
+  const button = $("#pause-button");
+  button.dataset.paused = String(on);
+  button.setAttribute("aria-label", on ? "Play" : "Pause");
+  if (on) audio.pause(); else resume();
+}
+
+$("#pause-button").addEventListener("click", () => setPaused(!paused));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") audio.pause(); else resume();
+});
+window.addEventListener("pagehide", () => audio.pause());
+if ("mediaSession" in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler("pause", () => setPaused(true));
+    navigator.mediaSession.setActionHandler("play", () => setPaused(false));
+  } catch { /* no lock screen controls */ }
+}
+
+// The quick Undo after a Delete. It shows inside the outbox's hold, so the answer
+// is still the phone's while it shows; the next swipe or its time ending dismisses it.
+
+let quick = null;
+
+function dismissUndo() {
+  if (quick) clearTimeout(quick.timer);
+  quick = null;
+  $("#quick-undo").hidden = true;
+}
+
+function offerUndo(given) {
+  dismissUndo();
+  quick = { answer: given, timer: setTimeout(dismissUndo, QUICK_UNDO_MS) };
+  $("#quick-undo").hidden = false;
+}
+
+$("#quick-undo-button").addEventListener("click", () => {
+  const given = quick && quick.answer;
+  dismissUndo();
+  if (!given || !outbox.undo(given.id)) return;
+  if (queue.restore(given.content_id)) pack.unanswer(given.id).catch(() => 0);
+  else putBack(given);
+});
+
 /** Answer the card shown with a swipe kind, after it has left the screen. */
 function answer(kind) {
   const track = queue.current;
   if (!track) return;
+  dismissUndo();
   const given = outbox.add(track, kind);
   pack.answered(track.content_id, given.id).catch(() => 0);
+  if (kind === "dislike") offerUndo(given);
   // The card is reused: it returns to the middle with no transition, the style
   // flushed before the transition is put back, or it would slide back in view.
   card.classList.add("arriving");
@@ -439,6 +497,7 @@ function historyRow(entry, { undoable = false, refused = "" } = {}) {
     undo.className = "undo";
     undo.textContent = "Undo";
     undo.addEventListener("click", () => {
+      if (quick && quick.answer.id === entry.id) dismissUndo();
       if (outbox.undo(entry.id)) {
         item.remove();
         forget(entry);

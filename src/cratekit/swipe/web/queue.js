@@ -19,6 +19,8 @@ export class TrackQueue {
     this.onChange = onChange;
     this.source = source;
     this.current = null;
+    // The card that just left, kept loaded until the next swipe so a quick undo can put it back.
+    this.last = null;
     this.ready = [];
     this.exhausted = false;
     this.error = null;
@@ -32,7 +34,8 @@ export class TrackQueue {
   reset(source) {
     this.generation += 1;
     clearTimeout(this.timer);
-    for (const track of [this.current, ...this.ready]) release(track);
+    for (const track of [this.current, ...this.ready, this.last]) release(track);
+    this.last = null;
     this.source = source;
     this.switching = this.pack.switchTo(source);
     this.current = null;
@@ -66,9 +69,10 @@ export class TrackQueue {
   /** The card leaves: the next loaded one is shown at once, and a refill is
    * started after the swipe rather than at it. */
   advance() {
-    const gone = this.current;
+    const before = this.last;
+    this.last = this.current;
     this.current = this.ready.shift() || null;
-    setTimeout(() => release(gone), 1000);
+    setTimeout(() => release(before), 1000);
     setTimeout(() => this.fill(), 350);
     this.onChange();
     return this.current;
@@ -127,6 +131,18 @@ export class TrackQueue {
     this.retry = RETRY_MS;
     this.onChange();
     return tracks.length;
+  }
+
+  /** A quick undo: the card that just left goes back on top, its clip and cover
+   * still loaded. False when it is not the last card to leave. */
+  restore(contentId) {
+    const track = this.last;
+    if (!track || track.content_id !== contentId) return false;
+    this.last = null;
+    if (this.current) this.ready.unshift(this.current);
+    this.current = track;
+    this.onChange();
+    return true;
   }
 
   failed(generation, error) {
