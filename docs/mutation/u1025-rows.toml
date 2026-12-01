@@ -1,0 +1,240 @@
+name = "u1025"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_unreadable_is_a_mark"
+description = "hand_marks.is_hand_set: an unreadable mark reads as no mark"
+file = "src/cratekit/write/hand_marks.py"
+surface = "user"
+tests = ["tests/test_hand_marks.py", "tests/test_genre_retag.py", "tests/test_tag_remap.py", "tests/test_tag_set.py"]
+old = '''    return read_mark(path, field) != ""'''
+new = '''    return bool(read_mark(path, field))'''
+
+[[rows]]
+id = "M02_mark_of_refuses"
+description = "hand_marks.mark_of: a field with no mark answers a made up tag instead of refusing"
+file = "src/cratekit/write/hand_marks.py"
+surface = "maintainer"
+tests = ["tests/test_hand_marks.py"]
+old = '''        raise ValueError(f"{field!r} has no hand mark; marked fields: {sorted(MARKS)}") from None'''
+new = '''        return f"{field}hand"'''
+
+[[rows]]
+id = "M03_stamp_format"
+description = "hand_marks.stamp: the day written without dashes"
+file = "src/cratekit/write/hand_marks.py"
+surface = "user"
+tests = ["tests/test_hand_marks.py", "tests/test_tag_set.py", "tests/test_tag_suggest.py", "tests/test_swipe_genres.py"]
+old = '''    return day.isoformat()'''
+new = '''    return day.strftime("%Y%m%d")'''
+
+[[rows]]
+id = "M04_already_needs_mark"
+description = "genre_set.plan_set: already without asking the mark"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_tag_set.py", "tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py"]
+old = '''        elif file_word == genre and row_word == genre and hand_marks.is_hand_set(
+            Path(path), "genre"
+        ):'''
+new = '''        elif file_word == genre and row_word == genre:'''
+
+[[rows]]
+id = "M05_file_writes_for_mark"
+description = "genre_set.plan_set: no file write for a file carrying the genre unmarked"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_tag_set.py", "tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py"]
+old = '''                file_writes=file_word != genre or not hand_marks.is_hand_set(Path(path), "genre"),'''
+new = '''                file_writes=file_word != genre,'''
+
+[[rows]]
+id = "M06_set_writes_mark"
+description = "genre_set.write_files: the genre written without its mark"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_tag_set.py", "tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py"]
+old = '''            path, {"genre": genre, hand_marks.mark_of("genre"): hand_marks.stamp(on)}'''
+new = '''            path, {"genre": genre}'''
+
+[[rows]]
+id = "M07_set_mark_read_back"
+description = "genre_set.write_files: the mark not read back"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_tag_set.py", "tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py"]
+old = '''            item.file_writes and hand_marks.read_mark(path, "genre") != hand_marks.stamp(on)'''
+new = '''            False'''
+
+[[rows]]
+id = "M08_record_keeps_mark"
+description = "genre_set.apply_set: the record keeps no mark before the write"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_tag_set.py", "tests/test_restore_tags.py"]
+old = '''            item.before(_mark_before(item)) for item in writes if item.file_writes'''
+new = '''            item.before() for item in writes if item.file_writes'''
+
+[[rows]]
+id = "M09_mark_before_read"
+description = "genre_set._mark_before: the old mark recorded blank whatever it was"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_tag_set.py", "tests/test_restore_tags.py"]
+old = '''    return hand_marks.read_mark(Path(item.path), "genre") or ""'''
+new = '''    return ""'''
+
+[[rows]]
+id = "M10_suggest_pick_marked"
+description = "suggest.write_files: a person's pick written with no mark"
+file = "src/cratekit/tagging/suggest.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''        if item.chosen:
+            fields[hand_marks.mark_of("genre")] = hand_marks.stamp(on)'''
+new = '''        if False:
+            fields[hand_marks.mark_of("genre")] = hand_marks.stamp(on)'''
+
+[[rows]]
+id = "M11_suggest_only_pick_marked"
+description = "suggest.write_files: the catalogue's own answer marked too"
+file = "src/cratekit/tagging/suggest.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''        if item.chosen:
+            fields[hand_marks.mark_of("genre")] = hand_marks.stamp(on)'''
+new = '''        if True:
+            fields[hand_marks.mark_of("genre")] = hand_marks.stamp(on)'''
+
+[[rows]]
+id = "M12_restore_field"
+description = "restore_tags.FIELDS: the mark is not a tag a restore puts back"
+file = "src/cratekit/core/restore_tags.py"
+surface = "user"
+tests = ["tests/test_restore_tags.py", "tests/test_tag_set.py"]
+old = '''FIELDS: tuple[str, ...] = ("title", "initialkey", "genre", "genrehand")'''
+new = '''FIELDS: tuple[str, ...] = ("title", "initialkey", "genre")'''
+
+[[rows]]
+id = "M13_restore_optional"
+description = "restore_tags._entry: the mark required, so an old record refuses"
+file = "src/cratekit/core/restore_tags.py"
+surface = "user"
+tests = ["tests/test_restore_tags.py", "tests/test_tag_set.py"]
+old = '''_OPTIONAL = frozenset({"genrehand"})'''
+new = '''_OPTIONAL = frozenset()'''
+
+[[rows]]
+id = "M14_restore_mark_text"
+description = "restore_tags._entry: a mark that is not text accepted"
+file = "src/cratekit/core/restore_tags.py"
+surface = "user"
+tests = ["tests/test_restore_tags.py"]
+old = '''    if unread:
+        raise _unreadable(record, f"entry {index} has no text for {', '.join(unread)}", key)'''
+new = '''    if False:
+        raise _unreadable(record, f"entry {index} has no text for {', '.join(unread)}", key)'''
+
+[[rows]]
+id = "M15_retag_select"
+description = "retag.select: a marked coarse file selected"
+file = "src/cratekit/tagging/retag.py"
+surface = "user"
+tests = ["tests/test_genre_retag.py", "tests/test_tag_workers.py"]
+old = '''        if _hand_set(path):
+            passed.append(Passed(path=path, reason=HAND_SET))'''
+new = '''        if False:
+            passed.append(Passed(path=path, reason=HAND_SET))'''
+
+[[rows]]
+id = "M16_retag_one"
+description = "retag.retag_one: a file marked after the selection corrected"
+file = "src/cratekit/tagging/retag.py"
+surface = "user"
+tests = ["tests/test_genre_retag.py", "tests/test_tag_workers.py"]
+old = '''    if _hand_set(candidate.path):
+        return RetagResult'''
+new = '''    if False:
+        return RetagResult'''
+
+[[rows]]
+id = "M17_retag_reason_counted"
+description = "retag_cli.REASONS: set-by-hand not counted in the job summary"
+file = "src/cratekit/tagging/retag_cli.py"
+surface = "user"
+tests = ["tests/test_tag_workers.py", "tests/test_genre_retag.py"]
+old = '''    retag.DECLINED_IN_REVIEW, retag.HAND_SET,'''
+new = '''    retag.DECLINED_IN_REVIEW,'''
+
+[[rows]]
+id = "M18_remap_settle"
+description = "remap._settle: a marked file the plan would write is planned"
+file = "src/cratekit/tagging/remap.py"
+surface = "user"
+tests = ["tests/test_tag_remap.py"]
+old = '''    if outcome == WRITE and hand_marks.is_hand_set(target, "genre"):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M19_remap_settle_any_outcome"
+description = "remap._settle: the mark asked of every read file, so an agreeing marked file is left"
+file = "src/cratekit/tagging/remap.py"
+surface = "user"
+tests = ["tests/test_tag_remap.py"]
+old = '''    if outcome == WRITE and hand_marks.is_hand_set(target, "genre"):'''
+new = '''    if hand_marks.is_hand_set(target, "genre"):'''
+
+[[rows]]
+id = "M20_remap_apply"
+description = "remap.apply: a file marked since the plan written"
+file = "src/cratekit/tagging/remap.py"
+surface = "user"
+tests = ["tests/test_tag_remap.py"]
+old = '''        if file_genres(target) != (item.current,) or hand_marks.is_hand_set(target, "genre"):'''
+new = '''        if file_genres(target) != (item.current,):'''
+
+[[rows]]
+id = "M21_remap_left"
+description = "remap.LEFT: set-by-hand not in the left warning"
+file = "src/cratekit/tagging/remap.py"
+surface = "user"
+tests = ["tests/test_tag_remap.py"]
+old = '''LEFT: tuple[str, ...] = (CHANGED_SINCE, WORD_DECLINED, AMBIGUOUS_RECORD, HAND_SET)'''
+new = '''LEFT: tuple[str, ...] = (CHANGED_SINCE, WORD_DECLINED, AMBIGUOUS_RECORD)'''
+
+[[rows]]
+id = "M22_unfile_clears_mark"
+description = "mirror_edits._write_tags: an unfile leaves the hand mark"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py"]
+old = '''    marks = [hand_marks.MARKS[name] for name in cleared if name in hand_marks.MARKS]'''
+new = '''    marks = []'''
+
+[[rows]]
+id = "M23_unfile_mark_read_back"
+description = "mirror_edits._write_tags: the cleared mark not read back"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py"]
+old = '''        not any(hand_marks.is_hand_set(path, name) for name in cleared if name in hand_marks.MARKS)
+        and '''
+new = '''        '''
+
+[[rows]]
+id = "M24_mark_field_table"
+description = "tags.FIELDS: the mark's ID3 frame spelled as another tag's"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tags.py", "tests/test_hand_marks.py", "tests/test_tag_set.py"]
+old = '''        "cratekitgenrehand", "TXXX:CratekitGenreHand", "----:com.apple.iTunes:CratekitGenreHand"'''
+new = '''        "cratekitgenrehand", "TXXX:SecondGenre", "----:com.apple.iTunes:CratekitGenreHand"'''
+
+[[rows]]
+id = "M25_set_writes_genre_too"
+description = "genre_set.write_files: the mark written and the genre left"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_tag_set.py", "tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py"]
+old = '''            path, {"genre": genre, hand_marks.mark_of("genre"): hand_marks.stamp(on)}'''
+new = '''            path, {hand_marks.mark_of("genre"): hand_marks.stamp(on)}'''

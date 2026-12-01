@@ -142,7 +142,8 @@ to) or as a closed list.
 mapping. Reads committed tagging records, resolves each recorded word under the
 current taxonomy, and rewrites a file only if it still carries what was written.
 Outcomes: `agree`, `write`, `changed-since`, `word-declined`,
-`ambiguous-record`, `file-missing`, `file-unreadable`, `outside-library`. Gated,
+`ambiguous-record`, `set-by-hand` (a file it would write carries a hand mark),
+`file-missing`, `file-unreadable`, `outside-library`. Gated,
 writes files only, records each rewrite with a **generation** one past the
 record it replaced; only the highest generation is in force, so a hand edit
 after a rewrite reads `changed-since`. Rows follow with `crate tag rows`.
@@ -1222,6 +1223,14 @@ never in `not_queued`.
 A source's read only half, `inbound_key` on its spec. Favourites' inbound half
 lists the account's hearts as an `intake.playlist` job and is queued whatever the
 outbound confirmation says (`summary.favorites.inbound`).
+
+### Hand mark
+A tag beside a field a person set, named for the field with `hand` after it
+(`genrehand`, `TXXX:CratekitGenreHand`), holding the day it was set (U1025).
+Written by `tag set`, a `tag suggest --set` pick and a phone genre through
+`swipe apply`; every automatic writer of the field asks
+`write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
+mark that cannot be read counts as a mark.
 
 ### Hand off
 `Gates.hand_off`: copies a digest compared decision from one run to a run of

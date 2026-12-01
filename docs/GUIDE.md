@@ -1639,7 +1639,8 @@ crate swipe unheart
 - **Applying the genres chosen.** In the same pass, plan, digest and gate
   (U1000), each row's latest genre answer that chose a genre is written as
   `crate tag set` writes one, the rows grouped by the genre chosen: the
-  file's genre tag, then the row's genre once the file reads back, and the
+  file's genre tag with its hand mark, so no automatic pass changes it
+  afterwards, then the row's genre once the file reads back, and the
   genre folder the row leaves recorded so `crate adopt move` takes it out
   and `crate adopt apply` files it under the new one. A refusal `tag set`
   makes before it writes stands, and stops the pass before any disliked row
@@ -2036,7 +2037,8 @@ repeatable, plans just those steps; a side with no kind named is not asked.
 - An edit on Tidal to a mirrored genre playlist retags the track: moving it
   from `Deep House Low` to `Tech House Med` gives it that genre and an energy
   that files into Med; removing it from every genre playlist clears the
-  file's genre and energy tags so `route unplaced` lists it, while
+  file's genre and energy tags, and any hand mark on them, so `route
+  unplaced` lists it, while
   rekordbox's Genre column keeps the old word until rekordbox reads the file
   again. The first organize after the
   mirror exists reads every difference as rekordbox's.
@@ -2244,8 +2246,8 @@ cannot be placed still fails the whole pass.
 | `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree. |
 | `tag suggest [--band] [--set ID=GENRE] [--catalogue]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues; writes file and row. |
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
-| `tag retag FOLDER` | Replaces a genre too coarse to be final. |
-| `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed. |
+| `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
+| `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
@@ -2266,9 +2268,30 @@ its genre on the row and the file, what changes, and the genre folder it leaves
 (the one the tree files it in under its old genre) at an explicit gate
 (`tag.set.confirm`); a row is left and named when it has left the collection,
 its file is missing or unreadable, its file holds several genres, it already
-carries the genre on both, or `--leave CONTENT_ID` holds it. The run that
+carries the genre on both and its file is marked set by hand, or `--leave
+CONTENT_ID` holds it. The run that
 applies takes the plan again and refuses `decision-stale` if anything moved.
-It writes the file's genre tag and then the row's genre and nothing else.
+It writes the file's genre tag with its hand mark, and then the row's genre,
+and nothing else.
+
+**A genre you set by hand stays set (U1025).** Every genre you choose, with
+`tag set`, with a `tag suggest --set` pick, or on the phone through `swipe
+apply`, is written with a hand mark in the file, a `CratekitGenreHand` tag
+holding the day it was set. A file that already carries the genre you name
+but no mark takes the mark alone, and its row is not written. No automatic
+pass changes a marked genre: `tag retag` passes over a marked file however
+coarse its genre (`set-by-hand`) and never asks about it, and `tag remap`
+leaves it (`set-by-hand`) even when it carries the word a tag job wrote. The
+passes that only fill a blank genre do not ask the mark; an unfile carried in
+from the account clears the mark with the genre, so they meet one only on a
+file whose genre was cleared some other way. A mark is changed only
+by choosing again, with `tag set` or the phone, which marks the new genre;
+an edit on the account that `organize` carries in, and a `taxonomy alias`
+that renames the word, are your own acts and still change it, and the mark
+stays, except that an unfile clears it. A genre you accept on a `tag retag`
+review question is not marked yet. A genre changed by hand in rekordbox itself carries no mark yet
+(#1245), and a `verified` tap on the phone marks nothing. A restore of a
+`tag set` session puts each file's mark back as it was.
 When the library has no genre row for the word yet, as for a genre folder you
 have just added to the taxonomy, the gate shows `genre_row` as `mint`, a run whose gate was declined says so
 (`set-genre-row-to-make`), and the apply makes the one genre row on the
@@ -2671,7 +2694,7 @@ it (rekordbox's analysis files) is mirrored to `analysis-share/` under
 **Restore** puts the database and its coupled state back to a recorded write
 session. It does not undo values written into audio files, with one
 exception: the title tag and key tag an `analyze adopt` session kept, and the
-genre a `tag set` session kept, are put back, for that session and for every session after it, committed or not, the
+genre and its hand mark a `tag set` session kept, are put back, for that session and for every session after it, committed or not, the
 earliest kept value winning, before the restore says it finished. A file that
 does not take its old tags back is named and the restore ends refused under
 `restore-tags-unwritten`; run the same restore again once it can be written.

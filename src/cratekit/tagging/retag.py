@@ -2,8 +2,9 @@
 
 A SECOND VERB, NOT A FLAG: ``tag folder`` fills if empty, this one corrects.
 The selection is the taxonomy's own ``is_too_coarse_as_source``, never a list
-here (R19); A BLANK GENRE IS NOT SELECTED, being ``tag folder``'s, and AN ANSWER
-ITSELF TOO COARSE IS REFUSED. A decline is a question: ONE GENRE review item
+here (R19); A BLANK GENRE IS NOT SELECTED, being ``tag folder``'s, NOR ONE A
+PERSON SET (U1025, :mod:`cratekit.write.hand_marks`), and AN ANSWER ITSELF TOO
+COARSE IS REFUSED. A decline is a question: ONE GENRE review item
 per file, offered once. :func:`apply_library` registers the ``RETAG_GENRE``
 policy, since an unregistered one skips every change; its one caller is
 ``cratekit.tagging.rows``, and :func:`plan_library` has none (R-185, R-246).
@@ -36,6 +37,11 @@ KIND = "coarse-genre"
 #: Why a file was passed over during selection.
 NO_GENRE = "no-genre"
 GENRE_SPECIFIC = "genre-specific"
+#: A genre a person set (U1025): never corrected, and never asked about. Spelled
+#: here as :data:`cratekit.write.hand_marks.SET_BY_HAND` is, and the reader
+#: imported where it is asked, since ``crate doctor --help`` loads this module and
+#: is held to a ceiling of modules; ``tests/test_genre_retag.py`` pins the two equal.
+HAND_SET = "set-by-hand"
 
 #: Why a selected file was not written.
 NO_ANSWER = "no-answer"
@@ -107,6 +113,13 @@ class RetagOutcome:
         )
 
 
+def _hand_set(path: Path) -> bool:
+    """Whether a person set the file's genre, by the one rule (U1025)."""
+    from cratekit.write import hand_marks
+
+    return hand_marks.is_hand_set(path, "genre")
+
+
 def select(root: Path, *, declared: taxonomy.Taxonomy) -> Selection:
     """Every audio file under ``root`` whose genre is too coarse to be final,
     sorted so a plan's digest is stable across two runs."""
@@ -125,6 +138,9 @@ def select(root: Path, *, declared: taxonomy.Taxonomy) -> Selection:
             continue
         if not declared.is_too_coarse_as_source(current):
             passed.append(Passed(path=path, reason=GENRE_SPECIFIC))
+            continue
+        if _hand_set(path):
+            passed.append(Passed(path=path, reason=HAND_SET))
             continue
         candidates.append(Candidate(path=path, current=current))
     return Selection(candidates=tuple(candidates), passed=tuple(passed))
@@ -230,7 +246,11 @@ def retag_one(
 ) -> RetagResult:
     """Correct ONE candidate's genre, or record why not, the policy
     :func:`retag_folder` and the job worker share. A recorded verdict is read
-    before the searcher is asked; a rejected one leaves the file alone."""
+    before the searcher is asked; a rejected one leaves the file alone. A FILE
+    MARKED SET BY HAND IS LEFT HERE TOO, on the path that writes, since a job
+    drives this one file after its selection was made (U1025)."""
+    if _hand_set(candidate.path):
+        return RetagResult(path=candidate.path, current=candidate.current, reason=HAND_SET)
     item_id = review.item_id_for(Queue.GENRE, KIND, identity_for(candidate.path))
     item = decided.get(item_id)
     answer = ""

@@ -55,6 +55,7 @@ ALL_FIELDS = {
     "drift": "variable",
     "secondgenre": "Probe Second Genre",
     "analyzed": "1",
+    "genrehand": "2026-12-01",
 }
 
 

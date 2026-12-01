@@ -220,11 +220,12 @@ def _written(
     taken = ", takes the genre row away," if written.minted else ""
     said = [warning(
         GENRE_WRITTEN,
-        f"{len(files.read_back)} file(s) carry the genre {plan.genre!r}, read back, "
+        f"{len(files.read_back)} file(s) carry the genre {plan.genre!r} marked set by "
+        f"hand, read back, "
         f"and {written.written} row(s) link it{made}, {written.read_back} read back "
         f"from the database as written, the genre and no other column; a restore "
         f"of session {written.session_id} puts the rows back{taken} and puts back "
-        f"each file's old genre, which its record keeps",
+        f"each file's old genre and hand mark, which its record keeps",
     )]
     if written.written:
         # A ROW OUTSIDE THE LIBRARY ROOT IS ONE ADOPTION LEAVES ALONE (U956), so

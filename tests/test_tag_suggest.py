@@ -593,10 +593,10 @@ def _offered(cfg: config.Config, silence: Path, *more: Track) -> dict[str, Path]
 
 
 def _refusing_writes(monkeypatch, path: Path) -> None:
-    """``tags.write_genre`` answering no for ``path`` and writing every other file."""
-    real = tags.write_genre
+    """``tags.write_tags`` answering no for ``path`` and writing every other file."""
+    real = tags.write_tags
     monkeypatch.setattr(
-        tags, "write_genre", lambda file, genre: False if file == path else real(file, genre)
+        tags, "write_tags", lambda file, fields: False if file == path else real(file, fields)
     )
 
 
@@ -623,6 +623,17 @@ def test_the_file_and_the_row_carry_the_genre_and_nothing_else_moved(acknowledge
     assert codes[0] == suggest_cli.GENRES_WRITTEN and suggest_cli.ROWS_LEFT in codes
     (record,) = session.records(cfg)
     assert record.workflow == suggest.WORKFLOW
+
+
+def test_the_catalogues_answer_is_not_marked_and_a_persons_pick_is(acknowledged, silence):
+    """U1025: only a ``--set`` pick is a genre a person set."""
+    cfg = acknowledged
+    paths = _offered(cfg, silence, Track("11", artist="The Artist"))
+    code, acted, _refused = acts([*VERB, "--set", f"11={DEEP}"], GATE)
+    assert code == int(ExitCode.OK), acted
+    assert [tags.read_genre_from_file(paths[cid]) for cid in ("10", "11")] == [MELODIC, DEEP]
+    assert tags.read_tag(paths["10"], "genrehand") is None
+    assert tags.read_tag(paths["11"], "genrehand") == date.today().isoformat()
 
 
 def test_a_declined_plan_writes_nothing_and_the_row_is_offered_again(acknowledged, silence):
@@ -759,7 +770,7 @@ def test_a_file_the_writer_says_it_wrote_and_that_does_not_read_back_leaves_its_
 ):
     cfg = acknowledged
     paths = _offered(cfg, silence)
-    monkeypatch.setattr(tags, "write_genre", lambda path, genre: True)
+    monkeypatch.setattr(tags, "write_tags", lambda path, fields: True)
     code, refused, _ = acts(VERB, GATE)
     assert code != int(ExitCode.OK) and refused["cause"]["reason"] == "tag-suggest-unwritten"
     assert refused["cause"]["detail"]["wrong"] == ["10"]
