@@ -29,10 +29,11 @@ from cratekit.deletion import run as deletion_run
 from cratekit.swipe import answers, apply_cli, auto_apply, service, store
 from cratekit.swipe import apply as engine
 from tests.cli_drive import drive
-from tests.test_genre_favorites import DEEP, FAVORITES, _closed
+from tests.test_genre_favorites import DEEP, FAVORITES, SOURCE, _closed
 from tests.test_session_ack_by_session import _backed_up
 from tests.test_swipe_apply import _database, _file, _rows, _sized, _states, _trashed
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
+from tests.test_swipe_apply_favourites import _live
 from tests.test_swipe_plan import _hand_made
 from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_swipe_plan import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -106,7 +107,7 @@ def _history(app, token: str) -> dict[str, tuple[str, str]]:
 def _ready(tree, db, cfg) -> None:
     """Rows 1 to 3 in Med, row 2 also in a playlist of yours, and row 3 already a
     favourite, so the favourites home is made."""
-    tree.playlist(DEEP, "Med", "1", "2", "3")
+    tree.playlist(DEEP, "Med", "1", "2", "3", "4")
     tree.playlist(DEEP, FAVORITES.display, "3")
     tree.source("3")
     _hand_made(db, "Warmup", "2")
@@ -168,19 +169,25 @@ def test_with_it_on_a_batch_removes_and_favourites_and_the_history_reads_applied
     tree, db, switched, tmp_path, offline
 ):
     cfg = switched
-    app, token = _served(tree, db, cfg, ("1", "dislike"), ("2", "favorite"))
+    app, token = _served(tree, db, cfg, ("1", "dislike"), ("4", "favorite"), ("2", "dislike"))
     assert "1" not in _rows(cfg) and not _file(cfg, "1").exists(), _last(cfg)
     assert len(_trashed(tmp_path, cfg, "1")) == 1
+    assert "4" in _live(cfg, SOURCE)
     last = _last(cfg)
     assert (last.outcome, last.reason) == (auto_apply.APPLIED, ""), last
     shown = _history(app, token)
-    for key in ("1:dislike", "2:favorite"):
+    for key in ("1:dislike", "4:favorite"):
         state, reason = shown[key]
         assert state == str(answers.State.APPLIED), shown
         assert reason.startswith(f"applied by app on run {last.run_id} at "), reason
     with store.open_store(cfg) as held:
         by = store.applied_by(held)
     assert {one.actor for one in by.values()} == {session.APP_ACTOR}
+    # Only the answers applied: row 2, kept by a playlist of yours, has none.
+    assert shown["2:dislike"][0] == str(answers.State.KEPT), shown
+    with store.open_store(cfg) as held:
+        applied = {one.arrival for one in store.history(held, state=answers.State.APPLIED)}
+    assert set(by) == applied
     assert {one.run_id for one in by.values()} == {last.run_id}
 
 
