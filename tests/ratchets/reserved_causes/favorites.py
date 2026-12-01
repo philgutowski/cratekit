@@ -3,6 +3,20 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-01, U989: favorites add, its plan's kind and its two refusals.
+    'favorites/add.py': [
+        'favorites-add',
+        'favorites-add-invalid',
+        'favorites-row-unknown',
+        'utf-8',
+    ],
+    # 2026-12-01, U989: favorites add's notes.
+    'favorites/add_cli.py': [
+        'favorites-add-colour-held',
+        'favorites-add-genre-skipped',
+        'favorites-add-nothing',
+        'favorites-added',
+    ],
     # 2026-11-22, U308: the literal left with the helper it moved to.
     'favorites/backfill.py': ['favorites-placement'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
@@ -56,16 +70,22 @@ KEBAB_LITERALS = {
 }
 
 NAMED_WITHOUT_OWN = {
+    # 2026-12-01, U989: favorites add's two refusals.
+    'favorites/add.py': ['favorites-add-invalid', 'favorites-row-unknown'],
     # 2026-10-16, U153: the Pink lookup and its refusal moved to colour.py.
     'favorites/colour.py': ['favorites-pink-colour-missing'],
 }
 
 NAMED_WITH_OWN = {
+    # 2026-12-01, U989: favorites add's two refusals.
+    'favorites/add.py': ['favorites-add-invalid', 'favorites-row-unknown'],
     # 2026-10-16, U153: the Pink lookup and its refusal moved to colour.py.
     'favorites/colour.py': ['favorites-pink-colour-missing'],
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-01, U989: favorites add's two refusals.
+    'favorites/add.py': ['favorites-add-invalid', 'favorites-row-unknown'],
     # 2026-10-16, U153: the Pink literal moved to colour.py, leaving cli.py this.
     'favorites/cli.py': ['outbound-item-absent'],
     'favorites/colour.py': ['favorites-pink-colour-missing'],
@@ -81,3 +101,13 @@ LITERAL_HOLDERS = {
     # 2026-11-22, U308: the literal left with the helper it moved to.
     'favorites/split.py': ['decision-stale', 'session-committed-unverified'],
 }
+
+NAMED_WITH_INTEGER = frozenset({
+    # 2026-12-01, U989: favorites add names its refusals beside the integer of its noon.
+    'favorites/add.py',
+})
+
+LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    # 2026-12-01, U989: favorites add holds its refusals beside the integer of its noon.
+    'favorites/add.py',
+})
