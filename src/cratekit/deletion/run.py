@@ -741,10 +741,11 @@ def assert_files_answerable(
     """Refuse now what would stop :func:`finish_removed`'s plan once the rows are gone.
 
     Asked BEFORE A ROW LEAVES THE COLLECTION (U991), on a copy or the write
-    handle, so a library the deletion pass cannot read refuses with nothing
+    handle, so the refusals the pass's plan would meet first refuse with nothing
     removed: every volume a rule reaches under its identity, rekordbox closed,
-    and the reference set over the active rows complete. Writes nothing, the
-    watermark included.
+    the reference set over the active rows complete, and the declines and the
+    tombstones readable. A failure the move itself meets is still met after.
+    Writes nothing, the watermark included.
     """
     rules = _rules(cfg, prefix_map)
     _assert_library_is_still(
@@ -754,6 +755,8 @@ def assert_files_answerable(
     candidate_rules.assert_complete(
         candidate_rules.reference_set(seen.active, root=cfg.library.root, prefix_map=rules, stat=stat)
     )
+    stores.decline_predicate(cfg)
+    stores.tombstone_predicate(cfg)
 
 
 def _moved_to_trash(resolved: str, *, home: Path | None) -> Path | str:

@@ -175,6 +175,21 @@ def plan_apply(
     return replace(unsigned, digest=digest_of(identity(unsigned)))
 
 
+def undone_after_removal(
+    history: Sequence[answers.Recorded], records: Sequence[session.SessionRecord]
+) -> tuple[tuple[answers.Answer, str], ...]:
+    """Each answer a swipe removal names that was settled other than applied: undone on the
+    phone after its row left, so nothing finished it. With the removal's session, to restore."""
+    named = removed_by_swipe(records)
+    return tuple(
+        (one.answer, named[one.arrival][1])
+        for one in history
+        if one.arrival in named
+        and named[one.arrival][0] == one.answer.content_id
+        and one.state not in (answers.State.WAITING, answers.State.APPLIED)
+    )
+
+
 def waiting_work(history: Sequence[answers.Recorded], records: Sequence[session.SessionRecord]) -> bool:
     """Whether a standing dislike waits, or an answer a stopped pass's removal names still waits."""
     named = removed_by_swipe(records)
@@ -227,6 +242,8 @@ class Applied:
     settled: tuple[plan.Planned, ...] = ()
     #: The applied answers whose rows a stopped pass had removed.
     finished: tuple[plan.Planned, ...] = ()
+    #: Each removed row whose answer an undo settled while the pass ran, with its session.
+    undone: tuple[tuple[answers.Answer, str], ...] = ()
 
 
 def _reason(one: plan.Planned) -> str:
@@ -288,7 +305,7 @@ def apply(
         **again.sessions,
         **{one.arrival: removal.session_id for one in again.offered if removal is not None},
     }
-    store.settle_pass(
+    moved = store.settle_pass(
         held,
         applied=[
             store.OffAccount(
@@ -305,7 +322,8 @@ def apply(
         now=timestamp(),
     )
     return Applied(
-        removal=removal, files=files, applied=done, settled=again.settled, finished=again.finishing
+        removal=removal, files=files, applied=done, settled=again.settled, finished=again.finishing,
+        undone=tuple((one.dealt, sessions[one.arrival]) for one in done if one.arrival in moved),
     )
 
 
@@ -425,5 +443,5 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 __all__ = [
     "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "identity",
-    "plan_apply", "rehearse", "removed_by_swipe", "waiting_work",
+    "plan_apply", "rehearse", "removed_by_swipe", "undone_after_removal", "waiting_work",
 ]

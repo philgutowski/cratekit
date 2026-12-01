@@ -610,3 +610,60 @@ def test_the_write_handle_replans_over_the_answers_read_again(tree, db, on, tmp_
     code, out = _answer(refused)
     assert out["cause"]["reason"] == "decision-stale", out
     assert _database(cfg) == before and _file(cfg, "1").exists()
+
+
+def _undo(tmp_path, cfg, name: str = "undo.json") -> None:
+    """Phone a takes back its dislike of row 1, through the verb a phone's sync uses."""
+    path = tmp_path / name
+    path.write_text(json.dumps({"version": answers.BATCH_VERSION, "answers": [{
+        "phone": "phone-a", "id": "u0", "content_id": "1", "artist": "", "title": "track 1",
+        "location": str(_file(cfg, "1")), "kind": "undo", "phone_time": "2026-12-01T10:30:00Z",
+    }]}), encoding="utf-8")
+    assert drive(["swipe", "record", str(path)])[0] == int(ExitCode.OK)
+
+
+def test_an_undo_that_lands_while_the_pass_runs_is_said_with_the_session(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    real = deletion_run.finish_removed
+
+    def then_undone(*args, **kwargs):
+        finished = real(*args, **kwargs)
+        _undo(tmp_path, cfg)
+        return finished
+
+    monkeypatch.setattr(deletion_run, "finish_removed", then_undone)
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    (undone,) = [w for w in out["warnings"] if w["code"] == apply_cli.UNDONE]
+    (removal,) = [r for r in session.records(cfg) if r.workflow == engine.WORKFLOW]
+    assert removal.session_id in undone["message"]
+    with store.open_store(cfg) as held:
+        dislikes = {one.answer.content_id: one.state for one in store.history(held)
+                    if one.answer.kind is answers.Kind.DISLIKE}
+        assert store.off_account(held) == ()
+    assert dislikes == {"1": answers.State.NO_EFFECT, "2": answers.State.KEPT}
+
+
+def test_a_stopped_pass_whose_dislike_was_undone_is_said_on_every_run(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    real = deletion_run.finish_removed
+
+    def stopped(*_args, **_kwargs):
+        raise RuntimeError("stopped part way")
+
+    monkeypatch.setattr(deletion_run, "finish_removed", stopped)
+    _answer(_gated())
+    monkeypatch.setattr(deletion_run, "finish_removed", real)
+    _undo(tmp_path, cfg)
+    (removal,) = [r for r in session.records(cfg) if r.workflow == engine.WORKFLOW]
+    for _ in range(2):
+        code, out = drive(VERB)
+        (undone,) = [w for w in out["warnings"] if w["code"] == apply_cli.UNDONE]
+        assert removal.session_id in undone["message"]
+    assert "1" not in _rows(cfg) and _file(cfg, "1").exists()

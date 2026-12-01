@@ -1460,9 +1460,10 @@ crate swipe apply
   state redirected, and unless the plan made there is the live plan, and the
   copy reads back sound, it stops with nothing written. The screen lists every
   offered, kept and left row with its reason; the menu bar app answers only
-  over the digest it was shown. Before the gate it also refuses what would
-  stop `delete review`'s own checks, an active row whose path cannot be
-  resolved among them, so no row leaves while its file could not be answered.
+  over the digest it was shown. Before the gate, and again before a row
+  leaves, it also refuses what would first stop `delete review`'s own plan:
+  an active row whose path cannot be resolved, a volume away, or an
+  unreadable store of declines or tombstones.
   On `apply` the plan is made again on the database opened to write, over the
   phones' answers read again, and refuses `decision-stale` if anything moved.
   Then each applied answer reads `applied`, beside a record that its version
@@ -1474,7 +1475,11 @@ crate swipe apply
   version is ambiguous) also stays, and the report names it and says that
   `delete review` does not offer it while that holds. A pass stopped after its
   removal says so, and the next run shows those rows as `finish` and completes
-  them, whatever answer another phone has given the row since. With nothing offered and nothing to finish it writes
+  them, whatever answer another phone has given the row since, unless the
+  dislike itself was undone on the phone: then the run, and every run after,
+  names the row and the session whose restore brings it back, and does
+  nothing more to it. An undo that lands while a pass runs is told the same
+  way. With nothing offered and nothing to finish it writes
   nothing, the answers included.
 
 ```bash

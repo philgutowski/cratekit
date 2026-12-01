@@ -43,6 +43,9 @@ STAYED = "swipe-apply-files-stayed"
 #: The deletion pass's category of a file no longer at its path, spelled as ``deletion.candidates`` spells it.
 GONE = "gone"
 
+#: A removed row whose dislike was undone after it left.
+UNDONE = "swipe-apply-undone-after-removal"
+
 #: Session records that could not be read, so a stopped pass's rows may go unfinished.
 RECORDS_UNREADABLE = "swipe-apply-records-unreadable"
 
@@ -133,7 +136,7 @@ def swipe_apply(ctx) -> Envelope:
     with store.open_store(cfg) as held:
         history = store.history(held)
     records, unreadable = session.scan_log(cfg)
-    warnings = _unreadable(unreadable)
+    warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
     if not engine.waiting_work(history, records):
         return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
     asked = {
@@ -171,6 +174,28 @@ def swipe_apply(ctx) -> Envelope:
     return ctx.envelope(data=data, warnings=[*warnings, *warnings_of(done)])
 
 
+def _undone(found: Any) -> list[dict[str, str]]:
+    """Every row a swipe removal took whose dislike was undone after it left, said with its session."""
+    if not found:
+        return []
+    return [
+        {
+            "code": UNDONE,
+            "message": (
+                f"{len(found)} track(s) left the collection on a swipe apply whose dislike was "
+                f"undone on the phone afterwards, so nothing more was done to them: "
+                + "; ".join(
+                    f"{answer.artist} - {answer.title} (session {session_id})"
+                    for answer, session_id in found
+                )
+                + ". If one is still out of the collection, a restore of its session brings it "
+                "back; its file is where the pass left it, and crate delete review offers one "
+                "still on disk"
+            ),
+        }
+    ]
+
+
 def _unreadable(unreadable: Any) -> list[dict[str, str]]:
     if not unreadable:
         return []
@@ -190,7 +215,10 @@ def _said(one: Any) -> str:
     """Where one removed row's file is now, and who answers it next."""
     where = one.resolved or one.row.recorded
     if str(one.category) == GONE:
-        return f"{where}: no longer at its path, so nothing was moved ({one.problem or 'gone'})"
+        return (
+            f"{where}: no longer at its path, so nothing was moved here (a pass before this one "
+            f"may have moved it to the Trash; its tombstone names where)"
+        )
     if one.deletable:
         return f"{where}: stays where it is ({one.problem}); crate delete review offers it"
     return (
@@ -224,6 +252,7 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
             ),
         }
     ]
+    found.extend(_undone(done.undone))
     stayed = list(files.stayed) if files is not None else []
     unreached = list(files.unreached) if files is not None else []
     if stayed or unreached:
@@ -248,4 +277,4 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
     return found
 
 
-__all__ = ["APPLIED", "CONFIRM_GATE", "RECORDS_UNREADABLE", "STAYED", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]
+__all__ = ["APPLIED", "CONFIRM_GATE", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]

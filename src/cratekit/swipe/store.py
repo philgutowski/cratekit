@@ -397,13 +397,27 @@ def settle_pass(
     applied: Sequence[OffAccount],
     settled: Sequence[tuple[int, State, str]],
     now: str,
-) -> None:
-    """Settle one ``swipe apply`` pass whole: each applied answer with its version's record,
-    each other with its state and reason. All or none, so a stopped pass settles nothing."""
+) -> tuple[int, ...]:
+    """Settle one ``swipe apply`` pass in one transaction: each applied answer with its
+    version's record, each other with its state and reason, so a stopped pass settles nothing.
+
+    AN ANSWER NO LONGER WAITING IS LEFT AS IT IS and its arrival returned, since an
+    undo may settle it while the pass runs; the pass then says what it did to that row.
+    """
     with store.immediate() as conn:
+        asked = [one.arrival for one in applied] + [arrival for arrival, _state, _reason in settled]
+        moved = tuple(
+            arrival
+            for arrival in asked
+            if (row := conn.execute("SELECT state FROM answers WHERE arrival = ?", (arrival,)).fetchone())
+            is not None
+            and row["state"] != State.WAITING
+        )
+        applied = [one for one in applied if one.arrival not in moved]
         _move(conn, (one.arrival for one in applied), State.APPLIED, "")
         for arrival, state, reason in settled:
-            _move(conn, (arrival,), state, reason)
+            if arrival not in moved:
+                _move(conn, (arrival,), state, reason)
         conn.executemany(
             "INSERT INTO off_account (arrival, content_id, artist, title, location, session_id, "
             "recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -412,6 +426,7 @@ def settle_pass(
                 for one in applied
             ],
         )
+    return moved
 
 
 def off_account(store: AnswerStore) -> tuple[OffAccount, ...]:

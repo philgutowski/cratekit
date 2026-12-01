@@ -25,6 +25,7 @@ KEBAB_LITERALS = {
     ],
     'swipe/apply_cli.py': [
         'swipe-apply-applied', 'swipe-apply-files-stayed', 'swipe-apply-records-unreadable',
+        'swipe-apply-undone-after-removal',
     ],
     # 2026-12-01, U988: the clip cutter and its verb joined.
     'swipe/clips.py': ['utf-8'],

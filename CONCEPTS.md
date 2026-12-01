@@ -1404,7 +1404,8 @@ offers leaves the collection through `sync removed`'s own removal, its file
 goes to its volume's Trash through `delete review`'s own checks, its version is
 tombstoned, and its answer reads `applied` beside a record that the version is
 to come off the account's playlists. Rehearsed on a copy first. A row a
-stopped pass removed is shown as `finish` and completed by the next.
+stopped pass removed is shown as `finish` and completed by the next, unless
+its dislike was undone since; that row is named with the session to restore.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,
