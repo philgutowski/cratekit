@@ -189,26 +189,62 @@ def _gone(db: Any, content_id: str) -> bool:
 
 
 def favourites_among(db: Any, declared: taxonomy.Taxonomy, content_ids: Iterable[str]) -> frozenset[str]:
-    """The rows among these that are favourites as ``sync favorites`` reads one: Pink, or a
-    member of All Favorites (U1002). A colour or a home that cannot be read names none, so a
-    doubt keeps the heart on the account."""
+    """The rows among these whose heart comes off with them (U1002): each a favourite as
+    ``sync favorites`` reads one, Pink or a member of All Favorites, named by a title that no
+    favourite the library keeps shares under the same folded artist.
+
+    EVERY DOUBT KEEPS THE HEART. A colour or a home that cannot be read names no
+    favourite, and a favourite that stays under the same name may be the same
+    recording, whose heart the account must keep.
+    """
     wanted = {str(one) for one in content_ids}
     if not wanted:
         return frozenset()
     from cratekit.favorites import colour  # noqa: PLC0415 - read only when a row leaves
 
     try:
-        pink = set(colour.pink_content_ids(db))
+        every = set(colour.pink_content_ids(db))
     except CratekitError:
-        pink = set()
+        every = set()
     try:
         home = placement.resolve_home(db, placement.source_name(declared)).source_id
     except CratekitError:
         home = ""
-    held = plan.held_memberships(db, wanted) if home else {}
+    if home:
+        every.update(
+            str(getattr(row, "ContentID", "") or "")
+            for row in db.get_playlist_songs()
+            if str(getattr(row, "PlaylistID", "") or "") == home
+            and not rb_writer.membership_removed(row)
+        )
+    kept = {_named(db, one) for one in every - wanted} - {None}
     return frozenset(
-        one for one in wanted
-        if one in pink or any(playlist == home for playlist, _name in held.get(one, ()))
+        one for one in wanted & every if (name := _named(db, one)) is not None and name not in kept
+    )
+
+
+def _named(db: Any, content_id: str) -> tuple[str, str] | None:
+    """A row's folded artist and title, or None when the title folds to nothing. An artist
+    that folds to nothing is compared as nothing, which errs toward keeping the heart."""
+    from cratekit.acquire import match  # noqa: PLC0415
+
+    row = db.get_content(ID=content_id) if content_id else None
+    if row is None:
+        return None
+    artist = match.fold(str(getattr(row, "ArtistName", "") or ""))
+    title = match.fold(str(getattr(row, "Title", "") or ""))
+    return (artist, title) if title else None
+
+
+def removed_favourites(records: Iterable[session.SessionRecord]) -> frozenset[int]:
+    """Each arrival a recorded ``swipe apply`` removal names as a favourite when it left (U1002),
+    so a row a stopped pass took out is recorded as one when the next pass finishes it."""
+    return frozenset(
+        row["arrival"]
+        for record in records
+        if record.workflow == WORKFLOW
+        for row in (record.detail.get(RECORDED_REMOVALS_KEY) or {}).get("rows") or ()
+        if isinstance(row.get("arrival"), int) and row.get("favourite") is True
     )
 
 
@@ -256,7 +292,8 @@ def plan_apply(
         voiced=voiced,
         genred=genred,
         sessions={one.arrival: named[one.arrival][1] for one in finishing},
-        leaving_favourites=favourites_among(db, declared, leaving),
+        leaving_favourites=favourites_among(db, declared, (one.content_id for one in swiped.offered))
+        | {one.content_id for one in finishing if one.arrival in removed_favourites(records)},
     )
     return replace(unsigned, digest=digest_of(identity(unsigned)))
 
@@ -306,6 +343,8 @@ def _remove(
             "arrival": one.arrival,
             "phone": one.dealt.phone,
             "answer": one.dealt.answer_id,
+            # U1002. Read again by the pass that finishes this row, should this one stop.
+            "favourite": one.content_id in planned.leaving_favourites,
         }
         for one in planned.offered
     }

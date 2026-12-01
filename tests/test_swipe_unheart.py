@@ -80,11 +80,27 @@ def test_an_ambiguous_match_leaves_the_heart_and_says_why():
     assert "2 hearts carry its ISRC" in step.why and planned.settles == (1,)
 
 
-def test_a_heart_taken_off_before_for_the_dislike_is_left_as_put_back():
-    planned = engine.plan([version("Dusk", ref="t1")], whole(("t1", "Dusk", "")),
+def test_a_version_that_had_a_heart_taken_off_is_never_matched_again():
+    """The heart there now was put back, or is another release of the ISRC: neither is taken."""
+    planned = engine.plan([version("Dusk", ref="t1", isrc="ISRC1")],
+                          whole(("t1", "Dusk", "ISRC1"), ("t2", "Dusk", "ISRC1")),
                           removed_before=lambda arrival: ("t1",))
     (step,) = planned.steps
     assert (step.action, step.why) == (engine.LEFT, engine.PUT_BACK) and not planned.takes
+    gone = engine.plan([version("Dusk", isrc="ISRC1")], whole(("t2", "Dusk", "ISRC1")),
+                       removed_before=lambda arrival: ("t1",))
+    assert not gone.takes and gone.steps[0].why == engine.PUT_BACK
+
+
+def test_two_versions_matching_one_heart_take_it_off_once():
+    planned = engine.plan(
+        [version("Dusk", arrival=1, ref="t1"), version("Dusk", arrival=2, ref="t1")],
+        whole(("t1", "Dusk", "")),
+    )
+    assert [(one.version.arrival, one.heart) for one in planned.takes] == [(1, "t1")]
+    second = planned.steps[1]
+    assert (second.action, second.why) == (engine.LEFT, engine.TAKEN_ALREADY)
+    assert planned.settles == (1, 2)
 
 
 def test_hearts_not_read_whole_plan_nothing_and_settle_nothing():
@@ -123,6 +139,13 @@ def test_the_hearts_read_whole_short_or_unreadable():
             raise RuntimeError("the catalogue could not list the account's favourites")
 
     assert engine.read(Broken()).state == unlist.UNREADABLE
+
+    class Other(FakeCatalogue):
+        def favourite_tracks(self):
+            raise refuse("internal-error", "not a listing's failure", origin=("test",))
+
+    with pytest.raises(CratekitError):
+        engine.read(Other())
 
 
 # ── The apply ────────────────────────────────────────────────────────────────
@@ -164,6 +187,19 @@ def test_an_answer_not_saying_the_heart_is_off_refuses_and_settles_nothing(insta
     assert refused.value.cause.detail["heart"] == "t1" and done.taken == []
     assert ledger.settled_hearts(installed) == frozenset()
     assert ledger.heart_removed(installed, 4) == () and "t1" in ledger.recorded_hearts(installed)
+    assert not ledger.heart_reserved(installed, "t1")
+
+
+def test_an_answer_that_is_not_true_is_not_read_as_the_heart_off(installed):
+    with pytest.raises(CratekitError):
+        engine.apply(installed, _Says(said=None), _one(), engine.Unhearted())
+    assert ledger.heart_removed(installed, 4) == ()
+
+
+def test_the_apply_through_the_real_client_reserves_each_heart_it_asks(installed):
+    adapter, favorites = _client(installed, "t1", "t2")
+    done = engine.apply(installed, adapter, _one(), engine.Unhearted())
+    assert done.taken == ["t1"] and favorites.asked == ["t1"] and favorites.hearts == ["t2"]
     assert not ledger.heart_reserved(installed, "t1")
 
 
@@ -335,6 +371,21 @@ def test_a_failure_part_way_names_what_came_off(scene, monkeypatch):
     assert "1 heart(s) were taken off" in out["cause"]["message"]
     assert out["cause"]["detail"]["taken"] == ["t1"]
     assert ledger.settled_hearts(scene.cfg) == frozenset()
+    # The rerun matches the first again by nothing, put back or not, and takes the second.
+    monkeypatch.setattr(scene.account, "remove_heart", real)
+    code, out = _decide(drive(VERB)[1], "apply")
+    assert code == int(ExitCode.OK), out
+    steps = {one["arrival"]: (one["action"], one.get("why")) for one in out["data"]["items"]}
+    assert steps == {1: (engine.LEFT, engine.PUT_BACK), 2: (engine.TAKE, None)}
+    assert scene.account.removed == ["t1", "t2"]
+    assert ledger.settled_hearts(scene.cfg) == frozenset({1, 2})
+
+
+def test_a_reservation_left_standing_is_released_even_with_nothing_waiting(scene):
+    ledger.reserve_heart_removal(scene.cfg, 9, "t1")
+    code, out = drive(VERB)
+    assert code == int(ExitCode.OK) and out["data"]["totals"]["queued"] == 0, out
+    assert not ledger.heart_reserved(scene.cfg, "t1")
 
 
 # ── The client's one heart removal ───────────────────────────────────────────
@@ -378,8 +429,10 @@ def test_the_client_refuses_a_heart_no_reservation_names_before_any_call(install
 def test_the_client_takes_off_a_reserved_heart_and_a_refused_answer_raises(installed):
     ledger.reserve_heart_removal(installed, 4, "t1")
     adapter, favorites = _client(installed, "t1")
+    adapter._hearts = {"t1"}
     assert adapter.remove_heart("t1") is True
     assert favorites.asked == ["t1"] and favorites.hearts == []
+    assert not adapter.has_heart("t1"), "the read the next heart is judged by forgets it"
     adapter, favorites = _client(installed, "t1", answer=False)
     with pytest.raises(CratekitError):
         adapter.remove_heart("t1")

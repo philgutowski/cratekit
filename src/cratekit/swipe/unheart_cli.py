@@ -5,9 +5,10 @@ The rules are :mod:`cratekit.swipe.unheart`'s; this is the order a person meets 
 * the favourites ``swipe apply`` recorded and no pass settled are read from the
   answers store and the outbound ledger; none is a no op that reads nothing
   from the account and asks no gate;
-* a heart reservation a stopped run left standing is released;
+* a heart reservation a stopped run left standing is released, first, on every run;
 * the session records name the download report of each version's file, for its
-  provider id and ISRC;
+  provider id and ISRC, where a playlist job downloaded it; a file the hearts
+  job downloaded is matched by its artist and title alone;
 * the account's hearts are read once, whole, through ``intake``'s reader; no
   playlist is read;
 * the explicit gate ``swipe.unheart.confirm`` over the digest, every heart
@@ -49,14 +50,14 @@ def swipe_unheart(ctx) -> Envelope:
     cfg = config.load()
     with store.open_store(cfg) as held:
         recorded = store.off_account(held)
+    # A RESERVATION STILL STANDING IS A RUN STOPPED MID CALL: released on every
+    # run, so it vouches for nothing past its own, waiting work or none.
+    ledger.release_heart_reservations(cfg)
     waiting = engine.queued(recorded, ledger.settled_hearts(cfg))
     if not waiting:
         return ctx.envelope(
             data=engine.payload(engine.Plan(), digest_of), outcome=Outcome.NO_OP
         )
-    # A RESERVATION STILL STANDING IS A RUN STOPPED MID CALL: released before the
-    # hearts are read again, so it vouches for nothing past its own run.
-    ledger.release_heart_reservations(cfg)
     records, _unreadable = session.scan_log(cfg)
     found = removed.downloaded(cfg, records)
     from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable

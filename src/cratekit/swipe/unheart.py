@@ -2,7 +2,8 @@
 
 ``swipe apply`` records each version a dislike took out of the collection, and
 whether it was a favourite when it left (:func:`cratekit.swipe.store.off_account`),
-read as ``sync favorites`` reads one: Pink, or a member of All Favorites. Its
+read as ``sync favorites`` reads one, Pink or a member of All Favorites, and
+kept by no other favourite of the same name (:func:`cratekit.swipe.apply.favourites_among`). Its
 heart on the account then goes too, at the next attended sync (decision 11 of
 the swipe app, #1148), so the account keeps no favourite the library gave up.
 
@@ -23,12 +24,15 @@ and the plan says so.
 THE PLAN READS AND WRITES NOTHING. Its digest binds the explicit gate. The apply
 reserves each heart in the outbound ledger before the call, the one record the
 client takes as vouching for taking a heart off, and records what the account
-said, releasing the reservation either way. A heart taken off once for a
-version is never taken off again: one there now was put back by a person.
+said, releasing the reservation either way. One heart at most is ever taken
+off for a version: once one is, the version is not matched again, since a
+heart there now was put back by a person or is another release's. Two
+versions matching one heart take it off once.
 
-A HEART TAKEN OFF LEAVES THE LEDGER'S RECORDED HEARTS too, so if the library
-still holds a favourite that matches it, the next ``sync favorites`` hearts it
-again rather than reading it as hearted already.
+A FAVOURITE THE LIBRARY KEEPS UNDER THE SAME NAME keeps the heart: ``swipe apply``
+records such a version as no favourite. A heart taken off also leaves the
+ledger's recorded hearts, so should another favourite still match it, the next
+``sync favorites`` hearts it again rather than reading it as hearted already.
 
 Layer: swipe. It opens no database and calls no account itself; the verb hands
 it the read and the client.
@@ -57,11 +61,14 @@ HEARTS = "the account's favourites"
 TAKE = unlist.TAKE
 LEFT = unlist.LEFT
 
-#: Why a version's heart is left when it was taken off once before.
+#: Why a version's heart is left when one was taken off for it before: the heart
+#: there now was put back by a person, or is another release's.
 PUT_BACK = (
-    "its heart was taken off before for this dislike, so the heart there now was put back "
-    "by a person"
+    "a heart was taken off before for this dislike, so no other is taken for it; one "
+    "there now was put back by a person"
 )
+#: Why a version's heart is left when an earlier version of this pass takes it.
+TAKEN_ALREADY = "an earlier disliked favourite of this pass takes this heart off"
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,11 +151,18 @@ def plan(
     if not hearts.whole:
         return Plan(left=hearts, queued=len(waiting))
     steps: list[Step] = []
+    taking: set[str] = set()
     for version in waiting:
-        take, why = unlist.matched(version, hearts.tracks)
-        if take and take[0] in set(removed_before(version.arrival)):
+        # ONE HEART PER DISLIKE, EVER: a version that had one taken off is not
+        # matched again, so a rerun after a failure never takes a second.
+        if removed_before(version.arrival):
             steps.append(Step(version, LEFT, why=PUT_BACK))
+            continue
+        take, why = unlist.matched(version, hearts.tracks)
+        if take and take[0] in taking:
+            steps.append(Step(version, LEFT, heart=take[0], why=TAKEN_ALREADY))
         elif take:
+            taking.add(take[0])
             steps.append(Step(version, TAKE, heart=take[0]))
         elif why:
             steps.append(Step(version, LEFT, why=why.replace("listed tracks", "hearts")))
@@ -243,6 +257,6 @@ def shown(planned: Plan) -> dict[str, Any]:
 
 
 __all__ = [
-    "HEARTS", "LEFT", "PUT_BACK", "Plan", "Step", "TAKE", "Unhearted", "apply", "payload",
+    "HEARTS", "LEFT", "PUT_BACK", "Plan", "Step", "TAKE", "TAKEN_ALREADY", "Unhearted", "apply", "payload",
     "plan", "queued", "read", "shown",
 ]

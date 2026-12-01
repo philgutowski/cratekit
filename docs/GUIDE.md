@@ -1480,7 +1480,9 @@ crate swipe unheart
   Then each applied answer reads `applied`, beside a record that its version
   is to come off the account's playlists (read by `crate swipe unlist`, a
   later step of the sync pass), marked a favourite when the row was Pink or
-  in All Favorites, so `crate swipe unheart` takes its heart off too, and each kept or `no effect` answer reads its reason; a `left` one
+  in All Favorites and no favourite the library keeps carries its artist and
+  title (a row a stopped pass removed is marked as that pass read it), so
+  `crate swipe unheart` takes its heart off too, and each kept or `no effect` answer reads its reason; a `left` one
   stays waiting. A file the Trash refuses stays where it is, is named in the
   report, and `crate delete review` offers it later. A file the deletion pass
   will not call the row's (its size differs, another row points at it, its
@@ -1581,11 +1583,15 @@ crate swipe unheart
   fewer than it counts, and then nothing settles. A heart is found as
   `swipe unlist` finds a track; two candidates are a doubt, and the heart
   stays. Each removal is reserved in the outbound ledger just before the
-  account is asked, the one record the client takes it on, and a heart taken
-  off once for a version is never taken off again, since one there later was
-  put back by a person. A heart taken off leaves the ledger's recorded
-  hearts, so if the library still holds a favourite that matches it, the next
-  `crate sync favorites` hearts it again. Nothing else ever removes a heart:
+  account is asked, the one record the client takes it on. At most one heart
+  is ever taken off for a version, and two versions matching one heart take
+  it off once; once a version's heart is off it is not matched again, since a
+  heart there later was put back by a person. A favourite the library keeps
+  under the same artist and title keeps the heart, and a heart taken off
+  leaves the ledger's recorded hearts, so should another favourite still
+  match it, the next `crate sync favorites` hearts it again. A file the
+  hearts job downloaded carries no provider id or ISRC in its report, so it
+  is matched by artist and title alone. Nothing else ever removes a heart:
   `sync favorites` stays add only. It writes the account, so a cloud session
   never runs it; it is a step of the attended sync pass, after `swipe unlist`.
 
