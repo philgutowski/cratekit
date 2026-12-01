@@ -1462,8 +1462,9 @@ crate swipe apply
   state redirected, and unless the plan made there is the live plan, and the
   copy reads back sound, it stops with nothing written. The screen lists every
   offered, kept and left row with its reason; the menu bar app answers only
-  over the digest it was shown. Before the gate, and again before a row
-  leaves, it also refuses what would first stop `delete review`'s own plan:
+  over the digest it was shown. When a row leaves or a stopped one finishes,
+  it also refuses, before the gate and again before the row leaves, what
+  would first stop `delete review`'s own plan:
   an active row whose path cannot be resolved, a volume away, or an
   unreadable store of declines or tombstones.
   On `apply` the plan is made again on the database opened to write, over the
@@ -1501,7 +1502,8 @@ crate swipe apply
   next run and applies their answers. A row already placed still has its
   answer applied. The genre Favorites are added as `favorites add` adds
   them: a skip is said, the placement stands, and `crate favorites refresh`
-  adds what is owed.
+  adds what is owed. A favorite undone on the phone while the pass runs is
+  named, with the session whose restore takes its placement back out.
 
 ```bash
 crate swipe playlists

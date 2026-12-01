@@ -324,7 +324,10 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                     f"as the undo left it: "
                     + "; ".join(f"{one.dealt.artist} - {one.dealt.title}" for one in done.unfavoured)
                     + (
-                        f". A restore of session {done.placed.session_id} takes the placement back out"
+                        f". A restore of session {done.placed.session_id} takes the placement back "
+                        f"out of All Favorites and its month; its genre folder's Favorites, added "
+                        f"after the pass, keep it until crate favorites refresh takes out what is no "
+                        f"longer a favourite"
                         if done.placed is not None
                         else ""
                     )

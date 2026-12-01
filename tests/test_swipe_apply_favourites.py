@@ -354,3 +354,17 @@ def test_the_gate_asks_about_favourites_too():
     entry = registry.entry("swipe.apply")
     (gate,) = [one for one in entry.gates if one.name == apply_cli.CONFIRM_GATE]
     assert "favourites" in gate.prompt and "favourite" in entry.summary
+
+
+def test_the_renumbered_count_says_it_is_read_before_the_favourites_are_placed(
+    home, db, tmp_path, offline
+):
+    """Row 3, in All Favorites, leaves; row 2 is placed after it first, so the pass renumbers one more."""
+    cfg = home
+    _ready(db, cfg)
+    _record(tmp_path, cfg, ("3", "dislike", "2026-11-20T10:00:00Z"),
+            ("2", "favorite", "2026-11-20T10:01:00Z"))
+    shown = _gated()["cause"]["detail"]["shown"]
+    said = shown["memberships renumbered"]
+    assert isinstance(said, str) and said.endswith("before the favourites are placed; the rehearsal's count is the pass's")
+    assert shown["rehearsal"]["memberships renumbered"] == int(said.split()[0]) + 1
