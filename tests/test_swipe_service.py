@@ -18,7 +18,7 @@ import pytest
 
 from cratekit.core import config
 from cratekit.core.exit_codes import ExitCode
-from cratekit.swipe import clips, phones, serve_cli, service, store
+from cratekit.swipe import answers, clips, phones, serve_cli, service, store
 from tests.test_swipe_deck import _drive, library  # noqa: F401 - the disposable library
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
@@ -253,6 +253,20 @@ def test_a_revoke_keeps_that_phones_waiting_answers_and_no_others(served):
         phones.revoke(held, lost, NOW + timedelta(minutes=1))
         assert {(one.answer.phone, one.answer.answer_id): (one.state, one.reason)
                 for one in store.history(held)} == shown
+
+
+def test_an_answer_recorded_after_its_phones_revoke_is_kept(served):
+    """R-2270: a batch naming a revoked phone that reaches ``swipe record`` later is kept."""
+    lost, _token = _pair(served, "lost")
+    other, _kept = _pair(served, "other")
+    with store.open_store(served.cfg) as held:
+        phones.revoke(held, lost, NOW)
+        sent = json.dumps(_batch(_answer(lost, "a", "dislike"), _answer(other, "a", "dislike")))
+        replies = store.record(held, answers.parse_batch(sent, lambda _genre: False),
+                               now="2026-12-01T12:01:00Z")
+        assert [reply.detail for reply in replies] == [store.REVOKED, ""]
+        shown = {one.answer.phone: (one.state, one.reason) for one in store.history(held)}
+    assert shown == {lost: (store.State.KEPT, store.REVOKED), other: (store.State.WAITING, "")}
 
 
 def test_the_header_name_is_read_in_any_case(served):

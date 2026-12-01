@@ -31,3 +31,12 @@ old = '''            "SELECT arrival FROM answers WHERE phone = ? AND state = ? 
             (phone, str(State.WAITING)))'''
 new = '''            "SELECT arrival FROM answers WHERE phone = ? AND state != ? ORDER BY arrival",
             (phone, ""))'''
+
+[[rows]]
+id = "A4_late_record_waits"
+description = "_record_one: drop the revoked check, so swipe record of a revoked phone's answer leaves it waiting"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_swipe_apply.py"]
+old = '''        if _revoked(conn, answer.phone):'''
+new = '''        if False:'''

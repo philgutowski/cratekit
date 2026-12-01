@@ -1600,9 +1600,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   by its id, its label and when it was paired or revoked, never a token;
   `--revoke` refuses that phone on every route from then on, and pairing again
   gives it a new id. Every answer of that phone still waiting is kept at the
-  revoke, its reason naming the revoke, so `swipe apply` never applies it; an
-  answer applied before the revoke stays applied. Every route but pairing and the app's own files needs the
-  token. A batch naming any phone but the one sending it is refused whole and
+  revoke, its reason naming the revoke, and one `swipe record` brings in
+  naming it later is kept the same way, so `swipe apply` applies none of
+  them; an answer applied before the revoke stays applied. Every route but
+  pairing and the app's own files needs the token. A batch naming any phone but the one sending it is refused whole and
   nothing in it is recorded; the phone then sends each answer alone, so an
   answer held under an old pairing stays in its History with the Mac's reason.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone

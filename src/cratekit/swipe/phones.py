@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from cratekit.core.cause import refuse
-from cratekit.swipe.store import AnswerStore, keep_waiting_of
+from cratekit.swipe.store import REVOKED, AnswerStore, keep_waiting_of
 
 _ORIGIN = ("swipe", "phones")
 
@@ -37,8 +37,6 @@ CODE_DIGITS = 8
 CODE_SECONDS = 300
 CODE_TRIES = 5
 
-#: The reason each answer of a revoked phone still waiting is kept (R-2270).
-REVOKED = "its phone was revoked before it was applied"
 
 #: The longest label a phone may give itself; a longer one is cut.
 NAME_LIMIT = 64
