@@ -911,3 +911,46 @@ Ledger only.
 **Measured cost.** Driven with the `top_inset` scenario's WebKit emulation: the close button's top is at 10px and the heading's at 15.5px in a Safari tab, under the blur; in the Home Screen app they sit at 69px. The card named only the top bar, and #1236 edits the same files next, so it was left. Nothing is lost; the close button reads washed out.
 
 **Closes when:** `.sheet` pads `max(env(safe-area-inset-top), var(--top-floor))`, with a scenario that opens a sheet in a Safari tab. Ledger only.
+
+---
+
+## R-2335. The glance reads whether answers apply on their own from the setting, the phone from the running service
+
+**Found:** at the review of #1204, U1009, 2026-12-01.
+
+**The mechanism.** `swipe/status.py`'s `facts` takes `on`, whether a phone's
+sync applies on its own. `crate status`'s glance passes `swipe.auto_apply` as
+the configuration reads it now; `crate swipe serve` passes whether it built a
+runner, which it does once, when it starts. A setting turned on while the
+service runs reads `none` in the glance and `needs_person` on the phone, and
+nothing applies the answers until the service is restarted. Turned off, both
+read `needs_person`, since U994's run keeps an `off` outcome.
+
+**Measured cost.** Driven by the review as a unit probe only. No menu bar
+app reads the glance yet (U1011 is on hold), so nobody sees the glance's
+word today.
+
+**Closes when:** the service records whether its runner is live where the
+glance can read it, or reads the setting before each run decides, so both
+read one fact. Ledger only.
+
+---
+
+## R-2336. The swipe waiting reason is the last unattended run's, not a reading of the Mac now
+
+**Found:** building #1204, U1009, 2026-12-01.
+
+**The mechanism.** `swipe/status.py` reads `rekordbox_open` or
+`backup_stale` off the last unattended run U994 recorded. Once rekordbox is
+quit or a backup made, the phone's line and the glance's `swipe.reason` (and
+`attention: swipes-waiting`) still say it until the next batch a phone sends
+starts a run, as U994's wait lifts only then. The card names the reason U994
+records, so this was the conservative reading.
+
+**Measured cost.** Not driven live. The glance's own `rekordbox` and
+`backup` keys read the Mac now beside it, so a reader of the glance can see
+both; the phone sees only the recorded reason.
+
+**Closes when:** a wait lifts on its own (a run tried when rekordbox quits or
+a backup lands), or the reason is shown with the time it was recorded.
+Ledger only.
