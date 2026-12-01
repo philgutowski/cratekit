@@ -94,7 +94,7 @@ extension CrateRunner {
         posix_spawn_file_actions_adddup2(&actions, stdout, 1)
         posix_spawn_file_actions_adddup2(&actions, stderr, 2)
         // ITS OWN PROCESS GROUP, so the app quitting never ends a pass (U967).
-        var flags = Int32(POSIX_SPAWN_SETPGROUP)
+        var flags = Int32(0)
         #if canImport(Darwin)
             // Only the three descriptors above reach the child.
             flags |= Int32(POSIX_SPAWN_CLOEXEC_DEFAULT)
