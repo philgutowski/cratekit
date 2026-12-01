@@ -461,8 +461,7 @@ def test_installed_warns_when_the_plist_is_there_and_not_loaded(mac, agents):
 
 
 @pytest.mark.parametrize(("verb", "flag"), [("show", "--installed"), ("remove", "--uninstall")])
-def test_the_core_schedule_verbs_reach_the_login_item_with_the_module_off(verb, flag, mac,
-                                                                           agents):
+def test_the_core_schedule_verbs_reach_the_login_item(verb, flag, mac, agents):
     exited(drive(["swipe", "serve", "--install"]))
     mac.said.clear()
 
@@ -480,3 +479,33 @@ def test_the_core_verb_names_itself_in_a_refusal(monkeypatch, probed):
     envelope = exited(drive(["schedule", "remove", "--swipe-serve"]), ExitCode.PRECONDITION)
     assert _reason(envelope) == "swipe-login-item-unsupported"
     assert "crate schedule remove --swipe-serve" in envelope["cause"]["message"]
+
+
+@pytest.mark.parametrize("name", ["schedule.show", "schedule.remove"])
+def test_the_core_verbs_stay_core_so_the_module_switched_off_cannot_hide_them(name):
+    """Round one's blocking finding: the item must stay reachable with the swipe module off."""
+    assert registry.entry(name).module_id is None
+
+
+def test_launchd_unreadable_after_an_answered_bootout_keeps_the_plist(mac, agents,
+                                                                     monkeypatch):
+    exited(drive(["swipe", "serve", "--install"]))
+    real = mac.__call__
+
+    def unreadable_after_bootout(*args: str) -> schedule.Answer:
+        if args[0] == "print" and "bootout" in mac.words():
+            mac.said.append(args)
+            return schedule.Answer(5, "Input/output error")
+        return real(*args)
+
+    monkeypatch.setattr(schedule, "launchctl", unreadable_after_bootout)
+    envelope = exited(drive(["swipe", "serve", "--uninstall"]), ExitCode.PRECONDITION)
+
+    assert _reason(envelope) == "swipe-login-item-launchctl-failed"
+    assert "launchctl answered 5, Input/output error" in envelope["cause"]["message"]
+    assert (agents / swipe_login.PLIST_NAME).exists()
+
+
+def test_the_core_show_with_nothing_installed_probes_the_default_port(mac, agents, probed):
+    envelope = exited(drive(["schedule", "show", "--swipe-serve"]))
+    assert _summary(envelope)["port"] == service.DEFAULT_PORT and probed == [8473]

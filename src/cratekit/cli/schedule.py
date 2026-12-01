@@ -5,7 +5,10 @@
 ``remove`` boots it out and deletes the plist. The agent runs exactly the
 absolute ``crate`` with ``sync night`` and nothing else, so every limit is the
 night verb's own. Only the person's own LaunchAgents directory and GUI domain
-are touched, and all three verbs refuse root.
+are touched, and all three verbs refuse root. ``show --swipe-serve`` and
+``remove --swipe-serve`` read and remove the swipe service's login item instead
+(U1008, :mod:`cratekit.cli.swipe_login`), so it stays reachable with the swipe
+module switched off.
 
 Install and remove hold the staging lock while booting out, so a night in
 progress is never cut short. Success means the plist is written and launchd

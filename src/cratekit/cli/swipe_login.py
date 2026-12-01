@@ -171,7 +171,7 @@ def _launchd_only(ctx: Context) -> None:
             "swipe-login-item-unsupported",
             f"crate {flag} needs launchd, which is macOS's; this is {running}, "
             "so there is no login item here",
-            steps=("run crate swipe serve in a terminal, or from this platform's own service manager",),
+            steps=("run crate swipe serve by hand, or from this platform's own service manager",),
             origin=_ORIGIN,
             detail={"platform": running},
         )
@@ -194,7 +194,7 @@ def _launchctl_failed(what: str, answer: schedule.Answer | None) -> Exception:
     return refuse(
         "swipe-login-item-launchctl-failed",
         f"{what}: {said}",
-        steps=("read crate swipe serve --installed, then run the verb again",),
+        steps=("read crate schedule show --swipe-serve, then run the verb again",),
         origin=_ORIGIN,
         detail={"launchctl_code": answer.code, "launchctl_words": answer.words},
     )
