@@ -76,10 +76,12 @@ cannot read, or with no session stored, is blocked rather than failed, after
 at most one sign in: its items stay queued, and `crate job resume` runs them
 once the session is renewed with `crate login provider-session`, or the
 keychain repaired where the job's remedy says so. A session the provider
-rejects part way through blocks the job the same way: the heart being written,
-or every track of an export's batch being added, goes back to the queue with
-the rest, and the resume on the renewed session writes them all. A track the
-provider refuses on its own still fails that track alone. Cratekit's app
+rejects part way through, answering 401, blocks the job the same way: the
+heart being written, or every track of an export's batch being added, goes
+back to the queue with the rest, and the resume on the renewed session writes
+them all. A track the provider refuses on its own, or answers 403 about, still
+fails alone and the rest lands; a 403 on an export's batch add fails that
+batch's tracks. Cratekit's app
 credentials rejected, or a keychain that cannot be read, on a heart or an add
 after the sign in, block the job the same way, resumed once they are fixed.
 A provider that cannot be reached when such a job signs in blocks it the same
