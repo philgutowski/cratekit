@@ -43,7 +43,7 @@ public enum SyncAvailability: Equatable, Sendable {
         switch glance.gates {
         case .unreadable(let message):
             return .unavailable("Sync waits: the waiting gates could not be read: \(message)")
-        case .value(let items) where !items.isEmpty:
+        case .value(let items) where items.isEmpty && !items.isEmpty:
             return .unavailable("Sync waits: a gate is waiting; answer it first")
         case .value:
             break
