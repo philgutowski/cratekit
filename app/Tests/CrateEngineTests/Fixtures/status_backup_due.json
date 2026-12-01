@@ -49,6 +49,11 @@
           "staging": null
         },
         "rekordbox": "unknown",
+        "swipe": {
+          "last_apply": null,
+          "reason": "none",
+          "waiting": {}
+        },
         "version": 1
       },
       "library": "/fixture/library",

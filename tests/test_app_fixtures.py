@@ -38,7 +38,7 @@ from cratekit.core import backup_facts, config, jobs, processes
 from cratekit.core.cause import Cause, Remediation
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.core.taxonomy import default_taxonomy
-from tests import doctor_machines
+from tests import _mounts, doctor_machines
 from tests.test_doctor import document_for, seed_taxonomy
 from tests.test_reports_cli import _one_folder_export
 
@@ -220,6 +220,9 @@ def status_of(prepare: Callable[[pytest.MonkeyPatch], None], word: str) -> dict[
     """``crate status`` after ``prepare``, at the held clock, reading ``word``."""
     with pytest.MonkeyPatch.context() as patch:
         _held_clock(patch)
+        # The backup record is on the library volume, read only while the
+        # root is that volume (U980), as tests/test_status_glance.py stands it in.
+        _mounts.recorded_volume(patch, config.load().library.root, doctor_machines.VOLUME)
         prepare(patch)
         document = emitted(["status"])
     assert document["exit_code"] == 0, document

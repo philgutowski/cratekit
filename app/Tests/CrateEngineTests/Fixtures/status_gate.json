@@ -90,6 +90,11 @@
           "staging": "/fixture-staging"
         },
         "rekordbox": "closed",
+        "swipe": {
+          "last_apply": null,
+          "reason": "none",
+          "waiting": {}
+        },
         "version": 1
       },
       "library": "/fixture/library",

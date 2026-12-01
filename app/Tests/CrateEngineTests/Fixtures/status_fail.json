@@ -79,6 +79,11 @@
         "rekordbox": {
           "unreadable": "RuntimeError: the process table could not be read"
         },
+        "swipe": {
+          "last_apply": null,
+          "reason": "none",
+          "waiting": {}
+        },
         "version": 1
       },
       "library": "/fixture/library",
