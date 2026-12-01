@@ -27,8 +27,8 @@ description = "the account ask: send the refresh token, not the access token the
 file = "src/cratekit/acquire/streamrip.py"
 surface = "user"
 tests = ["tests/test_account_binding.py", "tests/test_adapter_contract.py"]
-old = '''            confirmed = self._run(self._ask_account(self._client, stored["access_token"]))'''
-new = '''            confirmed = self._run(self._ask_account(self._client, tidal.refresh_token))'''
+old = '''                self._ask_account(self._client, stored["access_token"])'''
+new = '''                self._ask_account(self._client, tidal.refresh_token)'''
 
 [[rows]]
 id = "M4_lossy_fallback_downloads"
@@ -36,8 +36,10 @@ description = "fetch: drop the check of the extension streamrip handed a lossles
 file = "src/cratekit/acquire/streamrip.py"
 surface = "user"
 tests = ["tests/test_adapter_contract.py"]
-old = '''        if self._tier >= LOSSLESS_TIER_FLOOR and extension != LOSSLESS_EXTENSION:'''
-new = '''        if False:'''
+old = '''            and extension != LOSSLESS_EXTENSION
+        ):'''
+new = '''            and False
+        ):'''
 
 [[rows]]
 id = "M5_unread_quality_is_lossless"
@@ -78,3 +80,12 @@ old = '''        if moment.tzinfo is None:
             moment = moment.replace(tzinfo=timezone.utc)'''
 new = '''        if False:
             moment = moment.replace(tzinfo=timezone.utc)'''
+
+[[rows]]
+id = "M9_gate_not_asked"
+description = "authenticate: never ask the provider gate before opening the client"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_adapter_contract.py", "tests/test_account_binding.py"]
+old = '''        provider_gate.Gate(self._settings.gate).assert_open()'''
+new = '''        pass'''
