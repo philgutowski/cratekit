@@ -160,7 +160,8 @@ def test_the_settings_default_to_the_cards_waits_and_refuse_a_day_below_one():
             held.unanswered_days) == (7, 180, 365, 365, 14)
     assert config._validate_swipe({"swipe": {"skip_days": 0}})
     assert config._validate_swipe({"swipe": {"like_days": True}})
-    assert config._validate_swipe({"swipe": {"skip_days": 3}}) == []
+    assert config._validate_swipe({"swipe": {"skip_days": 3650}}) == []
+    assert config._validate_swipe({"swipe": {"skip_days": 3651}})
 
 
 # ── the verbs, on a disposable database built by the test ────────────────────
@@ -270,3 +271,67 @@ def test_the_deal_verbs_open_the_database_only_through_a_read_only_copy():
               if isinstance(node, ast.Attribute)
               and isinstance(node.value, ast.Name) and node.value.id == "rb_writer"}
     assert called == {"read_only_copy", "live_db_path", "playlist_kind", "node_removed"}
+
+
+def test_the_settings_waits_reach_the_deal(library):
+    # The fixture's settings hold a skip for 3 days, not the default 7.
+    with store.open_store(library) as opened:
+        _record(opened,
+                _answer("a", "skip", content_id="1", at=datetime.now(timezone.utc) - timedelta(days=4)),
+                _answer("b", "skip", content_id="2", at=datetime.now(timezone.utc) - timedelta(days=2)))
+    code, out, err = _drive(["swipe", "deal", "phone-a"])
+    assert code == int(ExitCode.OK), err or out
+    assert [item["content_id"] for item in json.loads(out)["data"]["items"]] == ["1"]
+
+
+def _set_location(library, content_id, location):
+    from pyrekordbox.db6 import tables
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    engine = create_engine(f"sqlite:///{rb_writer.live_db_path()}")
+    with Session(engine) as session:
+        session.query(tables.DjmdContent).filter_by(ID=content_id).update(
+            {"FolderPath": location})
+        session.commit()
+    engine.dispose()
+
+
+@pytest.mark.parametrize(("above", "said"), [(0, "yes"), (-1, "no")])
+def test_the_model_vocals_answer_is_the_files_level_against_the_cut(
+        library, monkeypatch, above, said):
+    from cratekit.swipe import deal_cli
+    from cratekit.write.metadata_cli import vocal_cut
+
+    track = library.library.root / "Music" / "a.flac"
+    track.write_bytes(b"synthesized")
+    _set_location(library, "2", str(track))
+    cut = vocal_cut(library)
+    monkeypatch.setattr(deal_cli.tags, "read_vox_from_file", lambda path: int(cut) + above)
+    code, out, err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
+    assert code == int(ExitCode.OK), err or out
+    assert json.loads(out)["data"]["items"][0]["vocals"] == said
+
+
+def test_a_location_that_will_not_decode_answers_no_vocals_reading(library):
+    _set_location(library, "2", "file://nas/Music/x.flac")
+    code, out, err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
+    assert code == int(ExitCode.OK), err or out
+    assert json.loads(out)["data"]["items"][0]["vocals"] is None
+
+
+def test_a_removed_playlist_is_not_listed_and_not_dealt_from(library):
+    from pyrekordbox.db6 import tables
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    engine = create_engine(f"sqlite:///{rb_writer.live_db_path()}")
+    with Session(engine) as session:
+        session.query(tables.DjmdPlaylist).filter_by(ID="21").update({"rb_local_deleted": 1})
+        session.commit()
+    engine.dispose()
+    code, out, _err = _drive(["swipe", "playlists"])
+    crates = next(i for i in json.loads(out)["data"]["items"] if i["id"] == "20")
+    assert crates["children"] == []
+    code, out, _err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
+    assert json.loads(out)["cause"]["reason"] == "swipe-playlist-unknown"

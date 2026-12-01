@@ -300,18 +300,27 @@ def _validate_labels(data: Mapping) -> list[str]:
     return []
 
 
+#: The longest wait a swipe setting may name, ten years (U986).
+MAX_SWIPE_DAYS = 3650
+
+
 def _validate_swipe(data: Mapping) -> list[str]:
     """The swipe app's waits (U986), each a whole number of days from one up.
 
-    Zero is refused, since a wait of none deals a judged track straight back.
+    Zero is refused, since a wait of none deals a judged track straight back,
+    and so is one past ten years, which would carry a date out of range.
     """
     problems: list[str] = []
     for name in ("skip_days", "like_days", "favorite_days", "dislike_kept_days",
                  "unanswered_days"):
         key = f"swipe.{name}"
         days = _dig(data, key)
-        if days is not None and (not isinstance(days, int) or isinstance(days, bool) or days < 1):
-            problems.append(f"{key} must be a positive whole number of days, found {days!r}.")
+        if days is not None and (
+            not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= MAX_SWIPE_DAYS
+        ):
+            problems.append(
+                f"{key} must be a whole number of days from 1 to {MAX_SWIPE_DAYS}, found {days!r}."
+            )
     return problems
 
 

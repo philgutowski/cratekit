@@ -1418,7 +1418,8 @@ crate swipe deal phone-a --count 20 --playlist 1234
 ```
 
 - **Playlists.** The library's playlist tree as JSON, each node with its id,
-  name, kind (`playlist`, `folder` or `smart`) and, for a playlist, how many
+  name, kind (`playlist`, `folder`, `smart`, or `unknown` for a node that
+  records none) and, for a playlist, how many
   live tracks it holds. Read from a copy of the database, with rekordbox
   closed.
 - **Dealing.** A phone's next tracks, from the whole library or one playlist
@@ -2517,7 +2518,7 @@ The configuration is TOML. `crate setup` writes it. Its sections are
 `[library]`, `[paths]`, `[profile]`, `[modules]` (one toggle per module, which
 wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 `[analysis]`, `[rekordbox]`, `[backup]`, `[reports]`, `[outbound]`,
-`[recognition]`, `[provider]` and `[labels]`. Every key, with its default
+`[recognition]`, `[provider]`, `[labels]` and `[swipe]`. Every key, with its default
 (required keys have none, and setup asks for each):
 
 | Key | Default |
@@ -2581,6 +2582,8 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.favorite_days` | 365 |
 | `swipe.dislike_kept_days` | 365 |
 | `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
+
+Each `swipe` wait is a whole number of days from 1 to 3650.
 
 An ISRC answer is shared by every verb, so a rehearsal and the live run pay
 for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point

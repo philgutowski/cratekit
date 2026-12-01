@@ -131,7 +131,7 @@ def _scope(db: Any, live: Mapping[str, Any], playlist: str | None) -> set[str]:
     found = [n for n in db.get_playlist()
              if str(n.ID) == wanted and not rb_writer.node_removed(n)]
     if not found or _kind(found[0]) != "playlist":
-        what = "no live playlist" if not found else f"a {_kind(found[0])}, not a playlist"
+        what = "no live playlist" if not found else f"a node of kind {_kind(found[0])}, not a playlist"
         raise refuse(
             "swipe-playlist-unknown",
             f"the id {wanted!r} names {what}, so there is nothing to deal from it",
@@ -155,13 +155,19 @@ def _model_vocals(cfg: config.Config, location: str, cut: float | None) -> str |
     """The model's answer from the file's level against the with-vox cut, or None."""
     if cut is None or not location:
         return None
+    from cratekit.core import locations
     from cratekit.write import trees
 
-    _decoded, resolved = trees.located(
-        location, root=cfg.library.root, prefix_map=trees.prefix_rules(cfg))
-    if resolved.path is None or not Path(resolved.path).is_file():
+    # The deal is already recorded, so a location that will not decode or a file
+    # that cannot be looked at answers no reading rather than failing the reply.
+    try:
+        _decoded, resolved = trees.located(
+            location, root=cfg.library.root, prefix_map=trees.prefix_rules(cfg))
+        if resolved.path is None or not Path(resolved.path).is_file():
+            return None
+        level = tags.read_vox_from_file(Path(resolved.path))
+    except (locations.LocationDecodeError, OSError):
         return None
-    level = tags.read_vox_from_file(Path(resolved.path))
     if level is None:
         return None
     return "yes" if level >= cut else "no"
