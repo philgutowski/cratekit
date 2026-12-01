@@ -1438,9 +1438,9 @@ crate swipe deal phone-a --count 20 --playlist 1234
   the collection. A track dealt to a phone and not swiped there is held back
   for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
 
-The phone's screen ships inside the package, in `cratekit/swipe/web/`, for
-`crate swipe serve` to hand to a paired phone; until that verb lands there is
-nothing to open it with. What it does, once served:
+The phone's screen ships inside the package, in `cratekit/swipe/web/`, for the
+Mac's swipe service (U993, not yet landed) to hand to a paired phone; until
+it lands there is nothing to open the screen with. What it does, once served:
 
 - **The card.** One track at a time, the cover in the middle with the artist,
   title and genre, its clip playing on a loop. The first screen asks for one
@@ -1460,8 +1460,8 @@ nothing to open it with. What it does, once served:
   playlist. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo
   takes it back; once sent it is the Mac's.
-- **Pairing.** The phone asks once for the code `crate swipe pair` shows on the
-  Mac. A wrong or expired code is refused on the screen.
+- **Pairing.** The phone asks once for the pairing code the Mac shows. A wrong
+  or expired code is refused on the screen.
 
 The routes it calls are written down in `cratekit/swipe/web/CONTRACT.md`.
 

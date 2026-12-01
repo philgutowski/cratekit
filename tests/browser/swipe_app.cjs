@@ -2,8 +2,8 @@
 //
 // Drives src/cratekit/swipe/web/ in Chromium against a fake of the routes in its
 // contract.json, answered by request interception: no server, no socket, no host.
-// One scenario per run: `node swipe_app.cjs <scenario>`; `--probe` only checks that
-// a browser launches. Exit 0 is a pass; anything else prints why.
+// `node swipe_app.cjs <scenario>` runs one, `--all` every one, each in a fresh
+// browser, and `--list` names them. Exit 0 is a pass; a failure prints why.
 
 "use strict";
 
@@ -40,8 +40,9 @@ const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
 
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
-  constructor({ total = 40, delay = 0 } = {}) {
+  constructor({ total = 40, delay = 0, address = null } = {}) {
     this.total = total;
+    this.address = address;
     this.next = 1;
     this.delay = delay;
     this.log = [];
@@ -55,6 +56,7 @@ class Fake {
       genre: n % 2 ? "Deep House" : "Techno", location: `/fixture/${n}.mp3`,
       vocals: n % 3 === 0 ? "yes" : "no", hand_vocals: null, favorite: false,
       clip: `/api/v1/clip/${n}`, cover: n % 5 === 0 ? null : `/api/v1/cover/${n}`,
+      ...(this.address ? this.address(n) : {}),
     };
   }
 
@@ -196,6 +198,44 @@ async function shot(page, name) {
 }
 
 const scenarios = {
+  async refills_ahead(browser) {
+    // Past the first deal, more are fetched before the loaded ones run out.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 6);
+    const seen = new Set([await shownId(page)]);
+    for (let i = 0; i < 14; i += 1) {
+      await page.waitForTimeout(250);
+      const before = await shownId(page);
+      await page.click('.act[data-kind="skip"]');
+      await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, before);
+      assert.equal(await page.$eval("#app", (el) => el.dataset.deck), "card", `card ${i + 2} was ready`);
+      const id = await shownId(page);
+      assert.ok(!seen.has(id), `track ${id} is never shown twice`);
+      seen.add(id);
+    }
+    assert.ok(fake.log.filter((r) => r.path === "/api/v1/deal").length >= 3, "the deck was dealt again");
+    return page;
+  },
+
+  async refuses_other_addresses(browser) {
+    // A clip or cover address off the Mac's own routes is never fetched, and
+    // a track whose clip is refused is never shown.
+    const fake = new Fake({ address: (n) => (n === 2 ? { clip: "https://elsewhere.example/clip" }
+      : n === 3 ? { cover: "//elsewhere.example/cover.png" } : n === 4 ? { clip: "/api/v1/../../etc/clip" } : {}) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    const shown = [await shownId(page)];
+    for (let i = 0; i < 3; i += 1) shown.push(await swipe(page, "skip"));
+    assert.ok(!shown.includes("2") && !shown.includes("4"), `a refused clip is never shown, saw ${shown}`);
+    assert.ok(shown.includes("3"), "a refused cover leaves the track with its own fallback");
+    assert.deepEqual(fake.outside || [], []);
+    assert.ok(!fake.log.some((r) => r.path.includes("..")));
+    return page;
+  },
+
   async four_swipes(browser) {
     const fake = new Fake();
     const page = await open(browser, fake);
@@ -514,13 +554,10 @@ const scenarios = {
   },
 };
 
-async function main() {
-  const name = process.argv[2];
+async function run(name) {
   const { chromium } = require("playwright");
   const browser = await chromium.launch();
   try {
-    if (name === "--probe") return;
-    if (name === "--list") { console.log(Object.keys(scenarios).join("\n")); return; }
     const scenario = scenarios[name];
     if (!scenario) throw new Error(`no scenario ${name}`);
     const page = await scenario(browser);
@@ -533,7 +570,26 @@ async function main() {
   }
 }
 
-main().then(() => process.exit(0), (error) => {
+async function main() {
+  const name = process.argv[2];
+  if (name === "--list") { console.log(Object.keys(scenarios).join("\n")); return 0; }
+  const names = name === "--all" ? Object.keys(scenarios) : [name];
+  let failed = 0;
+  for (const one of names) {
+    try {
+      await run(one);
+      console.log(`pass ${one}`);
+    } catch (error) {
+      failed += 1;
+      console.log(`FAIL ${one}`);
+      console.error(error && error.stack ? error.stack : String(error));
+    }
+  }
+  if (names.length > 1) console.log(`${names.length - failed} passed, ${failed} failed`);
+  return failed ? 1 : 0;
+}
+
+main().then((code) => process.exit(code), (error) => {
   console.error(error && error.stack ? error.stack : String(error));
   process.exit(1);
 });
