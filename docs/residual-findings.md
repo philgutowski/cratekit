@@ -338,3 +338,39 @@ gates away.
 **Measured cost.** Driven by the round one reviewer on fakes: 247 and 332 bytes a start, about 2.9 MB a day at launchd's documented throttle (the rate not measured). The likely producer, a terminal `crate swipe serve` left open at install, ends well when it closes. A plain `http.server` stood in for the foreign server.
 
 **Closes when:** install loads the configuration and checks the port before bootstrap, reads the probe again shortly after it, and the probe asks a route only the swipe service answers. Ledger only: the status says loaded truly, and the log is the place a person reads why.
+
+---
+
+## R-2299. Whether rekordbox reads a My Tag link marked removed as taken off is unmeasured, and mytags-vocals now tags such a row again
+
+**Found:** at the build of #1196, R-2277, 2026-12-01.
+
+**The mechanism.** A No vocals answer on a tagged track takes the vocal My Tags off by setting `rb_local_deleted` on each `djmdSongMyTag` link and keeping the row (`rb_nodes.remove_my_tags`, through the guard's `untags` admission). Every Cratekit reader (`write/vox_tag.py`) reads a marked link as no tag, so routing follows it. Whether rekordbox's own My Tag view and its export read the marker the same way, and whether rekordbox marks a link it takes off by hand or deletes it, was not measured: the container has no rekordbox. Since `add_my_tag` now reads the marker as the reader does (the mechanism of R-2063), `metadata mytags-vocals --apply` tags a row again whose link reads marked removed, unless a hand No stands for it; on base it reported that link `already`.
+
+**Measured cost.** None driven. If rekordbox ignores the marker, a track a No took `vox` off still shows `vox` in rekordbox while Cratekit files it outside `with vox`. If rekordbox marks a link a person takes off by hand, `mytags-vocals --apply` puts the tag back when the file's score clears the cut and no hand No stands.
+
+**Closes when:** the first real phone sync (#1162) reads, on a throwaway track, what rekordbox shows after a No took its `vox` off, and a My Tag taken off by hand in rekordbox is read back from the copy. Ledger only: it closes at an attended sitting.
+
+---
+
+## R-2300. ensure_my_tag_value mints a djmdMyTag id as an int, the shape the link table's fix removed
+
+**Found:** at review round two of #1196, R-2277, 2026-12-01.
+
+**The mechanism.** `rb_nodes.ensure_my_tag_value` creates a `djmdMyTag` row with `ID=db.generate_unused_id(..., is_28_bit=True)`, an int, while every row read back carries a text id. Round one of R-2277 found the same shape in `add_my_tag`, where an int link id beside a marked link in one flush made the commit raise `Could not sort objects by primary key`, and fixed it there with `str()`. A clash in `djmdMyTag` needs an existing text keyed row of that table dirtied in the same flush, and no writer in `src` modifies an existing `djmdMyTag` row.
+
+**Measured cost.** None. Two mixed passes that create int keyed values beside marked links were driven and neither produces it; reachability is otherwise unmeasured.
+
+**Closes when:** the id is coerced to text at its source, `ID=str(...)`, as `docs/solutions/database-writes` prescribes for a minted content id, with a test. Ledger only.
+
+---
+
+## R-2301. A building session's Paused comment reads as a dead hold, so the queue offers paused work as resume
+
+**Found:** at the review of #1202, U1007, 2026-12-01.
+
+**The mechanism.** `cloud_state` in `scripts/board.py` reads any session heading it does not know as a hold. #1083 and #1085 each end on a building session's `**Paused.**` of 2026-11-30, so after eight hours `board.py cloud` lists both as `resume ... the session is gone` and offers them first.
+
+**Measured cost.** On 2026-12-01 the queue offered both paused cards to new threads; the review replayed their real comments on base and branch alike. Whether a pause meant "do not take" was not asked.
+
+**Closes when:** a pause is carried by the `on-hold` label U1015 added, which the queue already honours, or the skill's heading table names `Paused` with its meaning and the reader honours it, or building sessions stop posting it. Ledger only: it needs a decision on what a pause means before it is a card.

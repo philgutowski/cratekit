@@ -1523,16 +1523,19 @@ crate swipe unheart
   model (U999). `crate swipe apply` plans each row's latest waiting vocals
   answer into the same plan, digest and gate: Vocals adds the `vox` My Tag,
   with the gender the model's file tag names, whatever the score; No vocals
-  adds none. The tags are added first, before the favourites, the genres
+  adds none, and takes `vox`, `male vox` and `female vox` off a row that
+  already carries them (R-2277), the gate saying `takes off` and naming each.
+  The tags are added or taken off first, before the favourites, the genres
   and the removals, through the same guarded commit
   `metadata mytags-vocals` uses, rehearsed on the copy and read back, and the
-  answer reads `applied`. The model's score in the file is never written. An
+  answer reads `applied`. A tag taken off is marked removed and its row kept
+  (whether rekordbox marks one it takes off the same way is read at the
+  first real phone sync), and the guard admits that in the My Tag link
+  table alone and for this write alone; a later Vocals answer adds it back.
+  The model's score in the file is never written. An
   answer on a row that is gone, leaves on this pass, or is no longer the track
   the phone was shown reads `no effect`, and so does an earlier waiting answer
-  a later one replaced. A No vocals answer on a row that already carries
-  `vox` or a gender tag stays waiting and is shown as `left`: Cratekit's
-  guarded writer adds My Tags and never removes one, so take the tag off by
-  hand in rekordbox. From then on `metadata mytags-vocals` reads the hand
+  a later one replaced. From then on `metadata mytags-vocals` reads the hand
   answer before the score, so it never adds `vox` back over a No, and its
   plan marks each decided row with `decided`. Where the row files follows the
   tag through the verbs that already read it, `route resort` among them.
@@ -1945,8 +1948,9 @@ crate inbox rotate
   a difference but not a leftover: `route resort`'s gate counts it under
   `vocal untagged`, apart from `left behind`, and a driven `rebuild` or
   `route resort` warns `vocal-membership-untagged`, naming each. Settle one by
-  tagging it, `crate metadata mytags-vocals --apply` for a row that never
-  carried the tag or in rekordbox for one whose tag was taken off, or by
+  tagging it, `crate metadata mytags-vocals --apply`, which since R-2277 also
+  tags a row whose tag was taken off and so reads marked removed, unless a hand
+  No stands for it, or in rekordbox, or by
   taking it out of the playlist; then `converge` again. A track moved on the
   account keeps or joins its new folder's `with vox` by its tag and leaves
   the old one, so the next `route resort` adds nothing back; an `untagged`

@@ -103,6 +103,11 @@ _DIFFERENT = (
     "**Brainstorms**", "**Brainstorm notes**", "**Brainstorms.**", "Brainstorm notes.",
     "**Brainstorm**s", "Question.", "**Pre brainstorm.**", "Not **Withdrawn**, held",
 )
+_NOTES = (
+    "Sequenced after #1171", "**Sequenced.** After #1171", "## Orchestrator note: order",
+    "Orchestrator note on order", "**Coordinator note.** Order",
+    "Resequenced by the orchestrator so a lane does not sit idle",
+)
 
 # Each case is a state and its card's comments: `first line@hours ago` each, `;`
 # between them, `!` before the person's, and `s` the stale window.
@@ -138,6 +143,13 @@ STATES = [
         ("Withdrawn.", "ready"),
     )],
     *[("underway", f"{first}@1") for first in _DIFFERENT],
+    # An orchestrator's note is never a hold and never refreshes one (U1007).
+    *[("ready", f"{note}@1") for note in _NOTES],
+    ("underway", "## Started@2; Sequenced after #1171@1"),
+    ("resume", "## Started@s+1; Sequenced after #1171@1"),
+    ("ready", "## Started@3; ## Withdrawn@2; Sequenced after #1171@1"),
+    (_WAIT, "## Brainstorm@3; Sequenced after #1171@1"),
+    *[("underway", f"{first}@1") for first in ("Sequencing notes", "Orchestrator notes", "Unsequenced")],
     *[("resume", f"{first}@s+2") for first in _DIFFERENT],
 ]
 
@@ -235,6 +247,18 @@ def test_cloud_offers_answered_before_resumable_before_fresh(board, monkeypatch,
     assert "cloud/2-answered" in out
 
 
+def test_a_hold_is_dated_by_its_started_not_a_later_note(board):
+    node = board.build_graph([issue(1, "U1: a")])[1]
+    started = _mine("## Started", 2)
+    state, why = board.cloud_state(node, [started, _mine("Sequenced after #2", 1)])
+    assert (state, why) == ("underway", f"started {started['created_at'][:16]}")
+
+
+def test_a_blocked_card_with_a_note_stays_blocked(board):
+    node = board.build_graph([issue(1, "U1: a", body="**Depends on:** #2"), issue(2, "U2: b")])[1]
+    assert board.cloud_state(node, [_mine("Sequenced after #2", 1)])[0] == "blocked"
+
+
 def _held(hours: dict) -> dict:
     return {n: [_mine("## Started", h)] for n, h in hours.items()}
 
@@ -256,6 +280,10 @@ def _held(hours: dict) -> dict:
          ["Take #"]),
         (3, 5, _held({1: 4, 2: 3, 3: 1, 4: 2}), 1,
          ["#1, #2, #4 held first and keep their lanes"], []),
+        # Notes on two more cards take no lane, so four holds fill four lanes (U1007).
+        (4, 7, {**_held({1: 4, 2: 3, 3: 2, 4: 1}),
+                5: [_mine("Sequenced after #1", 1)], 6: [_mine("Sequenced after #2", 1)]}, 0,
+         ["Held, 4 of 4 lane(s): ", "Every lane is held"], ["MORE CARDS", "#5", "#6"]),
         (None, 1, {1: [_mine("## Brainstorm", 1)]}, 0, ["Nothing for the cloud to take"], []),
         (None, 0, {}, 0, ["No open unit or residual card"], []),
     ],

@@ -18,11 +18,11 @@ Each row's standing vocals answer still waiting gets the first answer that holds
   differs, so the answer may be about another track;
 * ``left, no My Tag can be made here``: the library has no template to make the
   Vocals category or a value in it, so the answer stays waiting;
-* ``left, the guarded writer removes no My Tag``: a No vocals answer on a row
-  already carrying a vocal value, which ADD ONLY cannot take off; it stays
-  waiting, and ``metadata mytags-vocals`` never adds the tag back over it;
 * ``vocals``: applied, with the values it adds, none when the row already
-  carries them.
+  carries them; a No vocals answer on a row already carrying a vocal value is
+  applied with the values it takes off (R-2277), a soft delete of each
+  association through the same guarded commit, whose guard admits it in the My
+  Tag link table alone, and ``metadata mytags-vocals`` never adds them back.
 
 An earlier vocals answer still waiting that a later one replaced settles as of
 no effect, so a later answer replaces an earlier one.
@@ -53,7 +53,6 @@ WORKFLOW = "swipe-apply-vocals"
 
 #: Why, as the screen says it.
 REMOVED_HERE = "it leaves the collection on this pass"
-CANNOT_UNTAG = "the guarded writer removes no My Tag, so the vocal tags it carries stay"
 NO_TEMPLATE = "no My Tag can be made in this library"
 REPLACED = "a later vocals answer replaced it"
 
@@ -88,7 +87,8 @@ def replaced(history: Sequence[answers.Recorded]) -> tuple[answers.Recorded, ...
 
 @dataclass(frozen=True, slots=True)
 class VocalPlan:
-    """Every standing vocals answer answered, the earlier ones it replaced, and the tags to add."""
+    """Every standing vocals answer answered, the earlier ones it replaced, and the tags to add and
+    take off."""
 
     answers: tuple[plan.Planned, ...] = ()
     replaced: tuple[plan.Planned, ...] = ()
@@ -96,6 +96,8 @@ class VocalPlan:
     adds: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: The vocal values each answered row carries now, what stays put, by content id.
     carried: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    #: The values each applied No vocals answer takes off, by content id (R-2277).
+    removes: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
     def applied(self) -> tuple[plan.Planned, ...]:
@@ -109,24 +111,29 @@ class VocalPlan:
 
     @property
     def writes(self) -> bool:
-        """Whether the pass adds a My Tag."""
-        return bool(self.adds)
+        """Whether the pass adds a My Tag or takes one off."""
+        return bool(self.adds or self.removes)
 
     def items(self) -> list[dict[str, Any]]:
-        """The adds as the write layer's plan items."""
+        """The adds and the removals as the write layer's plan items."""
         return [
-            {"content_id": content_id, "values": list(values)}
-            for content_id, values in sorted(self.adds.items())
+            {
+                "content_id": content_id,
+                "values": list(self.adds.get(content_id, ())),
+                **({"removes": list(self.removes[content_id])} if content_id in self.removes else {}),
+            }
+            for content_id in sorted({*self.adds, *self.removes})
         ]
 
 
 def identity(planned: VocalPlan) -> dict[str, Any]:
-    """What the digest covers: every answer, what each row carries now and what it gains."""
+    """What the digest covers: every answer, what each row carries now, gains and loses."""
     return {
         "answers": [one.identity() for one in planned.answers],
         "replaced": [one.identity() for one in planned.replaced],
         "carried": {key: list(value) for key, value in sorted(planned.carried.items())},
         "adds": {key: list(value) for key, value in sorted(planned.adds.items())},
+        "removes": {key: list(value) for key, value in sorted(planned.removes.items())},
     }
 
 
@@ -195,6 +202,7 @@ def plan_vocals(
             live.append(one)
     held = carried(db, [one.content_id for one in live]) if live else {}
     adds: dict[str, tuple[str, ...]] = {}
+    removes: dict[str, tuple[str, ...]] = {}
     answered: dict[int, plan.Planned] = {}
     if live:
         resolve = set_playlist.collection_rows(cfg, db)
@@ -203,7 +211,7 @@ def plan_vocals(
             now = held.get(one.content_id, ())
             if one.dealt.value == metadata_cli.HAND_NO:
                 if now:
-                    answered[one.arrival] = replace(one, answer=plan.LEFT, why=CANNOT_UNTAG, kept_by=now)
+                    removes[one.content_id] = now
                 continue
             gender = _gender(resolve((one.dealt.location,)), one.content_id)
             wanted = metadata_cli.vocal_tag_values(None, gender, 0.0, metadata_cli.HAND_YES)
@@ -225,36 +233,47 @@ def plan_vocals(
         ),
         adds=adds,
         carried=held,
+        removes=removes,
     )
 
 
 def apply_tags(cfg: config.Config, db: Any, planned: VocalPlan) -> dict[str, int]:
-    """Add the planned values through the write layer's guarded commit, then read them back.
+    """Add the planned values, and take off the planned removals, through the write layer's guarded
+    commit, then read both back.
 
-    A value the commit reported and the database does not show refuses by name.
+    A value the commit reported and the database does not show, or a value taken
+    off that the database still shows, refuses by name.
     """
     if not planned.writes:
-        return {"written": 0, "already": 0}
+        return {"written": 0, "already": 0, "removed": 0}
     counts = metadata_cli.commit_vocal_tags(cfg, db, {"items": planned.items()}, workflow=WORKFLOW)
-    now = carried(db, planned.adds)
+    now = carried(db, {*planned.adds, *planned.removes})
     missing = {
         content_id: [value for value in values if value not in now.get(content_id, ())]
         for content_id, values in planned.adds.items()
     }
     missing = {key: value for key, value in missing.items() if value}
-    if missing:
+    stayed = {
+        content_id: [value for value in values if value in now.get(content_id, ())]
+        for content_id, values in planned.removes.items()
+    }
+    stayed = {key: value for key, value in stayed.items() if value}
+    if missing or stayed:
         raise refuse(
             "session-committed-unverified",
-            f"the vocal My Tags of {len(missing)} row(s) were committed and do not read back, "
-            f"so their answers still wait: "
-            + "; ".join(f"{key}: {', '.join(value)}" for key, value in sorted(missing.items())),
+            f"the vocal My Tags of {len(missing) + len(stayed)} row(s) were committed and do not "
+            f"read back, so their answers still wait: "
+            + "; ".join(
+                [f"{key}: {', '.join(value)}" for key, value in sorted(missing.items())]
+                + [f"{key}: {', '.join(value)} still on it" for key, value in sorted(stayed.items())]
+            ),
             origin=_ORIGIN,
-            detail={"missing": missing},
+            detail={"missing": missing, "stayed": stayed},
         )
     return counts
 
 
 __all__ = [
-    "CANNOT_UNTAG", "NO_TEMPLATE", "hand_answers", "REMOVED_HERE", "REPLACED", "VALUES", "VOCALS", "WORKFLOW",
+    "NO_TEMPLATE", "hand_answers", "REMOVED_HERE", "REPLACED", "VALUES", "VOCALS", "WORKFLOW",
     "VocalPlan", "apply_tags", "carried", "identity", "plan_vocals", "replaced", "standing",
 ]
