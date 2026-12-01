@@ -951,7 +951,7 @@ def _move(
     can arrive there and ``os.replace`` would take its place silently (R-432).
     """
     made = not target.exists()
-    target.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(target)
     moved: list[Moved] = []
     for item in movable:
         final = target / item.name

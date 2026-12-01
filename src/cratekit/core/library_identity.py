@@ -75,7 +75,7 @@ def _read(path: Path) -> Mapping[str, Any] | None:
 
 def _write(path: Path, document: Mapping[str, Any]) -> Path:
     payload = (json.dumps(dict(document), indent=2, sort_keys=True) + "\n").encode("utf-8")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(path.parent)
     config.atomic_write_bytes(payload, path)
     return path
 

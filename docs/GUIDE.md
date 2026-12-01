@@ -89,8 +89,9 @@ with `provider-account-mismatch`: sign in as the recorded account with
 `crate login provider-session`. Cratekit's app credentials, used for catalogue
 lookups, are never checked themselves, but a verb reaches them only through the
 account's sign in, so a catalogue lookup is refused under a mismatch too. A
-download job refused this way is blocked rather than failed: its items stay
-queued, and `crate job resume` runs them once the right account is signed in.
+download, a hearts sweep, an export or a label import job refused this way is
+blocked rather than failed, after one sign in: its items stay queued, and
+`crate job resume` runs them once the right account is signed in.
 A library whose music folder is not there is never bound or released, since
 its record cannot be read; the run refuses with `library-volume-unmounted`. A rehearsal reads the
 same record, so it refuses as the live run would. `crate doctor` reports the binding as `account.binding`:
@@ -103,9 +104,18 @@ state, naming what holds it, since moving that state to another account is not
 supported. The one exception is a binding taken over state the library already
 held, which the binding's warning names: nothing proved that state was the
 binding account's, so if the first sign in was the wrong login, rebind releases
-it, showing what is held, and you then sign in as the right account. It removes
-the binding and opens no account; the next account verb binds the account the
-stored session signs in as.
+it, showing what is held, and you then sign in as the right account. It also
+refuses while the library has an open job that may open the account, a queued
+favourites sweep, export, download or label import, naming each, binding
+adopted or not, since that work was approved against the account bound now and
+would run on whichever signs in next: finish it with `crate job resume` or stop
+it with `crate job cancel`, then rebind. Its question lists each cancelled or
+retryably failed job of those kinds, and answering it retires each such job it
+finds when the answer runs, naming them in its report, under
+`provider-account-mismatch`, a cause that is not retryable, so no later resume
+runs them on the next account; queue that work again once the new account is
+bound. It removes the binding and opens no account; the next account verb binds
+the account the stored session signs in as.
 
 ## How it works
 
@@ -1938,7 +1948,9 @@ Before any of the three, the files backup proves the root is the library,
 since an empty folder left where an unmounted volume was would otherwise be
 mirrored as a library with no files, moving the whole remote into the
 archive. It refuses `library-root-foreign` when the library's recorded volume
-identity is read and is not the root's, and `library-root-unproven` when the
+identity is read and is not the root's. Once the two destinations are read as
+this library's (below, which is checked before the root's files), it refuses
+`library-root-unproven` when the
 root holds no file at all, none outside the library's own state folder while
 the last completed backup held some, or under a tenth of what it held. The
 refused files backup sends no file, archives nothing and leaves the files age
@@ -1969,7 +1981,11 @@ archive root once a backup since the markers were introduced has completed); it 
 when one cannot be listed, a skip and a quick run included, since each lists
 the two top folders. Nothing is sent or archived either way. An empty or
 absent folder is claimed by the first backup to it, and a mirror this library
-wrote before the markers existed is claimed with no step. A library whose
+wrote before the markers existed is claimed with no step while the record
+naming it is readable, which is the library's own state folder: a root that is
+an emptied mount point has none, so a mirror with no marker is refused
+`backup-destination-foreign` there before `library-root-unproven` is reached,
+sending and archiving nothing. A library whose
 `volume_id` is not a plain name, a UUID or serial, writes no marker and is
 warned: nothing then keeps another library off its destinations, and a first
 backup of it cut off part way is refused when retried, which an empty folder
@@ -2397,7 +2413,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
 | `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
 | `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |
-| `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |
+| `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. On a root that is an empty mount point, a mirror holding files and no marker is refused `backup-destination-foreign` first: mounting the volume answers that too. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |
 | A tree "unconverged" | `crate converge`, `crate rebuild`, `crate converge`. Lines reading `untagged:` are settled by tagging or taking out, not by the rebuild. |

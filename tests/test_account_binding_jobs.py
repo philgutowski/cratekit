@@ -1,0 +1,187 @@
+"""R-2138: an account job under another account parks, and one resume lands it.
+
+A hearts sweep, an export and a label import each open the streaming account
+per item. Under a session signed in as another account than the library's, the
+job blocks with every item still queued after one login, rather than failing
+each item for good; the same job resumed under the bound account lands every
+item. The provider client is faked at its factory, as ``test_account_binding``
+does, and what each worker does with the account once open is stubbed, since
+the park is decided at the open.
+"""
+
+from __future__ import annotations
+
+import contextlib
+from types import SimpleNamespace
+
+import pytest
+
+from cratekit.acquire import account_binding
+from cratekit.cli import handlers
+from cratekit.core import jobs
+from cratekit.core.cause import CratekitError, Scope, refuse
+from cratekit.export import cli as export_cli
+from cratekit.favorites import cli as favorites_cli
+from cratekit.label import cli as label_cli
+from cratekit.modules.outbound import artifacts
+from tests import test_account_binding as binding
+from tests.test_account_binding import MINE, THEIRS, bind, signed_in
+
+#: The library and the fresh process the binding's own tests use, shared by name.
+cfg = binding.cfg
+_fresh_process = binding._fresh_process
+
+ITEMS = ("one", "two", "three")
+
+
+def _stub_hearts(monkeypatch) -> list[str]:
+    hearted: list[str] = []
+
+    def heart(_payload, track_id, _cfg, remote):
+        assert remote is not None
+        hearted.append(track_id)
+        return {}
+
+    monkeypatch.setattr(favorites_cli, "run_heart_item", heart)
+    return hearted
+
+
+def _stub_exports(monkeypatch) -> list[str]:
+    exported: list[str] = []
+
+    def export_many(_payload, track_ids, _cfg, remote, _stop):
+        assert remote is not None
+        exported.extend(track_ids)
+        return {track_id: {} for track_id in track_ids}
+
+    monkeypatch.setattr(export_cli, "run_export_items", export_many)
+    return exported
+
+
+def _stub_label_sweep(monkeypatch) -> list[str]:
+    """Everything the label worker does around the catalogue open, stubbed."""
+    swept: list[str] = []
+    entry = SimpleNamespace(load=lambda: SimpleNamespace(
+        by_id=lambda label_id: SimpleNamespace(label_id=label_id, name=label_id)
+    ))
+    monkeypatch.setattr(label_cli.labels, "RegistryStore", lambda: entry)
+    monkeypatch.setattr(label_cli.labels, "Registry", lambda **_kw: None)
+    monkeypatch.setattr(label_cli.labels, "effective_limit", lambda _entry: 0)
+    monkeypatch.setattr(label_cli.review, "open_store", lambda _cfg: contextlib.nullcontext())
+    monkeypatch.setattr(label_cli.active_taxonomy, "load", lambda _cfg: None)
+    monkeypatch.setattr(label_cli, "_asked_for", lambda _cfg, _label: ())
+    monkeypatch.setattr(label_cli, "_job_library", lambda _job, _cfg: None)
+    monkeypatch.setattr(label_cli, "_job_asking", lambda _job: None)
+    monkeypatch.setattr(label_cli.catalogue, "ReleaseTracks", lambda _found: SimpleNamespace(
+        release_tracks=None
+    ))
+    monkeypatch.setattr(label_cli.sweep, "OwnedReleases", lambda *_a, **_kw: None)
+    monkeypatch.setattr(label_cli.genre_gate, "SweepGate", lambda *_a, **_kw: None)
+    monkeypatch.setattr(label_cli.genre_gate, "StandingHolds", lambda _store: None)
+    monkeypatch.setattr(
+        label_cli.sweep, "LabelSource",
+        lambda _cfg, *, registry, catalogue, **_kw: SimpleNamespace(listings=(), found=catalogue),
+    )
+    monkeypatch.setattr(label_cli, "_refuse_unfinished", lambda *_a: None)
+
+    def increment(_cfg, source, **_kw):
+        assert source.found is not None
+        swept.append("label")
+
+    monkeypatch.setattr(label_cli, "run_increment", increment)
+    return swept
+
+
+@pytest.fixture
+def queue(tmp_path):
+    root = tmp_path / "jobs"
+    with jobs.open_store(root / jobs.QUEUE_FILENAME) as store:
+        yield store, root
+
+
+@pytest.fixture(autouse=True)
+def _no_artifacts(monkeypatch):
+    """The report each worker writes is not what is under test here."""
+    monkeypatch.setattr(artifacts, "produced", lambda *_a, **_kw: None)
+
+
+def _states(store, job) -> dict[str, jobs.ItemState]:
+    return {item.item_id: item.state for item in jobs.items(store, job.job_id)}
+
+
+@pytest.mark.parametrize(
+    ("key", "stub"),
+    [
+        ("sync.favorites", _stub_hearts),
+        ("export.playlist", _stub_exports),
+        ("label.import", _stub_label_sweep),
+        ("sync.labels", _stub_label_sweep),
+    ],
+)
+def test_a_job_under_another_account_parks_and_the_right_login_resumes_it(
+    cfg, queue, monkeypatch, key, stub
+):
+    store, root = queue
+    bind(cfg, MINE)
+    done = stub(monkeypatch)
+    theirs = signed_in(monkeypatch, THEIRS)
+    job = jobs.enqueue(store, handler_key=key, payload={}, cfg=cfg, item_ids=list(ITEMS))
+
+    first = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert first.job.state is jobs.JobState.BLOCKED
+    assert first.job.cause.reason == "provider-account-mismatch"
+    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.PENDING)
+    # One login for the job, not one per item.
+    assert len(theirs.built) == 1
+    assert done == []
+
+    mine = signed_in(monkeypatch, MINE)
+    second = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert second.job.state is jobs.JobState.SUCCEEDED
+    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.DONE)
+    assert len(mine.built) == 1
+    assert len(done) == len(ITEMS)
+
+
+def test_one_export_item_under_another_account_parks_too(cfg, queue, monkeypatch):
+    """The export's single item worker, beside the batch one ``run_job`` drives."""
+    store, root = queue
+    bind(cfg, MINE)
+    monkeypatch.setattr(export_cli, "run_export_item", lambda *_a: {})
+    signed_in(monkeypatch, THEIRS)
+    job = jobs.enqueue(
+        store, handler_key="export.playlist", payload={}, cfg=cfg, item_ids=list(ITEMS)
+    )
+
+    result = jobs.drive(store, job.job_id, lambda job, item: export_cli.handle(job, item, cfg),
+                        root=root)
+
+    assert result.job.state is jobs.JobState.BLOCKED
+    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.PENDING)
+
+
+def _made(origin: tuple[str, ...]) -> CratekitError:
+    return refuse("provider-account-mismatch", "x", scope=Scope.RUN, origin=origin)
+
+
+def test_parking_parks_only_the_bindings_own_refusals():
+    with pytest.raises(jobs.Parked) as parked, account_binding.parking():
+        raise _made(account_binding.ORIGIN)
+    assert parked.value.cause.reason == "provider-account-mismatch"
+    assert isinstance(parked.value.__cause__, CratekitError)
+
+    other = _made(("outbound", "account"))
+    with pytest.raises(CratekitError) as passed, account_binding.parking():
+        raise other
+    assert passed.value is other
+    assert not isinstance(passed.value, jobs.Parked)
+
+    already = jobs.Parked(_made(account_binding.ORIGIN).cause)
+    with pytest.raises(jobs.Parked) as kept, account_binding.parking():
+        raise already
+    assert kept.value is already
+
+    with pytest.raises(ValueError), account_binding.parking():
+        raise ValueError("not a refusal")

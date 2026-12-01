@@ -2923,3 +2923,474 @@ suffix against (round two, driven with seams only).
 **Measured cost.** Not driven. By reading, the backup reads the volume identity through `backup._not_the_recorded_volume`, which the suite's conftest disarms, so no change is expected; on the Mac the per file fixture replaces the real adapter, which already answered a foreign identity there.
 
 **Closes when:** the next standing macOS battery reads the file green, which the record's OWED paragraph names. Ledger only: it closes at the Mac's standing battery.
+
+---
+
+## R-2162. A job blocked on the account binding never names the command that continues it
+
+**Found:** at the review of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** The blocked envelope's only step is the binding's
+`LOGIN_STEP`, sign in as the recorded account. The job id is in `detail`, and
+neither it nor `crate job resume` is in the default output; `crate job show`
+prints the job as blocked with no reason outside its JSON.
+
+**Measured cost.** Driven at the review on the hearts sweep, the export and
+both label keys: a person told only to sign in is not told to resume. The
+download job's rendering was not driven. Not made by R-2138, which brought
+three more job kinds to this rendering.
+
+**Closes when:** a park on the binding names `crate job resume JOB_ID` after
+the login step, as the provider gate's ceiling does. Ledger only.
+
+---
+
+## R-2163. A hearts sweep, an export or a label import under a rejected or missing session still fails each item
+
+**Found:** at the build of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** R-2138 parks these jobs on the account binding's own
+refusal (`account_binding.parking`). A session the provider rejects at the
+open, or none stored, is refused `credential-missing` with run scope by
+`modules/outbound/account.resolve` and `label/catalogue.resolve`, and the job
+engine fails the item on it. On a rejected session each item tries the dead
+login again, which `_acquire`'s own comment says can lock the account; with
+no session stored each item fails with no login. Either way the job ends
+FAILED. The download handler parks the rejected road (`_acquire`). The card
+said that road "may share the change"; parking it changes what the outbound
+refusals mean beyond the binding, so the build kept to the binding, the
+conservative call.
+
+**Measured cost.** Driven at the review on a two item hearts sweep. A
+rejected login: 2 logins, both items failed, the job FAILED on `no-evidence`,
+and `crate job resume` refused `job-not-retryable`, "resuming it cannot
+succeed", spawning nothing. No session stored: both items failed
+`credential-missing` with no login, the job FAILED.
+
+**Closes when:** the outbound and label workers park on a run scoped
+`credential-missing` from the account or catalogue open as `_acquire` parks an
+adapter's rejected login, with a test driving a sweep on a rejected session,
+then a renewed one. It earns an issue by the board bar (b), as R-2138 did: the
+FAILED job says a resume cannot succeed, false once the session is renewed.
+
+---
+
+## R-2164. An export queued under another account plans no filing and lands unfiled once resumed
+
+**Found:** at the review of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** `export.cli.planned_filing` swallows any refusal of the
+account read, so `crate export playlist` queued under a session signed in as
+another account freezes an empty `filing` and says nothing. Since R-2138 the
+job parks rather than failing, and its resume under the bound account lands
+the playlist with no filing.
+
+**Measured cost.** Driven at the review: queued under account 222 on a library
+bound to 111, parked, resumed under 111, the export landed with `unfiled: ["the
+gate that queued this export planned no filing"]` and the
+`export-playlist-unfiled` warning; the same export queued under 111 filed into
+Exports. Three sign ins before the block, two at the queue and one at the
+drive. Nothing is lost and the warning is true; the playlist waits at the
+account root until the next `crate organize`.
+
+**Closes when:** the queueing verb refuses or warns on a binding refusal of
+the filing read, rather than freezing an empty filing. Ledger only.
+
+---
+
+## R-2165. The label worker makes its review store under an absent library root before the catalogue open parks
+
+**Found:** at the review of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** `label.cli.handle` opens `review.open_store(cfg)` before
+`catalogue.resolve`, so with the library root away the store is created
+under the absent root and only then does the binding refuse
+`library-volume-unmounted` and park the job.
+
+**Measured cost.** Driven at the review: `sync labels --job` with the root
+renamed away parked correctly, exit 22, after making the review queue
+database under the absent root, a state file where the volume should mount.
+The base was not driven; the order predates R-2138.
+
+**Closes when:** the worker asks the library's presence, or opens the
+catalogue, before it opens the review store. Ledger only.
+
+---
+
+## R-2166. Edges of crate master's refusals the U983 review found and left
+
+**Found:** at the review of #1122, U983, 2026-11-30.
+
+**The mechanism.** In `modules/tools/mastering.py`: the zero exit, no output
+refusal (`_wrote_or_refuse`) does not name the ffmpeg version, though it is an
+encode failure too; `encoder_version` runs outside the injected runner, so a
+stand in runner's failed stage still reads the real binary's version, and its
+timeout, its exception scope and its parse guards kill no test; the
+16 bit dither method is asserted by name only (`rectangular` passes); a
+source format other than `s16` and `s32` (`flt`, `u8`, `s64`) takes the
+24 bit branch, correct when driven for `f32` and `u8` but untested.
+
+**Measured cost.** None observed: each was driven by hand and behaves; the
+cost is a later change passing the suite unseen.
+
+**Closes when:** a later card in mastering pins them, or never. Ledger only.
+
+---
+
+## R-2167. The option ffmpeg 9 refused in crate master's encode was never measured, so U983's fix is argued, not proven
+
+**Found:** at the build of #1122, U983, 2026-11-30.
+
+**The mechanism.** On ffmpeg 9.0.2 the normalize and encode stage of
+`modules/tools/mastering.py` failed with `Task finished with error code: -22
+(Invalid argument)`. The cloud container has ffmpeg 6.1.1 only, and fetching
+and running an ffmpeg 9 build there was refused by the session's permission
+policy. U983 moved the rate and format conversion from the CLI's `-ar` and
+`-sample_fmt` into the filter chain (an `aresample` naming rate, format and
+dither, pinned by `aformat`), which removes the stage's dependence on how the
+CLI fits those options onto a filter graph. On 6.1.1 the change writes a byte
+identical FLAC for 33 source shapes at both depths. Other candidates are kept:
+the `aresample` swr options themselves, loudnorm's measured arguments with
+`linear=true`, `-compression_level 8`, and the FLAC muxer.
+
+**Measured cost.** Not driven on ffmpeg 9. If the standing macOS battery on
+ffmpeg 9 still errors in the mastering tests of `tests/modules/test_tools.py`,
+`crate master` refuses every recording while #1122 reads closed. The refusal
+now names the ffmpeg version and keeps the line naming the cause ahead of the
+stderr tail, so that run's message says which option.
+
+**Closes when:** the standing macOS battery on ffmpeg 9 reads the mastering
+tests green, including `test_a_real_master_keeps_the_source_rate_and_depth`;
+or, if it does not, a card fixes the option its refusal names. Ledger only:
+the standing battery reads it with no card.
+
+---
+
+## R-2168. The streamrip adapter does not drive the streamrip 2 client, so it fails before any login
+
+**Found:** at the build of #1131, R-2141, 2026-11-30.
+
+**The mechanism.** `streamrip._StreamripSource.authenticate` resolves a
+`Client` or `client` attribute on the `streamrip` module and calls it with
+`config_path=`, then calls `login()` synchronously. Neither streamrip 2.1.0
+nor 1.9.7, read from their wheels and never installed, exposes that entry
+point. In 2.1.0 the clients are `streamrip.client.TidalClient` and siblings,
+built from a `streamrip.Config`, and `login` is a coroutine; the module
+attribute `client` is the subpackage, bound because `media/track.py` imports
+it, so calling it raises. A client built some other way would hand back an
+unawaited coroutine, leaving `logged_in` false, and R-2141's account read
+refuses it as a session that does not say whose it is.
+
+A working driver still has no account id to hand the client: the session file
+Cratekit materialises for this adapter holds `access_token`, `expiry_time`,
+`is_pkce`, `refresh_token` and `token_type`, and no `user_id`, so 2.1.0's
+login would refuse it on the sessions path (`User id mismatch`) and leave it
+empty on the refresh path.
+
+**Measured cost.** Driven at the review of #1131 with a stand in module bound
+to 2.1.0's top level names: every run through the streamrip adapter, bound or
+unbound, ends `auth-failed` with `reauthenticate-provider` and the detail
+`'module' object is not callable`, on `main` before and after #1131. The
+recovery adapter AE9 names is unusable, and the remedy it names is false,
+since signing in again cannot fix it. R-2141 earned #1131 for the same cost.
+
+**Closes when:** the adapter builds the provider client from a
+`streamrip.Config`, drives its coroutines, and supplies a `user_id` the
+provider confirmed (never the binding record, which would make the check
+circular), proven against the package's own classes with a stand in for the
+network.
+
+---
+
+## R-2169. A streamrip client with no logged_in attribute at all is untested by the account read
+
+**Found:** at the review of #1131, R-2141, 2026-11-30.
+
+**The mechanism.** `account_binding.streamrip_account_of` reads the account
+only when `logged_in is True`. A mutation that reads a missing `logged_in` as
+logged in (`getattr(client, "logged_in", True)`) kills no test, since no stand
+in carries `config.user_id` without the attribute.
+
+**Measured cost.** None reachable: both streamrip releases read, 2.1.0 and
+1.9.7, declare `logged_in` on their base client.
+
+**Closes when:** a test hands a client with `config.user_id` and no
+`logged_in` and sees it refused. Ledger only.
+
+---
+
+## R-2170. On streamrip's refresh path the account it carries is the configured one, never the provider's answer
+
+**Found:** at the build of #1131, R-2141, 2026-11-30.
+
+**The mechanism.** streamrip 2.1.0's `TidalClient.login` checks the sessions
+answer's `userId` against the configured `user_id` only when the stored token
+has more than a day to run. Within a day of expiry it refreshes the token
+instead and leaves `config.user_id` as configured, so the account
+`account_binding.streamrip_account_of` reads is one the provider never
+confirmed. A configured id that disagrees with the token's account passes a
+library bound to the configured id, and binds an unbound library to it.
+
+**Measured cost.** Driven at the review of #1131 on a transcription of
+2.1.0's login: configured 111, a token of account 222, one hour to expiry,
+`authenticate` passed on a library bound to 111 and bound an unbound library
+to 111; with six days to expiry both were refused. Not reachable today: the
+one candidate producer, the session file Cratekit materialises, names no
+`user_id` at all, and the adapter cannot drive streamrip 2 (its own residual).
+No test pins the refresh path either way.
+
+**Closes when:** the adapter that drives streamrip 2 asks the provider once on
+the refresh path, as `ask_account` does for the vendored session, or refuses
+a login that took it. Ledger only while unreachable.
+
+---
+
+## R-2171. The adopted binding's way back refuses over the download its own mismatch parked
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** Over an adopted binding taken under the wrong login, a
+download (and since R-2138, a hearts sweep, an export or a label import) parks
+on `provider-account-mismatch`, whose step sends the person to
+`crate account rebind`. The rebind now refuses over that blocked
+`acquire.download` job as open account work, and its first step, resume, parks
+again on the same mismatch. The person must cancel the download, and the rebind
+then retires it for good, so those downloads are queued again by hand.
+
+**Measured cost.** Driven at review round one with the real mismatch cause set
+on a blocked download by hand: the rebind exited 30 naming the job. The
+download handler parking it, and the resume parking again, were read, not
+driven. The step in `account_binding`'s mismatch message does not say a parked
+download must be cancelled first.
+
+**Closes when:** the rebind over an adopted binding treats work parked on the
+binding's own mismatch as the way back's to release (or the mismatch's step
+names the cancel), decided as product behaviour, with a test.
+
+---
+
+## R-2172. Three rebind work guards kill no test, the read after retiring, the retire's order and the causeless arm
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** In `cli/verbs/account.py`, dropping the second
+`_refuse_open_work` after `_retire`, moving the retire after the unbind, and
+requiring a cause in `resumable` (a closed job with no cause) each leave the
+suite green. The first is a race guard for a job resumed while the answer runs;
+the second matters only when the unbind refuses; the third covers a FAILED job
+with no cause, which `jobs.retry` re-arms and `jobs.cancel` never makes.
+
+**Measured cost.** The three mutations were run at review round two against
+the rebind's test files, 103 passed each; the table under `docs/mutation/`
+measures the first with a composite. No producer of a causeless closed job, or
+of a resume racing the answer, was driven.
+
+**Closes when:** each has a test that fails without it.
+
+---
+
+## R-2173. The rebind's work check lives in the verb, and a retired job carries the session mismatch reason
+
+**Found:** at the build of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** Two conservative calls the build made. The brief put the
+open work check in `account_binding.assert_unheld`; feature packages are at
+`tests/test_import_rules.py`'s core names ceiling, which `jobs.read_jobs` and
+`jobs.queue_path` would pass, so the check is in `cli/verbs/account.py`, and
+`account_binding.unbind` called alone does not read the queue (its one caller is
+the verb, which reruns whole on its answer). A retired job's cause reuses
+`provider-account-mismatch` rather than a new reason in `core/cause.py`, which
+sibling cards were editing; `docs/GUIDE.md` and `CONCEPTS.md` define that
+reason as the session signed in as another account, whose remedy does not apply
+to a retired job (the cause carries its own step). `OFF_ACCOUNT_JOBS` was
+classified by each worker module's imports, so `acquire.bandcamp-fetch`,
+`label.judge` and `tag.folder` count as account work without a drive showing
+they open the account.
+
+**Measured cost.** None to a person beyond a refusal that may name a job not
+strictly account work, which the refusal names so it can be cancelled.
+
+**Closes when:** the ceiling is raised by the coordinator's call and the check
+moves into `assert_unheld`, a reason of its own is declared for a retired job,
+and each worker's account use is measured.
+
+---
+
+## R-2174. The rebind finds a library's account work by its volume id, not by the binding's state path
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** `cli/verbs/account.py` `_account_work` keeps a job when its
+`library_id` equals `cfg.library.volume_id`, as `cli/sync_land.py` filters
+backups. The binding record is found by the library's state path. A job frozen
+under an earlier `volume_id` of the same library is neither refused over nor
+retired by the rebind, and would run on the next account.
+
+**Measured cost.** Driven at review: the same configuration with
+`library.volume_id` replaced read no work while the record path was the same.
+No producer of a `volume_id` change with account work queued was driven, so
+reachability is unmeasured.
+
+**Closes when:** the rebind and the job record agree on one identity of the
+library, or a job under another volume id of the same library is counted, with
+a test.
+
+---
+
+## R-2175. A download retired by a rebind may stop a continued sync land pass over the same list
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** `sync_land._download_job` passes over a cancelled job but
+returns a failed one. A retired failed download keeps retryable item causes
+under a job cause that is not retryable, so `read_download` does not read it as
+settled and a continued pass may stop on it. The way out is a fresh
+`crate acquire download LIST`, which queues a newer job.
+
+**Measured cost.** Read at review round two, not driven: no pass was run over
+a retired download, so reachability and the exact stop are unmeasured.
+
+**Closes when:** a continued pass reads a download retired by a rebind as
+closed and queues the list again, or says so, with a test.
+
+---
+
+## R-2176. A rebind retires closed account work before its unbind, which may then refuse with the binding kept
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** Once the gate is answered, `crate account rebind` retires
+each cancelled or retryably failed account job of the library, reads the open
+work again, and only then calls `account_binding.unbind`. An unbind that then
+refuses (the record's lock held, the library gone) leaves the binding in place
+and the jobs closed for good, so work that could have been resumed under the
+same account must be queued again.
+
+**Measured cost.** Driven at review round two with the record lock made to
+refuse: the answer exited 30 and the record still named the account, the job
+already retired. Real lock contention was not driven. The order is the fail
+closed choice: a retire after the unbind that failed would leave a re-armable
+job under no binding.
+
+**Closes when:** a retire and the record's removal are undone or done
+together, or the person is told which jobs to queue again, with a test.
+
+---
+
+## R-2177. A mirror plan with the library's drive away now refuses where its caller promises a not frozen note
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `mirror_frozen.freeze` makes its folder through `config.mkdir_mounted`, which refuses with `library-volume-not-mounted` when the drive is away. `account_mirror._record` catches only `OSError` around it and promises that neither failure refuses the plan. With fresh links the ledger's `mkdir_private` refuses first and is caught, as on the base. With nothing fresh and the plans folder absent, the refusal now leaves the plan.
+
+**Measured cost.** Driven through `add_steps` with the test harness and a leftover slot: the base answers "frozen on run", the branch refuses the plan. No sync verb was driven to `_record` with the drive away, so whether a person meets it is unmeasured. The refusal it gives is true.
+
+**Closes when:** `_record` catches the drive refusal as it catches `OSError`, or its promise is reworded and a test pins the choice. Ledger only.
+
+---
+
+## R-2178. A fetch whose staging folder's drive leaves mid run is told as a track unavailable
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `acquire.vendored` makes the fetch destination through `config.mkdir_mounted` before the downloader, and `acquire_one` turns the refusal into a per track `unavailable-transient`, `retry-later`. A slot whose name holds `404` reads as `unavailable-permanent`, since the classifier reads the path in the message.
+
+**Measured cost.** Driven at `acquire_one`. The CLI makes the staging folder first through `mkdir_private`, which refuses the whole verb, so this is reached only if the drive leaves between the two. The classifier reading a path for a status code was not driven at the CLI.
+
+**Closes when:** `acquire_one` lets `library-volume-not-mounted` through as the run's refusal, and the classifier never reads the path. Ledger only.
+
+---
+
+## R-2179. On Linux a folder under an ordinary folder in the media mount folder is refused as a drive that is away
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** U982's absent slot rule, which `config.mkdir_mounted` now asks for every destination, reads Linux's two rows (`/media` at depths one and two). A new destination under an ordinary folder `nas` in the media mount folder, whose deeper slot is absent, refuses with `library-volume-not-mounted`. `export collection` asks even when its folder is already there, where the two helpers skip the question, so an existing `nas/exports` refuses too, exit 22 where the base wrote the file.
+
+**Measured cost.** Driven through the real dispatcher with the two rows pointed at a temporary folder: `skills install` into `nas/agent/skills` exits 22 on the branch and 0 on the base. The real `/media` was not driven. macOS has one depth and does not meet it, and Cratekit's user is on macOS.
+
+**Closes when:** a slot at depth two is asked only when depth one holds a volume or is absent, and the export skips the question for a folder that is there as the helpers do (or the helpers ask as the export does, a leftover slot on a Mac being the case for asking), each pinned by a test over the two row table. Ledger only.
+
+---
+
+## R-2180. A destination through a symlink loop is now an internal error where it was a permission refusal
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `preflight.away_slot` resolves the path, and Python raises `RuntimeError` on a symlink loop. Every site moved onto `config.mkdir_mounted` now asks it first, so U982's residual over state folders widens to destinations.
+
+**Measured cost.** Driven with the real binary: `skills install` into a folder that links to itself exits 1, "internal-error ... this is a defect; report it", where the base exits 30 `path-permission-denied`. The loop was hand made; whether a real library holds one is unmeasured.
+
+**Closes when:** `away_slot` reads a loop as a path it cannot judge and lets the mkdir answer, with a test. Ledger only.
+
+---
+
+## R-2181. The recursive mkdir lint knows two spellings and exempts any function by its name
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** The battery test in `tests/test_config.py` finds `.mkdir(parents=...)` and `makedirs` by name. It does not see a positional `mkdir(0o755, True)`, a keyword splat, an aliased or `getattr` `makedirs`, a hand made loop of single level mkdirs, `os.renames`, `shutil.copytree`, `extractall` or a `mkdir -p` subprocess. It exempts any function named `mkdir_mounted` or `mkdir_private` in any module.
+
+**Measured cost.** Thirteen probes came back unseen. One spelling was live, the hand made loop of `export collection`, which this unit guards and tests. The three `copytree` sites (rehearsal, snapshot, restore) were read, not driven.
+
+**Closes when:** the lint finds the loop and `copytree` shapes, or each such site is listed with the guard that answers for it, and the exemption is confined to `core/config.py`. Ledger only.
+
+---
+
+## R-2182. Four choices at the moved mkdir sites kill nothing in their own test files
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `exist_ok=False` at `intake/fetch.py` and `intake/rehearsal.py`, the vendored fetch's `mkdir_mounted` over `refuse_unless_mounted`, and the umask mode (over owner only) at the skills target and the mastering archive are each unpinned. Every converted site also refuses as "the folder", and the one step speaks of the night pass inside any verb.
+
+**Measured cost.** Each was reverted alone and its own test file stayed green (41, 27, 159, 301 and 245 passed). No user cost was driven. In `master`, the archive copy beside the source is made before the output's drive is asked.
+
+**Closes when:** each choice has a test that fails without it, the sites name their folder, and the step is worded for the verb that refused. Ledger only.
+
+---
+
+## R-2183. The export asks whether its drive is away at the check only, and its write and the guard's place are unpinned
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `export collection` asks `config.refuse_unless_mounted` in `_refuse_destination`, before the database is copied. `_make_folders` and `_write_new` ask nothing, so a drive that leaves inside the read window has the export and its folders made under the absent slot. Moved below `_refuse_unwritable_folder`, the guard kills nothing in its test file, since the test's mount folder is writable, and a root owned mount folder then answers `path-permission-denied` again. `_refuse_destination`'s docstring does not name the drive refusal.
+
+**Measured cost.** Simulated by unmounting inside `_read`: exit 0, the export made under the absent slot. The eject inside the read window was not driven on a real drive. The reorder was a mutation and has no user cost today.
+
+**Closes when:** `_make_folders` asks too, and a test with the mount folder unwritable pins the guard ahead of the folder check. Ledger only.
+
+---
+
+## R-2184. A lost volume over a mirror a backup before the markers made refuses as another library's, with the wrong remedy
+
+**Found:** at the review of #1123, U984, 2026-11-30.
+
+**The mechanism.** `backup_owner._files_fact` reads the files fact from the state folder under the library root. On a root that is an emptied mount point that folder is gone, so a mirror written by a backup made before U977 (files, no marker) is read as one the record does not name, and `_plan_files` refuses `backup-destination-foreign` ("set backup.dest to an empty folder") before the walk that would refuse `library-root-unproven` ("mount the volume"). Mounted, the same mirror is claimed with no step.
+
+**Measured cost.** Driven by the reviewer with a real first backup from the build before U977: the plan, the run and the verb refuse `backup-destination-foreign`, exit 30, sending and archiving nothing. A person with a lost volume is told to point `backup.dest` at an empty folder, not to mount the volume. Nothing is lost. A Mac that reads its volume identity refuses `library-root-foreign` first, so the input reaches this check where the identity is not read; a stray state file at the mount point was written by hand, and none of three candidate drivers produced it. Moving the root proof ahead of the ownership refusal returns the input to `library-root-unproven` and fails 1 of 166 tests, the new order test.
+
+**Closes when:** the order, or the remedy text for an unreadable record on a root that proves nothing, is decided and pinned. Ledger only: the cost is the wrong sentence on a refusal that sends nothing.
+
+---
+
+## R-2185. The test of a completed backup on record with an empty root passes only because its own first backup marks the destinations
+
+**Found:** at the review of #1123, U984, 2026-11-30.
+
+**The mechanism.** `test_an_empty_root_with_a_completed_backup_on_record_refuses_and_moves_nothing` asserts `library-root-unproven`, and it passes because the first backup it makes also marks both destinations. A completed backup from before the markers, whose mirror is unmarked, gets `backup-destination-foreign` instead (the residual filed beside this one).
+
+**Measured cost.** None directly: the case costing a person something has no pin of its own. The new test of U984 is the only test that holds the order of the ownership check ahead of the root proof, and none of U977's 35 tests does.
+
+**Closes when:** the unmarked completed backup case is pinned with whichever order the other residual decides. Ledger only, a test that overclaims.
+
+---
+
+## R-2186. A files portion refused as an unproven root ran two destination listings and its outcome names none
+
+**Found:** at the review of #1123, U984, 2026-11-30.
+
+**The mechanism.** `_plan_files` lists the mirror and the archive root through `reading` before the root is proved, but a refusal by `_unproven` returns a plan with `destinations=()` and `read=()`, so the outcome carries `commands=()`. The comment at the listing says the outcome names every command rclone ran.
+
+**Measured cost.** Driven with a counting runner: `list-destination` ran twice and the outcome of a `library-root-unproven` refusal reports no command. A job's outcome omits two read only listings; nothing is sent or changed.
+
+**Closes when:** the refusal carries what was read, or the comment is narrowed. Ledger only.

@@ -157,7 +157,7 @@ def keep(
         for path in _artifacts(store, job.job_id)
     }
     kept = sorted(identity(path) for path in held if path not in theirs)
-    record.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(record.parent)
     written = record.with_name(f".{record.name}.tmp")
     written.write_text(json.dumps({"job": key, "folder": str(folder), "files": kept}))
     os.replace(written, record)

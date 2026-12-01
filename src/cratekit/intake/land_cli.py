@@ -964,7 +964,7 @@ def _rehearse_in(
         # area's move refuses what the live move will; plans cannot see it.
         for item in staged.items:
             if (target / item.name).exists() or (target / item.name).is_symlink():
-                scratch_target.mkdir(parents=True, exist_ok=True)
+                config.mkdir_mounted(scratch_target)
                 (scratch_target / item.name).touch()
         with rehearsal.redirected(area):
             session.assert_backup_acknowledged(area.cfg)

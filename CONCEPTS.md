@@ -257,10 +257,13 @@ describes, `provider_account` in the library's state (U976): the provider and
 the account's own id. Bound by the first account session that opens, checked
 where every account login completes (`acquire/account_binding`), and changed
 only by `crate account rebind` at a terminal over a library holding no account
-state, or only state its binding adopted. SURVIVES rollback, since the account does not roll back.
+state, or only state its binding adopted, and with no open job that may open
+the account, its closed and resumable account jobs retired (R-2140). SURVIVES rollback, since the account does not roll back.
 - **Mismatch**: the stored session signed in as another account, or did not
   say which; refused `provider-account-mismatch` before any account call. A
-  download job parks on it rather than failing its items.
+  download, hearts sweep, export or label import job parks on it rather than
+  failing its items (`account_binding.parks`, which the outbound and label
+  workers ask through `account_binding.parking`).
 - **Adopted**: the account state a library already held when it was bound,
   named in the record. Nothing proved it was that account's, so rebind may
   release an adopted binding over it, the way back from a wrong first login.
@@ -706,7 +709,8 @@ agree; an entry they disagree on is a **doubt** that matches nothing.
 ### Census
 How many files outside the library's own state folder the last completed
 files backup walked, for this library root and mirror (installation state,
-never removed before a transfer, unlike the backup record). A backup refuses
+never removed before a transfer, unlike the backup record). A backup, once its
+destinations are read as this library's, refuses
 `library-root-unproven` when the root holds none of the library's files while
 the census, or failing it the record or the library's files fact, says a
 backup held some, or under a tenth of the census; `library-root-foreign` when

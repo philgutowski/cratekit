@@ -137,6 +137,17 @@ def _first_backup(cfg, tmp_path, **identity):
     return outcome
 
 
+def _claimed(cfg, tmp_path) -> str:
+    """What a first backup leaves on its destinations (U977): this library's marker in
+    the top folder of the mirror and of the archive root, so each is the library's own
+    whatever else it holds. Returns the marker's name."""
+    marker = backup.identity_marker(cfg.library.volume_id)
+    assert marker is not None, cfg.library.volume_id
+    for side in ("mirror", "archive"):
+        _write(_remote(tmp_path) / side / marker, b"")
+    return marker
+
+
 # The defect, quick and full: an empty root with a backup on record refuses
 
 
@@ -266,7 +277,8 @@ def test_a_root_holding_nothing_at_all_refuses_with_no_history_anywhere(
     cfg, real_rclone, tmp_path
 ):
     """Not even the library's own state folder: no library Cratekit set up looks so."""
-    remote_before = {"mirror": {"Music/old.flac": b"old"}, "archive": {}}
+    marker = _claimed(cfg, tmp_path)
+    remote_before = {"mirror": {"Music/old.flac": b"old", marker: b""}, "archive": {marker: b""}}
     _write(_remote(tmp_path) / "mirror" / "Music" / "old.flac", b"old")
 
     runner = Counting()
@@ -275,6 +287,25 @@ def test_a_root_holding_nothing_at_all_refuses_with_no_history_anywhere(
     assert "not even" in plan.portion(FILES).detail
     assert all(c.label not in MOVERS for c in runner.ran)
     assert _remote_state(tmp_path) == remote_before
+
+
+def test_a_mirror_holding_files_and_no_marker_is_refused_before_the_root_is_proved(
+    cfg, real_rclone, tmp_path
+):
+    """U977 lists the destinations before the walk, so a mirror holding files, no
+    marker and no record naming it refuses as another library's even under a root
+    that proves nothing. Either refusal sends and archives nothing, and none claims
+    a destination it refused."""
+    _write(_remote(tmp_path) / "mirror" / "Music" / "old.flac", b"old")
+
+    runner = Counting()
+    plan, outcome = _backup(cfg, at=MOMENT, runner=runner)
+    files = plan.portion(FILES)
+    assert files.refusal is backup.Refusal.DESTINATION_FOREIGN, files
+    assert "holds files and no marker" in files.detail
+    assert not _portion(outcome, FILES).ran
+    assert all(c.label not in MOVERS for c in runner.ran)
+    assert _remote_state(tmp_path) == {"mirror": {"Music/old.flac": b"old"}, "archive": {}}
 
 
 def test_a_census_that_cannot_be_read_as_a_file_is_a_backup_with_no_count(cfg):
@@ -431,16 +462,20 @@ def test_a_new_empty_library_over_a_mirror_holding_files_moves_none_of_them(
     """The no history case looks like a lost volume with a stray state folder, so
     rclone is told to move nothing and the portion fails with the flag named."""
     _write(config.library_state_dir(cfg) / "lock.json", b"{}")
+    # The destinations are this library's own (U977), as a first backup cut off
+    # part way leaves them, so the plan reaches the root's proof.
+    marker = _claimed(cfg, tmp_path)
     for rel, data in MUSIC.items():
         _write(_remote(tmp_path) / "mirror" / rel, data)
     remote = _remote_state(tmp_path)
+    assert remote["archive"] == {marker: b""}
 
     _, outcome = _backup(cfg, at=MOMENT)
     files = _portion(outcome, FILES)
     assert not files.ran
     assert "--library-emptied" in files.detail, files.detail
     after = _remote_state(tmp_path)
-    assert after["archive"] == {}, "a mirror file moved into the archive"
+    assert after["archive"] == remote["archive"], "a mirror file moved into the archive"
     for rel, data in remote["mirror"].items():
         assert after["mirror"].get(rel) == data, rel
     assert backup_facts.read_facts(cfg).get(FILES) is None
@@ -692,6 +727,11 @@ def test_a_census_of_none_still_deletes_nothing_from_a_mirror_holding_files(
         _write(_remote(tmp_path) / "mirror" / rel, data)
     backup_record.invalidate(backup_record.manifest_path())
     remote = _remote_state(tmp_path)
+    # The first backup claimed the archive root with this library's marker, a
+    # file at its top and in no dated folder, which the second run must keep.
+    marker = backup.identity_marker(cfg.library.volume_id)
+    assert remote["archive"] == {marker: b""}, remote["archive"]
+    assert marker in remote["mirror"]
 
     away = _unmount(cfg, tmp_path)
     (config.library_state_dir(cfg)).mkdir(parents=True)
@@ -706,7 +746,7 @@ def test_a_census_of_none_still_deletes_nothing_from_a_mirror_holding_files(
     assert backup._moves_nothing(mirror)  # noqa: SLF001
     assert not _portion(outcome, FILES).ran
     after = _remote_state(tmp_path)
-    assert after["archive"] == {}, "a mirror file moved into the archive"
+    assert after["archive"] == remote["archive"], "a mirror file or the marker moved"
     for rel, data in remote["mirror"].items():
         assert after["mirror"].get(rel) == data, rel
 

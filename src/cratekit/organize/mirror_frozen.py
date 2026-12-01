@@ -179,7 +179,9 @@ def freeze(
 
     ``recorded`` is the ledger as the plan READ it, ``steps`` the area's steps as
     shown (U222), and ``shown`` false for a plan made afresh by a run that applies.
-    Raises ``OSError`` when it cannot be written, which the caller shows as a fact.
+    Raises ``OSError`` when it cannot be written, which the caller shows as a fact,
+    and refuses with ``library-volume-not-mounted`` when the folder it would make is
+    on a drive that is away, which the caller does not catch.
     """
     path = _path(cfg, run_id)
     if path is None:
@@ -197,7 +199,7 @@ def freeze(
         "steps": {step.key: _shown_json(step) for step in steps},
         "shown": shown,
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(path.parent)
     config.atomic_write_bytes(json.dumps(document, sort_keys=True).encode("utf-8") + b"\n", path)
     _prune(path)
     if not shown:

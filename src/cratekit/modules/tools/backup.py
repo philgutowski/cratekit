@@ -1527,7 +1527,7 @@ def run_restore(
                 tuple(runner(Command(label=c.label, argv=dry_run_argv(c))) for c in plan.commands),
                 plan,
             )
-        plan.database_target.parent.mkdir(parents=True, exist_ok=True)
+        config.mkdir_mounted(plan.database_target.parent)
         for stale in plan.clears:
             stale.unlink(missing_ok=True)
         return _ran(tuple(runner(command) for command in plan.commands), plan)

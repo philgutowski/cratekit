@@ -924,7 +924,7 @@ def prepare_state(
 def write_state(prepared: tuple[tuple[str, Path, bytes], ...]) -> tuple[str, ...]:
     """The prepared state, onto the fork; the keys carried."""
     for _key, landing, payload in prepared:
-        landing.parent.mkdir(parents=True, exist_ok=True)
+        config.mkdir_mounted(landing.parent)
         config.atomic_write_bytes(payload, landing)
     return tuple(key for key, _landing, _payload in prepared)
 
