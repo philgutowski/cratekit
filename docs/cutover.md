@@ -3249,6 +3249,83 @@ At the card's starting line, 10 percent at strength 1, rekordbox calls all 8 voc
 
 **Phillip's answer, by ear, the same afternoon:** Tortured Soul, Enjoy It Now **has a vocal**. On this batch rekordbox's reading gets 0 of 8 wrong and Cratekit's model 1 of 8 (Enjoy It Now, voxlevel 0, no `vox`), so any rekordbox floor at or below 50.9 percent at strength 1 parts these 8 correctly. No row here is without a vocal, so the floor's lower bound and the verdict wait on rows that are; the lean is toward go.
 
+## Sitting 113, 2026-12-01, driven by the attended-orchestrator skill, on the development checkout at `70063656`
+
+From 15:15Z. Every verb ran on the development checkout, since U971, U972, U996 and U1008 landed after v0.19.0. The sitting opened with readiness, asking Phillip one step at a time: desktop control was granted for rekordbox, and refused by policy for the streaming app, so account playlist edits are his by hand. The library drive was mounted, the Mac on mains power, both backups 0 days old, and the keychain read 5 of 5 credentials on each of the installed copy's, the checkout's and the night's interpreters with no prompt. Phillip noted that this changes with U1013 (#1208); until it lands the start touch and the hand off to the night stay. Workers ran the battery, the U29 reading, A243's earlier rows and A129's search.
+
+macOS battery red at 700636565ab6f0a3a00a53c17c8d63141483842a: 9 failed, 25018 passed, 1 skipped of 25028; tests/test_swipe_clip_start.py::test_the_loudest_window_is_the_loud_stretch_of_the_middle fails alone too, 68.5 against 60, U1016 (#1215); eight tests in tests/test_attended_orchestrator_skill.py (test_every_crate_command_it_names_parses, test_it_points_to_the_skills_that_own_their_steps, test_the_worker_rules_ship_beside_it_and_are_copied_into_the_state_folder, test_the_docs_name_it_as_how_a_whole_sitting_runs, test_each_kickoff_line_goes_to_the_clipboard_one_at_a_time, test_copies_go_on_the_library_volume_and_never_in_the_state_folder, test_a_worker_reads_a_database_copy_and_never_the_live_file, test_ask_nothing_departs_from_the_stop_and_nothing_else) fail alone too, text pins the skill rewrite in #1227 and #1228 outran, U1019 (#1232); ruff and scan clean
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| U997, the private network | Tailscale installed on the Mac by the session from the vendor's notarized zip (the package asks for an administrator password), on Phillip's yes; he allowed its network configuration, signed in, joined the iPhone and turned on HTTPS certificates | the Mac on the tailnet, MagicDNS on, a certificate domain, the iPhone online | done |
+| U997, the service | `swipe.auto_apply` read false; `crate swipe serve --install` (U1008), then the HTTPS front put before it, tailnet only | login item installed, loaded and answering on its port | done |
+| U997, the clips | `crate swipe clips` for Phillip's playlist deep and soulful 2, run `2026-12-01T15:31:49Z-29e58b39` | 42 cut, 0 failed, in 27 seconds; sources unchanged: no file on the library volume newer than the run, and a second run read 42 current and cut none | done |
+| U997, pairing | a code in Safari, then a second inside the Home Screen app, which keeps its own storage; the Safari pairing revoked | one live phone | done |
+| U997, the source switch | the first deal, under Whole library, dealt all 42 rows that had a clip; choosing deep and soulful 2 then read "nothing left here", since the phone let the 42 go and the Mac holds a dealt, unanswered row back from that phone for fourteen days | filed as U1027 (#1247); clips cut for a second playlist of his, minimal - SXM 26 Phil (31 cut, one shared, 6 with no cover), dealt 31 | filed |
+| U997, the swipes | Phillip answered from 15:46 to 15:59Z | 64 answers on 31 tracks: 27 skips, 1 like, 1 dislike, 2 favourites, 19 vocals answers, 14 genre answers, all waiting, none applied; the next card was always there | done |
+| U997, offline | read from the answer store | **not offline**: every answer's `recorded_at` is its `phone_time` plus ten seconds, the undo window, so the phone stayed online (Wi-Fi stays on under airplane mode). Phillip declined a second run then; a stand in through iPhone Mirroring with the HTTPS front taken down is set for later | not reached |
+| U997, the clip starts | by Phillip's ear | every clip started before the drop ("they all started before the drop i think"); by rule 26 `drop` and 5 `loudest` | read |
+| U997, the plan | `crate swipe plan`, digest `eab746f047eb38f5` | the one dislike, Mihai Popoviciu, Focus, reads kept, naming minimal - SXM 26 Phil and minimal_late_60min - antigua 26 Phil; offered 0. A disliked favourite in no hand made playlist was not reachable: every row dealt sits on one | held |
+| The pass | `crate sync land`, pass run `2026-12-01T15:52:00Z-78f28cf2c6c10d1c`, on Phillip's new account playlist Instrumental Tracks | its intake job read 6 of 6, every one already owned, so nothing was downloaded or landed; 2 refused for good as `lossy-refused` (Calvin Harris, Satisfy; Dennis Ferrer, Son Of Raw), as at sitting 112; 35 calls | nothing to land |
+| The six owned rows | rekordbox's vocal reading, read through a disposable copy | `absent` on each, analysed before Vocal was on. **Decided by the session under Phillip's instruction of 2026-11-21:** no analysis again of tracks he plays, since a run can overwrite a grid set by hand | read |
+| `sync removed` | run `2026-12-01T16:03:04Z-faaf76985be31d2b` | 728 playlists read, 686 from reads held from sitting 112, 244 calls; offered 0, left 1, 13 retired playlists named | nothing |
+| A129 | a worker's read of the outbound ledger, the job queue and the session records, through disposable copies | no label year track landed after R-1037's fix: 0 of 436 entries over 18 downloads since, 0 of 165 rows created since by title, crawled artist or Label field | waits |
+| U29 | a worker's reading of the Feature Inventory against sittings 111 and 112 | no workflow newly proven live: 21 proven live, 8 in part, 5 never, 3 cut or deferred | read |
+| A5 line 8 | Phillip's word: "skip this test and just do album art the way we always have becasue it works" | line 8 closed on his word that repaired art shows on his player, an XDJ-RX3 reading a stick exported by rekordbox | closed |
+
+**A243, sitting 52's rows, read again.** Read only, through `rekordbox_check.read_vocal` and the check's own row reader on a disposable copy of the database; the live database read the same sha256 before and after. Of every row in the collection, 30 carry rekordbox's vocal section: the 19 sitting 52 analysed with Vocal on, 3 from sitting 109 and sitting 112's 8. No reading is unreadable. The 19 match U971's card exactly. Shares at strengths 1, 2, 3 and 4 and above, in percent:
+
+| Track | rekordbox 1 / 2 / 3 / 4 | `voxlevel` | `vox` | Disagree |
+|---|---|---|---|---|
+| Sama (US), EY | 51.7 / 42.7 / 27.5 / 16.8 | 0 | no | **yes** |
+| Rene Amesz, Big (Original Mix) | 38.9 / 29.6 / 24.1 / 18.7 | 0 | no | **yes** |
+| Richard Grey, Lissat, Welcome To My House | 31.5 / 27.9 / 25.2 / 21.5 | 10 | yes | |
+| Alex Kaminski, Fluss | 24.1 / 19.8 / 14.7 / 11.2 | 0 | no | **yes** |
+| Moeaike, SOMMERS (UK), I'm For Real | 14.2 / 8.4 / 5.0 / 1.9 | 0 | no | **yes** |
+| Alex Kaminski, Väter und Söhne | 11.9 / 9.0 / 6.2 / 2.7 | 0 | no | **yes** |
+| Alex Kaminski, Periskop (Sangeet Remix) | 5.9 / 4.1 / 3.0 / 1.2 | 0 | no | |
+| David Hohme, Soft Landing (Jody Wisternoff & James Grant Remix) | 5.3 / 2.5 / 0.1 / 0.0 | 2 | no | |
+| Alex Kaminski, Morast | 3.4 / 1.4 / 0.5 / 0.0 | 0 | no | |
+| Marcelo Berges, Alex Kaminski, La Danza Del Sol (Alex Kaminski Remix) | 1.7 / 0.2 / 0.1 / 0.0 | 0 | no | |
+| Alex Kaminski, Agape | 0.8 / 0.2 / 0.1 / 0.0 | 0 | no | |
+| Alex Kaminski, Wüste | 0.7 / 0.1 / 0.0 / 0.0 | 0 | no | |
+| Alex Dante, Nocturne No. 1 in F Minor, Op. 55 | 0.2 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Myrrik, Nachtflug (feat. Alex Kaminski) | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| MOSHIC, Love Made Me Do It (Guy J Remix) | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Alex Kaminski, Bagaluten | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Alex Kaminski, Picapiedra | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Alex Kaminski, Mayham Melodies | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Alex Kaminski, Wüste (Adisyn Remix) | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+
+At 10 percent at strength 1 rekordbox calls 6 of 19 vocal and Cratekit 1; the 5 that disagree are each rekordbox vocal and Cratekit not. With sitting 112's 8, all vocal by Phillip's ear, and the 13 rows both detectors call instrumental taken as instrumental, the floor at strength 1 lies above 5.9 and at or below 31.5 (50.9 if Welcome To My House, which both call vocal, is left out). The five sit inside that range, so they went to Phillip as one question on A243's card. EY reads 51.7, above the lowest vocal row's 50.9: if it has no vocal, no floor at strength 1 parts it, though strength 4 could (16.8 against 36.9 and up). The verdict waits on his answers and on rows that land with no vocal.
+
+**Resumed in a fresh session from 16:45Z, on `4e237662`, the U997 offline stand in.** Desktop control was granted for iPhone Mirroring at full tier, not refused as the streaming app is, so once Phillip unlocked his phone the session drove it from the Mac. A floating window of another app sits over the lower middle of the screen and refuses clicks there, so the phone was worked through Mirroring's keyboard shortcuts for Home, the app switcher and search.
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| U997, the pack | the Home Screen app, source TOOLBOX / Openers & Closers (clips cut earlier this sitting, never dealt) | 36 rows dealt to the phone by 16:52:19Z | done |
+| U997, the Mac out of reach | the HTTPS front taken down at 16:52:32Z, the tailnet address then answering nothing | 20 swipes from 16:52:39 to 16:53:34Z, one dislike, one favourite and 18 skips, every cover and clip from the pack; the answer store still held 70 rows at 16:53:58Z; History showed the newest four as on the phone with an undo and the older ones tried and held | done |
+| U997, back in reach | the front put back at 16:55:32Z, the same tailnet only proxy | arrivals 71 to 90 in one batch, every one recorded at 16:55:36Z, each 122 to 177 seconds after its phone time, in phone time order, all waiting; the phone's History then read waiting on each, with no undo left | done |
+| U997, the test swipes | an undo for each through `crate swipe record` as the same phone, arrivals 91 and 92 | the dislike (MONKYMAN, What About Love) and the favourite (Fatboy Slim, Demons) read no effect, undone on the phone; the 18 skips stand and write nothing | done |
+| The night's playlist | Phillip made a new account playlist by hand, some tracks owned, some not | not in the taken record, so tonight's sweep takes it | set |
+
+**What the stand in proves:** the phone keeps answering from its pack with the Mac out of reach, holds every answer, and delivers them in one batch with each phone time kept once the Mac is back. **What it does not:** a start with no network at all. The phone kept Wi-Fi, so the app's retry path ran and not its back online path; that line of U997 stays owed. Sift has no pause control, so a clip plays on until a swipe; U1021 (#1236) already carries the pause button.
+
+**Sitting 114, from 17:12Z, on `290472c4`, U997's cold start with no network.** The answer store's newest arrival read 92 before the run. Phillip plugged the phone in by cable to try keeping iPhone Mirroring up offline; the Mac offered a device support update and the phone a trust prompt, the first declined by Phillip and the second answered Don't Trust, since Mirroring rides Wi-Fi and Bluetooth and not the cable.
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| U997, no network | through Mirroring: CK Sift quit from the app switcher, then Airplane Mode on in Settings, then Wi-Fi off | Airplane Mode left Wi-Fi joined to the home network, so Wi-Fi was turned off by hand; Mirroring dropped at once, so the cable does not carry it | done |
+| U997, cold start offline | Phillip opened CK Sift on the phone with no network | the pack opened from the phone with covers and clips; 18 answers from 17:15:02 to 17:15:44Z on 16 tracks, the last 16 of the 36 dealt, so the pack ran out short of twenty (sitting 113's stand in answered the other 20): one each of dislike, favourite and like, 13 skips, one vocals yes and one genre verified | done |
+| U997, the genre sheet offline | Phillip opened the genre sheet to change a genre | no genres listed, since the sheet asks the Mac each time it opens; verifying the held genre worked, as it needs nothing from the Mac. U1022 (#1238) already carries a kept genre list, so nothing new is filed | not held, carried |
+| U997, back on the network | Phillip turned Airplane Mode off and Wi-Fi on | the phone read "Loading what the mac recorded" and nothing arrived: Tailscale on the Mac read stopped and its serve config empty, though the swipe login item was listening on its port. Tailscale brought up and the documented front put back at 17:17:16Z | done |
+| U997, delivery | read from the answer store | arrivals 93 to 110 in one batch, every one recorded at 17:17:17Z, one second after the front, each about two minutes after its phone time, in phone time order, all waiting | held |
+| U997, History and the pack | Mirroring reconnected once the phone was locked | the deck read "Nothing left here", every answered clip gone; History read each skip as waiting from the Mac | held |
+| U997, the test swipes | an undo for each through `crate swipe record` as the same phone, arrivals 111 to 113 | the dislike (Queen, Another One Bites The Dust), the favourite (Daft Punk, Touch) and the like (MONKYMAN, Celebration) read undone, and History showed each Undone; the vocals and genre answers are Phillip's own by ear and stand, with the 13 skips | done |
+| U1009's status line | read on the phone | not read: the line shows above a card and the pack was empty | not reached |
+
+**What it proves:** with no network at all, the Home Screen app starts from its pack, takes every kind of answer but a changed genre, holds them, and delivers them in one batch with each phone time kept once the Mac answers. **Also found:** the Mac's Tailscale was stopped with nothing on the phone saying why, so "Loading what the mac recorded" was the only sign. Why it stopped is not known. **U997 closes:** every line is held, carried by a card, or not reached with its reason (a disliked favourite in no hand made playlist, since every dealt row sits on one).
+
 ## Next sitting
 
 **Later the same night, on `d6e7597f`, after U320, R-1037 and U324 landed.** **Met and closed:** A201 (#924), A194 (#906), A179 (#842), A197 (#912), A200 (#922). **Filed:** R-1830's card (#925), R-1844's card (#926). **Progress only, left open:** A190 (#897), Auto Analysis on, the visit waiting for a landing; A129 (#711), a removal of a track landed after `f3dc078`, so the next landing's; A183 (#879), the night. **Decided by the session under Phillip's instruction of 2026-11-21**, each on its card: `--retire` answered at its gate rather than waiting a day for the second sighting, since it writes only Cratekit's record; the first offer of two tracks aborted so A197 takes one; the budget's hour waited out rather than raised; `delete review` run from the session and its offered set read through the planner before `trash`; Cotonete, Parribean Disco left in the Trash and off its TIDAL playlist, since trashing it was the card's proof (put back from the volume's Trash and re-added on TIDAL if wanted); Auto Analysis turned on at this visit, last, so the throwaways were not analysed.

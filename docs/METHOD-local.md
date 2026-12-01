@@ -147,10 +147,15 @@ below.
 writes `main` at any hour:
 
 1. Start from a fresh `main`: `git checkout main && git pull --ff-only`.
-2. **A run and its record** (most attended cards): do the run, write the
-   record (`docs/cutover.md` or the card's own file), commit on `main`, then
-   `git pull` (a merge, never a rebase or a force) and push. Records are
-   append only and per sitting, so a merge of them is clean.
+2. **A run and its record** (most attended cards): do the run and write the
+   record (`docs/cutover.md` or the card's own file). Records reach `main`
+   by a record branch and its pull request, merged by the session once its
+   checks pass, as sittings 112 and 113 did, matching Phillip's rule of a
+   pull request per change: the branch is cut from a fresh `main`, takes the
+   sitting's records, merges `origin/main` in when it moved (a merge, never
+   a rebase or a force), and is merged as a merge commit; a card's Progress
+   comment and its close follow that merge. Records are append only and per sitting, so
+   a merge of them is clean.
 3. **A run that shows code must change:** do not fix it locally. File a card
    with the `file-card` skill, carrying what the run showed, and let the cloud
    build it. Only a card that cannot be built without the machine is built
@@ -176,4 +181,20 @@ attended card is ever filed for the battery itself (the `cloud-unit` skill's
 rules for filing attended cards). A card still open from before this rule
 whose only owed step is the battery is closed against the line that covers
 its merge; one with a live step keeps the live step only.
+
+**The nightly macOS run** (`.github/workflows/macos-battery.yml`, U1005)
+runs the same three commands on a GitHub macOS runner against `main` every
+night, and on demand from its Actions page, with ffmpeg and rclone
+installed, and writes the line above into its job log, its run summary and its
+`macos-battery-<sha>` artifact. It installs the dev extras only, so the
+analysis tests that need the `analysis` extra skip there (12 on its first
+run, against the Mac's 1). It settles the rest of what a clean macOS
+settles. It cannot settle what reads this Mac (the
+timing calibration pinned to it, whose test fails on a runner by design, the
+library volume, the live account, rekordbox, the keychain). Its first run
+read red on nine ids bound to the runner, each filed as a residual by U1005, so a red line from
+it is read failure by failure against the ledger, never filed whole. A sitting reads its last
+verdict on the Actions page and runs the standing battery for what it leaves. Whether a green
+nightly verdict stands in for the standing battery on a merge is Phillip's
+call at the next sitting; until then the standing battery is still run.
 

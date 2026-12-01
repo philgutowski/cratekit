@@ -39,6 +39,8 @@ KEBAB_LITERALS = {
         'decision-stale',
         'file-missing',
         'file-unreadable',
+        'head-at-end',  # 2026-12-01, U1018: a title ending like a head, named (R-1989).
+        'head-unread',  # 2026-12-01, U1018: a head the engine cannot read, never stamped.
         'held-out',
         'internal-error',
         'key-empty',
@@ -48,6 +50,7 @@ KEBAB_LITERALS = {
         'no-path',
         'no-reference',
         'not-analysed',
+        'outside-root',  # 2026-12-01, U1018: a file outside the root, as adoption leaves it.
         'path-unmapped',
         'tempo-zero',
         'title-tag-differs',
@@ -60,6 +63,7 @@ KEBAB_LITERALS = {
         'adopt-nothing-to-write',
         'adopt-records-unread',
         'adopt-rows-left',
+        'adopt-rows-unread',  # 2026-12-01, U1018: library rows unread, beside rows planned.
         'adopt-scope-empty',
         'analyze-adopt-unwritten',
     ],
@@ -73,6 +77,8 @@ KEBAB_LITERALS = {
     ],
     'analysis/light.py': ['skipped-no-key'],
     'analysis/run.py': ['skipped-prefixed'],
+    # 2026-12-01, U1017: the kinds and notes of the whole library title audit.
+    'analysis/title_audit.py': ['file-unresolved', 'near-head', 'no-head', 'no-head-unanalysed', 'tag-differs', 'tag-unread'],
     'analysis/vocals.py': [
         'vocal-audio-too-large',
         'vocal-audio-undecodable',

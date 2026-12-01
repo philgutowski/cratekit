@@ -704,3 +704,110 @@ def test_a_stopped_pass_whose_dislike_was_undone_is_said_on_every_run(
         (undone,) = [w for w in out["warnings"] if w["code"] == apply_cli.UNDONE]
         assert removal.session_id in undone["message"]
     assert "1" not in _rows(cfg) and _file(cfg, "1").exists()
+
+
+def _pink(cfg, row: str) -> None:
+    """Colour one row Pink, as rekordbox names the colour ``sync favorites`` reads."""
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        if not conn.execute("SELECT 1 FROM djmdColor WHERE Commnt = 'Pink'").fetchone():
+            conn.execute(
+                "INSERT INTO djmdColor (ID, ColorCode, SortKey, Commnt, rb_local_deleted) "
+                "VALUES ('91', 1, 1, 'Pink', 0)"
+            )
+        pink = conn.execute("SELECT ID FROM djmdColor WHERE Commnt = 'Pink'").fetchone()[0]
+        conn.execute("UPDATE djmdContent SET ColorID = ? WHERE ID = ?", (pink, row))
+        conn.commit()
+
+
+def test_a_favourite_removed_is_recorded_as_one_so_its_heart_comes_off(tree, db, on, tmp_path, offline):
+    """U1002. A removed row that was Pink, or in All Favorites, is recorded a favourite; one
+    that was neither is not."""
+    cfg = on
+    tree.playlist(DEEP, "Med", "1", "2", "3")
+    tree.source("2")
+    _closed(db)
+    _sized(cfg)
+    _pink(cfg, "1")
+    _record(tmp_path, cfg, ("1", "dislike"), ("2", "dislike"), ("3", "dislike"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    with store.open_store(cfg) as held:
+        recorded = {one.content_id: one.favourite for one in store.off_account(held)}
+    assert recorded == {"1": True, "2": True, "3": False}
+
+
+def test_a_favourite_the_library_keeps_under_the_same_name_keeps_the_heart(
+    tree, db, on, tmp_path, offline
+):
+    """U1002. Row 4 stays Pink under row 1's artist and title, so it may be the same recording:
+    row 1 is recorded as no favourite and its heart stays on the account."""
+    cfg = on
+    tree.playlist(DEEP, "Med", "1", "3")
+    db.get_content(ID="4").Title = "track 1"
+    db.session.commit()
+    _closed(db)
+    _sized(cfg)
+    for row in ("1", "3", "4"):
+        _pink(cfg, row)
+    _record(tmp_path, cfg, ("1", "dislike"), ("3", "dislike"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    with store.open_store(cfg) as held:
+        recorded = {one.content_id: one.favourite for one in store.off_account(held)}
+    assert recorded == {"1": False, "3": True}
+
+
+def test_a_favourite_a_stopped_pass_removed_is_recorded_as_one_when_it_is_finished(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    """U1002. The row is gone when the next pass finishes it, so the removal's record says it."""
+    cfg = on
+    tree.playlist(DEEP, "Med", "1")
+    _closed(db)
+    _sized(cfg)
+    _pink(cfg, "1")
+    _record(tmp_path, cfg, ("1", "dislike"))
+    real = deletion_run.finish_removed
+
+    def stopped(*_args, **_kwargs):
+        raise RuntimeError("stopped part way")
+
+    monkeypatch.setattr(deletion_run, "finish_removed", stopped)
+    code, out = _answer(_gated())
+    assert code != int(ExitCode.OK), out
+    monkeypatch.setattr(deletion_run, "finish_removed", real)
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    with store.open_store(cfg) as held:
+        (off,) = store.off_account(held)
+    assert (off.content_id, off.favourite) == ("1", True)
+
+
+def test_the_favourites_leaving_are_in_the_apply_digest():
+    """U1002. A favourite read differently on the rehearsal copy and the live handle refuses."""
+    plain = engine.identity(engine.ApplyPlan())
+    marked = engine.identity(engine.ApplyPlan(leaving_favourites=frozenset({"1"})))
+    assert plain != marked and marked["leaving_favourites"] == ["1"]
+
+
+def test_a_twin_swiped_up_in_the_same_pass_keeps_the_heart(tree, db, on, tmp_path, offline):
+    """U1002. Row 4 is made a favourite by this very pass under row 1's name, so row 1's heart stays."""
+    cfg = on
+    tree.playlist(DEEP, "Med", "1", "4")
+    tree.source("3")
+    db.get_content(ID="4").Title = "track 1"
+    db.session.commit()
+    _closed(db)
+    _sized(cfg)
+    _pink(cfg, "1")
+    path = Path(_batch(tmp_path, cfg, ("1", "dislike"), ("4", "favorite")))
+    batch = json.loads(path.read_text(encoding="utf-8"))
+    batch["answers"][1]["title"] = "track 1"
+    path.write_text(json.dumps(batch), encoding="utf-8")
+    code, out = drive(["swipe", "record", str(path)])
+    assert code == int(ExitCode.OK), out
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    with store.open_store(cfg) as held:
+        recorded = {one.content_id: one.favourite for one in store.off_account(held)}
+    assert recorded == {"1": False}

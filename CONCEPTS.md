@@ -562,7 +562,9 @@ means nothing is coloured and a warning.
 A heart on a track the library already held, reported `owned`. A native landing
 given `--pass` places it into All Favorites and its month like a landed heart.
 Both sides only add: dropping a favourite is un-hearting on the account and
-removing from All Favorites by hand.
+removing from All Favorites by hand. The one exception is a favourite a
+dislike takes out of the collection, whose heart `swipe unheart` takes off
+(U1002).
 
 ### Withheld
 A track the provider counts in a collection but leaves off every page (usually
@@ -1007,7 +1009,9 @@ name keeps its old head, so every reader that would put it back (`name apply`,
 the library index) reads the title tag's head first. Never writes `KeyID`, the
 BPM column, a grid or a tempo tag. A title with no head is **stamped** (U342):
 given the naming engine's head of rekordbox's key and tempo before the whole
-title, both halves or none.
+title, both halves or none. Its scope is a landing by default; `--library`
+(U1018) takes every active row of the collection, for a title audit of the
+whole library.
 
 *Avoid:* adoption, `crate adopt`, which takes a library's playlists over; and
 re-stamping, which is `analyze restamp`'s energy tag alone.
@@ -1059,10 +1063,13 @@ acquires. A resume is a new drive.
 object a menu bar app reads, the two backup ages, `rekordbox` as `closed`,
 `open` or `unknown`, the running jobs, every run at a gate with `old` as
 `crate run retire` would read it, and the last night pass as `sync night
---last` reads it, each from the reader the verb that owns it uses. Its
+--last` reads it, and `swipe`, the phones' answers waiting, the last apply
+and why answers wait (`swipe/status.py`, U1009, the facts a phone's status
+line reads), each from the reader the verb that owns it uses. Its
 **attention** is one word, the first of `fail` (a source unreadable, or a
 backup recorded ahead of now), `gate`, `running`, `backup-due` (a portion five
-days old or with no age) and `ok`. A source that cannot be read is
+days old or with no age), `swipes-waiting` (answers waiting because the last
+unattended apply found rekordbox open or a backup stale) and `ok`. A source that cannot be read is
 `{"unreadable": ...}` in its own key, never empty, none or closed;
 `tests/schemas/status_glance.v1.json` is its shape.
 

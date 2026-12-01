@@ -168,7 +168,7 @@ STATE_VERBS: tuple[Entry, ...] = (
     ),
     Entry(
         name="status", summary="per-source sync state, open runs, unconverged trees, and a glance an app shows",
-        module="cratekit.cli.doctor", builder="build_status", handler_key="status",
+        module="cratekit.cli.status", builder="build_status", handler_key="status",
         feature_rows=(28,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
     ),
     Entry(
@@ -176,6 +176,13 @@ STATE_VERBS: tuple[Entry, ...] = (
         module="cratekit.cli.verbs.login", builder="build", handler_key="login",
         feature_rows=(27,), source_scripts=("dj-tidal-login",), emits=frozenset({"diagnostic"}),
         output_schema="diagnostic/1", doctor_checks=("keychain.reachable",),
+    ),
+    Entry(
+        name="keychain.allow",
+        summary="raise every keychain prompt this program would meet, at once, so Always Allow is answered at the start of a sitting",
+        module="cratekit.cli.verbs.keychain", builder="build", handler_key="keychain.allow",
+        feature_rows=(27,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        doctor_checks=("keychain.reachable",),
     ),
     Entry(
         name="account.rebind",

@@ -69,6 +69,8 @@ SCOPE_PASS = "pass"
 SCOPE_SESSION = "session"
 SCOPE_ANALYZE = "analyze"
 SCOPE_UNANALYSED = "unanalysed"
+#: Every active row of the collection, which only ``analyze adopt --library`` asks for (U1018).
+SCOPE_LIBRARY = "library"
 
 #: What a row is, before its grid is read.
 ANALYSED = "analysed"
@@ -554,23 +556,55 @@ def analyze_members(
     return tuple(dict.fromkeys(members)), ""
 
 
-def _unanalysed(db: Any) -> dict[str, Any]:
-    """Every live collection row rekordbox has not analysed, by the clear's own reading,
-    each with the row the one read of the collection holds, in the collection's order.
-
-    ONE STATEMENT, NOT ONE A ROW (U259), each row judged as the read hands it
-    over. A ROW WHOSE ID IS STORED AS BYTES IS LEFT OUT, as the read by ID never
-    found it; an integer ID is found by its text, so it stays in.
-    """
-    waiting: dict[str, Any] = {}
+def _judged(db: Any) -> tuple[tuple[tuple[Any, analyzed.Member], ...], int]:
+    """Every collection row with the clear's judgment of it, in the collection's
+    order, read in ONE STATEMENT, NOT ONE A ROW (U259), and how many rows were left
+    out because their ID is stored as bytes, which the read by ID never finds; an
+    integer ID is found by its text, so it stays in."""
+    judged: list[tuple[Any, analyzed.Member]] = []
+    as_bytes = 0
     for content in db.get_content():
         if isinstance(content.ID, bytes):
+            as_bytes += 1
             continue
-        content_id = str(content.ID)
-        one = analyzed.judge(content_id, content)
-        if one.why == analyzed.NOT_ANALYSED or one.why == analyzed.NO_ANALYSIS_PATH:
-            waiting[one.content_id] = content
-    return waiting
+        judged.append((content, analyzed.judge(str(content.ID), content)))
+    return tuple(judged), as_bytes
+
+
+def _unanalysed(db: Any) -> dict[str, Any]:
+    """Every live collection row rekordbox has not analysed, by the clear's own reading,
+    each with the row the one read of the collection holds, in the collection's order."""
+    judged, _as_bytes = _judged(db)
+    return {
+        one.content_id: content
+        for content, one in judged
+        if one.why == analyzed.NOT_ANALYSED or one.why == analyzed.NO_ANALYSIS_PATH
+    }
+
+
+def library_scope(db: Any) -> Scope:
+    """Every active row of the collection, read once and carried with the scope (U1018).
+
+    A row rekordbox removed is out of it. AN EMPTY SCOPE SAYS WHY, and a row whose
+    ID is stored as bytes is counted in what the scope passed over, never dropped
+    unsaid.
+    """
+    judged, as_bytes = _judged(db)
+    rows = {one.content_id: content for content, one in judged if one.why != analyzed.ROW_REMOVED}
+    passed: list[str] = []
+    if not rows:
+        passed.append("the collection holds no active row")
+    if as_bytes:
+        passed.append(
+            f"{as_bytes} collection row(s) whose ID is stored as bytes were not read"
+        )
+    return Scope(
+        kind=SCOPE_LIBRARY,
+        name="every active row of the collection",
+        content_ids=tuple(rows),
+        passed_over=tuple(passed),
+        read=rows,
+    )
 
 
 #: How many IDs one statement asks for, under every SQLite build's variable limit.
@@ -1002,6 +1036,7 @@ __all__: Sequence[str] = (
     "NOT_READ",
     "READ",
     "SCOPE_ANALYZE",
+    "SCOPE_LIBRARY",
     "SCOPE_PASS",
     "SCOPE_SESSION",
     "SCOPE_UNANALYSED",
@@ -1029,6 +1064,7 @@ __all__: Sequence[str] = (
     "head_key",
     "head_tempo",
     "key_relation",
+    "library_scope",
     "read_grid",
     "read_row",
     "read_vocal",

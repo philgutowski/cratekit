@@ -69,6 +69,28 @@ crate login NAME --from-file PATH
 | `cyanite-key` | Optional. An integration access token from your Cyanite account's integrations section, for the Cyanite trial below and nothing else. Doctor reports it and never fails on it; setup does not offer it. |
 | `discogs-token` | Optional. A personal access token from your Discogs account's developer settings. With it, `tag folder`, `tag retag`, `tag suggest --catalogue`, `tag backlog --catalogue` and `tag campaign --catalogue` ask Discogs first, and Beatport only when Discogs gives no genre; without it Discogs is recorded as not asked on every file that needs a genre and Beatport is asked as before, a file Beatport misses stays askable rather than `no-hit`, and the sweep's summary and a warning say how many files Discogs was not asked about. A token Discogs refuses does not stop Beatport being asked: a file Beatport settles is tagged as before, a file it cannot settle fails with the token's refusal while the sweep goes on, and the sweep warns how many files Discogs was not read for because it refused the token. Setup links it as its own step, checking the token with Discogs before storing it (above); doctor reports it and never fails on it. |
 
+On macOS each keychain item keeps a list of the programs allowed to read it,
+and every Python that runs Cratekit (an installed copy, a checkout, the night's
+own) is a separate program. Saving a credential again updates the item in
+place, so every program you allowed stays allowed. A run with no controlling
+terminal (a job's worker, which runs in a session of its own, or the night
+pass under launchd) never waits on a keychain prompt: a read that would ask
+stops at once as `keychain-approval-needed`, naming the item and the Python,
+and `crate sync night --last` and doctor carry it. A job that meets it blocks
+with its items queued, so `crate job resume` runs them once the Python is
+allowed. A command typed at a terminal may still ask, even under `nohup`. Doctor's
+`keychain.approval` row reads every recorded item without a prompt and says
+which need approval for the Python running it. To answer them all at once, at
+the start of a sitting, run the `crate` beside the Python that needs them:
+
+```bash
+crate keychain allow
+```
+
+Answer Always Allow to each prompt it raises. It prints each recorded item's
+name with readable, needs-approval (nobody at a terminal was asked), denied,
+absent or unreadable, and never a value.
+
 A provider that rejects the stored session is reported as rejected, with the
 sign in step. A hearts sweep, an export or a label import job whose stored
 session the provider rejects when it signs in, whose session the keychain
@@ -276,17 +298,48 @@ where each identity stands in the hour and any cooldown.
 first: `fail` when something it reads could not be read (the line names what)
 or a backup completion is recorded ahead of now, `gate` when a run
 waits at a gate, `running` when a job is running, `backup-due` when either
-backup portion is five days old or more or has no age on record, and
-otherwise `ok`. For an app or a script, `crate --output json status` carries
+backup portion is five days old or more or has no age on record,
+`swipes-waiting` when a phone's answers wait because the last unattended apply
+found rekordbox open or a backup stale, and otherwise `ok`. For an app or a script, `crate --output json status` carries
 the same facts as one object, `data.summary.glance`: both backup ages, whether
 rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`
-would retire it), and the last night pass as `crate sync night --last` reads
-it. A source it could not read is `{"unreadable": "..."}` in its own key,
+would retire it), the last night pass as `crate sync night --last` reads
+it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
+and how many dislikes, favourites and genres it applied) and why answers
+wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, the
+same facts a paired phone reads as its status line. A source it could not read is `{"unreadable": "..."}` in its own key,
 never an empty list, `never-recorded` or `closed`; the backup ages read
 unreadable while the library root is absent, or is not on the volume recorded
 for it, since their record is on that volume. It only reads, and
 `tests/schemas/status_glance.v1.json` is its shape.
+
+### The menu bar app
+
+The menu bar app under `app/` shows that glance, and nothing it does not say
+(U966). It is not yet ready to install; until it is, `crate status` is the
+same reading. Its icon is one shape per `attention` word: a check for `ok`, a
+raised hand for `gate`, circling arrows for `running`, a drive with an
+exclamation mark for `backup-due`, a phone for `swipes-waiting` and a
+crossed octagon for `fail`, so it
+reads without colour, and three dots before its first reading; a word the
+app does not know, from a newer `crate`, is shown as `fail` with the word
+named. Its menu lists both backup ages in whole
+days (or never recorded, or recorded ahead of now), whether rekordbox is
+closed, open or unknown, each running job, each run waiting at a gate with its
+verb, gate, how long it has waited, whether it writes the database and `old`
+when `crate run retire` would retire it, the night pass's line, and each
+phone's answers waiting, why they wait and the last apply; a source
+the glance could not read shows its message in its place, and a current
+reading ends with the time it was read.
+
+It runs `crate --output json status` and no other verb, by the path in its
+settings, every minute and when the menu opens, never two calls at once. A
+call that fails (no `crate` at the path, a refusal, a non zero exit, output
+that is not an envelope, or no answer within 30 seconds) turns the icon to
+`fail` and leads the menu with what went wrong, the time it failed, and the
+last good reading under the time it was read, never as the current one. Each
+call keeps a run record, as every verb does.
 
 Which workflows have run on a real library, and with what result, is recorded
 per workflow in [`cutover.md`](cutover.md). For a workflow not recorded there,
@@ -473,11 +526,20 @@ and tempo behind an explicit gate (`analyze.adopt.confirm`), and `--leave
 CONTENT_ID` holds a row out, given again on the run that applies. A row is
 left and named when it has left the collection, rekordbox has not analysed it,
 its title has no head and rekordbox did not give both a key and a tempo, its
-title has no head at the front but carries one at its end or holds nothing
-after the lossy marker (`no-head`), its head could not be read back once
-built, rekordbox gave neither a key nor a
+title has no head at the front but ends like one, so the stamp is refused
+(`head-at-end`), or otherwise cannot be stamped, such as one holding nothing
+after the lossy marker (`no-head`), its title
+has no head this engine reads but begins, after any bracketed marker, with a
+key and a tempo spaced as the engine writes them, its letter upper case, such
+as `13A - 124 - Alpha`,
+`06A - 124` or `[MP3] 8A - 125 - Alpha` (`head-unread`, rather than given a
+second head; a head in another spacing or case, such as `8A - 125 Kilo` or
+`13a - 124 - Romeo`, is not recognised and is still stamped), its head could not be read back
+once built, rekordbox gave neither a key nor a
 tempo, its file's path resolves to no file on this machine or the file is
-missing or unreadable, the file's title tag says another title (for a title
+missing or unreadable, its file lies outside the library root, through a
+prefix rule or a path that climbs out of it (`outside-root`, by adoption's own
+test), the file's title tag says another title (for a title
 with no head, anything but that title or the stamped one), or `--leave` holds
 it; on a title with a head a missing key never stops the tempo, nor a missing
 tempo the key. The tempo compared is
@@ -485,11 +547,24 @@ rekordbox's rounded half up to a whole beat. A file that cannot take its new
 title keeps its row's old title, and the run ends refused under
 `analyze-adopt-unwritten` naming it, after the rest landed; run it again once
 the file can be written, and every row left is named on that answer as on any
-other. An intake tree that cannot be read, one still on the XML bridge, refuses
-before the gate with its own reason; an INBOX / Analyze that is absent or empty
+other. Over INBOX / Analyze, an intake tree that cannot be read, one still on
+the XML bridge, refuses before the gate with its own reason; an INBOX / Analyze that is absent or empty
 plans nothing and says why (`adopt-scope-empty`). The scope is
 the check's: INBOX / Analyze by default, `--pass` or `--session` for a landing
-already cleared from it, never the back catalogue. The run's session record
+already cleared from it, never the back catalogue unasked. `--library`
+(U1018) asks for the back catalogue: every active row of the collection, for a
+title audit of the whole library, so a track landed before heads were adopted,
+or added by hand, takes rekordbox's key and tempo too. It plans, gates, writes
+and records exactly as a pass does, any two of `--pass`, `--session` and
+`--library` refuse together, and the gate shows what the plan would change
+(`changes`: stamped, key changed, tempo changed, file only for a title already
+correct whose file is not, and left by reason), so the size of the write is
+read before it is approved; the answer carries the same counts in
+`data.totals.changes`. It reads no intake tree. A row whose ID is stored as
+bytes cannot be read and is said under `adopt-rows-unread` beside the rows
+planned, or under `adopt-scope-empty` when no other row is active. Rows rekordbox has not
+analysed are left `not-analysed`, never guessed; run it after rekordbox has
+analysed the collection. The run's session record
 keeps each file's old title and key tag beside the database capture; a restore
 of that session puts the rows back and then each file's title tag and key tag,
 read back, a key tag the file did not have before removed again. A file it
@@ -1396,7 +1471,9 @@ crate favorites order
 | `favorites order` | Orders the folder: All Favorites, months newest first, `Undated`, then the rest as they were. Positions only. |
 
 A landing that places a heart colours it Pink in the same write. A colour you
-set by hand is never overwritten. Nothing un-hearts or un-colours.
+set by hand is never overwritten. Nothing un-colours, and nothing un-hearts
+but `crate swipe unheart`, for a favourite a dislike took out of the
+collection (below).
 
 ### Answers from a phone
 
@@ -1414,6 +1491,7 @@ crate swipe verdicts --state waiting
 crate swipe plan
 crate swipe apply
 crate swipe unlist
+crate swipe unheart
 ```
 
 - **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
@@ -1478,7 +1556,10 @@ crate swipe unlist
   phones' answers read again, and refuses `decision-stale` if anything moved.
   Then each applied answer reads `applied`, beside a record that its version
   is to come off the account's playlists (read by `crate swipe unlist`, a
-  later step of the sync pass), and each kept or `no effect` answer reads its reason; a `left` one
+  later step of the sync pass), marked a favourite when the row was Pink or
+  in All Favorites and no favourite the library keeps carries its artist and
+  title (a row a stopped pass removed is marked as that pass read it), so
+  `crate swipe unheart` takes its heart off too, and each kept or `no effect` answer reads its reason; a `left` one
   stays waiting. A file the Trash refuses stays where it is, is named in the
   report, and `crate delete review` offers it later. A file the deletion pass
   will not call the row's (its size differs, another row points at it, its
@@ -1595,6 +1676,28 @@ crate swipe unlist
   pass read every synced playlist whole and its removals landed. It writes
   the account, so a cloud session never runs it; it is a step of the
   attended sync pass.
+- **Taking a disliked favourite's heart off the account.** `crate swipe
+  unheart` (U1002) reads the versions `swipe apply` recorded as favourites
+  when they left the collection and takes each one's heart off the account,
+  behind the explicit gate `swipe.unheart.confirm`. With nothing recorded and
+  waiting it reads nothing and asks nothing. The account's hearts are read
+  whole, or left and named when the provider will not list them or lists
+  fewer than it counts, and then nothing settles. A heart is found as
+  `swipe unlist` finds a track; two candidates are a doubt, and the heart
+  stays. Each removal is reserved in the outbound ledger just before the
+  account is asked, the one record the client takes it on. At most one heart
+  is ever taken off for a version, and two versions matching one heart take
+  it off once; once a version's heart is off it is not matched again, since a
+  heart there later was put back by a person. A favourite the library keeps
+  under the same artist and title, one this pass makes a favourite included,
+  keeps the heart (`swipe apply` records the removed version as no
+  favourite), and a heart taken off
+  leaves the ledger's recorded hearts, so should another favourite still
+  match it, the next `crate sync favorites` hearts it again. A file the
+  hearts job downloaded carries no provider id or ISRC in its report, so it
+  is matched by artist and title alone. Nothing else ever removes a heart:
+  `sync favorites` stays add only. It writes the account, so a cloud session
+  never runs it; it is a step of the attended sync pass, after `swipe unlist`.
 
 ```bash
 crate swipe playlists
@@ -1731,6 +1834,16 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   applied answer records its run, who answered (`app`) and when: History
   says so, and `crate swipe verdicts --state applied` gives it as
   `applied_by`, beside `waits` on each waiting answer.
+- **The Mac's status on the phone.** Above the card the phone shows one line
+  about the Mac, read at start, after each sync and when the connection comes
+  back: `Applied 2h ago, removed 9, favourited 1` after an apply, or why
+  answers wait (`Waiting: rekordbox is open`, `Waiting: a backup is due`,
+  `Waiting: the Mac needs a person`, said only while this phone has answers
+  of its own waiting), with how many wait, or `Applying your answers on the
+  Mac` while a run is under way with this phone's answers waiting, read again every five
+  seconds until it ends. Offline it shows the last line it read and how long ago. It
+  only reads, from the same facts `crate status` carries as `swipe`, and a
+  revoked phone is refused it as every route.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
@@ -1741,8 +1854,17 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   tailscale serve status
   ```
 
+  With Tailscale's Mac app rather than its command line install, the
+  `tailscale` command is the one inside the app,
+  `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
+
   `status` prints the Mac's private HTTPS address. Open it in the phone's
-  browser, type the code `swipe pair` shows, and the phone is paired. Never use
+  browser and add it to the Home Screen (Share, Add to Home Screen) first,
+  then open the app from the Home Screen, type the code `swipe pair` shows,
+  and the phone is paired. On an iPhone the Home Screen app keeps its own
+  storage, apart from Safari's, so a pairing made in Safari does not carry
+  over and the app asks for a code of its own; `swipe phones --revoke` then
+  takes away the Safari pairing nobody uses. Never use
   `tailscale funnel`, which would put the service on the public internet.
   `tailscale serve reset` takes the front down.
 
@@ -1760,15 +1882,26 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens the active taxonomy's genres to choose
   another. Neither moves the card on.
+- **The waveform.** Under the card the clip playing is drawn as a row of
+  bars, its peaks, with the part played in the accent colour, a playhead
+  that moves as it plays, the time gone on the left and the time left on the
+  right. Tap the strip to jump there, or drag along it and let go; with a
+  keyboard, the arrow keys then step five seconds. The peaks are read on the
+  phone from the clip it already holds, so the strip draws offline too; a
+  clip the phone cannot read, or a silent one, gets flat bars and still
+  seeks. It shows the clip only, never a beat
+  grid or the whole track.
 - **Always a track ready.** At least three tracks wait with their clips and
   covers already loaded, so the next card is there the moment you swipe. When
   the network is slow you keep swiping through those; when they run out the
   screen says it is loading, and an empty source says so with its own screen.
-- **A pack, offline.** Added to the Home Screen (Share, Add to Home Screen),
+- **A pack, offline.** Airplane mode leaves Wi-Fi on when it was on before,
+  so to swipe offline turn Wi-Fi off as well. Added to the Home Screen (Share, Add to Home Screen),
   the app opens with no connection: its own files are kept by a service
-  worker, and the phone carries a pack of 100 tracks with their clips and
-  covers in the browser's own storage, topped up in deals of six whenever it
-  reaches the Mac. Answers given offline wait on the phone, each undoable,
+  worker, and the phone carries a pack of tracks with their clips and covers
+  in the browser's own storage, 100 unless History's Tracks to carry offline
+  says 300, 600 or 1000 (about 450 MB, several hours of swiping), topped up in
+  deals of six whenever it reaches the Mac. Answers given offline wait on the phone, each undoable,
   and are sent when it is back online. A track's clip and cover leave the
   phone only when the Mac's reply names its answer as recorded, never at the
   send, so a reply lost on the way keeps the clip and the answer is sent
@@ -1777,8 +1910,30 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   filled again with other tracks, since the Mac holds back what it dealt for
   fourteen days, and the answers, kept apart, are not lost with it. When the browser refuses more
   space the pack holds what it has. Choosing another source lets go of the
-  tracks dealt from the old one and not yet answered. Each phone has its own
-  pack.
+  tracks dealt from the old one and not yet answered, so it is allowed only
+  while the Mac answers, asked again at the moment of the choice: the source sheet opens with the source the phone
+  carries and how many of its tracks are ready (`On this phone: Warm up, 600
+  tracks ready offline`), marks that row with its count and the others as not
+  loaded, and with the Mac out of reach keeps every other source greyed and
+  the pack as it is. Each phone has its own pack.
+- **Packing for a trip.** Before a flight, on a network that reaches the Mac
+  and with rekordbox quit, choose the size in History and press Fill now: it
+  deals in fifties and shows `Packing 240 of 1000`, then ends on `Ready
+  offline: 1000 tracks, 450.0 MB, kept by the browser.`, the size counted
+  from the clips and covers stored. When it stopped short it says why: first
+  that the Mac has no more tracks for the source, could not be reached, or
+  refused (such as rekordbox running, in the Mac's own words), or last that
+  the browser refused more space. Keep the app open until Packing gives way
+  to Ready offline. Pressing it again asks the Mac again, so after `crate
+  swipe clips` cuts more, Fill now takes them. Fill
+  now also keeps the genre list, so the genre sheet works on the plane, from
+  the list the Mac last gave; the Mac still checks each genre when the answer
+  arrives. A phone is dealt only tracks with a clip, so run `crate swipe
+  clips` over enough of the library first. After landing, open the app once
+  where it reaches the Mac and leave it open until History shows nothing
+  waiting; the answers go in sends of 200, one after another. The clips are
+  kept apart from the tracks' facts in the browser's storage, so a pack of a
+  thousand is never read whole into memory.
 - **HTTPS with a trusted certificate.** A browser keeps an app's files for
   offline use, and installs it, only from a secure address: a plain `http`
   address on the home network opens the app but never offline. Tailscale's
@@ -1917,6 +2072,8 @@ crate converge                    # does each tree match the database
 crate rebuild --tree TREE_ID --actor YOUR_NAME
 crate audit coverage EXPORT
 crate audit duplicates EXPORT
+crate audit titles [--limit N]   # every title missing or disagreeing in its head
+crate audit vocals [--limit N]   # every track not vocal tagged right
 crate report library EXPORT
 crate report intake-aging EXPORT
 crate report genres
@@ -1970,6 +2127,24 @@ crate inbox rotate
   and `route resort` files it. Only `route inbox --export` and `route
   unplaced --export`, which read an export and no database, still file `with
   vox` by the vocal score, the rule a landing writes the tag by.
+- `audit titles` and `audit vocals` read the whole collection off a copy of
+  the database, and each file, and write nothing; both refuse while rekordbox
+  runs. `audit titles` sorts every row as `agrees`, `differs` (the head's key
+  or tempo is not rekordbox's), `no-head` (rekordbox has a key or a tempo for
+  it), `no-head-unanalysed`, `tag-differs` (the row's title and the file's
+  title tag disagree about the head), `tag-unread` (the title would agree or
+  be unchecked, but its file was not found or its tags could not be read) or
+  `unchecked` (a head with nothing to check it by), and notes a near head, one
+  the parser does not read as leading. `crate analyze adopt` corrects a
+  `differs` row, and stamps a `no-head` row rekordbox gave both a key and a
+  tempo, on the landed rows, or on every analysed row with `--library`. `audit
+  vocals` sorts every row by the tagger's own answer, as `agrees`,
+  `untagged-vocal`, `tagged-under-cut`, `no-level`, `hand-differs` (a phone
+  answer and the `vox` tag disagree), `file-unreadable` or `no-file`; `crate
+  metadata mytags-vocals --apply` tags an `untagged-vocal` row that never
+  carried the tag. Each lists the rows to act on, every line opening with the
+  track's artist and title, up to `--limit` (200), and ends with a line
+  counting every kind whatever the limit.
 - Audits and reports are read only. `audit duplicates` never deletes and
   remembers intentional alternates. `report genres` names genres with 50 or
   more tracks and no top level folder.
@@ -2830,7 +3005,8 @@ answered, `session`, `app` or the name given.
 - **The account** is written behind explicit gates. Exports and label
   playlists add only; removals happen only where a verb names them on its
   gate (`export prune`, `label prune`, `label heard`, `sync pair`, organize's
-  `root` and `mirror`).
+  `root` and `mirror`, `swipe unlist`, and `swipe unheart`, the one verb that
+  takes a heart off).
 - **Rollback**: `crate restore list` shows what a restore would undo.
 
 ### Using DEADCA7 beside Cratekit

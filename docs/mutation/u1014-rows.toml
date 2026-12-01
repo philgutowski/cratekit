@@ -1,0 +1,193 @@
+name = "u1014"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_catch_the_stop"
+description = "_sync: let sync all's refusal stop the pass, the bug as it was"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''        envelope = _queued_nothing(report, stop)'''
+new = '''        raise'''
+
+[[rows]]
+id = "M2_reason_guard"
+description = "_queued_nothing: read any refusal, not only the unasked write's, as a candidate no op"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''        cause.reason != OUTBOUND_UNASKED
+        or not isinstance(sources, dict)'''
+new = '''        False
+        or not isinstance(sources, dict)'''
+
+[[rows]]
+id = "M3_sources_guard"
+description = "_queued_nothing: drop the check that the refusal carries sync all's report"
+file = "src/cratekit/cli/sync_land.py"
+surface = "maintainer"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''        or not isinstance(sources, dict)
+'''
+new = '''        or False
+'''
+
+[[rows]]
+id = "M4_refusals_guard"
+description = "_queued_nothing: drop the check that the refusal carries every refusal"
+file = "src/cratekit/cli/sync_land.py"
+surface = "maintainer"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''        or not isinstance(refusals, list)
+'''
+new = '''        or False
+'''
+
+[[rows]]
+id = "M5_warnings_guard"
+description = "_queued_nothing: drop the check that the refusal carries sync all's warnings"
+file = "src/cratekit/cli/sync_land.py"
+surface = "maintainer"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''        or not isinstance(warnings, list)
+'''
+new = '''        or False
+'''
+
+[[rows]]
+id = "M6_held_guard"
+description = "_queued_nothing: go on with no source held for want of an export"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''    if not held or tail.summary_of(envelope).get("queued") != 0:'''
+new = '''    if tail.summary_of(envelope).get("queued") != 0:'''
+
+[[rows]]
+id = "M7_queued_guard"
+description = "_queued_nothing: go on whatever sync all says it queued"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''    if not held or tail.summary_of(envelope).get("queued") != 0:'''
+new = '''    if not held:'''
+
+[[rows]]
+id = "M8_others_filter"
+description = "_queued_nothing: count the unasked write's own refusal as another source's"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''r.get("reason") != OUTBOUND_UNASKED]'''
+new = '''True]'''
+
+[[rows]]
+id = "M9_others_stop"
+description = "_queued_nothing: read another source's refusal as nothing new, a clean no op over a failed source"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''    if others:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "M10_gate_attend"
+description = "_queued_nothing: stop rather than attend when the other refusal is a gate"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''        if named.code in gates.GATE_CODES:
+            raise tail.Attend'''
+new = '''        if False:
+            raise tail.Attend'''
+
+[[rows]]
+id = "M11_sources_on_stop"
+description = "_queued_nothing: leave sync all's report off the other source's stop"
+file = "src/cratekit/cli/sync_land.py"
+surface = "maintainer"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''other, detail={**dict(other.detail or {}), "sources": sources}'''
+new = '''other, detail=dict(other.detail or {})'''
+
+[[rows]]
+id = "M12_warnings_carried"
+description = "_queued_nothing: drop sync all's warnings from the no op"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''    for warning in warnings:
+        if isinstance(warning, dict) and warning.get("code"):
+            report.warnings'''
+new = '''    for warning in ():
+        if isinstance(warning, dict) and warning.get("code"):
+            report.warnings'''
+
+[[rows]]
+id = "M13_held_reason"
+description = "_held: hold every source whose reason is not the unasked export"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''if reason == OUTBOUND_UNASKED}'''
+new = '''if reason != OUTBOUND_UNASKED}'''
+
+[[rows]]
+id = "M14_refusals_detail"
+description = "compose: carry no refusal in the detail"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''                    "refusals": [cause.to_json() for cause in refused],'''
+new = '''                    "refusals": [],'''
+
+[[rows]]
+id = "M15_warnings_detail"
+description = "compose: carry no warning in the detail"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''                    "warnings": list(warnings),'''
+new = '''                    "warnings": [],'''
+
+[[rows]]
+id = "S1_lift_skips_held"
+description = "_lift_failed_checks (sample): lift the unasked write's failing row onto the pass"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''        if check.get("key") in held:
+            continue'''
+new = '''        if False:
+            continue'''
+
+[[rows]]
+id = "S2_one_earlier_pass"
+description = "_sync (sample): continue an earlier pass only when there are two"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''        if len(earlier) == 1:'''
+new = '''        if len(earlier) == 2:'''
+
+[[rows]]
+id = "S3_several_named"
+description = "_sync (sample): never name several earlier passes as a choice"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''        if earlier:
+            raise _Choose'''
+new = '''        if False:
+            raise _Choose'''
+
+[[rows]]
+id = "M16_failing_row_guard"
+description = "_queued_nothing: read a failing row with no refusal behind it, a short hearts listing, as nothing new"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_all.py"]
+old = '''    if any(check.get("key") not in held for check in _failing(envelope)):'''
+new = '''    if False:'''
