@@ -2923,3 +2923,143 @@ suffix against (round two, driven with seams only).
 **Measured cost.** Not driven. By reading, the backup reads the volume identity through `backup._not_the_recorded_volume`, which the suite's conftest disarms, so no change is expected; on the Mac the per file fixture replaces the real adapter, which already answered a foreign identity there.
 
 **Closes when:** the next standing macOS battery reads the file green, which the record's OWED paragraph names. Ledger only: it closes at the Mac's standing battery.
+
+---
+
+## R-2162. A job blocked on the account binding never names the command that continues it
+
+**Found:** at the review of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** The blocked envelope's only step is the binding's
+`LOGIN_STEP`, sign in as the recorded account. The job id is in `detail`, and
+neither it nor `crate job resume` is in the default output; `crate job show`
+prints the job as blocked with no reason outside its JSON.
+
+**Measured cost.** Driven at the review on the hearts sweep, the export and
+both label keys: a person told only to sign in is not told to resume. The
+download job's rendering was not driven. Not made by R-2138, which brought
+three more job kinds to this rendering.
+
+**Closes when:** a park on the binding names `crate job resume JOB_ID` after
+the login step, as the provider gate's ceiling does. Ledger only.
+
+---
+
+## R-2163. A hearts sweep, an export or a label import under a rejected or missing session still fails each item
+
+**Found:** at the build of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** R-2138 parks these jobs on the account binding's own
+refusal (`account_binding.parking`). A session the provider rejects at the
+open, or none stored, is refused `credential-missing` with run scope by
+`modules/outbound/account.resolve` and `label/catalogue.resolve`, and the job
+engine fails the item on it. On a rejected session each item tries the dead
+login again, which `_acquire`'s own comment says can lock the account; with
+no session stored each item fails with no login. Either way the job ends
+FAILED. The download handler parks the rejected road (`_acquire`). The card
+said that road "may share the change"; parking it changes what the outbound
+refusals mean beyond the binding, so the build kept to the binding, the
+conservative call.
+
+**Measured cost.** Driven at the review on a two item hearts sweep. A
+rejected login: 2 logins, both items failed, the job FAILED on `no-evidence`,
+and `crate job resume` refused `job-not-retryable`, "resuming it cannot
+succeed", spawning nothing. No session stored: both items failed
+`credential-missing` with no login, the job FAILED.
+
+**Closes when:** the outbound and label workers park on a run scoped
+`credential-missing` from the account or catalogue open as `_acquire` parks an
+adapter's rejected login, with a test driving a sweep on a rejected session,
+then a renewed one. It earns an issue by the board bar (b), as R-2138 did: the
+FAILED job says a resume cannot succeed, false once the session is renewed.
+
+---
+
+## R-2164. An export queued under another account plans no filing and lands unfiled once resumed
+
+**Found:** at the review of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** `export.cli.planned_filing` swallows any refusal of the
+account read, so `crate export playlist` queued under a session signed in as
+another account freezes an empty `filing` and says nothing. Since R-2138 the
+job parks rather than failing, and its resume under the bound account lands
+the playlist with no filing.
+
+**Measured cost.** Driven at the review: queued under account 222 on a library
+bound to 111, parked, resumed under 111, the export landed with `unfiled: ["the
+gate that queued this export planned no filing"]` and the
+`export-playlist-unfiled` warning; the same export queued under 111 filed into
+Exports. Three sign ins before the block, two at the queue and one at the
+drive. Nothing is lost and the warning is true; the playlist waits at the
+account root until the next `crate organize`.
+
+**Closes when:** the queueing verb refuses or warns on a binding refusal of
+the filing read, rather than freezing an empty filing. Ledger only.
+
+---
+
+## R-2165. The label worker makes its review store under an absent library root before the catalogue open parks
+
+**Found:** at the review of R-2138, #1129, 2026-11-30.
+
+**The mechanism.** `label.cli.handle` opens `review.open_store(cfg)` before
+`catalogue.resolve`, so with the library root away the store is created
+under the absent root and only then does the binding refuse
+`library-volume-unmounted` and park the job.
+
+**Measured cost.** Driven at the review: `sync labels --job` with the root
+renamed away parked correctly, exit 22, after making the review queue
+database under the absent root, a state file where the volume should mount.
+The base was not driven; the order predates R-2138.
+
+**Closes when:** the worker asks the library's presence, or opens the
+catalogue, before it opens the review store. Ledger only.
+
+---
+
+## R-2166. Edges of crate master's refusals the U983 review found and left
+
+**Found:** at the review of #1122, U983, 2026-11-30.
+
+**The mechanism.** In `modules/tools/mastering.py`: the zero exit, no output
+refusal (`_wrote_or_refuse`) does not name the ffmpeg version, though it is an
+encode failure too; `encoder_version` runs outside the injected runner, so a
+stand in runner's failed stage still reads the real binary's version, and its
+timeout, its exception scope and its parse guards kill no test; the
+16 bit dither method is asserted by name only (`rectangular` passes); a
+source format other than `s16` and `s32` (`flt`, `u8`, `s64`) takes the
+24 bit branch, correct when driven for `f32` and `u8` but untested.
+
+**Measured cost.** None observed: each was driven by hand and behaves; the
+cost is a later change passing the suite unseen.
+
+**Closes when:** a later card in mastering pins them, or never. Ledger only.
+
+---
+
+## R-2167. The option ffmpeg 9 refused in crate master's encode was never measured, so U983's fix is argued, not proven
+
+**Found:** at the build of #1122, U983, 2026-11-30.
+
+**The mechanism.** On ffmpeg 9.0.2 the normalize and encode stage of
+`modules/tools/mastering.py` failed with `Task finished with error code: -22
+(Invalid argument)`. The cloud container has ffmpeg 6.1.1 only, and fetching
+and running an ffmpeg 9 build there was refused by the session's permission
+policy. U983 moved the rate and format conversion from the CLI's `-ar` and
+`-sample_fmt` into the filter chain (an `aresample` naming rate, format and
+dither, pinned by `aformat`), which removes the stage's dependence on how the
+CLI fits those options onto a filter graph. On 6.1.1 the change writes a byte
+identical FLAC for 33 source shapes at both depths. Other candidates are kept:
+the `aresample` swr options themselves, loudnorm's measured arguments with
+`linear=true`, `-compression_level 8`, and the FLAC muxer.
+
+**Measured cost.** Not driven on ffmpeg 9. If the standing macOS battery on
+ffmpeg 9 still errors in the mastering tests of `tests/modules/test_tools.py`,
+`crate master` refuses every recording while #1122 reads closed. The refusal
+now names the ffmpeg version and keeps the line naming the cause ahead of the
+stderr tail, so that run's message says which option.
+
+**Closes when:** the standing macOS battery on ffmpeg 9 reads the mastering
+tests green, including `test_a_real_master_keeps_the_source_rate_and_depth`;
+or, if it does not, a card fixes the option its refusal names. Ledger only:
+the standing battery reads it with no card.

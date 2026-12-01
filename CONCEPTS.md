@@ -261,7 +261,9 @@ state, or only state its binding adopted, and with no open job that may open
 the account, its closed and resumable account jobs retired (R-2140). SURVIVES rollback, since the account does not roll back.
 - **Mismatch**: the stored session signed in as another account, or did not
   say which; refused `provider-account-mismatch` before any account call. A
-  download job parks on it rather than failing its items.
+  download, hearts sweep, export or label import job parks on it rather than
+  failing its items (`account_binding.parks`, which the outbound and label
+  workers ask through `account_binding.parking`).
 - **Adopted**: the account state a library already held when it was bound,
   named in the record. Nothing proved it was that account's, so rebind may
   release an adopted binding over it, the way back from a wrong first login.
