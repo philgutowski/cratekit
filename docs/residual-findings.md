@@ -1779,3 +1779,27 @@ suite's fakes; the gate window reads the verdict off `run show`, not off it.
 **Measured cost.** Driven on the Python seam in the review: a running tailnet with a name and no serve configured gives an `ok` row. A person told the phone can reach the Mac when it cannot would look elsewhere first; the swipe row's own answering line is still true. The card asked for the address only.
 
 **Closes when:** `--installed` reads `tailscale serve status --json` and says whether the HTTPS front proxies the service's port, with the menu line worded on it. Ledger only.
+
+---
+
+## R-2397. The menu bar app's gate window shows a gate's facts in key order, not in the order the verb showed them
+
+**Found:** at the build of #1087, U968, 2026-12-01.
+
+**The mechanism.** `GateScreen.facts` reads `run show`'s `gate.shown` through Foundation's JSON decoding, which keeps no key order, so the window lists the facts sorted by name. The terminal's `run show` prints them in the order the verb showed them (U961 keeps that order in the run record as JSON text), and `crate --output json` writes them in that order too.
+
+**Measured cost.** Not driven on a person: every fact is shown, only in another order, so a plan's `count` and `digest` can sit apart from its `items`. Nothing is hidden and nothing is answered differently.
+
+**Closes when:** the app decodes `shown` with an order keeping reader, or `run show` carries the order as a list of names. Ledger only.
+
+---
+
+## R-2398. The menu bar app knows a gate's no answer by a fixed list of words, not from the registry
+
+**Found:** at the build of #1087, U968, 2026-12-01.
+
+**The mechanism.** The card asks every option but the gate's no answer to ask one confirmation. A `GateSpec` declares no answer as such, so `GateScreen.noAnswers` names the three the registry uses today: `abort`, `stop` and `skip`. A later gate whose no answer is another word gets a confirmation on that word too, and an explicit gate asks one on every option, both the conservative side.
+
+**Measured cost.** None today: every gate in the registry ends in one of the three (measured over `registry.ENTRIES`). A new word costs one extra confirmation, never an answer without one.
+
+**Closes when:** `run show` carries which option answers no, read from the registry. Ledger only.
