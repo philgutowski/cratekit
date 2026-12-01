@@ -946,6 +946,13 @@ const scenarios = {
     const deals = fake.log.filter((r) => r.path === "/api/v1/deal");
     assert.match(deals[deals.length - 1].query, /playlist=11/);
     assert.ok(!/playlist=/.test(deals[0].query), "the whole library is the default");
+    // U1027: the first deal after the switch names what the whole library's pack let go.
+    assert.ok(deals.every((r) => !/released=/.test(r.query) || /playlist=11/.test(r.query)),
+      "nothing is released before the switch");
+    const first = deals.find((r) => /playlist=11/.test(r.query));
+    const named = new URLSearchParams(first.query.replace(/^\?/, "")).get("released");
+    assert.ok(named && named.split(",").length >= 3, `the switch named what it let go, ${first.query}`);
+    assert.ok(deals.filter((r) => /released=/.test(r.query)).length === 1, "a release is sent once");
     return page;
   },
 

@@ -394,6 +394,52 @@ def test_the_history_is_newest_first_and_bounded(served):
         assert _get(served, f"{API}/history?limit={bad}", token).status == 400
 
 
+def _ids(reply):
+    assert reply.status == 200, reply.body
+    return sorted(t["content_id"] for t in reply.json()["tracks"])
+
+
+def test_a_switch_deals_the_rows_let_go_again_at_once(served):
+    """U1027: under the whole library, then a playlist, then back, each deal naming
+    what the phone let go at the switch before it."""
+    _clip(served, "2")
+    _phone, token = _pair(served)
+    assert _ids(_get(served, f"{API}/deal?count=50", token)) == ["1", "2"]
+    assert _ids(_get(served, f"{API}/deal?count=50&playlist=21", token)) == []
+    assert _ids(_get(served, f"{API}/deal?count=50&playlist=21&released=1,2", token)) == ["2"]
+    assert _ids(_get(served, f"{API}/deal?count=50&released=2", token)) == ["1", "2"]
+    assert _ids(_get(served, f"{API}/deal?count=50&released=", token)) == []
+
+
+def test_a_release_names_only_this_phones_deals(served):
+    _clip(served, "2")
+    _first, first_token = _pair(served, "one")
+    _second, second_token = _pair(served, "two")
+    assert _ids(_get(served, f"{API}/deal?count=50", first_token)) == ["1", "2"]
+    assert _ids(_get(served, f"{API}/deal?count=50", second_token)) == ["1", "2"]
+    assert _ids(_get(served, f"{API}/deal?count=50&released=1,7", second_token)) == ["1"]
+    assert _ids(_get(served, f"{API}/deal?count=50", first_token)) == []
+
+
+def test_a_revoked_phones_release_is_refused(served):
+    phone, token = _pair(served)
+    assert _ids(_get(served, f"{API}/deal", token)) == ["1"]
+    with store.open_store(served.cfg) as held:
+        phones.revoke(held, phone, NOW)
+        before = store.dealt(held)
+    assert _get(served, f"{API}/deal?released=1", token).status == 401
+    with store.open_store(served.cfg) as held:
+        assert store.dealt(held) == before
+
+
+@pytest.mark.parametrize("released", ["1,,2", "../1", "1%2C%2F", ",".join(["1"] * 1001)])
+def test_a_malformed_release_is_refused_and_lets_nothing_go(served, released):
+    _phone, token = _pair(served)
+    assert _ids(_get(served, f"{API}/deal", token)) == ["1"]
+    assert _get(served, f"{API}/deal?released={released}", token).status == 400
+    assert _ids(_get(served, f"{API}/deal", token)) == []
+
+
 @pytest.mark.parametrize("query", ["count=0", "count=51", "count=two", "playlist=",
                                    "count=%C2%B2", "count=" + "9" * 5000])
 def test_a_deal_outside_its_bounds_is_refused(served, query):

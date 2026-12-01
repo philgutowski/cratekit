@@ -152,6 +152,58 @@ def test_a_deal_takes_the_count_and_says_how_many_are_left(held):
     assert sorted(again) == sorted(set(ROWS) - set(chosen)) and left == 0
 
 
+# ── a source switched (U1027) ────────────────────────────────────────────────
+
+def _deal(held, rows, phone="phone-a", *, now=NOW, released=(), count=100):
+    chosen, _left, _ = store.deal(held, phone=phone, rows={cid: {} for cid in rows}, now=now,
+                                  waits=deck.Waits(), count=count, seed=1, released=released)
+    return sorted(chosen)
+
+
+def test_rows_let_go_at_a_switch_are_dealt_again_at_once_and_again_after_switching_back(held):
+    assert _deal(held, ROWS) == sorted(ROWS)
+    assert _deal(held, ROWS) == []
+    assert _deal(held, ROWS, released=ROWS) == sorted(ROWS)
+    assert _deal(held, ROWS) == []
+    assert _deal(held, ROWS, released=ROWS) == sorted(ROWS)
+
+
+def test_a_release_never_sent_leaves_the_fourteen_day_hold(held):
+    _deal(held, ROWS)
+    later = NOW + timedelta(days=14, seconds=-1)
+    assert _deal(held, ROWS, now=later) == []
+    assert _deal(held, ROWS, now=NOW + timedelta(days=14)) == sorted(ROWS)
+
+
+def test_a_released_row_the_phone_answered_keeps_its_wait(held):
+    _deal(held, ["101", "102"])
+    _record(held, _answer("a", "skip", content_id="101"))
+    assert _deal(held, ["101", "102"], released=["101", "102"]) == ["102"]
+    assert _order(held, rows=["101"], now=NOW + timedelta(days=7)) == ["101"]
+
+
+def test_a_released_row_whose_dislike_waits_is_still_never_dealt(held):
+    _deal(held, ["101"], phone="phone-b")
+    _record(held, _answer("a", "dislike", phone="phone-b"))
+    assert _deal(held, ["101"], phone="phone-b", released=["101"]) == []
+
+
+def test_a_release_naming_a_row_never_dealt_to_that_phone_changes_nothing(held):
+    _deal(held, ["101"], phone="phone-b")
+    _deal(held, ["102"])
+    before = store.dealt(held)
+    assert _deal(held, ["102"], released=["101", "999"]) == []
+    assert store.dealt(held) == before
+    assert _deal(held, ["101"], phone="phone-b") == []
+
+
+def test_a_release_is_dropped_before_the_deal_is_recorded_in_one_transaction(held):
+    _deal(held, ["101", "102"])
+    assert _deal(held, ["101", "102"], released=["101"], count=1) == ["101"]
+    after = {d.content_id: d.dealt_at for d in store.dealt(held) if d.phone == "phone-a"}
+    assert set(after) == {"101", "102"}
+
+
 # ── the settings ─────────────────────────────────────────────────────────────
 
 def test_the_settings_default_to_the_cards_waits_and_refuse_a_day_below_one():

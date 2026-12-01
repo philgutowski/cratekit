@@ -25,7 +25,7 @@ exactly. `contract.json` beside this file is the same contract as data, and
 |---|---|
 | `POST /api/v1/pair` | `{code, name}` gives `{phone, token}`; 403 for a wrong, used or expired code, 429 for too many tries |
 | `GET /api/v1/playlists` | `{items}`, the tree `crate swipe playlists` gives; only a `playlist` node is dealt from |
-| `GET /api/v1/deal?count=N[&playlist=ID]` | `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
+| `GET /api/v1/deal?count=N[&playlist=ID][&released=ID,ID]` | `released` names the rows this phone let go unanswered when its source changed, at most 1000, and ends their unanswered hold on this phone before the deal (U1027); a row it answered keeps its wait, and a row never dealt to it changes nothing. `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
 | `GET /api/v1/clip/{content_id}` | the clip's bytes |
 | `GET /api/v1/cover/{content_id}` | the cover's bytes |
 | `GET /api/v1/genres` | `{taxonomy, genres}`: exactly the names an answer's genre may carry, each passing `suggest.suggestable` over the active taxonomy, the test `parse_batch` is given |
@@ -40,6 +40,12 @@ is sent again one answer at a time, and an answer refused
 alone is parked, shown in the history with the Mac's message, and never sent
 again. An undo on the phone takes
 back only an answer not yet sent, so it is never sent as an `undo` kind.
+
+When another source is chosen, the tracks dealt from the old one and not
+answered leave the pack, and the next deal names them as `released`, once, so
+the Mac may deal them again at once from any source (U1027). The list is kept
+in memory only, and sent again until a deal reply comes: a release lost to a
+reload leaves those rows held fourteen days, as before.
 
 Offline (U996): nothing is sent while the browser says it is offline, so an
 answer given then stays unsent and undoable. The phone carries a pack of

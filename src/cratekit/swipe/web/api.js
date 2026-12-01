@@ -113,9 +113,10 @@ export async function pair(code, name) {
 
 export const playlists = () => call(PATHS.playlists);
 
-export function deal(count, playlist) {
+export function deal(count, playlist, released = []) {
   const query = new URLSearchParams({ count: String(count) });
   if (playlist) query.set("playlist", playlist);
+  if (released.length) query.set("released", released.join(","));
   return call(`${PATHS.deal}?${query}`);
 }
 
