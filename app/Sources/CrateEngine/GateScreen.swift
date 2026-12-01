@@ -70,11 +70,24 @@ public struct GateScreen: Equatable, Sendable {
     public let verdict: RehearsalVerdict?
     /// The differing lines the verdict carries, as the screen kept them.
     public let verdictLines: [String]
+    /// The counts the swipe apply gate leads with (U1012), empty for any other gate.
+    public let counts: [GateFact]
 
     /// The landing's own gate (`tail.LAND_GATE`), the one that carries a verdict.
     public static let landingGate = SyncEnding.landingGate
     /// The fact the landing's verdict rides in (`land_cli.rehearsal_facts`).
     public static let verdictFact = "rehearsal_verdict"
+    /// The swipe apply gate (U991), whose screen leads with its counts (U1012).
+    public static let swipeApplyGate = "swipe.apply.confirm"
+    /// Each count the swipe apply gate leads with, the phone's four (U1010),
+    /// and the lists of the gate's facts it adds up. A Python test reads this
+    /// declaration and holds each count to the phone's over a real plan.
+    public static let swipeCountLists: [(name: String, lists: [String])] = [
+        (name: "remove", lists: ["offered", "to finish"]),
+        (name: "favourite", lists: ["favourites"]),
+        (name: "genres", lists: ["genres"]),
+        (name: "vocals", lists: ["vocals"]),
+    ]
     /// The options that answer no: nothing is written on them.
     public static let noAnswers: Set<String> = ["abort", "stop", "skip"]
 
@@ -130,7 +143,31 @@ public struct GateScreen: Equatable, Sendable {
             writesDatabase: writes, digest: gate["digest"]?.stringValue,
             facts: facts(shown, leaving: name == landingGate ? [verdictFact] : []),
             cut: cutLines(gate["cut"]), missing: missing,
-            verdict: verdict, verdictLines: verdictLines)
+            verdict: verdict, verdictLines: verdictLines,
+            counts: name == swipeApplyGate ? swipeCounts(shown, cut: gate["cut"]) : [])
+    }
+
+    /// The swipe apply gate's counts, each the length of the lists it adds
+    /// up, a cut list with what it left out. A list the screen does not hold,
+    /// or a cut that does not say what it left out, is said as not shown,
+    /// never as none.
+    static func swipeCounts(_ shown: [String: JSONValue], cut: JSONValue?) -> [GateFact] {
+        swipeCountLists.map { count in
+            var total = 0
+            for list in count.lists {
+                guard let items = shown[list]?.arrayValue else {
+                    return .line(name: count.name, value: "not shown")
+                }
+                total += items.count
+                if let shortened = cut?["lists"]?[list], !shortened.isNull {
+                    guard let left = shortened["left_out"]?.numberValue, left >= 0 else {
+                        return .line(name: count.name, value: "not shown")
+                    }
+                    total += Int(left)
+                }
+            }
+            return .line(name: count.name, value: String(total))
+        }
     }
 
     /// Each fact in key order, since a decoded object keeps no order of its own.
