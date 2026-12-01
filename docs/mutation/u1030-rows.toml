@@ -1,0 +1,185 @@
+name = "u1030"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_read_again"
+description = "apply: write the approved plan without taking it again on the write handle"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''        again, _refused = _planned(cfg, db, hand)
+        assert_plan_unchanged(plan, again)'''
+new = '''        again = plan'''
+
+[[rows]]
+id = "M2_digest_compare"
+description = "assert_plan_unchanged: never refuse, so a plan moved on the write handle is written"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''    if again["digest"] == approved["digest"]:
+        return
+    moved'''
+new = '''    if True:
+        return
+    moved'''
+
+[[rows]]
+id = "M3_empty_plan_asks"
+description = "mytags_vocals: ask the gate over a plan that adds nothing"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''    if spec is None or not any(item["values"] for item in plan["items"]):'''
+new = '''    if spec is None:'''
+
+[[rows]]
+id = "M4_empty_guard_items"
+description = "mytags_vocals: treat a plan with any item as one that adds, so a hand No alone is asked"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''    if spec is None or not any(item["values"] for item in plan["items"]):'''
+new = '''    if spec is None or not plan["items"]:'''
+
+[[rows]]
+id = "M5_no_gate"
+description = "mytags_vocals: never ask the gate, so --apply writes at once as before U1030"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''    if ctx.gate.require(spec, plan=plan, context=_facts(plan)) != "apply":'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M6_abort_writes"
+description = "mytags_vocals: write on any answer, abort included"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''    if ctx.gate.require(spec, plan=plan, context=_facts(plan)) != "apply":'''
+new = '''    if ctx.gate.require(spec, plan=plan, context=_facts(plan)) not in ("apply", "abort"):'''
+
+[[rows]]
+id = "M7_ack_first"
+description = "mytags_vocals: drop the backup acknowledgment read before the gate"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''        session.assert_backup_acknowledged(cfg)
+    # Opened'''
+new = '''        pass
+    # Opened'''
+
+[[rows]]
+id = "M8_majority_before_gate"
+description = "mytags_vocals: drop the majority unmapped refusal before the gate"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''    if refused is not None:
+        return _refused_plan(ctx, plan, refused)'''
+new = '''    if False:
+        return _refused_plan(ctx, plan, refused)'''
+
+[[rows]]
+id = "M9_first_open_reads"
+description = "mytags_vocals: open the plan's handle to read, so rekordbox running is met only after approval"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''    db = _open(cfg, writing=writing)
+    try:
+        plan, refused'''
+new = '''    db = _open(cfg, writing=False)
+    try:
+        plan, refused'''
+
+[[rows]]
+id = "M10_facts_values"
+description = "_facts: drop the per value counts from the gate screen"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''        "values": {name: values.get(name, 0) for name in (VALUE_VOX, VALUE_MALE, VALUE_FEMALE)},'''
+new = '''        "values": {},'''
+
+[[rows]]
+id = "M11_facts_collection"
+description = "_facts: drop the unread counts from the gate screen"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''        "collection": {key: totals[key] for key in ("active", "unresolved", "unmapped")},'''
+new = '''        "collection": {},'''
+
+[[rows]]
+id = "M12_facts_cut"
+description = "_facts: drop the cut from the gate screen"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''        "cut": totals["cut"],
+        "values"'''
+new = '''        "values"'''
+
+[[rows]]
+id = "M13_moved_names"
+description = "assert_plan_unchanged: name no moved rows"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''    moved = _moved(approved, again)'''
+new = '''    moved = []'''
+
+[[rows]]
+id = "M14_stale_digests"
+description = "assert_plan_unchanged: name neither digest in the message"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''        f"the vocal My Tag plan is {again['digest']} now, not the {approved['digest']} "'''
+new = '''        f"the vocal My Tag plan is now not the one "'''
+
+[[rows]]
+id = "M15_gate_explicit"
+description = "registry: the confirm gate is not explicit, so an inline answer writes"
+file = "src/cratekit/cli/registry_pipeline.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''                name="metadata.mytags-vocals.confirm", options=("apply", "abort"),
+                prompt="Add these vocal My Tags to the library?",
+                #: Explicit (R34): a write to rows of a live library, bound to the
+                #: plan's digest so a rehearsal on a copy can be compared (U1030).
+                explicit=True, digest_source="plan",'''
+new = '''                name="metadata.mytags-vocals.confirm", options=("apply", "abort"),
+                prompt="Add these vocal My Tags to the library?",
+                #: Explicit (R34): a write to rows of a live library, bound to the
+                #: plan's digest so a rehearsal on a copy can be compared (U1030).
+                explicit=False, digest_source="plan",'''
+
+[[rows]]
+id = "M16_gate_digest"
+description = "registry: the confirm gate binds no digest, so an answer is not held to the plan"
+file = "src/cratekit/cli/registry_pipeline.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+        #: My Tags'''
+new = '''                explicit=True, digest_source=None,
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+        #: My Tags'''
+
+[[rows]]
+id = "M17_written_count"
+description = "mytags_vocals: report the plan's own written total, not the commit's"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_metadata_cli.py", "tests/test_swipe_vocals.py", "tests/test_paths_resolved.py", "tests/test_cli_contract.py", "tests/test_write_intent_guard.py"]
+old = '''    again["totals"]["written"] = counts["written"]'''
+new = '''    again["totals"]["written"] = 0'''

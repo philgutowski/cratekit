@@ -2688,7 +2688,15 @@ crate metadata mytags-vocals [--apply]
   across the catalogue.
 - `metadata mytags-vocals` plans My Tags from vocal scores, a person's
   Vocals or No vocals answer from the phone read first and marked `decided`;
-  `--apply` writes them.
+  `--apply` stops at the `metadata.mytags-vocals.confirm` gate, which shows
+  the plan's digest and counts and takes no inline answer. Answer it with
+  `crate run decide RUN_ID metadata.mytags-vocals.confirm apply --actor NAME`
+  (or `abort`), then run `crate --run RUN_ID metadata mytags-vocals --apply`,
+  which plans again and writes nothing if the digest moved. A plan that names
+  no value, none at all or a No vocals answer alone, asks nothing; values
+  already on their rows are still shown and asked, and the apply counts them
+  `already`. Without
+  a current backup acknowledgment `--apply` refuses before the gate.
 
 ### Build a set, master a recording
 
@@ -3045,6 +3053,8 @@ digits.
 | `tag.retag.confirm` | apply | `tag retag` |
 | `tag.rows.confirm` | apply | `tag rows` |
 | `analyze.adopt.confirm` | apply | `analyze adopt` |
+| `metadata.mytags-vocals.confirm` | apply | `metadata mytags-vocals --apply` |
+| `rekordbox.accept.apply` | apply | `rekordbox accept` |
 | `tag.remap.confirm` | apply | `tag remap` |
 | `tag.suggest.confirm` | apply | `tag suggest` |
 | `tag.set.confirm` | apply | `tag set` |
@@ -3061,6 +3071,8 @@ digits.
 | `sync.removed.confirm` | apply | `sync removed` |
 | `sync.removed.retire` | retire | `sync removed --retire` |
 | `swipe.apply.confirm` | apply | `swipe apply` |
+| `swipe.unlist.confirm` | apply | `swipe unlist` |
+| `swipe.unheart.confirm` | apply | `swipe unheart` |
 | `inbox.analyzed.approve` | apply | `inbox analyzed` |
 | `favorites.backfill.approve` | approve | `favorites backfill` |
 | `favorites.add.approve` | approve | `favorites add` |
