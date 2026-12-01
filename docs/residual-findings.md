@@ -1593,6 +1593,13 @@ Node test the suite collects. Ledger only.
 
 **Closes when:** `tests/test_app_fixtures.py` records a gate fixture over a native intake tree with a rehearsal that ran. Ledger only; the gate view card (#1087) reads the same verdict.
 
+**Closed 2026-12-01, U968 (issue #1087).** `tests/test_app_gate_fixtures.py`
+records `crate run show` on a real native landing at each verdict, equal,
+differs in paths, differs in writes and none, each after a rehearsal that ran
+(none after none), and `GateTests` reads each from that recorded envelope.
+`sync land`'s own summary is still recorded only as `none` over the sync land
+suite's fakes; the gate window reads the verdict off `run show`, not off it.
+
 ---
 
 ## R-2382. A night pass that stopped and names a pass to continue is not continued by the menu bar app's Sync
@@ -1724,3 +1731,75 @@ Node test the suite collects. Ledger only.
 **Measured cost.** Driven by the review: setting off, rekordbox planted running, before any Approve; 503, no Approve, the line reads "Waiting: the Mac needs a person". Nothing is written or claimed falsely; the phone says less than it could.
 
 **Closes when:** the approval route answers a refusal of the copy with the status code (`rekordbox_open`) and the phone shows it on its line, or the status reads rekordbox's state now. Ledger only.
+
+---
+
+## R-2393. The swipe menu's Install before any login item is read takes crate's default port, and its phones list is ordered by when a call started, not when the store answered
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** `SwipePanel` installs on the last login item's port it read; Install is also offered while the service is not read yet or its read failed, and then `crate swipe serve --install` runs with no `--port`, so a login item on another port is replaced on 8473. Separately, a phones list is kept only from a call started after the last one kept, so a read that starts after a revoke but runs its query before the revoke commits is kept, and shows the revoked phone until the next read.
+
+**Measured cost.** Neither Swift path was driven, since the container has no Swift toolchain. The Python half of the first was: an install with no port over a login item on 9000 lands on 8473. Reaching it from the menu needs Install chosen before the launch read returns, or after a failed read.
+
+**Closes when:** Install is withheld until the service has been read, and the phones list is replaced by the latest call to finish, read against the terminal at the next attended sitting. Ledger only.
+
+---
+
+## R-2394. The menu bar app's Restart reinstalls the swipe login item from the app's environment, so a location override set at install is dropped
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** Restart and Install run `crate swipe serve --install`, which writes the night schedule's environment into the plist from the environment it runs in. The app runs crate in a minimal environment (`HOME`, the locale keys, `TMPDIR`, `PATH`), so a `CRATEKIT_LIBRARY_ROOT` or other location override set when the login item was installed from a terminal is not carried over, and `--installed` reports no problem with a plist that lacks it.
+
+**Measured cost.** Driven in the review on the test seams: install with the override set, then the menu's uninstall and install without it, and the plist's override is gone, so the service serves the default library. Whether Phillip's Mac sets any override is unmeasured; the app's other reads already share this environment.
+
+**Closes when:** `--installed` reports the plist's environment overrides and the app's Install passes them, or the app's environment carries the person's overrides. Ledger only.
+
+---
+
+## R-2395. The swipe menu revokes a phone with no confirmation and shows when a phone last synced as a raw stamp
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** The Phones submenu's Revoke runs `crate swipe phones --revoke` on one tap, though a revoke is permanent and pairing again gives a new id; and each phone's line shows `last_synced` as the stored UTC stamp, not a local time or an age.
+
+**Measured cost.** Not driven, no Swift toolchain in the container. A revoke made by mistake costs one pairing; the stamp is true but hard to read.
+
+**Closes when:** Revoke asks once before it runs, and the line shows the stamp as an age or local time, read against the terminal at the next attended sitting. Ledger only.
+
+---
+
+## R-2396. crate swipe serve --installed shows the Mac's Tailscale address without checking that tailscale serve fronts the swipe port
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** `tailscale_address` reads `BackendState` and the MagicDNS name from `tailscale status --json`, and the check row reads `ok` and the menu says "Phones reach it at" whenever the tailnet runs and the name exists. Nothing reads `tailscale serve status`, so a front that was reset, or points at another port, is not seen.
+
+**Measured cost.** Driven on the Python seam in the review: a running tailnet with a name and no serve configured gives an `ok` row. A person told the phone can reach the Mac when it cannot would look elsewhere first; the swipe row's own answering line is still true. The card asked for the address only.
+
+**Closes when:** `--installed` reads `tailscale serve status --json` and says whether the HTTPS front proxies the service's port, with the menu line worded on it. Ledger only.
+
+---
+
+## R-2397. The menu bar app's gate window shows a gate's facts in key order, not in the order the verb showed them
+
+**Found:** at the build of #1087, U968, 2026-12-01.
+
+**The mechanism.** `GateScreen.facts` reads `run show`'s `gate.shown` through Foundation's JSON decoding, which keeps no key order, so the window lists the facts sorted by name. The terminal's `run show` prints them in the order the verb showed them (U961 keeps that order in the run record as JSON text), and `crate --output json` writes them in that order too.
+
+**Measured cost.** Not driven on a person: every fact is shown, only in another order, so a plan's `count` and `digest` can sit apart from its `items`. Nothing is hidden and nothing is answered differently.
+
+**Closes when:** the app decodes `shown` with an order keeping reader, or `run show` carries the order as a list of names. Ledger only.
+
+---
+
+## R-2398. The menu bar app knows a gate's no answer by a fixed list of words, not from the registry
+
+**Found:** at the build of #1087, U968, 2026-12-01.
+
+**The mechanism.** The card asks every option but the gate's no answer to ask one confirmation. A `GateSpec` declares no answer as such, so `GateScreen.noAnswers` names the three the registry uses today: `abort`, `stop` and `skip`. A later gate whose no answer is another word gets a confirmation on that word too, and an explicit gate asks one on every option, both the conservative side.
+
+**Measured cost.** None today: every gate in the registry ends in one of the three (measured over `registry.ENTRIES`). A new word costs one extra confirmation, never an answer without one.
+
+**Closes when:** `run show` carries which option answers no, read from the registry. Ledger only.
