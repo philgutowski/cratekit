@@ -1438,6 +1438,33 @@ crate swipe deal phone-a --count 20 --playlist 1234
   the collection. A track dealt to a phone and not swiped there is held back
   for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
 
+The phone's screen ships inside the package, in `cratekit/swipe/web/`, for
+`crate swipe serve` to hand to a paired phone; until that verb lands there is
+nothing to open it with. What it does, once served:
+
+- **The card.** One track at a time, the cover in the middle with the artist,
+  title and genre, its clip playing on a loop. The first screen asks for one
+  tap, which iOS needs before any audio. Drag right to like, left to dislike,
+  down to skip, up to favourite; the card names the answer before you let go,
+  and a short drag springs back and answers nothing. Four buttons give the
+  same answers.
+- **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
+  model's answer and any hand answer. The genre button verifies the genre with
+  a tap; the button beside it opens the active taxonomy's genres to choose
+  another. Neither moves the card on.
+- **Always a track ready.** At least three tracks wait with their clips and
+  covers already loaded, so the next card is there the moment you swipe. When
+  the network is slow you keep swiping through those; when they run out the
+  screen says it is loading, and an empty source says so with its own screen.
+- **Source, history, undo.** The bar at the top picks the whole library or one
+  playlist. History lists recent answers with where each stands. An answer
+  waits on the phone for ten seconds before it is sent, and until then Undo
+  takes it back; once sent it is the Mac's.
+- **Pairing.** The phone asks once for the code `crate swipe pair` shows on the
+  Mac. A wrong or expired code is refused on the screen.
+
+The routes it calls are written down in `cratekit/swipe/web/CONTRACT.md`.
+
 ### Organize
 
 ```bash

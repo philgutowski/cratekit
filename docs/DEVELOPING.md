@@ -76,6 +76,14 @@ Nothing merges until all three are clean:
   for personal literals (home directories, volumes, accounts, machine names)
   and credential-shaped content.
 - ruff skips `src/cratekit/_vendor`; see [`vendoring.md`](vendoring.md).
+- The swipe app's phone screen, `src/cratekit/swipe/web/`, is plain files
+  with no build step. `tests/test_swipe_web.py` runs each scenario of
+  `tests/browser/swipe_app.cjs` with Node's Playwright in Chromium, against a
+  fake of `contract.json` answered by request interception; where Node has no
+  Playwright with a browser it can launch, as on a Mac without it, those
+  tests are skipped and say why, so the cloud battery is where they run.
+  `SWIPE_SHOTS=<folder> node tests/browser/swipe_app.cjs screens` writes a
+  screenshot of each screen.
 - `scripts/analyze_stages.py` measures where an `analyze run` spends its
   time: `stages` for wall time per stage, `memory` for one light worker's
   peak per track, `batch` for one worker against the pool, each over a folder
