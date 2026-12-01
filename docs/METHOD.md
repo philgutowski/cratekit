@@ -435,7 +435,10 @@ coordinator keeps building within its own cap and tells Phillip once; it does
 not stop. A note a coordinator posts on a card it does not hold (for example
 why a dependency line changed) is read as a hold until #1202 lands, so it is
 posted only on a card no builder could take within the hour. Any held card
-belongs to some builder and is never taken. It never writes the
+belongs to some builder and is never taken. **A card Phillip pauses carries
+the `on-hold` label**, which `board.py cloud` reads as `on-hold` and never
+offers, so no builder resumes a paused card as a dead hold; only Phillip, or a
+session he asks, takes the label off. It never writes the
 decisions page (CLAUDE.md), and an idea or bug Phillip raises in its chat is
 filed there with the `file-card` skill, after a search of the open cards. A new
 card's `U` or `A` number is read from the board just before it is filed,

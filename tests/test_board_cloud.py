@@ -301,6 +301,16 @@ def test_local_lists_attended_cards_ready_and_waiting(board, monkeypatch, capsys
     assert "Nothing waits on your Mac." in capsys.readouterr().out
 
 
+def test_a_card_on_phillips_hold_is_never_offered(board, monkeypatch, capsys):
+    # #1085 on 2026-12-01: paused by Phillip, its dead hold offered as a resume.
+    issues = [issue(1, "U1: paused", labels=("unit", "on-hold")), issue(2, "U2: free")]
+    _wire(board, monkeypatch, issues, {1: [_mine("## Started", 30)]})
+    assert board.cmd_cloud(SimpleNamespace(lanes=None)) == 0
+    out = capsys.readouterr().out
+    assert "#1    on-hold" in out, out
+    assert "Take #2 (ready)" in out, out
+
+
 @pytest.mark.parametrize(
     ("comments", "twice"),
     [

@@ -1238,7 +1238,11 @@ STALE_HOURS = 8
 
 # What the cloud takes, in the order it takes them; the rest is never offered.
 CLOUD_TAKE = ("answered", "resume", "ready")
-CLOUD_SKIP = ("underway", "waiting-on-phillip", "set-aside", "landed-open", "blocked", "attended")
+CLOUD_SKIP = ("underway", "waiting-on-phillip", "set-aside", "landed-open", "blocked", "attended",
+              "on-hold")
+# Phillip's hold on a card, a label every builder reads (U1015): never offered
+# until he takes the label off, so a paused card is never resumed as stale.
+HOLD_LABEL = "on-hold"
 
 
 # An opening emphasised span heads the line, `**Brainstorm.** One question waits`: its
@@ -1280,6 +1284,8 @@ def cloud_state(node: dict, comments: list[dict]) -> tuple[str, str]:
     is its hold, and a later comment without the footer is the person's reply."""
     if node["attended"]:
         return "attended", "needs Phillip at the machine"
+    if HOLD_LABEL in node["labels"]:
+        return "on-hold", "Phillip's hold, offered once he takes the label off"
     if node["open_deps"]:
         return "blocked", "waits on " + ", ".join(f"#{d}" for d in node["open_deps"])
 
