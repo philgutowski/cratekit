@@ -1,0 +1,22 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [],
+    "summary": {
+      "cap": "mark",
+      "code": "40217736",
+      "expires": "2026-01-01T12:05:00.000000Z"
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "ok",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "swipe.pair",
+  "warnings": []
+}

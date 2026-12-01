@@ -323,6 +323,88 @@ def status_swipes_waiting(library: Path) -> dict[str, Any]:
     return document
 
 
+# The swipe menu's fixtures (U1011): one paired phone, the service read back,
+# and a pairing code, each held to fixed secrets and a fixed clock.
+
+PAIR_CODE = "40217736"
+FIXTURE_PHONE = "phone-0123456789ab"
+
+
+def _held_swipe(patch: pytest.MonkeyPatch) -> None:
+    """The swipe verbs' secrets and clock, fixed."""
+    import secrets
+
+    from cratekit.swipe import phones, serve_cli
+
+    patch.setattr(serve_cli, "_now", lambda: STATUS_NOW)
+    patch.setattr(secrets, "randbelow", lambda bound: int(PAIR_CODE))
+    patch.setattr(secrets, "token_hex", lambda size: FIXTURE_PHONE.removeprefix("phone-"))
+    patch.setattr(phones.secrets, "token_urlsafe", lambda size: "fixture-token")
+
+
+def swipe_phones(library: Path) -> dict[str, Any]:
+    """One live phone that synced, one revoked, as ``crate swipe phones`` lists them."""
+    from cratekit.swipe import phones
+    from cratekit.swipe import store as swipe_store
+
+    with pytest.MonkeyPatch.context() as patch:
+        _held_swipe(patch)
+        cfg = config.load()
+        with swipe_store.open_store(cfg) as held:
+            if not phones.listed(held):
+                code, _expires = phones.new_code(held, STATUS_NOW, cap="mark")
+                phones.exchange(held, code, "Fixture phone", STATUS_NOW)
+                held.conn.execute(
+                    "INSERT INTO dealt (phone, content_id, dealt_at, after_arrival) "
+                    "VALUES (?, '1', ?, 0)", (FIXTURE_PHONE, phones.stamp(STATUS_NOW + DAY)))
+                held.conn.execute(
+                    "INSERT INTO phones (phone, name, token_hash, paired_at, revoked_at, cap) "
+                    "VALUES ('phone-revoked', 'Old phone', 'x', ?, ?, 'remove')",
+                    (phones.stamp(STATUS_NOW - DAY), phones.stamp(STATUS_NOW)))
+                held.conn.commit()
+        document = emitted(["swipe", "phones"])
+    assert document["outcome"] == "ok", document
+    items = document["data"]["items"]
+    assert [one["label"] for one in items] == ["Old phone", "Fixture phone"], items
+    assert items[1]["last_synced"] == phones.stamp(STATUS_NOW + DAY), items
+    return document
+
+
+def swipe_pair(library: Path) -> dict[str, Any]:
+    with pytest.MonkeyPatch.context() as patch:
+        _held_swipe(patch)
+        document = emitted(["swipe", "pair", "--cap", "mark"])
+    assert document["data"]["summary"]["code"] == PAIR_CODE, document
+    return document
+
+
+def swipe_installed(library: Path) -> dict[str, Any]:
+    """The login item installed, loaded and answering, with a Tailscale name."""
+    from cratekit.cli import schedule, swipe_login
+
+    with pytest.MonkeyPatch.context() as patch:
+        agents = library.parent / "agents"
+        agents.mkdir(exist_ok=True)
+        crate = library.parent / "bin" / "crate"
+        crate.parent.mkdir(exist_ok=True)
+        crate.write_text("#!/bin/sh\n")
+        crate.chmod(0o755)
+        (agents / swipe_login.PLIST_NAME).write_bytes(swipe_login.plistlib.dumps(swipe_login.agent(
+            crate, swipe_login.DEFAULT_PORT, library.parent / "serve.log", {}), sort_keys=True))
+        patch.setattr(schedule, "platform", lambda: schedule.MACOS)
+        patch.setattr(schedule, "uid", lambda: 501)
+        patch.setattr(schedule, "launch_agents_dir", lambda: agents)
+        patch.setattr(schedule, "loaded", lambda label: (schedule.LOADED, None))
+        patch.setattr(schedule, "_domain", lambda: "gui/501")
+        patch.setattr(swipe_login, "probe", lambda port: True)
+        patch.setattr(swipe_login, "tailscale_status", lambda: (
+            {"BackendState": "Running", "Self": {"DNSName": "fixture-mac.example.ts.net."}}, ""))
+        document = emitted(["swipe", "serve", "--installed"])
+    summary = document["data"]["summary"]
+    assert summary["login_item"]["answering"] and summary["login_item"]["problems"] == [], summary
+    return document
+
+
 SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "doctor": doctor_on_a_green_machine,
     "gate_refusal": gate_refusal_with_its_screen,
@@ -333,6 +415,9 @@ SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "status_backup_due": status_backup_due,
     "status_swipes_waiting": status_swipes_waiting,
     "status_fail": status_fail,
+    "swipe_phones": swipe_phones,
+    "swipe_pair": swipe_pair,
+    "swipe_installed": swipe_installed,
 }
 
 

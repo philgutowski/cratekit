@@ -539,6 +539,12 @@ def test_every_route_of_the_contract_is_served_with_its_shape(served):
             reply = _post(served, path, {"code": _code(served), "name": "x"})
         elif name == "answers":
             reply = _post(served, path, _batch(_answer(phone, "z")), token)
+        elif name == "approve":
+            # U1010: nothing waits here and this service has no dispatcher, so it is
+            # refused; the applied reply's shape is driven in test_swipe_approve.
+            assert route["method"] == "POST"
+            assert _post(served, path, {"digest": "x"}, token).status in (409, 503)
+            continue
         else:
             assert route["method"] == "GET"
             reply = _get(served, path, token)
@@ -553,6 +559,7 @@ def test_every_route_of_the_contract_is_served_with_its_shape(served):
     guarded = {route["path"] for route in contract["routes"].values() if route["token"]}
     for path in guarded:
         assert _get(served, path.replace("{content_id}", "1")).status == 401
+        assert _post(served, path.replace("{content_id}", "1"), {"digest": "x"}).status == 401
 
 
 # ── the socket ───────────────────────────────────────────────────────────────
@@ -736,3 +743,51 @@ def test_a_revoked_phone_is_refused_its_status(served):
         phones.revoke(held, phone, NOW)
     assert _get(served, f"{API}/status", token).status == 401
     assert served.handle("POST", f"{API}/status", _auth(token)).status == 401
+
+
+# ── U1011: when each phone last synced ───────────────────────────────────────
+
+
+def _answer_at(held, phone: str, at: str) -> None:
+    held.conn.execute(
+        "INSERT INTO answers (phone, answer_id, content_id, artist, title, location, kind, "
+        "value, phone_time, recorded_at, state) VALUES (?, ?, '1', 'a', 't', 'l', 'like', '', ?, ?, "
+        "'waiting')", (phone, f"answer-{at}", at, at))
+
+
+def _dealt_at(held, phone: str, content_id: str, at: str) -> None:
+    held.conn.execute(
+        "INSERT INTO dealt (phone, content_id, dealt_at, after_arrival) VALUES (?, ?, ?, 0)",
+        (phone, content_id, at))
+
+
+def test_phones_says_when_each_phone_last_synced(library):  # noqa: F811
+    cfg = config.load()
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    with store.open_store(cfg) as held:
+        ids = []
+        for name in ("answered", "dealt", "silent"):
+            code, _expires = phones.new_code(held, now)
+            ids.append(phones.exchange(held, code, name, now)[0])
+        answered, dealt, silent = ids
+        # The latest answer is the one recorded last, and a deal after it is later still.
+        _answer_at(held, answered, "2026-01-02T00:00:00.000000Z")
+        _answer_at(held, answered, "2026-01-03T00:00:00.000000Z")
+        _dealt_at(held, answered, "9", "2026-01-01T12:00:00.000000Z")
+        _dealt_at(held, dealt, "1", "2026-01-04T00:00:00.000000Z")
+        _dealt_at(held, dealt, "2", "2026-01-05T00:00:00.000000Z")
+        _answer_at(held, dealt, "2026-01-04T12:00:00.000000Z")
+        held.conn.commit()
+    code, out, err = _drive(["swipe", "phones"])
+    assert code == int(ExitCode.OK), err or out
+    synced = {item["label"]: item["last_synced"] for item in json.loads(out)["data"]["items"]}
+    assert synced == {"answered": "2026-01-03T00:00:00.000000Z",
+                      "dealt": "2026-01-05T00:00:00.000000Z", "silent": None}
+
+
+def test_the_later_of_two_spellings_is_read_as_a_time():
+    assert phones._later("2026-01-02T00:00:00+00:00", "2026-01-01T23:00:00.000000Z") == \
+        "2026-01-02T00:00:00+00:00"
+    assert phones._later(None, "") is None
+    assert phones._later("t", "2026-01-01T00:00:00Z") == "2026-01-01T00:00:00Z"
+    assert phones._later("t", None) == "t"
