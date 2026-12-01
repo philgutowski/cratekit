@@ -859,40 +859,14 @@ def test_an_absent_alternative_is_still_nameable_as_the_replacement(tool_absent)
 
 @pytest.fixture
 def installed_streamrip(monkeypatch):
-    """A stand-in for the alternative's distribution, proving its API translates to the contract."""
-    module = types.ModuleType(streamrip.DISTRIBUTION)
+    """A stand-in for the alternative's distribution, shaped like streamrip 2.1.0 (R-2168)."""
+    from tests import _streamrip_stand_in as stand_in
 
-    class Client:
-        instances: list = []
-
-        def __init__(self, config_path: str) -> None:
-            self.config_path = config_path
-            self.logged_in = False
-            self.downloads: list[tuple[str, int, str]] = []
-            Client.instances.append(self)
-
-        def login(self) -> None:
-            self.logged_in = True
-
-        def get(self, key: str, media_type: str) -> dict:
-            assert media_type == "track"
-            if key == "delisted":
-                raise NotFoundError("404 not found")
-            if key == "flaky":
-                raise RuntimeError("503 Service Unavailable")
-            return {"quality": 1 if key == "lossy-only" else 2}
-
-        def download(self, key: str, quality: int, folder: str) -> str:
-            self.downloads.append((key, quality, folder))
-            landed = Path(folder) / f"{key}.flac"
-            landed.parent.mkdir(parents=True, exist_ok=True)
-            landed.write_bytes(b"")
-            return str(landed)
-
-    Client.instances = []
-    module.Client = Client
+    provider = stand_in.Provider(accounts={FAKE_SESSION["access_token"]: 111})
+    module = stand_in.module(provider)
+    module.provider = provider  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, streamrip.DISTRIBUTION, module)
-    return Client
+    return module
 
 
 def test_the_alternatives_own_api_translates_into_all_four_outcomes(
@@ -906,22 +880,27 @@ def test_the_alternatives_own_api_translates_into_all_four_outcomes(
         "acquired": TrackOutcome.ACQUIRED, "delisted": TrackOutcome.UNAVAILABLE_PERMANENT,
         "flaky": TrackOutcome.UNAVAILABLE_TRANSIENT, "lossy-only": TrackOutcome.REFUSED_BY_POLICY,
     }
-    client = installed_streamrip.instances[-1]
-    assert client.logged_in
-    assert client.downloads == [("acquired", 2, str(settings.download_staging))], (
-        "the tool must be told this run's quality tier on every call; its own "
-        "default is the lossy one"
-    )
+    provider = installed_streamrip.provider
+    assert provider.clients[-1].logged_in
+    landed = settings.download_staging / "acquired.flac"
+    assert [r.path for r in result.results if r.key == "acquired"] == [landed]
+    assert landed.read_bytes() == b"audio"
+    assert [c for c in provider.calls if c[0] == "get_downloadable"] == [
+        ("get_downloadable", ("acquired", 2))
+    ], "the tool must be told this run's quality tier on every call; its own default is lossy"
+    assert provider.sessions_closed == 2, "the ask's session and the client's were left open"
 
 
-def test_the_alternative_is_handed_the_short_lived_credential_file(
+def test_the_alternative_is_built_from_the_short_lived_credential(
     settings, stored_session, installed_streamrip, watched_scopes
 ):
-    """The credential path the tool reads is the one that gets erased."""
+    """The session the tool is configured with is the one the erased file held."""
     streamrip.StreamripAdapter(settings).acquire([TrackRequest(key="acquired")])
-    client = installed_streamrip.instances[-1]
-    assert client.config_path == str(watched_scopes[0].path)
-    assert not Path(client.config_path).exists()
+    tidal = installed_streamrip.provider.clients[-1].config
+    assert tidal.refresh_token == FAKE_SESSION["refresh_token"]
+    assert tidal.quality == 2
+    assert str(tidal.user_id) == "111", "the id is the provider's answer"
+    assert not watched_scopes[0].path.exists()
 
 
 def test_the_alternative_reports_a_release_with_no_client_entry_point_as_broken(
@@ -935,12 +914,12 @@ def test_the_alternative_reports_a_release_with_no_client_entry_point_as_broken(
 
 
 def test_the_alternative_reports_a_rejected_login_as_an_auth_failure(
-    settings, stored_session, installed_streamrip
+    settings, stored_session, installed_streamrip, monkeypatch
 ):
-    def refuse(self):
+    async def refuse(self):
         raise RuntimeError("the provider rejected the credentials")
 
-    installed_streamrip.login = refuse
+    monkeypatch.setattr(installed_streamrip.client.TidalClient, "login", refuse)
     result = streamrip.StreamripAdapter(settings).acquire(FOUR_OUTCOME_REQUESTS)
 
     assert result.outcome is InvocationOutcome.AUTH_FAILED
@@ -950,16 +929,47 @@ def test_the_alternative_reports_a_rejected_login_as_an_auth_failure(
 
 
 def test_the_alternative_refuses_a_track_whose_quality_it_cannot_read(
-    settings, stored_session, installed_streamrip
+    settings, stored_session, installed_streamrip, monkeypatch
 ):
     """Absent quality reads as the lowest tier, so lossy files cannot fill the library quietly."""
 
-    def silent(self, key, media_type):
+    async def silent(self, item_id, media_type):
         return {}
 
-    installed_streamrip.get = silent
+    monkeypatch.setattr(installed_streamrip.client.TidalClient, "get_metadata", silent)
     only = streamrip.StreamripAdapter(settings).acquire([TrackRequest(key="x")]).results[0]
     assert only.outcome is TrackOutcome.REFUSED_BY_POLICY
+
+
+def test_the_alternative_refuses_a_lossy_file_its_tool_stepped_down_to(
+    settings, stored_session, installed_streamrip, monkeypatch
+):
+    """streamrip retries a tier lower on its own; a lossless run never downloads that."""
+    real = installed_streamrip.client.TidalClient.get_downloadable
+
+    async def stepped_down(self, track_id, quality):
+        return await real(self, track_id, quality - 1)
+
+    monkeypatch.setattr(installed_streamrip.client.TidalClient, "get_downloadable", stepped_down)
+    only = streamrip.StreamripAdapter(settings).acquire([TrackRequest(key="x")]).results[0]
+    assert only.outcome is TrackOutcome.REFUSED_BY_POLICY
+    assert not [c for c in installed_streamrip.provider.calls if c[0] == "download"]
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [(1700000000, "1700000000.0"), ("1700000000.5", "1700000000.5"),
+     ("2023-11-14T22:13:20", "1700000000.0"), ("2023-11-14T22:13:20+00:00", "1700000000.0")],
+)
+def test_the_stored_expiry_reads_as_the_epoch_streamrip_holds(stored, expected):
+    assert streamrip.token_expiry(stored) == expected
+
+
+@pytest.mark.parametrize("stored", [None, True, "soon", [1]])
+def test_an_unreadable_stored_expiry_asks_for_a_new_sign_in(stored):
+    with pytest.raises(AdapterAuthFailed) as excinfo:
+        streamrip.token_expiry(stored)
+    assert excinfo.value.remedy is Remedy.REAUTHENTICATE_PROVIDER
 
 
 # The vendored adapter's own translation layer

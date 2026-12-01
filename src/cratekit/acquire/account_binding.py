@@ -149,8 +149,9 @@ def streamrip_account_of(client: Any) -> str | None:
     completes. With more than a day left on the token the login asks the
     provider's sessions endpoint and refuses an answer naming another account;
     within a day it only refreshes the token, and ``user_id`` stays as
-    configured, unconfirmed (a residual). A client whose login did not
-    complete says nothing.
+    configured, so the adapter configures it from the provider's answer
+    before the login (R-2170). A client whose login did not complete says
+    nothing.
     """
     if getattr(client, "logged_in", None) is not True:
         return None

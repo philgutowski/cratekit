@@ -602,111 +602,106 @@ def test_a_download_under_the_recorded_account_goes_on(cfg):
     source.authenticate()
 
 
-def test_the_alternative_adapter_is_checked_too(cfg, monkeypatch):
+#: A token with a week to run takes 2.1.0's sessions path; one within a day, its refresh path.
+_WEEK, _HOUR = 7 * 86400, 3600
+
+
+def _streamrip(cfg, tmp_path, monkeypatch, answer: Any, *, left: float = _WEEK):
+    """A streamrip source on a stand in shaped like 2.1.0, the provider answering ``answer``."""
+    import time
+
+    import tomli_w
+
     from cratekit.acquire import streamrip
+    from tests import _streamrip_stand_in as stand_in
 
-    bind(cfg, MINE)
-
-    class Client:
-        def __init__(self, config_path):
-            del config_path
-
-        def login(self):
-            return None
-
-        def get(self, *args, **kwargs):
-            raise AssertionError("a track was asked for under an unknown account")
-
-    source = streamrip._StreamripSource(AdapterSettings.from_config(cfg), Path("unused"))
-    monkeypatch.setattr(source, "_load", lambda: SimpleNamespace(Client=Client))
-
-    _mismatch(refusal(source.authenticate), None)
+    provider = stand_in.Provider(accounts={} if answer is _REFUSED else {"token": answer})
+    path = tmp_path / streamrip.CREDENTIAL_FILENAME
+    path.write_text(tomli_w.dumps({
+        "access_token": "token", "refresh_token": "refresh", "token_type": "Bearer",
+        "expiry_time": time.time() + left,
+    }))
+    source = streamrip._StreamripSource(AdapterSettings.from_config(cfg), path)
+    monkeypatch.setattr(source, "_load", lambda: stand_in.module(provider))
+    return source, provider
 
 
-class _StreamripClient:
-    """A stand in for where streamrip 2.1.0's provider client keeps the account.
-
-    Not its whole shape: the real login is a coroutine and the constructor
-    takes a ``Config``. Before login ``config.user_id`` holds the configured
-    id, as the real one does; the login keeps the sessions answer there and
-    sets ``logged_in``. Every call after it is recorded, and a track call fails.
-    """
-
-    def __init__(
-        self, account: Any = MINE, *, logs_in: bool = True, configured: Any = ""
-    ) -> None:
-        self.logged_in = False
-        self.config = SimpleNamespace(user_id=configured, access_token="token")
-        self._account = account
-        self._logs_in = logs_in
-        self.calls: list[str] = []
-
-    def login(self) -> None:
-        if self._logs_in:
-            self.config.user_id = self._account
-            self.logged_in = True
-
-    def get(self, *args, **kwargs):
-        raise AssertionError("a track was asked for")
-
-    def __getattr__(self, name):
-        if name.startswith("_"):
-            raise AttributeError(name)
-        self.calls.append(name)
-        raise AssertionError(f"{name} was called after the login")
+#: The provider refusing the token outright.
+_REFUSED = object()
 
 
-def _streamrip_source(cfg, monkeypatch, client: Any):
-    from cratekit.acquire import streamrip
+def _track_calls(provider) -> list:
+    from tests import _streamrip_stand_in as stand_in
 
-    source = streamrip._StreamripSource(AdapterSettings.from_config(cfg), Path("unused"))
-    monkeypatch.setattr(
-        source, "_load", lambda: SimpleNamespace(Client=lambda config_path: client)
-    )
-    return source
+    return stand_in.track_calls(provider)
 
 
+@pytest.mark.parametrize("left", [_WEEK, _HOUR], ids=["sessions-path", "refresh-path"])
 @pytest.mark.parametrize("account", [MINE, int(MINE)])
-def test_streamrip_under_the_recorded_account_goes_on_with_no_added_call(
-    cfg, monkeypatch, account
-):
+def test_streamrip_under_the_recorded_account_goes_on(cfg, tmp_path, monkeypatch, account, left):
     bind(cfg, MINE)
-    client = _StreamripClient(account)
-    _streamrip_source(cfg, monkeypatch, client).authenticate()
-    assert client.calls == []
+    source, provider = _streamrip(cfg, tmp_path, monkeypatch, account, left=left)
+    source.authenticate()
+    client = provider.clients[-1]
     assert account_binding.streamrip_account_of(client) == MINE
+    assert _track_calls(provider) == []
+    source.close()
+    assert provider.sessions_closed >= 2, "the ask's session and the client's were left open"
 
 
-def test_streamrip_under_another_account_refuses_before_any_track_call(cfg, monkeypatch):
+@pytest.mark.parametrize("left", [_WEEK, _HOUR], ids=["sessions-path", "refresh-path"])
+def test_streamrip_under_another_account_refuses_before_any_track_call(
+    cfg, tmp_path, monkeypatch, left
+):
+    """On the refresh path too, where 2.1.0's own login checks nothing (R-2170)."""
     bind(cfg, MINE)
-    client = _StreamripClient(THEIRS)
-    _mismatch(refusal(_streamrip_source(cfg, monkeypatch, client).authenticate), THEIRS)
-    assert client.calls == []
+    source, provider = _streamrip(cfg, tmp_path, monkeypatch, THEIRS, left=left)
+    _mismatch(refusal(source.authenticate), THEIRS)
+    assert _track_calls(provider) == []
+    assert provider.calls[0] == ("GET", "https://api.tidal.com/v1/sessions"), (
+        "the provider was not asked whose the session is before the login"
+    )
 
 
-def test_streamrip_binds_an_unbound_library_to_its_account(cfg, monkeypatch):
-    _streamrip_source(cfg, monkeypatch, _StreamripClient(MINE)).authenticate()
+def test_streamrip_binds_an_unbound_library_to_its_account(cfg, tmp_path, monkeypatch):
+    source, _ = _streamrip(cfg, tmp_path, monkeypatch, MINE, left=_HOUR)
+    source.authenticate()
     assert recorded(cfg)["account"] == MINE
+
+
+@pytest.mark.parametrize(
+    "answer", [_REFUSED, "", None, True, 0],
+    ids=["refused", "empty", "none", "a-bool", "zero"],
+)
+def test_a_streamrip_session_the_provider_does_not_name_is_refused(
+    cfg, tmp_path, monkeypatch, answer
+):
+    """Never the binding record standing in for the provider's answer (R-2168)."""
+    from cratekit.acquire import adapter
+
+    bind(cfg, MINE)
+    source, provider = _streamrip(cfg, tmp_path, monkeypatch, answer)
+    with pytest.raises(adapter.AdapterAuthFailed) as excinfo:
+        source.authenticate()
+    assert excinfo.value.remedy is adapter.Remedy.REAUTHENTICATE_PROVIDER
+    assert all(not client.logged_in for client in provider.clients), "a login ran unconfirmed"
+    assert _track_calls(provider) == []
 
 
 @pytest.mark.parametrize(
     "client",
     [
-        _StreamripClient(MINE, logs_in=False, configured=MINE),
-        _StreamripClient(""),
-        _StreamripClient(None),
-        _StreamripClient(True),
-        SimpleNamespace(logged_in=True, login=lambda: None),
-        SimpleNamespace(
-            logged_in="yes", config=SimpleNamespace(user_id=MINE), login=lambda: None
-        ),
+        SimpleNamespace(logged_in=False, config=SimpleNamespace(user_id=MINE)),
+        SimpleNamespace(logged_in=True, config=SimpleNamespace(user_id="")),
+        SimpleNamespace(logged_in=True, config=SimpleNamespace(user_id=None)),
+        SimpleNamespace(logged_in=True, config=SimpleNamespace(user_id=True)),
+        SimpleNamespace(logged_in=True),
+        SimpleNamespace(logged_in="yes", config=SimpleNamespace(user_id=MINE)),
     ],
     ids=["not-logged-in", "empty", "none", "a-bool", "no-config", "logged-in-not-true"],
 )
-def test_a_streamrip_client_that_cannot_say_is_refused_as_before(cfg, monkeypatch, client):
-    bind(cfg, MINE)
+def test_a_streamrip_client_that_cannot_say_says_nothing(client):
     assert account_binding.streamrip_account_of(client) is None
-    _mismatch(refusal(_streamrip_source(cfg, monkeypatch, client).authenticate), None)
 
 
 # ── The rehearsal and the restore ───────────────────────────────────────────

@@ -2,13 +2,22 @@
 
 It proves the interface can express a second tool, tested with the tool absent: a
 numeric quality vocabulary, quality passed per call (KTD20 by another route), a
-configuration file as its credential, and an uninstalled package as its failure mode.
+configuration as its credential, and an uninstalled package as its failure mode.
 The acquisition loop stays shared because its order is the contract itself.
+
+Driven against streamrip 2.1.0's API, read from its wheel (R-2168): the provider
+client is ``streamrip.client.TidalClient``, built from a ``streamrip.Config``, and
+every call to the provider is a coroutine, so the source owns one event loop for
+its run.
 """
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
+import asyncio
+import tomllib
+from collections.abc import Coroutine, Iterator
+from contextlib import AbstractContextManager, contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +27,7 @@ from cratekit.acquire.adapter import (
     AdapterBroken,
     AdapterSettings,
     BaseAdapter,
+    LosslessRefused,
     Offer,
     Remedy,
     TrackRequest,
@@ -34,8 +44,18 @@ QUALITY_TIERS: dict[str, int] = {"lossy": 1, "lossless": 2, "hi_res": 3}
 #: Tiers at or above this are lossless; a threshold so newer higher tiers still pass.
 LOSSLESS_TIER_FLOOR = 2
 
-#: The file name this tool expects its credentials in.
+#: The file name the stored session is materialised under.
 CREDENTIAL_FILENAME = "config.toml"
+
+#: The provider's quality names to the tool's tiers, as streamrip 2.1.0 reads them.
+#: A name it does not list reads as tier zero, refused under strict policy.
+PROVIDER_TIERS: dict[str, int] = {"LOW": 0, "HIGH": 1, "LOSSLESS": 2, "HI_RES": 3}
+
+#: The one extension streamrip gives a lossless download (``flac`` or ``mqa`` codecs).
+LOSSLESS_EXTENSION = "flac"
+
+#: Where the provider says whose a session is, the endpoint streamrip's login asks.
+SESSIONS_URL = "https://api.tidal.com/v1/sessions"
 
 
 def quality_tier(settings: AdapterSettings) -> int:
@@ -57,6 +77,43 @@ def offer_from_tier(tier: int) -> Offer:
     return Offer(lossless=tier >= LOSSLESS_TIER_FLOOR, detail=f"tier {tier}")
 
 
+def provider_tier(metadata: Any) -> int:
+    """The tier the provider's track answer names; anything unreadable is tier zero."""
+    name = metadata.get("audioQuality") if isinstance(metadata, dict) else None
+    return PROVIDER_TIERS.get(name, 0) if isinstance(name, str) else 0
+
+
+def _reauthenticate(message: str) -> AdapterAuthFailed:
+    return AdapterAuthFailed(message, remedy=Remedy.REAUTHENTICATE_PROVIDER)
+
+
+def token_expiry(value: Any) -> str:
+    """The stored expiry as the epoch seconds streamrip's config holds, as text.
+
+    The stored session keeps it as epoch seconds or an ISO time, a naive one read
+    as UTC; anything else is a session this adapter cannot open.
+    """
+    if isinstance(value, bool):
+        raise _reauthenticate("the stored provider session carries an unreadable expiry")
+    if isinstance(value, int | float):
+        return str(float(value))
+    if isinstance(value, str):
+        try:
+            return str(float(value))
+        except ValueError:
+            pass
+        try:
+            moment = datetime.fromisoformat(value)
+        except ValueError:
+            raise _reauthenticate(
+                "the stored provider session carries an unreadable expiry"
+            ) from None
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return str(moment.timestamp())
+    raise _reauthenticate("the stored provider session carries no expiry")
+
+
 class _StreamripSource:
     """The I/O half, importing the tool only when a run starts.
 
@@ -69,6 +126,7 @@ class _StreamripSource:
         self._credential_path = credential_path
         self._client: Any = None
         self._tier: int | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def _load(self) -> Any:
         try:
@@ -81,29 +139,96 @@ class _StreamripSource:
             ) from exc
         return streamrip
 
+    def _run(self, coroutine: Coroutine[Any, Any, Any]) -> Any:
+        """Drive one of the tool's coroutines on the loop this source owns."""
+        if self._loop is None:
+            self._loop = asyncio.new_event_loop()
+        return self._loop.run_until_complete(coroutine)
+
+    def close(self) -> None:
+        """Close the client's provider session and the loop, whatever the run did."""
+        loop, self._loop = self._loop, None
+        if loop is None:
+            return
+        try:
+            session = getattr(self._client, "session", None)
+            closer = getattr(session, "close", None)
+            if callable(closer):
+                loop.run_until_complete(closer())
+        finally:
+            loop.close()
+
+    def _stored(self) -> dict[str, Any]:
+        try:
+            stored = tomllib.loads(self._credential_path.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            raise _reauthenticate(
+                f"the stored provider session could not be read ({type(exc).__name__})"
+            ) from exc
+        if not isinstance(stored.get("access_token"), str) or not stored["access_token"]:
+            raise _reauthenticate("the stored provider session carries no access token")
+        return stored
+
+    async def _ask_account(self, client: Any, token: str) -> str | None:
+        """Ask the provider once whose the token is, through the client's own session.
+
+        streamrip's login checks its configured id only when the token has more
+        than a day to run (R-2170), so the id it is given is always this answer.
+        """
+        session = await client.get_session(
+            verify_ssl=client.global_config.session.downloads.verify_ssl
+        )
+        try:
+            async with session.get(
+                SESSIONS_URL, headers={"authorization": f"Bearer {token}"}
+            ) as response:
+                body = await response.json()
+        finally:
+            await session.close()
+        if not isinstance(body, dict) or body.get("status", 200) != 200:
+            return None
+        # The same reading of an id the binding gives every provider answer.
+        return account_binding._id(body.get("userId"))  # noqa: SLF001
+
     def authenticate(self) -> None:
         # Resolved before any download, so an inexpressible quality stops at track zero.
         self._tier = quality_tier(self._settings)
         module = self._load()
-        # The client entry point moves between releases, so it is resolved by name and
-        # a missing one reported as breakage.
-        factory = getattr(module, "Client", None) or getattr(module, "client", None)
-        if factory is None:
+        # The entry points move between releases, so they are resolved by name and a
+        # missing one reported as breakage.
+        config_type = getattr(module, "Config", None)
+        client_type = getattr(getattr(module, "client", None), "TidalClient", None)
+        if not callable(config_type) or not callable(client_type):
             raise AdapterBroken(
                 f"the installed {DISTRIBUTION} release exposes no client entry point "
                 f"this adapter recognises",
                 remedy=Remedy.SWITCH_ADAPTER,
             )
+        stored = self._stored()
         try:
-            self._client = factory(config_path=str(self._credential_path))
-            self._client.login()
+            config = config_type.defaults()
+            tidal = config.session.tidal
+            tidal.access_token = stored["access_token"]
+            tidal.refresh_token = stored.get("refresh_token") or ""
+            tidal.token_expiry = token_expiry(stored.get("expiry_time"))
+            tidal.quality = self._tier
+            tidal.user_id = ""
+            self._client = client_type(config)
+            confirmed = self._run(self._ask_account(self._client, stored["access_token"]))
+            if confirmed is None:
+                raise _reauthenticate(
+                    "the provider did not say which account the stored session is, "
+                    "so no account was opened"
+                )
+            # Never the binding record, which would make the check circular (R-2168).
+            self._client.config.user_id = confirmed
+            self._run(self._client.login())
         except (AdapterAuthFailed, AdapterBroken):
             # Already contract vocabulary; re-wrapping would point at the wrong fix.
             raise
         except Exception as exc:  # noqa: BLE001 - translated, never swallowed
-            raise AdapterAuthFailed(
-                f"{DISTRIBUTION} could not authorise the stored session ({exc})",
-                remedy=Remedy.REAUTHENTICATE_PROVIDER,
+            raise _reauthenticate(
+                f"{DISTRIBUTION} could not authorise the stored session ({exc})"
             ) from exc
         # Held to the library's account (U976), read where streamrip's login keeps
         # it (R-2141); a client that does not say whose it is is never a match.
@@ -117,12 +242,29 @@ class _StreamripSource:
         A missing quality reads as tier zero, refused under strict policy, so a tool
         that stops reporting quality cannot fill the library with lossy files.
         """
-        metadata = self._client.get(request.key, media_type="track")
-        return offer_from_tier(int(metadata.get("quality", 0)))
+        metadata = self._run(self._client.get_metadata(request.key, "track"))
+        return offer_from_tier(provider_tier(metadata))
 
     def fetch(self, request: TrackRequest, destination: Path) -> Path:
-        landed = self._client.download(request.key, quality=self._tier, folder=str(destination))
-        return Path(landed)
+        assert self._tier is not None  # noqa: S101 - authenticate runs first, by contract
+        downloadable = self._run(self._client.get_downloadable(request.key, self._tier))
+        extension = str(getattr(downloadable, "extension", ""))
+        # streamrip steps a tier down when a manifest will not read, so a lossless
+        # run is checked against what it was actually handed, before any download.
+        if self._tier >= LOSSLESS_TIER_FLOOR and extension != LOSSLESS_EXTENSION:
+            raise LosslessRefused(
+                f"{DISTRIBUTION} offered a {extension or 'unnamed'} file for a "
+                f"lossless run",
+                remedy=Remedy.RELAX_LOSSLESS_POLICY,
+            )
+        destination.mkdir(parents=True, exist_ok=True)
+        landed = destination / f"{request.key}.{extension}"
+        self._run(downloadable.download(str(landed), _ignore_progress))
+        return landed
+
+
+def _ignore_progress(_received: int) -> None:
+    """The progress callback streamrip's download requires; progress is not shown."""
 
 
 class StreamripAdapter(BaseAdapter):
@@ -130,10 +272,24 @@ class StreamripAdapter(BaseAdapter):
 
     name = "streamrip"
 
+    def __init__(self, settings: AdapterSettings, *, source: TrackSource | None = None) -> None:
+        super().__init__(settings, source=source)
+        self._sources: list[_StreamripSource] = []
+
     def _session_scope(self) -> AbstractContextManager[object]:
-        return provider_session.materialised_session(
+        return self._closing_scope()
+
+    @contextmanager
+    def _closing_scope(self) -> Iterator[object]:
+        with provider_session.materialised_session(
             filename=CREDENTIAL_FILENAME, codec=provider_session.TOML
-        )
+        ) as scope:
+            try:
+                yield scope
+            finally:
+                sources, self._sources = self._sources, []
+                for source in sources:
+                    source.close()
 
     def _source(self, scope: object) -> TrackSource:
         credential_path = getattr(scope, "path", None)
@@ -142,10 +298,13 @@ class StreamripAdapter(BaseAdapter):
                 "no provider session was materialised for this run",
                 remedy=Remedy.REPAIR_CREDENTIAL_STORE,
             )
-        return _StreamripSource(self.settings, Path(credential_path))
+        source = _StreamripSource(self.settings, Path(credential_path))
+        self._sources.append(source)
+        return source
 
 
 __all__ = [
-    "CREDENTIAL_FILENAME", "DISTRIBUTION", "LOSSLESS_TIER_FLOOR", "QUALITY_TIERS",
-    "StreamripAdapter", "offer_from_tier", "quality_tier",
+    "CREDENTIAL_FILENAME", "DISTRIBUTION", "LOSSLESS_TIER_FLOOR", "PROVIDER_TIERS",
+    "QUALITY_TIERS", "StreamripAdapter", "offer_from_tier", "provider_tier",
+    "quality_tier", "token_expiry",
 ]
