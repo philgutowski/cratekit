@@ -1,0 +1,38 @@
+name = "u1006"
+pass_kind = "light"
+
+# U1006 changes no source: each row reverts a source guard that only a test the
+# card made pass on Linux root can see, to show that test now kills on Linux.
+
+[[rows]]
+id = "A1_permission_errno_is_a_permission"
+description = "cause._from_os_error: answer None for a PermissionError, so a refusal is filed as an internal error rather than a path to grant"
+file = "src/cratekit/core/cause.py"
+surface = "user"
+tests = ["tests/test_doctor.py", "tests/test_write_session.py", "tests/test_session_cli.py", "tests/test_intake_missing_search.py", "tests/test_rb_writer_db.py"]
+old = '''            path = _refused_of_two(exc, path)
+        return AccessRefusal(kind=AccessKind.PERMISSION, path=path)'''
+new = '''            path = _refused_of_two(exc, path)
+        return None'''
+
+[[rows]]
+id = "A2_write_probe_mode_bits"
+description = "cause write probe: drop the mode bit check, so a directory this account cannot write is reported writable"
+file = "src/cratekit/core/cause.py"
+surface = "user"
+tests = ["tests/test_doctor.py", "tests/test_intake_land.py", "tests/test_intake_missing_search.py"]
+old = '''        if not os.access(path, os.W_OK, effective_ids=effective):
+            return AccessRefusal(kind=AccessKind.PERMISSION, path=path)'''
+new = '''        if False:
+            return AccessRefusal(kind=AccessKind.PERMISSION, path=path)'''
+
+[[rows]]
+id = "A3_unenterable_directory_is_unreadable"
+description = "adopt scan probe_readability: call a file this account cannot reach readable, so a plan counts it as one to write"
+file = "src/cratekit/adopt/scan.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py", "tests/test_tag_remap.py"]
+old = '''        # Something is there and this account cannot read it.
+        return Readability.UNREADABLE'''
+new = '''        # Something is there and this account cannot read it.
+        return Readability.READABLE'''
