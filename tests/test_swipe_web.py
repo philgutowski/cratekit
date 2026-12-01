@@ -218,5 +218,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U996: the pack offline and the read back.
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
         "cleared_pack", "two_phones", "rapid_swipes",
+        # U1009: the Mac's status line.
+        "mac_status",
     }
 

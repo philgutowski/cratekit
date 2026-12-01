@@ -1057,10 +1057,13 @@ acquires. A resume is a new drive.
 object a menu bar app reads, the two backup ages, `rekordbox` as `closed`,
 `open` or `unknown`, the running jobs, every run at a gate with `old` as
 `crate run retire` would read it, and the last night pass as `sync night
---last` reads it, each from the reader the verb that owns it uses. Its
+--last` reads it, and `swipe`, the phones' answers waiting, the last apply
+and why answers wait (`swipe/status.py`, U1009, the facts a phone's status
+line reads), each from the reader the verb that owns it uses. Its
 **attention** is one word, the first of `fail` (a source unreadable, or a
 backup recorded ahead of now), `gate`, `running`, `backup-due` (a portion five
-days old or with no age) and `ok`. A source that cannot be read is
+days old or with no age), `swipes-waiting` (answers waiting because the last
+unattended apply found rekordbox open or a backup stale) and `ok`. A source that cannot be read is
 `{"unreadable": ...}` in its own key, never empty, none or closed;
 `tests/schemas/status_glance.v1.json` is its shape.
 

@@ -1,0 +1,162 @@
+"""The swipe facts a phone and the menu bar read: what waits, the last apply, and why (U1009).
+
+One reader for both: ``crate status``'s glance carries :func:`read`'s answer
+as its ``swipe`` key, and ``crate swipe serve`` answers a paired phone's
+``GET /api/v1/status`` from :func:`facts` over the connection it already
+holds, so the two never read differently.
+
+* ``waiting`` is the answers each phone has waiting that an applier settles (a
+  dislike, a favourite, a vocals answer, a genre), by phone; a like, a skip or
+  an undo waits for nothing and is not counted.
+* ``last_apply`` is the latest apply that recorded who made it (U994's
+  ``applied_by``): when, by whom, on which run, and how many rows it removed,
+  favourited and gave a genre. ``None`` before the first.
+* ``reason`` is one stable code for why answers wait: ``none`` when nothing
+  waits or the next sync applies them; ``rekordbox_open`` and
+  ``backup_stale`` when the last unattended run waited for that; and
+  ``needs_person`` when no unattended run will apply them (the setting off, a
+  run kept as off, only a vocals answer or a genre waiting) or the last run
+  waited for anything else. It is the reason the last run recorded, never a
+  probe of the Mac now: it lifts at the next sync, as the wait does.
+
+It only reads. :func:`read` opens the store through a connection that cannot
+write, and reads a library with no store yet as nothing waiting, creating
+nothing.
+
+Layer: modules.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from cratekit.core import config
+from cratekit.swipe import answers, auto_apply, store
+from cratekit.swipe.apply import UNATTENDED_KINDS
+
+#: The waiting reasons, the stable codes the glance and the phone read.
+NONE = "none"
+REKORDBOX_OPEN = "rekordbox_open"
+BACKUP_STALE = "backup_stale"
+NEEDS_PERSON = "needs_person"
+REASONS: tuple[str, ...] = (NONE, REKORDBOX_OPEN, BACKUP_STALE, NEEDS_PERSON)
+
+#: The answers an applier settles, U994's list, spelled in the store's text.
+_COUNTED: tuple[str, ...] = tuple(
+    str(kind) for kind in (answers.Kind.DISLIKE, answers.Kind.FAVORITE, answers.Kind.VOCALS,
+                           answers.Kind.GENRE)
+)
+_UNATTENDED: frozenset[str] = frozenset(str(kind) for kind in UNATTENDED_KINDS)
+
+#: What a run waited for, by U994's reason, where a code names it; any other
+#: wait is one a person settles.
+_BY_RUN_REASON: Mapping[str, str] = {
+    auto_apply.REKORDBOX: REKORDBOX_OPEN,
+    auto_apply.BACKUP: BACKUP_STALE,
+}
+
+#: The last apply's counts, each the answers of one kind its run applied.
+_COUNTS: Mapping[str, str] = {
+    str(answers.Kind.DISLIKE): "removed",
+    str(answers.Kind.FAVORITE): "favourited",
+    str(answers.Kind.GENRE): "genres",
+}
+
+def _waiting(conn: sqlite3.Connection) -> list[tuple[str, str]]:
+    marks = ", ".join("?" for _ in _COUNTED)
+    rows = conn.execute(
+        f"SELECT phone, kind FROM answers WHERE state = ? AND kind IN ({marks})",  # noqa: S608 - marks only
+        (str(answers.State.WAITING), *_COUNTED),
+    )
+    return [(str(row[0]), str(row[1])) for row in rows]
+
+
+def _last_apply(conn: sqlite3.Connection) -> dict[str, Any] | None:
+    latest = conn.execute(
+        "SELECT run_id, actor, applied_at FROM applied_by ORDER BY applied_at DESC, arrival DESC LIMIT 1"
+    ).fetchone()
+    if latest is None:
+        return None
+    run_id, actor, at = str(latest[0]), str(latest[1]), str(latest[2])
+    found = {name: 0 for name in _COUNTS.values()}
+    for kind, count in conn.execute(
+        "SELECT answers.kind, COUNT(*) FROM applied_by JOIN answers USING (arrival) "
+        "WHERE applied_by.run_id = ? AND answers.state = ? GROUP BY answers.kind",
+        (run_id, str(answers.State.APPLIED)),
+    ):
+        name = _COUNTS.get(str(kind))
+        if name is not None:
+            found[name] = int(count)
+    return {"at": at, "run_id": run_id, "actor": actor, **found}
+
+
+def _last_run(conn: sqlite3.Connection) -> tuple[str, str] | None:
+    row = conn.execute(
+        "SELECT outcome, reason FROM unattended_runs ORDER BY number DESC LIMIT 1"
+    ).fetchone()
+    return None if row is None else (str(row[0]), str(row[1]))
+
+
+def reason(kinds: Iterable[str], last: tuple[str, str] | None, *, on: bool) -> str:
+    """The code for why ``kinds``, the waiting answers' kinds, wait.
+
+    ``last`` is the latest unattended run's outcome and reason, and ``on``
+    whether a phone's sync applies on its own.
+    """
+    held = set(kinds)
+    if not held:
+        return NONE
+    if not on or not held & _UNATTENDED or (last is not None and last[0] == auto_apply.OFF):
+        return NEEDS_PERSON
+    if last is None or last[0] not in (auto_apply.WAITED, auto_apply.PARTLY):
+        # Applied, or nothing to apply: these arrived since, and the next sync applies them.
+        return NONE
+    return _BY_RUN_REASON.get(last[1], NEEDS_PERSON)
+
+
+def facts(conn: sqlite3.Connection, *, on: bool) -> dict[str, Any]:
+    """``{waiting, last_apply, reason}`` off one connection to the answers store."""
+    waiting = _waiting(conn)
+    by_phone: dict[str, int] = {}
+    for phone, _kind in waiting:
+        by_phone[phone] = by_phone.get(phone, 0) + 1
+    return {
+        "waiting": dict(sorted(by_phone.items())),
+        "last_apply": _last_apply(conn),
+        "reason": reason((kind for _phone, kind in waiting), _last_run(conn), on=on),
+    }
+
+
+def quiet() -> dict[str, Any]:
+    """The facts of a library no phone has answered for."""
+    return {"waiting": {}, "last_apply": None, "reason": NONE}
+
+
+def read(cfg: config.Config) -> dict[str, Any]:
+    """:func:`facts` for ``cfg``'s library, read through a connection that cannot write.
+
+    No store file reads as :func:`quiet`; a store this build cannot read, or a
+    schema it does not know, raises, so the caller says it could not read it.
+    """
+    path = store.store_path(cfg)
+    if not path.exists():
+        return quiet()
+    conn = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True, timeout=5.0)
+    try:
+        row = conn.execute("SELECT version FROM swipe_schema").fetchone()
+        if row is None or int(row[0]) != store.SCHEMA_VERSION:
+            raise ValueError(
+                f"the answers store is at schema {None if row is None else row[0]}, "
+                f"and this build reads {store.SCHEMA_VERSION}"
+            )
+        return facts(conn, on=cfg.swipe.auto_apply)
+    finally:
+        conn.close()
+
+
+__all__ = [
+    "BACKUP_STALE", "NEEDS_PERSON", "NONE", "REASONS", "REKORDBOX_OPEN", "facts", "quiet",
+    "read", "reason",
+]

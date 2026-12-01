@@ -197,7 +197,8 @@ def test_a_phones_label_is_kept_printable_and_short():
 GUARDED = [
     ("GET", f"{API}/playlists"), ("GET", f"{API}/deal"), ("GET", f"{API}/clip/1"),
     ("GET", f"{API}/cover/1"), ("GET", f"{API}/genres"), ("POST", f"{API}/answers"),
-    ("GET", f"{API}/history"), ("GET", f"{API}/no-such-route"), ("GET", API),
+    ("GET", f"{API}/history"), ("GET", f"{API}/status"), ("GET", f"{API}/no-such-route"),
+    ("GET", API),
 ]
 
 
@@ -627,3 +628,50 @@ def test_serve_runs_until_stopped_and_says_where(library, monkeypatch):  # noqa:
     assert code == int(ExitCode.OK), err or out
     summary = json.loads(out)["data"]["summary"]
     assert summary["address"] == "127.0.0.1" and seen["address"][0] == "127.0.0.1"
+
+
+# ── U1009: the Mac's status ──────────────────────────────────────────────────
+
+
+def _tables(cfg):
+    with store.open_store(cfg) as held:
+        names = [r[0] for r in held.conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")]
+        return {name: held.conn.execute(f"SELECT * FROM {name}").fetchall() for name in names}  # noqa: S608
+
+
+def test_the_status_reads_this_phones_count_and_the_last_runs_reason(served):
+    from cratekit.swipe import auto_apply
+
+    mine, token = _pair(served, "mine")
+    theirs, other = _pair(served, "theirs")
+    assert _post(served, f"{API}/answers", _batch(_answer(mine, "a", "dislike")), token).status == 200
+    assert _post(served, f"{API}/answers", _batch(
+        _answer(theirs, "b", "dislike", content_id="2"), _answer(theirs, "c", "favorite", content_id="3"),
+    ), other).status == 200
+    reply = _get(served, f"{API}/status", token)
+    assert reply.status == 200
+    assert reply.json() == {"version": 1, "reason": "needs_person", "last_apply": None, "waiting": 1}
+    assert _get(served, f"{API}/status", other).json()["waiting"] == 2
+    served.runner = auto_apply.Runner(served.cfg, lambda _cfg: None)
+    with store.open_store(served.cfg) as held:
+        store.record_run(held, store.UnattendedRun(outcome=auto_apply.WAITED, reason=auto_apply.REKORDBOX))
+    assert _get(served, f"{API}/status", token).json()["reason"] == "rekordbox_open"
+
+
+def test_the_status_changes_nothing(served):
+    phone, token = _pair(served)
+    assert _post(served, f"{API}/answers", _batch(_answer(phone, "a", "dislike")), token).status == 200
+    before = _tables(served.cfg)
+    for _ in range(3):
+        assert _get(served, f"{API}/status", token).status == 200
+    assert _tables(served.cfg) == before
+
+
+def test_a_revoked_phone_is_refused_its_status(served):
+    phone, token = _pair(served)
+    assert _get(served, f"{API}/status", token).status == 200
+    with store.open_store(served.cfg) as held:
+        phones.revoke(held, phone, NOW)
+    assert _get(served, f"{API}/status", token).status == 401
+    assert served.handle("POST", f"{API}/status", _auth(token)).status == 401

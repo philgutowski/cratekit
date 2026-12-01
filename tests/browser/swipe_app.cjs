@@ -57,6 +57,7 @@ class Fake {
     this.log = [];
     this.batches = [];
     this.recorded = [];
+    this.status = { reason: "none", last_apply: null, waiting: 0 };
   }
 
   track(n) {
@@ -133,6 +134,7 @@ class Fake {
       return json(200, { version: 1, results });
     }
     if (url.pathname === "/api/v1/history") return json(200, { version: 1, answers: this.recorded });
+    if (url.pathname === "/api/v1/status") return json(200, { version: 1, ...this.status });
     return refuse(404, "not-found");
   }
 
@@ -271,7 +273,40 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 }
 
+const statusText = (page) => page.$eval("#mac-status", (el) => (el.hidden ? "" : el.textContent));
+
 const scenarios = {
+  async mac_status(browser) {
+    // U1009: one line about the Mac, read at start and after each sync; offline,
+    // the last line read and how long ago. Reading it asks the Mac by GET only.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    const now = await page.evaluate(() => Date.now());
+    fake.status = { reason: "none", waiting: 0, last_apply: {
+      at: new Date(now - 2 * 3600 * 1000).toISOString(), run_id: "r1", actor: "app",
+      removed: 9, favourited: 0, genres: 0 } };
+    await startDeck(page);
+    await page.waitForFunction(() => /^Applied 2h ago, removed 9$/.test(document.querySelector("#mac-status").textContent));
+    await packed(page, 40);
+    fake.status = { reason: "rekordbox_open", waiting: 3, last_apply: null };
+    await swipe(page, "dislike");
+    await send(page);
+    await page.waitForFunction(() => document.querySelector("#mac-status").textContent
+      === "Waiting: rekordbox is open. 3 of yours waiting");
+    assert.equal(await page.$eval("#mac-status", (el) => el.dataset.waiting), "true");
+    await offline(page, true);
+    await page.clock.fastForward(3 * 3600 * 1000);
+    await page.reload();
+    await startDeck(page);
+    await page.waitForFunction(() => /\(read 3h ago\)$/.test(document.querySelector("#mac-status").textContent));
+    assert.equal(await statusText(page), "Waiting: rekordbox is open. 3 of yours waiting (read 3h ago)");
+    const asked = fake.log.filter((r) => r.path === "/api/v1/status");
+    assert.ok(asked.length >= 2 && asked.every((r) => r.method === "GET"), "the status is read by GET only");
+    await shot(page, "mac-status");
+    return page;
+  },
+
   // U996: the pack the phone carries, offline, and the read back that drops a clip.
 
   async installable(browser) {
