@@ -73,6 +73,8 @@ KEBAB_LITERALS = {
     ],
     'analysis/light.py': ['skipped-no-key'],
     'analysis/run.py': ['skipped-prefixed'],
+    # 2026-12-01, U1017: the kinds and notes of the whole library title audit.
+    'analysis/title_audit.py': ['file-unresolved', 'near-head', 'no-head', 'no-head-unanalysed', 'tag-differs', 'tag-unread'],
     'analysis/vocals.py': [
         'vocal-audio-too-large',
         'vocal-audio-undecodable',

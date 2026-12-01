@@ -4,16 +4,19 @@
 into a kind and list the rows of the kinds a person acts on. This builds their
 one ``diagnostic/1`` payload: a check per listed row, a line saying when the
 limit cut the list, and a summary counting every kind whatever the limit, so a
-limit never hides a total. The check is the doctor's shape, built here so
-neither engine reaches into the command-line layer.
+limit never hides a total. Each check's detail opens with the row's artist
+and title, since the human renderer prints a check's key and detail only, and
+a closing note counts every kind on that surface too.
 
-Layer: write, since both engines may import it and it writes nothing.
+Layer: modules, in no toggle's home, so both toggles' engines may import it;
+it reads nothing and writes nothing.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, Protocol
+from dataclasses import dataclass
+from typing import Any
 
 #: The doctor's statuses, as strings: a row to act on, and a note.
 FAIL = "fail"
@@ -23,13 +26,19 @@ INFO = "info"
 REMEDY = "complete-pending-action"
 
 
-class Sorted(Protocol):
-    """One row of an audit, as the listing reads it."""
+@dataclass(frozen=True, slots=True)
+class Sorted:
+    """One row of an audit, as the listing reads it; each engine's row extends it."""
 
     content_id: str
     artist: str
     title: str
     kind: str
+
+    @property
+    def name(self) -> str:
+        """Artist and title as a person finds the track, or its content id."""
+        return f"{self.artist} - {self.title}".strip(" -") or self.content_id
 
 
 def by_name(row: Sorted) -> tuple[str, str, str]:
@@ -67,9 +76,9 @@ def payload(
     checks = [
         {
             "key": f"{row.kind}.{row.content_id}",
-            "title": f"{row.artist} - {row.title}".strip(" -") or row.content_id,
+            "title": row.name,
             "status": FAIL,
-            "detail": describe(row),
+            "detail": f"{row.name}: {describe(row)}",
             "remedy": REMEDY,
         }
         for row in shown
@@ -87,12 +96,22 @@ def payload(
                 "remedy": None,
             }
         )
+    found = counts(rows, kinds)
+    checks.append(
+        {
+            "key": f"{noun}.counts",
+            "title": "every row, by kind",
+            "status": INFO,
+            "detail": ", ".join(f"{kind} {count}" for kind, count in found.items()),
+            "remedy": None,
+        }
+    )
     data = {
         "checks": checks,
         "summary": {
             **summary,
             "rows": len(rows),
-            "kinds": counts(rows, kinds),
+            "kinds": found,
             "to_act_on": len(wanted),
             "listed": len(shown),
         },

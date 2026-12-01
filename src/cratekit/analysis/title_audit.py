@@ -12,10 +12,14 @@ tag, and sorts each into one kind:
 - ``no-head-unanalysed``: no head, and rekordbox has no key and no BPM for it;
 - ``tag-differs``: the row's ``Title`` and the file's title tag disagree about
   the head, its own kind since ``analyze adopt`` reads the tag first (R-1926);
-- ``unchecked``: a head on a row with no key and no BPM, nothing to check it by.
+- ``unchecked``: a head on a row with no key and no BPM, nothing to check it by;
+- ``tag-unread``: a row that would agree, or be unchecked, by its ``Title``,
+  whose file was found and its tags could not be read, so nothing says the tag
+  agrees. A row of another kind whose tag could not be read keeps its kind and
+  says so.
 
-The four kinds a person acts on are listed by artist, title and content id, and
-the summary counts all six. A title with no head that holds one the parser
+The five kinds a person acts on are listed by artist, title and content id, and
+the summary counts all seven. A title with no head that holds one the parser
 does not read as leading, at its end, behind the marker or off the wheel, is
 named ``near-head`` (R-1986, R-1989). A head missing its key or its tempo is no
 head, as ``analyze adopt`` reads it.
@@ -30,7 +34,6 @@ Layer: modules, gated by the analysis module as ``analyze adopt`` is.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,7 +47,8 @@ from cratekit.core.cause import Outcome
 from cratekit.core.naming import NameTemplate, parse_camelot, parse_head
 from cratekit.intake import rekordbox_check as rc
 from cratekit.intake.check_cli import template_of
-from cratekit.write import audit_listing, metadata_cli, trees
+from cratekit.modules import audit_listing
+from cratekit.write import metadata_cli, trees
 
 _ORIGIN = ("analysis", "title_audit")
 
@@ -54,10 +58,13 @@ NO_HEAD = "no-head"
 NO_HEAD_UNANALYSED = "no-head-unanalysed"
 TAG_DIFFERS = "tag-differs"
 UNCHECKED = "unchecked"
+TAG_UNREAD = "tag-unread"
 
-KINDS: tuple[str, ...] = (AGREES, DIFFERS, NO_HEAD, NO_HEAD_UNANALYSED, TAG_DIFFERS, UNCHECKED)
+KINDS: tuple[str, ...] = (
+    AGREES, DIFFERS, NO_HEAD, NO_HEAD_UNANALYSED, TAG_DIFFERS, UNCHECKED, TAG_UNREAD,
+)
 #: The kinds a person acts on, in the order they are listed.
-LISTED: tuple[str, ...] = (TAG_DIFFERS, DIFFERS, NO_HEAD, NO_HEAD_UNANALYSED)
+LISTED: tuple[str, ...] = (TAG_DIFFERS, TAG_UNREAD, DIFFERS, NO_HEAD, NO_HEAD_UNANALYSED)
 
 #: Notes on a row: a near head, and why the file's title tag was not read.
 NEAR_HEAD = "near-head"
@@ -67,19 +74,15 @@ FILE_UNREADABLE = ha.FILE_UNREADABLE
 #: How many rows a run lists before it says it stopped, as ``audit coverage``.
 DEFAULT_LIMIT = 200
 
-#: A wheel shaped key, then a hyphen and a tempo, anywhere in a title: what a
-#: near head looks like when the parser does not read it as leading.
-_NEAR = re.compile(r"(?<![0-9A-Za-z])\d{1,2}[AaBb]\s*-\s*\d{1,3}(?![0-9])")
+#: What a near head is read with after it, so a head with nothing after it
+#: (``06A - 124``) reads as one.
+_FOLLOWED = " - x"
 
 
 @dataclass(frozen=True, slots=True)
-class Row:
+class Row(audit_listing.Sorted):
     """One active row, its kind, and what it was sorted by."""
 
-    content_id: str
-    artist: str
-    title: str
-    kind: str
     notes: tuple[str, ...] = ()
     head_key: str | None = None
     head_tempo: int | None = None
@@ -111,13 +114,17 @@ def _value(head: Mapping[str, str] | None) -> tuple[Any, int] | None:
     return parse_camelot(head["key"]), int(head["bpm"])
 
 
-def near_head(name: str) -> bool:
+def near_head(name: str, *, template: NameTemplate) -> bool:
     """Whether a title the parser reads no leading head in still holds one.
 
-    Anywhere in it, so a head at the end, the one ``strip_trailing_head``
-    takes, is named too.
+    The naming engine's own parser, asked at every position of the title with
+    a body after it: so a head at the end, a head alone, one behind the marker
+    and one whose key is off the wheel (``13A`` holds ``3A``) are each named.
     """
-    return bool(_NEAR.search(name))
+    return any(
+        parse_head(name[start:] + _FOLLOWED, template=template) is not None
+        for start in range(len(name))
+    )
 
 
 def classify(
@@ -179,7 +186,9 @@ def audit(cfg: config.Config, db: Any, *, template: NameTemplate) -> TitleAudit:
             else:
                 tag_title = read
         kind = classify(title, key=key, tempo=tempo, template=template, tag_title=tag_title)
-        if kind in (NO_HEAD, NO_HEAD_UNANALYSED) and near_head(title):
+        if FILE_UNREADABLE in notes and kind in (AGREES, UNCHECKED):
+            kind = TAG_UNREAD
+        if kind in (NO_HEAD, NO_HEAD_UNANALYSED) and near_head(title, template=template):
             notes.append(NEAR_HEAD)
         head = _complete(title, template)
         rows.append(
@@ -206,8 +215,10 @@ def describe(row: Row) -> str:
         said = f"the title and the file's title tag {row.tag_title!r} disagree about the head"
     elif row.kind == DIFFERS:
         said = f"the head says {row.head_key} at {row.head_tempo}; {reference}"
+    elif row.kind == TAG_UNREAD:
+        said = f"the title's head agrees or has nothing to check it by; {reference}"
     elif row.kind == NO_HEAD:
-        said = f"no head; {reference}, so crate analyze adopt can stamp one"
+        said = f"no head; {reference}"
     else:
         said = "no head, and rekordbox has not analysed it"
     notes = {
@@ -255,6 +266,6 @@ def audit_titles(ctx: Any) -> Envelope:
 
 __all__ = [
     "AGREES", "DIFFERS", "KINDS", "LISTED", "NEAR_HEAD", "NO_HEAD", "NO_HEAD_UNANALYSED",
-    "TAG_DIFFERS", "UNCHECKED", "Row", "TitleAudit", "audit", "audit_titles", "build",
+    "TAG_DIFFERS", "TAG_UNREAD", "UNCHECKED", "Row", "TitleAudit", "audit", "audit_titles", "build",
     "classify", "describe", "near_head",
 ]

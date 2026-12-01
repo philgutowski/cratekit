@@ -4,20 +4,22 @@
 it would not touch. This reads every active row of a disposable copy of the
 database, its file's ``voxlevel`` and whether it carries the ``vox`` My Tag, and
 sorts each into one kind by the tagger's own answer, ``vocal_tag_values`` at
-``vocal_cut`` with the row's standing hand answer (U999), so the two never
-disagree about a row:
+``vocal_cut`` with the row's standing hand answer (U999), so the two read a
+row alike (a ``vox`` association rekordbox marked removed aside, which the
+tagger reads as present and this as absent, R-2063):
 
 - ``agrees``: the tag is what the tagger would give it;
 - ``untagged-vocal``: the level clears the cut and the row carries no ``vox``;
 - ``tagged-under-cut``: the row carries ``vox`` and its level is under the cut;
 - ``no-level``: the file carries no vocal level, so nothing can say;
 - ``hand-differs``: a person's standing answer and the tag disagree;
-- ``unresolved``: no file was found for the row, so no level could be read.
+- ``no-file``: no file was found for the row, so no level could be read;
+- ``file-unreadable``: its file was found and its tags could not be read.
 
 A hand answer is read first, as the tagger reads it, so a row a person decided
 needs no level and a hand answer the tag honours is never listed. Every kind
 but ``agrees`` is listed by artist, title and content id, and the summary
-counts all six.
+counts all seven.
 
 WRITES NOTHING: a copy of the database, read, and each file's vocal level,
 read. It refuses while rekordbox or its agent runs, and when most rows record
@@ -38,8 +40,9 @@ from cratekit.cli import output
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import config, rb_writer, tags
 from cratekit.core.cause import Outcome
+from cratekit.modules import audit_listing
 from cratekit.vocals import mytags
-from cratekit.write import audit_listing, metadata_cli, trees, vox_tag
+from cratekit.write import metadata_cli, trees, vox_tag
 
 _ORIGIN = ("vocals", "audit")
 
@@ -48,26 +51,25 @@ UNTAGGED_VOCAL = "untagged-vocal"
 TAGGED_UNDER_CUT = "tagged-under-cut"
 NO_LEVEL = "no-level"
 HAND_DIFFERS = "hand-differs"
-UNRESOLVED = "unresolved"
+NO_FILE = "no-file"
+FILE_UNREADABLE = "file-unreadable"
 
 KINDS: tuple[str, ...] = (
-    AGREES, UNTAGGED_VOCAL, TAGGED_UNDER_CUT, NO_LEVEL, HAND_DIFFERS, UNRESOLVED,
+    AGREES, UNTAGGED_VOCAL, TAGGED_UNDER_CUT, NO_LEVEL, HAND_DIFFERS, NO_FILE, FILE_UNREADABLE,
 )
 #: The kinds a person acts on, in the order they are listed.
-LISTED: tuple[str, ...] = (HAND_DIFFERS, UNTAGGED_VOCAL, TAGGED_UNDER_CUT, NO_LEVEL, UNRESOLVED)
+LISTED: tuple[str, ...] = (
+    HAND_DIFFERS, UNTAGGED_VOCAL, TAGGED_UNDER_CUT, NO_LEVEL, FILE_UNREADABLE, NO_FILE,
+)
 
 #: How many rows a run lists before it says it stopped, as ``audit coverage``.
 DEFAULT_LIMIT = 200
 
 
 @dataclass(frozen=True, slots=True)
-class Row:
+class Row(audit_listing.Sorted):
     """One active row, its kind, and what it was sorted by."""
 
-    content_id: str
-    artist: str
-    title: str
-    kind: str
     level: int | None = None
     tagged: bool = False
     hand: str | None = None
@@ -83,13 +85,24 @@ class VocalAudit:
 
 
 def classify(
-    *, level: int | None, tagged: bool, hand: str | None, resolved: bool, cut: float
+    *,
+    level: int | None,
+    tagged: bool,
+    hand: str | None,
+    resolved: bool,
+    cut: float,
+    readable: bool = True,
 ) -> str:
-    """The kind of one row, pure: the tagger's answer against the tag it carries."""
+    """The kind of one row, pure: the tagger's answer against the tag it carries.
+
+    A hand answer is read first, so a row a person decided needs no file.
+    """
     if hand not in (metadata_cli.HAND_YES, metadata_cli.HAND_NO):
         hand = None
     if hand is None and not resolved:
-        return UNRESOLVED
+        return NO_FILE
+    if hand is None and not readable:
+        return FILE_UNREADABLE
     if hand is None and level is None:
         return NO_LEVEL
     wants = metadata_cli.VALUE_VOX in metadata_cli.vocal_tag_values(level, None, cut, hand)
@@ -118,7 +131,9 @@ def audit(cfg: config.Config, db: Any, hand: Mapping[str, str]) -> VocalAudit:
             continue
         content_id = str(content.ID)
         path = paths.get(content_id)
-        level = tags.read_vox_from_file(path) if path is not None else None
+        readable = path is None or _readable(path)
+        # The tagger's own read of the level, so the two never parse it apart.
+        level = tags.read_vox_from_file(path) if path is not None and readable else None
         answer = hand.get(content_id)
         tagged = content_id in carrying
         rows.append(
@@ -127,7 +142,8 @@ def audit(cfg: config.Config, db: Any, hand: Mapping[str, str]) -> VocalAudit:
                 artist=str(getattr(content, "ArtistName", "") or ""),
                 title=str(getattr(content, "Title", "") or ""),
                 kind=classify(
-                    level=level, tagged=tagged, hand=answer, resolved=path is not None, cut=cut
+                    level=level, tagged=tagged, hand=answer, resolved=path is not None,
+                    cut=cut, readable=readable,
                 ),
                 level=level,
                 tagged=tagged,
@@ -135,6 +151,15 @@ def audit(cfg: config.Config, db: Any, hand: Mapping[str, str]) -> VocalAudit:
             )
         )
     return VocalAudit(walk.totals, cut, tuple(rows))
+
+
+def _readable(path: Path) -> bool:
+    """Whether the file's tags can be read at all, apart from a level that is absent."""
+    try:
+        tags.read_tags_checked(path, ("voxlevel",))
+    except (tags.TagReadFailed, ValueError):
+        return False
+    return True
 
 
 def describe(row: Row, cut: float) -> str:
@@ -145,12 +170,14 @@ def describe(row: Row, cut: float) -> str:
     if row.kind == UNTAGGED_VOCAL:
         return (
             f"vocal level {row.level} clears the cut of {cut:g} and it carries no vox; "
-            f"crate metadata mytags-vocals --apply tags it"
+            f"crate metadata mytags-vocals --apply tags a row that never carried it"
         )
     if row.kind == TAGGED_UNDER_CUT:
         return f"it carries vox and its vocal level {row.level} is under the cut of {cut:g}"
     if row.kind == NO_LEVEL:
         return f"its file carries no vocal level, and it {tag}"
+    if row.kind == FILE_UNREADABLE:
+        return f"its file's tags could not be read, so its vocal level was not, and it {tag}"
     return f"no file was found for it, so its vocal level was not read, and it {tag}"
 
 
@@ -189,7 +216,8 @@ def audit_vocals(ctx: Any) -> Envelope:
 
 
 __all__ = [
-    "AGREES", "HAND_DIFFERS", "KINDS", "LISTED", "NO_LEVEL", "TAGGED_UNDER_CUT", "UNRESOLVED",
+    "AGREES", "FILE_UNREADABLE", "HAND_DIFFERS", "KINDS", "LISTED", "NO_FILE", "NO_LEVEL",
+    "TAGGED_UNDER_CUT",
     "UNTAGGED_VOCAL", "Row", "VocalAudit", "audit", "audit_vocals", "build", "classify",
     "describe",
 ]

@@ -1892,17 +1892,20 @@ crate inbox rotate
 - `audit titles` and `audit vocals` read the whole collection off a copy of
   the database, and each file, and write nothing; both refuse while rekordbox
   runs. `audit titles` sorts every row as `agrees`, `differs` (the head's key
-  or tempo is not rekordbox's), `no-head` (rekordbox analysed it),
-  `no-head-unanalysed`, `tag-differs` (the row's title and the file's title
-  tag disagree about the head) or `unchecked` (a head with nothing to check it
-  by), and names a `near-head`, one the parser does not read as leading.
-  `crate analyze adopt` settles the first three on landed rows. `audit
-  vocals` sorts every row by the tagger's own answer, as `agrees`,
-  `untagged-vocal`, `tagged-under-cut`, `no-level`, `hand-differs` (a phone
-  answer and the `vox` tag disagree) or `unresolved`; `crate metadata
-  mytags-vocals --apply` tags an `untagged-vocal`. Each lists the rows to act
-  on by artist and title, up to `--limit` (200), and its summary counts every
-  kind whatever the limit.
+  or tempo is not rekordbox's), `no-head` (rekordbox has a key or a tempo for
+  it), `no-head-unanalysed`, `tag-differs` (the row's title and the file's
+  title tag disagree about the head), `tag-unread` (the title agrees but the
+  file's tags could not be read) or `unchecked` (a head with nothing to check
+  it by), and notes a near head, one the parser does not read as leading.
+  `crate analyze adopt` corrects a `differs` row, and stamps a `no-head` row
+  rekordbox gave both a key and a tempo, on the rows it covers. `audit vocals`
+  sorts every row by the tagger's own answer, as `agrees`, `untagged-vocal`,
+  `tagged-under-cut`, `no-level`, `hand-differs` (a phone answer and the `vox`
+  tag disagree), `file-unreadable` or `no-file`; `crate metadata mytags-vocals
+  --apply` tags an `untagged-vocal` row that never carried the tag. Each lists
+  the rows to act on, every line opening with the track's artist and title, up
+  to `--limit` (200), and ends with a line counting every kind whatever the
+  limit.
 - Audits and reports are read only. `audit duplicates` never deletes and
   remembers intentional alternates. `report genres` names genres with 50 or
   more tracks and no top level folder.

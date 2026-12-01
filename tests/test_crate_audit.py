@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.analysis import title_audit as ta
-from cratekit.core import locations, rb_writer, tags
+from cratekit.core import config, locations, rb_writer, tags
 from cratekit.core.exit_codes import ExitCode
 from cratekit.core.naming import NameTemplate
 from cratekit.vocals import audit as va
@@ -74,12 +74,12 @@ def test_a_title_tag_that_disagrees_about_the_head_is_its_own_kind(title, tag, e
 )
 def test_a_near_head_the_parser_does_not_read_as_leading_is_no_head_and_named(title):
     assert ta.classify(title, key="08A", tempo=124, template=PLAIN) == ta.NO_HEAD
-    assert ta.near_head(title)
+    assert ta.near_head(title, template=PLAIN)
 
 
 @pytest.mark.parametrize("title", ["Alpha", "Area Fifty", "Mix 2 - Remastered"])
 def test_a_plain_title_is_not_a_near_head(title):
-    assert not ta.near_head(title)
+    assert not ta.near_head(title, template=PLAIN)
 
 
 # ── The vocal sort, pure ────────────────────────────────────────────────────
@@ -94,7 +94,7 @@ def test_a_plain_title_is_not_a_near_head(title):
         (2, True, None, True, va.TAGGED_UNDER_CUT),
         (None, False, None, True, va.NO_LEVEL),
         (None, True, None, True, va.NO_LEVEL),
-        (None, False, None, False, va.UNRESOLVED),
+        (None, False, None, False, va.NO_FILE),
         (80, True, "no", True, va.HAND_DIFFERS),  # a hand No on a tagged row
         (2, False, "yes", True, va.HAND_DIFFERS),  # a hand Yes under the cut, untagged
         (2, True, "yes", True, va.AGREES),  # a hand Yes the tag honours
@@ -212,7 +212,7 @@ def test_every_title_kind_is_sorted_listed_and_counted_and_nothing_is_written(be
     summary = envelope["data"]["summary"]
     assert summary["kinds"] == {
         ta.AGREES: 1, ta.DIFFERS: 1, ta.NO_HEAD: 3, ta.NO_HEAD_UNANALYSED: 3,
-        ta.TAG_DIFFERS: 1, ta.UNCHECKED: 1,
+        ta.TAG_DIFFERS: 1, ta.UNCHECKED: 1, ta.TAG_UNREAD: 0,
     }
     assert (summary["rows"], summary["to_act_on"], summary["listed"]) == (10, 8, 8)
     assert (summary["active"], summary["unresolved"]) == (10, BENCH_ROWS)
@@ -220,6 +220,12 @@ def test_every_title_kind_is_sorted_listed_and_counted_and_nothing_is_written(be
     assert "does not read as leading" in details[f"no-head.{ids['near']}"]
     assert "does not read as leading" not in details[f"no-head.{ids['nohead']}"]
     assert "not found" in details["no-head-unanalysed.1"]
+    # The human renderer prints the detail, so the track's name opens it.
+    assert details[f"differs.{ids['differs']}"].startswith("09A - 124 - Differs: ")
+    # Listed by kind, then by name within a kind.
+    keys = [check["key"] for check in envelope["data"]["checks"] if check["status"] == "fail"]
+    assert keys[:2] == [f"tag-differs.{ids['taghead']}", f"differs.{ids['differs']}"]
+    assert keys[2:5] == [f"no-head.{ids[name]}" for name in ("near", "nohead", "nokey")]
 
 
 def test_a_limit_of_zero_lists_nothing_and_still_counts_everything(bench, silence):
@@ -229,7 +235,7 @@ def test_a_limit_of_zero_lists_nothing_and_still_counts_everything(bench, silenc
 
     assert code == int(ExitCode.OK), envelope
     checks = envelope["data"]["checks"]
-    assert [check["key"] for check in checks] == ["titles.truncated"]
+    assert [check["key"] for check in checks] == ["titles.truncated", "titles.counts"]
     assert "0 of 8" in checks[0]["detail"]
     summary = envelope["data"]["summary"]
     assert (summary["to_act_on"], summary["listed"]) == (8, 0)
@@ -266,14 +272,14 @@ def test_every_vocal_kind_is_sorted_listed_and_counted_and_nothing_is_written(
         ids["untagged"]: va.UNTAGGED_VOCAL,
         ids["under"]: va.TAGGED_UNDER_CUT,
         ids["nolevel"]: va.NO_LEVEL,
-        ids["gone"]: va.UNRESOLVED,
-        "1": va.UNRESOLVED,
-        "2": va.UNRESOLVED,
+        ids["gone"]: va.NO_FILE,
+        "1": va.NO_FILE,
+        "2": va.NO_FILE,
     }
     summary = envelope["data"]["summary"]
     assert summary["kinds"] == {
         va.AGREES: 2, va.UNTAGGED_VOCAL: 1, va.TAGGED_UNDER_CUT: 1, va.NO_LEVEL: 1,
-        va.HAND_DIFFERS: 2, va.UNRESOLVED: 3,
+        va.HAND_DIFFERS: 2, va.NO_FILE: 3, va.FILE_UNREADABLE: 0,
     }
     assert summary["cut"] == CUT
     assert (summary["rows"], summary["to_act_on"]) == (10, 8)
@@ -301,7 +307,7 @@ def test_a_majority_of_unmapped_rows_refuses_with_the_tagger_s_cause(bench, sile
 
     assert code == int(ExitCode.PRECONDITION), envelope
     assert envelope["cause"]["reason"] == metadata_cli.PATHS_MAJORITY_UNRESOLVED
-    assert envelope["data"]["checks"] == []
+    assert _listed(envelope) == {}
     assert envelope["data"]["summary"]["unmapped"] == 10
 
 
@@ -327,3 +333,55 @@ def test_rekordbox_running_refuses_and_the_live_database_is_never_opened(
     code, envelope = drive(["audit", verb])
     assert code != int(ExitCode.OK), envelope
     assert envelope["outcome"] == "failed"
+
+
+def _spoil(bench, name: str) -> None:
+    """Make one row's file a file no tag reader can read."""
+    (bench.music / f"{name}.flac").write_bytes(b"fLaC" + b"\x00" * 16)
+
+
+def test_an_unreadable_file_is_never_counted_as_agreeing(bench, silence, monkeypatch):
+    ids = _add(bench, silence, [TITLE_ROWS[0], TITLE_ROWS[2], VOCAL_ROWS[1]])
+    for name in ("agrees", "nohead", "plain"):
+        _spoil(bench, name)
+    monkeypatch.setattr(va.mytags, "hand_answers", lambda cfg, db: {})
+
+    _, titles = drive(["audit", "titles"])
+    _, vocals = drive(["audit", "vocals"])
+
+    assert _listed(titles)[ids["agrees"]] == ta.TAG_UNREAD
+    assert _listed(titles)[ids["nohead"]] == ta.NO_HEAD  # a gap keeps its kind, and says why
+    details = {check["key"]: check["detail"] for check in titles["data"]["checks"]}
+    assert "could not be read" in details[f"no-head.{ids['nohead']}"]
+    assert _listed(vocals)[ids["plain"]] == va.FILE_UNREADABLE
+
+
+def test_a_removed_row_is_never_read_and_a_clean_library_is_a_no_op(bench, silence, monkeypatch):
+    import sqlite3
+
+    _add(bench, silence, [TITLE_ROWS[0]])
+    connection = sqlite3.connect(bench.db_path)
+    connection.execute("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID IN ('1', '2')")
+    connection.commit()
+    connection.close()
+
+    code, envelope = drive(["audit", "titles"])
+
+    assert code == int(ExitCode.OK), envelope
+    assert envelope["outcome"] == "no_op"
+    assert envelope["data"]["summary"]["rows"] == 1
+
+
+def test_the_fitted_cut_is_the_one_the_vocals_are_sorted_by(bench, silence, monkeypatch):
+    ids = _add(bench, silence, [dict(name="mid", title="Mid", vox=20, mytag=True)])
+    monkeypatch.setattr(va.mytags, "hand_answers", lambda cfg, db: {})
+    path = config.state_path(metadata_cli.STATE_KEY_VOCAL_CALIBRATION, bench.cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"threshold": 30}', encoding="utf-8")
+
+    _, envelope = drive(["audit", "vocals", "--limit", "-5"])
+
+    assert envelope["data"]["summary"]["cut"] == 30.0
+    assert envelope["data"]["summary"]["kinds"][va.TAGGED_UNDER_CUT] == 1
+    assert envelope["data"]["summary"]["listed"] == 0  # a negative limit lists none
+    assert ids["mid"] not in _listed(envelope)

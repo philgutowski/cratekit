@@ -214,9 +214,9 @@ def _survey(cfg: config.Config, db: Any) -> _Survey:
 
 
 def survey(cfg: config.Config, db: Any) -> _Survey:
-    """The one walk, for a reader outside this module: ``crate audit titles`` and
-    ``crate audit vocals`` (U1017) walk the collection exactly as this verb does,
-    so the three never disagree about which rows resolve.
+    """The one walk, for a reader outside this module: the two whole library
+    audits (U1017) walk the collection exactly as this verb does, so the three
+    never disagree about which rows resolve.
     """
     return _survey(cfg, db)
 
