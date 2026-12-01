@@ -139,7 +139,12 @@ def _isolate_keychain():
     def _delete(service: str, username: str) -> None:
         store.pop((service, username), None)
 
+    from cratekit.core import secrets  # noqa: PLC0415 - after keyring, as above
+
     with _own_patch() as monkeypatch:
+        # The macOS seam calls Security itself, past keyring's functions, so it is
+        # switched off too; a test that drives it binds a double (U1013).
+        monkeypatch.setattr(secrets, "_security", lambda: None)
         monkeypatch.setattr(keyring, "set_password", _set)
         monkeypatch.setattr(keyring, "get_password", _get)
         monkeypatch.setattr(keyring, "delete_password", _delete)

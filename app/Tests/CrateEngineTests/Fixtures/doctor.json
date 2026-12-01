@@ -94,6 +94,13 @@
         "title": "OS keychain"
       },
       {
+        "detail": "not asserted: this keychain backend keeps no list of the programs allowed to read an item, so no read here waits on a prompt",
+        "key": "keychain.approval",
+        "remedy": null,
+        "status": "info",
+        "title": "keychain items this program may read"
+      },
+      {
         "detail": "recorded: bandcamp-session",
         "key": "credential.bandcamp",
         "remedy": null,
@@ -312,10 +319,10 @@
       }
     ],
     "summary": {
-      "checked": 44,
+      "checked": 45,
       "counts": {
         "fail": 0,
-        "info": 14,
+        "info": 15,
         "ok": 30
       },
       "failing": 0
