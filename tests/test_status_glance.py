@@ -826,7 +826,7 @@ def test_status_polled_three_times_keeps_no_run_record_and_still_answers_a_run_i
     before = _records()
     for _ in range(3):
         code, out, err = drive(["--output", "json", "status"])
-        assert code in (0, 1), err
+        assert code == 0, err
         assert json.loads(out)["run_id"]
     assert _records() == before
 
@@ -873,7 +873,7 @@ def test_status_loads_each_run_record_once_and_both_readers_still_see_them(cfg, 
 
     monkeypatch.setattr(gates, "load", counted)
     code, out, err = drive(["--output", "json", "status"])
-    assert code in (0, 1), err
+    assert code == 0, err
     assert sorted(loads) == sorted([held.run_id, "damaged"])
     data = json.loads(out)["data"]
     keys = {check["key"]: check for check in data["checks"]}
@@ -894,3 +894,19 @@ def test_a_run_directory_that_cannot_be_listed_is_unreadable_to_the_glance_and_n
     data = json.loads(out)["data"]
     assert not [c for c in data["checks"] if c["key"].startswith("run.")]
     assert status_glance.is_unreadable(data["summary"]["glance"]["gates"])
+
+
+def test_status_is_the_only_verb_that_keeps_no_run_record():
+    """A second verb opting out is a decision for its own card, not a slip."""
+    assert {e.name for e in registry.landed_entries() if not e.records_run} == {"status"}
+
+
+def test_a_run_record_missing_its_fields_is_a_run_line_not_a_crash_of_status(cfg):
+    held = at_gate("intake.land", "intake.land.native")
+    gates.run_path("hollow").write_text(json.dumps({"version": gates.RUN_SCHEMA_VERSION}))
+    code, out, err = drive(["--output", "json", "status"])
+    assert code == 0, err
+    keys = {check["key"]: check for check in json.loads(out)["data"]["checks"]}
+    assert keys["run.hollow"]["status"] == "fail"
+    assert "could not be read" in keys["run.hollow"]["detail"]
+    assert keys[f"run.{held.run_id}"]["status"] == "info"

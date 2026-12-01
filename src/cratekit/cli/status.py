@@ -80,16 +80,17 @@ def _run_report(
     moment = now or datetime.now(timezone.utc)
     for path, state in _globbed_runs() if runs is None else runs:
         if isinstance(state, Exception):
-            if not isinstance(state, CratekitError):
-                # Only the gate module's own refusal is a finding here, as before
-                # the records were read once; anything else is not ours to fold.
-                raise state
+            # Any record that will not load is a line of its own, as the glance
+            # reads it, never a crash that hides the runs beside it.
             found.append(
                 Finding(
                     key=f"run.{path.stem}",
                     title="run record",
                     status=Status.FAIL,
-                    detail=state.cause.message,
+                    detail=state.cause.message
+                    if isinstance(state, CratekitError)
+                    else f"the run record for {path.stem!r} could not be read: "
+                    f"{type(state).__name__}: {state}",
                     remedy=Remedy.REPORT_DEFECT,
                 )
             )
