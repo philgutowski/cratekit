@@ -188,7 +188,7 @@ def test_a_bucket_routing_by_source_genre_has_no_split():
     assert deal_cli.energy_of(declared, routed.display, 9) == (None, False)
 
 
-def test_a_taxonomy_without_three_bands_or_unread_splits_nothing():
+def test_a_taxonomy_without_three_bands_splits_nothing_and_an_unread_one_is_unknown():
     declared = _default()
     two = dataclasses.replace(
         declared, energy=dataclasses.replace(declared.energy, bands=declared.energy.bands[1:]))

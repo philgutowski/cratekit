@@ -187,15 +187,6 @@ def _model_vocals(path: Path | None, cut: float | None) -> str | None:
     return "yes" if level >= cut else "no"
 
 
-def _declared(cfg: config.Config) -> taxonomy.Taxonomy | None:
-    """The active taxonomy, or None when it cannot be read: the deal then marks no
-    band and says the split is unknown."""
-    try:
-        return active_taxonomy.load(cfg)
-    except CratekitError:
-        return None
-
-
 def energy_of(
     declared: taxonomy.Taxonomy | None, genre: str, level: int | None
 ) -> tuple[str | None, bool | None]:
@@ -273,7 +264,14 @@ def deal_items(
             held, phone=phone, rows=facts, now=now, waits=waits(cfg),
             count=count, seed=seed)
     cut = _cut(cfg)
-    declared = _declared(cfg) if chosen else None
+    # A deal is never refused over the band: an unreadable taxonomy, which doctor
+    # names, deals the split unknown and the phone leaves the buttons live.
+    declared: taxonomy.Taxonomy | None = None
+    if chosen:
+        try:
+            declared = active_taxonomy.load(cfg)
+        except CratekitError:
+            declared = None
     items = []
     for content_id in chosen:
         fact = facts[content_id]

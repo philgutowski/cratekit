@@ -173,7 +173,7 @@ function renderJudge(track) {
   // Energy (U1023): the model's band marked, the hand answer chosen. A track whose
   // bucket the Mac says does not split by energy takes none; one dealt with no
   // word on the split (a pack from before U1023, a taxonomy the Mac could not
-  // read) takes one, with no mark, since the Mac records it either way.
+  // read) takes one, with no model mark, since the Mac records it either way.
   const split = Boolean(track) && track.energy_split !== false;
   for (const value of ENERGY) {
     const button = $(`#energy-${value}`);
