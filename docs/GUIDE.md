@@ -320,14 +320,16 @@ The menu bar app under `app/` shows that glance, and nothing it does not say
 (U966). It is not yet ready to install; until it is, `crate status` is the
 same reading. Its icon is one shape per `attention` word: a check for `ok`, a
 raised hand for `gate`, circling arrows for `running`, a drive with an
-exclamation mark for `backup-due` and a crossed octagon for `fail`, so it
+exclamation mark for `backup-due`, a phone for `swipes-waiting` and a
+crossed octagon for `fail`, so it
 reads without colour, and three dots before its first reading; a word the
 app does not know, from a newer `crate`, is shown as `fail` with the word
 named. Its menu lists both backup ages in whole
 days (or never recorded, or recorded ahead of now), whether rekordbox is
 closed, open or unknown, each running job, each run waiting at a gate with its
 verb, gate, how long it has waited, whether it writes the database and `old`
-when `crate run retire` would retire it, and the night pass's line; a source
+when `crate run retire` would retire it, the night pass's line, and each
+phone's answers waiting, why they wait and the last apply; a source
 the glance could not read shows its message in its place, and a current
 reading ends with the time it was read.
 

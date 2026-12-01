@@ -21,6 +21,7 @@ final class StatusTests: XCTestCase {
             "jobs_running": "[]",
             "gates": "[]",
             "night": "null",
+            "swipe": "{\"waiting\": {}, \"last_apply\": null, \"reason\": \"none\"}",
         ]
         for (key, value) in overrides { keys[key] = value }
         let members = keys.sorted { $0.key < $1.key }.map { "\"\($0.key)\": \($0.value)" }
@@ -57,7 +58,7 @@ final class StatusTests: XCTestCase {
     func testEachAttentionWordHasItsOwnIcon() throws {
         let words: [(String, StatusIcon)] = [
             ("ok", .ok), ("gate", .gate), ("running", .running),
-            ("backup-due", .backupDue), ("fail", .fail),
+            ("backup-due", .backupDue), ("swipes-waiting", .swipesWaiting), ("fail", .fail),
         ]
         for (word, icon) in words {
             let glance = try Self.glance(["attention": "\"\(word)\""])
@@ -105,7 +106,7 @@ final class StatusTests: XCTestCase {
     }
 
     func testEveryRequiredKeyIsRequired() throws {
-        for key in ["version", "attention", "backup", "rekordbox", "jobs_running", "gates", "night"] {
+        for key in ["version", "attention", "backup", "rekordbox", "jobs_running", "gates", "night", "swipe"] {
             var value = try Self.json(Self.glanceText())
             guard case .object(var members) = value else { return XCTFail("not an object") }
             members.removeValue(forKey: key)
@@ -156,16 +157,18 @@ final class StatusTests: XCTestCase {
             "jobs_running": "{\"unreadable\": \"DatabaseError: locked\"}",
             "gates": "{\"unreadable\": \"PermissionError: runs\"}",
             "night": "{\"unreadable\": \"JSONDecodeError: night\"}",
+            "swipe": "{\"unreadable\": \"OperationalError: store\"}",
         ])
         XCTAssertEqual(glance.backup, .unreadable("the volume is not there"))
         XCTAssertEqual(glance.rekordbox, .unreadable("OSError: no process table"))
         XCTAssertEqual(glance.jobsRunning, .unreadable("DatabaseError: locked"))
         XCTAssertEqual(glance.gates, .unreadable("PermissionError: runs"))
         XCTAssertEqual(glance.night, .some(.unreadable("JSONDecodeError: night")))
+        XCTAssertEqual(glance.swipe, .unreadable("OperationalError: store"))
         let lines = StatusMenu.readingLines(for: GoodReading(glance: glance, at: Self.noon))
         for message in [
             "the volume is not there", "OSError: no process table", "DatabaseError: locked",
-            "PermissionError: runs", "JSONDecodeError: night",
+            "PermissionError: runs", "JSONDecodeError: night", "OperationalError: store",
         ] {
             let shown = lines.filter { $0.text.contains(message) }
             XCTAssertEqual(shown.count, 1, message)
@@ -207,6 +210,7 @@ final class StatusTests: XCTestCase {
             "profile.set at profile.set.apply, waiting 2 hours, writes no database, old",
             "Run r-3 could not be read: JSONDecodeError: Expecting value",
             "Night pass: night of 2025-11-24: nothing new to land",
+            "No phone answers waiting",
         ])
         guard case .value(let items) = glance.gates, case .gate(let second) = items[1] else {
             return XCTFail("no second gate")
@@ -219,13 +223,14 @@ final class StatusTests: XCTestCase {
         let texts = StatusMenu.readingLines(for: GoodReading(glance: try Self.glance(), at: Self.noon))
             .map(\.text)
         XCTAssertEqual(texts, [
-            "ok: every source answered, no gate, no job running, both backups under five days",
+            "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held",
             "Files backup: 1 day old",
             "Database backup: under a day old",
             "rekordbox: closed",
             "No job running",
             "No gate waiting",
             "Night pass: none recorded",
+            "No phone answers waiting",
         ])
     }
 
@@ -457,5 +462,58 @@ private final class Clock: @unchecked Sendable {
         let read = now
         now = now.addingTimeInterval(60)
         return read
+    }
+
+    // MARK: the swipe facts (U1009)
+
+    func testSwipeFactsShowEachPhoneWhyTheyWaitAndTheLastApply() throws {
+        let glance = try Self.glance([
+            "attention": "\"swipes-waiting\"",
+            "swipe": """
+                {"waiting": {"phone-b": 1, "phone-a": 3},
+                 "last_apply": {"at": "2025-11-24T03:00:00+00:00", "run_id": "r-9", "actor": "app",
+                                "removed": 2, "favourited": 1, "genres": 0},
+                 "reason": "rekordbox_open"}
+                """,
+        ])
+        XCTAssertEqual(glance.swipe, .value(SwipeFacts(
+            waiting: ["phone-a": 3, "phone-b": 1],
+            lastApply: LastApply(at: "2025-11-24T03:00:00+00:00", runId: "r-9", actor: "app",
+                                 removed: 2, favourited: 1, genres: 0),
+            reason: .rekordboxOpen)))
+        XCTAssertEqual(StatusIcon(glance.attention), .swipesWaiting)
+        let lines = StatusMenu.readingLines(for: GoodReading(glance: glance, at: Self.noon))
+        XCTAssertEqual(Array(lines.suffix(3)), [
+            MenuLine(.item, "Phone answers waiting: 3 from phone-a, 1 from phone-b"),
+            MenuLine(.item, "Held: the last apply found rekordbox open"),
+            MenuLine(.item, "Last apply: 2025-11-24T03:00:00+00:00, by app, run r-9, removed 2, favourited 1, genres 0"),
+        ])
+        XCTAssertEqual(lines.first?.text.hasPrefix("swipes-waiting"), true)
+    }
+
+    func testEachSwipeReasonIsSaidAndAnUnknownOneIsMarked() throws {
+        let said: [(String, MenuLine)] = [
+            ("backup_stale", MenuLine(.item, "Held: the last apply found a backup stale")),
+            ("needs_person", MenuLine(.item, "Held: no unattended apply takes them, a person applies them")),
+            ("none", MenuLine(.item, "The next sync applies them")),
+            ("asleep", MenuLine(.problem, "Phone answers wait for \"asleep\", a reason this app does not know")),
+        ]
+        for (code, line) in said {
+            let glance = try Self.glance([
+                "swipe": "{\"waiting\": {\"p\": 1}, \"last_apply\": null, \"reason\": \"\(code)\"}",
+            ])
+            let lines = StatusMenu.readingLines(for: GoodReading(glance: glance, at: Self.noon))
+            XCTAssertEqual(lines.last, line, code)
+        }
+    }
+
+    func testASwipeObjectMissingAKeyIsMalformed() throws {
+        for key in ["waiting", "last_apply", "reason"] {
+            var members = ["\"waiting\": {}", "\"last_apply\": null", "\"reason\": \"none\""]
+            members.removeAll { $0.hasPrefix("\"\(key)\"") }
+            XCTAssertThrowsError(try Self.glance(["swipe": "{" + members.joined(separator: ", ") + "}"]), key) {
+                XCTAssertEqual($0 as? GlanceError, .missing("glance.swipe.\(key)"))
+            }
+        }
     }
 }

@@ -14,6 +14,9 @@ public enum Attention: Equatable, Sendable {
     case gate
     case running
     case backupDue
+    /// A phone's answers wait because the last unattended apply found
+    /// rekordbox open or a backup stale (U1009).
+    case swipesWaiting
     case ok
     case unknown(String)
 
@@ -23,6 +26,7 @@ public enum Attention: Equatable, Sendable {
         case "gate": self = .gate
         case "running": self = .running
         case "backup-due": self = .backupDue
+        case "swipes-waiting": self = .swipesWaiting
         case "ok": self = .ok
         default: self = .unknown(rawValue)
         }
@@ -34,6 +38,7 @@ public enum Attention: Equatable, Sendable {
         case .gate: return "gate"
         case .running: return "running"
         case .backupDue: return "backup-due"
+        case .swipesWaiting: return "swipes-waiting"
         case .ok: return "ok"
         case .unknown(let raw): return raw
         }
@@ -126,6 +131,48 @@ public enum GateItem: Equatable, Sendable {
     case unreadable(runId: String, message: String)
 }
 
+/// Why a phone's answers wait, `crate status`'s stable codes (U1009).
+public enum SwipeReason: Equatable, Sendable {
+    /// Nothing waits, or the next sync applies what does.
+    case none
+    case rekordboxOpen
+    case backupStale
+    /// No unattended run will apply them; a person does.
+    case needsPerson
+    /// A code this app does not know, kept as it was said.
+    case unrecognised(String)
+
+    public init(rawValue: String) {
+        switch rawValue {
+        case "none": self = .none
+        case "rekordbox_open": self = .rekordboxOpen
+        case "backup_stale": self = .backupStale
+        case "needs_person": self = .needsPerson
+        default: self = .unrecognised(rawValue)
+        }
+    }
+}
+
+/// The latest apply that recorded who made it.
+public struct LastApply: Equatable, Sendable {
+    public let at: String
+    public let runId: String
+    public let actor: String
+    public let removed: Int
+    public let favourited: Int
+    public let genres: Int
+}
+
+/// The swipe facts a paired phone reads as its status line: each phone's
+/// answers waiting, the last apply, and why answers wait.
+public struct SwipeFacts: Equatable, Sendable {
+    /// Answers waiting, by phone.
+    public let waiting: [String: Int]
+    /// Nil before the first apply.
+    public let lastApply: LastApply?
+    public let reason: SwipeReason
+}
+
 /// How the last night pass ended, its fields as `crate sync night --last`
 /// prints them.
 public struct NightPass: Equatable, Sendable {
@@ -148,6 +195,7 @@ public struct Glance: Equatable, Sendable {
     public let gates: Readable<[GateItem]>
     /// Nil when no night pass is recorded.
     public let night: Readable<NightPass>?
+    public let swipe: Readable<SwipeFacts>
     /// Any key this app does not know that carries an unreadable message,
     /// from a newer engine at the same version, so a source it could not read
     /// is still said rather than dropped.
@@ -215,13 +263,14 @@ extension Glance {
                 try source.array().map(gateItem)
             },
             night: night,
+            swipe: try glance.member("swipe").readable(swipeFacts),
             otherUnreadable: try otherUnreadable(glance)
         )
     }
 
     /// The keys a version 1 glance carries.
     static let knownKeys: Set<String> = [
-        "version", "attention", "backup", "rekordbox", "jobs_running", "gates", "night",
+        "version", "attention", "backup", "rekordbox", "jobs_running", "gates", "night", "swipe",
     ]
 
     private static func otherUnreadable(_ glance: Field) throws -> [String: String] {
@@ -260,6 +309,25 @@ extension Glance {
                 writesDatabase: try field.member("writes_database").bool(),
                 since: try field.member("since").string(),
                 old: try field.member("old").bool()))
+    }
+
+    private static func swipeFacts(_ field: Field) throws -> SwipeFacts {
+        var waiting: [String: Int] = [:]
+        let byPhone = try field.member("waiting")
+        for phone in try byPhone.object().keys {
+            waiting[phone] = try byPhone.member(phone).int()
+        }
+        let lastField = try field.member("last_apply")
+        let lastApply: LastApply? = try lastField.value.isNull ? nil : LastApply(
+            at: try lastField.member("at").string(),
+            runId: try lastField.member("run_id").string(),
+            actor: try lastField.member("actor").string(),
+            removed: try lastField.member("removed").int(),
+            favourited: try lastField.member("favourited").int(),
+            genres: try lastField.member("genres").int())
+        return SwipeFacts(
+            waiting: waiting, lastApply: lastApply,
+            reason: SwipeReason(rawValue: try field.member("reason").string()))
     }
 
     private static func nightPass(_ field: Field) throws -> NightPass {

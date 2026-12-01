@@ -151,6 +151,7 @@ public enum StatusIcon: Equatable, Sendable, CaseIterable {
     case gate
     case running
     case backupDue
+    case swipesWaiting
     case fail
 
     /// The icon for `attention`; a word this app does not know reads `fail`.
@@ -160,6 +161,7 @@ public enum StatusIcon: Equatable, Sendable, CaseIterable {
         case .gate: self = .gate
         case .running: self = .running
         case .backupDue: self = .backupDue
+        case .swipesWaiting: self = .swipesWaiting
         case .fail, .unknown: self = .fail
         }
     }
@@ -184,6 +186,7 @@ public enum StatusIcon: Equatable, Sendable, CaseIterable {
         case .gate: return "hand.raised"
         case .running: return "arrow.triangle.2.circlepath"
         case .backupDue: return "externaldrive.badge.exclamationmark"
+        case .swipesWaiting: return "iphone"
         case .fail: return "xmark.octagon"
         }
     }
@@ -196,6 +199,7 @@ public enum StatusIcon: Equatable, Sendable, CaseIterable {
         case .gate: return "Cratekit: a gate is waiting"
         case .running: return "Cratekit: a job is running"
         case .backupDue: return "Cratekit: a backup is due"
+        case .swipesWaiting: return "Cratekit: a phone's answers are waiting"
         case .fail: return "Cratekit: something failed or could not be read"
         }
     }
@@ -260,6 +264,7 @@ public enum StatusMenu {
         made.append(contentsOf: jobLines(glance.jobsRunning))
         made.append(contentsOf: gateLines(glance.gates, at: reading.at))
         made.append(nightLine(glance.night))
+        made.append(contentsOf: swipeLines(glance.swipe))
         for (key, message) in glance.otherUnreadable.sorted(by: { $0.key < $1.key }) {
             made.append(MenuLine(.problem, "\(key) could not be read: \(message)"))
         }
@@ -270,13 +275,17 @@ public enum StatusMenu {
         switch attention {
         case .ok:
             return MenuLine(
-                .heading, "ok: every source answered, no gate, no job running, both backups under five days")
+                .heading, "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held")
         case .gate:
             return MenuLine(.heading, "gate: a run is waiting for an answer")
         case .running:
             return MenuLine(.heading, "running: a job is running")
         case .backupDue:
             return MenuLine(.heading, "backup-due: a backup is five days old, or its age is unknown")
+        case .swipesWaiting:
+            return MenuLine(
+                .heading,
+                "swipes-waiting: a phone's answers wait, the last apply found rekordbox open or a backup stale")
         case .fail:
             return MenuLine(
                 .heading, "fail: a source could not be read, or a backup is recorded ahead of now")
@@ -374,6 +383,44 @@ public enum StatusMenu {
         case .some(.value(let pass)):
             return MenuLine(.item, "Night pass: \(pass.line)")
         }
+    }
+
+    static func swipeLines(_ swipe: Readable<SwipeFacts>) -> [MenuLine] {
+        let facts: SwipeFacts
+        switch swipe {
+        case .unreadable(let message):
+            return [MenuLine(.problem, "Phone answers could not be read: \(message)")]
+        case .value(let found):
+            facts = found
+        }
+        var made: [MenuLine] = []
+        let total = facts.waiting.values.reduce(0, +)
+        if total == 0 {
+            made.append(MenuLine(.item, "No phone answers waiting"))
+        } else {
+            let phones = facts.waiting.sorted { $0.key < $1.key }
+                .map { "\($0.value) from \($0.key)" }.joined(separator: ", ")
+            made.append(MenuLine(.item, "Phone answers waiting: \(phones)"))
+        }
+        switch facts.reason {
+        case .none:
+            if total > 0 { made.append(MenuLine(.item, "The next sync applies them")) }
+        case .rekordboxOpen:
+            made.append(MenuLine(.item, "Held: the last apply found rekordbox open"))
+        case .backupStale:
+            made.append(MenuLine(.item, "Held: the last apply found a backup stale"))
+        case .needsPerson:
+            made.append(MenuLine(.item, "Held: no unattended apply takes them, a person applies them"))
+        case .unrecognised(let word):
+            made.append(MenuLine(.problem, "Phone answers wait for \"\(word)\", a reason this app does not know"))
+        }
+        if let last = facts.lastApply {
+            made.append(MenuLine(
+                .item,
+                "Last apply: \(last.at), by \(last.actor), run \(last.runId), removed \(last.removed), "
+                    + "favourited \(last.favourited), genres \(last.genres)"))
+        }
+        return made
     }
 
     /// Whole days, never rounded up.

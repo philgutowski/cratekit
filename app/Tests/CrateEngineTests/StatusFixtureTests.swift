@@ -13,6 +13,7 @@ final class StatusFixtureTests: XCTestCase {
         ("status_gate", .gate, .gate),
         ("status_running", .running, .running),
         ("status_backup_due", .backupDue, .backupDue),
+        ("status_swipes_waiting", .swipesWaiting, .swipesWaiting),
         ("status_fail", .fail, .fail),
     ]
 
@@ -51,13 +52,14 @@ final class StatusFixtureTests: XCTestCase {
 
     func testTheQuietFixtureShowsBothAgesAndNothingWaiting() throws {
         XCTAssertEqual(try texts("status_ok"), [
-            "ok: every source answered, no gate, no job running, both backups under five days",
+            "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held",
             "Files backup: 1 day old",
             "Database backup: 2 days old",
             "rekordbox: closed",
             "No job running",
             "No gate waiting",
             "Night pass: none recorded",
+            "No phone answers waiting",
         ])
     }
 
@@ -140,5 +142,20 @@ final class StatusFixtureTests: XCTestCase {
         XCTAssertTrue(problems.contains("Night pass could not be read: \(nightMessage)"), "\(problems)")
         XCTAssertTrue(
             problems.contains { $0.hasPrefix("Database backup: recorded ahead of now") }, "\(problems)")
+    }
+
+    func testTheSwipesWaitingFixtureSaysWhatWaitsWhyAndTheLastApply() throws {
+        let read = try glance("status_swipes_waiting")
+        guard case .value(let facts) = read.swipe else { return XCTFail("swipe unreadable") }
+        XCTAssertEqual(facts.waiting, ["phone-1": 2])
+        XCTAssertEqual(facts.reason, .rekordboxOpen)
+        let last = try XCTUnwrap(facts.lastApply)
+        XCTAssertEqual(last.removed, 1)
+        let shown = try texts("status_swipes_waiting")
+        XCTAssertEqual(shown.first,
+            "swipes-waiting: a phone's answers wait, the last apply found rekordbox open or a backup stale")
+        XCTAssertTrue(shown.contains("Phone answers waiting: 2 from phone-1"), "\(shown)")
+        XCTAssertTrue(shown.contains("Held: the last apply found rekordbox open"), "\(shown)")
+        XCTAssertTrue(shown.contains { $0.hasPrefix("Last apply: ") && $0.contains("removed 1") }, "\(shown)")
     }
 }
