@@ -3211,6 +3211,42 @@ R-2167's six mastering tests are green, so its fix holds on the Mac. The new fai
 
 **Decided by the session under Phillip's instruction of 2026-11-21:** A202's step 2 is not run again, since sitting 104 read it column by column and U955 landed on what it found; U1015 (#1213), which Phillip asked this session to follow, is held by the building project's coordinator, so this session follows its rule (no other builder's hold is withdrawn, and a cloud card is taken only after a Started) and builds nothing of it. **Filed:** U1016 (#1215). **Waiting:** A243 (#1101) on a pass that lands new music; A202 (#929) step 1 on the next real removal `sync removed` offers; A183 (#879) on a night with new music and no keychain prompt, the drive attached; the rest as above.
 
+## Sitting 112, 2026-12-01, driven by the attended-orchestrator skill, on the development checkout at `9081bf97`
+
+From 14:28Z, after Phillip made a playlist on the account so a pass would have new music. Every verb ran on the development checkout, since U971, U972 and U1001 landed after v0.19.0. No worker tabs: one pass and its visit, with no sweep or diff to run beside them. The macOS battery is sitting 111's, at `8ad4a478`, under an hour earlier; nothing under `src` moved before this pass started.
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| The pass | `crate sync land`, pass run `2026-12-01T14:28:58Z-d3a657f491e6dfb4`, stopped at the backup acknowledgment; `crate session ack --as session` (both ages 0 days); continued with `--pass-run` to its gate | 8 downloaded, tagged and named; 3 refused for good as `lossy-refused` (Calvin Harris, Satisfy; Dennis Ferrer, Son Of Raw; Talitha Gabrielle, Love With You); beatport refused both of its searches with a bot check | at gate |
+| The landing | `intake land --rehearse`, digest `8ef3bc880dd4b1f3`, then the live plan on run `2026-12-01T14:34:56Z-89b0286f3077ea6f`, rehearsal **equal**, answered apply as session | 8 added and filed into the genre and energy tree, 7 `vox`, 5 `dyn`, the account's `Daily 12_1_26` written into INBOX with its custom playlist twin; Nightmares on Wax, You Wish (Abbey Road Fuzz Gospel Version) named as neither owned nor landed | done |
+| The visit, before | `crate analyze check` | scope `analyze`, 8 rows, 0 analysed, 8 not, 5 `dyn` | read |
+| The visit, launch | rekordbox opened by desktop control, brought to the front | the Auto Analysis dialog showed BPM / Grid on (dimmed), High precision off, Analysis Mode Normal, BPM Range 78-155, KEY on, Phrase on, **Vocal on**, CUE(Manual) off, every field the standard: **the preference's Vocal on, set at sitting 109, reaches the launch dialog**. OK pressed | equal |
+| The Auto Analysis run | 8 rows, Normal, Vocal on | **8 of 8 in about 13 seconds, about 1.6 seconds a row**, against 3.1 without Vocal at sitting 93. Each row's `.2EX` carries the same second's stamp as its `.DAT`, so the wait counting `.DAT` does not end before the vocal section is written (R-2125) | done |
+| The Dynamic run | the 5 `dyn` rows, selected in the collection view by a click and four Command clicks, Analyze Tracks with every field the standard but Dynamic, read back | 5 of 5 in about 6 seconds | done |
+| The closing Normal run | Want You In My Soul alone, every field the standard, read back | 1 of 1; the shared mode left on Normal | done |
+| Quit | Command Q | both processes gone within 5 seconds | done |
+| The check | `crate analyze check` | **exit 0**: 8 analysed, 8 keys filled, 0 titles differing, 8 without a head; grids 3 constant, 5 variable, every variable one a `dyn` row; rekordbox's vocal reading `read` on 8 of 8, none absent, missing or unreadable | done |
+| The adopt | rehearsed to its gate on a disposable copy with library state redirected, digest `6f2f033626607060`, aborted; live plan **equal**, answered apply as session | 8 stamped with rekordbox's key and tempo, read back from the files and the database | done |
+| The clear | `crate inbox analyzed` rehearsed on a copy taken after the adopt, digest `f7179282e06c7f93`, aborted; live **equal**, applied as session | 8 left INBOX / Analyze, which holds 0 | done |
+| Marks and filing | `organize --only marks`, then `--only file`, each answered apply as session | `Daily 12_1_26` held back, 2 tracks not in the library; nothing else to mark or move | no op |
+| `sync removed` | the development checkout | stopped at the hour's read line, 3,540 calls in the hour on the tripled budget, frees 15:02Z; sitting 111's full read 25 minutes earlier offered nothing and its reads are held 6 hours | owed |
+| `swipe unlist` | the development checkout | nothing waiting | nothing |
+
+**A243, the vocal trial, by row**, sorted by rekordbox's share at strength 1; shares at strengths 1, 2, 3 and 4 and above, in percent:
+
+| Track | rekordbox 1 / 2 / 3 / 4 | `voxlevel` | `vox` | Disagree |
+|---|---|---|---|---|
+| Sylvia Striplin, You Can't Turn Me Away (Mixed) | 97.6 / 93.2 / 87.5 / 77.0 | 17 | yes | |
+| Camille Yarbrough, Take Yo' Praise | 92.8 / 85.4 / 77.6 / 66.7 | 17 | yes | |
+| The Womack Sisters, If I Let You | 75.8 / 68.0 / 59.9 / 51.8 | 53 | yes | |
+| Millie Jackson, We Got to Hit It Off | 74.5 / 64.6 / 55.9 / 45.7 | 18 | yes | |
+| Meshell Ndegeocello, Cat Power, Don't You Want Me | 67.0 / 61.4 / 56.7 / 49.4 | 7 | yes | |
+| Teddy Pendergrass, Close the Door | 59.0 / 50.5 / 45.4 / 39.4 | 24 | yes | |
+| Tortured Soul, Enjoy It Now | 51.5 / 46.0 / 41.2 / 36.9 | 0 | no | **yes** |
+| Lovebirds, Stee Downes, Want You In My Soul | 50.9 / 47.5 / 44.3 / 39.7 | 11 | yes | |
+
+At the card's starting line, 10 percent at strength 1, rekordbox calls all 8 vocal; Cratekit calls 7. The one disagreement, Tortured Soul's Enjoy It Now, is put to Phillip on the card. Every row here reads above 50 percent, so this batch cannot place a floor: rows with no vocal at all are needed for that, and the 19 rows of sitting 52 (six at zero) are the card's other source. **Decided by the session under Phillip's instruction of 2026-11-21:** the trial stays open for his answer and for a pass that lands rows without a vocal; `sync removed`'s rerun is left to the next pass rather than waited on, since its full read 25 minutes earlier offered nothing.
+
 ## Next sitting
 
 **Later the same night, on `d6e7597f`, after U320, R-1037 and U324 landed.** **Met and closed:** A201 (#924), A194 (#906), A179 (#842), A197 (#912), A200 (#922). **Filed:** R-1830's card (#925), R-1844's card (#926). **Progress only, left open:** A190 (#897), Auto Analysis on, the visit waiting for a landing; A129 (#711), a removal of a track landed after `f3dc078`, so the next landing's; A183 (#879), the night. **Decided by the session under Phillip's instruction of 2026-11-21**, each on its card: `--retire` answered at its gate rather than waiting a day for the second sighting, since it writes only Cratekit's record; the first offer of two tracks aborted so A197 takes one; the budget's hour waited out rather than raised; `delete review` run from the session and its offered set read through the planner before `trash`; Cotonete, Parribean Disco left in the Trash and off its TIDAL playlist, since trashing it was the card's proof (put back from the volume's Trash and re-added on TIDAL if wanted); Auto Analysis turned on at this visit, last, so the throwaways were not analysed.
