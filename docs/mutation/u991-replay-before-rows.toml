@@ -55,6 +55,7 @@ new = '        if one.account in reads'
 
 [[rows]]
 id = "u287.M10_gone_on_one_read"
+moved = "the same assignment of the playlist's name in read_one, rewritten in place since U287 measured it to fall back to the name Cratekit or the not found record gives an unlisted playlist (U320); the row reverts the same guard on the text as it reads now"
 source = { table = "u287.json", id = "M10_gone_on_one_read" }
 description = "read_one: read a playlist the account's list omits as gone without opening it by its id"
 file = "src/cratekit/sync/removed.py"
@@ -102,6 +103,7 @@ new = '            own = own_nodes'
 
 [[rows]]
 id = "u287.M16_gone_holds_what_was_recorded"
+moved = "the same guard in Listing.holds, rewritten in place since U287 measured it as the set HOLDING when U320 added WITHHELD beside READ and GONE; the row takes GONE out of the set as it did then"
 source = { table = "u287.json", id = "M16_gone_holds_what_was_recorded" }
 description = "Listing.holds: a gone playlist holds nothing, so a track its pass recorded on it can be offered"
 file = "src/cratekit/sync/removed.py"
