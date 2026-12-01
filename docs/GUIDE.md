@@ -387,6 +387,24 @@ it has not shown in that window. At the acknowledgment the window offers
 app`, shows the ages it read or its refusal with the remedy, and when one is
 on record continues the stopped pass with its `--pass-run`, as Sync would,
 when the glance allows a pass. Retiring old gates stays in the terminal.
+The swipe apply gate, `swipe.apply.confirm`, shows through the same screen
+with the phone's four counts first (U1012): remove, favourite, genres and
+vocals, each the length of the lists the gate showed. A list the run cut
+short is counted with what it left out, and a list the screen does not hold
+reads `not shown`, never 0.
+
+A phone's answers stuck on the Mac notify only when they need you (U1012). The
+app posts one notification when answers wait and the glance's reason is
+`rekordbox_open` or `backup_stale`, once per reason until that reason clears,
+and removes it when it does. An apply that ran is never a notification; the
+menu's quiet `Last apply` line says it. When rekordbox reads closed and the
+answers wait on rekordbox alone, the app runs `crate --output json swipe serve
+--apply-waiting` once, in a process group of its own and with no timeout. It
+runs once at launch, and once each time rekordbox is seen open and then quits.
+It holds back while a job runs, while the app's own pass runs, or while
+rekordbox or the jobs cannot be read. The menu says what that run came to, and
+status is read again when it ends. Notifications need the bundled app; a `swift
+run` posts none.
 
 Below Sync, the swipe menu (U1011) shows the phone's side, read at
 launch and when the menu opens and never on the minute, each fact from a verb under
@@ -1843,6 +1861,7 @@ crate swipe serve
 crate swipe serve --install
 crate swipe serve --installed
 crate swipe serve --uninstall
+crate swipe serve --apply-waiting
 crate swipe pair --cap mark
 crate swipe phones
 crate swipe phones --cap phone-1a2b3c4d5e6f remove
@@ -1925,7 +1944,13 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   applied, History says so, and the next run finishes the rest. It never starts or quits rekordbox. Each
   applied answer records its run, who answered (`app`) and when: History
   says so, and `crate swipe verdicts --state applied` gives it as
-  `applied_by`, beside `waits` on each waiting answer.
+  `applied_by`, beside `waits` on each waiting answer. `swipe serve
+  --apply-waiting` runs that same run once and exits, writing what it found
+  where a phone's sync writes it, so the phone's status line and `crate
+  status` read it. With the setting off it runs nothing and is kept as off.
+  The menu bar app runs it when rekordbox quits (U1012). It shares no lock
+  with a service's run in another process. The database's write lock and the
+  replan at the gate keep two runs from writing the same plan.
 - **The Mac's status on the phone.** Above the card the phone shows one line
   about the Mac, read at start, after each sync and when the connection comes
   back: `Applied 2h ago, removed 9, favourited 1` after an apply, or why
