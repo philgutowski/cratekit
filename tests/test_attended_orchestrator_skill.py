@@ -433,6 +433,18 @@ def test_the_session_makes_its_account_edits_on_the_streaming_site(text, flat):
     assert "make the change on the streaming site" in account
     assert "make the undo there" in account
     assert "give him the change" not in account
+    assert "A change to a playlist of his own stays his" in account
+    assert "Never buy, delete, unfollow, or send anything outside the project" in account
+    # No line still hands Phillip an account step, and the opening and
+    # readiness's order agree: no step in the order is the streaming app's.
+    for gone in ("batched streaming app step", "the steps it gives Phillip for the streaming app"):
+        assert gone not in flat, gone
+    assert "makes its own account edits on the streaming site in the browser" in flat
+    order = flat[flat.index("Order the steps so") : flat.index("then choices only he can make")]
+    assert "streaming" not in order, order
+    needs = flat[flat.index("**Needs Phillip.**") : flat.index("**Needs the world.**")]
+    assert "a change to a playlist of his own" in needs
+    assert "account" not in needs
     triage = flat[flat.index("**Supply it.**") : flat.index("**Needs Phillip.**")]
     assert "a throwaway on the account, made by the session on the streaming site" in triage
 
