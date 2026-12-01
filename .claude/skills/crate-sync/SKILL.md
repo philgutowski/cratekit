@@ -267,6 +267,25 @@ rehearsal reads only what the account shows written since and what is
 never held (a playlist changed lately or holding a track twice, the hearts). The files are not touched:
 `crate delete review`, which only Phillip runs, offers them to the Trash.
 
+**Then the disliked tracks the swipe app took out of the collection**, once
+`sync removed` is answered:
+
+    crate --output json swipe unlist
+
+It takes each version `crate swipe apply` removed off the synced playlists
+on the account that still list it (U1001). A run with nothing waiting reads
+nothing and asks nothing; report that. Otherwise it stops at its explicit
+gate, `swipe.unlist.confirm`, whose screen lists each track by the playlist
+it leaves, each doubt left on a playlist, and each synced playlist left
+because it could not be read whole. It writes the account and never the
+database, so no rehearsal or backup acknowledgment applies: answer it as the
+session once its plan is read,
+
+    crate run decide RUN_ID swipe.unlist.confirm apply --actor session --continue
+
+and report what it took off and what it left, by name. A playlist left keeps
+every version waiting for the next pass.
+
 ## 6. One closing report
 
 One message, in this order, and nothing before it except a stop:

@@ -21,7 +21,8 @@ The rules are :mod:`cratekit.swipe.apply`'s; this is the order a person meets th
   placed (U992), as ``crate favorites add`` adds them, a skip said.
 
 A swipe up is planned, shown, rehearsed and approved with the dislikes, in
-the one digest behind the one gate (U992).
+the one digest behind the one gate (U992), and so is a genre chosen on the
+phone, through ``tag set``'s own planner and writer (U1000).
 
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer.
@@ -35,8 +36,8 @@ from typing import Any
 from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome
+from cratekit.swipe import answers, favourites, genres, marks, plan, store, vocals
 from cratekit.swipe import apply as engine
-from cratekit.swipe import favourites, marks, plan, store, vocals
 
 #: The explicit gate a disliked row's removal and its file's move are asked behind.
 CONFIRM_GATE = "swipe.apply.confirm"
@@ -58,6 +59,9 @@ GENRE_SKIPPED = "swipe-apply-genre-skipped"
 
 #: Session records that could not be read, so a stopped pass's rows may go unfinished.
 RECORDS_UNREADABLE = "swipe-apply-records-unreadable"
+
+#: A genre chosen whose file did not take; its answer waits (U1000).
+GENRE_WAITS = "swipe-apply-genre-waits"
 
 
 def build_apply(parser: argparse.ArgumentParser, entry: Any) -> None:
@@ -85,6 +89,8 @@ def _item(planned: engine.ApplyPlan, one: plan.Planned) -> dict[str, Any]:
     item = {**one.identity(), "action": planned.action(one), "why": _why(planned, one)}
     if one.answer == favourites.FAVOURITE:
         item.update(month=planned.favoured.month(one), genre=_genres(planned, one))
+    if one.dealt.kind is answers.Kind.GENRE:
+        item.update(chosen=one.dealt.value, change=genres.said(planned.genred).get(one.arrival, ""))
     return item
 
 
@@ -100,7 +106,8 @@ def payload(planned: engine.ApplyPlan) -> dict[str, Any]:
             **{
                 kind: sum(1 for item in items if item["action"] == kind)
                 for kind in (
-                    plan.OFFERED, engine.FINISH, favourites.FAVOURITE, vocals.VOCALS, plan.MARKED,
+                    plan.OFFERED, engine.FINISH, favourites.FAVOURITE, vocals.VOCALS, genres.GENRE,
+                    plan.MARKED,
                     plan.KEPT, plan.LEFT, plan.NO_EFFECT,
                 )
             },
@@ -124,6 +131,7 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
         return ", ".join([planned.favoured.month(one), *_genres(planned, one)])
 
     added = planned.favoured.added
+    changed = genres.said(planned.genred)
     return {
         "offered": [shown(one) for one in planned.offered],
         "to finish": [f"{shown(one)} ({engine.STOPPED})" for one in planned.finishing],
@@ -131,11 +139,15 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             f"{shown(one)} ({one.why}"
             + (f": {', '.join(one.kept_by)}" if one.kept_by else "")
             + ")"
-            for one in planned.swiped.answers
+            for one in (*planned.swiped.answers, *planned.genred.answers)
             if one.answer == plan.KEPT
         ],
         "favourites": [f"{shown(one)} (into {into(one)})" for one in planned.favoured.placed],
         "month playlists to create": list(added.placed.placements.creates) if added else [],
+        "genres": [
+            f"{shown(one)} ({changed.get(one.arrival, one.dealt.value)})"
+            for one in planned.genred.placed
+        ],
         "no effect or left": [
             f"{shown(one)} ({one.answer}, {one.why})"
             for one in planned.answers
@@ -182,10 +194,13 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "for Vocals, none for No vocals, never removed and never written to the file; and "
             "each swiped up row made a favourite as crate favorites add makes one: All "
             "Favorites, the month of its swipe, Pink where it has no colour, and after the pass "
-            "its genre folder's Favorites; nothing is taken out, and its answer reads applied; "
-            "and each liked or marked track put in Liked or Disliked, at the playlist root, "
-            "made the first time it is needed, and each whose answer changed taken out. A "
-            "marked dislike removes nothing and reads kept"
+            "its genre folder's Favorites; nothing is taken out, and its answer reads applied. "
+            "Then, still before any row leaves, each genre chosen on the phone written as crate "
+            "tag set writes it: the file's genre tag, then the row's genre once the file reads "
+            "back, and the genre folder it leaves recorded for crate adopt move; a file that "
+            "does not take leaves its answer waiting. And each liked or marked track put in "
+            "Liked or Disliked, at the playlist root, made the first time it is needed, and "
+            "each whose answer changed taken out. A marked dislike removes nothing and reads kept"
         ),
     }
 
@@ -336,7 +351,10 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"in all and {removal.renumbered if removal else 0} playlist membership(s) "
                 f"renumbered, each read back; {trashed} file(s) moved to the Trash and "
                 f"{tombstoned} version(s) tombstoned; {len(done.favoured)} swiped up track(s) "
-                f"made favourites; {len(done.settled)} answer(s) kept or of "
+                f"made favourites; {len(done.genred.applied)} genre(s) chosen applied, "
+                f"{done.genred.files} file(s) and "
+                f"{sum(one.written for one in done.genred.written)} row(s) written; "
+                f"{len(done.settled)} answer(s) kept or of "
                 f"no effect, each with its reason; {len(done.voiced)} vocals answer(s) applied, "
                 f"{done.tagged.get('written', 0)} vocal My Tag(s) added; {len(done.marking)} "
                 f"dislike(s) marked, {done.mirrored.added} membership(s) added to Liked or "
@@ -346,6 +364,11 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                     f"memberships and colours back out"
                     if done.placed is not None
                     else ""
+                )
+                + "".join(
+                    f". A restore of session {one.session_id} puts back the genre its "
+                    f"{one.written} row(s), and any file it wrote, carried"
+                    for one in done.genred.written
                 )
                 + (
                     f". A restore of session {removal.session_id} brings the rows back; the "
@@ -357,6 +380,21 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
         }
     ]
     found.extend(_undone(done.undone))
+    if done.genred.unwritten:
+        found.append(
+            {
+                "code": GENRE_WAITS,
+                "message": (
+                    f"{len(done.genred.unwritten)} genre(s) chosen not written, since the file "
+                    f"did not read back carrying it (it moved since the plan, refused the write, "
+                    f"or read back wrong), so the answer waits for the next pass: "
+                    + "; ".join(
+                        f"{one.dealt.artist} - {one.dealt.title} ({one.dealt.value})"
+                        for one in done.genred.unwritten
+                    )
+                ),
+            }
+        )
     if done.unfavoured:
         found.append(
             {
@@ -401,4 +439,4 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
     return found
 
 
-__all__ = ["APPLIED", "CONFIRM_GATE", "GENRE_SKIPPED", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]
+__all__ = ["APPLIED", "CONFIRM_GATE", "GENRE_SKIPPED", "GENRE_WAITS", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]

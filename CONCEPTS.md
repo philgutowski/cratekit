@@ -1166,7 +1166,8 @@ identified track in set order. Written by a landing given
 A playlist the outbound ledger records as created here (`ledger.product_made`).
 An adopted label year is recorded but not product made. `remove_tracks` and
 `order_tracks` refuse any playlist that is neither product made nor half of a
-playlist pair.
+playlist pair, except that `remove_tracks` also takes off tracks a dislike's
+removal holds reserved in the ledger for that playlist (U1001, `swipe unlist`).
 
 ### Prune
 `crate label prune` or `crate export prune`: takes ledger-added tracks off a
@@ -1401,7 +1402,8 @@ arrives after an undo its phone made later. History is never rewritten.
 
 ### Swipe apply
 The one gated pass that acts on a phone's dislike (U991), on its vocals
-answer (U999, see Hand vocals answer), and on its favorite (U992): each row `swipe plan`
+answer (U999, see Hand vocals answer), on its favorite (U992) and on its genre
+chosen (U1000): each row `swipe plan`
 offers leaves the collection through `sync removed`'s own removal, its file
 goes to its volume's Trash through `delete review`'s own checks, its version is
 tombstoned, and its answer reads `applied` beside a record that the version is
@@ -1412,6 +1414,9 @@ let mark removes nothing (U1003, see Phone cap).
 In the same plan, digest and gate (U992), each row's standing favorite is
 placed as `favorites add` places one, dated by the month of its swipe, before
 any row is removed; a favourite that cannot be placed refuses the whole pass.
+Each genre chosen on the phone (U1000) is written there too, by `tag set`'s own
+planner and writer, after the favourites and before any row leaves; a
+`verified` genre answer is a record only.
 
 ### Phone cap
 What one paired phone's dislikes may do (U1003): `remove` or `mark`, set on the

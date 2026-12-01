@@ -20,6 +20,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import land_cli
 from cratekit.organize import account as account_area
 from cratekit.organize import cli as organize_cli
+from cratekit.swipe import unlist_cli
 from cratekit.sync import mark_cli, removed_cli
 from tests.cli_drive import drive
 from tests.test_intake_land_native import _land, _landed_rows, _stage
@@ -89,15 +90,19 @@ def test_it_runs_the_steps_the_brief_names_in_order(flat):
 
 def test_every_gate_it_answers_is_answered_by_its_own_name_and_option(text):
     decides = [line for line in _commands(text) if line.startswith("crate run decide")]
-    # Two since U184 (the acknowledgment needs no gate), three since U288 (the removal).
-    assert len(decides) == 3, decides
+    # Two since U184 (the acknowledgment needs no gate), three since U288 (the removal),
+    # four since U1001 (the disliked tracks off the account).
+    assert len(decides) == 4, decides
     for line in decides:
         words = line.split()
         gate, option = words[4], words[5]
         spec = _gate(gate)
         assert option in spec.options and option != "abort", line
         assert "--actor session" in line and "--continue" in line, line
-    gates = {tail.LAND_GATE, organize_cli.ACCOUNT_GATE, removed_cli.CONFIRM_GATE}
+    gates = {
+        tail.LAND_GATE, organize_cli.ACCOUNT_GATE, removed_cli.CONFIRM_GATE,
+        unlist_cli.CONFIRM_GATE,
+    }
     assert {line.split()[4] for line in decides} == gates
     assert tail.LAND_OPTION == "apply" and organize_cli.APPLY == "apply"
 

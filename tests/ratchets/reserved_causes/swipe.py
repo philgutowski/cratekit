@@ -25,6 +25,7 @@ KEBAB_LITERALS = {
     ],
     'swipe/apply_cli.py': [
         'swipe-apply-applied', 'swipe-apply-files-stayed', 'swipe-apply-genre-skipped',
+        'swipe-apply-genre-waits',  # 2026-12-01, U1000: a genre chosen whose file did not take.
         'swipe-apply-records-unreadable', 'swipe-apply-undone-after-removal',
     ],
     # 2026-12-01, U999: the vocals answers' planner, its workflow and its read back refusal.
@@ -57,6 +58,8 @@ KEBAB_LITERALS = {
         'swipe-batch-invalid',
         'swipe-store-unusable',
     ],
+    # 2026-12-01, U1001: swipe unlist joined, its step actions and its one refusal.
+    'swipe/unlist.py': ['internal-error', 'left-alone', 'take-off'],
 }
 
 LITERAL_HOLDERS = {
@@ -86,6 +89,8 @@ LITERAL_HOLDERS = {
         'swipe-batch-invalid',
         'swipe-store-unusable',
     ],
+    # 2026-12-01, U1001: an account answer that does not say a track came off.
+    'swipe/unlist.py': ['internal-error'],
     # 2026-12-01, U999: a vocal My Tag that does not read back after its commit.
     'swipe/vocals.py': ['session-committed-unverified'],
     # 2026-12-01, U1003: Liked or Disliked moved, gone, doubled, or not read back.
