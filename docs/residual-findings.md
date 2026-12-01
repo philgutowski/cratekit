@@ -530,3 +530,39 @@ service's own route table; all eight served routes are in it today.
 
 **Closes when:** the marked state has its own column or state, and the route
 walk reads the service's table. Ledger only.
+
+---
+
+## R-2310. The cloud container has no rclone, so about 130 backup and restore tests stay machine bound on Linux
+
+**Found:** at the census of #1201, U1006, 2026-12-01.
+
+**The mechanism.** `tests/test_backup_quick.py`, `tests/test_backup_unproven_root.py`, `tests/test_backup_comparison.py`, and most failures in `tests/test_restore_cli.py`, `tests/test_restore.py` and `tests/test_backup_cli.py` drive the real `rclone`, a declared binary of the backup module, and the container has none. A fake would stop proving the transfer, so U1006 left them. Installing rclone in the session was refused by the container's permission rules, so the remedy is the cloud environment's own setup installing a pinned rclone, after which `cloud_battery.py baseline` should lose this group.
+
+**Measured cost.** Maintainer facing: every cloud battery carries the group, and a real backup or restore failure inside it is invisible on Linux. No user pays.
+
+**Closes when:** the cloud environment provides rclone and a baseline measured there no longer lists the group. Ledger only.
+
+---
+
+## R-2311. The Linux machine bound groups U1006 did not take, besides rclone
+
+**Found:** at the census of #1201, U1006, 2026-12-01.
+
+**The mechanism.** After U1006 the Linux baseline still holds, besides the rclone group, small groups bound to the Mac for real: `hdiutil` volume proofs (`tests/test_hardware_fixtures.py`, `tests/test_adoption_hardware.py`, part of `tests/test_doctor.py`), `chflags`, a read only system volume, the timing calibration pinned to one Mac and the CPU count (`tests/test_analysis_workers.py`, `tests/test_pool_sizing.py`), pyrekordbox refusing Linux, and tests whose refusal happens in a child process root launches, which regains its overrides at `execve`. The record of U1006 counts each.
+
+**Measured cost.** Maintainer facing: each stays in every cloud baseline, read against the base.
+
+**Closes when:** a card takes a group by giving its tests what they need without a skip. Ledger only.
+
+---
+
+## R-2312. U1006's mutation row A2, the write probe's mode bit check, kills no test on Linux
+
+**Found:** at the review of #1201, U1006, 2026-12-01.
+
+**The mechanism.** Row `A2_write_probe_mode_bits` in `docs/mutation/u1006.md` drops the `os.access` write check in `core/cause.py`'s write probe. The one test that pins it, `tests/test_doctor.py::test_the_write_probe_classifies_every_way_a_write_is_refused`, still fails on Linux because it runs `chflags`, which only macOS has, so the row is a zero on Linux.
+
+**Measured cost.** Maintainer facing: the guard is pinned on the Mac, not in the cloud. The reviewer drove the mutation against the three named files and the seventeen files holding every converted test, and none fails.
+
+**Closes when:** the test's `chflags` step has a Linux counterpart or the macOS table reads the row killed. Ledger only.

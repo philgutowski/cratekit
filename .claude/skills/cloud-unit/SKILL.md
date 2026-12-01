@@ -21,7 +21,7 @@ venv --python 3.12 .venv` and `uv pip install --python .venv/bin/python -e
 `repos/<owner>/<repo>/...` or the GitHub MCP tools. `scripts/board.py cloud`
 is the queue, `show N` the brief, `closing --since origin/main` the closing
 check, `residuals --land` the numbering, `audit --labels-only` the audit.
-About 170 tests fail here for the machine's reasons, read off the base by
+About 180 tests fail here for the machine's reasons, read off the base by
 `scripts/cloud_battery.py` and `scripts/mutate.py --known-failures`. Never
 edit the calibration file, never skip, deselect or mark a test.
 
