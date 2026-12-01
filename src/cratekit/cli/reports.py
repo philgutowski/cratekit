@@ -10,7 +10,7 @@ Every verb reads a rekordbox collection export through
 import allowlist admits no database module, so a report cannot commit by
 mistake. The export is a positional argument with no default, since a stale
 export answers confidently and wrongly. Three verbs emit doctor's
-``diagnostic/1`` built from its own :class:`~cratekit.cli.doctor.Finding`. The
+``diagnostic/1`` built from its own :class:`~cratekit.cli.findings.Finding`. The
 duplicates audit persists its answers in ``review.Queue.DUPLICATES`` (R12).
 Truncation is always reported, never silent.
 """
