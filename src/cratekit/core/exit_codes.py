@@ -135,6 +135,8 @@ class Remedy(StrEnum):
     SET_CREDENTIAL = "set-credential"
     INSTALL_KEYCHAIN_BACKEND = "install-keychain-backend"
     REPAIR_CREDENTIAL_STORE = "repair-credential-store"
+    #: macOS would ask before this program reads a keychain item (U1013).
+    ALLOW_KEYCHAIN_ACCESS = "allow-keychain-access"
 
     # Upstream.
     AUTHENTICATE_PROVIDER = "authenticate-provider"

@@ -43,6 +43,8 @@ _PLACED: dict[str, str] = {
     "cratekit.core.convergence": "write",
     "cratekit.core.exit_codes": "foundation",
     "cratekit.core.identity": "domain",
+    # U1013: the Security calls ``secrets`` makes, on keyring and the standard library.
+    "cratekit.core.keychain_mac": "foundation",
     "cratekit.core.locations": "foundation",
     "cratekit.core.match": "domain",
     "cratekit.core.naming": "foundation",
@@ -64,6 +66,8 @@ _PLACED: dict[str, str] = {
     "cratekit.core.taxonomy": "domain",
     "cratekit.core.taxonomy_build": "domain",
     "cratekit.core.taxonomy_model": "domain",
+    # U1013: the controlling terminal test the gates and the keychain read share.
+    "cratekit.core.terminal": "foundation",
     "cratekit.core.tombstone": "domain",
     "cratekit.core.tree_registry": "write",
     "cratekit.core.types": "foundation",
