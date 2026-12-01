@@ -298,13 +298,17 @@ where each identity stands in the hour and any cooldown.
 first: `fail` when something it reads could not be read (the line names what)
 or a backup completion is recorded ahead of now, `gate` when a run
 waits at a gate, `running` when a job is running, `backup-due` when either
-backup portion is five days old or more or has no age on record, and
-otherwise `ok`. For an app or a script, `crate --output json status` carries
+backup portion is five days old or more or has no age on record,
+`swipes-waiting` when a phone's answers wait because the last unattended apply
+found rekordbox open or a backup stale, and otherwise `ok`. For an app or a script, `crate --output json status` carries
 the same facts as one object, `data.summary.glance`: both backup ages, whether
 rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`
-would retire it), and the last night pass as `crate sync night --last` reads
-it. A source it could not read is `{"unreadable": "..."}` in its own key,
+would retire it), the last night pass as `crate sync night --last` reads
+it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
+and how many dislikes, favourites and genres it applied) and why answers
+wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, the
+same facts a paired phone reads as its status line. A source it could not read is `{"unreadable": "..."}` in its own key,
 never an empty list, `never-recorded` or `closed`; the backup ages read
 unreadable while the library root is absent, or is not on the volume recorded
 for it, since their record is on that volume. It only reads, and
@@ -1802,6 +1806,16 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   applied answer records its run, who answered (`app`) and when: History
   says so, and `crate swipe verdicts --state applied` gives it as
   `applied_by`, beside `waits` on each waiting answer.
+- **The Mac's status on the phone.** Above the card the phone shows one line
+  about the Mac, read at start, after each sync and when the connection comes
+  back: `Applied 2h ago, removed 9, favourited 1` after an apply, or why
+  answers wait (`Waiting: rekordbox is open`, `Waiting: a backup is due`,
+  `Waiting: the Mac needs a person`, said only while this phone has answers
+  of its own waiting), with how many wait, or `Applying your answers on the
+  Mac` while a run is under way with this phone's answers waiting, read again every five
+  seconds until it ends. Offline it shows the last line it read and how long ago. It
+  only reads, from the same facts `crate status` carries as `swipe`, and a
+  revoked phone is refused it as every route.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
