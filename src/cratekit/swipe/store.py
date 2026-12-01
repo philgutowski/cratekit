@@ -71,6 +71,26 @@ _SCHEMA = (
         PRIMARY KEY (phone, content_id)
     )
     """,
+    # U993. The paired phones, each token kept only as its SHA-256, and the
+    # pairing codes, each kept only as its digest. Additive, as ``dealt`` is.
+    """
+    CREATE TABLE IF NOT EXISTS phones (
+        phone TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        paired_at TEXT NOT NULL,
+        revoked_at TEXT
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS pair_codes (
+        code_hash TEXT PRIMARY KEY,
+        made_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        used TEXT,
+        tries INTEGER NOT NULL DEFAULT 0
+    )
+    """,
 )
 
 #: What a reply says of each answer in a batch.
@@ -189,6 +209,26 @@ def history(store: AnswerStore, *, state: State | None = None) -> tuple[Recorded
     else:
         rows = store.conn.execute(
             "SELECT * FROM answers WHERE state = ? ORDER BY arrival", (str(state),))
+    return tuple(_recorded(row) for row in rows)
+
+
+def answers_of(store: AnswerStore, phone: str, ids: Iterable[str]) -> dict[str, Recorded]:
+    """One phone's answers by id, those of ``ids`` that are held (U993)."""
+    wanted = tuple(dict.fromkeys(ids))
+    found: dict[str, Recorded] = {}
+    for start in range(0, len(wanted), 500):
+        chunk = wanted[start:start + 500]
+        rows = store.conn.execute(
+            f"SELECT * FROM answers WHERE phone = ? AND answer_id IN "
+            f"({','.join('?' * len(chunk))})", (phone, *chunk))
+        found.update({row["answer_id"]: _recorded(row) for row in rows})
+    return found
+
+
+def phone_history(store: AnswerStore, phone: str, limit: int) -> tuple[Recorded, ...]:
+    """One phone's answers, the latest arrival first, at most ``limit`` (U993)."""
+    rows = store.conn.execute(
+        "SELECT * FROM answers WHERE phone = ? ORDER BY arrival DESC LIMIT ?", (phone, limit))
     return tuple(_recorded(row) for row in rows)
 
 
@@ -400,6 +440,7 @@ def deal(
 
 __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "SCHEMA_VERSION",
-    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply", "deal", "dealt", "history",
+    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply",
+    "answers_of", "deal", "dealt", "history", "phone_history",
     "open_store", "record", "settle", "standing", "store_path",
 ]
