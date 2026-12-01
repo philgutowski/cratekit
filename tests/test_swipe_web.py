@@ -214,8 +214,11 @@ def test_a_switch_names_what_it_let_go_on_the_next_deal() -> None:
     switch = pack[pack.index("  switchTo(source) {"):pack.index("  /** What the browser says")]
     assert "letGo.push(String(row.content_id));" in switch
     assert switch.index("this.update(") < switch.index("this.released.add(id)")
-    once = pack[pack.index("  async dealOnce("):]
-    assert once.index("api.deal(DEAL_SIZE, source, named)") < once.index("this.released.delete(id)")
+    once = pack[pack.index("  async dealOnce("):pack.index("async function fetchRow(")]
+    sent = once.index("reply = await api.deal(DEAL_SIZE, source, named);")
+    assert once.index("for (const id of named) this.released.delete(id);") < sent
+    assert sent < once.index("for (const id of named) this.released.add(id);")
+    assert once.count("if (run.stop) {") == 2 and once.count("this.released.add(") == 3
     client = (WEB / "api.js").read_text(encoding="utf-8")
     assert 'query.set("released", released.join(","));' in client
     assert "released" in CONTRACT["routes"]["deal"]["query"]
@@ -236,5 +239,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         "cleared_pack", "two_phones", "rapid_swipes",
         # U1020: the top bar below Safari's status area.
         "top_inset",
+        # U1027: a switch while a deal is in flight releases what it brought.
+        "switch_midfill",
     }
 

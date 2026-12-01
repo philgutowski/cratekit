@@ -42,7 +42,8 @@ again. An undo on the phone takes
 back only an answer not yet sent, so it is never sent as an `undo` kind.
 
 When another source is chosen, the tracks dealt from the old one and not
-answered leave the pack, and the next deal names them as `released`, once, so
+answered leave the pack, as do those a deal still in flight brings, and the
+next deal names them as `released`, once, so
 the Mac may deal them again at once from any source (U1027). The list is kept
 in memory only, and sent again until a deal reply comes: a release lost to a
 reload leaves those rows held fourteen days, as before.

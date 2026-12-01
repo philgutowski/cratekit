@@ -228,17 +228,29 @@ export class Pack {
   }
 
   async dealOnce(source, run) {
+    // Taken out while the deal is in flight, so a deal beside it never names them
+    // again, and put back when no reply comes.
     const named = [...this.released].slice(0, RELEASED_MAX);
-    const reply = await api.deal(DEAL_SIZE, source, named);
     for (const id of named) this.released.delete(id);
+    let reply;
+    try {
+      reply = await api.deal(DEAL_SIZE, source, named);
+    } catch (error) {
+      for (const id of named) this.released.add(id);
+      throw error;
+    }
     const have = new Set((await this.rows()).map((row) => row.content_id));
     const fresh = (reply.tracks || []).filter((t) => t && t.content_id && !have.has(String(t.content_id)));
     if (!fresh.length) { this.exhausted.add(source); return 0; }
     let added = 0;
     for (const track of fresh) {
-      if (run.stop) break;
+      // The source changed while this deal was in flight: what it dealt and the
+      // pack never took is let go, as switchTo lets go what the pack held.
+      if (run.stop) { this.released.add(String(track.content_id)); continue; }
       const row = await fetchRow(track, source, this.seq += 1);
       if (!row) continue;
+      if (run.stop) { this.released.add(row.content_id); continue; }
+      this.released.delete(row.content_id);
       try {
         await this.write((store) => store.put(row));
       } catch (error) {

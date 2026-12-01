@@ -70,7 +70,7 @@ DEAL_MAX = 50
 DEAL_DEFAULT = 6
 HISTORY_MAX = 200
 #: The most rows one deal may name as let go when the phone's source changed
-#: (U1027): a pack holds at most a thousand, the bound U1022 sets.
+#: (U1027), a generous bound on what one switch can let go.
 RELEASED_MAX = 1000
 HISTORY_DEFAULT = 50
 

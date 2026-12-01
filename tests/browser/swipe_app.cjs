@@ -68,6 +68,7 @@ class Fake {
     this.refuse = refuse;
     this.address = address;
     this.next = 1;
+    this.dealt = [];
     this.delay = delay;
     this.log = [];
     this.batches = [];
@@ -113,6 +114,7 @@ class Fake {
       const count = Number(url.searchParams.get("count"));
       const tracks = [];
       while (tracks.length < count && this.next <= this.total) tracks.push(this.track(this.next++));
+      this.dealt.push({ query: url.search, ids: tracks.map((t) => String(t.content_id)) });
       return json(200, { version: 1, left: this.total - this.next + 1, tracks });
     }
     let match = url.pathname.match(/^\/api\/v1\/clip\/(\d+)$/);
@@ -953,6 +955,31 @@ const scenarios = {
     const named = new URLSearchParams(first.query.replace(/^\?/, "")).get("released");
     assert.ok(named && named.split(",").length >= 3, `the switch named what it let go, ${first.query}`);
     assert.ok(deals.filter((r) => /released=/.test(r.query)).length === 1, "a release is sent once");
+    return page;
+  },
+
+  async switch_midfill(browser) {
+    // U1027: a switch while a deal is in flight lets go what that deal brought and
+    // the pack never took, so every track dealt is held or named as released.
+    const fake = new Fake({ delay: 120, total: 200 });
+    const page = await open(browser, fake, { packSize: 30 });
+    await startDeck(page);
+    for (let i = 0; i < 400 && fake.dealt.length < 2; i += 1) await page.waitForTimeout(10);
+    await page.waitForTimeout(200);
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await page.waitForTimeout(3000);
+    const held = new Set((await packRows(page)).map((r) => String(r.content_id)));
+    const deals = fake.log.filter((r) => r.path === "/api/v1/deal");
+    const named = deals.flatMap((r) => (new URLSearchParams(r.query.replace(/^\?/, "")).get("released") || "")
+      .split(",").filter(Boolean));
+    assert.equal(new Set(named).size, named.length, "no row is named as released twice");
+    const whole = fake.dealt.filter((d) => !/playlist=/.test(d.query)).flatMap((d) => d.ids);
+    const stranded = whole.filter((id) => !held.has(id) && !named.includes(id));
+    assert.deepEqual(stranded, [], "every track the whole library dealt is held or released");
     return page;
   },
 
