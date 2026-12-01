@@ -19,7 +19,7 @@ final class GateModel: ObservableObject {
     @Published private(set) var acknowledgment: AcknowledgmentOutcome?
     @Published private(set) var acknowledging = false
     @Published private(set) var continuation: String?
-    @Published var confirming: (option: String, words: String)?
+    @Published var confirming: (option: String, words: String, screen: GateScreen)?
     @Published private(set) var refusal: String?
     private var session: GateSession!
 
@@ -48,13 +48,13 @@ final class GateModel: ObservableObject {
     }
 
     /// A tap on an option: refused, asked to confirm, or sent.
-    func tap(_ option: String, confirmed: Bool = false) {
+    func tap(_ option: String, confirmedOn: GateScreen? = nil) {
         refusal = nil
-        switch session.answer(option, confirmed: confirmed) {
+        switch session.answer(option, confirmedOn: confirmedOn) {
         case .sent:
             confirming = nil
-        case .needsConfirmation(let words):
-            confirming = (option, words)
+        case .needsConfirmation(let words, let screen):
+            confirming = (option, words, screen)
         case .refused(let why):
             refusal = why
         }
@@ -108,7 +108,7 @@ struct GateView: View {
         .frame(minWidth: 480, minHeight: 360)
         .alert("Confirm the answer", isPresented: $gate.confirmingShown) {
             Button(gate.confirming?.option ?? "Answer") {
-                if let asked = gate.confirming { gate.tap(asked.option, confirmed: true) }
+                if let asked = gate.confirming { gate.tap(asked.option, confirmedOn: asked.screen) }
             }
             Button("Cancel", role: .cancel) { gate.confirming = nil }
         } message: {

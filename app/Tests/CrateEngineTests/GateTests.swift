@@ -146,7 +146,7 @@ final class GateTests: XCTestCase {
 
     func testApplyOnAWritesLandingIsRefusedAndSendsNothing() async throws {
         let (made, fake) = try await opened("run_show_landing_writes")
-        guard case .refused(let why) = made.answer("apply", confirmed: true) else {
+        guard case .refused(let why) = made.answer("apply", confirmedOn: made.phase.shownScreen) else {
             return XCTFail("a landing that differs in writes was answered")
         }
         XCTAssertTrue(why.contains("what is written"), why)
@@ -159,7 +159,7 @@ final class GateTests: XCTestCase {
     func testATapSendsTheDigestShownAndTheAppActor() async throws {
         let (made, fake) = try await opened("run_show_landing_equal", then: ["ack_minted"])
         let shown = try XCTUnwrap(made.phase.shownScreen)
-        guard case .sent(let task) = made.answer("apply", confirmed: true) else {
+        guard case .sent(let task) = made.answer("apply", confirmedOn: made.phase.shownScreen) else {
             return XCTFail("apply over an equal rehearsal was not sent")
         }
         let after = await task.value
@@ -172,7 +172,7 @@ final class GateTests: XCTestCase {
         guard case .answered(let lines) = after else { return XCTFail("not answered: \(after)") }
         XCTAssertFalse(lines.isEmpty)
         // Answered, nothing is left to answer from this view.
-        guard case .refused = made.answer("apply", confirmed: true) else {
+        guard case .refused = made.answer("apply", confirmedOn: made.phase.shownScreen) else {
             return XCTFail("a second answer was sent")
         }
         XCTAssertEqual(made.answersSent.count, 1)
@@ -181,7 +181,7 @@ final class GateTests: XCTestCase {
     func testAStaleRefusalReloadsTheScreenAndSendsNothingMore() async throws {
         let (made, fake) = try await opened(
             "run_show_other_verb", then: ["decide_moved", "run_show_other_verb"])
-        guard case .sent(let task) = made.answer("apply", confirmed: true) else {
+        guard case .sent(let task) = made.answer("apply", confirmedOn: made.phase.shownScreen) else {
             return XCTFail("not sent")
         }
         let after = await task.value
@@ -192,11 +192,53 @@ final class GateTests: XCTestCase {
         XCTAssertEqual(made.answersSent.count, 1)
     }
 
+    func testAStaleAnswerFromTheContinuedVerbReloadsTooAndSendsNothingMore() async throws {
+        let (made, fake) = try await opened(
+            "run_show_other_verb", then: ["decide_stale", "run_show_other_verb"])
+        guard case .sent(let task) = made.answer("apply", confirmedOn: made.phase.shownScreen) else {
+            return XCTFail("not sent")
+        }
+        guard case .showing(_, let note) = await task.value else {
+            return XCTFail("a stale refusal was shown as an ending")
+        }
+        XCTAssertNotNil(note)
+        XCTAssertEqual(fake.seen.count, 3)
+        XCTAssertEqual(made.answersSent.count, 1)
+    }
+
+    func testAConfirmationGivenOnAnotherScreenAsksAgainAndSendsNothing() async throws {
+        let (made, fake) = try await opened("run_show_landing_equal")
+        let other = try screen("run_show_other_verb")
+        guard case .needsConfirmation(_, let asked) = made.answer("apply", confirmedOn: other) else {
+            return XCTFail("a confirmation of another screen was taken")
+        }
+        XCTAssertEqual(asked, made.phase.shownScreen)
+        XCTAssertEqual(fake.seen.count, 1)
+        XCTAssertTrue(made.answersSent.isEmpty)
+    }
+
+    func testALateLoadNeverReplacesTheScreenOpenedAfterIt() async throws {
+        let slow = try result("run_show_other_verb")
+        let fast = try result("run_show_landing_equal")
+        let made = GateSession(run: { call, _ in
+            if call.arguments.last == "slow" {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                return slow
+            }
+            return fast
+        })
+        let first = try XCTUnwrap(made.open("slow"))
+        let second = try XCTUnwrap(made.open("fast"))
+        _ = await second.value
+        _ = await first.value
+        XCTAssertEqual(made.phase.shownScreen?.name, GateScreen.landingGate)
+    }
+
     func testAMissingScreenOffersNoAnswer() async throws {
         let (made, fake) = try await opened("run_show_missing")
         let read = try XCTUnwrap(made.phase.shownScreen)
         for option in read.options {
-            guard case .refused(let why) = made.answer(option, confirmed: true) else {
+            guard case .refused(let why) = made.answer(option, confirmedOn: made.phase.shownScreen) else {
                 return XCTFail("\(option) was sent with no screen")
             }
             XCTAssertTrue(why.contains(try XCTUnwrap(read.missing).command), why)
@@ -209,7 +251,7 @@ final class GateTests: XCTestCase {
         let read = try XCTUnwrap(made.phase.shownScreen)
         XCTAssertEqual(read.explicit, true)
         for option in ["apply", "abort"] {
-            guard case .needsConfirmation(let words) = made.answer(option, confirmed: false) else {
+            guard case .needsConfirmation(let words, _) = made.answer(option, confirmedOn: nil) else {
                 return XCTFail("\(option) on an explicit gate asked no confirmation")
             }
             XCTAssertTrue(words.contains(GateScreen.short(try XCTUnwrap(read.digest))), words)
@@ -225,7 +267,7 @@ final class GateTests: XCTestCase {
 
     func testNothingIsSentForAGateNotShownHere() {
         let fake = Fake([])
-        guard case .refused = session(fake).answer("apply", confirmed: true) else {
+        guard case .refused = session(fake).answer("apply", confirmedOn: nil) else {
             return XCTFail("an answer was sent with no screen shown")
         }
         XCTAssertTrue(fake.seen.isEmpty)

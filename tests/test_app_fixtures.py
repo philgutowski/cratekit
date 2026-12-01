@@ -510,7 +510,8 @@ def test_each_sync_ending_is_what_the_pass_emits(name, sync_machine, monkeypatch
 # ---------------------------------------------------------------------------
 # The gate view (U968): ``crate run show`` on a gate of another verb, a cut
 # screen and a missing one, ``run decide --actor app`` refused because the
-# offer moved, and ``session ack --as app`` minted and refused too old. The
+# offer moved or the continued verb found it stale, and ``session ack --as
+# app`` minted and refused too old. The
 # landing at each verdict is ``tests/test_app_gate_fixtures.py``'s, since the
 # native landing's fixtures share this file's names.
 # ---------------------------------------------------------------------------
@@ -603,6 +604,25 @@ def decide_moved(library: Path) -> dict[str, Any]:
     return document
 
 
+def decide_stale(library: Path) -> dict[str, Any]:
+    """The app's answer over the digest shown, recorded, then the continued verb finds the plan moved."""
+    from tests.test_app_answers_a_gate import _switch_off_by_hand
+
+    before = config.load().to_toml_dict()
+    run_id = _profile_at_its_gate()
+    shown = _shown(run_id)["data"]["summary"]["gate"]["digest"]
+    _switch_off_by_hand("analysis")
+    document = emitted([
+        "--progress", "json", "run", "decide", run_id, "profile.set.apply", "apply",
+        "--actor", "app", "--expect-digest", shown, "--continue",
+    ])
+    # The machine as it was, so a second run moves the plan the same way.
+    config.save(config.from_dict(before))
+    config.reset_cache()
+    assert document["cause"]["reason"] == "decision-stale", document
+    return document
+
+
 def _ack(ages: timedelta) -> dict[str, Any]:
     """``session ack --as app`` with both backups that old, on the library's volume."""
     with pytest.MonkeyPatch.context() as patch:
@@ -638,6 +658,7 @@ GATE_SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "run_show_missing": run_show_missing,
     "run_show_cut": run_show_cut,
     "decide_moved": decide_moved,
+    "decide_stale": decide_stale,
     "ack_minted": ack_minted,
     "ack_too_old": ack_too_old,
 }

@@ -92,8 +92,9 @@ public enum GatePhase: Equatable, Sendable {
 public enum AnswerStart {
     /// The answer was sent; the task ends with the view's phase after it.
     case sent(Task<GatePhase, Never>)
-    /// It asks one confirmation first, with these words; nothing was sent.
-    case needsConfirmation(String)
+    /// It asks one confirmation first, with these words, for this screen
+    /// alone; nothing was sent.
+    case needsConfirmation(String, screen: GateScreen)
     /// It cannot be sent from this view, and why; nothing was sent.
     case refused(String)
 }
@@ -108,6 +109,7 @@ public final class GateSession: @unchecked Sendable {
     private let changed: @Sendable (GatePhase) -> Void
     private var current = GatePhase.idle
     private var sent: [VerbCall] = []
+    private var loads = 0
 
     public init(run: @escaping Run, changed: @escaping @Sendable (GatePhase) -> Void = { _ in }) {
         self.run = run
@@ -157,11 +159,23 @@ public final class GateSession: @unchecked Sendable {
             lock.unlock()
             return nil
         }
+        loads += 1
+        let load = loads
+        current = .loading(run: runId)
         lock.unlock()
-        set(.loading(run: runId))
+        changed(.loading(run: runId))
         return Task {
             let phase = await self.shown(runId, note: nil)
-            self.set(phase)
+            // ONLY THE LATEST OPEN IS SHOWN: a slower earlier load never
+            // replaces the screen a person is answering (U968 round one).
+            self.lock.lock()
+            guard load == self.loads, case .loading = self.current else {
+                self.lock.unlock()
+                return phase
+            }
+            self.current = phase
+            self.lock.unlock()
+            self.changed(phase)
             return phase
         }
     }
@@ -187,8 +201,8 @@ public final class GateSession: @unchecked Sendable {
 
     /// Answer `option` to the screen this view shows. Nothing is sent unless
     /// a screen is shown, the option is available on it, and, when the
-    /// option asks one, the confirmation was given.
-    public func answer(_ option: String, confirmed: Bool) -> AnswerStart {
+    /// option asks one, the confirmation was given on this very screen.
+    public func answer(_ option: String, confirmedOn: GateScreen?) -> AnswerStart {
         lock.lock()
         // ONLY A SCREEN THIS VIEW SHOWS IS ANSWERED, and only once.
         guard let screen = current.shownScreen else {
@@ -199,9 +213,11 @@ public final class GateSession: @unchecked Sendable {
             lock.unlock()
             return .refused(why)
         }
-        if let words = screen.confirmation(option), !confirmed {
+        // A CONFIRMATION BINDS THE SCREEN IT NAMED: one given on another
+        // screen, or on none, asks again and sends nothing.
+        if let words = screen.confirmation(option), confirmedOn != screen {
             lock.unlock()
-            return .needsConfirmation(words)
+            return .needsConfirmation(words, screen: screen)
         }
         let call = GateCall.decide(screen, option)
         sent.append(call)
