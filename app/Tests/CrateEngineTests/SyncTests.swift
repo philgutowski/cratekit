@@ -106,7 +106,7 @@ final class SyncTests: XCTestCase {
         let last = try XCTUnwrap(seen.progress.last)
         XCTAssertEqual(last.endedWith, 12)
         XCTAssertEqual(last.skipped, 0, "crate's closing text after end was counted")
-        XCTAssertEqual(last.lines.first?.text, "step 11 of 11, land")
+        XCTAssertEqual(last.lines.first?.text, "step 12 of 12, land")
         XCTAssertTrue(
             seen.progress.contains { $0.lines.contains { $0.text == "intake job: 2 of 2 settled, succeeded" } },
             "a job's counts were never shown")
@@ -120,7 +120,7 @@ final class SyncTests: XCTestCase {
         let ended = await task.value
         guard case .failed(let message) = ended else { return XCTFail("not a failure: \(ended)") }
         XCTAssertTrue(message.contains("status 3"), message)
-        XCTAssertTrue(message.contains("step 1 of 11, preflight"), message)
+        XCTAssertTrue(message.contains("step 1 of 12, preflight"), message)
     }
 
     func testASecondClickDuringARunStartsNothing() async throws {
@@ -174,7 +174,7 @@ final class SyncTests: XCTestCase {
     // MARK: the endings
 
     func testEachEndingEnvelopeMapsToItsMessage() throws {
-        guard case .atGate("intake.land.native", "land-run", nil, _) = try ending("sync_land_gate") else {
+        guard case .atGate("intake.land.native", "land-run", "none"?, _) = try ending("sync_land_gate") else {
             return XCTFail("the landing gate was not read")
         }
         let acknowledgment = try ending("sync_land_acknowledgment")
@@ -212,6 +212,9 @@ final class SyncTests: XCTestCase {
     }
 
     func testTheRehearsalsVerdictIsNamedWhenTheSummaryCarriesOne() throws {
+        // As the real verb records it (U964): none, since the fakes land on the xml bridge.
+        let recorded = try ending("sync_land_gate")
+        XCTAssertTrue(recorded.lines.contains { $0.text == "the rehearsal's verdict: none" })
         let ended = SyncEnding(CrateRunner.read(
             try gateFixture { $0["rehearsal"] = ["verdict": "matched"] }, status: 12, stderr: ""))
         guard case .atGate(_, _, "matched"?, _) = ended else { return XCTFail("\(ended)") }

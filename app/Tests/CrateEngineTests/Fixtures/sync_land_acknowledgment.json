@@ -113,6 +113,13 @@
         "title": "name"
       },
       {
+        "detail": "the landing is not rehearsed: the intake tree is on the xml bridge, where a landing writes no database",
+        "key": "sync.land.rehearse",
+        "remedy": null,
+        "status": "info",
+        "title": "rehearse"
+      },
+      {
         "detail": "the landing needs the backup acknowledgment: no backup acknowledgment is recorded",
         "key": "sync.land.land",
         "remedy": null,
@@ -256,6 +263,12 @@
       "land_name": "id-fixture-2_synced",
       "list": "/fixture/staging/lists/id-fixture-2_synced.list.json",
       "pass_run": "id-fixture-1",
+      "rehearsal": {
+        "plan_digest": null,
+        "rehearsal_digest": null,
+        "rehearsal_run": null,
+        "verdict": "none"
+      },
       "replaced": [],
       "restamp_left_out": 0,
       "staged": 0,
@@ -271,6 +284,7 @@
         "analyze",
         "restamp",
         "name",
+        "rehearse",
         "land"
       ],
       "stopped_at": "backup-acknowledgment-missing",
