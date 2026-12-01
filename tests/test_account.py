@@ -23,19 +23,21 @@ def test_a_sealed_file_refuses_this_test_as_it_refuses_an_ordinary_account(tmp_p
     assert sealed.read_text() == "x"
 
 
-def test_the_helper_takes_the_two_overrides_and_puts_back_exactly_what_it_took():
-    """Inside a nested block the overrides are gone; after it the set is as it was."""
+def test_a_nested_block_leaves_the_thread_as_the_outer_block_holds_it():
+    """The fixture already holds this test: the overrides are gone, the fixup bit set, and a
+    nested block hands back exactly that. The restoring itself is the next test's proof."""
     if not _account.applies():
         # Off Linux root the helper is a no op, and the seal test above is the proof.
         with _account.ordinary_account():
             pass
         return
-    before = _account.effective()
     overrides = (1 << _account.CAP_DAC_OVERRIDE) | (1 << _account.CAP_DAC_READ_SEARCH)
+    before, bits = _account.effective(), _account.securebits()
     assert before & overrides == 0, "the autouse fixture already holds this test"
+    assert bits & _account.SECBIT_NO_SETUID_FIXUP
     with _account.ordinary_account():
         assert _account.effective() & overrides == 0
-    assert _account.effective() == before
+    assert (_account.effective(), _account.securebits()) == (before, bits)
 
 
 def test_leaving_the_block_gives_root_its_overrides_back(tmp_path):
@@ -53,10 +55,14 @@ def test_leaving_the_block_gives_root_its_overrides_back(tmp_path):
         sealed.write_text("x")
         sealed.chmod(0o000)
         assert sealed.read_text() == "x", "root with its overrides reads a 0o000 file"
+        bits = _account.securebits()
         with _account.ordinary_account():
             with pytest.raises(PermissionError):
                 sealed.read_text()
+            assert not os.access(sealed, os.R_OK), "access by the real ids answers as the open"
         assert sealed.read_text() == "x"
+        assert os.access(sealed, os.R_OK)
+        assert _account.securebits() == bits
     finally:
         restore = (_account._Data * 2)()
         _account._call("capget", header, restore)

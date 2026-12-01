@@ -225,7 +225,7 @@ def test_a_directory_it_cannot_list_is_reported(tmp_path):
     try:
         assert not os.access(locked, os.R_OK, effective_ids=True), (
             "this test needs a directory the walk cannot list, and this process "
-            "can list it anyway; running the battery as root removes the state "
+            "can list it anyway; an account the mode bits do not restrain removes the state "
             "the guard below is measuring"
         )
         found = _kinds(root, policy=LosslessPolicy.STRICT)

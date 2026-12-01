@@ -13,6 +13,10 @@ intercepted. Root still owns every file the test made, so the owner bits
 decide, which is what the Mac's account meets on its own files. It is a no op
 anywhere but Linux under root.
 
+It also sets ``SECBIT_NO_SETUID_FIXUP`` for the block, since ``access(2)``
+asked by the real ids hands root its permitted capabilities back unless that
+bit is set; with it, ``os.access`` answers as the open would.
+
 What it cannot reach: a thread that already existed keeps its capabilities,
 and a child process root launches regains them at ``execve``.
 """
@@ -32,6 +36,10 @@ _VERSION_3 = 0x20080522
 CAP_DAC_OVERRIDE = 1
 CAP_DAC_READ_SEARCH = 2
 _OVERRIDES = (1 << CAP_DAC_OVERRIDE) | (1 << CAP_DAC_READ_SEARCH)
+#: ``prctl`` options and the securebit that keeps ``access(2)`` to the effective set.
+_PR_GET_SECUREBITS = 27
+_PR_SET_SECUREBITS = 28
+SECBIT_NO_SETUID_FIXUP = 1 << 2
 
 
 class _Header(ctypes.Structure):
@@ -51,14 +59,35 @@ def applies() -> bool:
     return sys.platform.startswith("linux") and os.geteuid() == 0
 
 
+_LIBC = None
+
+
 def _libc():
-    return ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
+    """libc, loaded once: ``find_library`` launches ``ldconfig`` on every call."""
+    global _LIBC
+    if _LIBC is None:
+        _LIBC = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
+    return _LIBC
 
 
 def _call(name: str, header: _Header, data) -> None:
     if getattr(_libc(), name)(ctypes.byref(header), data) != 0:
         errno = ctypes.get_errno()
         raise OSError(errno, f"{name} failed: {os.strerror(errno)}")
+
+
+def _securebits(value: int | None = None) -> int:
+    """The calling thread's securebits, set first when ``value`` is given."""
+    libc = _libc()
+    if value is not None and libc.prctl(_PR_SET_SECUREBITS, value, 0, 0, 0) != 0:
+        errno = ctypes.get_errno()
+        raise OSError(errno, f"prctl failed: {os.strerror(errno)}")
+    return libc.prctl(_PR_GET_SECUREBITS, 0, 0, 0, 0)
+
+
+def securebits() -> int:
+    """The calling thread's securebits."""
+    return _securebits()
 
 
 def effective() -> int:
@@ -78,6 +107,8 @@ def ordinary_account() -> Iterator[None]:
     data = (_Data * 2)()
     _call("capget", header, data)
     kept = data[0].effective
+    bits = _securebits()
+    _securebits(bits | SECBIT_NO_SETUID_FIXUP)
     data[0].effective = kept & ~_OVERRIDES
     _call("capset", header, data)
     try:
@@ -87,3 +118,4 @@ def ordinary_account() -> Iterator[None]:
         _call("capget", header, restore)
         restore[0].effective = kept
         _call("capset", header, restore)
+        _securebits(bits)
