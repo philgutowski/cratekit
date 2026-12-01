@@ -430,6 +430,35 @@ def _read(data: bytes) -> tuple[list[str], int | None, list[str]]:
     return program, port, problems
 
 
+#: The wait reason the service's run keeps when a leaving file's Trash refused it
+#: (U1036), as :mod:`cratekit.swipe.auto_apply` names it; tests pin the two equal.
+TRASH_REASON = "trash-unreachable"
+
+
+def trash_row() -> dict[str, Any]:
+    """Whether the service's own last run could reach the library volume's Trash (U1036).
+
+    Read off the run the service kept, never probed here: macOS judges a Trash
+    folder by the process asking, so this terminal's answer would say nothing of
+    the service's. Before the service's first run it says so, never ok.
+    """
+    from cratekit.swipe import status as swipe_status  # noqa: PLC0415 - the seam, crossed here
+
+    title = "Trash"
+    try:
+        last = swipe_status.last_run(config.load())
+    except Exception as exc:  # noqa: BLE001 - said, as every other row is
+        return _row("swipe.trash", title, f"the service's last run could not be read ({exc})", "warn")
+    if last is None:
+        return _row("swipe.trash", title, "not read yet: the service's first run that removes a "
+                    "track asks whether it can reach the library volume's Trash")
+    outcome, reason, message = last
+    if reason == TRASH_REASON:
+        return _row("swipe.trash", title, f"the service's last run could not reach it, so nothing "
+                    f"was removed: {message}", "warn")
+    return _row("swipe.trash", title, f"the service's last run met no Trash refusal ({outcome})")
+
+
 def installed(ctx: Context) -> Envelope:
     """Read the login item, launchd, the port and the Tailscale address back, and
     write nothing."""
@@ -464,6 +493,7 @@ def installed(ctx: Context) -> Envelope:
         "argv": program, "port": asked, "problems": problems, "loaded": state,
         "answering": answering,
     }
+    rows.append(trash_row())
     tailscale = tailscale_address()
     rows.append(_row("swipe.tailscale", "tailscale",
                      tailscale["address"] or f"no address: {tailscale['said']}",
@@ -474,6 +504,7 @@ def installed(ctx: Context) -> Envelope:
 
 
 __all__ = [
-    "LABEL", "PLIST_KEYS", "SERVE_ARGV", "agent", "build_serve", "install", "installed",
-    "plist_path", "probe", "serve", "tailscale_address", "tailscale_status", "uninstall",
+    "LABEL", "PLIST_KEYS", "SERVE_ARGV", "TRASH_REASON", "agent", "build_serve", "install", "installed",
+    "plist_path", "probe", "serve", "tailscale_address", "tailscale_status", "trash_row",
+    "uninstall",
 ]

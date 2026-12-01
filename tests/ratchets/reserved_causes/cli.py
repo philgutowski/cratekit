@@ -206,6 +206,7 @@ KEBAB_LITERALS = {
         'swipe-login-item-port-unfixed',
         'swipe-login-item-unsupported',
         'swipe-login-item-unwritten',
+        'trash-unreachable',  # 2026-12-01, U1036: the wait reason --installed reads.
     ],
     'cli/setup.py': [
         'config-unusable',

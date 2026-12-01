@@ -163,7 +163,26 @@ def read(cfg: config.Config) -> dict[str, Any]:
         conn.close()
 
 
+def last_run(cfg: config.Config) -> tuple[str, str, str] | None:
+    """The latest unattended run's outcome, reason and message, read through a
+    connection that cannot write; None with no store or before the first run (U1036).
+
+    A store this build cannot read raises, as :func:`read` does.
+    """
+    path = store.store_path(cfg)
+    if not path.exists():
+        return None
+    conn = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True, timeout=5.0)
+    try:
+        row = conn.execute(
+            "SELECT outcome, reason, message FROM unattended_runs ORDER BY number DESC LIMIT 1"
+        ).fetchone()
+        return None if row is None else (str(row[0]), str(row[1]), str(row[2]))
+    finally:
+        conn.close()
+
+
 __all__ = [
-    "BACKUP_STALE", "NEEDS_PERSON", "NONE", "REASONS", "REKORDBOX_OPEN", "facts", "quiet",
-    "read", "reason",
+    "BACKUP_STALE", "NEEDS_PERSON", "NONE", "REASONS", "REKORDBOX_OPEN", "facts", "last_run",
+    "quiet", "read", "reason",
 ]

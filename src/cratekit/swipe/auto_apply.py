@@ -13,7 +13,8 @@ the copy, the rehearsal, the gate and the write handle each still refuse.
 **What waits.** Any refusal on the way is a wait, and one before the write
 writes nothing to the database: rekordbox or its agent running, a backup five days old or of
 unknown age, the library's volume away, a rehearsal that fails or differs, a
-plan that refuses, any gate but the one it answers. The reason is kept in the
+plan that refuses, a leaving file's Trash this process cannot write (U1036),
+any gate but the one it answers. The reason is kept in the
 answers store with the run, the phone's History reads it beside each waiting
 answer, and the next batch tries again. A refusal the pass makes after rows
 have left or favourites were placed is kept as ``partly applied``, said so,
@@ -75,6 +76,8 @@ REHEARSAL = "rehearsal-refused"
 PLAN = "plan-refused"
 #: The run offered another digest than the one its answer was bound to (U1010).
 STALE = "plan-changed"
+#: A leaving file's Trash this process cannot write, refused before a row left (U1036).
+TRASH = "trash-unreachable"
 
 _BY_REASON: Mapping[str, str] = {
     "rekordbox-running": REKORDBOX,
@@ -83,6 +86,7 @@ _BY_REASON: Mapping[str, str] = {
     "library-volume-unmounted": VOLUME,
     "library-volume-mismatch": VOLUME,
     "decision-digest-mismatch": STALE,
+    "trash-unavailable": TRASH,
 }
 
 #: The words a phone shows beside a waiting answer, per reason.
@@ -93,6 +97,8 @@ SAID: Mapping[str, str] = {
     REHEARSAL: "waits: the rehearsal on a copy of the library failed or differed, so nothing was written",
     PLAN: "waits: the plan refused, so nothing was written",
     STALE: "waits: the plan changed while it was approved, so nothing was written",
+    TRASH: "waits: the swipe service cannot reach the library volume's Trash, so nothing was "
+    "removed; crate swipe serve --installed on the Mac names the fix",
 }
 
 #: A waiting answer's words after a run that stopped part way.

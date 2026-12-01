@@ -216,7 +216,8 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "removed row's file moved into its own volume's Trash, never deleted, and its "
             "version tombstoned so no sync acquires it again; then each answer settled, an "
             "applied one with a record that its version is to come off the account's "
-            "playlists. A file the Trash refuses stays where it is and crate delete review "
+            "playlists. A Trash this process cannot write refuses before any row leaves; a "
+            "file the Trash refuses at the move stays where it is and crate delete review "
             "offers it; a file the deletion pass will not call the row's stays too, named. "
             "Before all of it, each vocals answer's My Tags added, vox with the model's gender "
             "for Vocals, and for No vocals the vocal My Tags the row carries taken off, each "
@@ -286,7 +287,11 @@ def _planned(cfg: config.Config, history: Any, context: Any, asked: dict[str, An
         if files and (planned.offered or planned.finishing):
             # BEFORE THE GATE, what would stop the files once the rows are gone; a pass
             # that only makes favourites or tags moves no file (U992).
-            deletion_run.assert_files_answerable(cfg, copy)
+            # The Trash each leaving file would move into included (U1036).
+            deletion_run.assert_files_answerable(
+                cfg, copy,
+                content_ids=[one.content_id for one in (*planned.offered, *planned.finishing)],
+            )
     return planned
 
 

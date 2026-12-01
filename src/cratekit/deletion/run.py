@@ -42,6 +42,7 @@ import dataclasses
 import functools
 import logging
 import os
+import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -737,6 +738,8 @@ def assert_files_answerable(
     identity_provider: session.IdentityProvider | None = None,
     mount_enumerator: session.MountEnumerator | None = None,
     stat: candidate_rules.Stat = os.stat,
+    content_ids: Iterable[str] = (),
+    home: Path | None = None,
 ) -> None:
     """Refuse now what would stop :func:`finish_removed`'s plan once the rows are gone.
 
@@ -744,8 +747,11 @@ def assert_files_answerable(
     handle, so the refusals the pass's plan would meet first refuse with nothing
     removed: every volume a rule reaches under its identity, rekordbox closed,
     the reference set over the active rows complete, and the declines and the
-    tombstones readable. A failure the move itself meets is still met after.
-    Writes nothing, the watermark included.
+    tombstones readable. With ``content_ids``, the rows about to leave or be
+    finished, the Trash each of their files would move into is asked too
+    (U1036), so a Trash this process cannot write refuses here rather than
+    leaving a removed row with its file in place. Any other failure the move
+    itself meets is still met after. Writes nothing, the watermark included.
     """
     rules = _rules(cfg, prefix_map)
     _assert_library_is_still(
@@ -757,6 +763,65 @@ def assert_files_answerable(
     )
     stores.decline_predicate(cfg)
     stores.tombstone_predicate(cfg)
+    wanted = {str(one) for one in content_ids}
+    if wanted:
+        named = [row for row in (*seen.active, *seen.removed) if row.content_id in wanted]
+        _assert_trash_reachable(cfg, named, rules=rules, home=home, stat=stat)
+
+
+#: Where a Trash refused before the write is said to be fixed (U1036). A process
+#: launchd starts is held to macOS's privacy controls, which guard a volume's
+#: Trash folder even where the database on that volume is writable.
+TRASH_ACCESS_STEPS: tuple[str, ...] = (
+    "on a Mac, give the Python that runs Cratekit, {python}, Full Disk Access in System "
+    "Settings, Privacy and Security, Full Disk Access, then restart the swipe service with "
+    "crate swipe serve --uninstall and crate swipe serve --install",
+    "or apply from Terminal with crate swipe apply, which reaches the Trash as you do",
+)
+
+
+def _assert_trash_reachable(
+    cfg: config.Config,
+    rows: Sequence[Any],
+    *,
+    rules: Sequence[locations.PrefixRule],
+    home: Path | None,
+    stat: candidate_rules.Stat,
+) -> None:
+    """Refuse, with nothing removed, when a file about to leave has no Trash this process
+    can move it into (U1036). A row with no file on this machine moves nothing, and
+    :func:`finish_removed` says it as it always has; one probe per Trash."""
+    asked: set[Path] = set()
+    for row in rows:
+        resolved = locations.resolve_recorded_path(row.recorded, root=cfg.library.root, prefix_map=rules)
+        if resolved.path is None or not os.path.lexists(resolved.path):
+            continue
+        status = trash.reachable(resolved.path, home=home, stat=stat)
+        if status.layout is not None and status.layout.root in asked:
+            continue
+        if status.layout is not None:
+            asked.add(status.layout.root)
+        if status.usable:
+            continue
+        python = os.path.realpath(sys.executable)
+        steps = tuple(step.format(python=python) for step in TRASH_ACCESS_STEPS)
+        raise refuse(
+            "trash-unavailable",
+            f"the Trash {row.recorded}'s file would move into cannot be reached by this "
+            f"process: {status.problem}. Nothing was removed, because a row taken out of the "
+            f"collection with its file left in place is what this check prevents. To fix it, "
+            f"{steps[0]}, {steps[1]}",
+            remedy=Remedy.GRANT_PATH_ACCESS,
+            steps=steps,
+            scope=Scope.RUN,
+            origin=("deletion.run",),
+            detail={
+                "content_id": row.content_id,
+                "trash": str(status.layout.files) if status.layout is not None else "",
+                "problem": status.problem,
+                "python": python,
+            },
+        )
 
 
 def _moved_to_trash(resolved: str, *, home: Path | None) -> Path | str:
