@@ -375,3 +375,21 @@ def test_a_tag_that_does_not_read_back_refuses_by_name_and_the_answer_waits(
     assert "do not read back" in out["cause"]["message"]
     assert _carried(cfg.library.db_path, "1") == set()
     assert _states(cfg) == {"1": ("waiting", "")}
+
+
+def test_a_hand_yes_on_a_row_already_tagged_adds_nothing_and_rehearses_nothing(
+    tree, db, on, tmp_path, offline
+):
+    cfg = on
+    _library(tree, db, cfg, ("1", "vox"))
+    _record(tmp_path, cfg, ("1", "vocals", "yes"))
+    refused = _gated()
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["vocals"] == [f" - track 1: {_file(cfg, '1')} (yes: no tag to add)"], shown
+    assert shown["rehearsal"]["rehearsed"] is False
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    assert _states(cfg) == {"1": ("applied", "")}
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        (count,) = conn.execute("SELECT COUNT(*) FROM djmdSongMyTag WHERE ContentID = '1'").fetchone()
+    assert count == 1
