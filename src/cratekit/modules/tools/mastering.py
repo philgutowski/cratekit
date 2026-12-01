@@ -13,8 +13,9 @@ bit depth (24 bits on a 16 bit source only makes the file larger than the WAV).
 Binaries are resolved rather than assumed on PATH, the loudness report is parsed
 as JSON, an existing output or archive entry is never overwritten or trusted by
 name, and settings are validated at construction rather than minutes into an
-encode. Every subprocess goes through an injected runner, so each decision is
-testable without encoding audio.
+encode. Every subprocess that does the work goes through an injected runner, so
+each decision is testable without encoding audio; the one exception is the
+``-version`` read a failed stage's refusal names, which runs outside it.
 """
 
 from __future__ import annotations
@@ -290,15 +291,80 @@ def apply_filter(settings: Settings, measured: Loudness) -> str:
 
 
 def encoder_args(probe: SourceProbe) -> tuple[tuple[str, ...], str, str]:
-    """``(encoder argv fragment, extra filter, human bit depth)`` for the source.
+    """``(encoder argv fragment, conversion filter, human bit depth)`` for the source.
 
     A 16 bit source is dithered back to 16: the chain runs in floating point, and
     truncating without dither adds audible distortion on quiet passages.
+
+    The conversion back to the source's rate and sample format is stated in the
+    filter chain, ending on ``aformat`` so nothing is left to negotiate, rather
+    than left to the CLI's ``-ar`` and ``-sample_fmt``: how the ffmpeg CLI fits
+    those onto a filter graph has changed between releases. The encode stage
+    failed on ffmpeg 9.0.2 (U983); which option it refused was not measured, and
+    this removes the stage's dependence on that negotiation, the likeliest cause
+    the container could read on ffmpeg 6.1. The encoder fragment names the codec
+    and, for 24 bit, the raw sample width only.
     """
     flac = ("-c:a", "flac", "-compression_level", "8")
+    rate = probe.sample_rate
     if probe.is_16_bit:
-        return flac, "aresample=out_sample_fmt=s16:dither_method=triangular_hp", "16-bit, dithered"
-    return (*flac, "-sample_fmt", "s32", "-bits_per_raw_sample", "24"), "", "24-bit"
+        return flac, (
+            f"aresample={rate}:out_sample_fmt=s16:dither_method=triangular_hp,"
+            f"aformat=sample_fmts=s16:sample_rates={rate}"
+        ), "16-bit, dithered"
+    return (*flac, "-bits_per_raw_sample", "24"), (
+        f"aresample={rate}:out_sample_fmt=s32,"
+        f"aformat=sample_fmts=s32:sample_rates={rate}"
+    ), "24-bit"
+
+
+#: How much of a failed stage's stderr a refusal carries, at most.
+STDERR_TAIL = 400
+#: How many lines naming an error a refusal keeps from before the tail.
+ERROR_LINES = 3
+_ERROR_LINE = re.compile(r"error|invalid|unable|undefined|unknown|not supported|failed", re.I)
+
+
+def stderr_excerpt(stderr_text: str) -> str:
+    """The tail of a failed stage's stderr, led by the lines naming its cause.
+
+    ffmpeg prints the cause early and a generic trailer last ("Conversion
+    failed!"), so a tail alone cut the cause off a long run (U983): the first
+    few lines naming an error are kept ahead of the tail when the tail misses
+    them.
+    """
+    text = stderr_text.strip()
+    tail = text[-STDERR_TAIL:]
+    if len(text) <= STDERR_TAIL:
+        return tail
+    head = text[: len(text) - STDERR_TAIL]
+    causes = [line.strip() for line in head.splitlines() if _ERROR_LINE.search(line)]
+    if not causes:
+        return tail
+    return " | ".join(causes[:ERROR_LINES]) + " ... " + tail
+
+
+def encoder_version(ffmpeg: str, *, timeout: float = 10.0) -> str:
+    """The version ffmpeg reports, or ``unknown`` when it cannot be read.
+
+    Named in every failed stage's refusal, so an encode broken by an upgrade of
+    the encoder is diagnosed from the message (U983). Never raises: the refusal
+    it decorates is the error the caller needs. It runs outside the injected
+    runner, since a stand-in runner answers for stages and not for the binary,
+    but with the runner's environment, credentials stripped.
+    """
+    try:
+        result = subprocess.run(
+            [ffmpeg, "-hide_banner", "-version"], capture_output=True, text=True,
+            errors="replace", timeout=timeout, check=False, env=binaries.subprocess_env(),
+        )
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "unknown"
+    first = (result.stdout or "").strip().splitlines()[:1]
+    parts = first[0].split() if first else []
+    if len(parts) >= 3 and parts[1] == "version":
+        return parts[2]
+    return "unknown"
 
 
 _JSON_BLOCK = re.compile(r"\{[^{}]*\}")
@@ -530,10 +596,8 @@ def master(
             ),
         )
         measured = _measure(intermediate, ffmpeg=ffmpeg, settings=settings, runner=runner)
-        encoder, extra_filter, depth = encoder_args(probe)
-        chain = apply_filter(settings, measured)
-        if extra_filter:
-            chain = f"{chain},{extra_filter}"
+        encoder, conversion, depth = encoder_args(probe)
+        chain = f"{apply_filter(settings, measured)},{conversion}"
         applied = _run_or_refuse(
             runner,
             Command(
@@ -541,7 +605,7 @@ def master(
                 argv=(
                     ffmpeg, "-hide_banner", "-nostats", "-y",
                     "-i", str(intermediate), "-af", chain,
-                    *encoder, "-ar", str(probe.sample_rate), str(target),
+                    *encoder, str(target),
                 ),
             ),
         )
@@ -568,7 +632,8 @@ def _run_or_refuse(runner: Runner, command: Command) -> CommandResult:
     if result.returncode != 0:
         raise MasteringRefused(
             Refusal.ENCODER_FAILED,
-            f"the {command.label} stage failed: {result.stderr.strip()[-400:]}",
+            f"the {command.label} stage failed on ffmpeg "
+            f"{encoder_version(command.argv[0])}: {stderr_excerpt(result.stderr)}",
         )
     return result
 
