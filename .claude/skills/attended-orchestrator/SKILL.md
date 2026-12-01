@@ -487,7 +487,7 @@ are the owner's to clear. A rename to the first drive's name mounts it beside
 the library under the same name with a number, so eject it the moment the
 fork ends.
 
-**`swipe unlist` reads only what changed** (U1037). It answers a synced
+**`swipe unlist` reads only what changed.** It answers a synced
 playlist from the read `sync removed` or its own last run held, for up to a
 week while the account lists it unchanged, and a run the ceiling or the hour
 stops keeps what it read, so running it again reads only the rest. Its first
