@@ -188,6 +188,18 @@ def test_a_bucket_routing_by_source_genre_has_no_split():
     assert deal_cli.energy_of(declared, routed.display, 9) == (None, False)
 
 
+def test_source_routing_alone_is_no_split_even_with_energy_on():
+    # The shipped source routed bucket also turns energy off, so this drops that
+    # line: routing then files every level by source genre, never by band.
+    text = taxonomy.shipped_template_text("default")
+    lines = text.splitlines(keepends=True)
+    start = lines.index('id = "non_electronic"\n')
+    at = next(i for i in range(start, len(lines)) if lines[i] == "energy = { enabled = false }\n")
+    declared = taxonomy.load_taxonomy("".join(lines[:at] + lines[at + 1:]))
+    assert declared.bucket("non_electronic").energy.enabled
+    assert deal_cli.energy_of(declared, "NonElectronic", 9) == (None, False)
+
+
 def test_a_taxonomy_without_three_bands_splits_nothing_and_an_unread_one_is_unknown():
     declared = _default()
     two = dataclasses.replace(
