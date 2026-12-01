@@ -1,9 +1,9 @@
 """The files' half of a restore: the tags a session kept (R-1924, U339).
 
 The analyze adopt verb writes each file's title tag and ``initialkey`` beside
-the row's ``Title``, and ``tag set`` each file's genre beside the row's
-``GenreID``; each keeps every old value in its session record before the first
-file is written, under its own key. A restore of that session replaces the
+the row's ``Title``, and ``tag set`` each file's genre and its hand mark
+(U1025) beside the row's ``GenreID``; each keeps every old value in its session
+record before the first file is written, under its own key. A restore of that session replaces the
 database, which puts the rows back; this part puts the files back from the same
 record, so the two surfaces agree again. A file is put back only in the tags its
 record kept.
@@ -48,15 +48,19 @@ RECORD_KEY = "head_adopt_before"
 GENRE_RECORD_KEY = "genre_set_before"
 
 #: Every tag a restore puts back, as ``core.tags`` names them.
-FIELDS: tuple[str, ...] = ("title", "initialkey", "genre")
+FIELDS: tuple[str, ...] = ("title", "initialkey", "genre", "genrehand")
 
 #: Each record key, the tags its entries keep, and each tag's entry key. THE
 #: TITLE TAG MAY NOT BE KEPT BLANK, since the adopt only adopts a title tag with
 #: a head; a blank genre is put back absent.
 _KEPT: Mapping[str, Mapping[str, str]] = {
     RECORD_KEY: {"title": "tag_title", "initialkey": "initialkey"},
-    GENRE_RECORD_KEY: {"genre": "genre"},
+    GENRE_RECORD_KEY: {"genre": "genre", "genrehand": "genrehand"},
 }
+
+#: Kept tags an entry may lack: ``tag set`` keeps the genre's hand mark since
+#: U1025, so an entry written before it carries none and leaves the mark as it is.
+_OPTIONAL = frozenset({"genrehand"})
 
 #: The tags whose kept value may not be blank.
 _NEVER_BLANK = frozenset({"title"})
@@ -72,6 +76,8 @@ class FileBefore:
     initialkey: str | None
     session_id: str
     genre: str | None = None
+    #: The genre's hand mark (U1025), kept by ``tag set`` beside the genre.
+    genrehand: str | None = None
 
     def value(self, name: str) -> str | None:
         return getattr(self, name)
@@ -148,8 +154,15 @@ def _entry(
 ) -> FileBefore:
     if not isinstance(entry, dict):
         raise _unreadable(record, f"entry {index} is not a mapping", key)
-    wanted = ("path", *names.values())
+    wanted = ("path", *(recorded for tag, recorded in names.items() if tag not in _OPTIONAL))
     missing = [name for name in wanted if not isinstance(entry.get(name), str)]
+    unread = [
+        recorded
+        for tag, recorded in names.items()
+        if tag in _OPTIONAL and recorded in entry and not isinstance(entry[recorded], str)
+    ]
+    if unread:
+        raise _unreadable(record, f"entry {index} has no text for {', '.join(unread)}", key)
     if missing:
         raise _unreadable(record, f"entry {index} has no text for {', '.join(missing)}", key)
     # A PATH THAT IS NOT ABSOLUTE would resolve against wherever the verb ran,
@@ -158,7 +171,7 @@ def _entry(
     # with no head, on a resolved file (review round one, U342).
     if entry["path"].strip() != entry["path"] or not Path(entry["path"]).is_absolute():
         raise _unreadable(record, f"entry {index} names no absolute path", key)
-    values = {tag: entry[recorded] for tag, recorded in names.items()}
+    values = {tag: entry[recorded] for tag, recorded in names.items() if recorded in entry}
     for tag in _NEVER_BLANK & set(values):
         if not values[tag].strip():
             raise _unreadable(record, f"entry {index} keeps a blank title tag", key)
@@ -167,6 +180,7 @@ def _entry(
         title=values.get("title"),
         initialkey=values.get("initialkey"),
         genre=values.get("genre"),
+        genrehand=values.get("genrehand"),
         session_id=record.session_id,
     )
 
