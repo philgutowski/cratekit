@@ -380,7 +380,7 @@ def test_the_gate_names_every_membership_the_step_takes_away(machine):
     machine.take_off("Deep House Low", "r1")
     _area, step, _shared = machine.plan()
     lines = mirror_edits.deletes(step.items)
-    assert lines == ["a track leaves Deep House / Low, and its genre and energy tags are cleared"]
+    assert lines == ["a track leaves Deep House / Low, and its genre and energy tags are cleared with any hand mark"]
 
 
 def test_a_short_listing_changes_nothing_in_the_library_and_undoes_nothing(machine):

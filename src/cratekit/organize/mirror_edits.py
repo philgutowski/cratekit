@@ -19,7 +19,8 @@ memberships by the rule ``route resort`` writes by, its vocal sub by the row's
 ``vox`` My Tag and never the file's score (U127, R-2062), so a membership taken
 here is never one the next resort adds back. A file whose tag did not
 take keeps its row. Nothing leaves the collection and no beat grid is written:
-the two tags are the only fields, and the writable field set refuses a tempo.
+the two tags (and on an unfile the hand mark of each it clears, U1025) are the
+only fields, and the writable field set refuses a tempo.
 An unfile cannot empty the row's genre, so the Genre column keeps its word until
 a reread. The snapshot then takes each edit (:func:`settle`), and the apply
 refuses ``decision-stale`` when the library moved since the gate.
@@ -376,7 +377,7 @@ class Change:
         if self.outcome == edits.UNFILE:
             shown["note"] = (
                 "rekordbox's Genre column keeps its word until a reread; routing reads "
-                "the file, whose genre and energy are cleared"
+                "the file, whose genre and energy are cleared with any hand mark"
             )
         return shown
 
@@ -782,6 +783,7 @@ def _write_tags(change: Change) -> bool:
     is to be (U340), so a one genre file is written exactly as before.
     """
     from cratekit.core import tags
+    from cratekit.write import hand_marks
 
     path = Path(change.path)
     pairs: list[tuple[str, object]] = [("genre", change.genre), ("energylevel", change.energy)]
@@ -789,16 +791,15 @@ def _write_tags(change: Change) -> bool:
         pairs.append(("secondgenre", change.second))
     written = {name: value for name, value in pairs if value is not None}
     cleared = [name for name, value in pairs if value is None]
-    if change.genre is None:
-        # AN UNFILE CLEARS THE GENRE'S HAND MARK WITH IT (U1025), so a genre a
-        # later pass fills in is never read as one a person set.
-        cleared.append("genrehand")
+    # A FIELD CLEARED TAKES ITS HAND MARK WITH IT (U1025), every marked field by
+    # the one table, so a value a later pass fills in is never read as a person's.
+    marks = [hand_marks.MARKS[name] for name in cleared if name in hand_marks.MARKS]
     if written and not tags.write_tags(path, written):
         return False
-    if cleared and not tags.clear_tags(path, cleared):
+    if (cleared or marks) and not tags.clear_tags(path, [*cleared, *marks]):
         return False
     return (
-        (change.genre is not None or tags.read_tag(path, "genrehand") is None)
+        not any(hand_marks.is_hand_set(path, name) for name in cleared if name in hand_marks.MARKS)
         and (tags.read_genre_from_file(path) or None) == (change.genre or None)
         and tags.read_energy_from_file(path) == change.energy
         and (tags.read_tag(path, "secondgenre") or None) == (change.second or None)
@@ -1122,7 +1123,7 @@ def deletes(planned_items: Iterable[Mapping[str, Any]]) -> list[str]:
     from cratekit.modules.outbound import mirror_edits as edits
 
     said = {
-        edits.UNFILE: ", and its genre and energy tags are cleared",
+        edits.UNFILE: ", and its genre and energy tags are cleared with any hand mark",
         edits.UNFAVOURITE: (
             ", and it stays hearted on the account, so the next sync places it again "
             "unless it is un-hearted there too"

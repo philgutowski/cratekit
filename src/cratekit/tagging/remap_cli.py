@@ -207,7 +207,8 @@ def assert_written(written: remap.Written) -> None:
         parts.append(
             f"{len(written.unrecorded)} were rewritten and read back and no record "
             f"of the rewrite could be committed, so a later run reads their genre "
-            f"as changed since by someone else: {named(written.unrecorded)}"
+            f"as agreeing while the mapping holds, and as changed since once it "
+            f"changes again: {named(written.unrecorded)}"
         )
     steps = [
         "check each named file can be written and is not open elsewhere",

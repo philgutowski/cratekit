@@ -172,6 +172,16 @@ def _summary(cfg: config.Config, job_id: str) -> dict:
     return {"corrected": corrected, "skipped": skipped, "asked": asked}
 
 
+def _by_hand(folder: str, declared) -> str:
+    """The clause an empty plan's message carries when coarse files were passed
+    over as set by hand (U1025), naming how many; empty when none was."""
+    count = sum(
+        1 for one in retag.select(Path(folder), declared=declared).passed
+        if one.reason == retag.HAND_SET
+    )
+    return f", other than {count} a person set" if count else ""
+
+
 def _empty(reason: str, detail: str) -> tuple[dict, tuple[dict[str, str], ...]]:
     """The payload and warning for a folder with no genre to correct: nothing is
     queued and the envelope says which zero, in :func:`cratekit.tagging.shell.no_op`'s
@@ -196,7 +206,8 @@ def retag_genres(ctx) -> Envelope:
         return _resume(ctx, cfg)
 
     folder = str(Path(named).expanduser().absolute())
-    plan = plan_for(folder, active_taxonomy.load(cfg))
+    declared = active_taxonomy.load(cfg)
+    plan = plan_for(folder, declared)
     # THE PLAN IS SHOWN THROUGH THE GATE LAYER (R-693), the folder in front.
     option = ctx.gate.require(_plan_gate(ctx), plan=plan, context={FOLDER_KEY: folder})
     if option == "abort":
@@ -207,8 +218,8 @@ def retag_genres(ctx) -> Envelope:
             _empty(
                 "tag-retag-nothing-coarse",
                 f"no file under {folder} carries a genre this taxonomy calls too "
-                f"coarse to be a final tag, other than one a person set, so there "
-                f"is nothing to correct",
+                f"coarse to be a final tag{_by_hand(folder, declared)}, so there is "
+                f"nothing to correct",
             )
             if Path(folder).is_dir()
             else _empty(

@@ -1845,6 +1845,20 @@ def test_an_empty_plan_is_still_asked_about_and_queues_nothing_and_says_which_ze
     queued_nothing(*answered(["tag", "retag", named], "apply"), warning)
 
 
+def test_an_empty_plan_names_how_many_coarse_files_it_passed_as_set_by_hand(
+    repair_on, folder, silence
+):
+    """U1025, review round two: the clause is said only when one was passed."""
+    place(folder, silence, "already-specific", SPECIFIC)
+    code, envelope = answered(["tag", "retag", str(folder)], "apply")
+    queued_nothing(code, envelope, "tag-retag-nothing-coarse")
+    assert "a person set" not in envelope["warnings"][0]["message"]
+    assert tags.write_tags(coarse(folder, silence, "a"), {"genrehand": "2026-11-30"})
+    code, envelope = answered(["tag", "retag", str(folder)], "apply")
+    queued_nothing(code, envelope, "tag-retag-nothing-coarse")
+    assert ", other than 1 a person set," in envelope["warnings"][0]["message"]
+
+
 def test_answering_the_confirmation_with_abort_queues_nothing_and_writes_nothing(
     repair_on, folder, silence, monkeypatch
 ):

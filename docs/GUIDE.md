@@ -1830,7 +1830,8 @@ repeatable, plans just those steps; a side with no kind named is not asked.
 - An edit on Tidal to a mirrored genre playlist retags the track: moving it
   from `Deep House Low` to `Tech House Med` gives it that genre and an energy
   that files into Med; removing it from every genre playlist clears the
-  file's genre and energy tags so `route unplaced` lists it, while
+  file's genre and energy tags, and any hand mark on them, so `route
+  unplaced` lists it, while
   rekordbox's Genre column keeps the old word until rekordbox reads the file
   again. The first organize after the
   mirror exists reads every difference as rekordbox's.
@@ -2054,8 +2055,9 @@ but no mark takes the mark alone, and its row is not written. No automatic
 pass changes a marked genre: `tag retag` passes over a marked file however
 coarse its genre (`set-by-hand`) and never asks about it, and `tag remap`
 leaves it (`set-by-hand`) even when it carries the word a tag job wrote. The
-passes that only fill a blank genre never meet one, since an unfile carried in
-from the account clears the mark with the genre. A mark is changed only
+passes that only fill a blank genre do not ask the mark; an unfile carried in
+from the account clears the mark with the genre, so they meet one only on a
+file whose genre was cleared some other way. A mark is changed only
 by choosing again, with `tag set` or the phone, which marks the new genre;
 an edit on the account that `organize` carries in, and a `taxonomy alias`
 that renames the word, are your own acts and still change it, and the mark
