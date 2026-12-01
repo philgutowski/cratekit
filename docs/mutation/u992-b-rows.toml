@@ -1,0 +1,36 @@
+name = "u992-b"
+pass_kind = "full"
+
+# The three rows u992 measured at zero, measured again once each has a test.
+
+[[rows]]
+id = "M2_only_a_waiting_favorite"
+description = "waiting: plan a favorite already settled again"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''                and one.state is answers.State.WAITING
+            ),
+            key'''
+new = '''                and True
+            ),
+            key'''
+
+[[rows]]
+id = "M8_the_placement_in_the_identity"
+description = "identity: leave the placement out of the favourites' identity"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        "added": planned.added.identity() if planned.added is not None else None,'''
+new = '''        "added": None,'''
+
+[[rows]]
+id = "M15_the_placement_read_back"
+description = "_place: ask no read back of the placement before the removal"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''    backfill.assert_read_back(done)
+    return done'''
+new = '''    return done'''
