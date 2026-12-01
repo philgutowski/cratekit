@@ -259,6 +259,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "energy_pack_before_update", "energy_no_split_shows_no_marks", "energy_undo_a_correction",
         # U1032: the deck shares the height, and the Home Screen frame.
         "spacing", "frame_standalone",
+        # U1033: the Mac's notice in plain words.
+        "status_notice",
     }
 
 
@@ -306,6 +308,22 @@ def test_the_frame_takes_the_screen_only_in_an_iphones_home_screen_app() -> None
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 6
+
+
+def test_the_notice_says_the_macs_wait_in_plain_words() -> None:
+    """U1033: the status and the counts read as a DJ says them, and the cache moved."""
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    for old in ("Waiting: the Mac needs a person", "of yours waiting", "To apply:", "(read "):
+        assert old not in script
+    assert "Object.hasOwn(WAITS, String(reason))" in script
+    for new in ("waiting until rekordbox is closed", "waiting for a fresh backup", "waiting on the Mac",
+                "waiting for your OK", "Ready to apply: ", "to apply at the next sync", ", as of "):
+        assert new in script, new
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    assert page.index('id="notice"') < page.index('id="mac-status"') < page.index('id="approve-button"')
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 7
 
 
 def _pack_constant(name: str) -> str:

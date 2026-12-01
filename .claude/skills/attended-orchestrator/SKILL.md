@@ -488,7 +488,7 @@ the library under the same name with a number, so eject it the moment the
 fork ends.
 
 **`swipe unlist` reads the account whole on every run.** Until a card
-makes it resume, it reads every synced playlist from scratch (about 2,300 calls at 743
+makes it resume (read the board for that card's state), it reads every synced playlist from scratch (about 2,300 calls at 743
 playlists, sitting 114) and keeps nothing from a run a ceiling or the hour
 stopped. Run it once, with `--calls 3000`, when the account's hour has its
 3,375 reads free (`crate doctor`'s `provider.budget` names when), and never
