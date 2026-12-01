@@ -5,7 +5,8 @@ issue: no
 ---
 
 **The mechanism.** Over an adopted binding taken under the wrong login, a
-download parks on `provider-account-mismatch`, whose step sends the person to
+download (and since R-2138, a hearts sweep, an export or a label import) parks
+on `provider-account-mismatch`, whose step sends the person to
 `crate account rebind`. The rebind now refuses over that blocked
 `acquire.download` job as open account work, and its first step, resume, parks
 again on the same mismatch. The person must cancel the download, and the rebind
