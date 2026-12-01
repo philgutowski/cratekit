@@ -163,6 +163,11 @@ class Listing:
     noted: unavailable.Sighting | None = None
     #: Whether the account no longer lists it and its id answered not found on this read.
     not_found: bool = False
+    #: Every listed track of a read whole by its provider id, as ``swipe unlist``'s
+    #: matcher reads it (U1037), so a held read answers that verb too; never digested.
+    tracks: Mapping[str, match.Wanted] = field(
+        default_factory=dict, compare=False, hash=False, repr=False
+    )
 
     def holds(self, wanted: match.Wanted) -> bool:
         """Whether this listing still holds the track, by any of the three tests.
@@ -506,12 +511,26 @@ def read_one(
             state=EMPTY,
             why="read with no tracks and nothing says it holds none",
         )
+    return whole_listing(account, name, readable)
+
+
+def whole_listing(account: str, name: str, readable: intake_cli.Readable) -> Listing:
+    """A playlist read whole as a READ listing, each track by its id as well (U1037).
+
+    Shared with ``swipe unlist``, so one read is held once and answers both verbs.
+    """
     # A ROW THE READER SET ASIDE (U213) STILL COUNTS by id, ISRC and full name.
     wanted = [intake_cli.thawed(one) for one in readable.tracks.values()]
-    wanted.extend(
+    unread = [
         match.Wanted(artist=one.artist, title=one.title, isrc=one.isrc or None, ref=one.ref)
         for one in readable.unread.values()
-    )
+    ]
+    wanted.extend(unread)
+    tracks: dict[str, match.Wanted] = {
+        str(ref): intake_cli.thawed(one) for ref, one in readable.tracks.items()
+    }
+    for ref, one in zip(readable.unread, unread, strict=True):
+        tracks.setdefault(str(ref), one)
     held = _held(wanted)
     return Listing(
         account=account,
@@ -522,6 +541,7 @@ def read_one(
         recordings=frozenset(
             recording(one) for one in wanted if one.artist.strip() and one.title.strip()
         ),
+        tracks=tracks,
     )
 
 
@@ -1110,6 +1130,6 @@ __all__ = [
     "NOT_THIS_PASS", "OFFERED", "ON_ANOTHER", "PARTIAL_READ", "READ", "SHORT", "UNMEASURED",
     "UNREADABLE", "Answer", "Downloaded", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
     "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists",
-    "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording",
+    "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording", "whole_listing",
     "recorded_twins", "removals", "synced", "tree_nodes"
 ]

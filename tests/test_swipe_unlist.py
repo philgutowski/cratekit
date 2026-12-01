@@ -7,10 +7,15 @@ recorded is put in the answers store as that verb settles it.
 
 from __future__ import annotations
 
+import json
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from cratekit.acquire import match
-from cratekit.core.cause import CratekitError
+from cratekit.core import config, jobs, provider_gate
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import account_playlists
 from cratekit.label import catalogue
@@ -19,7 +24,7 @@ from cratekit.modules.outbound import account as outbound_account
 from cratekit.modules.outbound import ledger
 from cratekit.swipe import answers, store, unlist_cli
 from cratekit.swipe import unlist as engine
-from cratekit.sync import playlists, removed
+from cratekit.sync import playlists, removed, removed_kept, unavailable
 from cratekit.sync.watermarks import WatermarkStore
 from tests.cli_drive import drive
 from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, catalogue_factory
@@ -227,11 +232,16 @@ class Scene:
         monkeypatch.setattr(catalogue, "resolve", catalogue_factory(self.catalogue))
         monkeypatch.setattr(outbound_account, "resolve", account_factory(self.account))
 
-    def lists(self, playlist_id: str, *tracks: Listed, readable: bool = True) -> None:
+    def lists(
+        self, playlist_id: str, *tracks: Listed, readable: bool = True, updated: str | None = None
+    ) -> None:
         if readable:
             self.catalogue.playlists[playlist_id] = FakePagedPlaylist(list(tracks), declared=len(tracks))
         self.catalogue.account.append(
-            AccountPlaylist(playlist_id=playlist_id, name=f"name {playlist_id}", tracks=len(tracks) or 3)
+            AccountPlaylist(
+                playlist_id=playlist_id, name=f"name {playlist_id}", tracks=len(tracks) or 3,
+                updated=updated,
+            )
         )
         self.account.playlists[playlist_id] = [one.id for one in tracks]
 
@@ -441,3 +451,163 @@ def test_the_verb_through_the_real_client_takes_off_only_what_its_reservation_na
     assert held.members == {"pl-a": ["t2"], "pl-b": []}
     assert not ledger.dislike_reserved(scene.cfg, "pl-a", ("t2",))
     assert ledger.settled_dislikes(scene.cfg) == frozenset({1})
+
+
+# ── The held reads (U1037) ───────────────────────────────────────────────────
+
+NOW = datetime(2026, 12, 1, 20, 0, tzinfo=timezone.utc)
+#: A last updated stamp long settled before every run here.
+STAMP = "2026-11-20T09:15:00+00:00"
+
+
+@pytest.fixture
+def held(scene, monkeypatch):
+    """Four synced playlists the account lists with a count and a settled stamp, one dislike,
+    and the clock both stores read pinned."""
+    clock = {"now": NOW}
+    monkeypatch.setattr(unavailable, "now", lambda: clock["now"])
+    scene.clock = clock
+    scene.lists("pl-a", Listed("t1", "Dusk"), Listed("t2", "Dawn"), updated=STAMP)
+    for one in ("pl-b", "pl-c", "pl-d"):
+        scene.lists(one, Listed(f"{one}-1", "Other"), updated=STAMP)
+    scene.synced("pl-a", "pl-b", "pl-c", "pl-d")
+    scene.disliked("Dusk")
+    return scene
+
+
+def _planned(scene) -> dict:
+    code, out = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    return out
+
+
+def _asked(scene) -> Counter:
+    return Counter(scene.catalogue.playlists_asked_for)
+
+
+def _relisted(scene, playlist_id: str, **moved) -> None:
+    scene.catalogue.account[:] = [
+        AccountPlaylist(one.playlist_id, one.name, moved.get("tracks", one.tracks),
+                        moved.get("updated", one.updated))
+        if one.playlist_id == playlist_id else one
+        for one in scene.catalogue.account
+    ]
+
+
+def test_a_held_unchanged_playlist_costs_no_call_and_the_plan_is_the_same(held):
+    first = _planned(held)
+    assert first["cause"]["detail"]["shown"]["reads"] == {"held": 0, "read": 4, "calls": 0}
+    second = _planned(held)
+    assert _asked(held) == Counter({"pl-a": 1, "pl-b": 1, "pl-c": 1, "pl-d": 1})
+    assert second["cause"]["detail"]["shown"]["reads"] == {"held": 4, "read": 0, "calls": 0}
+    assert second["cause"]["detail"]["shown"]["digest"] == first["cause"]["detail"]["shown"]["digest"]
+    code, out = _decide(second, "apply")
+    assert code == int(ExitCode.OK), out
+    assert held.account.taken == [("pl-a", ("t1",))]
+    assert ledger.settled_dislikes(held.cfg) == frozenset({1})
+
+
+@pytest.mark.parametrize("moved", [{"updated": "2026-11-30T09:15:00+00:00"}, {"tracks": 2}])
+def test_a_playlist_whose_stamp_or_count_moved_is_read_again_and_only_it(held, moved):
+    _planned(held)
+    _relisted(held, "pl-b", **moved)
+    out = _planned(held)
+    assert _asked(held) == Counter({"pl-a": 1, "pl-b": 2, "pl-c": 1, "pl-d": 1})
+    assert out["cause"]["detail"]["shown"]["reads"]["held"] == 3
+
+
+def test_a_held_read_past_six_hours_with_its_mark_unchanged_costs_no_call_until_a_week(held):
+    _planned(held)
+    held.clock["now"] = NOW + removed_kept.HELD_FOR + timedelta(hours=1)
+    assert _planned(held)["cause"]["detail"]["shown"]["reads"]["held"] == 4
+    held.clock["now"] = NOW + removed_kept.MARKED_FOR
+    assert _planned(held)["cause"]["detail"]["shown"]["reads"]["held"] == 0
+    assert set(_asked(held).values()) == {2}
+
+
+def test_a_playlist_not_read_whole_now_drops_its_held_read_and_settles_nothing(held):
+    _planned(held)
+    _relisted(held, "pl-c", updated="2026-11-30T09:15:00+00:00")
+    held.catalogue.playlists["pl-c"] = FakePagedPlaylist([Listed("x", "Other")], declared=2)
+    out = _planned(held)
+    assert out["cause"]["detail"]["shown"]["left alone"] == {"name pl-c": "listed 1 of the 2 tracks it declares"}
+    _relisted(held, "pl-c", updated=STAMP)
+    _planned(held)
+    assert _asked(held)["pl-c"] == 3
+
+
+def test_a_run_stopped_at_its_ceiling_and_continued_reads_no_playlist_twice(held, monkeypatch):
+    reader = held.catalogue.playlist_for
+    ceiling = {"left": 2}
+
+    def playlist_for(reference: str):
+        if ceiling["left"] == 0:
+            said = "this command made its ceiling of provider calls"
+            raise jobs.Parked(refuse(provider_gate.CEILING, said).cause)
+        ceiling["left"] -= 1
+        return reader(reference)
+
+    monkeypatch.setattr(held.catalogue, "playlist_for", playlist_for)
+    code, out = drive(VERB)
+    assert code == int(ExitCode.REFUSED_BY_POLICY), out
+    assert out["cause"]["reason"] == provider_gate.CEILING
+    assert "2 synced playlist(s) read whole on this run are held" in out["cause"]["message"]
+    assert out["cause"]["detail"]["kept"] == 2
+    ceiling["left"] = -1
+    out = _planned(held)
+    assert set(_asked(held).values()) == {1} and len(_asked(held)) == 4
+    assert out["cause"]["detail"]["shown"]["reads"] == {"held": 2, "read": 2, "calls": 0}
+
+
+def test_the_report_carries_the_calls_the_command_spent(held, monkeypatch):
+    monkeypatch.setattr(provider_gate, "command_spent", lambda: 9)
+    assert _planned(held)["cause"]["detail"]["shown"]["reads"] == {"held": 0, "read": 4, "calls": 9}
+
+
+def test_the_playlists_a_waiting_version_was_downloaded_from_are_read_first():
+    def report(account: str, path: str) -> removed.Downloaded:
+        row = account_playlists.Row(
+            position=1, state="owned", wanted=match.Wanted(artist="Probe", title="X"),
+            paths=(path,),
+        )
+        return removed.Downloaded(account=account, name="", pass_name="p", job_id="j", rows=(row,))
+
+    found = [report("pl-a", "Music/other.flac"), report("pl-c", "Music/dusk.flac"),
+             report("pl-x", "Music/dusk.flac")]
+    waiting = [store.OffAccount(1, "11", "Probe", "Dusk", "Music/dusk.flac", "s")]
+    assert engine.ordered(waiting, found, ["pl-a", "pl-b", "pl-c"]) == ("pl-c", "pl-a", "pl-b")
+
+
+def test_a_read_sync_removed_held_answers_unlist_for_no_call_and_an_older_one_is_read(
+    installed, monkeypatch
+):
+    monkeypatch.setattr(unavailable, "now", lambda: NOW)
+    fake = FakeCatalogue()
+    fake.playlists["pl-a"] = FakePagedPlaylist(
+        [Listed("t1", "Dusk (Club Mix)", code="isrc1"), Listed("t2", "Dawn")], declared=2
+    )
+    fake.account.append(AccountPlaylist("pl-a", "A", 2, STAMP))
+    listed = removed.account_listing(fake)
+    kept = removed_kept.SyncedReads(installed)
+    (made,) = removed.read_account(fake, ["pl-a"], listed=listed, kept=kept).values()
+    kept.flush()
+
+    again = engine.read(fake, "pl-a", listed, kept=removed_kept.SyncedReads(installed))
+    fresh = engine.read(fake, "pl-a", listed)
+    assert fake.playlists_asked_for == ["pl-a", "pl-a"]
+    assert again.held and again.whole and not fresh.held
+    assert set(again.tracks) == set(made.tracks) == {"t1", "t2"}
+    for title in ("Dusk (Club Mix)", "Dusk"):
+        version = engine.Version(1, "Probe", title, match.Wanted(artist="Probe", title=title))
+        assert engine.matched(version, again.tracks) == engine.matched(version, fresh.tracks)
+    coded = engine.Version(1, "Probe", "x", match.Wanted(artist="P", title="x", isrc="ISRC1"))
+    assert engine.matched(coded, again.tracks) == (("t1",), "")
+
+    # A read held before its tracks were: sync removed still uses it, unlist reads again.
+    path = config.state_path(removed_kept.STATE_KEY, installed)
+    document = json.loads(path.read_text())
+    del document["reads"]["pl-a"]["tracks"]
+    path.write_text(json.dumps(document))
+    older = removed_kept.SyncedReads(installed)
+    assert older.get("pl-a", listed["pl-a"]) is not None
+    assert not engine.read(fake, "pl-a", listed, kept=older).held
