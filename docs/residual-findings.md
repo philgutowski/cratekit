@@ -566,3 +566,87 @@ walk reads the service's table. Ledger only.
 **Measured cost.** Maintainer facing: the guard is pinned on the Mac, not in the cloud. The reviewer drove the mutation against the three named files and the seventeen files holding every converted test, and none fails.
 
 **Closes when:** the test's `chflags` step has a Linux counterpart or the macOS table reads the row killed. Ledger only.
+
+---
+
+## R-2313. On a GitHub macOS runner the backup comparison checks a file a test says it skips
+
+**Found:** by the nightly macOS run's first full run on the U1005 branch, 2026-12-01.
+
+**The mechanism.** `tests/test_backup_comparison.py::test_nothing_changed_sends_nothing_and_says_so` (fast and full) and `::test_the_resumed_verb_says_what_the_comparison_did` fail on macos-15: the first pass reports `checked` 1 where the test expects 0. They are machine bound on Linux. The Mac recorded red lines in this file under U980 (#1116); whether they are the same ids was not measured.
+
+**Measured cost.** Three failing ids in every nightly verdict, run https://github.com/philgutowski/cratekit/actions/runs/46663587985. Not driven further.
+
+**Closes when:** the comparison or the test is read on a runner and the difference is named and fixed. Ledger only.
+
+---
+
+## R-2314. On a GitHub macOS runner the loudest window of the clip start lands at 68.5 seconds, not 60
+
+**Found:** by the nightly macOS run's first full run on the U1005 branch, 2026-12-01.
+
+**The mechanism.** `tests/test_swipe_clip_start.py::test_the_loudest_window_is_the_loud_stretch_of_the_middle` reads 68.5 where it expects 60 plus or minus 1. The runner had ffmpeg 9.0.2_1 from Homebrew; why it differs from the Mac was not measured.
+
+**Measured cost.** One failing id in every nightly verdict, run https://github.com/philgutowski/cratekit/actions/runs/46663587985. Not driven further.
+
+**Closes when:** the fixture or the window search is read against the runner's ffmpeg and the difference named. Ledger only.
+
+---
+
+## R-2315. On a GitHub macOS runner git's maintenance lock breaks the mutation driver's template copies
+
+**Found:** by the nightly macOS run's first full run on the U1005 branch, 2026-12-01.
+
+**The mechanism.** Four tests in `tests/test_mutation_driver.py` error in setup: `shutil.copytree` of a template repository meets `.git/objects/maintenance.lock` and fails on a file gone mid walk. The runner had git 2.56.1; what creates the lock, and whether the Mac's git does, was not measured.
+
+**Measured cost.** Four error ids in every nightly verdict, run https://github.com/philgutowski/cratekit/actions/runs/46663587985. 
+
+**Closes when:** the fixture makes its template repository with background maintenance off, or copies ignoring that lock. Ledger only.
+
+---
+
+## R-2316. The nightly macOS run's verdict reads red on a test bound to Phillip's Mac
+
+**Found:** at the review of #1200, U1005, 2026-12-01.
+
+**The mechanism.** `tests/test_hardware_fixtures.py::test_committed_calibration_loads` reads the timing calibration captured on Phillip's Mac (11 CPUs) and fails on a GitHub macOS runner (3 CPUs) by design. The workflow may add no skip, so `.github/workflows/macos-battery.yml` reads red on every night until that test answers a machine that is not the calibrated one.
+
+**Measured cost.** One failing id in every nightly line, read off run 46660859121 on the branch. A reader must read the line failure by failure, as METHOD-local now says, rather than take its colour.
+
+**Closes when:** the calibration test tells a machine with no calibration of its own from a broken calibration, or Phillip decides at a sitting that the nightly verdict does not stand in for the standing battery. Ledger only: the line names the failure and nothing is decided by its colour yet.
+
+---
+
+## R-2317. The nightly macOS verdict's counts and ids are junit's, not pytest's
+
+**Found:** at the review of #1200, U1005, 2026-12-01.
+
+**The mechanism.** `scripts/macos_battery_summary.py` counts the junit report: an error folds into failed, an xfail into skipped, an xpass into passed, a test failing then erroring in teardown is listed twice, and an id is `classname::name`, which pytest does not accept as a path.
+
+**Measured cost.** On a 14 item scratch suite pytest printed `6 failed, 4 passed, 1 skipped, 1 xfailed, 1 xpassed, 4 errors` and the script `4 passed, 10 failed, 2 skipped`. No decision reads the counts yet; the docstring says what they are.
+
+**Closes when:** the script reads pytest's own terminal summary or maps a junit id back to its node id. Ledger only.
+
+---
+
+## R-2318. The macOS battery workflow's text tests let some mutations of the workflow live
+
+**Found:** at the review of #1200, U1005, 2026-12-01.
+
+**The mechanism.** `tests/test_macos_battery_workflow.py` reads the workflow as YAML and its text. Round one's review killed 10 of 35 mutations; the fix round pinned the verdict lines, the summary's environment, continue on error on the three checks and the upload path. Round two drove 9 more and 8 lived: `mkdir -p "$OUT"` dropped, the save step's cache hit condition dropped, continue on error on the Verdict step or the job, `|| true` after the brew install, the Tools step moved after the suite, the summary handed another report path, and `OUT` moved back inside the checkout. A deselect through `PYTEST_ADDOPTS` in a step's environment, or a `-k` written attached, also lives. A step failing before the checks (brew, the install) leaves no verdict line in the log.
+
+**Measured cost.** No input reaches a wrong verdict today; it was measured by mutation, not by a run.
+
+**Closes when:** the no skip test reads the suite step's environment and every pytest argument, or the run itself is checked against the count of collected tests. Ledger only.
+
+---
+
+## R-2319. The nightly macOS run installs no analysis extra, so it skips the analysis tests the Mac runs
+
+**Found:** at the review of #1200, U1005, 2026-12-01.
+
+**The mechanism.** `.github/workflows/macos-battery.yml` installs `.[dev]`, as the brief asked, so librosa, scipy and soundfile are absent and eight analysis test files skip.
+
+**Measured cost.** 13 skipped on the runner against the Mac's 1; the 12 extra are those files, six of them whole modules. METHOD and METHOD-local now say so. The cache hit path of the venv cache has not run on a runner yet either.
+
+**Closes when:** the workflow installs `.[dev,analysis]` and a run reads the skips down to the Mac's, or Phillip decides the nightly run need not cover analysis. Ledger only.

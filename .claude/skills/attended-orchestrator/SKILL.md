@@ -331,7 +331,9 @@ over the `main` commit pulled, in this checkout with a clean tree, recorded
 as its one line in the sitting's section. No card is filed or kept open for
 it; a card older than that rule with nothing else owed closes against the
 line, and a card with a live step keeps the live step only. The run is
-CLAUDE.md's three commands; the full suite already runs every test file a
+CLAUDE.md's three commands; the nightly macOS run's last verdict (METHOD-local)
+is read first and named in the sitting's section, and the standing
+battery still runs. The full suite already runs every test file a
 record's OWED paragraph names, so none is run apart. The order asks for
 the counts and every failure with its test id; the orchestrator judges
 whether a failure is the card's. Take the counts from a JUnit report
