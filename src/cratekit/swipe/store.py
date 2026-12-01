@@ -401,6 +401,22 @@ def settle(store: AnswerStore, arrivals: Iterable[int], state: State, reason: st
         _move(conn, arrivals, State(state), reason)
 
 
+def keep_waiting_of(conn: sqlite3.Connection, phone: str, reason: str) -> tuple[int, ...]:
+    """Move every answer of ``phone`` still waiting to ``kept`` with ``reason`` (R-2270).
+
+    Run inside the caller's transaction, as a revoke runs it, through the one
+    guard every state change passes. Returns the arrivals it kept; an answer
+    already settled, applied or not, is left as it is.
+    """
+    arrivals = tuple(
+        int(row["arrival"]) for row in conn.execute(
+            "SELECT arrival FROM answers WHERE phone = ? AND state = ? ORDER BY arrival",
+            (phone, str(State.WAITING)))
+    )
+    _move(conn, arrivals, State.KEPT, reason)
+    return arrivals
+
+
 @dataclass(frozen=True, slots=True)
 class OffAccount:
     """One version a dislike took out of the collection, to come off the account's playlists (U991).
@@ -512,6 +528,6 @@ def deal(
 __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "SCHEMA_VERSION",
     "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply",
-    "deal", "dealt", "history", "phone_history",
+    "deal", "dealt", "history", "keep_waiting_of", "phone_history",
     "open_store", "record", "settle", "standing", "store_path",
 ]

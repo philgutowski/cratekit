@@ -228,6 +228,33 @@ def test_a_revoked_phone_cannot_record_answers(served):
         assert store.history(held) == ()
 
 
+def test_a_revoke_keeps_that_phones_waiting_answers_and_no_others(served):
+    """R-2270: a revoked phone's waiting answers are kept with the revoke's reason,
+    its answer applied before the revoke stays applied, another phone's stay waiting."""
+    lost, lost_token = _pair(served, "lost")
+    other, other_token = _pair(served, "other")
+    sent = _batch(_answer(lost, "a", "dislike"), _answer(lost, "b", "like", content_id="2"),
+                  _answer(lost, "c", "dislike", content_id="3"))
+    assert _post(served, f"{API}/answers", sent, lost_token).status == 200
+    assert _post(served, f"{API}/answers", _batch(_answer(other, "a", "dislike")),
+                 other_token).status == 200
+    with store.open_store(served.cfg) as held:
+        first = {one.answer.answer_id: one.arrival for one in store.history(held)
+                 if one.answer.phone == lost}
+        store.settle(held, (first["a"],), store.State.APPLIED)
+        phones.revoke(held, lost, NOW)
+        shown = {(one.answer.phone, one.answer.answer_id): (one.state, one.reason)
+                 for one in store.history(held)}
+        assert shown[(lost, "a")] == (store.State.APPLIED, "")
+        assert shown[(lost, "b")] == (store.State.KEPT, phones.REVOKED)
+        assert shown[(lost, "c")] == (store.State.KEPT, phones.REVOKED)
+        assert shown[(other, "a")] == (store.State.WAITING, "")
+        # A second revoke changes nothing.
+        phones.revoke(held, lost, NOW + timedelta(minutes=1))
+        assert {(one.answer.phone, one.answer.answer_id): (one.state, one.reason)
+                for one in store.history(held)} == shown
+
+
 def test_the_header_name_is_read_in_any_case(served):
     _phone, token = _pair(served)
     reply = served.handle("GET", f"{API}/genres", {"authorization": f"bearer {token}"})
