@@ -1118,10 +1118,12 @@ LATER_VERBS: tuple[Entry, ...] = (
             "serve the phone app and its routes to paired phones on the loopback address, "
             "for Tailscale's HTTPS front, until stopped"
         ),
-        module="cratekit.swipe.serve_cli", builder="build_serve", handler_key="swipe.serve",
+        module="cratekit.cli.swipe_serve", builder="build_serve", handler_key="swipe.serve",
         module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
         #: Only the module's own store; the database is read through a copy and
-        #: the clip cache read only.
+        #: the clip cache read only. With swipe.auto_apply on, its unattended run
+        #: dispatches swipe.apply, which writes under that verb's own entry,
+        #: guards and gate (U994), never under this one.
         writes=frozenset(),
         doctor_checks=("library.mounted", "rekordbox.closed"),
     ),

@@ -515,6 +515,10 @@ class SwipeConfig:
     favorite_days: int = 365
     dislike_kept_days: int = 365
     unanswered_days: int = 14
+    #: U994. Whether ``crate swipe serve`` applies a phone's answers on its own,
+    #: with nobody at the gate, after each batch it records. Off as shipped: the
+    #: answers then wait for a person to run ``crate swipe apply``.
+    auto_apply: bool = False
 
 
 @dataclass(frozen=True, slots=True)
