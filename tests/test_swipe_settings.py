@@ -473,3 +473,31 @@ def test_each_marks_commit_is_recorded_on_its_session_for_restore(tree, db, on, 
             [{"created": 0, "tree": marks.CHANGE_KEY, "updated": 1}],
         )
     ), changes
+
+
+def test_a_mark_that_does_not_read_back_after_its_commit_refuses_by_name(tree, db, monkeypatch):
+    """The read back is what stands between a commit that lost a membership and a clean report."""
+    from cratekit.core import rb_writer
+
+    context = rules.Context(settings=rules.Settings(like=rules.LIKE_PLAYLIST))
+    planned = marks.plan_marks(db, history=[_like(tree.cfg, "1", 1)], context=context)
+    monkeypatch.setattr(rb_writer, "add_memberships", lambda _db, _playlist, ids: list(ids))
+    monkeypatch.setattr(rb_writer, "commit_guarded", lambda handle, **_kw: handle.session.commit())
+    monkeypatch.setattr(marks.session, "assert_gates", _no_gates)
+    monkeypatch.setattr(marks.trees, "attached_capture", lambda gates, cfg, db: (None, None))
+    monkeypatch.setattr(marks, "_record_marks_commit", lambda *args, **kwargs: None)
+    with pytest.raises(CratekitError) as refused:
+        marks.apply_marks(tree.cfg, db, planned)
+    assert refused.value.cause.reason == "session-committed-unverified"
+    assert "Liked" in refused.value.cause.message
+
+
+class _no_gates:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def __enter__(self):
+        return None
+
+    def __exit__(self, *exc):
+        return False
