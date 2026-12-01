@@ -44,7 +44,7 @@ from urllib.parse import parse_qs, urlsplit
 from cratekit.cli.output import timestamp
 from cratekit.core import active_taxonomy, config
 from cratekit.core.cause import CratekitError
-from cratekit.swipe import answers, clips, phones, store
+from cratekit.swipe import answers, clips, phones, rules, store
 
 #: The routes' version and the prefix every route but the app's files is under.
 VERSION = 1
@@ -134,6 +134,16 @@ class _Refused(Exception):
 
 def _bad(message: str, code: str = REQUEST_INVALID) -> _Refused:
     return _Refused(_error(400, code, message))
+
+
+def swipes(context: rules.Context, phone: str) -> dict[str, str]:
+    """What this phone's like and dislike do now, for the app to say on the card (U1003).
+    Read only: no route changes a cap or a setting."""
+    cap = context.cap(phone)
+    return {
+        "like": rules.does(answers.Kind.LIKE, context.settings, cap),
+        "dislike": rules.does(answers.Kind.DISLIKE, context.settings, cap),
+    }
 
 
 def _whole(query: Mapping[str, list[str]], name: str, default: int, top: int) -> int:
@@ -314,7 +324,9 @@ class App:
                 "clip": f"{PREFIX}/clip/{row}",
                 "cover": f"{PREFIX}/cover/{row}" if cover else None,
             })
-        return _reply(200, {"left": left, "tracks": tracks})
+        with store.open_store(self.cfg) as held:
+            context = store.read_context(held, self.cfg)
+        return _reply(200, {"left": left, "tracks": tracks, "swipes": swipes(context, phone)})
 
     def _file(self, content_id: str, which: str) -> Response:
         found = cached(self.folder, content_id, which)

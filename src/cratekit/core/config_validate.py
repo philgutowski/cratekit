@@ -305,7 +305,8 @@ MAX_SWIPE_DAYS = 3650
 
 
 def _validate_swipe(data: Mapping) -> list[str]:
-    """The swipe app's waits (U986), each a whole number of days from one up.
+    """The swipe app's waits (U986), each a whole number of days from one up, and
+    what a like and a dislike do (U1003).
 
     Zero is refused, since a wait of none deals a judged track straight back,
     and so is one past ten years, which would carry a date out of range.
@@ -321,6 +322,12 @@ def _validate_swipe(data: Mapping) -> list[str]:
             problems.append(
                 f"{key} must be a whole number of days from 1 to {MAX_SWIPE_DAYS}, found {days!r}."
             )
+    # U1003: what a like and a dislike do, each one of its two words.
+    for name, allowed in (("like", ("keep", "playlist")), ("dislike", ("remove", "mark"))):
+        key = f"swipe.{name}"
+        value = _dig(data, key)
+        if value is not None and value not in allowed:
+            problems.append(f"{key} must be {' or '.join(allowed)}, found {value!r}.")
     return problems
 
 

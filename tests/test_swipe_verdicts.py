@@ -370,7 +370,9 @@ def test_the_state_entry_starts_empty_on_a_fork_and_is_never_restored():
 #: through ``sync removed``'s commit; ``tests/test_swipe_apply.py`` holds them.
 #: ``vocals.py`` is its vocals answers' plan, on that copy, and their My Tags through
 #: ``metadata mytags-vocals``'s commit (U999); ``tests/test_swipe_vocals.py`` holds it.
-READS_A_COPY = {"deal_cli.py", "plan.py", "apply.py", "apply_cli.py", "vocals.py"}
+#: ``marks.py`` plans Liked and Disliked on that copy and writes their memberships in
+#: the genre Favorites' shape (U1003); ``tests/test_swipe_settings.py`` holds it.
+READS_A_COPY = {"deal_cli.py", "plan.py", "apply.py", "apply_cli.py", "vocals.py", "marks.py"}
 
 
 def test_the_package_imports_nothing_that_reaches_rekordbox():

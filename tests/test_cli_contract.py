@@ -988,7 +988,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U986. Both read a copy of the database; with none there they refuse from the vocabulary.
         "swipe.playlists": [], "swipe.deal": ["phone-a"],
         # U993. A code and the phones list are the store alone; serve's sample is lazy.
-        "swipe.pair": [], "swipe.phones": [], "swipe.serve": _swipe_serve_stopped_at_once,
+        # U1003. A code takes the phone's cap, with no default.
+        "swipe.pair": ["--cap", "mark"], "swipe.phones": [], "swipe.serve": _swipe_serve_stopped_at_once,
         "swipe.plan": [],  # U990. An empty store plans nothing and opens no database: OK.
         "swipe.apply": [],  # U991. An empty store applies nothing and opens no database: OK.
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.

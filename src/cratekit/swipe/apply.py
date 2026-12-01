@@ -6,13 +6,21 @@ since a run that stopped after its removal committed owes the rest. One digest
 covers both, and the gate binds it.
 
 THE STANDING VOCALS ANSWERS (U999) are planned by :mod:`cratekit.swipe.vocals`
-into the same plan and the same digest, behind the same gate.
+into the same plan and the same digest, behind the same gate, and so are Liked
+and Disliked (U1003), by :mod:`cratekit.swipe.marks`: a dislike the settings or
+its phone's cap only let mark removes nothing, joins Disliked and settles
+``kept`` with the marked reason. The settings and the caps are read when the
+pass plans, and again on the write handle, so a cap lowered while an answer
+waits governs it.
 
 THE ORDER, each step one the next run can tell it reached:
 
 0. the vocal My Tags each applied vocals answer adds, through the write
    layer's guarded commit, and read back; a row this pass removes gets none,
    and a run that stops after it plans those rows as already tagged;
+0b. Liked and Disliked made where needed and given their rows in one commit,
+   then their departing rows taken out in a second, read back (U1003); a run
+   that stops after it plans the memberships as they now are;
 1. the offered rows leave the collection through ``sync removed``'s guarded
    commit (:func:`cratekit.sync.removed.commit_removal`), its session record
    naming each row with the answer that removed it;
@@ -48,7 +56,7 @@ from cratekit.cli.output import digest_of, timestamp
 from cratekit.core import config, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import rehearsal
-from cratekit.swipe import answers, plan, store, vocals
+from cratekit.swipe import answers, marks, plan, rules, store, vocals
 from cratekit.sync import removed
 from cratekit.write import trees
 
@@ -78,6 +86,8 @@ class ApplyPlan:
     finishing: tuple[plan.Planned, ...] = ()
     #: Each standing vocals answer and the tags it adds (U999).
     voiced: vocals.VocalPlan = field(default_factory=vocals.VocalPlan)
+    #: Liked and Disliked (U1003).
+    marked: marks.MarkPlan = field(default_factory=marks.MarkPlan)
     #: The removal session that took each finishing row, by arrival.
     sessions: Mapping[int, str] = field(default_factory=dict)
     digest: str = ""
@@ -97,10 +107,19 @@ class ApplyPlan:
         )
 
     @property
+    def marking(self) -> tuple[plan.Planned, ...]:
+        """The dislikes this pass marks, each settled ``kept`` with the marked reason (U1003)."""
+        return tuple(one for one in self.swiped.answers if one.answer == plan.MARKED)
+
+    @property
     def anything(self) -> bool:
-        """Whether a row leaves the collection, a removed one is finished or a vocals answer is
-        applied: all a pass writes for. A vocals answer that adds no tag is still applied."""
-        return bool(self.offered or self.finishing or self.voiced.applied)
+        """Whether a row leaves the collection, a removed one is finished, a vocals answer is
+        applied, a dislike is marked or Liked or Disliked changes: all a pass writes for. A
+        vocals answer that adds no tag is still applied."""
+        return bool(
+            self.offered or self.finishing or self.voiced.applied or self.marking
+            or self.marked.writes
+        )
 
     @property
     def answers(self) -> tuple[plan.Planned, ...]:
@@ -128,6 +147,7 @@ def identity(planned: ApplyPlan) -> dict[str, Any]:
             for one in planned.finishing
         ],
         "vocals": vocals.identity(planned.voiced),
+        "marks": marks.identity(planned.marked),
     }
 
 
@@ -162,16 +182,21 @@ def plan_apply(
     registry: tree_registry.Registry,
     records: Sequence[session.SessionRecord],
     history: Sequence[answers.Recorded],
+    context: rules.Context | None = None,
 ) -> ApplyPlan:
     """The swipe plan over the standing dislikes, and the rows a stopped pass left to finish. Reads only.
+
+    ``context`` is the settings, caps and recorded playlists as they stand now
+    (U1003); none is the shipped values with no phone capped.
 
     A ROW IS FINISHED BY THE ANSWER ITS REMOVAL NAMES, while that answer still
     waits and the row is still out of the collection, whatever answer now
     stands on the row: a later dislike from another phone is then no effect.
     """
+    context = context or rules.Context()
     swiped = plan.plan_swipe(
         cfg, db, declared=declared, registry=registry, records=records,
-        dislikes=plan.waiting_dislikes(history),
+        dislikes=plan.waiting_dislikes(history), context=context,
     )
     named = removed_by_swipe(records)
     standing = {one.arrival: one for one in swiped.answers}
@@ -187,10 +212,16 @@ def plan_apply(
         cfg, db, history=history,
         removing=[one.content_id for one in (*swiped.offered, *finishing)],
     )
+    marked = marks.plan_marks(
+        db, history=history, context=context,
+        marking=[one.arrival for one in swiped.answers if one.answer == plan.MARKED],
+        leaving=[one.content_id for one in (*swiped.offered, *finishing)],
+    )
     unsigned = ApplyPlan(
         swiped=swiped,
         finishing=finishing,
         voiced=voiced,
+        marked=marked,
         sessions={one.arrival: named[one.arrival][1] for one in finishing},
     )
     return replace(unsigned, digest=digest_of(identity(unsigned)))
@@ -211,12 +242,21 @@ def undone_after_removal(
     )
 
 
-def waiting_work(history: Sequence[answers.Recorded], records: Sequence[session.SessionRecord]) -> bool:
-    """Whether a standing dislike or vocals answer waits, or an answer a stopped pass's removal
-    names still waits."""
+def waiting_work(
+    history: Sequence[answers.Recorded],
+    records: Sequence[session.SessionRecord],
+    context: rules.Context | None = None,
+) -> bool:
+    """Whether a standing dislike or vocals answer waits, an answer a stopped pass's removal
+    names still waits, or Liked or Disliked may need a change: one is recorded, or a standing
+    answer would put a row in one (U1003)."""
     named = removed_by_swipe(records)
-    return bool(plan.waiting_dislikes(history) or vocals.standing(history)) or any(
-        one.state is answers.State.WAITING and one.arrival in named for one in history
+    context = context or rules.Context()
+    return (
+        bool(plan.waiting_dislikes(history) or vocals.standing(history))
+        or any(one.state is answers.State.WAITING and one.arrival in named for one in history)
+        or bool(context.playlists)
+        or any(marks.standing_targets(history, context).values())
     )
 
 
@@ -269,6 +309,9 @@ class Applied:
     #: The vocals answers applied, and the tags written and already carried (U999).
     voiced: tuple[plan.Planned, ...] = ()
     tagged: Mapping[str, int] = field(default_factory=dict)
+    #: The dislikes marked, and what Liked and Disliked gained and lost (U1003).
+    marking: tuple[plan.Planned, ...] = ()
+    mirrored: marks.Marked = field(default_factory=marks.Marked)
 
 
 def _reason(one: plan.Planned) -> str:
@@ -297,7 +340,7 @@ def apply(
     """
     again = plan_apply(
         cfg, db, declared=declared, registry=registry, records=records,
-        history=store.history(held),
+        history=store.history(held), context=store.read_context(held, cfg),
     )
     if again.digest != approved:
         raise refuse(
@@ -315,6 +358,10 @@ def apply(
     if done:
         deletion_run.assert_files_answerable(cfg, db)
     tagged = vocals.apply_tags(cfg, db, again.voiced)
+    marked = marks.apply_marks(
+        cfg, db, again.marked,
+        made=lambda role, playlist_id: store.record_playlist(held, role, playlist_id, now=timestamp()),
+    )
     removal = (
         _remove(cfg, db, again, declared=declared, registry=registry, analysis_roots=analysis_roots)
         if again.offered
@@ -350,6 +397,7 @@ def apply(
         settled=[
             *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in again.voiced.applied),
+            *((one.arrival, answers.State.KEPT, plan.MARKED_WHY) for one in again.marking),
             *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.voiced.settled),
         ],
         now=timestamp(),
@@ -358,7 +406,7 @@ def apply(
         removal=removal, files=files, applied=done,
         settled=again.settled + again.voiced.settled, finished=again.finishing,
         undone=tuple((one.dealt, sessions[one.arrival]) for one in done if one.arrival in moved),
-        voiced=again.voiced.applied, tagged=tagged,
+        voiced=again.voiced.applied, tagged=tagged, marking=again.marking, mirrored=marked,
     )
 
 
@@ -390,13 +438,15 @@ def _rehearse_in(
     records: Sequence[session.SessionRecord],
     history: Sequence[answers.Recorded],
     analysis_roots: Iterable[Path | str],
+    context: rules.Context | None = None,
 ) -> dict[str, Any]:
     """Plan on the area's copy, compare, remove there with the state redirected, check the copy."""
     db = rb_writer.open_db(area.database, require_closed=True, cfg=area.cfg)
     try:
         # THE LIVE CONFIGURATION PLANS, so the two plans differ only in the database.
         there = plan_apply(
-            cfg, db, declared=declared, registry=registry, records=records, history=history
+            cfg, db, declared=declared, registry=registry, records=records, history=history,
+            context=context,
         )
         if there.digest != live.digest:
             differ = rehearsal.differing(
@@ -413,6 +463,8 @@ def _rehearse_in(
             )
         with rehearsal.redirected(area):
             tagged = vocals.apply_tags(area.cfg, db, there.voiced)
+            # The copy's playlists are never recorded: the store is the live library's.
+            marked = marks.apply_marks(area.cfg, db, there.marked)
             done = (
                 _remove(
                     area.cfg, db, there, declared=declared, registry=registry,
@@ -438,6 +490,8 @@ def _rehearse_in(
         "rows deleted": sum(done.deleted.values()) if done is not None else 0,
         "memberships renumbered": done.renumbered if done is not None else 0,
         "vocal tags added": tagged["written"],
+        "liked and disliked added": marked.added,
+        "liked and disliked removed": marked.removed,
         "integrity": "ok",
     }
 
@@ -448,8 +502,12 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
     NOTHING LIVE IS WRITTEN, witnessed before and after. A pass that removes no
     row has nothing to rehearse and says so. A failure keeps the area and names it.
     """
-    if not live.offered and not live.voiced.writes:
-        return {"rehearsed": False, "why": "no row leaves the collection and no tag is added on this pass"}
+    if not live.offered and not live.voiced.writes and not live.marked.writes:
+        return {
+            "rehearsed": False,
+            "why": "no row leaves the collection, no tag is added and Liked and Disliked stay as "
+            "they are on this pass",
+        }
     before = rehearsal.witness(cfg, ())
     area = rehearsal.open_area(cfg, run_id)
     kept = [str(path) for path in area.paths]

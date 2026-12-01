@@ -121,7 +121,10 @@ def payload(planned: Any) -> dict[str, Any]:
         "items": [{"action": one.answer, **one.identity()} for one in planned.answers],
         "totals": {
             "count": len(planned.answers),
-            **{kind: planned.count(kind) for kind in (plan.OFFERED, plan.KEPT, plan.LEFT, plan.NO_EFFECT)},
+            **{
+                kind: planned.count(kind)
+                for kind in (plan.OFFERED, plan.MARKED, plan.KEPT, plan.LEFT, plan.NO_EFFECT)
+            },
             "memberships renumbered": planned.renumbered,
         },
         "chunk": None,
@@ -136,6 +139,7 @@ def plan_verb(ctx: Any) -> Envelope:
     cfg = config.load()
     with store.open_store(cfg) as held:
         dislikes = plan.waiting_dislikes(store.history(held))
+        context = store.read_context(held, cfg)
     if not dislikes:
         return ctx.envelope(data=payload(plan.digested(plan.SwipePlan())), outcome=Outcome.NO_OP)
     declared = active_taxonomy.load(cfg)
@@ -143,6 +147,7 @@ def plan_verb(ctx: Any) -> Envelope:
     records, _unreadable = session.scan_log(cfg)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         planned = plan.plan_swipe(
-            cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes
+            cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes,
+            context=context,
         )
     return ctx.envelope(data=payload(planned))

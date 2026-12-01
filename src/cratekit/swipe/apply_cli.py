@@ -29,7 +29,7 @@ from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome
 from cratekit.swipe import apply as engine
-from cratekit.swipe import plan, store, vocals
+from cratekit.swipe import marks, plan, store, vocals
 
 #: The explicit gate a disliked row's removal and its file's move are asked behind.
 CONFIRM_GATE = "swipe.apply.confirm"
@@ -74,10 +74,16 @@ def payload(planned: engine.ApplyPlan) -> dict[str, Any]:
             **{
                 kind: sum(1 for item in items if item["action"] == kind)
                 for kind in (
-                    plan.OFFERED, engine.FINISH, vocals.VOCALS, plan.KEPT, plan.LEFT, plan.NO_EFFECT
+                    plan.OFFERED, engine.FINISH, vocals.VOCALS, plan.MARKED, plan.KEPT, plan.LEFT,
+                    plan.NO_EFFECT,
                 )
             },
             "memberships renumbered": planned.swiped.renumbered,
+            **{
+                f"{marks.NAMES[one.role]} {doing}": len(rows)
+                for one in planned.marked.mirrors
+                for doing, rows in (("added", one.adds), ("removed", one.removes))
+            },
         },
         "chunk": None,
     }
@@ -102,6 +108,14 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             f"{shown(one)} ({one.answer}, {one.why})"
             for one in planned.swiped.answers
             if one.answer in (plan.NO_EFFECT, plan.LEFT) and one.arrival not in planned.sessions
+        ],
+        "marked": [f"{shown(one)} ({one.why})" for one in planned.marking],
+        "liked and disliked": [
+            f"{marks.NAMES[one.role]}"
+            + (f" (row {one.playlist_id})" if one.playlist_id else ", made on this pass")
+            + f": {len(one.adds)} added, {len(one.removes)} taken out"
+            for one in planned.marked.mirrors
+            if one.adds or one.removes
         ],
         "vocals": [
             f"{shown(one)} ({one.dealt.value}: "
@@ -128,7 +142,10 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "playlists. A file the Trash refuses stays where it is and crate delete review "
             "offers it; a file the deletion pass will not call the row's stays too, named. "
             "Before all of it, each vocals answer's My Tags added, vox with the model's gender "
-            "for Vocals, none for No vocals, never removed and never written to the file"
+            "for Vocals, none for No vocals, never removed and never written to the file; "
+            "and each liked or marked track put in Liked or Disliked, at the playlist root, "
+            "made the first time it is needed, and each whose answer changed taken out. A "
+            "marked dislike removes nothing and reads kept"
         ),
     }
 
@@ -152,9 +169,10 @@ def swipe_apply(ctx) -> Envelope:
     cfg = config.load()
     with store.open_store(cfg) as held:
         history = store.history(held)
+        context = store.read_context(held, cfg)
     records, unreadable = session.scan_log(cfg)
     warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
-    if not engine.waiting_work(history, records):
+    if not engine.waiting_work(history, records, context):
         return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
     asked = {
         "declared": active_taxonomy.load(cfg),
@@ -164,7 +182,7 @@ def swipe_apply(ctx) -> Envelope:
     from cratekit.deletion import run as deletion_run
 
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
-        planned = engine.plan_apply(cfg, copy, history=history, **asked)
+        planned = engine.plan_apply(cfg, copy, history=history, context=context, **asked)
         if planned.offered or planned.finishing:
             # BEFORE THE GATE, what would stop the files once the rows are gone.
             deletion_run.assert_files_answerable(cfg, copy)
@@ -175,7 +193,8 @@ def swipe_apply(ctx) -> Envelope:
     _preconditions(cfg)
     roots = analysis_store.watch_roots(cfg)
     rehearsed = engine.rehearse(
-        cfg, ctx.run.run_id, planned, analysis_roots=roots, history=history, **asked
+        cfg, ctx.run.run_id, planned, analysis_roots=roots, history=history, context=context,
+        **asked,
     )
     if ctx.gate.require(_gate(ctx.entry), plan=data, context=facts(planned, rehearsed)) != "apply":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
@@ -260,7 +279,9 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"renumbered, each read back; {trashed} file(s) moved to the Trash and "
                 f"{tombstoned} version(s) tombstoned; {len(done.settled)} answer(s) kept or of "
                 f"no effect, each with its reason; {len(done.voiced)} vocals answer(s) applied, "
-                f"{done.tagged.get('written', 0)} vocal My Tag(s) added"
+                f"{done.tagged.get('written', 0)} vocal My Tag(s) added; {len(done.marking)} "
+                f"dislike(s) marked, {done.mirrored.added} membership(s) added to Liked or "
+                f"Disliked and {done.mirrored.removed} taken out"
                 + (
                     f". A restore of session {removal.session_id} brings the rows back; the "
                     f"files stay in the Trash and the tombstones stand until revoked"
