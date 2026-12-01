@@ -1948,7 +1948,9 @@ Before any of the three, the files backup proves the root is the library,
 since an empty folder left where an unmounted volume was would otherwise be
 mirrored as a library with no files, moving the whole remote into the
 archive. It refuses `library-root-foreign` when the library's recorded volume
-identity is read and is not the root's, and `library-root-unproven` when the
+identity is read and is not the root's. Once the two destinations are read as
+this library's (below, which is checked before the root's files), it refuses
+`library-root-unproven` when the
 root holds no file at all, none outside the library's own state folder while
 the last completed backup held some, or under a tenth of what it held. The
 refused files backup sends no file, archives nothing and leaves the files age
@@ -1979,7 +1981,11 @@ archive root once a backup since the markers were introduced has completed); it 
 when one cannot be listed, a skip and a quick run included, since each lists
 the two top folders. Nothing is sent or archived either way. An empty or
 absent folder is claimed by the first backup to it, and a mirror this library
-wrote before the markers existed is claimed with no step. A library whose
+wrote before the markers existed is claimed with no step while the record
+naming it is readable, which is the library's own state folder: a root that is
+an emptied mount point has none, so a mirror with no marker is refused
+`backup-destination-foreign` there before `library-root-unproven` is reached,
+sending and archiving nothing. A library whose
 `volume_id` is not a plain name, a UUID or serial, writes no marker and is
 warned: nothing then keeps another library off its destinations, and a first
 backup of it cut off part way is refused when retried, which an empty folder
@@ -2408,7 +2414,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
 | `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
 | `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |
-| `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. |
+| `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. On a root that is an empty mount point, a mirror holding files and no marker is refused `backup-destination-foreign` first: mounting the volume answers that too. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |
 | A tree "unconverged" | `crate converge`, `crate rebuild`, `crate converge`. Lines reading `untagged:` are settled by tagging or taking out, not by the rebuild. |

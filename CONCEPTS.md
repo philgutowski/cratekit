@@ -709,7 +709,8 @@ agree; an entry they disagree on is a **doubt** that matches nothing.
 ### Census
 How many files outside the library's own state folder the last completed
 files backup walked, for this library root and mirror (installation state,
-never removed before a transfer, unlike the backup record). A backup refuses
+never removed before a transfer, unlike the backup record). A backup, once its
+destinations are read as this library's, refuses
 `library-root-unproven` when the root holds none of the library's files while
 the census, or failing it the record or the library's files fact, says a
 backup held some, or under a tenth of the census; `library-root-foreign` when
