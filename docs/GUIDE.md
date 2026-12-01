@@ -1743,8 +1743,17 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   tailscale serve status
   ```
 
+  With Tailscale's Mac app rather than its command line install, the
+  `tailscale` command is the one inside the app,
+  `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
+
   `status` prints the Mac's private HTTPS address. Open it in the phone's
-  browser, type the code `swipe pair` shows, and the phone is paired. Never use
+  browser and add it to the Home Screen (Share, Add to Home Screen) first,
+  then open the app from the Home Screen, type the code `swipe pair` shows,
+  and the phone is paired. On an iPhone the Home Screen app keeps its own
+  storage, apart from Safari's, so a pairing made in Safari does not carry
+  over and the app asks for a code of its own; `swipe phones --revoke` then
+  takes away the Safari pairing nobody uses. Never use
   `tailscale funnel`, which would put the service on the public internet.
   `tailscale serve reset` takes the front down.
 
@@ -1773,7 +1782,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   covers already loaded, so the next card is there the moment you swipe. When
   the network is slow you keep swiping through those; when they run out the
   screen says it is loading, and an empty source says so with its own screen.
-- **A pack, offline.** Added to the Home Screen (Share, Add to Home Screen),
+- **A pack, offline.** Airplane mode leaves Wi-Fi on when it was on before,
+  so to swipe offline turn Wi-Fi off as well. Added to the Home Screen (Share, Add to Home Screen),
   the app opens with no connection: its own files are kept by a service
   worker, and the phone carries a pack of 100 tracks with their clips and
   covers in the browser's own storage, topped up in deals of six whenever it
