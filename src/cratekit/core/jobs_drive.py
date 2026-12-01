@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
-from cratekit.core import config
+from cratekit.core import config, secrets
 from cratekit.core import jobs as _jobs
 from cratekit.core.cause import Cause, CratekitError, Remediation, Scope, refuse
 from cratekit.core.exit_codes import Remedy
@@ -453,6 +453,13 @@ def drive(
                     result.declined += 1
                     continue
                 except CratekitError as exc:
+                    if exc.cause.reason == secrets.APPROVAL_NEEDED:
+                        # The keychain would ask a person nobody is here to be
+                        # (U1013): a fact about the run, parked so one resume
+                        # after the allow redoes every item, in any worker.
+                        release_claims(store, job_id, driver=driver)
+                        result.job = block(store, job_id, _parked_cause(exc.cause, job_id))
+                        return result
                     failed(item, exc.cause.at("jobs.drive"))
                     continue
                 except Exception as exc:  # noqa: BLE001 - the item boundary converts

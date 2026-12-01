@@ -670,3 +670,244 @@ battery reads the test green at the next attended sitting.
 **Measured cost.** Time only, driven with a night record planted through the verb's own writer: warm medians of about 430 ms against about 230 ms with no waiting record. U1004's guard covers the states with no waiting pass.
 
 **Closes when:** the landing check reads `landings_of_pass` from a module that does not import the write package, and the probe in `tests/test_cli_lazy.py` plants a waiting record. Ledger only, since the cost is time.
+
+---
+
+## R-2321. A job run under nohup from a shell with a terminal is decided attended, so its keychain read may still prompt
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `secrets.attended` is the gates' controlling terminal test (`core/terminal.py`). A command started under `nohup` from a terminal keeps that terminal, so it reads the keychain with prompts allowed; the brief named such a job as unattended. A worker the job engine spawns runs in a new session and is decided unattended, as is the launchd night.
+
+**Measured cost.** Driven in a pty under `nohup` with standard input null: the read was made with interaction allowed. Whether a sitting's own shells hold a terminal on the Mac was not measured; a person at that terminal can answer the prompt, so the cost is a wait, not a wrong answer. The guide says a command typed at a terminal may still ask, even under `nohup`.
+
+**Closes when:** a run can say it is unattended (a flag or an environment variable the night and the job engine set) and the keychain read honours it. Ledger only.
+
+---
+
+## R-2322. crate keychain allow exits 0 with outcome ok while a row says an item is still closed, and its human output drops why nothing was asked
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `cli/verbs/keychain.py` returns an ok envelope whatever the rows say; a `needs-approval` or `denied` row is a `fail` row under an ok headline. `summary.said`, `interpreter` and `asked` are not rendered for a person.
+
+**Measured cost.** Driven: unattended, the human output reads `keychain.allow: ok` above `[FAIL] keychain.provider-session: needs-approval`, exit 0; with Deny the same. Each row tells the truth, so nobody is told something false, only something mixed.
+
+**Closes when:** the verb ends with a warning, or a non zero code, when any row is not readable, and the human rendering says who was asked. Ledger only.
+
+---
+
+## R-2323. A keychain save macOS admits whose read back it then refuses says nothing was read or changed, after changing the item
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `secrets._mac_save` updates in place, then reads the value back with the same interaction rule. If macOS admits the update and refuses the read, `_approval_needed(name, "read")` says "Nothing was read or changed", and the index is not told the name.
+
+**Measured cost.** Driven only over a double that admits any update: exit 30 `keychain-approval-needed`, the false sentence, the item holding the new value. Whether macOS gates update and read differently for one program was not measured.
+
+**Closes when:** the read back's refusal after a successful update says the value was saved and only its read back was refused, or the Mac shows the two are gated alike. Ledger only.
+
+---
+
+## R-2324. The keychain seam is chosen only for keyring's macOS backend, so a chainer backend or a seam that cannot load falls back to delete and add without a word
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `secrets._security` returns the seam only when `keyring.get_keyring()` is `keyring.backends.macOS.Keyring`, and None on any exception. A keyring configured with its chainer backend on the Mac, or a framework that fails to load, uses keyring's save, which deletes and adds, and doctor's `keychain.approval` reads "not asserted: this keychain backend keeps no list".
+
+**Measured cost.** Driven with the chainer backend: the seam is not chosen and doctor says not asserted. Whether any of the three interpreters on the Mac resolves a chainer was not measured; the default resolves the macOS backend.
+
+**Closes when:** on macOS the seam is chosen whenever the Security framework loads, or doctor fails when it is not chosen on Darwin. Ledger only.
+
+---
+
+## R-2325. A locked login keychain answers the same status as an item needing approval, so the unattended refusal may name Always Allow where unlocking is the remedy
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** With interaction not allowed, macOS answers `errSecInteractionNotAllowed` (-25308) both when an item's access list would prompt and when the keychain is locked. `secrets._mac_read` maps that status to `keychain-approval-needed`, whose step is `crate keychain allow`.
+
+**Measured cost.** Not driven: the container has no keychain. On the Mac, a night run while the login keychain is locked would be told to allow the program, and running the allow command at a terminal would prompt to unlock, which also clears it, so the remedy still works by another road.
+
+**Closes when:** the refusal reads the keychain's lock state (`SecKeychainGetStatus`) and names unlocking when it is locked, proven at an attended sitting. Ledger only.
+
+---
+
+## R-2326. A heart put back between a failed unheart and its rerun is taken by a second dislike of the same track
+
+**Found:** at round two of the review of #1166, U1002, 2026-12-01.
+
+**The mechanism.** Two disliked favourites that match one heart take it off
+once in a pass. If that pass fails after the first took it and before it
+settled, and a person hearts the track again before the rerun, the first
+version is left (a heart was taken for it) but the second matches the heart
+and takes it (`swipe/unheart.py`, `plan`).
+
+**Measured cost.** Driven on the engine with hand built versions: the plan
+was the first left, the second take off. The producer, a person hearting the
+track in that window, was not driven, and two dislikes of one track on two
+rows is itself rare.
+
+**Closes when:** a heart the ledger records as taken for any version is
+never taken again by another. Ledger only.
+
+---
+
+## R-2327. A favourite the library keeps under a differently spelled name does not keep a disliked twin's heart
+
+**Found:** at round two of the review of #1166, U1002, 2026-12-01.
+
+**The mechanism.** `swipe apply` records a removed favourite as no favourite,
+so its heart stays, when a favourite the library keeps carries the same
+folded artist and title (`swipe/apply.py`, `favourites_among`). A kept twin
+with no artist where the removed row names one, or titled with its mix
+("track 1 (Original Mix)"), does not agree, so the removed row is recorded a
+favourite and `swipe unheart` may take a heart the twin also stands for.
+
+**Measured cost.** Driven to the record only: both runs recorded the removed
+row a favourite. The unheart half was not driven for these inputs. A heart
+taken this way leaves the ledger's recorded hearts, so the next `sync
+favorites` hearts it again if it matches the twin; that heal was not driven.
+
+**Closes when:** the comparison reads the twin's ISRC from its file, or
+Phillip asks for a looser name test. Ledger only.
+
+---
+
+## R-2328. A disliked favourite the hearts job downloaded is matched by artist and title alone, and a miss settles for good
+
+**Found:** at the review of #1166, U1002, 2026-12-01.
+
+**The mechanism.** `swipe unheart` takes each version's provider id and ISRC
+from the download report `removed.downloaded` reads, and that reader names no
+report for a file the hearts job downloaded (`account_playlists._named`
+returns None for a hearts job). Such a version is matched by its folded
+artist and full title alone. When the account spells the artist differently
+(a guest artist on one side only), nothing matches, the gate says the account
+hearts no disliked favourite, and answering it settles the version
+(`swipe/unheart.py`, `plan`).
+
+**Measured cost.** Driven by the reviewer on a fixture: the heart stays on the
+account, and no later pass asks again. How often the live library's hearts
+downloads differ in artist spelling is unmeasured. The heart staying is the
+conservative direction, never a heart wrongly taken.
+
+**Closes when:** the hearts job's downloads are named in the session records
+with their provider id and ISRC, or a miss stays queued. Ledger only.
+
+---
+
+## R-2329. analyze adopt names head-at-end for a stamp refused for another cause, and still stamps a second head on a key and tempo in lower case or uneven spacing
+
+**Found:** at review round two of #1220, U1018, 2026-12-01.
+
+**The mechanism.** `analysis/head_adopt.py`, `_shapes`: `head-unread` reads a
+leading head only in the spaced, upper case form the engine writes, so
+`13a - 124 - Romeo`, `13A-124 - Mike`, `13A  - 124 - Quebec` and
+`8a - 125 - Lima` are stamped a second head, as on main (R-1986's class).
+`refused_stamp` reads a trailing head loosely, so a title the stamp refused
+for another cause that also ends like a head, ` Oscar - 3a - 12` set with a
+leading blank in the database, is named `head-at-end`.
+
+**Measured cost.** Driven at review round two through the native landing, the
+visit and the gate: the four titles take a second head in the row, the title
+tag and the key tag, restorable from the session record; round one's wider
+pattern left them, at the price of leaving 19 of 62 shapes main stamped. The
+false reason is a word on a row left; the native landing strips the leading
+blank, so it did not produce it. No back catalogue title of either shape was
+measured; the attended title audit can count stamped items whose old title
+begins with digits and a letter at its gate.
+
+**Closes when:** the audit measures how many live titles carry such a shape,
+and the leading pattern is widened to what it finds, or R-1986 closes in
+`stamp_head`. Ledger only.
+
+---
+
+## R-2330. analyze adopt --library prints a gate and an answer of about two megabytes over five thousand rows, and its left counts as a Python dict
+
+**Found:** at review round one of #1220, U1018, 2026-12-01.
+
+**The mechanism.** `analysis/head_adopt_cli.py` puts every item of the plan in
+the gate's shown plan and in the answer's `data.items`, as every plan verb does
+through `tagging/plan_verbs.py`, `payload`. Over a pass that is tens of rows;
+over the whole library it is every active row. The human gate renders the
+`changes` mapping's `left` value with Python's own repr, `{'not-analysed': 3}`.
+
+**Measured cost.** Driven at review round one on one container over 5,014 rows
+(1,504 stamped, 503 not analysed, real FLAC copies): the gate envelope was
+2,341,397 bytes of JSON, the human gate 1,965,271 bytes in 5,071 lines, the
+answer 2.34 MB again. Gate 1.29 to 1.67 s over 3 runs, apply 3.72 s for 1,508
+writes, restore 1.1 s, peak RSS 247 MB, so linear and no time cost. A
+rehearsed sitting prints the plan three times, near 14 MB at a live library's
+size. Nothing is lost or written wrong; a person reading the gate scrolls.
+
+**Closes when:** the library gate shows the counts and the writing items, the
+rows left summarised by reason with their identifiers on request, and the human
+gate renders `left` as words. Ledger only.
+
+---
+
+## R-2331. analyze adopt's outside-root leave reads a gone volume as outside, misses dots after a link below the root, and changes what every scope leaves
+
+**Found:** at review round two of #1220, U1018, 2026-12-01.
+
+**The mechanism.** `analysis/head_adopt.py`, `_resolved`, leaves a row whose
+resolved file `adopt/scan.py` `within_root` does not place under the library
+root. It is shared by every scope, so the session, pass and INBOX / Analyze
+scopes leave such a row too, where main stamped it; the brief asked for the
+other scopes to plan exactly as before. `within_root` reads names before it
+asks the disk, so a recorded path `<root>/link/../X.flac`, with `link` a link
+to a folder outside the root, reads as inside and its file is written; and a
+root reached by a link whose volume is gone answers `outside-root` where the
+file is only missing.
+
+**Measured cost.** Driven at review round two on `_resolved` and through the
+verb with rows moved by SQL: a rule target outside the root is left in every
+scope (main wrote it); the link and dots path is written outside the root on
+main and on the branch alike; the gone volume is named `outside-root` instead
+of `file-missing`, and nothing is written. A landing's own rows are recorded
+under the root by name and never reach the walk; no producer of a hand added
+row under a rule out of the root, of a dotted recorded path, or of a missing
+volume at plan time was driven.
+
+**Closes when:** `within_root` resolves a path's links before it compares
+names, a directory that cannot be asked is named as unread rather than
+outside, and the record says whether the landing scopes keep the leave.
+Ledger only.
+
+---
+
+## R-2332. The swipe app's Safari tab floor also applies where nothing is drawn under the status area
+
+**Found:** at the build and review of #1235, U1020, 2026-12-01.
+
+**The mechanism.** The 62px top floor is gated on WebKit and `display-mode: browser`, which CSS cannot narrow further. So it also applies to Chrome and Firefox on iOS (WebKit, their toolbar above the page), Safari with its address bar at the top, Safari in landscape, and an iPhone with no Dynamic Island (the SE's status bar is 20px).
+
+**Measured cost.** Not driven, since no WebKit runs in the container: at most a 62px gap above the top bar in those layouts, the card keeping the rest of the height. Nothing is hidden or untappable.
+
+**Closes when:** Phillip's iPhone shows how much the gap costs in those layouts, and a narrower gate (a script reading the visual viewport, say) is chosen if it matters. Ledger only.
+
+---
+
+## R-2333. The swipe app's glow is clipped to its 520px column on a wide screen
+
+**Found:** at the review of #1235, U1020, 2026-12-01.
+
+**The mechanism.** U1020 made `#app::before` absolute rather than fixed, so Safari no longer tints its top bar from it. `#app` has `overflow: hidden` and a 520px maximum width, so on a screen wider than that the glow is sized to and clipped by the column.
+
+**Measured cost.** Driven by the review with screenshots: at 390 wide the two differ by at most 3 per channel; at 1024 wide the glow is a tinted column with hard vertical edges. An iPad or desktop only, cosmetic.
+
+**Closes when:** the glow is drawn by an element that spans the viewport without being fixed, or the column look is accepted. Ledger only.
+
+---
+
+## R-2334. The swipe app's sheets still start under Safari's blurred status area in a Safari tab
+
+**Found:** at the review of #1235, U1020, 2026-12-01.
+
+**The mechanism.** U1020 keeps the top bar below a 62px floor in an iPhone Safari tab, where the status area reports no inset. `.sheet` in `src/cratekit/swipe/web/app.css` still pads its top with `env(safe-area-inset-top)` alone, so the History, Source and Genre sheets start at the top edge there.
+
+**Measured cost.** Driven with the `top_inset` scenario's WebKit emulation: the close button's top is at 10px and the heading's at 15.5px in a Safari tab, under the blur; in the Home Screen app they sit at 69px. The card named only the top bar, and #1236 edits the same files next, so it was left. Nothing is lost; the close button reads washed out.
+
+**Closes when:** `.sheet` pads `max(env(safe-area-inset-top), var(--top-floor))`, with a scenario that opens a sheet in a Safari tab. Ledger only.

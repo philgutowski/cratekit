@@ -142,6 +142,21 @@ class NameTemplate:
         text = (marker or "").strip()
         return cls.lossy(text) if text else cls()
 
+    def unread_head(self, name: str) -> str:
+        """Where ``name`` carries a key and a tempo this template's parser does not
+        read as its head (U1018): ``front``, ``end``, or empty.
+
+        ``front`` is the spaced, upper case form this engine writes, after any
+        bracketed marker, its key's number off the wheel or with nothing after
+        its tempo (R-1986); ``end`` is any key and tempo at the end, spaced or
+        not, in either case (R-1989). Asked of a name :func:`parse_head` reads no
+        head in, so a caller can say why it gave such a name no head.
+        """
+        front, end = _unread_head_res(self)
+        if front.match(name):
+            return "front"
+        return "end" if end.search(name) else ""
+
     def __post_init__(self) -> None:
         for name in self.head_fields:
             if name not in HEAD_FIELDS:
@@ -289,6 +304,19 @@ def _leading_head_res(template: NameTemplate) -> tuple[re.Pattern[str], ...]:
         first = "|".join(re.escape(r.literal) for r in template.markers)
         out.append(re.compile(rf"^\s*(?={first}){markers}"))
     return tuple(out)
+
+
+@lru_cache(maxsize=None)
+def _unread_head_res(template: NameTemplate) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """:meth:`NameTemplate.unread_head`'s two shapes, read loosely about the key's
+    number on purpose: a head off the wheel is still a head a person wrote."""
+    sep = template.head_sep
+    loose = re.escape(sep.strip() or sep)
+    written = rf"\d{{1,2}}{_CAMELOT_LETTER}{re.escape(sep)}\d{{2,3}}"
+    return (
+        re.compile(rf"^(?:\[[^\]]*\]\s*)?{written}(?:{re.escape(sep)}|$)"),
+        re.compile(rf"{loose}\s*\d{{1,3}}[ABab]\s*{loose}\s*\d{{1,3}}\s*$"),
+    )
 
 
 @lru_cache(maxsize=None)

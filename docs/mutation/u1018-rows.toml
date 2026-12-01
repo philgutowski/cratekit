@@ -1,0 +1,244 @@
+name = "u1018"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_library_scope_dropped"
+description = "resolve_scope: ignore --library, so the default INBOX / Analyze scope is planned"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''    if library:
+        return rc.library_scope(db)'''
+new = '''    if False:
+        return rc.library_scope(db)'''
+
+[[rows]]
+id = "M2_library_arg_not_passed"
+description = "scope_and_plan: never hand --library to the scope"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''        library=bool(getattr(args, "library", False)),'''
+new = '''        library=False,'''
+
+[[rows]]
+id = "M3_flag_out_of_group"
+description = "build: --library outside the exclusive group, so it combines with --pass"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''    named_scope.add_argument(
+        "--library",'''
+new = '''    parser.add_argument(
+        "--library",'''
+
+[[rows]]
+id = "M4_removed_rows_in_scope"
+description = "library_scope: keep rows rekordbox removed in scope"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_analyze_check.py", "tests/test_inbox_analyzed.py"]
+old = '''    rows = {one.content_id: content for content, one in judged if one.why != analyzed.ROW_REMOVED}'''
+new = '''    rows = {one.content_id: content for content, one in judged}'''
+
+[[rows]]
+id = "M5_empty_unsaid"
+description = "library_scope: an empty collection says nothing"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_analyze_check.py", "tests/test_inbox_analyzed.py"]
+old = '''    if not rows:
+        passed.append("the collection holds no active row")'''
+new = '''    if False:
+        passed.append("the collection holds no active row")'''
+
+[[rows]]
+id = "M6_bytes_unsaid"
+description = "library_scope: rows whose ID is bytes are dropped unsaid"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_analyze_check.py", "tests/test_inbox_analyzed.py"]
+old = '''    if as_bytes:
+        passed.append('''
+new = '''    if False:
+        passed.append('''
+
+[[rows]]
+id = "M7_bytes_uncounted"
+description = "_judged: a bytes ID is skipped without being counted"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_analyze_check.py", "tests/test_inbox_analyzed.py"]
+old = '''            as_bytes += 1
+            continue'''
+new = '''            continue'''
+
+[[rows]]
+id = "M8_unanalysed_filter"
+description = "_unanalysed: a row with no analysis path is not waiting"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_analyze_check.py", "tests/test_inbox_analyzed.py"]
+old = '''        if one.why == analyzed.NOT_ANALYSED or one.why == analyzed.NO_ANALYSIS_PATH'''
+new = '''        if one.why == analyzed.NOT_ANALYSED'''
+
+[[rows]]
+id = "M9_unread_head_off"
+description = "plan_row: never ask unread_head, so a head the engine cannot read is stamped again"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''        unread = unread_head(title, template=template)
+        if unread:'''
+new = '''        unread = unread_head(title, template=template)
+        if False:'''
+
+[[rows]]
+id = "M10_leading_upper_only"
+description = "_unread_head_res: the leading key letter read in lower case too"
+file = "src/cratekit/core/naming.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
+old = '''    written = rf"\d{{1,2}}{_CAMELOT_LETTER}{re.escape(sep)}\d{{2,3}}"'''
+new = '''    written = rf"\d{{1,2}}[ABab]{re.escape(sep)}\d{{2,3}}"'''
+
+[[rows]]
+id = "M11_leading_tempo_width"
+description = "_unread_head_res: a one digit tempo read as a head"
+file = "src/cratekit/core/naming.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
+old = '''    written = rf"\d{{1,2}}{_CAMELOT_LETTER}{re.escape(sep)}\d{{2,3}}"'''
+new = '''    written = rf"\d{{1,2}}{_CAMELOT_LETTER}{re.escape(sep)}\d{{1,3}}"'''
+
+[[rows]]
+id = "M12_leading_marker"
+description = "_unread_head_res: a head behind the bracketed marker not read"
+file = "src/cratekit/core/naming.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
+old = '''        re.compile(rf"^(?:\[[^\]]*\]\s*)?{written}(?:{re.escape(sep)}|$)"),'''
+new = '''        re.compile(rf"^{written}(?:{re.escape(sep)}|$)"),'''
+
+[[rows]]
+id = "M13_leading_alone"
+description = "_unread_head_res: a head with nothing after it not read"
+file = "src/cratekit/core/naming.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
+old = '''        re.compile(rf"^(?:\[[^\]]*\]\s*)?{written}(?:{re.escape(sep)}|$)"),'''
+new = '''        re.compile(rf"^(?:\[[^\]]*\]\s*)?{written}(?:{re.escape(sep)})"),'''
+
+[[rows]]
+id = "M14_refused_named_no_head"
+description = "plan_row: a refused stamp always named no-head"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''        why = refused_stamp(title, template=template) if parsed is None else NO_HEAD'''
+new = '''        why = NO_HEAD'''
+
+[[rows]]
+id = "M15_trailing_case"
+description = "_unread_head_res: the trailing letter read in upper case only"
+file = "src/cratekit/core/naming.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
+old = '''        re.compile(rf"{loose}\s*\d{{1,3}}[ABab]\s*{loose}\s*\d{{1,3}}\s*$"),'''
+new = '''        re.compile(rf"{loose}\s*\d{{1,3}}[AB]\s*{loose}\s*\d{{1,3}}\s*$"),'''
+
+[[rows]]
+id = "M16_outside_root_off"
+description = "_resolved: a file outside the root is planned as any other"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''    if not adopt_scan.within_root(str(path), root):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M17_changes_stamped"
+description = "changed: stamped titles not counted"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''            out["stamped"] += 1'''
+new = '''            out["stamped"] += 0'''
+
+[[rows]]
+id = "M18_changes_key"
+description = "changed: a key change counted as a tempo change"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''            out["key_changed"] += before.get("key") != after.get("key")'''
+new = '''            out["key_changed"] += before.get("bpm") != after.get("bpm")'''
+
+[[rows]]
+id = "M19_changes_file_only"
+description = "changed: file only counted inverted"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''            out["file_only"] += item.new_title == item.title'''
+new = '''            out["file_only"] += item.new_title != item.title'''
+
+[[rows]]
+id = "M20_changes_left_zero"
+description = "changed: every left reason listed, zero counts included"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''    out["left"] = {reason: counts[reason] for reason in LEFT if counts[reason]}'''
+new = '''    out["left"] = {reason: counts[reason] for reason in LEFT}'''
+
+[[rows]]
+id = "M21_changes_off_gate"
+description = "_facts: the gate shows no changes"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''        "changes": _changes(plan),
+    }'''
+new = '''    }'''
+
+[[rows]]
+id = "M22_changes_off_answer"
+description = "_payload: the answer carries no changes"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''        changes=_changes(plan),
+    )'''
+new = '''    )'''
+
+[[rows]]
+id = "M23_rows_unread_as_empty"
+description = "_unread: rows the library could not read said as the empty scope"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''        if plan.rows:
+            said.append(warning(ROWS_UNREAD,'''
+new = '''        if False:
+            said.append(warning(ROWS_UNREAD,'''
+
+[[rows]]
+id = "M24_library_message_generic"
+description = "_unread: the library said in the landing's words"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+old = '''    if passed and plan.scope.kind == rc.SCOPE_LIBRARY:'''
+new = '''    if passed and plan.scope.kind == "nothing":'''
+
+[[rows]]
+id = "M25_scope_kind"
+description = "library_scope: the scope kinded as INBOX / Analyze"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_analyze_check.py", "tests/test_inbox_analyzed.py"]
+old = '''        kind=SCOPE_LIBRARY,
+        name="every active row of the collection",'''
+new = '''        kind=SCOPE_ANALYZE,
+        name="every active row of the collection",'''

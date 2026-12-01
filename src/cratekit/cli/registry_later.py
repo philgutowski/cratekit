@@ -487,8 +487,8 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "after the rekordbox visit, give each landed title whose key or tempo "
             "differs rekordbox's, and each with no head one built from them, in the "
-            "row's title, the file's title tag and its key tag; never a key column, a "
-            "tempo field or a file name"
+            "row's title, the file's title tag and its key tag, or over the whole "
+            "library with --library; never a key column, a tempo field or a file name"
         ),
         module="cratekit.analysis.head_adopt_cli", builder="build",
         handler_key="analyze.adopt",
@@ -1061,6 +1061,26 @@ LATER_VERBS: tuple[Entry, ...] = (
             GateSpec(
                 name="swipe.unlist.confirm", options=("apply", "abort"),
                 prompt="Take these disliked tracks off the account's playlists?",
+                #: Explicit, as every account write is (R34).
+                explicit=True, digest_source="plan",
+            ),
+        ),
+    ),
+    Entry(
+        name="swipe.unheart",
+        summary=(
+            "take the heart off each favourite a dislike removed, on the account, behind a "
+            "gate, at an attended sync"
+        ),
+        module="cratekit.swipe.unheart_cli", builder="build_unheart", handler_key="swipe.unheart",
+        module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
+        #: U1002. The account only: ``remove_heart`` on a heart the dislike's
+        #: reservation in the outbound ledger names. Never a playlist.
+        writes=frozenset({"remote"}), destructive=True, doctor_checks=("credential.provider",),
+        gates=(
+            GateSpec(
+                name="swipe.unheart.confirm", options=("apply", "abort"),
+                prompt="Take the hearts off these disliked favourites on the account?",
                 #: Explicit, as every account write is (R34).
                 explicit=True, digest_source="plan",
             ),
