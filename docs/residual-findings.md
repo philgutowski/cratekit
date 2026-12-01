@@ -3142,3 +3142,135 @@ No test pins the refresh path either way.
 **Closes when:** the adapter that drives streamrip 2 asks the provider once on
 the refresh path, as `ask_account` does for the vendored session, or refuses
 a login that took it. Ledger only while unreachable.
+
+---
+
+## R-2171. The adopted binding's way back refuses over the download its own mismatch parked
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** Over an adopted binding taken under the wrong login, a
+download (and since R-2138, a hearts sweep, an export or a label import) parks
+on `provider-account-mismatch`, whose step sends the person to
+`crate account rebind`. The rebind now refuses over that blocked
+`acquire.download` job as open account work, and its first step, resume, parks
+again on the same mismatch. The person must cancel the download, and the rebind
+then retires it for good, so those downloads are queued again by hand.
+
+**Measured cost.** Driven at review round one with the real mismatch cause set
+on a blocked download by hand: the rebind exited 30 naming the job. The
+download handler parking it, and the resume parking again, were read, not
+driven. The step in `account_binding`'s mismatch message does not say a parked
+download must be cancelled first.
+
+**Closes when:** the rebind over an adopted binding treats work parked on the
+binding's own mismatch as the way back's to release (or the mismatch's step
+names the cancel), decided as product behaviour, with a test.
+
+---
+
+## R-2172. Three rebind work guards kill no test, the read after retiring, the retire's order and the causeless arm
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** In `cli/verbs/account.py`, dropping the second
+`_refuse_open_work` after `_retire`, moving the retire after the unbind, and
+requiring a cause in `resumable` (a closed job with no cause) each leave the
+suite green. The first is a race guard for a job resumed while the answer runs;
+the second matters only when the unbind refuses; the third covers a FAILED job
+with no cause, which `jobs.retry` re-arms and `jobs.cancel` never makes.
+
+**Measured cost.** The three mutations were run at review round two against
+the rebind's test files, 103 passed each; the table under `docs/mutation/`
+measures the first with a composite. No producer of a causeless closed job, or
+of a resume racing the answer, was driven.
+
+**Closes when:** each has a test that fails without it.
+
+---
+
+## R-2173. The rebind's work check lives in the verb, and a retired job carries the session mismatch reason
+
+**Found:** at the build of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** Two conservative calls the build made. The brief put the
+open work check in `account_binding.assert_unheld`; feature packages are at
+`tests/test_import_rules.py`'s core names ceiling, which `jobs.read_jobs` and
+`jobs.queue_path` would pass, so the check is in `cli/verbs/account.py`, and
+`account_binding.unbind` called alone does not read the queue (its one caller is
+the verb, which reruns whole on its answer). A retired job's cause reuses
+`provider-account-mismatch` rather than a new reason in `core/cause.py`, which
+sibling cards were editing; `docs/GUIDE.md` and `CONCEPTS.md` define that
+reason as the session signed in as another account, whose remedy does not apply
+to a retired job (the cause carries its own step). `OFF_ACCOUNT_JOBS` was
+classified by each worker module's imports, so `acquire.bandcamp-fetch`,
+`label.judge` and `tag.folder` count as account work without a drive showing
+they open the account.
+
+**Measured cost.** None to a person beyond a refusal that may name a job not
+strictly account work, which the refusal names so it can be cancelled.
+
+**Closes when:** the ceiling is raised by the coordinator's call and the check
+moves into `assert_unheld`, a reason of its own is declared for a retired job,
+and each worker's account use is measured.
+
+---
+
+## R-2174. The rebind finds a library's account work by its volume id, not by the binding's state path
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** `cli/verbs/account.py` `_account_work` keeps a job when its
+`library_id` equals `cfg.library.volume_id`, as `cli/sync_land.py` filters
+backups. The binding record is found by the library's state path. A job frozen
+under an earlier `volume_id` of the same library is neither refused over nor
+retired by the rebind, and would run on the next account.
+
+**Measured cost.** Driven at review: the same configuration with
+`library.volume_id` replaced read no work while the record path was the same.
+No producer of a `volume_id` change with account work queued was driven, so
+reachability is unmeasured.
+
+**Closes when:** the rebind and the job record agree on one identity of the
+library, or a job under another volume id of the same library is counted, with
+a test.
+
+---
+
+## R-2175. A download retired by a rebind may stop a continued sync land pass over the same list
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** `sync_land._download_job` passes over a cancelled job but
+returns a failed one. A retired failed download keeps retryable item causes
+under a job cause that is not retryable, so `read_download` does not read it as
+settled and a continued pass may stop on it. The way out is a fresh
+`crate acquire download LIST`, which queues a newer job.
+
+**Measured cost.** Read at review round two, not driven: no pass was run over
+a retired download, so reachability and the exact stop are unmeasured.
+
+**Closes when:** a continued pass reads a download retired by a rebind as
+closed and queues the list again, or says so, with a test.
+
+---
+
+## R-2176. A rebind retires closed account work before its unbind, which may then refuse with the binding kept
+
+**Found:** at the review of #1130, R-2140, 2026-11-30.
+
+**The mechanism.** Once the gate is answered, `crate account rebind` retires
+each cancelled or retryably failed account job of the library, reads the open
+work again, and only then calls `account_binding.unbind`. An unbind that then
+refuses (the record's lock held, the library gone) leaves the binding in place
+and the jobs closed for good, so work that could have been resumed under the
+same account must be queued again.
+
+**Measured cost.** Driven at review round two with the record lock made to
+refuse: the answer exited 30 and the record still named the account, the job
+already retired. Real lock contention was not driven. The order is the fail
+closed choice: a retire after the unbind that failed would leave a re-armable
+job under no binding.
+
+**Closes when:** a retire and the record's removal are undone or done
+together, or the person is told which jobs to queue again, with a test.
