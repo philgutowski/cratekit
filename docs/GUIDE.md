@@ -1477,16 +1477,22 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   database only through a copy, reads the clip cache, and writes only the
   answers store; it opens rekordbox for nothing and calls no outside service.
   A phone is dealt only tracks that have a clip, so run `swipe clips` first.
+  While rekordbox or its background agent runs, a deal and the playlist tree
+  are refused and the phone shows why; quit rekordbox and the next deal
+  answers. Answers, clips and the history are served either way.
 - **Pairing.** `swipe pair` shows a code of eight digits that lives five
   minutes. The phone sends it once, with a label of its own, and gets its id
   and a token; the code is spent, a newer code ends an older one, and five
   wrong codes spend a live one. Ten wrong codes in ten minutes and the service
   refuses every pairing until the ten minutes pass. Only a digest of each
   token is kept, beside the answers, so a restore leaves the paired phones as
-  they are and a fork pairs its own. `swipe phones` lists every phone paired, never a token;
+  they are and a fork pairs its own. `swipe phones` lists every phone paired
+  by its id, its label and when it was paired or revoked, never a token;
   `--revoke` refuses that phone on every route from then on, and pairing again
   gives it a new id. Every route but pairing and the app's own files needs the
-  token, and a batch of answers naming any other phone is refused whole.
+  token. An answer naming any phone but the one sending it is never recorded,
+  and is answered `no effect`, so a phone paired again drops what it held
+  under its old id.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the

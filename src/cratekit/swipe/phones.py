@@ -5,7 +5,8 @@ spent by the first exchange; a newer code ends every older one. A phone that
 sends a live code gets an id minted here and a token, and only the token's
 SHA-256 is kept. Every wrong code counts against every live code, and a code
 with five wrong tries against it is spent, so a code cannot be guessed in its
-lifetime. A token is compared in constant time against every phone, revoked
+lifetime. Making a code removes every older one, used or not, since a newer
+code ends them all. A token is compared in constant time against every phone, revoked
 ones included, so neither a missing, a wrong nor a revoked token is told apart
 by the time it takes. A revoked phone is refused everywhere a token is read.
 
@@ -39,10 +40,6 @@ CODE_TRIES = 5
 #: The longest label a phone may give itself; a longer one is cut.
 NAME_LIMIT = 64
 
-#: What the ``used`` column says of a code a newer one ended.
-SUPERSEDED = "superseded"
-
-
 @dataclass(frozen=True, slots=True)
 class Phone:
     """One paired phone as listed: never its token, which is not kept."""
@@ -53,7 +50,9 @@ class Phone:
     revoked_at: str | None
 
     def to_json(self) -> dict[str, str | None]:
-        return {"phone": self.phone, "name": self.name, "paired_at": self.paired_at,
+        # ``label``, never ``name``: the human listing shows a ``name`` alone, and
+        # the id a revoke needs and whether the phone is revoked would be lost.
+        return {"phone": self.phone, "label": self.name, "paired_at": self.paired_at,
                 "revoked_at": self.revoked_at}
 
 
@@ -86,11 +85,12 @@ def name_of(text: object) -> str:
 
 
 def new_code(store: AnswerStore, now: datetime) -> tuple[str, str]:
-    """A fresh code and when it expires. Every code still live is ended."""
+    """A fresh code and when it expires. Every older code is removed, so a
+    repeat of digits made before never collides with its row."""
     code = f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
     expires = stamp(now + timedelta(seconds=CODE_SECONDS))
     with store.immediate() as conn:
-        conn.execute("UPDATE pair_codes SET used = ? WHERE used IS NULL", (SUPERSEDED,))
+        conn.execute("DELETE FROM pair_codes")
         conn.execute(
             "INSERT INTO pair_codes (code_hash, made_at, expires_at) VALUES (?, ?, ?)",
             (_digest(code), stamp(now), expires),

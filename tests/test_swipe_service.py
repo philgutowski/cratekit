@@ -167,6 +167,19 @@ def test_a_malformed_pairing_request_pairs_nothing(served, body):
         assert phones.listed(held) == ()
 
 
+def test_a_nested_or_broken_request_answers_in_the_contracts_shape(served):
+    deep = _post(served, f"{API}/pair", b"[" * 200_000)
+    assert deep.status == 400 and deep.json()["error"]["code"] == service.REQUEST_INVALID
+    broken = served.handle("GET", "http://[x/api/v1/genres", {})
+    assert broken.status in (400, 404) and broken.json()["version"] == 1
+
+
+def test_a_repeat_of_an_old_codes_digits_still_makes_a_code(served, monkeypatch):
+    monkeypatch.setattr(phones.secrets, "randbelow", lambda _top: 12345678)
+    assert _code(served) == _code(served) == "12345678"
+    assert _post(served, f"{API}/pair", {"code": "12345678"}).status == 200
+
+
 def test_a_phones_label_is_kept_printable_and_short():
     assert phones.name_of("my\x00phone\n") == "myphone"
     assert phones.name_of("x" * 100) == "x" * phones.NAME_LIMIT
@@ -294,14 +307,32 @@ def test_a_malformed_batch_is_refused_whole(served):
         assert store.history(held) == ()
 
 
-def test_a_batch_naming_another_phone_is_refused_whole(served):
+def test_an_answer_naming_another_phone_is_answered_and_never_recorded(served):
     phone, token = _pair(served)
     other, _other_token = _pair(served)
     batch = _batch(_answer(phone, "a"), _answer(other, "b"))
     reply = _post(served, f"{API}/answers", batch, token)
-    assert reply.status == 400 and reply.json()["error"]["code"] == "swipe-batch-invalid"
+    assert reply.status == 200
+    assert reply.json()["results"] == [
+        {"id": "a", "state": "waiting", "reason": ""},
+        {"id": "b", "state": "no effect", "reason": service.OTHER_PHONE},
+    ]
     with store.open_store(served.cfg) as held:
-        assert store.history(held) == ()
+        assert [(r.answer.phone, r.answer.answer_id) for r in store.history(held)] == [
+            (phone, "a")]
+
+
+def test_a_phone_paired_again_drops_what_it_held_under_its_old_id(served):
+    old, old_token = _pair(served)
+    with store.open_store(served.cfg) as held:
+        phones.revoke(held, old, NOW)
+    held_back = _batch(_answer(old, "a", "dislike"))
+    assert _post(served, f"{API}/answers", held_back, old_token).status == 401
+    new, token = _pair(served)
+    batch = _batch(_answer(old, "a", "dislike"), _answer(new, "b", "skip"))
+    results = _post(served, f"{API}/answers", batch, token).json()["results"]
+    assert [r["state"] for r in results] == ["no effect", "waiting"]
+    assert [a["id"] for a in _get(served, f"{API}/history", token).json()["answers"]] == ["b"]
 
 
 def test_the_history_is_newest_first_and_bounded(served):
@@ -313,11 +344,12 @@ def test_the_history_is_newest_first_and_bounded(served):
     assert [a["id"] for a in shown] == ["a2", "a1"]
     assert set(shown[0]) == {"id", "content_id", "artist", "title", "kind", "value",
                              "phone_time", "state", "reason"}
-    for bad in ("0", "201", "x", ""):
+    for bad in ("0", "201", "x", "", "%C2%B2", "%EF%BC%96", "9" * 5000):
         assert _get(served, f"{API}/history?limit={bad}", token).status == 400
 
 
-@pytest.mark.parametrize("query", ["count=0", "count=51", "count=two", "playlist="])
+@pytest.mark.parametrize("query", ["count=0", "count=51", "count=two", "playlist=",
+                                   "count=%C2%B2", "count=" + "9" * 5000])
 def test_a_deal_outside_its_bounds_is_refused(served, query):
     _phone, token = _pair(served)
     assert _get(served, f"{API}/deal?{query}", token).status == 400
@@ -399,11 +431,11 @@ def test_the_apps_files_are_read_from_inside_the_package():
 
 def test_the_service_binds_loopback_and_nothing_else(served):
     server = service.make_server(served, 0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
     try:
         host, port = server.server_address[:2]
         assert host == "127.0.0.1" == service.LOOPBACK
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         conn.request("GET", f"{API}/genres")
         reply = conn.getresponse()
@@ -419,6 +451,23 @@ def test_the_service_binds_loopback_and_nothing_else(served):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_a_restart_after_a_served_request_binds_the_same_port(served):
+    server = service.make_server(served, 0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        conn.request("GET", "/")
+        conn.getresponse().read()
+        conn.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    again = service.make_server(served, port)
+    again.server_close()
 
 
 def test_serve_takes_no_option_to_listen_anywhere_else():
@@ -474,8 +523,14 @@ def test_phones_lists_and_revokes(library):  # noqa: F811
     code, out, err = _drive(["swipe", "phones", "--revoke", phone])
     assert code == int(ExitCode.OK), err or out
     [item] = json.loads(out)["data"]["items"]
-    assert item["phone"] == phone and item["name"] == "mine" and item["revoked_at"]
+    assert item["phone"] == phone and item["label"] == "mine" and item["revoked_at"]
     assert "token" not in json.dumps(item)
+    import io
+
+    from cratekit import cli
+    shown = io.StringIO()
+    cli.run(["swipe", "phones"], stdout=shown, stderr=io.StringIO())
+    assert phone in shown.getvalue() and "revoked_at=2" in shown.getvalue()
     code, out, _err = _drive(["swipe", "phones", "--revoke", "phone-none"])
     assert json.loads(out)["cause"]["reason"] == "swipe-phone-unknown"
 

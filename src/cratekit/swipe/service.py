@@ -92,6 +92,9 @@ NOT_FOUND = "swipe-not-found"
 REQUEST_INVALID = "swipe-request-invalid"
 SERVICE_FAILED = "swipe-service-failed"
 
+#: The reason an answer naming another phone gives: it was not recorded.
+OTHER_PHONE = "made under another pairing, so it was not recorded"
+
 _JSON = "application/json"
 _AUTH_PREFIX = "bearer "
 
@@ -139,7 +142,7 @@ def _whole(query: Mapping[str, list[str]], name: str, default: int, top: int) ->
     if not given:
         return default
     text = given[-1]
-    if not text.isdigit() or not 1 <= int(text) <= top:
+    if not (text.isascii() and text.isdigit() and len(text) <= 6) or not 1 <= int(text) <= top:
         raise _bad(f"{name} must be a whole number from 1 to {top}, not {text!r}")
     return int(text)
 
@@ -212,7 +215,10 @@ class App:
     def handle(self, method: str, target: str, headers: Mapping[str, str],
                body: bytes = b"") -> Response:
         self.served += 1
-        parts = urlsplit(target)
+        try:
+            parts = urlsplit(target)
+        except ValueError:
+            return _error(400, REQUEST_INVALID, "the request's address could not be read")
         path, query = parts.path, parse_qs(parts.query, keep_blank_values=True)
         try:
             if path != PREFIX and not path.startswith(PREFIX + "/"):
@@ -332,15 +338,22 @@ class App:
             raise _bad("the batch is not UTF-8 text, so none of it was recorded",
                        "swipe-batch-invalid") from None
         parsed = answers.parse_batch(text, _is_genre(self.cfg, text))
-        strangers = sorted({a.phone for a in parsed if a.phone != phone})
-        if strangers:
-            raise _bad("the batch names another phone, so none of it was recorded",
-                       "swipe-batch-invalid")
+        # An answer naming any phone but the one asking is never recorded: no
+        # phone speaks for another. It is answered ``no effect`` rather than
+        # refusing the batch, so a phone paired again drops what it held under
+        # its old id instead of resending it for ever.
+        own = [a for a in parsed if a.phone == phone]
         with store.open_store(self.cfg) as held:
-            store.record(held, parsed, now=timestamp())
-            stood = store.answers_of(held, phone, [a.answer_id for a in parsed])
-        results = [{"id": a.answer_id, "state": str(stood[a.answer_id].state),
-                    "reason": stood[a.answer_id].reason} for a in parsed]
+            store.record(held, own, now=timestamp())
+            stood = store.answers_of(held, phone, [a.answer_id for a in own])
+        results = []
+        for a in parsed:
+            if a.phone != phone:
+                results.append({"id": a.answer_id, "state": str(answers.State.NO_EFFECT),
+                                "reason": OTHER_PHONE})
+            else:
+                results.append({"id": a.answer_id, "state": str(stood[a.answer_id].state),
+                                "reason": stood[a.answer_id].reason})
         return _reply(200, {"results": results})
 
     def _history(self, *, phone: str, query: Mapping[str, list[str]], **_ignored: Any) -> Response:
@@ -377,7 +390,7 @@ class App:
     def _json(body: bytes) -> Any:
         try:
             return json.loads(body.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+        except (UnicodeDecodeError, ValueError, RecursionError):
             raise _bad("the request is not JSON") from None
 
 
@@ -425,8 +438,10 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 class _Server(ThreadingHTTPServer):
+    #: The standard library's reuse of an address in TIME_WAIT is kept, so a
+    #: restart right after a served request binds at once; two live servers
+    #: still cannot share the port.
     daemon_threads = True
-    allow_reuse_address = False
 
     def __init__(self, app: App, port: int) -> None:
         super().__init__((LOOPBACK, port), _Handler)
