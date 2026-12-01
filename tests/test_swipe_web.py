@@ -219,7 +219,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
         "cleared_pack", "two_phones", "rapid_swipes",
         # U1021: Keep and Delete, the quick undo, and pause.
-        "keep_delete_words", "quick_undo", "quick_undo_expires", "quick_undo_next_swipe",
+        "keep_delete_words", "quick_undo", "quick_undo_guards", "quick_undo_expires", "quick_undo_next_swipe",
         "pause_holds", "hidden_pauses", "lock_screen_pause",
     }
 

@@ -75,6 +75,7 @@ $("#pair-form").addEventListener("submit", async (event) => {
 });
 
 api.onUnpaired(() => {
+  dismissUndo();
   audio.pause();
   show("pair");
 });
@@ -214,19 +215,23 @@ function renderBadge() {
 
 // Pause and play, by hand, from the lock screen, and when the app is put away.
 
-/** Play the shown card's clip, unless paused by hand or the app is put away. */
-function resume() {
+const DECK_SCREENS = new Set(["deck", "source", "history", "genres"]);
+
+/** Play the shown card's clip, unless paused by hand, the app is put away (the
+ * lock screen's play aside), or no deck is on the screen. */
+function resume({ hidden = false } = {}) {
   const track = queue.current;
-  if (paused || document.visibilityState === "hidden" || !track || audio.dataset.id !== track.content_id) return;
+  if (paused || (!hidden && document.visibilityState === "hidden") || !DECK_SCREENS.has(app.dataset.screen)
+      || !track || audio.dataset.id !== track.content_id) return;
   audio.play().catch(() => {});
 }
 
-function setPaused(on) {
+function setPaused(on, { hidden = false } = {}) {
   paused = on;
   const button = $("#pause-button");
   button.dataset.paused = String(on);
   button.setAttribute("aria-label", on ? "Play" : "Pause");
-  if (on) audio.pause(); else resume();
+  if (on) audio.pause(); else resume({ hidden });
 }
 
 $("#pause-button").addEventListener("click", () => setPaused(!paused));
@@ -237,7 +242,7 @@ window.addEventListener("pagehide", () => audio.pause());
 if ("mediaSession" in navigator) {
   try {
     navigator.mediaSession.setActionHandler("pause", () => setPaused(true));
-    navigator.mediaSession.setActionHandler("play", () => setPaused(false));
+    navigator.mediaSession.setActionHandler("play", () => setPaused(false, { hidden: true }));
   } catch { /* no lock screen controls */ }
 }
 
@@ -259,9 +264,12 @@ function offerUndo(given) {
 }
 
 $("#quick-undo-button").addEventListener("click", () => {
+  // While the next card flies off, the answer it is about to give is for the card shown.
+  if (busy || card.classList.contains("leaving")) return;
   const given = quick && quick.answer;
   dismissUndo();
-  if (!given || !outbox.undo(given.id)) return;
+  if (!given) return;
+  if (!outbox.undo(given.id)) { toast("Already sent to the Mac."); return; }
   if (queue.restore(given.content_id)) pack.unanswer(given.id).catch(() => 0);
   else putBack(given);
 });
@@ -300,6 +308,7 @@ for (const button of document.querySelectorAll(".act")) {
     const kind = button.dataset.kind;
     if (busy || card.classList.contains("leaving") || !queue.current || !SWIPES.includes(kind)) return;
     busy = true;
+    dismissUndo();
     stamp(kind, 1);
     flyOff(card, kind).then(() => { stamp("", 0); answer(kind); });
   });
@@ -334,6 +343,7 @@ $("#empty-source").addEventListener("click", () => openSheet("source"));
 // Sheets.
 
 function openSheet(name) {
+  dismissUndo();
   if (app.dataset.screen === "deck") sheetReturn = "deck";
   show(name);
   if (name === "source") loadTree();
@@ -353,6 +363,7 @@ $("#history-button").addEventListener("click", () => {
 });
 
 function choose(id, name) {
+  dismissUndo();
   source = { id, name };
   try { localStorage.setItem(SOURCE_KEY, JSON.stringify(source)); } catch { /* this page only */ }
   $("#source-name").textContent = name;

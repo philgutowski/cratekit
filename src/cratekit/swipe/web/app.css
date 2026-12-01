@@ -390,10 +390,11 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   font-size: 14px; font-weight: 600;
 }
 
-/* The quick Undo after a Delete, where the toast shows. */
+/* The quick Undo after a Delete: at the top of the card, clear of the answer
+   buttons, and under the sheets, which dismiss it anyway. */
 .quick-undo {
-  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 92px);
-  translate: -50% 0; z-index: 19;
+  position: absolute; left: 50%; top: 8px;
+  translate: -50% 0; z-index: 5;
   display: flex; align-items: center; gap: 14px;
   padding: 6px 6px 6px 16px; border-radius: 14px;
   background: var(--ink); color: var(--paper);

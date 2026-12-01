@@ -919,7 +919,10 @@ const scenarios = {
     await page.clock.fastForward(4000);
     await page.click("#quick-undo-button");
     await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, deleted);
-    assert.equal(await page.$eval("#clip", (a) => a.dataset.id), deleted, "its clip plays again");
+    assert.equal(await page.$eval("#clip", (a) => a.dataset.id), deleted, "its clip is loaded again");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    assert.equal(await page.$eval("#clip", (a) => a.error && a.error.code), null, "its clip is still in memory");
+    assert.ok(await page.$eval("#card .cover", (img) => img.hidden || img.naturalWidth > 0), "its cover is still in memory");
     assert.equal(await page.$eval("#card-next", (el) => el.dataset.id), next, "the card it uncovered waits behind it");
     assert.equal(await undoShown(page), false);
     assert.deepEqual(await outbox(page), []);
@@ -930,6 +933,52 @@ const scenarios = {
     // The deck goes on from it, with nothing dealt twice.
     assert.equal(await swipe(page, "like"), deleted);
     assert.equal(await shownId(page), next);
+    return page;
+  },
+
+  async quick_undo_guards(browser) {
+    // The Undo covers no other button, goes when a sheet opens or the next card
+    // starts to fly, and does nothing to a card already leaving.
+    const fake = new Fake();
+    const page = await open(browser, fake, { width: 320, height: 568 });
+    await startDeck(page);
+    await loaded(page, fake, 5);
+    const a = await swipe(page, "dislike");
+    const bar = await page.locator("#quick-undo").boundingBox();
+    for (const other of ["#vocals-yes", "#vocals-no", "#genre-verify", "#genre-change", ".act >> nth=0", ".act >> nth=3", "#pause-button", "#history-button"]) {
+      const box = await page.locator(other).boundingBox();
+      const apart = bar.y + bar.height <= box.y || box.y + box.height <= bar.y || bar.x + bar.width <= box.x || box.x + box.width <= bar.x;
+      assert.ok(apart, `the Undo does not cover ${other}`);
+    }
+    await page.click("#genre-change");
+    assert.equal(await undoShown(page), false, "a sheet dismisses the Undo");
+    await page.click("#screen-genres [data-close]");
+    const b = await swipe(page, "dislike");
+    // A tap on Favourite starts the next card's fly off; an Undo in that moment is ignored.
+    const c = await shownId(page);
+    await page.evaluate(() => {
+      document.querySelector('.act[data-kind="favorite"]').click();
+      document.querySelector("#quick-undo-button").click();
+    });
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, c);
+    assert.equal(await undoShown(page), false, "the next answer dismisses the Undo as it starts");
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]),
+      [[a, "dislike"], [b, "dislike"], [c, "favorite"]], "each answer is for the card it was given to");
+    // The same after a drag: the card is leaving, so the Undo leaves it alone.
+    const e = await swipe(page, "dislike");
+    const f = await shownId(page);
+    const box = await page.locator("#card").boundingBox();
+    await drag(page, box.width * 0.6, 0);
+    await page.evaluate(() => document.querySelector("#quick-undo-button").click());
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, f);
+    const given = (await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]);
+    assert.deepEqual(given.slice(-2), [[e, "dislike"], [f, "like"]], "the Keep is for the card dragged");
+    // An Undo from History takes the bar with it.
+    const d = await swipe(page, "dislike");
+    await page.click("#history-button");
+    const target = (await outbox(page)).find((o) => o.answer.content_id === d).answer.id;
+    await page.click(`#history-list li[data-id="${target}"] .undo`);
+    assert.equal(await undoShown(page), false);
     return page;
   },
 
@@ -1007,11 +1056,27 @@ const scenarios = {
     assert.equal(await clipPaused(page), true, "pagehide pauses it too");
     await visibility(page, "visible");
     await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    // A card that arrives while the app is put away stays silent until it is back.
+    await visibility(page, "hidden");
+    const before = await shownId(page);
+    await page.evaluate(() => document.querySelector('.act[data-kind="like"]').click());
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, before);
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "a card that arrives hidden is silent");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
     await page.click("#pause-button");
     await visibility(page, "hidden");
     await visibility(page, "visible");
     await page.waitForTimeout(150);
     assert.equal(await clipPaused(page), true, "paused by hand, it stays paused on return");
+    // Away from the deck, a return plays nothing.
+    await page.click("#pause-button");
+    await page.evaluate(() => { document.querySelector("#clip").pause(); document.querySelector("#app").dataset.screen = "pair"; });
+    await visibility(page, "hidden");
+    await visibility(page, "visible");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "no clip plays on the pairing screen");
     return page;
   },
 
@@ -1033,6 +1098,11 @@ const scenarios = {
     await swipe(page, "like");
     await page.waitForTimeout(150);
     assert.equal(await clipPaused(page), true, "a lock screen pause holds across tracks");
+    await page.evaluate(() => window.__media.play());
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    // From the lock screen, with the app put away, play plays.
+    await page.evaluate(() => window.__media.pause());
+    await visibility(page, "hidden");
     await page.evaluate(() => window.__media.play());
     await page.waitForFunction(() => !document.querySelector("#clip").paused);
     return page;

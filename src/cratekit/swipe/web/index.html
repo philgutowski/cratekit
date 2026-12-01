@@ -64,6 +64,7 @@
           </div>
           <div class="meta"><p class="artist"></p><p class="title"></p></div>
         </article>
+        <div id="quick-undo" class="quick-undo" role="status" hidden><span>Deleted</span><button id="quick-undo-button" type="button">Undo</button></div>
         <div id="deck-loading" class="deck-note" hidden><span class="spinner" aria-hidden="true"></span><p>Loading the next tracks</p><p id="deck-error" class="quiet"></p></div>
         <div id="deck-empty" class="deck-note" hidden>
           <p class="display small">Nothing left here</p>
@@ -118,7 +119,6 @@
       </div>
     </section>
 
-    <div id="quick-undo" class="quick-undo" role="status" hidden><span>Deleted</span><button id="quick-undo-button" type="button">Undo</button></div>
     <div id="toast" class="toast" role="status" hidden></div>
     <audio id="clip" loop playsinline preload="auto"></audio>
   </main>
