@@ -227,6 +227,25 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(after.phones.value?.map(\.phone), ["p2"], "the older read brought the revoked phone back")
     }
 
+    func testAReinstallAfterARestartWhoseInstallFailedKeepsTheLoginItemsPort() async {
+        let fake = FakeCrate()
+        let on9000 = Self.service(installed: true, loaded: "loaded", answering: true)
+            .replacingOccurrences(of: "8473", with: "9000")
+        let gone = Self.service(installed: false, loaded: "not loaded", answering: false)
+        fake.answer(SwipeVerbs.service.arguments, Self.result(on9000), Self.result(gone), Self.result(on9000))
+        fake.answer(SwipeVerbs.uninstall.arguments, Self.result("{\"checks\": [], \"summary\": {}}"))
+        fake.answer(SwipeVerbs.install(port: 9000).arguments,
+                    Self.result("{}", cause: Self.refusal, status: 2), Self.result("{\"checks\": [], \"summary\": {}}"))
+        let swipe = panel(fake)
+        await swipe.refreshService()
+        let failed = await swipe.restart()
+        XCTAssertNotNil(failed.actionProblem)
+        XCTAssertEqual(ServiceMenu.actions(failed.service), [.install])
+        let again = await swipe.install()
+        XCTAssertNil(again.actionProblem, "the reinstall left the login item's port")
+        XCTAssertEqual(again.service.value?.port, 9000)
+    }
+
     // MARK: pairing
 
     func testTheQRCodeEncodesTheCodeTheVerbReturned() async throws {

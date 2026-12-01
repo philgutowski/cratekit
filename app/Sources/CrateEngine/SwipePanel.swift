@@ -48,7 +48,7 @@ public actor SwipePanel {
     /// Read the service and the phones again.
     @discardableResult
     public func refresh() async -> SwipePanelState {
-        state.service = ServiceReading.loaded(await call(SwipeVerbs.service))
+        keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
         let started = startPhones()
         keepPhones(PhoneList.loaded(await call(SwipeVerbs.phones)), started: started)
         return state
@@ -57,7 +57,7 @@ public actor SwipePanel {
     /// Read the service alone, as Install and Restart do after they run.
     @discardableResult
     public func refreshService() async -> SwipePanelState {
-        state.service = ServiceReading.loaded(await call(SwipeVerbs.service))
+        keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
         return state
     }
 
@@ -72,8 +72,21 @@ public actor SwipePanel {
         state.phones = phones
     }
 
-    /// The port the service was last read on, nil when it was not read.
-    private var port: Int? { state.service.value?.port }
+    /// The port of the last login item read, kept when a later read finds
+    /// none, so a reinstall after an uninstall or a failed install goes back
+    /// to the port the phone's front points at, never to crate's default.
+    private var loginItemPort: Int?
+
+    private func keepService(_ service: Loaded<ServiceReading>) {
+        state.service = service
+        if let reading = service.value, reading.installed {
+            loginItemPort = reading.port
+        }
+    }
+
+    /// The port to install on: the last login item's, else the port the
+    /// service was read on, nil when neither was read, which takes crate's default.
+    private var port: Int? { loginItemPort ?? state.service.value?.port }
 
     /// Run a phones verb that changes one phone; its envelope lists the phones
     /// after the change, so the list is what the verb said, never a guess.
@@ -109,7 +122,7 @@ public actor SwipePanel {
         if case .failure(let problem) = SwipeVerbs.data(await call(SwipeVerbs.install(port: port)), verb: "swipe serve --install") {
             state.actionProblem = problem.message
         }
-        state.service = ServiceReading.loaded(await call(SwipeVerbs.service))
+        keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
         return state
     }
 
@@ -127,7 +140,7 @@ public actor SwipePanel {
             await call(SwipeVerbs.install(port: port)), verb: "swipe serve --install") {
             state.actionProblem = problem.message
         }
-        state.service = ServiceReading.loaded(await call(SwipeVerbs.service))
+        keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
         return state
     }
 
