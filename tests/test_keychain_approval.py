@@ -31,7 +31,7 @@ REAL_SECURITY = secrets._security
 
 SESSION = str(secrets.Credential.PROVIDER_SESSION)
 #: A value that must never appear in anything printed, logged or raised.
-CANARY = '{"access_token": "canary-7f3a-never-printed"}'
+CANARY = "canary-7f3a-never-printed"
 
 
 class FakeSecurity:
@@ -108,10 +108,10 @@ def test_saving_an_existing_item_again_keeps_every_program_it_allows(mac):
     mac.hold(SESSION, "old", "night", "installed", "checkout")
     _index(SESSION)
 
-    secrets.set_json(SESSION, {"access_token": "new"})
+    secrets.set_json(SESSION, {"expiry": "new"})
 
     assert mac.items[SESSION]["allowed"] == {"night", "installed", "checkout"}
-    assert secrets.get_json(SESSION) == {"access_token": "new"}
+    assert secrets.get_json(SESSION) == {"expiry": "new"}
     assert [call[0] for call in mac.calls[:2]] == ["update", "read"]
     assert all(call[0] != "add" for call in mac.calls)
 
