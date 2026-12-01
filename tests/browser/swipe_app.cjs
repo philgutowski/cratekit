@@ -710,14 +710,14 @@ const scenarios = {
     await send(page);
     await page.waitForFunction(() => !document.querySelector("#approval").hidden);
     assert.equal(await page.$eval("#approval-counts", (el) => el.textContent),
-      "2 to delete, 1 favourite, 1 vocal tag");
+      "Ready to apply: 2 to delete, 1 favourite, 1 vocal tag");
     await shot(page, "phone-approval");
     // The plan changed since: the Mac refuses, and the new counts are read.
     fake.approveReplies.push([409, "approval-stale"]);
     fake.approval = { waiting: true, digest: "d2", counts: { remove: 3, favourite: 1, genres: 2, vocals: 0 } };
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#approval-counts").textContent
-      === "3 to delete, 1 favourite, 2 genres");
+      === "Ready to apply: 3 to delete, 1 favourite, 2 genres");
     assert.deepEqual(fake.approvals, [{ digest: "d1" }]);
     // The Mac's rules refused: the status line says why, though the Mac's own status
     // reads a person is needed, until the next status read.
@@ -766,8 +766,21 @@ const scenarios = {
       await swipe(page, "like");
       await send(page);
       await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "1 answer waiting for a fresh backup");
+      // A person is needed but no Approve is offered (the last run waited on
+      // something else): no "your OK" is said.
       fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
-      fake.approval = { waiting: true, digest: "d1", counts: { remove: 1, favourite: 2, genres: 1, vocals: 20 } };
+      fake.approval = { waiting: false, digest: null, counts: { remove: 0, favourite: 0, genres: 0, vocals: 0 } };
+      await swipe(page, "like");
+      await send(page);
+      await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "1 answer waiting on the Mac");
+      // Answers the next sync applies on its own.
+      fake.status = { reason: "none", waiting: 3, last_apply: null, applying: false };
+      await swipe(page, "like");
+      await send(page);
+      await page.waitForFunction(() => document.querySelector("#mac-status").textContent
+        === "Nothing applied yet. 3 answers to apply at the next sync");
+      fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+      fake.approval = { waiting: true, digest: "d1", counts: { remove: 3, favourite: 1, genres: 16, vocals: 20 } };
       await swipe(page, "like");
       await send(page);
       await page.waitForFunction(() => !document.querySelector("#approval").hidden);
@@ -781,14 +794,39 @@ const scenarios = {
           noticeOverCard: box("#notice").bottom - box("#card").top,
           oneCard: box("#approve-button").top >= box("#notice").top && box("#approve-button").bottom <= box("#notice").bottom,
           sideBySide: box("#approve-button").left >= box("#approval-counts").right,
+          cut: ["#mac-status", "#approval-counts"].filter((s) => {
+            const el = document.querySelector(s);
+            return el.scrollWidth > el.clientWidth + 0.5;
+          }),
         };
       });
       assert.equal(report.status, "1 answer waiting for your OK");
-      assert.equal(report.counts, "1 to delete, 2 favourites, 1 genre, 20 vocal tags");
+      assert.equal(report.counts, "Ready to apply: 3 to delete, 1 favourite, 16 genres, 20 vocal tags");
+      assert.deepEqual(report.cut, [], `nothing on the card is cut in ${scheme}`);
       assert.deepEqual(report.outside, [], `the notice and the deck fit in ${scheme}`);
       assert.ok(report.noticeOverCard <= 0.5, `the notice does not cover the card in ${scheme}`);
       assert.ok(report.oneCard && report.sideBySide, `the line, the counts and Approve share one card in ${scheme}`);
       await shot(page, `status-notice-320-${scheme}`);
+      // The next read offers no Approve: "your OK" goes with it.
+      fake.approval = { waiting: false, digest: null, counts: { remove: 0, favourite: 0, genres: 0, vocals: 0 } };
+      await swipe(page, "like");
+      await send(page);
+      await page.waitForFunction(() => document.querySelector("#approval").hidden
+        && document.querySelector("#mac-status").textContent === "1 answer waiting on the Mac");
+      fake.status = { reason: "rekordbox_open", waiting: 1, last_apply: null, applying: false };
+      await swipe(page, "like");
+      await send(page);
+      await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "1 answer waiting until rekordbox is closed");
+      fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+      fake.approval = { waiting: true, digest: "d2", counts: { remove: 1, favourite: 0, genres: 0, vocals: 0 } };
+      await swipe(page, "like");
+      await send(page);
+      await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+      // The Mac refuses an Approve on a rule no OK lifts: "your OK" is no longer said.
+      fake.approveReplies.push([409, "approval-waits", "needs_person"]);
+      await page.click("#approve-button");
+      await page.waitForFunction(() => document.querySelector("#approval").hidden
+        && document.querySelector("#mac-status").textContent === "1 answer waiting on the Mac");
       if (last) await last.close();
       last = page;
     }

@@ -778,7 +778,10 @@ const WAITS = {
     mine: (n) => `${answers(n)} waiting until rekordbox is closed` },
   backup_stale: { alone: "Waiting for a fresh backup on the Mac",
     mine: (n) => `${answers(n)} waiting for a fresh backup` },
-  needs_person: { alone: "Waiting for your OK", mine: (n) => `${answers(n)} waiting for your OK` },
+  // The Mac's code for a person needed also covers a last run that waited on
+  // anything else, so "your OK" is said only while an Approve is offered.
+  needs_person: { alone: "Waiting on the Mac", mine: (n) => `${answers(n)} waiting on the Mac`,
+    asking: (n) => (n ? `${answers(n)} waiting for your OK` : "Waiting for your OK") },
 };
 
 function waitFor(reason) {
@@ -807,12 +810,13 @@ function applyingMine(facts, fresh) {
   return Boolean(facts.applying && fresh && Number(facts.waiting));
 }
 
-function statusLine(facts, now, fresh) {
+function statusLine(facts, now, fresh, asking = false) {
   const mine = Number(facts.waiting) || 0;
   if (applyingMine(facts, fresh)) return "Applying your answers on the Mac";
   // The reason is the Mac's, over every phone's answers: said here only when
   // this phone has answers of its own waiting, or its own Approve was refused (U1010).
   const wait = waitFor(facts.reason);
+  if (wait && asking && wait.asking) return wait.asking(mine);
   if (wait && mine) return wait.mine(mine);
   if (wait && facts.refused) return wait.alone;
   const last = facts.last_apply;
@@ -826,7 +830,7 @@ function statusLine(facts, now, fresh) {
     if (last.genres) done.push(plural(Number(last.genres), "genre"));
     if (done.length) line += `: ${done.join(", ")}`;
   }
-  if (mine) line += `. ${answers(mine)} on the way`;
+  if (mine) line += `. ${answers(mine)} to apply at the next sync`;
   return line;
 }
 
@@ -840,12 +844,17 @@ function readStatus() {
 
 let heldStatus = readStatus();
 
-function renderStatus(fresh) {
+let statusFresh = false;
+// The approval shown, set by refreshApproval below (U1010).
+let shownApproval = null;
+
+function renderStatus(fresh = statusFresh) {
+  statusFresh = fresh;
   const element = $("#mac-status");
   const held = heldStatus;
   if (!held) { element.hidden = true; return; }
   const now = Date.now();
-  element.textContent = statusLine(held.facts, now, fresh) + (fresh ? "" : `, as of ${ago(now - held.readAt)}`);
+  element.textContent = statusLine(held.facts, now, fresh, Boolean(shownApproval)) + (fresh ? "" : `, as of ${ago(now - held.readAt)}`);
   element.dataset.waiting = String(Boolean(waitFor(held.facts.reason) && Number(held.facts.waiting))
     && !applyingMine(held.facts, fresh));
   element.hidden = false;
@@ -876,8 +885,6 @@ async function refreshStatus() {
 // counts of what the Mac's plan does and one Approve, bound to the digest the
 // counts were read from. Nothing else of the plan is shown, by Phillip's choice.
 
-let shownApproval = null;
-
 // What an Approve does, as a DJ counts it (U1033).
 function countsLine(counts) {
   const parts = [];
@@ -885,12 +892,14 @@ function countsLine(counts) {
   if (Number(counts.favourite)) parts.push(plural(Number(counts.favourite), "favourite"));
   if (Number(counts.genres)) parts.push(plural(Number(counts.genres), "genre"));
   if (Number(counts.vocals)) parts.push(plural(Number(counts.vocals), "vocal tag"));
-  return parts.length ? parts.join(", ") : "Nothing new to write";
+  return `Ready to apply: ${parts.length ? parts.join(", ") : "nothing new"}`;
 }
 
 function hideApproval() {
+  const was = shownApproval;
   shownApproval = null;
   $("#approval").hidden = true;
+  if (was) renderStatus();
 }
 
 async function refreshApproval(facts) {
@@ -903,6 +912,7 @@ async function refreshApproval(facts) {
     $("#approval-counts").textContent = countsLine(reply.counts || {});
     $("#approve-button").disabled = false;
     $("#approval").hidden = false;
+    renderStatus();
   } catch {
     hideApproval();
   }
@@ -922,8 +932,8 @@ $("#approve-button").addEventListener("click", async () => {
       // read after the next sync, since with applying on its own off nothing on
       // the Mac lifts that wait. The counts wait for that read too.
       heldStatus = { facts: { ...heldStatus.facts, reason: error.reason, applying: false, refused: true }, readAt: Date.now() };
-      renderStatus(true);
       hideApproval();
+      renderStatus(true);
       return;
     }
   }

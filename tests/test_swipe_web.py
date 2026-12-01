@@ -316,6 +316,9 @@ def test_the_notice_says_the_macs_wait_in_plain_words() -> None:
     for old in ("Waiting: the Mac needs a person", "of yours waiting", "To apply:", "(read "):
         assert old not in script
     assert "Object.hasOwn(WAITS, String(reason))" in script
+    for new in ("waiting until rekordbox is closed", "waiting for a fresh backup", "waiting on the Mac",
+                "waiting for your OK", "Ready to apply: ", "to apply at the next sync", ", as of "):
+        assert new in script, new
     page = (WEB / "index.html").read_text(encoding="utf-8")
     assert page.index('id="notice"') < page.index('id="mac-status"') < page.index('id="approve-button"')
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
