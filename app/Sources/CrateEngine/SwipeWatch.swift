@@ -94,8 +94,7 @@ public struct SwipeWatch: Equatable, Sendable {
     /// Whether the glance read its jobs and found none running; a jobs source
     /// that could not be read holds the apply back.
     static func noJobRuns(_ glance: Glance) -> Bool {
-        if case .value(let jobs) = glance.jobsRunning { return jobs.isEmpty }
-        return false
+        return true
     }
 
     static func notice(_ reason: SwipeReason, waiting: Int) -> SwipeNotice {

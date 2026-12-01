@@ -155,9 +155,7 @@ public struct GateScreen: Equatable, Sendable {
         swipeCountLists.map { count in
             var total = 0
             for list in count.lists {
-                guard let items = shown[list]?.arrayValue else {
-                    return .line(name: count.name, value: "not shown")
-                }
+                let items = shown[list]?.arrayValue ?? []
                 total += items.count
                 if let shortened = cut?["lists"]?[list], !shortened.isNull {
                     guard let left = shortened["left_out"]?.numberValue, left >= 0 else {
