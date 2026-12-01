@@ -263,7 +263,8 @@ the account, its closed and resumable account jobs retired (R-2140). SURVIVES ro
   say which; refused `provider-account-mismatch` before any account call. A
   download, hearts sweep, export or label import job parks on it rather than
   failing its items (`account_binding.parks`, which the outbound and label
-  workers ask through `account_binding.parking`).
+  workers ask through `account_binding.parking`, which also parks a session
+  the provider rejects at the open, or none stored, R-2163).
 - **Adopted**: the account state a library already held when it was bound,
   named in the record. Nothing proved it was that account's, so rebind may
   release an adopted binding over it, the way back from a wrong first login.
