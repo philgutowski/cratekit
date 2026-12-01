@@ -222,5 +222,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         "mac_status",
         # U1020: the top bar below Safari's status area.
         "top_inset",
+        # U1010: the counts and one Approve.
+        "phone_approval",
     }
 

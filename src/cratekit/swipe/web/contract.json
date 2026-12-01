@@ -187,7 +187,27 @@
         "waiting": "how many of this phone's answers wait, a whole number",
         "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false"
       },
-      "note": "read only, from cratekit.swipe.status.facts, the function crate status's glance reads; reason is why answers wait, as the last unattended run recorded it; a request changes nothing"
+      "note": "read only, from cratekit.swipe.status.facts, the function crate status's glance reads; reason is why answers wait, as the last unattended run recorded it, or a phone's approval, since U1010 a wait for rekordbox or a backup whatever the setting; applying is also true while an approval runs; a request changes nothing"
+    },
+    "approval": {
+      "method": "GET",
+      "path": "/api/v1/approval",
+      "token": true,
+      "reply": {
+        "version": 1,
+        "waiting": "true when anything waits at the swipe apply gate",
+        "digest": "the plan's digest these counts were read from, or null when nothing waits",
+        "counts": {"remove": 0, "favourite": 0, "genres": 0, "vocals": 0}
+      },
+      "note": "U1010: the counts of what crate swipe apply would do now, read on a read only copy, and nothing else of the plan; 503 while rekordbox is open; a request changes nothing"
+    },
+    "approve": {
+      "method": "POST",
+      "path": "/api/v1/approve",
+      "token": true,
+      "request": {"digest": "the digest GET approval gave"},
+      "reply": {"version": 1, "outcome": "applied, or nothing to apply", "run_id": "the run the gate was answered on"},
+      "note": "U1010: applies the plan as this phone, its id the gate's actor, under the Mac's rules with no override; 409 approval-stale when the plan changed since the counts were read, 409 approval-nothing-waits, 403 approval-not-allowed for a phone paired as never removes while the plan removes, 409 approval-waits when rekordbox, a backup five days old, the volume or the rehearsal refused, writing nothing and kept for the status line"
     }
   },
   "headers": "every reply carries X-Content-Type-Options: nosniff, and the app's own files Content-Security-Policy: frame-ancestors 'none', which a page's own meta element cannot set"

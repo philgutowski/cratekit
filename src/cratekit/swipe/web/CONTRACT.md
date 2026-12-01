@@ -31,7 +31,9 @@ exactly. `contract.json` beside this file is the same contract as data, and
 | `GET /api/v1/genres` | `{taxonomy, genres}`: exactly the names an answer's genre may carry, each passing `suggest.suggestable` over the active taxonomy, the test `parse_batch` is given |
 | `POST /api/v1/answers` | the body is exactly the batch `cratekit.swipe.answers.parse_batch` reads, every answer's `phone` the token's phone; the reply is `{results}`, one `store.Reply.to_json()`, `{phone, id, outcome, detail}`, per answer; 400 refuses the whole batch |
 | `GET /api/v1/history?limit=N` | `{answers}`, this phone's, newest first, each with its `state` (`waiting`, `applied`, `kept` or `no effect`) and `reason`: for a waiting answer why it waits, for an applied one who applied it, on which run and when (U994) |
-| `GET /api/v1/status` | `{reason, last_apply, waiting, applying}` (U1009): `reason` why answers wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`; `last_apply` null or `{at, run_id, actor, removed, favourited, genres}`; `waiting` how many of this phone's answers wait; `applying` true while an unattended run is under way, the phone reading again until it is false. Read only, from `swipe/status.py`'s `facts`, which `crate status`'s glance reads too |
+| `GET /api/v1/status` | `{reason, last_apply, waiting, applying}` (U1009): `reason` why answers wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`; `last_apply` null or `{at, run_id, actor, removed, favourited, genres}`; `waiting` how many of this phone's answers wait; `applying` true while an unattended run is under way, the phone reading again until it is false. Read only, from `swipe/status.py`'s `facts`, which `crate status`'s glance reads too; since U1010 a wait for rekordbox or a backup is said whatever the setting, and `applying` is also true while an approval runs |
+| `GET /api/v1/approval` | `{waiting, digest, counts}` (U1010): whether anything waits at the swipe apply gate, the digest of the plan `crate swipe apply` would offer now, and `counts` `{remove, favourite, genres, vocals}`, nothing else of the plan; read only, on a read only copy, 503 while rekordbox is open |
+| `POST /api/v1/approve` | `{digest}` gives `{outcome, run_id}` (U1010): the plan applied as this phone, under the Mac's rules with no override. 409 `approval-stale` when the plan changed since the counts were read, 409 `approval-nothing-waits`, 403 `approval-not-allowed` for a phone paired as never removes while the plan removes, 409 `approval-waits` when rekordbox, a backup, the volume or the rehearsal refused, nothing written and the reason kept for the status line |
 
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its
@@ -51,3 +53,10 @@ keeps a route under `/api/`. The app's files, `sw.js` among them, are served
 from the root with `Cache-Control: no-store`, so a new worker or shell
 reaches the phone the next time it is online; `.webmanifest` and `.png` are
 served as `application/manifest+json` and `image/png`.
+
+Approve (U1010): while the status's `reason` is anything but `none` and no run
+is under way, the phone reads `approval` and shows its counts and one Approve
+under the status line, and nothing else of the plan. Approve posts the digest
+the counts came with; after any reply the phone reads the status and the counts
+again, so a plan changed since shows its new counts and a refusal by the Mac's
+rules shows on the status line.

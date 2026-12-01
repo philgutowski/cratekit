@@ -13,6 +13,8 @@ export const PATHS = {
   answers: `${PREFIX}/answers`,
   history: `${PREFIX}/history`,
   status: `${PREFIX}/status`,
+  approval: `${PREFIX}/approval`,
+  approve: `${PREFIX}/approve`,
 };
 
 const TOKEN_KEY = "swipe.token";
@@ -137,3 +139,9 @@ export const history = (limit = 50) => call(`${PATHS.history}?limit=${limit}`);
 
 /** The Mac's status: why answers wait, the last apply, and this phone's count waiting. */
 export const status = () => call(PATHS.status);
+
+/** What waits at the Mac's apply gate (U1010): the counts and the digest they were read from. */
+export const approval = () => call(PATHS.approval);
+
+/** Approve the plan those counts were read from; the Mac refuses one that changed since. */
+export const approve = (digest) => call(PATHS.approve, { method: "POST", body: { digest } });
