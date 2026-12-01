@@ -153,7 +153,7 @@ public enum SyncEnding: Equatable, Sendable {
         let pending = envelope.pendingHumanAction
         if envelope.outcome == .pending, let pending, Int(status) == envelope.exitCode {
             let passRun = summary?["pass_run"]?.stringValue
-            if let run = summary?["gate_run"]?.stringValue, stoppedAt == landingGate {
+            if let run = summary?["gate_run"]?.stringValue, let gate = stoppedAt, gate == gate {
                 return .atGate(
                     gate: landingGate, run: run,
                     rehearsal: summary?["rehearsal"]?["verdict"]?.stringValue,
