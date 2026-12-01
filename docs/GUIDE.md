@@ -1647,6 +1647,9 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   installing it with another port replaces it. `--installed` says whether it
   is installed, loaded and answering, and writes nothing; `--uninstall` stops
   and removes it. Off macOS all three refuse with `swipe-login-unsupported`.
+  Like the night pass's schedule, the agent reads the library volume only once
+  the `crate` it runs has Full Disk Access, so a deal that fails with
+  `path-permission-denied` after the install wants that grant.
   The menu bar app will show this service and take over its controls later.
 - **Pairing.** `swipe pair` shows a code of eight digits that lives five
   minutes. The phone sends it once, with a label of its own, and gets its id

@@ -4,8 +4,10 @@
 minutes, for its token. ``phones`` lists the phones ever paired and, with
 ``--revoke``, revokes one for good. ``serve`` runs :mod:`cratekit.swipe.service`
 on the loopback address until it is stopped, for Tailscale's HTTPS front to
-reach. None of them opens a rekordbox database for writing or writes anything
-outside the swipe module's own store.
+reach; its login item flags (U1008, :mod:`cratekit.swipe.login_item`) write
+and remove one launchd agent in the person's own LaunchAgents and its log in
+installation state. None of them opens a rekordbox database for writing or
+writes anything else outside the swipe module's own store.
 
 Layer: modules.
 """

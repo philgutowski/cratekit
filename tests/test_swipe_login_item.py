@@ -322,3 +322,158 @@ def test_the_suite_stands_launchd_in_for_every_test(_no_live_launchd):
     assert _no_live_launchd == [f"print {SERVICE}"]
     _no_live_launchd.clear()
     assert login_item.platform() != login_item.MACOS
+
+
+# ── review round one (U1008) ─────────────────────────────────────────────────
+
+
+class _Answers:
+    """A loopback HTTP server that answers every request with ``status``."""
+
+    def __init__(self, status: int) -> None:
+        import http.server
+        import threading
+
+        code = status
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                self.send_response(code)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.HTTPServer((service.LOOPBACK, 0), Handler)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def _closed_port() -> int:
+    import socket
+
+    with socket.socket() as held:
+        held.bind((service.LOOPBACK, 0))
+        return held.getsockname()[1]
+
+
+def test_the_probe_never_asks_through_a_proxy(monkeypatch):
+    proxy = _Answers(502)
+    try:
+        monkeypatch.setenv("http_proxy", f"http://{service.LOOPBACK}:{proxy.port}")
+        monkeypatch.setenv("HTTP_PROXY", f"http://{service.LOOPBACK}:{proxy.port}")
+        monkeypatch.delenv("no_proxy", raising=False)
+        monkeypatch.delenv("NO_PROXY", raising=False)
+        assert login_item.answering(_closed_port()) is False
+    finally:
+        proxy.close()
+
+
+def test_the_probe_reads_an_error_status_as_an_answer():
+    answers = _Answers(404)
+    try:
+        assert login_item.answering(answers.port) is True
+    finally:
+        answers.close()
+
+
+def test_install_refuses_port_zero_and_writes_nothing(mac, agents):
+    code, document = _run("--install", "--port", "0")
+    assert code == int(ExitCode.PRECONDITION)
+    assert document["cause"]["reason"] == "swipe-login-unwritten"
+    assert not agents.exists() and mac.calls == []
+
+
+def test_installed_asks_the_port_even_when_launchd_does_not_hold_it(mac, agents, monkeypatch):
+    _run("--install")
+    mac.loaded.clear()
+    asked: list[int] = []
+    monkeypatch.setattr(login_item, "answering", lambda port: asked.append(port) or True)
+    code, document = _run("--installed")
+    assert code == int(ExitCode.OK)
+    summary = document["data"]["summary"]["login_item"]
+    assert summary["loaded"] == "not loaded" and summary["answering"] is True
+    assert asked == [service.DEFAULT_PORT]
+
+
+def test_an_unreadable_launchd_is_unknown_never_absent(mac, agents):
+    _run("--install")
+    mac.fail["print"] = login_item.Answer(1, "launchctl print failed")
+    code, document = _run("--installed")
+    assert code == int(ExitCode.OK)
+    assert document["data"]["summary"]["login_item"]["loaded"] == "unknown"
+    mac.calls.clear()
+    code, document = _run("--install", "--port", "9010")
+    assert code == int(ExitCode.PRECONDITION), "an unknown launchd was read as nothing to boot out"
+    assert document["cause"]["reason"] == "swipe-login-launchctl-failed"
+
+
+def test_a_bootstrap_launchd_does_not_read_loaded_refuses_and_removes_the_plist(mac, agents, monkeypatch):
+    real = mac.__call__
+
+    def silent_bootstrap(*args):
+        if args[0] == "bootstrap":
+            mac.calls.append(args)
+            return login_item.Answer(0, "")
+        return real(*args)
+
+    monkeypatch.setattr(login_item, "launchctl", silent_bootstrap)
+    code, document = _run("--install")
+    assert code == int(ExitCode.PRECONDITION)
+    assert document["cause"]["reason"] == "swipe-login-launchctl-failed"
+    assert not (agents / login_item.PLIST_NAME).exists()
+
+
+def test_a_failed_load_launchd_still_holds_keeps_the_plist(mac, agents, monkeypatch):
+    real = mac.__call__
+
+    def half_loaded(*args):
+        if args[0] == "bootstrap":
+            mac.calls.append(args)
+            mac.loaded[login_item.LABEL] = {}
+            mac.stuck = True
+            return login_item.Answer(5, "Bootstrap failed: 5: Input/output error")
+        return real(*args)
+
+    monkeypatch.setattr(login_item, "launchctl", half_loaded)
+    code, document = _run("--install")
+    assert code == int(ExitCode.PRECONDITION)
+    assert "plist is kept" in document["cause"]["message"]
+    assert (agents / login_item.PLIST_NAME).exists()
+    assert mac.verbs()[-2:] == ["bootout", "print"], "no cleanup bootout after the failed load"
+
+
+def test_the_agent_carries_the_config_state_and_library_it_was_installed_with(mac, agents):
+    _run("--install")
+    env = _plist(agents)["EnvironmentVariables"]
+    assert env[config.ENV_STATE_DIR] == str(Path(config.installation_state_dir()).absolute())
+    assert env[config.ENV_CONFIG_DIR] == str(Path(config.config_dir()).absolute())
+    import os
+
+    assert env[config.ENV_LIBRARY_ROOT] == str(Path(os.environ[config.ENV_LIBRARY_ROOT]).absolute())
+    assert Path(_plist(agents)["StandardOutPath"]).parent.is_dir()
+
+
+def test_a_replace_whose_write_fails_says_the_old_agent_is_stopped(mac, agents, monkeypatch):
+    _run("--install")
+
+    def unwritable(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(config, "atomic_write_bytes", unwritable)
+    code, document = _run("--install", "--port", "9011")
+    assert code == int(ExitCode.PRECONDITION)
+    assert document["cause"]["reason"] == "swipe-login-unwritten"
+    assert "nothing serves until the next login" in document["cause"]["message"]
+
+
+def test_uninstall_leaves_a_plist_that_is_not_the_agents(mac, agents):
+    agents.mkdir(parents=True)
+    (agents / login_item.PLIST_NAME).write_bytes(plistlib.dumps({"Label": "someone.else"}))
+    code, document = _run("--uninstall")
+    assert code == int(ExitCode.PRECONDITION)
+    assert (agents / login_item.PLIST_NAME).exists() and mac.calls == []

@@ -1120,8 +1120,9 @@ LATER_VERBS: tuple[Entry, ...] = (
         ),
         module="cratekit.swipe.serve_cli", builder="build_serve", handler_key="swipe.serve",
         module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
-        #: Only the module's own store; the database is read through a copy and
-        #: the clip cache read only.
+        #: Only the module's own store, and with the login item flags one
+        #: launchd agent and its log (U1008); the database is read through a
+        #: copy and the clip cache read only.
         writes=frozenset(),
         doctor_checks=("library.mounted", "rekordbox.closed"),
     ),

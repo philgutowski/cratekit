@@ -126,13 +126,15 @@ def launchctl(*args: str) -> Answer:
 
 
 def answering(port: int) -> bool:
-    """Whether anything answers HTTP on the loopback port, by one request."""
+    """Whether anything answers HTTP on the loopback port, by one request, never a proxy."""
     import urllib.error  # noqa: PLC0415 - confined to the one seam
     import urllib.request  # noqa: PLC0415
 
     url = f"http://{service.LOOPBACK}:{port}/"
+    # No proxy: a proxy's own error page would read as the service answering.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with urllib.request.urlopen(url, timeout=PROBE_TIMEOUT):  # noqa: S310 - loopback only
+        with opener.open(url, timeout=PROBE_TIMEOUT):
             return True
     except urllib.error.HTTPError:
         return True  # an answer, if not a page
@@ -277,10 +279,10 @@ def _launchctl_failed(what: str, answer: Answer | None, **detail: Any) -> Except
     )
 
 
-def _unwritten(path: Path, exc: OSError, what: str) -> Exception:
+def _unwritten(path: Path, exc: OSError, what: str, more: str = "") -> Exception:
     return refuse(
         "swipe-login-unwritten",
-        f"the swipe service's agent could not be {what} at {path} ({exc})",
+        f"the swipe service's agent could not be {what} at {path} ({exc}){more}",
         remedy=Remedy.GRANT_PATH_ACCESS, origin=_ORIGIN, detail={"plist": str(path)},
     )
 
@@ -323,6 +325,14 @@ def _row(key: str, title: str, detail: str, status: str = "info") -> dict[str, A
 def install(port: int) -> tuple[bool, list[dict[str, Any]], dict[str, Any]]:
     """Write the agent and load it. False first when it was already so, and nothing changed."""
     _check_platform("--install")
+    if port == 0:
+        raise refuse(
+            "swipe-login-unwritten",
+            "crate swipe serve --install needs a fixed port, since a phone and Tailscale's "
+            "front find the service by it, and 0 picks another at every start; nothing was written",
+            steps=(f"install with --port {service.DEFAULT_PORT}, or another fixed port",),
+            origin=_ORIGIN, detail={"port": port},
+        )
     crate = _resolved_crate()
     target, log = plist_path(), log_path()
     payload = plistlib.dumps(agent(crate, port, log, environment(crate)), sort_keys=True)
@@ -347,7 +357,11 @@ def install(port: int) -> tuple[bool, list[dict[str, Any]], dict[str, Any]]:
         config.mkdir_mounted(target.parent)
         config.atomic_write_bytes(payload, target, mode=PLIST_MODE)
     except OSError as exc:
-        raise _unwritten(target, exc, "written") from None
+        stopped = (
+            "; the agent installed before is booted out and its plist kept, so nothing serves "
+            "until the next login or an install that succeeds" if booted else ""
+        )
+        raise _unwritten(target, exc, "written", stopped) from None
     answer = launchctl("bootstrap", _domain(), str(target))
     state, check = loaded() if answer.ok else (UNKNOWN, answer)
     if state != LOADED:
@@ -383,6 +397,15 @@ def uninstall() -> tuple[bool, list[dict[str, Any]], dict[str, Any]]:
     """Boot the agent out and delete its plist. False first when nothing was there."""
     _check_platform("--uninstall")
     target = plist_path()
+    try:
+        installed_port(target)
+    except ValueError as exc:
+        raise refuse(
+            "swipe-login-unwritten",
+            f"{exc}, so it is left where it is and nothing was removed",
+            steps=(f"look at {target} and remove it by hand if it is not wanted",),
+            origin=_ORIGIN, detail={"plist": str(target)},
+        ) from None
     had_plist = target.exists()
     booted = _boot_out("the agent could not be booted out, so its plist is kept")
     if had_plist:
@@ -410,7 +433,7 @@ def installed() -> tuple[bool, list[dict[str, Any]], dict[str, Any]]:
     except ValueError as exc:
         port, unreadable = None, str(exc)
     state, answer = loaded()
-    replying = answering(port) if port is not None and state == LOADED else False
+    replying = answering(port) if port is not None else False
     rows: list[dict[str, Any]] = []
     if unreadable is not None:
         rows.append(_row("swipe.login.agent", "agent", unreadable, "fail"))
