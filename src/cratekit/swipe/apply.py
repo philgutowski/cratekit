@@ -298,6 +298,8 @@ class Applied:
     placed: backfill.Backfilled | None = None
     #: The favourites plan, whose genre adds :func:`genre_half` makes.
     added: add.AddPlan | None = None
+    #: The favourites placed whose answer an undo settled while the pass ran.
+    unfavoured: tuple[plan.Planned, ...] = ()
 
 
 def _reason(one: plan.Planned) -> str:
@@ -393,6 +395,7 @@ def apply(
         settled=again.settled + again.favoured.settled, finished=again.finishing,
         undone=tuple((one.dealt, sessions[one.arrival]) for one in done if one.arrival in moved),
         favoured=again.favoured.placed, placed=placed, added=again.favoured.added,
+        unfavoured=tuple(one for one in again.favoured.placed if one.arrival in moved),
     )
 
 

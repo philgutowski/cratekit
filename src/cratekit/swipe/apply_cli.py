@@ -129,7 +129,12 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             for one in planned.answers
             if one.answer in (plan.NO_EFFECT, plan.LEFT) and one.arrival not in planned.sessions
         ],
-        "memberships renumbered": planned.swiped.renumbered,
+        "memberships renumbered": (
+            f"{planned.swiped.renumbered} before the favourites are placed; the rehearsal's "
+            f"count is the pass's"
+            if planned.favoured.writes and planned.offered
+            else planned.swiped.renumbered
+        ),
         "rehearsal": rehearsed,
         "writes": (
             "each offered row out of the rekordbox collection, with every membership, cue, "
@@ -180,8 +185,9 @@ def swipe_apply(ctx) -> Envelope:
 
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
         planned = engine.plan_apply(cfg, copy, history=history, **asked)
-        if planned.anything:
-            # BEFORE THE GATE, what would stop the files once the rows are gone.
+        if planned.offered or planned.finishing:
+            # BEFORE THE GATE, what would stop the files once the rows are gone; a pass
+            # that only makes favourites moves no file (U992).
             deletion_run.assert_files_answerable(cfg, copy)
     data = payload(planned)
     if not planned.anything:
@@ -308,6 +314,23 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
         }
     ]
     found.extend(_undone(done.undone))
+    if done.unfavoured:
+        found.append(
+            {
+                "code": UNDONE,
+                "message": (
+                    f"{len(done.unfavoured)} swiped up track(s) were placed as favourites and "
+                    f"their favorite undone on the phone while the pass ran, so the answer reads "
+                    f"as the undo left it: "
+                    + "; ".join(f"{one.dealt.artist} - {one.dealt.title}" for one in done.unfavoured)
+                    + (
+                        f". A restore of session {done.placed.session_id} takes the placement back out"
+                        if done.placed is not None
+                        else ""
+                    )
+                ),
+            }
+        )
     stayed = list(files.stayed) if files is not None else []
     unreached = list(files.unreached) if files is not None else []
     if stayed or unreached:

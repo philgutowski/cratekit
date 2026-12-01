@@ -8,13 +8,16 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 
+from cratekit.core import rb_writer
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
-from cratekit.favorites import placement
-from cratekit.swipe import answers, apply_cli, favourites, plan
+from cratekit.deletion import run as deletion_run
+from cratekit.favorites import backfill, placement
+from cratekit.swipe import answers, apply_cli, favourites, plan, store
 from cratekit.sync import removed
 from tests.cli_drive import drive
 from tests.test_genre_favorites import DEEP, FAVORITES, SOURCE, _closed
@@ -272,3 +275,82 @@ def test_a_favourite_moved_between_the_gate_and_the_write_refuses_with_nothing_w
     assert _database(cfg) == before and "1" in _rows(cfg)
     assert _live(cfg, SOURCE) == {"3"}
     assert {state for state, _ in _states(cfg).values()} == {WAITING}
+
+
+# Round one's fixes
+
+
+def test_a_favorite_on_a_row_marked_removed_is_no_effect(home, db, tmp_path, offline):
+    """A row rekordbox marked removed, as a removal leaves it, is not made a favourite."""
+    cfg = home
+    _ready(db, cfg)
+    handle = rb_writer.open_db(Path(cfg.library.db_path), unlock=False, cfg=cfg)
+    try:
+        mark = deletion_run.plan(cfg, handle, actor="cli").watermark.sequence
+    finally:
+        rb_writer.close_db(handle)
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute(
+            "UPDATE djmdContent SET rb_local_deleted = 1, rb_local_usn = ? WHERE ID = '2'", (mark + 50,)
+        )
+        conn.commit()
+    _record(tmp_path, cfg, ("2", "favorite", "2026-11-20T10:00:00Z"),
+            ("4", "favorite", "2026-11-20T10:01:00Z"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    states = _states(cfg)
+    assert states["2"] == (str(answers.State.NO_EFFECT), plan.ALREADY_REMOVED)
+    assert states["4"] == APPLIED and _live(cfg, SOURCE) == {"3", "4"}
+
+
+def test_a_pass_that_only_makes_favourites_asks_no_file_question(
+    home, db, tmp_path, offline, monkeypatch
+):
+    """The deletion pass's check is for a pass that moves a file; a favourites pass moves none."""
+    cfg = home
+    _ready(db, cfg)
+    _record(tmp_path, cfg, ("2", "favorite", "2026-11-20T10:00:00Z"))
+
+    def asked(*_args, **_kwargs):
+        raise AssertionError("a pass with no removal asked the deletion pass's check")
+
+    monkeypatch.setattr(deletion_run, "assert_files_answerable", asked)
+    refused = _gated()
+    assert refused["cause"]["detail"]["shown"]["memberships renumbered"] == 0
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    assert _states(cfg) == {"2": APPLIED}
+
+
+def test_a_favourite_undone_while_the_pass_runs_is_said_with_its_session(
+    home, db, tmp_path, offline, monkeypatch
+):
+    cfg = home
+    _ready(db, cfg)
+    _record(tmp_path, cfg, ("2", "favorite", "2026-11-20T10:00:00Z"))
+    refused = _gated()
+    real = backfill.apply
+
+    def then_undone(cfg_, *args, **kwargs):
+        done = real(cfg_, *args, **kwargs)
+        if cfg_.library.db_path == cfg.library.db_path:
+            _record(tmp_path, cfg, ("2", "undo", "2026-11-20T10:00:05Z"), ids="u")
+        return done
+
+    monkeypatch.setattr(backfill, "apply", then_undone)
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    with store.open_store(cfg) as held:
+        (favorite,) = [one for one in store.history(held) if one.answer.kind is answers.Kind.FAVORITE]
+    assert favorite.state is answers.State.NO_EFFECT
+    said = [w["message"] for w in out["warnings"] if w["code"] == apply_cli.UNDONE]
+    assert len(said) == 1 and "undone on the phone while the pass ran" in said[0]
+    assert "A restore of session" in said[0]
+
+
+def test_the_gate_asks_about_favourites_too():
+    from cratekit.cli import registry
+
+    entry = registry.entry("swipe.apply")
+    (gate,) = [one for one in entry.gates if one.name == apply_cli.CONFIRM_GATE]
+    assert "favourites" in gate.prompt and "favourite" in entry.summary
