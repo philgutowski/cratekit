@@ -1,0 +1,21 @@
+name = "u990-composite"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_bridge_names_nothing"
+description = "tree_nodes: composite of M9, the bridge check gone and the root found by the tree's display name rather than the anchored record, so a tree on the bridge names its nodes as Cratekit's"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py"]
+old = '''    if not registry.is_database_native(tree_id):
+        return frozenset()
+    try:
+        root = tree_registry.anchored_root(
+            tree_id, registry, root_exists=lambda root_id: db.get_playlist(ID=root_id) is not None
+        )
+    except CratekitError:
+        return frozenset()'''
+new = '''    found = [row for row in db.get_playlist() if str(getattr(row, "Name", "")) in ("BY GENRE + ENERGY", tree_id)]
+    if not found:
+        return frozenset()
+    root = str(found[0].ID)'''
