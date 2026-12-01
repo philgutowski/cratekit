@@ -3475,3 +3475,140 @@ changes. Not driven to any other output.
 
 **Closes when:** `rebuild` declares `rekordbox.pins`, or a reading of every
 consumer of the declaration shows none would change. Ledger only.
+
+---
+
+## R-2190. A resumed job's total failure refusal reads only its own run, while its recorded verdict reads every run
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** Since R-2163 `jobs_drive.drive` records a resumed job's
+verdict over the failed rows an earlier run left as well as its own. The
+total failure refusal beside it (`evidence_or_raise`) still reads this run's
+attempts, successes and retryability alone, and the cause's `failed` count is
+this run's while `retryable_failed` and `permanent_failed` are every run's.
+
+**Measured cost.** Driven at the review through `acquire download` on the
+resume path with the fake adapter: an earlier track's 429 that never cleared,
+a 403 block, then two tracks broken. The refusal printed `no-evidence`, not
+retryable, "the failed items cannot succeed on resume", exit 1, while the job
+record said `unavailable-transient`, retryable, `crate job resume`, and that
+resume works. The refusal and exit are base's for the same input, where the
+record was wrong too. A message can read "failed 0; the failures keep the job
+from succeeding". A run that landed a track before the park is told "all 2
+items failed, so there is no evidence of success" on base and branch alike.
+
+**Closes when:** the refusal and the cause's counts read the same runs as the
+recorded verdict, with an engine test of a resume over earlier failures. It
+earns an issue by the board bar (b): the product says a resume cannot succeed
+when the job's own record says it can.
+
+---
+
+## R-2191. A hearts sweep or an export whose session is rejected part way through is told resuming cannot succeed
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** A write rejected after the open fails its item through
+`account.provider_failure` with an item scoped, non retryable
+`credential-missing`, and drops the session; the next item's open parks
+(R-2163). Once the session is renewed, the resume runs the rest and, since
+R-2163, ends FAILED counting the items an earlier run failed. The verdict reads
+the failed item's cause as permanent, so the job says resuming it cannot
+succeed and `crate job resume` refuses `job-not-retryable`, although on the
+renewed session the failed item would now succeed.
+
+**Measured cost.** Driven at the review over the outbound adapter's fake
+client: a three heart sweep left one heart unwritten, an export of 150 left
+100 tracks off the playlist. Before R-2163 the same input ended FAILED with
+the same refusal, so the wording is base's; R-2163 stopped the resume
+reporting success over it. Whether the live provider's login rejects after
+a write's `Expired token` (R-888) is unmeasured.
+
+**Closes when:** the item a session rejection fails is released for the
+resume, or its cause is retryable once the session is renewed, with a test
+driving the sweep and the export to every item done. It earns an issue by the
+board bar (b) and (c): the product says resuming cannot succeed, and the
+person must queue the whole sweep or export again.
+
+---
+
+## R-2192. A hearts sweep, an export or a label import whose app credentials are rejected, or whose provider is down at the open, still fails each item
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** R-2163 parks these jobs on a run scoped
+`credential-missing` raised at the account or catalogue open. Two run scoped
+refusals reach the item boundary outside that open and still fail the item:
+Cratekit's own app credentials rejected on a catalogue lookup after the open
+(`credential-missing`, run scope), and the provider unreachable at the open
+(`unavailable-transient`, run scope, out of R-2163's scope by its plan).
+
+**Measured cost.** Driven at the review on a three item hearts sweep. App
+credentials answered 401: every item failed, 12 app requests, the job FAILED
+on `no-evidence`, and `crate job resume` refused `job-not-retryable`, saying
+resuming cannot succeed. The login answered 503: 3 logins for 3 items, every
+item failed, FAILED, and the resume refused with the provider back. Base
+drives both identically.
+
+**Closes when:** a run scoped refusal from the app credential lookup and from
+an outage at the open parks these jobs as R-2163's session refusal does, with
+a test driving each, then the fixed state. It earns an issue by the board bar
+(b), as R-2163 did: the product says resuming cannot succeed when it can.
+
+---
+
+## R-2193. The job engine's verdict over an earlier run's failures has four guards no test kills
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** R-2163's fix folds the failed rows an earlier run left
+into `jobs_drive.drive`'s verdict. Its one test is a hearts sweep on the
+single item path; `tests/test_jobs.py` holds nothing on earlier rows, a killed
+driver, a resume of declines only, or a batch.
+
+**Measured cost.** None today: the review drove a batched export, a generic
+batch, a killed driver and a download, and none resumed to success. Reverted
+alone over 79 job engine test files, four guards killed nothing: the verdict
+built without the earlier causes, `inner` without the earlier fallback, the
+filter of an earlier row with no cause, and `and result.failed` on the raise
+(equivalent). Under the first, driven, an earlier failure for good reads as
+retryable and a resume re-arms a track the adapter refused for good.
+
+**Closes when:** engine tests pin what the verdict says over earlier rows,
+retryable or not, batched and killed. Ledger only.
+
+---
+
+## R-2194. R-2163's item scoped rejection test passes on the base and reaches no line the change made
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** `test_a_rejection_on_one_item_fails_only_that_item` raises
+its refusal from the stubbed heart worker, outside `parking()`, and leaves the
+session usable, which `account.provider_failure` never does. The mid run test
+R-2163's fix round added drives the real road.
+
+**Measured cost.** None to a person. It passes on the base and was killed by
+none of the review's 12 mutation rows.
+
+**Closes when:** the test raises through `parking()` or is folded into the mid
+run test. Ledger only.
+
+---
+
+## R-2195. An outbound or label import job parks on an unreadable keychain, and no test kills its removal
+
+**Found:** at the review of R-2163, #1140, 2026-12-01.
+
+**The mechanism.** `account.resolve` and `catalogue.resolve` turn an
+`AdapterBroken` (an unreadable keychain) into a run scoped
+`credential-missing`, which R-2163's `parking()` parks. No test drives that
+road.
+
+**Measured cost.** None today: driven by hand at the review, the job blocked
+with 0 logins and the `repair-credential-store` remedy, and finished once the
+keychain read again. Removing the translation killed none of 74 files.
+
+**Closes when:** a test drives a job over an unreadable keychain to blocked,
+then done. Ledger only.
