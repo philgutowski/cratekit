@@ -1,0 +1,362 @@
+"""Rows named by id made favourites, exactly as a landed heart is (U989).
+
+``crate favorites add`` asks; this module plans and writes. Each named row is
+planned as an owned heart dated by the day given, so the backfill's planner and
+writer place it: All Favorites, that day's month, Pink where it has no colour.
+Then the genre favourites engine's additive half puts every favourite in its
+genre folder's Favorites, as an adoption's end runs it.
+
+**NO NEW WRITER**: the placement is :func:`backfill.apply`'s, the genre adds
+:func:`genre_favorites.refresh_additive`'s. **ADD ONLY**: nothing is taken out
+or moved between months. **A ROW NAMING NO LIVE ROW REFUSES BY NAME** before
+any gate. **THE GENRE ADDS ARE PREDICTED AND DIGESTED**, so the gate shows the
+whole plan and an answer over a moved one refuses.
+
+Layer: modules.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable, Sequence
+
+from cratekit.core import config, tree_registry
+from cratekit.core.cause import CratekitError, Remedy, refuse
+from cratekit.favorites import backfill, placement, spine
+from cratekit.write import genre_favorites, trees
+
+#: The refusal when a named row is not a live content row.
+ROW_UNKNOWN = "favorites-row-unknown"
+
+#: The refusal when the rows or the date given cannot be read.
+INVALID = "favorites-add-invalid"
+
+#: Where a named row's date came from, as the screen names it.
+NAMED = "named"
+
+_ORIGIN = ("favorites", "add")
+
+
+def _invalid(message: str, detail: dict[str, Any]) -> CratekitError:
+    return refuse(INVALID, message, remedy=Remedy.FIX_COMMAND_LINE, origin=_ORIGIN, detail=detail)
+
+
+def day(said: str | None, *, now: datetime | None = None) -> datetime:
+    """The moment the rows are dated by: ``YYYY-MM-DD`` at noon UTC, else now in UTC."""
+    if not said:
+        return (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    try:
+        parsed = datetime.strptime(said.strip(), "%Y-%m-%d")
+    except ValueError:
+        raise _invalid(
+            f"the date {said!r} is not a day written YYYY-MM-DD, so no row was planned",
+            {"date": said},
+        ) from None
+    return parsed.replace(hour=12, tzinfo=timezone.utc)
+
+
+def row_ids(row: str | None, rows_file: str | None) -> tuple[str, ...]:
+    """The row ids asked for, from one id or a file of one per line, in order, each once.
+
+    A blank line and a line opening ``#`` are skipped. One of the two is
+    required, and both together refuse, so a run never names more than it says.
+    """
+    if bool(row) == bool(rows_file):
+        raise _invalid(
+            "name one row id, or a file of row ids with --rows, and not both",
+            {"row": row or "", "rows": rows_file or ""},
+        )
+    if row:
+        said = [row.strip()]
+    else:
+        try:
+            text = Path(str(rows_file)).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise _invalid(
+                f"the file of row ids {rows_file!r} could not be read: {exc}",
+                {"rows": str(rows_file)},
+            ) from None
+        said = [line.strip() for line in text.splitlines()]
+    kept = (one for one in said if one and not one.startswith("#"))
+    ids = tuple(dict.fromkeys(kept))
+    if not ids:
+        raise _invalid(f"the file of row ids {rows_file!r} names no row", {"rows": str(rows_file)})
+    return ids
+
+
+def named_hearts(db: Any, ids: Sequence[str], when: datetime) -> tuple[backfill.OwnedHeart, ...]:
+    """Each named row as a heart dated ``when``, or the refusal naming every row not live."""
+    hearts: list[backfill.OwnedHeart] = []
+    unknown: list[str] = []
+    for content_id in ids:
+        row = db.get_content(ID=str(content_id))
+        if row is None or trees.soft_delete_marker(row):
+            unknown.append(str(content_id))
+            continue
+        hearts.append(
+            backfill.OwnedHeart(
+                ref="",
+                path=Path(str(getattr(row, "FolderPath", "") or "")),
+                content_id=str(row.ID),
+                title=str(getattr(row, "Title", "") or ""),
+                job_id="",
+                hearted=when,
+                dated_by=NAMED,
+            )
+        )
+    if unknown:
+        raise refuse(
+            ROW_UNKNOWN,
+            f"{len(unknown)} row id(s) name no live track in this library: "
+            f"{', '.join(unknown)}; no row was made a favourite",
+            remedy=Remedy.FIX_COMMAND_LINE,
+            origin=_ORIGIN,
+            detail={"rows": unknown},
+        )
+    return tuple(hearts)
+
+
+@dataclass(frozen=True, slots=True)
+class GenreAdd:
+    """One named row the additive half puts in one genre folder's Favorites."""
+
+    content_id: str
+    folder: str
+
+
+@dataclass(frozen=True, slots=True)
+class AddPlan:
+    """The named rows' placement, and what the genre half adds after it."""
+
+    placed: backfill.BackfillPlan
+    #: Every row asked for, in order.
+    asked: tuple[str, ...]
+    #: The named rows' genre adds, predicted on the read handle.
+    genre: tuple[GenreAdd, ...] = ()
+    #: How many other favourites the additive half also adds, which it always does.
+    genre_others: int = 0
+    #: Why the genre adds could not be predicted, empty when they were.
+    genre_unread: str = ""
+    #: The day the rows are dated by.
+    when: str = ""
+    digest: str = ""
+
+    @property
+    def genre_runs(self) -> bool:
+        """Whether the additive half has anything to add, or could not be told."""
+        return bool(self.genre or self.genre_others or self.genre_unread)
+
+    @property
+    def writes(self) -> bool:
+        """Whether a named row takes anything: the other favourites' genre adds alone are not this verb's."""
+        return self.placed.writes or bool(self.genre)
+
+    def identity(self) -> dict[str, Any]:
+        return {
+            "kind": "favorites-add",
+            "placement": self.placed.identity(),
+            "genre": [[one.content_id, one.folder] for one in self.genre],
+            "genre_others": self.genre_others,
+            "genre_unread": bool(self.genre_unread),
+        }
+
+
+def predict_genre(
+    cfg: config.Config, db: Any, declared: Any, favourites: Iterable[str], named: Iterable[str]
+) -> tuple[tuple[GenreAdd, ...], int, str]:
+    """The additive half's adds once ``named`` join ``favourites``: the named ones, the rest counted.
+
+    A CLASS THE TAXONOMY DOES NOT DECLARE ADDS NOTHING, and an empty source
+    cannot be planned until the placement fills it, which is said. ANY OTHER
+    REFUSAL, A TREE ON THE BRIDGE AMONG THEM, IS THE VERB'S, before the gate.
+    """
+    if genre_favorites.favorites_class(declared) is None:
+        return (), 0, ""
+    try:
+        plan = genre_favorites.plan_refresh(cfg, db, declared, tree_registry.read(cfg))
+    except CratekitError as exc:
+        if exc.cause.reason != genre_favorites.SOURCE_MISSING:
+            raise
+        return (), 0, exc.cause.message
+    wanted = frozenset(named)
+    after = frozenset(favourites) | wanted
+    adds: list[GenreAdd] = []
+    others = 0
+    for folder in plan.folders:
+        new = sorted((frozenset(folder.members) & after) - frozenset(folder.present))
+        adds.extend(GenreAdd(one, folder.folder_display) for one in new if one in wanted)
+        others += sum(1 for one in new if one not in wanted)
+    return tuple(adds), others, ""
+
+
+def plan(
+    cfg: config.Config,
+    db: Any,
+    *,
+    source: str,
+    declared: Any,
+    ids: Sequence[str],
+    when: datetime,
+) -> AddPlan:
+    """The named rows planned against the home and the genre folders, on this handle.
+
+    A ROW ALREADY IN ALL FAVORITES AND A DATED PLAYLIST BESIDE IT is the
+    backfill's already placed: it takes no membership and only Pink.
+    """
+    home = placement.resolve_home(db, source)
+    hearts = named_hearts(db, ids, when)
+    in_source = placement.members(db, home.source_id)
+    filed = placement.filed(db, home)
+    done = frozenset(in_source & filed)
+    placed = tuple(one for one in hearts if one.content_id not in done)
+    already = tuple((one.content_id, one.title) for one in hearts if one.content_id in done)
+    gathered = backfill.BackfillPlan(hearts=placed, recolour=already, already=len(already))
+    planned = backfill.replan(db, gathered, source=source)
+    genre, others, unread = predict_genre(
+        cfg, db, declared, in_source, (one.content_id for one in hearts)
+    )
+    shaped = AddPlan(
+        placed=planned,
+        asked=tuple(one.content_id for one in hearts),
+        genre=genre,
+        genre_others=others,
+        genre_unread=unread,
+        when=when.date().isoformat(),
+    )
+    return spine.digested(shaped)
+
+
+def payload(planned: AddPlan, cfg: config.Config) -> dict[str, Any]:
+    """The plan as the gate shows it: one item per row asked for."""
+    shown = planned.placed.placements
+    by_row = {one.content_id: one for one in shown.placements}
+    colours = frozenset(shown.to_colour)
+    held = {one.content_id: one.colour for one in shown.held}
+    titles = {one.content_id: one.title for one in planned.placed.hearts}
+    titles.update(dict(planned.placed.recolour))
+    root = Path(cfg.library.root)
+    paths = {
+        one.content_id: (
+            one.path.relative_to(root) if one.path.is_relative_to(root) else one.path
+        )
+        for one in planned.placed.hearts
+    }
+    items = []
+    for row in planned.asked:
+        one = by_row.get(row)
+        items.append(
+            {
+                "action": "place" if one is not None else "already",
+                "row": row,
+                "title": titles.get(row, ""),
+                "path": str(paths.get(row, "")),
+                "month": one.month if one is not None else "",
+                "into_source": bool(one and one.into_source),
+                "into_month": bool(one and one.into_month),
+                "into_colour": row in colours,
+                "colour_held": held.get(row, ""),
+                "genre": [add.folder for add in planned.genre if add.content_id == row],
+            }
+        )
+    return spine.shown(planned, items, {
+        "count": len(planned.asked),
+        "adds": shown.adds,
+        "creates": len(shown.creates),
+        "colours": shown.colours,
+        "colour held": len(shown.held),
+        "already placed": planned.placed.already,
+        "genre adds": len(planned.genre),
+        "genre adds for other favourites": planned.genre_others,
+    })
+
+
+def facts(planned: AddPlan) -> dict[str, Any]:
+    """The facts beside the items on the gate screen, one line per fact."""
+    shown = planned.placed.placements
+    home = shown.home
+    facts: dict[str, Any] = {
+        "into": f"{home.source_name!r} (row {home.source_id})"
+        + (f" under {home.folder_name!r}" if home.folder_name else ""),
+        "dated": planned.when,
+        "rows to place": len(planned.placed.hearts),
+        "memberships to add": shown.adds,
+        "month playlists to create": list(shown.creates),
+        "rows to colour Pink": (
+            f"none, {skipped}" if (skipped := shown.colour_skipped) else shown.colours
+        ),
+        "already placed": planned.placed.already,
+        "genre Favorites to join": [f"{add.content_id} into {add.folder}" for add in planned.genre],
+        "genre adds for other favourites": planned.genre_others,
+    }
+    if shown.held:
+        facts["colour held"] = [one.said() for one in shown.held]
+    if planned.genre_unread:
+        facts["genre Favorites"] = (
+            f"planned after the placement, since {planned.genre_unread}"
+        )
+    return facts
+
+
+@dataclass(frozen=True, slots=True)
+class Added:
+    """What the write did: the placement, if any, and the genre half's outcome, if it ran."""
+
+    placed: backfill.Backfilled | None = None
+    genre: genre_favorites.AdditiveOutcome | None = None
+
+
+def apply(
+    cfg: config.Config,
+    approved: AddPlan,
+    *,
+    source: str,
+    declared: Any,
+    placed_by: Any,
+    analysis_roots: Iterable[Path | str],
+) -> Added:
+    """Place the approved rows through the backfill's writer, then run the genre additive half.
+
+    ``placed_by(approved_backfill)`` is the backfill write on a handle of its
+    own. THE PLACEMENT'S READ BACK IS ASKED BEFORE THE GENRE HALF RUNS, so a
+    placement the database does not hold adds nothing more.
+    """
+    done = None
+    if approved.placed.writes:
+        done = placed_by(approved.placed)
+        backfill.assert_read_back(done)
+    outcome = None
+    if approved.genre_runs:
+        outcome = genre_favorites.refresh_additive(
+            cfg, declared, analysis_roots=analysis_roots
+        )
+    return Added(placed=done, genre=outcome)
+
+
+def assert_read_back(done: Added) -> None:
+    """Refuse an answer the database does not hold: the placement's, then the genre half's."""
+    if done.placed is not None:
+        backfill.assert_read_back(done.placed)
+    refreshed = done.genre.refreshed if done.genre is not None else None
+    if refreshed is not None:
+        genre_favorites.assert_read_back(refreshed)
+
+
+__all__ = [
+    "Added",
+    "AddPlan",
+    "GenreAdd",
+    "INVALID",
+    "NAMED",
+    "ROW_UNKNOWN",
+    "apply",
+    "assert_read_back",
+    "day",
+    "facts",
+    "named_hearts",
+    "payload",
+    "plan",
+    "predict_genre",
+    "row_ids",
+]
