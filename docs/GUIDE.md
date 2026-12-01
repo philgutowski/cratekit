@@ -69,6 +69,28 @@ crate login NAME --from-file PATH
 | `cyanite-key` | Optional. An integration access token from your Cyanite account's integrations section, for the Cyanite trial below and nothing else. Doctor reports it and never fails on it; setup does not offer it. |
 | `discogs-token` | Optional. A personal access token from your Discogs account's developer settings. With it, `tag folder`, `tag retag`, `tag suggest --catalogue`, `tag backlog --catalogue` and `tag campaign --catalogue` ask Discogs first, and Beatport only when Discogs gives no genre; without it Discogs is recorded as not asked on every file that needs a genre and Beatport is asked as before, a file Beatport misses stays askable rather than `no-hit`, and the sweep's summary and a warning say how many files Discogs was not asked about. A token Discogs refuses does not stop Beatport being asked: a file Beatport settles is tagged as before, a file it cannot settle fails with the token's refusal while the sweep goes on, and the sweep warns how many files Discogs was not read for because it refused the token. Setup links it as its own step, checking the token with Discogs before storing it (above); doctor reports it and never fails on it. |
 
+On macOS each keychain item keeps a list of the programs allowed to read it,
+and every Python that runs Cratekit (an installed copy, a checkout, the night's
+own) is a separate program. Saving a credential again updates the item in
+place, so every program you allowed stays allowed. A run with no controlling
+terminal (a job's worker, which runs in a session of its own, or the night
+pass under launchd) never waits on a keychain prompt: a read that would ask
+stops at once as `keychain-approval-needed`, naming the item and the Python,
+and `crate sync night --last` and doctor carry it. A job that meets it blocks
+with its items queued, so `crate job resume` runs them once the Python is
+allowed. A command typed at a terminal may still ask, even under `nohup`. Doctor's
+`keychain.approval` row reads every recorded item without a prompt and says
+which need approval for the Python running it. To answer them all at once, at
+the start of a sitting, run the `crate` beside the Python that needs them:
+
+```bash
+crate keychain allow
+```
+
+Answer Always Allow to each prompt it raises. It prints each recorded item's
+name with readable, needs-approval (nobody at a terminal was asked), denied,
+absent or unreadable, and never a value.
+
 A provider that rejects the stored session is reported as rejected, with the
 sign in step. A hearts sweep, an export or a label import job whose stored
 session the provider rejects when it signs in, whose session the keychain
