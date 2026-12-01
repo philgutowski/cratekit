@@ -16,14 +16,15 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.core import config, rb_versions, rb_writer, taxonomy
+from cratekit.core import config, rb_versions, rb_writer, routing, taxonomy
 from cratekit.core.exit_codes import ExitCode
-from cratekit.write import rebuild
+from cratekit.write import rebuild, routing_pass
 from tests.cli_drive import approve_and_queue
 from tests.test_rb_writer_db import RECORDED_APP_VERSION
 from tests.test_resort_scope import (
     BATCH,
     BUCKET_FOLDER,
+    FIRST,
     GENRE_SUB,
     _below,
     _drive,
@@ -41,6 +42,7 @@ from tests.test_resort_scope import tagged as tagged  # noqa: PLC0414
 #: A rekordbox point release after the recorded pin.
 UPDATED = "9.9.9.0002"
 FILED = f"{BUCKET_FOLDER} / {GENRE_SUB}"
+PENDING_SESSION = "s-0001"
 
 
 def _installed(monkeypatch, version: str) -> None:
@@ -233,3 +235,50 @@ def test_route_inbox_off_the_pin_refuses_and_files_nothing(arrived, monkeypatch)
     _installed(monkeypatch, UPDATED)
     _refused(_drive(["-d", "route.inbox.apply=apply", "route", "inbox"]), "app-version-pin-drift")
     assert _below(cfg, arrived["genre"]) == before
+
+
+# ── route pending ────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def intended(both_native) -> dict[str, str]:
+    """The first file's routing decided before the pass, as a landing records it."""
+    cfg = config.load()
+    declared = taxonomy.default_taxonomy()
+    bucket = declared.buckets[0]
+    sub = routing.energy_sub(declared, bucket.id, declared.energy.scale_max)
+    location = str(Path(cfg.library.root) / "Music" / FIRST)
+    routing_pass.record_intents(
+        cfg,
+        [
+            routing_pass.RoutingIntent(
+                track=routing_pass.track_id(location),
+                session_id=PENDING_SESSION,
+                location=location,
+                tree=declared.tree.id,
+                bucket=bucket.id,
+                sub=sub.id,
+                decided="2026-08-02T00:00:00+00:00",
+            )
+        ],
+    )
+    return both_native
+
+
+def _route_pending() -> tuple[int, dict]:
+    return _drive(["route", "pending", "--session", PENDING_SESSION])
+
+
+def test_route_pending_under_the_pin_places_and_records_the_baseline(intended):
+    cfg = config.load()
+    assert _below(cfg, intended["genre"]) == {}
+    _exited(_route_pending())
+    assert {"1"} in _below(cfg, intended["genre"]).values()
+    assert rb_versions.load_record().baseline["app_version"] == RECORDED_APP_VERSION
+
+
+def test_route_pending_off_the_pin_refuses_and_places_nothing(intended, monkeypatch):
+    cfg = config.load()
+    _installed(monkeypatch, UPDATED)
+    _refused(_route_pending(), "app-version-pin-drift")
+    assert _below(cfg, intended["genre"]) == {}
