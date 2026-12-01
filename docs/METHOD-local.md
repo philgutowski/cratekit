@@ -163,3 +163,13 @@ rules for filing attended cards). A card still open from before this rule
 whose only owed step is the battery is closed against the line that covers
 its merge; one with a live step keeps the live step only.
 
+**Between sittings a GitHub macOS runner runs the same battery** (U1005):
+`.github/workflows/macos-battery.yml` runs nightly on `main` and on dispatch,
+and its artifact `macos-battery-<sha>` holds `summary.txt`, a line in the form
+above, with `failures.txt` naming each failing id. It settles what a clean Mac
+with no library settles, the tests bound to macOS itself; it reads no live
+library, volume, account or rekordbox, and the runner is not Phillip's Mac, so
+a sitting still runs the standing battery. Whether a green night may stand in
+for it on a given merge is Phillip's call, not yet made. A sitting may read the
+last night's line first, to know what to expect.
+

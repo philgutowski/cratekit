@@ -256,6 +256,9 @@ built and tested by `.github/workflows/app.yml`** on a macOS runner (U965), the
 one gate a Swift change has, since no container compiles Swift: it runs when
 `app/`, `tests/test_app_fixtures.py` or itself changes, a pull request touching
 them merges only on its green run, and its every step must be able to pass.
+**The nightly macOS battery** (`.github/workflows/macos-battery.yml`, U1005)
+is not a gate: it runs on `main` on a schedule and on dispatch, never on a pull
+request, so a red night shows on its commit and blocks nothing.
 
 ## Committing and merging
 
@@ -388,7 +391,13 @@ branch's, and one that fails only under a parallel run on ext4 is rerun alone
 before it is called either. The macOS battery is owed by `main`, never by a
 unit: a record's OWED paragraph names it, no card is filed for it, and
 METHOD-local's standing battery settles every merge before the commit it
-runs on (decided by Phillip on 2026-11-24).
+runs on (decided by Phillip on 2026-11-24). **A nightly macOS runner gives
+`main` a verdict between sittings** (U1005): `.github/workflows/macos-battery.yml`
+runs the three commands on a GitHub macOS runner each night and on dispatch,
+never on a pull request, and uploads the junit report with the standing
+battery's one line as `macos-battery-<sha>`. It reads no real machine, so
+what needs the live library, the volume, the account or rekordbox still
+waits for the Mac.
 
 **GitHub GraphQL is refused on the container**: `gh issue`, `gh repo`,
 `gh project` and `gh api --paginate` fail, `board.py` reads issues over REST,

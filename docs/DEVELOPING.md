@@ -383,6 +383,18 @@ commands in:
 | `portable` | slim install on 3.12 and 3.13, a check that no heavy extra came with it, ruff |
 | `cold-install` | a clean `pip install .` on 3.12 and 3.13, `crate --help`, the eager parser on the full preset (since U248 it, and not `crate --help`, proves every verb's module imports), and an import of the vendored downloader from the installed package |
 
+`.github/workflows/macos-battery.yml` (U1005) runs the whole battery on a
+GitHub macOS runner, nightly on `main` and on demand, never on a pull request:
+
+```bash
+gh api -X POST repos/<owner>/<repo>/actions/workflows/macos-battery.yml/dispatches -f ref=main
+```
+
+Its artifact `macos-battery-<sha>` holds the junit report, `summary.txt` (one
+line in the standing battery's form, written by `scripts/macos_battery.py`) and
+`failures.txt`. The venv is cached by the interpreter's version and the digest
+of `pyproject.toml`. A red night shows on its commit and blocks nothing.
+
 ## The menu bar app
 
 `app/` is a Swift package for a macOS menu bar app, built with SwiftPM alone
