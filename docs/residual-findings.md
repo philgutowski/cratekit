@@ -946,3 +946,39 @@ both; the phone sees only the recorded reason.
 **Closes when:** a wait lifts on its own (a run tried when rekordbox quits or
 a backup lands), or the reason is shown with the time it was recorded.
 Ledger only.
+
+---
+
+## R-2337. A sync pass with a failing row and no refusal behind it, beside the unasked write, still stops naming the export
+
+**Found:** at the second review round of #1209, U1014, 2026-12-01.
+
+**The mechanism.** When `sync all` queues nothing, the favourites write half refuses `outbound-export-required`, and another row fails with no refusal behind it (a hearts listing short against its count), `sync land` raises `sync all`'s refusal as it came, as before U1014, so the stop's first step is "export the collection from rekordbox", which the pass cannot take. The real failure is in the stop's detail.
+
+**Measured cost.** Driven with the real adapter over a client declaring 5 hearts and serving 0. Whether the live provider ever serves none against a positive count is unmeasured; the live shape on record, 12 of 197 withheld, queues the hearts job and never reaches this path.
+
+**Closes when:** the stop names the failing row, as a reason of its own. Ledger only, since the live input is unmeasured.
+
+---
+
+## R-2338. A sync pass stopped by another source beside the unasked write drops sync all's guided line
+
+**Found:** at the second review round of #1209, U1014, 2026-12-01.
+
+**The mechanism.** `sync all` appends "labels are not swept by sync all; take them with: crate label sync" to its first refusal only. When that refusal is the favourites write half's, `sync land` rebuilds the stop from the next refusal in `detail.refusals`, which carries its own steps alone, and an origin without `sync all`'s inner boundary.
+
+**Measured cost.** One hint line missing from a failed pass's steps; the failure itself is named rightly. Driven with the hearts listing down.
+
+**Closes when:** the guided steps ride every refusal `sync all` records, or `sync land` appends them. Ledger only.
+
+---
+
+## R-2339. Seven guards of sync land's read of sync all's refusal kill no test alone
+
+**Found:** at the review and mutation table of #1209, U1014, 2026-12-01.
+
+**The mechanism.** `_queued_nothing` in `cli/sync_land.py` checks the refusal's reason, that it carries a report, refusals and warnings, that a source is held and nothing queued, and puts the report on a stop named from another refusal. Rows M2 to M7 and M11 of `docs/mutation/u1014.md` remove each alone and no test fails: the guards cover one another, and the refusals and failing row reads after them decide every state `sync all` produces.
+
+**Measured cost.** None. Round two drove seven states and nine doctored details through it; every one ends as the stop naming the export or the right named stop, never a clean report. No composite was measured.
+
+**Closes when:** a test drives each guard alone, or the redundant ones are folded into one. Ledger only.
