@@ -44,7 +44,7 @@ final class SwipeTests: XCTestCase {
     }
 
     static let refusal = """
-        {"reason": "swipe-unknown-phone", "code": 2, "message": "no phone p9 was ever paired",
+        {"reason": "swipe-phone-unknown", "code": 2, "message": "no phone p9 was ever paired",
          "remediation": {"remedy": null, "steps": ["read crate swipe phones for the ids"], "doc": null},
          "scope": "run", "retryable": false, "origin": ["swipe", "phones"], "detail": {}}
         """
@@ -170,7 +170,7 @@ final class SwipeTests: XCTestCase {
         await swipe.refresh()
         let after = await swipe.revoke("p9")
         XCTAssertEqual(after.actionProblem,
-                       "crate swipe phones --revoke refused (swipe-unknown-phone): no phone p9 was ever paired; "
+                       "crate swipe phones --revoke refused (swipe-phone-unknown): no phone p9 was ever paired; "
                            + "read crate swipe phones for the ids")
         XCTAssertEqual(after.phones.value?.map(\.phone), ["p1"])
     }
@@ -178,7 +178,7 @@ final class SwipeTests: XCTestCase {
     func testARefusedReadIsShownWithItsCause() {
         let loaded = PhoneList.loaded(Self.result("{}", cause: Self.refusal, status: 2))
         XCTAssertEqual(loaded, .problem(
-            "crate swipe phones refused (swipe-unknown-phone): no phone p9 was ever paired; read crate swipe phones for the ids"))
+            "crate swipe phones refused (swipe-phone-unknown): no phone p9 was ever paired; read crate swipe phones for the ids"))
         XCTAssertEqual(ServiceMenu.lines(ServiceReading.loaded(.setup(.unset))).first?.kind, .problem)
     }
 
