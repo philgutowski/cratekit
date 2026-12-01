@@ -5,8 +5,14 @@ recorded ``swipe apply`` removal took out FOR THAT VERY ANSWER is to FINISH,
 since a run that stopped after its removal committed owes the rest. One digest
 covers both, and the gate binds it.
 
+THE STANDING VOCALS ANSWERS (U999) are planned by :mod:`cratekit.swipe.vocals`
+into the same plan and the same digest, behind the same gate.
+
 THE ORDER, each step one the next run can tell it reached:
 
+0. the vocal My Tags each applied vocals answer adds, through the write
+   layer's guarded commit, and read back; a row this pass removes gets none,
+   and a run that stops after it plans those rows as already tagged;
 1. the offered rows leave the collection through ``sync removed``'s guarded
    commit (:func:`cratekit.sync.removed.commit_removal`), its session record
    naming each row with the answer that removed it;
@@ -15,13 +21,14 @@ THE ORDER, each step one the next run can tell it reached:
    (:func:`cratekit.deletion.run.finish_removed`); a file the move refuses stays
    where it is and is said, and ``delete review`` offers it as any removed row's;
 3. the answers are settled in one transaction: each applied one with the record
-   of its version to come off the account's playlists, each kept or no effect
-   one with its reason. A ``left`` answer stays waiting.
+   of its version to come off the account's playlists, each vocals answer
+   ``applied``, each kept or no effect one with its reason. A ``left`` answer
+   stays waiting.
 
 A run that stops after step 1 or 2 plans again, finds those rows gone and
 named, and finishes them. NOTHING IS UNLINKED, by any path here.
 
-THE REHEARSAL (:func:`rehearse`) applies the removal to a scratch area's copy of
+THE REHEARSAL (:func:`rehearse`) applies the tags and the removal to a scratch area's copy of
 the database first, the library state redirected, and refuses unless the plan
 made there equals the live one; the live database is witnessed untouched before
 and after.
@@ -41,7 +48,7 @@ from cratekit.cli.output import digest_of, timestamp
 from cratekit.core import config, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import rehearsal
-from cratekit.swipe import answers, plan, store
+from cratekit.swipe import answers, plan, store, vocals
 from cratekit.sync import removed
 from cratekit.write import trees
 
@@ -69,6 +76,8 @@ class ApplyPlan:
 
     swiped: plan.SwipePlan = field(default_factory=plan.SwipePlan)
     finishing: tuple[plan.Planned, ...] = ()
+    #: Each standing vocals answer and the tags it adds (U999).
+    voiced: vocals.VocalPlan = field(default_factory=vocals.VocalPlan)
     #: The removal session that took each finishing row, by arrival.
     sessions: Mapping[int, str] = field(default_factory=dict)
     digest: str = ""
@@ -89,14 +98,20 @@ class ApplyPlan:
 
     @property
     def anything(self) -> bool:
-        """Whether a row leaves the collection or a removed one is finished: all a pass writes for."""
-        return bool(self.offered or self.finishing)
+        """Whether a row leaves the collection, a removed one is finished or a vocals answer is
+        applied: all a pass writes for. A vocals answer that adds no tag is still applied."""
+        return bool(self.offered or self.finishing or self.voiced.applied)
 
     @property
     def answers(self) -> tuple[plan.Planned, ...]:
         """Every answer the pass shows: the swipe plan's, then each finishing one it does not hold."""
         held = {one.arrival for one in self.swiped.answers}
-        return self.swiped.answers + tuple(one for one in self.finishing if one.arrival not in held)
+        return (
+            self.swiped.answers
+            + tuple(one for one in self.finishing if one.arrival not in held)
+            + self.voiced.answers
+            + self.voiced.replaced
+        )
 
     def action(self, one: plan.Planned) -> str:
         """The answer as the screen shows it."""
@@ -112,6 +127,7 @@ def identity(planned: ApplyPlan) -> dict[str, Any]:
             {"arrival": one.arrival, "content_id": one.content_id, "session": planned.sessions[one.arrival]}
             for one in planned.finishing
         ],
+        "vocals": vocals.identity(planned.voiced),
     }
 
 
@@ -167,9 +183,14 @@ def plan_apply(
         and named.get(one.arrival, ("",))[0] == one.answer.content_id
         and _gone(db, one.answer.content_id)
     )
+    voiced = vocals.plan_vocals(
+        cfg, db, history=history,
+        removing=[one.content_id for one in (*swiped.offered, *finishing)],
+    )
     unsigned = ApplyPlan(
         swiped=swiped,
         finishing=finishing,
+        voiced=voiced,
         sessions={one.arrival: named[one.arrival][1] for one in finishing},
     )
     return replace(unsigned, digest=digest_of(identity(unsigned)))
@@ -191,9 +212,10 @@ def undone_after_removal(
 
 
 def waiting_work(history: Sequence[answers.Recorded], records: Sequence[session.SessionRecord]) -> bool:
-    """Whether a standing dislike waits, or an answer a stopped pass's removal names still waits."""
+    """Whether a standing dislike or vocals answer waits, or an answer a stopped pass's removal
+    names still waits."""
     named = removed_by_swipe(records)
-    return bool(plan.waiting_dislikes(history)) or any(
+    return bool(plan.waiting_dislikes(history) or vocals.standing(history)) or any(
         one.state is answers.State.WAITING and one.arrival in named for one in history
     )
 
@@ -244,6 +266,9 @@ class Applied:
     finished: tuple[plan.Planned, ...] = ()
     #: Each removed row whose answer an undo settled while the pass ran, with its session.
     undone: tuple[tuple[answers.Answer, str], ...] = ()
+    #: The vocals answers applied, and the tags written and already carried (U999).
+    voiced: tuple[plan.Planned, ...] = ()
+    tagged: Mapping[str, int] = field(default_factory=dict)
 
 
 def _reason(one: plan.Planned) -> str:
@@ -286,21 +311,25 @@ def apply(
         return Applied()
     from cratekit.deletion import run as deletion_run
 
-    deletion_run.assert_files_answerable(cfg, db)
+    done = (*again.offered, *again.finishing)
+    if done:
+        deletion_run.assert_files_answerable(cfg, db)
+    tagged = vocals.apply_tags(cfg, db, again.voiced)
     removal = (
         _remove(cfg, db, again, declared=declared, registry=registry, analysis_roots=analysis_roots)
         if again.offered
         else None
     )
-    done = (*again.offered, *again.finishing)
-    try:
-        files = deletion_run.finish_removed(
-            cfg, db, [one.content_id for one in done], actor=ACTOR, home=home
-        )
-    except CratekitError as exc:
-        if removal is None:
-            raise
-        raise _removed_then(exc.cause, removal, len(again.offered)) from exc
+    files = None
+    if done:
+        try:
+            files = deletion_run.finish_removed(
+                cfg, db, [one.content_id for one in done], actor=ACTOR, home=home
+            )
+        except CratekitError as exc:
+            if removal is None:
+                raise
+            raise _removed_then(exc.cause, removal, len(again.offered)) from exc
     sessions = {
         **again.sessions,
         **{one.arrival: removal.session_id for one in again.offered if removal is not None},
@@ -318,12 +347,18 @@ def apply(
             )
             for one in done
         ],
-        settled=[(one.arrival, answers.State(one.answer), _reason(one)) for one in again.settled],
+        settled=[
+            *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.settled),
+            *((one.arrival, answers.State.APPLIED, "") for one in again.voiced.applied),
+            *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.voiced.settled),
+        ],
         now=timestamp(),
     )
     return Applied(
-        removal=removal, files=files, applied=done, settled=again.settled, finished=again.finishing,
+        removal=removal, files=files, applied=done,
+        settled=again.settled + again.voiced.settled, finished=again.finishing,
         undone=tuple((one.dealt, sessions[one.arrival]) for one in done if one.arrival in moved),
+        voiced=again.voiced.applied, tagged=tagged,
     )
 
 
@@ -377,9 +412,14 @@ def _rehearse_in(
                 detail={"live": live.digest, "rehearsed": there.digest, "differs": differ},
             )
         with rehearsal.redirected(area):
-            done = _remove(
-                area.cfg, db, there, declared=declared, registry=registry,
-                analysis_roots=analysis_roots,
+            tagged = vocals.apply_tags(area.cfg, db, there.voiced)
+            done = (
+                _remove(
+                    area.cfg, db, there, declared=declared, registry=registry,
+                    analysis_roots=analysis_roots,
+                )
+                if there.offered
+                else None
             )
     finally:
         rb_writer.close_db(db)
@@ -395,8 +435,9 @@ def _rehearse_in(
         "run": area.run_id,
         "digest": there.digest,
         "removed": len(there.offered),
-        "rows deleted": sum(done.deleted.values()),
-        "memberships renumbered": done.renumbered,
+        "rows deleted": sum(done.deleted.values()) if done is not None else 0,
+        "memberships renumbered": done.renumbered if done is not None else 0,
+        "vocal tags added": tagged["written"],
         "integrity": "ok",
     }
 
@@ -407,8 +448,8 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
     NOTHING LIVE IS WRITTEN, witnessed before and after. A pass that removes no
     row has nothing to rehearse and says so. A failure keeps the area and names it.
     """
-    if not live.offered:
-        return {"rehearsed": False, "why": "no row leaves the collection on this pass"}
+    if not live.offered and not live.voiced.writes:
+        return {"rehearsed": False, "why": "no row leaves the collection and no tag is added on this pass"}
     before = rehearsal.witness(cfg, ())
     area = rehearsal.open_area(cfg, run_id)
     kept = [str(path) for path in area.paths]

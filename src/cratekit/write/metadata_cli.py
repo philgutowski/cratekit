@@ -54,14 +54,25 @@ DEFAULT_VOCAL_THRESHOLD = 12.0
 
 STATE_KEY_VOCAL_CALIBRATION = "vocal_calibration"
 
+#: A person's two vocals answers, as the phone sends them (U999).
+HAND_YES = "yes"
+HAND_NO = "no"
 
-def vocal_tag_values(voxlevel: int | None, voxgender: str | None, cut: float) -> list[str]:
-    """The My Tag values a track should carry, empty below the with-vox cut.
 
-    Gender is read only for with-vox tracks, so a gendered value always comes
-    with vox.
+def vocal_tag_values(
+    voxlevel: int | None, voxgender: str | None, cut: float, hand: str | None = None
+) -> list[str]:
+    """The My Tag values a track should carry: the one answer to whether it has vocals.
+
+    A PERSON'S ANSWER OUTRANKS THE MODEL (U999, decision 8 of idea #1148): a hand
+    ``yes`` gives ``vox`` whatever the score, a hand ``no`` gives none of the
+    three. With no hand answer, nothing below the with-vox cut. Gender stays the
+    model's, read only for a with-vox track, so a gendered value always comes
+    with vox. Any other hand value is no hand answer.
     """
-    if voxlevel is None or voxlevel < cut:
+    if hand == HAND_NO:
+        return []
+    if hand != HAND_YES and (voxlevel is None or voxlevel < cut):
         return []
     values = [VALUE_VOX]
     if voxgender == "M":
@@ -293,21 +304,38 @@ def _rollback_quietly(db: Any) -> None:
         return
 
 
-def plan_mytags(cfg: config.Config, db: Any) -> dict[str, Any]:
+def plan_mytags(
+    cfg: config.Config, db: Any, hand: Mapping[str, str] | None = None
+) -> dict[str, Any]:
     """The plan this verb shows: which existing rows would receive which values."""
-    return _plan_from(cfg, _survey(cfg, db))
+    return _plan_from(cfg, _survey(cfg, db), hand)
 
 
-def _plan_from(cfg: config.Config, survey: _Survey) -> dict[str, Any]:
-    """The plan over one walk, so the verb can keep the walk's grouping beside it."""
+def _plan_from(
+    cfg: config.Config, survey: _Survey, hand: Mapping[str, str] | None = None
+) -> dict[str, Any]:
+    """The plan over one walk, so the verb can keep the walk's grouping beside it.
+
+    ``hand`` is each row's standing vocals answer by content id (U999), read
+    first. A row a person decided is an item whatever it gains, its answer under
+    ``decided``, so the screen says which rows a person decided and the digest
+    covers the answer; a hand ``no`` is an item with no values.
+    """
     cut = vocal_cut(cfg)
+    hand = hand or {}
     items: list[dict[str, Any]] = []
     for row, path in survey.resolved:
+        answer = hand.get(str(row.content_id))
+        if answer not in (HAND_YES, HAND_NO):
+            answer = None
         values = vocal_tag_values(
-            tags.read_vox_from_file(path), tags.read_voxgender_from_file(path), cut
+            tags.read_vox_from_file(path), tags.read_voxgender_from_file(path), cut, answer
         )
-        if values:
-            items.append({"content_id": row.content_id, "values": values, "path": str(path)})
+        if values or answer is not None:
+            item: dict[str, Any] = {"content_id": row.content_id, "values": values, "path": str(path)}
+            if answer is not None:
+                item["decided"] = answer
+            items.append(item)
     return {
         "digest": digest_of({"kind": WORKFLOW, "cut": cut, "items": items}),
         "items": items,
@@ -315,6 +343,7 @@ def _plan_from(cfg: config.Config, survey: _Survey) -> dict[str, Any]:
             "count": len(items),
             **survey.totals.as_dict(),
             "cut": cut,
+            "decided": sum(1 for item in items if "decided" in item),
             "written": 0,
             "already": 0,
         },
@@ -356,6 +385,40 @@ def _record_mytags_commit(record: session.SessionRecord, written: int, cfg: conf
     )
 
 
+def commit_vocal_tags(
+    cfg: config.Config, db: Any, plan: Mapping[str, Any], *, workflow: str
+) -> dict[str, int]:
+    """Add the plan's values through the guarded commit, behind the session gates, with its undo.
+
+    The one writer of the vocal My Tags on an existing row, shared by this verb
+    and ``swipe apply`` (U999). Add only: the guarded writer admits no removal
+    of a My Tag. The capture is attached to the session record before it is
+    judged, as ``trees.attached_capture`` says, and the commit is recorded the
+    instant it returns, or on an exception when the witness says it landed.
+    """
+    with session.assert_gates(
+        cfg,
+        workflow=workflow,
+        analysis_roots=analysis_store.watch_roots(cfg),
+        keep=session.Keep.RECORD,
+    ) as gates, rb_writer.commit_witness(db) as witness:
+        # The record is what makes the capture an undo (R-375).
+        record, _capture = trees.attached_capture(gates, cfg, db)
+        counts = {"written": 0, "already": 0}
+        try:
+            counts = apply_mytags(cfg, db, plan)
+            rb_writer.commit_guarded(db)
+        except BaseException:
+            _rollback_quietly(db)
+            # An exception is not proof nothing landed; the witness answers.
+            if witness.landed:
+                _record_mytags_commit(record, counts["written"], cfg)
+            raise
+        # Recorded the instant the commit returns.
+        _record_mytags_commit(record, counts["written"], cfg)
+    return counts
+
+
 def build_mytags_vocals(parser, entry) -> None:
     del entry
     parser.add_argument(
@@ -367,8 +430,14 @@ def build_mytags_vocals(parser, entry) -> None:
     parser.set_defaults(_handler=mytags_vocals)
 
 
-def mytags_vocals(ctx) -> Envelope:
+def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
+    """Plan, and with ``--apply`` add, the vocal My Tags.
+
+    ``hand`` reads each row's standing vocals answer for a configuration (U999);
+    the modules layer passes it, since this layer may not read the answers store.
+    """
     cfg = load_config(_ORIGIN)
+    answers = hand(cfg) if hand is not None else {}
     writing = bool(getattr(ctx.args, "apply", False))
     db = _open(cfg, writing=writing)
     try:
@@ -377,32 +446,12 @@ def mytags_vocals(ctx) -> Envelope:
         # A majority unmapped refuses plan and apply alike, before the apply flag
         # is read (R-372), with the totals and no items, so no tag is read.
         if survey.totals.majority_unmapped:
-            empty = _plan_from(cfg, _Survey(survey.totals, ()))
+            empty = _plan_from(cfg, _Survey(survey.totals, ()), answers)
             return _refused_plan(ctx, empty, majority_unmapped_cause(cfg, survey.totals))
-        plan = _plan_from(cfg, survey)
+        plan = _plan_from(cfg, survey, answers)
         if not writing:
             return ctx.envelope(data=plan, outcome=Outcome.OK)
-        with session.assert_gates(
-            cfg,
-            workflow=WORKFLOW,
-            analysis_roots=analysis_store.watch_roots(cfg),
-            keep=session.Keep.RECORD,
-        ) as gates, rb_writer.commit_witness(db) as witness:
-            # The record is what makes the capture an undo (R-375), attached
-            # before it is judged as ``trees.attached_capture`` says.
-            record, capture = trees.attached_capture(gates, cfg, db)
-            counts = {"written": 0, "already": 0}
-            try:
-                counts = apply_mytags(cfg, db, plan)
-                rb_writer.commit_guarded(db)
-            except BaseException:
-                _rollback_quietly(db)
-                # An exception is not proof nothing landed; the witness answers.
-                if witness.landed:
-                    _record_mytags_commit(record, counts["written"], cfg)
-                raise
-            # Recorded the instant the commit returns.
-            _record_mytags_commit(record, counts["written"], cfg)
+        counts = commit_vocal_tags(cfg, db, plan, workflow=WORKFLOW)
         plan["totals"]["written"] = counts["written"]
         plan["totals"]["already"] = counts["already"]
         return ctx.envelope(data=plan, outcome=Outcome.OK)
