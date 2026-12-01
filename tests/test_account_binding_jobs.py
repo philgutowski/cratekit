@@ -23,7 +23,7 @@ from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.export import cli as export_cli
 from cratekit.favorites import cli as favorites_cli
 from cratekit.label import cli as label_cli
-from cratekit.modules.outbound import artifacts
+from cratekit.modules.outbound import account, artifacts
 from tests import test_account_binding as binding
 from tests.test_account_binding import MINE, THEIRS, bind, signed_in
 
@@ -320,6 +320,33 @@ def test_parking_parks_a_session_refusal_of_either_scope_and_nothing_else():
             raise other
         assert passed.value is other
         assert not isinstance(passed.value, jobs.Parked)
+
+
+def test_a_writes_403_alone_fails_its_item_and_a_dead_session_parks():
+    """R-2236: ``provider_failure`` marks a 403 alone as the item's, which
+    :func:`account_binding.parking` lets through; a 401 still parks (R-2191)."""
+
+    class Answer:
+        def __init__(self, status):
+            self.status_code = status
+
+    class HTTPFailure(Exception):
+        def __init__(self, status):
+            super().__init__(f"{status} answered")
+            self.response = Answer(status)
+
+    item = account.provider_failure(HTTPFailure(403), "heart two")
+    assert item.cause.reason == "credential-missing"
+    assert item.cause.detail["refused"] == account.REFUSED_ITEM
+    with pytest.raises(CratekitError) as passed, account_binding.parking():
+        raise item
+    assert passed.value is item
+    account_binding.park_refused(item)
+
+    dead = account.provider_failure(HTTPFailure(401), "heart two")
+    assert "refused" not in dead.cause.detail
+    with pytest.raises(jobs.Parked), account_binding.parking():
+        raise dead
 
 
 def test_park_refused_leaves_a_park_a_foreign_error_and_a_tracks_refusal_alone():

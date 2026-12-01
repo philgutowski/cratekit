@@ -203,9 +203,12 @@ def _session_refused(exc: CratekitError) -> bool:
     scope for each (R-2163). The rejection a write meets after the open
     (``account.provider_failure``) is item scoped, and parks too (R-2191): the
     item was refused for the session, not the track, so failing it would leave
-    a failure the renewed session's resume could not redo.
+    a failure the renewed session's resume could not redo. A write's 403 alone
+    is marked ``refused: item`` and fails its item, since a 403 about the one
+    track would park every resume on it (R-2236).
     """
-    return exc.cause.reason == "credential-missing"
+    cause = exc.cause
+    return cause.reason == "credential-missing" and cause.detail.get("refused") != "item"
 
 
 #: The opens whose provider not reached is a fact about the run (R-2192): the
