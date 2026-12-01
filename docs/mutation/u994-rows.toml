@@ -11,7 +11,7 @@ description = "run_once: skip the app's mint by the ages rule, so a run goes thr
 file = "src/cratekit/swipe/auto_apply.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py"]
-old = '''    session.record_acknowledgment(cfg, decided_by=session.APP_ACTOR)
+old = '''    session.record_acknowledgment(cfg, decided_by=wiring.actor)
     asked = run(VERB)'''
 new = '''    asked = run(VERB)'''
 
@@ -21,7 +21,7 @@ description = "run_once: mint with no decided_by, the terminal rule that checks 
 file = "src/cratekit/swipe/auto_apply.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py"]
-old = '''    session.record_acknowledgment(cfg, decided_by=session.APP_ACTOR)'''
+old = '''    session.record_acknowledgment(cfg, decided_by=wiring.actor)'''
 new = '''    session.record_acknowledgment(cfg, terminal=lambda: True)'''
 
 [[rows]]
@@ -48,7 +48,7 @@ description = "_drive: answer as app with no --expect-digest, so the answer bind
 file = "src/cratekit/swipe/auto_apply.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py"]
-old = '''        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", session.APP_ACTOR,
+old = '''        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", wiring.actor,
          "--expect-digest", offered, "--continue"]'''
 new = '''        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", "cli", "--continue"]'''
 
@@ -58,8 +58,8 @@ description = "_drive: answer the gate as session rather than app"
 file = "src/cratekit/swipe/auto_apply.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py"]
-old = '''"--actor", session.APP_ACTOR,'''
-new = '''"--actor", session.SESSION_ACTOR,'''
+old = '''"--actor", wiring.actor,'''
+new = '''"--actor", "session",'''
 
 [[rows]]
 id = "M7_decide_refusal_read_as_applied"

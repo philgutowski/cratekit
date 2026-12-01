@@ -44,6 +44,7 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -210,7 +211,7 @@ class App:
     def __init__(
         self, cfg: config.Config, *, web_root: Path | None = None,
         now: Callable[[], datetime] | None = None, clock: Callable[[], float] | None = None,
-        runner: auto_apply.Runner | None = None,
+        runner: auto_apply.Runner | None = None, wiring: auto_apply.Wiring | None = None,
     ) -> None:
         self.cfg = cfg
         self.web_root = web_root or WEB_ROOT
@@ -218,9 +219,11 @@ class App:
         self._now = now or (lambda: datetime.now(timezone.utc))
         self._limit = _Limit(clock or time.monotonic)
         self.served = 0
-        #: The unattended applier, read from the setting when the service starts (U994).
+        #: The unattended applier, read from the setting when the service starts
+        #: (U994), wired to the dispatcher by the verb's own layer.
         self.runner = runner if runner is not None else (
-            auto_apply.Runner(cfg) if cfg.swipe.auto_apply else None
+            auto_apply.Runner(cfg, partial(auto_apply.run_once, wiring=wiring))
+            if cfg.swipe.auto_apply and wiring is not None else None
         )
 
     # ── the one entry point ──────────────────────────────────────────────────

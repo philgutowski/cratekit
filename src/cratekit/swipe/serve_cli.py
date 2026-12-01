@@ -94,10 +94,11 @@ def run_until_stopped(server: Any) -> None:
         pass
 
 
-def serve(ctx: Any) -> Envelope:
-    """Listen on the loopback address until stopped."""
+def serve(ctx: Any, *, wiring: Any = None) -> Envelope:
+    """Listen on the loopback address until stopped. ``wiring`` is the dispatcher
+    :mod:`cratekit.cli.swipe_serve` hands in for the unattended apply (U994)."""
     cfg = load_config(_ORIGIN)
-    app = service.App(cfg)
+    app = service.App(cfg, wiring=wiring)
     port = ctx.args.port
     try:
         server = service.make_server(app, port)

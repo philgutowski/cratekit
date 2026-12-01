@@ -26,13 +26,14 @@ It never starts or quits rekordbox, and it never answers any gate but
 ``swipe.apply.confirm``. Vocals answers and genres chosen are left out of the
 unattended plan, so they wait for a person at a terminal.
 
-Layer: modules. It names :mod:`cratekit.cli` for the dispatcher and the run
-record, as ``run decide --continue`` does.
+Layer: modules. The dispatcher and the run record are the command line's, so
+they are handed in as a :class:`Wiring` by :mod:`cratekit.cli.swipe_serve`,
+the ``swipe serve`` verb's own layer; this names nothing of ``cli`` but
+``cli.output``.
 """
 
 from __future__ import annotations
 
-import io
 import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
@@ -122,11 +123,17 @@ def classify(cause: Cause) -> str:
 Dispatch = Callable[[Sequence[str]], Any]
 
 
-def dispatch(argv: Sequence[str]) -> Any:
-    """One command line through the real dispatcher, in this process, its envelope back."""
-    from cratekit import cli
+@dataclass(frozen=True, slots=True)
+class Wiring:
+    """The command line's two parts a run needs, handed in from its own layer:
+    ``dispatch`` runs one command line in this process and answers its envelope,
+    ``offered`` reads the digest a run's gate offered from the run's own record,
+    and ``actor`` is who the run answers and mints as."""
 
-    return cli.dispatch(list(argv), stderr=io.StringIO())
+    dispatch: Dispatch
+    offered: Callable[[str, str], str | None]
+    #: The menu bar app's actor (U962), spelled once, in ``core.session``.
+    actor: str
 
 
 def _waited(cause: Cause, run_id: str | None) -> store.UnattendedRun:
@@ -146,7 +153,7 @@ def _gate_of(envelope: Any) -> str | None:
     return None if cause is None else (cause.detail or {}).get("gate")
 
 
-def run_once(cfg: config.Config, *, run: Dispatch = dispatch) -> store.UnattendedRun:
+def run_once(cfg: config.Config, *, wiring: Wiring) -> store.UnattendedRun:
     """Mint by the ages, ask the verb, answer its one gate as the app, and keep what happened.
 
     The configuration is read again, as the verb reads it, so the acknowledgment is
@@ -164,7 +171,7 @@ def run_once(cfg: config.Config, *, run: Dispatch = dispatch) -> store.Unattende
         # Kept, so the phone is told a person applies what waits, not the next sync.
         return _keep(cfg, store.UnattendedRun(outcome=OFF), started)
     try:
-        found = _drive(cfg, run)
+        found = _drive(cfg, wiring)
     except CratekitError as exc:
         found = _waited(exc.cause, None)
     except Exception as exc:  # noqa: BLE001 - kept as a wait, never lost
@@ -185,23 +192,22 @@ def _keep(cfg: config.Config, found: store.UnattendedRun, started: str) -> store
     return done
 
 
-def _drive(cfg: config.Config, run: Dispatch) -> store.UnattendedRun:
-    from cratekit.cli import gates
-
+def _drive(cfg: config.Config, wiring: Wiring) -> store.UnattendedRun:
+    run = wiring.dispatch
     # The ages rule every time, never a valid record reused: an acknowledgment
     # minted at a terminal checks no age, and one minted hours ago by this rule
     # may be over a backup that has since turned five days old.
-    session.record_acknowledgment(cfg, decided_by=session.APP_ACTOR)
+    session.record_acknowledgment(cfg, decided_by=wiring.actor)
     asked = run(VERB)
     if asked.exit_code == ExitCode.OK:
         return store.UnattendedRun(run_id=asked.run_id, outcome=NOTHING)
     if asked.exit_code != ExitCode.DECISION_REQUIRED or _gate_of(asked) != GATE:
         return _waited(asked.cause or _unknown(asked), asked.run_id)
-    offered = gates.load(asked.run_id).offers.get(GATE)
+    offered = wiring.offered(asked.run_id, GATE)
     if not offered:
         return _waited(_unknown(asked), asked.run_id)
     done = run(
-        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", session.APP_ACTOR,
+        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", wiring.actor,
          "--expect-digest", offered, "--continue"]
     )
     if done.exit_code != ExitCode.OK:
@@ -240,7 +246,7 @@ class Runner:
     """At most one run at a time; a kick during one marks one more after it."""
 
     cfg: config.Config
-    run: Callable[[config.Config], Any] = run_once
+    run: Callable[[config.Config], Any]
     runs: int = 0
 
     def __post_init__(self) -> None:
@@ -293,6 +299,6 @@ class Runner:
 
 __all__ = [
     "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
-    "REKORDBOX", "Runner", "SAID", "VERB", "VOLUME", "WAITED", "classify", "dispatch",
+    "REKORDBOX", "Runner", "SAID", "VERB", "VOLUME", "WAITED", "Wiring", "classify",
     "run_once", "said",
 ]

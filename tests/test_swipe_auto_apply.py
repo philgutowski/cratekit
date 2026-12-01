@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.cli import gates
+from cratekit.cli import gates, swipe_serve
 from cratekit.core import backup_facts, config, preflight, rb_writer, session
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
@@ -63,7 +63,11 @@ def switched(on, gates_pass, monkeypatch):
 
 
 def _app(cfg) -> service.App:
-    return service.App(cfg)
+    return service.App(cfg, wiring=swipe_serve.wiring())
+
+
+def _once(cfg, **wired):
+    return auto_apply.run_once(cfg, wiring=dataclasses.replace(swipe_serve.wiring(), **wired))
 
 
 def _pair(app) -> tuple[str, str]:
@@ -356,11 +360,11 @@ def test_a_four_day_old_backup_applies_and_a_five_day_old_one_waits_even_under_a
     from tests.test_swipe_apply import _record
 
     _record(tmp_path, cfg, ("1", "dislike"))
-    found = auto_apply.run_once(cfg)
+    found = _once(cfg)
     assert (found.outcome, found.reason) == (auto_apply.WAITED, auto_apply.BACKUP)
     assert _database(cfg) == before
     _backed_up(cfg, files=FOUR_DAYS)
-    assert auto_apply.run_once(cfg).outcome == auto_apply.APPLIED
+    assert _once(cfg).outcome == auto_apply.APPLIED
     assert "1" not in _rows(cfg)
 
 
@@ -380,10 +384,7 @@ def test_a_gate_other_than_the_one_it_answers_is_a_wait_and_never_answered(
         return Other()
 
     # Even with a confirm offer on the run, another gate is never answered.
-    monkeypatch.setattr(
-        gates, "load", lambda _run: type("S", (), {"offers": {auto_apply.GATE: "d"}})()
-    )
-    found = auto_apply.run_once(cfg, run=run)
+    found = _once(cfg, dispatch=run, offered=lambda _run, _gate: "d")
     assert (found.outcome, found.reason) == (auto_apply.WAITED, auto_apply.PLAN)
     assert asked == [list(auto_apply.VERB)]
     assert (auto_apply.GATE, auto_apply.APPLY) == (apply_cli.CONFIRM_GATE, "apply")
@@ -464,7 +465,7 @@ def test_a_configuration_that_no_longer_reads_is_kept_as_off(switched, monkeypat
         raise RuntimeError("the configuration no longer reads")
 
     monkeypatch.setattr(config, "load", unreadable)
-    found = auto_apply.run_once(cfg)
+    found = _once(cfg)
     assert (found.outcome, found.message) == (auto_apply.OFF, "RuntimeError: the configuration no longer reads")
     assert _last(cfg).outcome == auto_apply.OFF
 
@@ -487,7 +488,7 @@ def test_two_batches_at_once_make_one_run_and_then_another_never_two_together(cf
         with lock:
             inside[0] -= 1
 
-    runner = auto_apply.Runner(cfg, run=run)
+    runner = auto_apply.Runner(cfg, run)
     runner.kick()
     assert entered.wait(10)
     runner.kick()
@@ -504,7 +505,7 @@ def test_a_failed_run_never_stops_the_runner(cfg, capsys):
         calls.append(1)
         raise RuntimeError("boom")
 
-    runner = auto_apply.Runner(cfg, run=run)
+    runner = auto_apply.Runner(cfg, run)
     runner.kick()
     runner.join(10)
     runner.kick()
@@ -550,6 +551,6 @@ def test_a_refusal_with_no_cause_is_kept_as_a_refused_plan(switched):
         run_id = "r-bare"
         cause = None
 
-    found = auto_apply.run_once(switched, run=lambda _argv: Bare())
+    found = _once(switched, dispatch=lambda _argv: Bare())
     assert (found.outcome, found.reason) == (auto_apply.WAITED, auto_apply.PLAN)
     assert "without a reason it could read" in found.message
