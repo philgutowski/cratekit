@@ -1308,3 +1308,51 @@ engine's wording and the `none` code are U1009's, left for its module.
 **Measured cost.** Driven by the review: tap High offline, reload, the card shows nothing chosen; the answer is still sent and recorded. The person may tap again, which replaces the unsent answer with the same value.
 
 **Closes when:** `renderJudge` reads an unsent answer for the row from the outbox. Ledger only.
+
+---
+
+## R-2361. The phone says Delete for a dislike that a phone capped to mark only marks
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** U1021 labels the `dislike` answer Delete on the phone, as Phillip asked. A phone whose cap, or a library whose `swipe.dislike` setting, says `mark` never removes the track: `crate swipe apply` puts it in Disliked and reads `kept`. The deal's `swipes.dislike` already tells the phone which it is, and the app does not read it (the ledger's U1003 entry, the phone app does not show what its swipes do).
+
+**Measured cost.** Read, not driven. On a phone capped to mark, the word overstates what the Mac will do; nothing is removed that the word did not promise.
+
+**Closes when:** the app reads `swipes.dislike` and labels the answer Delete only when it removes, or Phillip says Delete stays the word either way. Ledger only.
+
+---
+
+## R-2362. A quick Undo tapped while the next card is held mid drag answers the restored track
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** The quick Undo's click is ignored while a card is `busy` or `leaving`, not while it is held by a drag. Delete track 1, hold track 2 past the Keep threshold, tap Undo with another finger, let go: track 1 is back on top and takes the Keep, and track 2 is never answered. Also, on phones 667 points tall and shorter, the bar covers part of the next card's Keep and Delete stamps for its five seconds.
+
+**Measured cost.** Driven with a mouse held and a programmatic click; two touch sequences through Chromium's touch pipeline did not deliver the click, and iOS Safari was not measured. The stamps were measured by screenshot at 375x667 and 320x568.
+
+**Closes when:** `gesture.js` exposes a drag in progress and the click guard reads it, and the bar sits clear of the stamps on short phones. Ledger only.
+
+---
+
+## R-2363. Quick Undo and pause guards that kill no browser scenario
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** Reverting any of these passes every scenario in `tests/browser/swipe_app.cjs` (both review rounds measured them): the fallback to `putBack` when `TrackQueue.restore` refuses, which Delete on the last card, Look again, Undo reaches every time; `reset` releasing and clearing the card kept for a quick undo; the CSS rule that swaps the pause and play icons; the toast when the quick Undo finds its answer already sent; the bar's `z-index`, which a real tap on a short phone needs; the dismissals in `api.onUnpaired`, `choose`, the History row and the button handler, each covered by another; the `busy` half of the click guard; the visibility test inside `resume`, dead since the one hidden caller passes `hidden`; `resume` ignoring which clip is loaded; `offerUndo` clearing the old timer; `restore` checking the id. Two assertions in `quick_undo_guards` (the next answer dismissing the bar, History taking it) run after the bar is already gone for another reason.
+
+**Measured cost.** None driven today; each is a claim no test holds.
+
+**Closes when:** a scenario drives each, or a guard shown unreachable is removed; the `putBack` fallback is reachable and stays. Ledger only.
+
+---
+
+## R-2364. The quick Undo's five seconds are a timer, the hold is the wall clock
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** The quick Undo after a Delete lives for `QUICK_UNDO_MS` on a `setTimeout`; the outbox's hold is measured from `queuedAt` on the wall clock. If the phone suspends the page's timers for longer than the hold and an `online` event then sends what is due, the Delete can be sent while the bar still shows. The tap then says "Already sent to the Mac." (added in the fix round) and the track does not return.
+
+**Measured cost.** Driven only with a simulated clock (`clock.setSystemTime` with timers held); whether iOS holds a page's timers through a suspension this way was not measured. With ordinary clocks no path sent the Delete while the bar showed.
+
+**Closes when:** the bar's life is measured from the answer's `queuedAt` against the wall clock, or a scenario on an iPhone shows timers are not held. Ledger only.
