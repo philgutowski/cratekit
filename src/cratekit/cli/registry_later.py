@@ -593,6 +593,32 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    # ── One row made a favourite by its id (U989) ───────────────────────────
+    # The backfill's placement and writer, from row ids in place of hearts.
+    Entry(
+        name="favorites.add",
+        summary=(
+            "make the rows named by id favourites, as a landed heart is: All Favorites, "
+            "the month's playlist, Pink when uncoloured and the genre folder's Favorites, "
+            "adding and never removing"
+        ),
+        module="cratekit.favorites.add_cli", builder="build", handler_key="favorites.add",
+        # No feature row: the source had no verb that favourited one row.
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: Memberships added, and the colour on rows with none.
+        writes=frozenset({"db_tree", "db_metadata"}), destructive=True,
+        taxonomy_terms=("favorites",),
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+        gates=(
+            GateSpec(
+                name="favorites.add.approve", options=("approve", "abort"),
+                prompt="Make these rows favourites, adding them and taking nothing out?",
+                #: Explicit (R34): a write to the live library's playlists.
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
     # ── The quarters split into months (U145) ───────────────────────────────
     # One time: splits the quarter playlists into months (U145).
     Entry(
@@ -973,5 +999,22 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary="list the answers phones gave, by state",
         module="cratekit.swipe.cli", builder="build_verdicts", handler_key="swipe.verdicts",
         module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+    ),
+    Entry(
+        name="swipe.playlists",
+        summary="list the library's playlist tree with live track counts, from a copy",
+        module="cratekit.swipe.deal_cli", builder="build_playlists",
+        handler_key="swipe.playlists",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        doctor_checks=("library.mounted", "rekordbox.closed"),
+    ),
+    Entry(
+        name="swipe.deal",
+        summary="deal a phone its next tracks, never judged ones first, from a copy",
+        module="cratekit.swipe.deal_cli", builder="build_deal", handler_key="swipe.deal",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed"),
     ),
 )

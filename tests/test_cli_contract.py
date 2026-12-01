@@ -985,6 +985,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "tombstone.list": [],  # U24. An empty store is not a failure.
         # U985. An empty store lists nothing; an absent batch refuses from the vocabulary.
         "swipe.verdicts": [], "swipe.record": [str(library / "no-such-batch.json")],
+        # U986. Both read a copy of the database; with none there they refuse from the vocabulary.
+        "swipe.playlists": [], "swipe.deal": ["phone-a"],
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
         "match.run": [no_list],  # U16. An absent path, refused from the vocabulary.
         # U42. Download freezes an absent list unread and audit reads an empty music folder: OK.
@@ -1003,6 +1005,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U119. Lazy: the tree cut over, the source made, so NO_OP; tests/test_genre_favorites.py.
         "favorites.refresh": _routing_tree_cut_over_with_a_source,
         "favorites.backfill": _a_source_playlist,  # U120. No hearts job, so NO_OP.
+        # U989. Row 1 a favourite already, so NO_OP; a write meets the unreadable cloud sync.
+        "favorites.add": _a_favourite_already,
         "favorites.split": _a_source_playlist,  # U145. No quarter, no gate (UNREACHABLE_GATES).
         "favorites.order": _a_source_playlist_in_a_folder,  # U180. In order, so NO_OP.
         "sync.all": ["--export", outbound],  # U61. The favourites export reaches the gate.
@@ -1370,6 +1374,21 @@ def _routing_tree_cut_over_with_a_source() -> list[str]:
     return []
 
 
+def _a_favourite_already() -> list[str]:
+    """The routing tree cut over, row 1 in All Favorites and a month beside it. Answers that row."""
+    from cratekit.core import rb_writer
+    _routing_tree_cut_over_with_a_source()
+    cfg = config.load()
+    handle = rb_writer.open_db(rb_writer.live_db_path(cfg), cfg=cfg)
+    try:
+        if not [row for row in handle.get_playlist(Name="2026-10") if not rb_writer.is_folder(row)]:
+            handle.add_to_playlist(handle.create_playlist("2026-10"), "1")
+            handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
+    return ["1"]
+
+
 def _intake_cut_over() -> list[str]:
     """Record the configured library's intake tree database native. Answers no arguments."""
     from datetime import date
@@ -1537,6 +1556,11 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "rekordbox (S2); with no quarter it asks nothing (U145), so NO_OP. Driven in "
             "tests/test_favorites_split.py."
         ),
+        "favorites.add.approve": (
+            "asked only when a named row takes something, and approving writes, which meets the "
+            "unreadable cloud sync here; a row already a favourite asks nothing (U989), so NO_OP. "
+            "Driven in tests/test_favorites_add.py."
+        ),
         "favorites.order.approve": (
             "asked only over a Favorites folder out of order, and approving writes, refused for "
             "the unpinned rekordbox (S2); one in order asks nothing (U180), so NO_OP. Driven in "
@@ -1598,7 +1622,7 @@ ACKNOWLEDGED_BEFORE_THE_GATE = {
     for name in (
         "inbox.analyzed", "inbox.refill", "adopt.move", "inbox.rotate", "tag.rows",
         "analyze.adopt", "repair.rows", "repair.link", "repair.numbers", "favorites.refresh",
-        "favorites.backfill",
+        "favorites.backfill", "favorites.add",
         "favorites.split", "favorites.order", "tag.suggest", "tag.set", "tag.campaign",
         "intake.inspiration",
         # U112. Only its database area is refused without one; its own suite drives the rest.
@@ -2235,7 +2259,8 @@ def test_the_unreachable_exemption_covers_one_named_gate_and_expires_on_its_own(
 #: Exact membership: adding a gate is a red suite, as with ``EXPECTED_PENDING``.
 EXPECTED_UNREACHABLE_GATES = frozenset({
     "write.cloudsync.unreadable", "intake.land.native", "intake.file.native", "export.set.rename",
-    "favorites.split.approve", "favorites.order.approve", "intake.shelve.native",
+    "favorites.split.approve", "favorites.order.approve", "favorites.add.approve",
+    "intake.shelve.native",
     "label.playlists.crawl", "sync.twins.approve", "rebuild.accept", "sync.removed.confirm",
     "sync.removed.retire",
 })

@@ -3966,3 +3966,206 @@ U983's excerpt.
 **Closes when:** the standing macOS battery on ffmpeg 9.0.2 reads every
 mastering test in `tests/modules/test_tools.py` green. Ledger only: the
 battery is owed by `main` and settles it with no card.
+
+---
+
+## R-2216. crate favorites add runs the genre additive half over every favourite, so it adds genre Favorites memberships owed by rows nobody named
+
+**Found:** at the build of #1153, U989, 2026-12-01.
+
+**The mechanism.** `favorites/add.py` runs `genre_favorites.refresh_additive`
+after the placement, as an adoption's end runs it. That half plans the whole
+mirror and adds every favourite its genre folder's Favorites lacks, not only
+the rows `favorites add` was given. The card asked for the additive half and
+no new writer, so this was the conservative reading: the gate shows the count
+as `genre adds for other favourites`, the digest covers it, and a run whose
+named rows take nothing opens no gate whatever the other favourites owe.
+
+**Measured cost.** None driven to a wrong state: every membership it adds is
+one `crate favorites refresh` would add, and it removes nothing. A person
+reads a count beside their rows that is not about them.
+
+**Closes when:** the genre engine offers an additive half scoped to named
+rows and `favorites add` uses it, or Phillip says the whole half is wanted.
+Ledger only.
+
+---
+
+## R-2217. crate favorites add refuses outright when the routing tree is on the bridge, where a landing would place the heart and skip the genre half
+
+**Found:** at the build of #1153, U989, 2026-12-01.
+
+**The mechanism.** `favorites/add.py` predicts the genre adds with
+`genre_favorites.plan_refresh` before the gate, and every refusal it raises
+but an empty source is the verb's, so a routing tree on the bridge refuses
+`tree-unconverged` and nothing is placed. A landing on the same library
+places the heart and reports the genre half skipped. The card names a tree on
+the bridge among the refusals that stand, so the verb refuses rather than
+place a favourite it cannot finish.
+
+**Measured cost.** On a library whose routing tree is not cut over, `favorites
+add` cannot be used at all. Phillip's library is cut over, so not driven
+against a real one.
+
+**Closes when:** a decision says whether a bridged tree should place and
+skip, and the verb follows it. Ledger only.
+
+---
+
+## R-2218. With All Favorites empty, crate favorites add cannot show the genre Favorites its rows will join before its gate
+
+**Found:** at the build of #1153, U989, 2026-12-01.
+
+**The mechanism.** `genre_favorites.plan_refresh` refuses an empty source,
+so `favorites/add.py` cannot plan the genre half until the placement fills
+All Favorites. The gate then says the genre Favorites are planned after the
+placement, the digest covers only that they were unread, and the half runs
+after the commit with whatever it finds.
+
+**Measured cost.** Only the first favourite of a library meets it. Driven by
+the review: the gate listed no genre add, and the write made the genre
+folder's Favorites holding the row, the add a refresh would make; nothing is
+removed. The gate's sentence was the refusal's, corrected in the fix round.
+
+**Closes when:** the genre plan takes an empty source when asked to plan
+additions only, and the verb digests those too. Ledger only.
+
+---
+
+## R-2219. crate favorites add gives a row filed in a month but absent from All Favorites the day's month as well
+
+**Found:** at the review of #1153, U989, 2026-12-01.
+
+**The mechanism.** `favorites/add.py` counts a row already placed only when
+All Favorites and a dated playlist beside it both hold it, the backfill's
+rule. A row a person took out of All Favorites and left in `2026-10` is
+planned as a heart dated by the day given, so it joins All Favorites and
+`2026-11` too. A landing's `plan_owned` does the same, so it is parity with a
+landed heart, but `placement.filed` states the opposite intent.
+
+**Measured cost.** Driven by the review on a fixture: the row ends in both
+months. A second month, never a removal; the producer, a person's hand edit,
+was built by hand.
+
+**Closes when:** a row a dated playlist already files joins All Favorites
+alone, in the landing, the backfill and this verb together. Ledger only.
+
+---
+
+## R-2220. crate favorites add's gate and answer under-report the genre half it runs
+
+**Found:** at the review of #1153, U989, 2026-12-01.
+
+**The mechanism.** Three shapes in `favorites/add_cli.py` and `add.py`, each
+driven by the review on a fixture. The gate's `month playlist(s) to create`
+and the answer's `created` count only months, never a genre folder's
+Favorites playlist the additive half makes. The undo clause names the
+placement's session and never the genre half's, which records its own. A run
+whose rows were owed only their genre Favorites, whose genre half then
+skipped, still carries `favorites-added` saying every playlist read back,
+beside the skip note.
+
+**Measured cost.** A count one short, a session not named, and a success
+note beside a skip that says otherwise; no wrong write, nothing removed. The
+skip was stubbed, not produced.
+
+**Closes when:** the plan carries `RefreshPlan.creates`, the answer names
+both sessions, and the added note is built from what each half wrote.
+Ledger only.
+
+---
+
+## R-2221. crate favorites add carries small edges the two reviews left, none a wrong write
+
+**Found:** at the reviews of #1153, U989, 2026-12-01.
+
+**The mechanism.** Each driven by the reviews on fixtures. The plan asks
+`convergence.assert_tree_writable` on a read handle before the gate when the
+genre half will run, the first caller to do so off a write path, and that
+check marks a tree whose recorded sequence went backward. With no live Pink
+row, the note and the idle sentence carry the colour table's refusal
+sentence, written for `sync favorites`. An empty `--rows` value beside a row
+id is read as absent. Guards that kill no test: the empty rows file refusal,
+the undecodable file branch, the placement read back asked before the genre
+half, the unread and other favourites terms of the digest and of
+`genre_runs`, naming every unknown row rather than the first, the byte order
+mark read (held only by a literal pin), and the rows' file order.
+
+**Measured cost.** None named: the mark is the engine's own rule on real
+evidence, the wording is a sentence about another verb, the empty value names
+no more than the run says, and the zero guards are a later edit's risk.
+
+**Closes when:** the notes carry their own sentence, an empty `--rows` value
+refuses, and each zero guard has a test. Ledger only.
+
+---
+
+## R-2222. A deal is recorded before its reply is built, so a failure after the commit holds the dealt tracks back
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** `store.deal` commits the dealt rows, then `deal_cli.deal` reads each track's vocals level from its file. A location that will not decode and an `OSError` from the file are now caught and answer no reading, but any other failure in building the reply leaves the phone with an error while its tracks are held for `swipe.unanswered_days`.
+
+**Measured cost.** Driven by the reviewer with a `file://nas` location before the fix; no other producer is known.
+
+**Closes when:** the reply is built before the deal is committed, or a failed reply takes the deal back. Ledger only.
+
+---
+
+## R-2223. With the library root away, crate swipe deal makes a root and an empty store and deals every track as never judged
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** The R-2214 shape one verb over: the store is made with `mkdir_private`, which refuses under the mount slot of a drive that is away but not a root simply absent elsewhere, so a deal with the database outside the root recreates the root and a fresh store and deals every row as never judged. `library.mounted` is named in the entry's doctor checks and never run by the verb.
+
+**Measured cost.** Driven by the reviewer with an acknowledged database outside the root; the Mac's mount slot case was not driven.
+
+**Closes when:** the store's open refuses an absent library root, closing R-2214 for both verbs. Ledger only.
+
+---
+
+## R-2224. A swipe from before a deal again that arrives after it answers the new deal
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** A deal is answered by a swipe of that phone whose arrival comes after it, never by clocks. A swipe made on the first deal that reaches the Mac only after the row was dealt again, past `swipe.unanswered_days`, answers the second deal, so its wait, often lapsed, deals the row a third time while the second copy may still be unanswered on the phone.
+
+**Measured cost.** Driven in the pure order by the reviewer; the phone app that would produce it is not built.
+
+**Closes when:** the service card carries the deal a swipe answers, and the deck matches on it. Ledger only.
+
+---
+
+## R-2225. The human output of crate swipe playlists shows only the top level nodes
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** `swipe playlists` answers a nested tree on the review set surface, and the default renderer prints only the top level items, so a person reading it cannot find a playlist inside a folder or its id.
+
+**Measured cost.** Read by the reviewer; the card asks for JSON, which carries the whole tree.
+
+**Closes when:** the renderer walks `children`, or the verb gains a flat human view. Ledger only.
+
+---
+
+## R-2226. A deal reads a favourite as Pink alone, and a library with no Pink colour reads none, silently
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** `deal_cli._pink` reads the Pink rows, the standing favourite signal, and catches every refusal, so a track in All Favorites that is not Pink answers `favorite: false`, and a library with no live Pink colour answers false for every track with no warning, where the favourites sweep warns.
+
+**Measured cost.** Not driven on a real library.
+
+**Closes when:** the deal reads favourites through the same union the favourites sweep uses and carries its warning. Ledger only.
+
+---
+
+## R-2227. Three edges of crate swipe deal are unmeasured: a playlist under a removed folder, the size of the membership read, and a dislike settled no effect
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** A live playlist whose folder is soft deleted is shown at the top level of the tree. The membership read binds every live row id into one `IN` list. A dislike settled `no effect` holds the row from its phone for `swipe.dislike_kept_days`, as a kept one does, by the author's conservative call.
+
+**Measured cost.** The reviewer drove 40,000 bound ids through both SQLite builds without a refusal and the library holds about 10,000 rows; the other two were not driven against a real library.
+
+**Closes when:** each is measured on the live library at the first phone pass, or the planner card says how a no effect dislike should wait. Ledger only.

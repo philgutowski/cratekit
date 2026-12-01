@@ -363,9 +363,16 @@ def test_the_state_entry_starts_empty_on_a_fork_and_is_never_restored():
     assert entry.fork_why.strip() and entry.why.strip()
 
 
+#: U986's deal verbs read the database, through ``rb_writer.read_only_copy`` only;
+#: ``tests/test_swipe_deck.py`` holds them to that.
+READS_A_COPY = {"deal_cli.py"}
+
+
 def test_the_package_imports_nothing_that_reaches_rekordbox():
     reached = set()
     for source in PACKAGE.glob("*.py"):
+        if source.name in READS_A_COPY:
+            continue
         for node in ast.walk(ast.parse(source.read_text())):
             if isinstance(node, ast.ImportFrom) and node.module:
                 reached.add(node.module)

@@ -312,7 +312,7 @@ a dated backup; an entry it cannot add cleanly is **held** and names the edit.
 The `Favorites` playlist inside each genre folder: the folder's tracks that are
 also in All Favorites. A derived, additive sub class (`favorites`,
 `signal = "playlist"`). `crate favorites refresh` adds and removes it behind its
-own gate; adoption adds only; `crate adopt move` takes a row `tag set` moved out
+own gate; adoption and `crate favorites add` add only; `crate adopt move` takes a row `tag set` moved out
 of a genre folder out of that folder's Favorites too, unless another playlist
 there still holds it (R-1965).
 
@@ -537,8 +537,10 @@ uncoloured. Add only, never moved between months. With no single live All
 Favorites the placement is skipped with a warning; bridge landings place nothing.
 `crate favorites backfill` places, gated, every reported heart the library holds
 that has no dated playlist yet, skipping hearts the person took back, and
-colours uncoloured All Favorites members. `crate favorites split` turned the old
-quarter playlists into months.
+colours uncoloured All Favorites members. `crate favorites add` places, gated, rows
+named by id the same way, dated by the day given, then runs the genre
+Favorites' additive half. `crate favorites split` turned the old quarter
+playlists into months.
 
 ### Month playlist
 See **Landed heart**: the playlist under the Favorites folder for the UTC month
@@ -547,9 +549,10 @@ a track was hearted (`2026-10`, or `Undated`).
 ### Pink favourite
 A track coloured Pink in rekordbox, the standing favourite signal. Outbound,
 `crate sync favorites` sends pink rows and All Favorites members as hearts.
-Inbound, landings and `crate favorites backfill` colour placed hearts Pink, fill
-only, through the `track-color` policy (`favorites/colour.py`, looked up by name
-in `djmdColor`). No live Pink row means nothing is coloured and a warning.
+Inbound, landings, `crate favorites backfill` and `crate favorites add` colour
+placed hearts Pink, fill only, through the `track-color` policy
+(`favorites/colour.py`, looked up by name in `djmdColor`). No live Pink row
+means nothing is coloured and a warning.
 
 ### Owned heart
 A heart on a track the library already held, reported `owned`. A native landing
@@ -1379,6 +1382,13 @@ their own latest. Its state is `waiting` until an applier settles it as
 `applied`, `kept` or `no effect`, or an undo from its phone takes it back to
 `no effect`; an undo itself is recorded settled, and so is a swipe that
 arrives after an undo its phone made later. History is never rewritten.
+
+### Swipe deal
+The tracks one phone is given next (U986): rows it never swiped first,
+shuffled, then rows whose wait has lapsed, the longest lapsed first. A wait is
+read from that phone's own standing swipe; a track dealt and not swiped there
+is held back for `swipe.unanswered_days`. What was dealt is kept beside the
+answers.
 
 ## Findings
 
