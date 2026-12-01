@@ -1218,7 +1218,7 @@ __all__ = [
     "installation_state_dir", "library_coupled_dir", "library_history_dir", "library_local_dir",
     "library_state_dir", "load", "load_from_path", "merge_changes", "migrate", "exclusive_lock",
     "flock_exclusive", "held", "install_command", "is_inside", "lock_now", "lock_within",
-    "mkdir_private", "refuse_unless_mounted",
+    "mkdir_mounted", "mkdir_private", "refuse_unless_mounted",
     "out_of_band_effects", "provider_gate_dir", "read_bytes_if_present", "read_json",
     "read_json_as_text", "read_json_map", "rekey_records", "reset_cache", "save", "sidecar_paths",
     "snapshot_sources", "state_file", "state_files_for", "state_path", "template_name_is_usable",
