@@ -815,8 +815,31 @@ def land(chain: Chain, folder: Path, landing: Sequence[str] = ()) -> None:
     cause = cause_of(chain, LAND, argv, code, envelope)
     if cause.reason == ACK_STOP or cause.code in gates.GATE_CODES:
         lift_plan_warnings(chain, cause)
+        lift_verdict(chain, cause)
         raise Attend(LAND, argv, cause)
     raise Stop.of(LAND, cause)
+
+
+#: The keys of the gate screen's rehearsal verdict a chain's summary carries (U964).
+VERDICT_KEYS: tuple[str, ...] = ("verdict", "rehearsal_run", "rehearsal_digest", "plan_digest")
+
+#: The summary's verdict on a rehearsal that ended the chain (U964).
+REHEARSAL_FAILED = "failed"
+
+#: The summary's verdict when no rehearsal ran, the gate's own spelling (U964).
+VERDICT_NONE = "none"
+
+
+def lift_verdict(chain: Chain, cause: Cause) -> None:
+    """The landing's gate screen's rehearsal verdict, onto ``summary.rehearsal`` (U964).
+
+    The verdict and both digests, so a reader of the summary reads them
+    without the screen. Nothing when the screen carries none.
+    """
+    shown = (cause.detail or {}).get("shown")
+    verdict = shown.get("rehearsal_verdict") if isinstance(shown, dict) else None
+    if isinstance(verdict, dict):
+        chain.summary["rehearsal"] = {key: verdict.get(key) for key in VERDICT_KEYS}
 
 
 def lift_plan_warnings(chain: Chain, cause: Cause) -> None:
@@ -850,6 +873,12 @@ def rehearse(chain: Chain, folder: Path, landing: Sequence[str] = ()) -> None:
     code, envelope = chain.call(REHEARSE, argv)
     if not succeeded(code, envelope):
         cause = cause_of(chain, REHEARSE, argv, code, envelope)
+        if cause.reason != ACK_STOP:
+            # A REHEARSAL THAT FAILED, WITH ITS CAUSE (U964), so no reader
+            # takes the summary for a rehearsal that matched.
+            chain.summary["rehearsal"] = {
+                "verdict": REHEARSAL_FAILED, "reason": cause.reason, "cause": cause.message,
+            }
         if cause.reason == ACK_STOP or cause.code in gates.GATE_CODES:
             raise Attend(REHEARSE, argv, cause)
         raise Stop.of(REHEARSE, cause)
@@ -858,12 +887,36 @@ def rehearse(chain: Chain, folder: Path, landing: Sequence[str] = ()) -> None:
     if envelope.get("outcome") == str(Outcome.NO_OP):
         chain.check(REHEARSE, "info", "intake land --rehearse found nothing to land")
         raise Done(REHEARSE)
-    chain.summary["rehearsal"] = digest or None
+    # The verdict is the landing's, lifted from its gate (:func:`lift_verdict`).
+    chain.summary["rehearsal"] = {
+        "verdict": None, "rehearsal_run": envelope.get("run_id") or None,
+        "rehearsal_digest": digest or None, "plan_digest": None,
+    }
     chain.check(
         REHEARSE,
         "ok",
         f"the landing was rehearsed on a copy and read back, plan digest {digest or 'unnamed'}",
     )
+
+
+def after_landing(stop: Attend) -> tuple[str, ...] | None:
+    """What follows a stop at the rehearsal or the landing, or None at another step.
+
+    A rehearsal stopped on a gate code other than the acknowledgment's is run
+    again by the step's own words, then the landing is planned; either way
+    the rekordbox visit follows.
+    """
+    if stop.step == REHEARSE and stop.cause.reason != ACK_STOP:
+        return (
+            "then plan the landing: crate "
+            + shlex.join(word for word in stop.argv if word != REHEARSE_FLAG),
+            "it stops at its own gate: answer it as the session with crate run "
+            "decide, then apply it with --run, as its output names",
+            *REKORDBOX_STEPS,
+        )
+    if stop.step in (LAND, REHEARSE):
+        return REKORDBOX_STEPS
+    return None
 
 
 def through_name(
@@ -992,6 +1045,11 @@ def attended(chain: Chain, stop: Attend, *, after: Sequence[str]) -> Attended:
 
 __all__ = [
     "ACK_STOP",
+    "REHEARSAL_FAILED",
+    "VERDICT_KEYS",
+    "VERDICT_NONE",
+    "after_landing",
+    "lift_verdict",
     "ALL_SCORED",
     "ANALYZE",
     "ANALYZE_PLAYLIST",

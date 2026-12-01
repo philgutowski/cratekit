@@ -1452,3 +1452,39 @@ engine's wording and the `none` code are U1009's, left for its module.
 **Measured cost.** Not driven: six containers were driven and none produces a clear that reports success and leaves the mark.
 
 **Closes when:** a test drives a clear that leaves the mark. Ledger only.
+
+---
+
+## R-2373. The human gate screen prints a rehearsal's differing lines twice, once as a list
+
+**Found:** at the review of #1083, U964, 2026-12-01.
+
+**The mechanism.** A native landing's screen carries the lines both in `rehearsal_verdict.lines`, which human output renders as a Python list, and under `differs from the rehearsal`.
+
+**Measured cost.** Cosmetic, driven at review: the human screen is longer, the JSON is as specified.
+
+**Closes when:** the human renderer shows the verdict's word and fields and leaves the lines to the prose key.
+
+---
+
+## R-2374. A label go's landing is never rehearsed, so an app answer to it is always refused none
+
+**Found:** at the review of #1083, U964, 2026-12-01.
+
+**The mechanism.** `label sync --go` runs the shared tail and then `tail.land` alone (`cli/label_sync.py`); only `sync land` and `sync bandcamp` call `tail.rehearse`. Its landing's gate therefore reads `rehearsal_verdict` `none`, and an answer recorded as `app` on it is refused `rehearsal-verdict-refused`. The card's brief said `label sync --go` rehearses inside the verb; it does not, and did not before this card.
+
+**Measured cost.** Not driven: read from the source. A session answering as `session` is unchanged; only the menu bar app cannot land a label go, and no app card drives one yet.
+
+**Closes when:** `label sync --go` rehearses through `tail.rehearse` with its landing's arguments, as `sync land` does, or the app cards say a label go is a terminal's.
+
+---
+
+## R-2375. The rehearsal path set is measured on one plan shape, and a batch folder path inside vox.rows and dyn.rows reads as a write
+
+**Found:** at the build and review of #1083, U964, 2026-12-01.
+
+**The mechanism.** `land_cli.REHEARSAL_PATH_FIELDS` is pinned by a rehearsal driven with the mapping off on the fixture library's plan: no set archive, no account playlists, no label filing. A scratch path in a field only those plans carry is not in the set. `vox.rows` and `dyn.rows` hold the batch folder path beside each row's reading in one field, so a plan whose batch folder alone is spelled differently reads `differs-in-writes`.
+
+**Measured cost.** Conservative in both cases: the verdict reads a write, the app is refused and the session stops and reads the lines. Five candidates for a wrong `differs-in-paths` were driven at review (a renamed file, an extra file, a changed time, a respelled folder, a target with rows added) and none produced one.
+
+**Closes when:** the membership test is driven over a set landing, an account pass and a label filing, and the readings in `vox.rows` and `dyn.rows` are compared apart from their path, or the conservative reading is accepted as the rule.
