@@ -280,7 +280,8 @@ def deal_items(
             "content_id": content_id, **fact,
             "vocals": _model_vocals(path, cut),
             "hand_vocals": hand.vocals.answer.value if hand and hand.vocals else None,
-            "energy_band": band, "energy_split": split,
+            "energy_band": band,
+            "energy_split": split,
             "hand_energy": hand.energy.answer.value if hand and hand.energy else None,
             "favorite": content_id in pink,
         })

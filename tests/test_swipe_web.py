@@ -89,7 +89,8 @@ def test_the_answers_body_is_the_batch_parse_batch_reads() -> None:
     batch = [{**base, "id": f"a{i}", "kind": kind, **({"value": value} if value else {})}
              for i, (kind, value) in enumerate([
                  ("like", ""), ("dislike", ""), ("skip", ""), ("favorite", ""),
-                 ("vocals", "yes"), ("vocals", "no"), ("genre", "verified"), ("genre", "Techno")])]
+                 ("vocals", "yes"), ("vocals", "no"), ("genre", "verified"), ("genre", "Techno"),
+                 ("energy", "low"), ("energy", "medium"), ("energy", "high")])]
     assert all(set(one) <= fields for one in batch)
     read = answers.parse_batch(json.dumps({"version": CONTRACT["version"], "answers": batch}),
                                lambda genre: genre == "Techno")
@@ -100,7 +101,7 @@ def test_the_deal_item_is_the_deal_verbs_item_plus_its_addresses() -> None:
     item = set(CONTRACT["routes"]["deal"]["reply"]["tracks"][0])
     verb = (ROOT / "src" / "cratekit" / "swipe" / "deal_cli.py").read_text(encoding="utf-8")
     facts = set(re.findall(r'"(\w+)": str\(getattr\(row', verb))
-    extra = set(re.findall(r'^\s+"(\w+)": (?:_model_vocals|hand\.|content_id in)', verb, re.M))
+    extra = set(re.findall(r'^\s+"(\w+)": (?:_model_vocals|hand\.|content_id in|band,|split,)', verb, re.M))
     assert facts and extra
     assert item == {"content_id"} | facts | extra | {"clip", "cover"}
 
@@ -218,5 +219,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U996: the pack offline and the read back.
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
         "cleared_pack", "two_phones", "rapid_swipes",
+        # U1023: the energy answer.
+        "energy_answer", "energy_hand_answer_shown", "energy_no_split", "energy_offline_undo",
     }
 

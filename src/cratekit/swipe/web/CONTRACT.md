@@ -32,6 +32,12 @@ exactly. `contract.json` beside this file is the same contract as data, and
 | `POST /api/v1/answers` | the body is exactly the batch `cratekit.swipe.answers.parse_batch` reads, every answer's `phone` the token's phone; the reply is `{results}`, one `store.Reply.to_json()`, `{phone, id, outcome, detail}`, per answer; 400 refuses the whole batch |
 | `GET /api/v1/history?limit=N` | `{answers}`, this phone's, newest first, each with its `state` (`waiting`, `applied`, `kept` or `no effect`) and `reason`: for a waiting answer why it waits, for an applied one who applied it, on which run and when (U994) |
 
+Energy (U1023): an answer's `kind` may be `energy`, its `value` `low`,
+`medium` or `high`, and a deal item carries `energy_band`, `energy_split` and
+`hand_energy`. The version stays 1: an older phone ignores the fields and never
+sends the kind. An energy answer is kept, the latest standing per row, and
+waits; nothing applies it until U1024.
+
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its
 undo has, then sends it, and keeps it until a result for its id comes back,
