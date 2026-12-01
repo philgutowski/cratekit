@@ -35,7 +35,7 @@ public enum ProgressEvent: Equatable, Sendable {
     public static func decode(_ line: String) -> ProgressEvent? {
         guard let bytes = line.data(using: .utf8),
             let value = try? JSONDecoder().decode(JSONValue.self, from: bytes),
-            value["schema"]?.stringValue == supportedProgressSchema,
+
             let kind = value["kind"]?.stringValue
         else { return nil }
         switch kind {
