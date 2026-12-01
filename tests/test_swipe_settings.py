@@ -383,3 +383,70 @@ def test_a_doubled_liked_playlist_refuses_the_pass_with_the_database_byte_identi
     code, out = drive(["swipe", "apply"])
     assert out["cause"]["reason"] == marks.DOUBLED, out
     assert _database(cfg) == before
+
+
+def _apply_with(*flags: str) -> dict:
+    """``swipe apply`` with flags, answered ``apply`` at its gate."""
+    verb = ["swipe", "apply", *flags]
+    code, refused = drive(verb)
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    gate = refused["cause"]["detail"]["gate"]
+    decided, out = drive(["run", "decide", refused["run_id"], gate, "apply", "--actor", "a-person"])
+    assert decided == int(ExitCode.OK), out
+    code, out = drive(["--run", refused["run_id"], *verb])
+    assert code == int(ExitCode.OK), out
+    return out
+
+
+def _drop_playlist(cfg, playlist_id: str) -> None:
+    """The playlist and its memberships gone, as a restore of the pass that made it leaves them."""
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("DELETE FROM djmdSongPlaylist WHERE PlaylistID = ?", (playlist_id,))
+        conn.execute("DELETE FROM djmdPlaylist WHERE ID = ?", (playlist_id,))
+        conn.commit()
+
+
+def test_a_disliked_playlist_gone_refuses_by_name_and_remake_missing_makes_it_again(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = _set(monkeypatch, on, dislike=rules.MARK)
+    tree.playlist(DEEP, "Med", "1", "2")
+    _closed(db)
+    _sized(cfg)
+    _send(tmp_path, cfg, ("1", "dislike"))
+    _apply()
+    [first] = _recorded(cfg)[marks.DISLIKED]
+    _drop_playlist(cfg, first)
+    cfg = _set(monkeypatch, on, dislike=rules.REMOVE)
+    _send(tmp_path, cfg, ("2", "dislike"))
+    before = _database(cfg)
+    code, out = drive(["swipe", "apply"])
+    assert out["cause"]["reason"] == marks.MISSING and "Disliked" in out["cause"]["message"], out
+    assert marks.REMAKE_FLAG in json.dumps(out["cause"]), out
+    assert _database(cfg) == before
+    _apply_with(marks.REMAKE_FLAG)
+    first_again, second = _recorded(cfg)[marks.DISLIKED]
+    assert first_again == first and _members(cfg, second) == {"1"}
+    assert "2" not in _rows(cfg) and "1" in _rows(cfg)
+
+
+def test_like_set_back_to_keep_empties_liked(tree, db, on, tmp_path, offline, monkeypatch):
+    cfg = _set(monkeypatch, on, like=rules.LIKE_PLAYLIST)
+    _closed(db)
+    _send(tmp_path, cfg, ("1", "like"))
+    refused = _gated()
+    rehearsed = refused["cause"]["detail"]["shown"]["rehearsal"]
+    assert rehearsed["rehearsed"] is True and rehearsed["liked and disliked added"] == 1, rehearsed
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    [liked] = _recorded(cfg)[marks.LIKED]
+    _set(monkeypatch, on, like=rules.LIKE_KEEP)
+    _apply()
+    assert _members(cfg, liked) == set()
+
+
+def test_a_liked_row_gone_from_the_collection_joins_nothing(tree, db):
+    db.get_content(ID="1").rb_local_deleted = 1
+    db.session.commit()
+    context = rules.Context(settings=rules.Settings(like=rules.LIKE_PLAYLIST))
+    assert marks.plan_marks(db, history=[_like(tree.cfg, "1", 1)], context=context).mirrors == ()

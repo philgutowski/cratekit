@@ -1002,7 +1002,10 @@ LATER_VERBS: tuple[Entry, ...] = (
     ),
     Entry(
         name="swipe.plan",
-        summary="say what each row's standing dislike would do: offered for removal, kept and by what, or left",
+        summary=(
+            "say what each row's standing dislike would do: offered for removal, marked, "
+            "kept and by what, or left"
+        ),
         module="cratekit.swipe.cli", builder="build_plan", handler_key="swipe.plan",
         # U990. A plan only: a read only copy of the database, nothing written,
         # no gate; ``swipe apply`` (U991) removes what it offers.
@@ -1014,8 +1017,9 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "take each disliked track swipe plan offers out of the rekordbox collection, "
             "its file into the Trash and its version tombstoned, give each row the vox My Tag "
-            "a vocals answer decides, and make each swiped up track a favourite, rehearsed "
-            "first and behind one gate"
+            "a vocals answer decides, make each swiped up track a favourite, and keep Liked "
+            "and Disliked as the settings and the phones' caps say, rehearsed first and "
+            "behind one gate"
         ),
         module="cratekit.swipe.apply_cli", builder="build_apply", handler_key="swipe.apply",
         module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",

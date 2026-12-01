@@ -199,6 +199,7 @@ def plan_apply(
     records: Sequence[session.SessionRecord],
     history: Sequence[answers.Recorded],
     context: rules.Context | None = None,
+    remake: bool = False,
 ) -> ApplyPlan:
     """The swipe plan over the standing dislikes, and the rows a stopped pass left to finish. Reads only.
 
@@ -235,6 +236,7 @@ def plan_apply(
         db, history=history, context=context,
         marking=[one.arrival for one in swiped.answers if one.answer == plan.MARKED],
         leaving=[one.content_id for one in (*swiped.offered, *finishing)],
+        remake=remake,
     )
     unsigned = ApplyPlan(
         swiped=swiped,
@@ -379,18 +381,21 @@ def apply(
     records: Sequence[session.SessionRecord],
     analysis_roots: Iterable[Path | str],
     home: Path | None = None,
+    remake: bool = False,
 ) -> Applied:
     """Plan again on this handle, refuse a moved digest, then remove, finish the files, and settle.
 
     THE PLAN IS TAKEN AGAIN ON THE WRITE HANDLE, over the phones' answers read
     again from the store, since the approved plan was read on a copy before the
     rehearsal: a moved digest refuses with nothing written. The deletion pass's
-    own refusals are asked before a row leaves. With nothing to remove or
-    finish, nothing is written, the answers included.
+    own refusals are asked before a row leaves. With nothing to remove, finish,
+    favourite, tag, mark or mirror into Liked or Disliked, nothing is written,
+    the answers included. ``remake`` makes a recorded Liked or Disliked that is
+    gone again (U1003).
     """
     again = plan_apply(
         cfg, db, declared=declared, registry=registry, records=records,
-        history=store.history(held), context=store.read_context(held, cfg),
+        history=store.history(held), context=store.read_context(held, cfg), remake=remake,
     )
     if again.digest != approved:
         raise refuse(
@@ -535,6 +540,7 @@ def _rehearse_in(
     history: Sequence[answers.Recorded],
     analysis_roots: Iterable[Path | str],
     context: rules.Context | None = None,
+    remake: bool = False,
 ) -> dict[str, Any]:
     """Plan on the area's copy, compare, remove there with the state redirected, check the copy."""
     db = rb_writer.open_db(area.database, require_closed=True, cfg=area.cfg)
@@ -542,7 +548,7 @@ def _rehearse_in(
         # THE LIVE CONFIGURATION PLANS, so the two plans differ only in the database.
         there = plan_apply(
             cfg, db, declared=declared, registry=registry, records=records, history=history,
-            context=context,
+            context=context, remake=remake,
         )
         if there.digest != live.digest:
             differ = rehearsal.differing(

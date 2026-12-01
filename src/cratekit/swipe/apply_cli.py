@@ -2,10 +2,12 @@
 
 The rules are :mod:`cratekit.swipe.apply`'s; this is the order a person meets them in:
 
-* the waiting dislikes are read from the answers store; none is a no op that
-  opens no database;
-* the plan is made on a read only copy of the database; with no row to remove
-  and no removed row to finish, nothing is written, the answers included;
+* the waiting answers are read from the answers store, with the settings and
+  the phones' caps; nothing waiting, no Liked or Disliked recorded and no
+  standing answer to put a row in one is a no op that opens no database;
+* the plan is made on a read only copy of the database; with nothing to remove,
+  finish, favourite, tag, mark or mirror, nothing is written, the answers
+  included;
 * rekordbox and its agent gone (the copy refuses them), the volume under its
   identity and the backup acknowledgment, each asked before the gate;
 * the REHEARSAL: the removal applied to a scratch area's copy, the plan made
@@ -61,6 +63,11 @@ RECORDS_UNREADABLE = "swipe-apply-records-unreadable"
 def build_apply(parser: argparse.ArgumentParser, entry: Any) -> None:
     """Declare ``swipe apply``."""
     del entry
+    parser.add_argument(
+        marks.REMAKE_FLAG, dest="remake", action="store_true", default=False,
+        help="make Liked or Disliked again when the one Cratekit made is gone (deleted, or "
+        "taken back by a restore), with the tracks the answers now give it",
+    )
     parser.set_defaults(_handler=swipe_apply)
 
 
@@ -211,6 +218,7 @@ def swipe_apply(ctx) -> Envelope:
         "declared": active_taxonomy.load(cfg),
         "registry": tree_registry.read(cfg),
         "records": records,
+        "remake": bool(getattr(ctx.args, "remake", False)),
     }
     from cratekit.deletion import run as deletion_run
 

@@ -11,7 +11,8 @@ removal, which takes its memberships with it.
 THE PLAYLISTS ARE FOUND BY ID, NEVER BY NAME: Cratekit makes each the first time
 it has a row to hold, at the playlist root, and records its id in the answers
 store, so a person may rename either. A recorded playlist no longer live, when
-it has rows to hold, refuses by name; two live ones recorded for one role
+it has rows to hold, refuses by name, and ``swipe apply --remake-missing``
+makes it again and records the new one; two live ones recorded for one role
 refuse always, since either could be the one a person made.
 
 NEITHER PROTECTS A TRACK: the planner counts both as Cratekit's own.
@@ -130,8 +131,13 @@ def _live(db: Any, content_id: str, shown: answers.Answer) -> bool:
     return row is not None and not trees.soft_delete_marker(row) and plan._shown(shown, row)
 
 
-def _resolve(db: Any, role: str, recorded: Sequence[str], *, needed: bool) -> str:
-    """The one live playlist recorded for the role, empty when none was ever recorded."""
+#: The flag of ``swipe apply`` that makes a gone playlist again.
+REMAKE_FLAG = "--remake-missing"
+
+
+def _resolve(db: Any, role: str, recorded: Sequence[str], *, needed: bool, remake: bool = False) -> str:
+    """The one live playlist recorded for the role, empty when none was ever recorded, or when
+    the recorded one is gone and ``remake`` says to make it again."""
     live = []
     for playlist_id in recorded:
         row = db.get_playlist(ID=playlist_id)
@@ -147,13 +153,17 @@ def _resolve(db: Any, role: str, recorded: Sequence[str], *, needed: bool) -> st
             steps=(f"delete every {name} playlist but one in rekordbox, then run it again",),
             origin=_ORIGIN, detail={"role": role, "ids": live},
         )
-    if recorded and not live and needed:
+    if recorded and not live and needed and not remake:
         raise refuse(
             MISSING,
             f"the {name} playlist Cratekit made (row {', '.join(recorded)}) is no longer in the "
-            f"library, and it has tracks to hold, so nothing was written; it is found by its "
-            f"row and never by its name, so a playlist made by hand does not take its place",
-            steps=(f"restore the {name} playlist from a backup of the library",),
+            f"library (deleted, or taken back by a restore), and it has tracks to hold, so "
+            f"nothing was written; it is found by its row and never by its name, so a playlist "
+            f"made by hand does not take its place",
+            steps=(
+                f"run crate swipe apply {REMAKE_FLAG} to make {name} again with the tracks the "
+                f"answers now give it",
+            ),
             origin=_ORIGIN, detail={"role": role, "ids": list(recorded)},
         )
     return live[0] if live else ""
@@ -166,11 +176,13 @@ def plan_marks(
     context: rules.Context,
     marking: Iterable[int] = (),
     leaving: Iterable[str] = (),
+    remake: bool = False,
 ) -> MarkPlan:
     """Plan both playlists against the library as it is now. Reads, writes nothing.
 
     ``marking`` is every dislike this pass marks, by arrival; ``leaving`` every row
-    this pass takes out of the collection or finishes.
+    this pass takes out of the collection or finishes; ``remake`` makes a recorded
+    playlist that is gone again rather than refusing.
     """
     gone = {str(one) for one in leaving}
     wanted = standing_targets(history, context, marking=marking)
@@ -181,7 +193,7 @@ def plan_marks(
             if content_id not in gone and _live(db, content_id, shown)
         )
         recorded = tuple(context.playlists.get(role, ()))
-        playlist_id = _resolve(db, role, recorded, needed=bool(target))
+        playlist_id = _resolve(db, role, recorded, needed=bool(target), remake=remake)
         members = (
             sorted(set(genre_favorites.live_members(db, playlist_id)) - gone) if playlist_id else []
         )

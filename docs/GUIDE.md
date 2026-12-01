@@ -1402,7 +1402,8 @@ The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
 recorded, and listed by where each stands, and a phone is dealt its next
 tracks. Recording an answer changes nothing in rekordbox; only `crate swipe
-apply`, behind its gate, acts on a dislike or a favorite. The module is on in
+apply`, behind its gate, acts on a dislike, a favorite, or a like when
+`swipe.like` says `playlist`. The module is on in
 the `full` profile, or set `modules.swipe = true` in the configuration.
 
 ```bash
@@ -1499,9 +1500,11 @@ crate swipe apply
   it leaves, so a like after a marked dislike moves it from Disliked to
   Liked, and a later skip takes it out of Liked. Cratekit makes each at the
   playlist root the first time it has a track for it and finds it by its row
-  ever after, never by name, so either may be renamed; one recorded and gone,
-  with tracks to hold, refuses the pass by name (`swipe-playlist-missing`),
-  and two recorded for one role refuse it (`swipe-playlist-doubled`). The
+  ever after, never by name, so either may be renamed; one recorded and gone
+  (deleted in rekordbox, or taken back by `crate restore run`), with tracks
+  to hold, refuses the pass by name (`swipe-playlist-missing`), and `crate
+  swipe apply --remake-missing` makes it again with the tracks the answers
+  now give it; two recorded for one role refuse it (`swipe-playlist-doubled`). The
   memberships are planned in the same plan and digest, rehearsed, behind the
   same gate, the additions in one commit and the departures in a second.
   Neither playlist protects a track: one in Liked and in no playlist of yours
