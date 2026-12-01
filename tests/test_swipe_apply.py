@@ -148,3 +148,271 @@ def test_an_offered_row_leaves_for_the_trash_tombstoned_and_a_kept_row_is_untouc
         (off,) = store.off_account(held)
     assert (off.content_id, off.title) == ("1", "track 1") and off.session_id
     assert [w["code"] for w in out["warnings"]] == [apply_cli.APPLIED]
+    # The kept row keeps every membership it had.
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        held = conn.execute("SELECT COUNT(*) FROM djmdSongPlaylist WHERE ContentID = '2'").fetchone()
+    assert held[0] == 2
+
+
+def _untouched(cfg, before: bytes) -> None:
+    """The live database byte identical, no file moved, every answer still waiting."""
+    assert _database(cfg) == before
+    assert all(_file(cfg, row).exists() for row in ("1", "2"))
+    assert {state for state, _ in _states(cfg).values()} == {str(answers.State.WAITING)}
+    assert stores.list_tombstones(cfg) == ()
+
+
+def test_with_nothing_offered_nothing_is_written_and_no_gate_is_asked(tree, db, on, tmp_path, offline):
+    cfg = on
+    tree.playlist(DEEP, "Med", "2")
+    _hand_made(db, "Warmup", "2")
+    _closed(db)
+    _record(tmp_path, cfg, ("2", "dislike"))
+    before = _database(cfg)
+    code, out = drive(VERB)
+    assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
+    assert out["data"]["items"][0]["action"] == plan.KEPT
+    _untouched(cfg, before)
+
+
+def test_a_second_run_with_nothing_waiting_writes_nothing_and_opens_no_database(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    assert _answer(_gated())[0] == int(ExitCode.OK)
+    before, states = _database(cfg), _states(cfg)
+
+    def opened(*_args, **_kwargs):
+        raise AssertionError("a run with nothing waiting opened the database")
+
+    monkeypatch.setattr(rb_writer, "read_only_copy", opened)
+    code, out = drive(VERB)
+    assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
+    assert _database(cfg) == before and _states(cfg) == states
+
+
+def test_rekordbox_running_refuses_before_the_gate_and_writes_nothing(tree, db, on, tmp_path, offline, monkeypatch):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    before = _database(cfg)
+    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: True)
+    code, out = drive(VERB)
+    assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), out
+    assert "rekordbox" in out["cause"]["message"]
+    _untouched(cfg, before)
+
+
+def test_the_volume_away_refuses_before_the_gate_and_writes_nothing(tree, db, on, tmp_path, offline, monkeypatch):
+    from cratekit.core import preflight
+
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    before = _database(cfg)
+    monkeypatch.setattr(preflight, "default_identity_provider", lambda: (lambda _path: "another-volume"))
+    code, out = drive(VERB)
+    assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), out
+    _untouched(cfg, before)
+
+
+def test_a_stale_acknowledgment_refuses_before_the_gate_and_writes_nothing(tree, db, on, tmp_path, offline):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    before = _database(cfg)
+    session.ack_path(cfg).unlink()
+    code, out = drive(VERB)
+    assert code == int(ExitCode.ACK_REQUIRED), out
+    _untouched(cfg, before)
+
+
+def test_the_app_answering_with_no_digest_is_refused_and_records_nothing(tree, db, on, tmp_path, offline):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    refused = _gated()
+    before = _database(cfg)
+    code, out = drive(["run", "decide", refused["run_id"], GATE, "apply", "--actor", "app"])
+    assert code != int(ExitCode.OK) and out["cause"]["reason"] == "decision-digest-required", out
+    code, out = drive(["--run", refused["run_id"], *VERB])
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    _untouched(cfg, before)
+
+
+def _engine(cfg, approved: str):
+    """The engine over a handle opened to write, as the verb opens it."""
+    with store.open_store(cfg) as held:
+        dislikes = plan.waiting_dislikes(store.history(held))
+        handle = rb_writer.open_db(Path(cfg.library.db_path), unlock=False, cfg=cfg)
+        try:
+            return engine.apply(
+                cfg, handle, approved, held=held, declared=DECLARED,
+                registry=engine_registry(cfg), records=session.scan_log(cfg)[0],
+                dislikes=dislikes, analysis_roots=[Path(cfg.library.root)],
+            )
+        finally:
+            rb_writer.close_db(handle)
+
+
+def engine_registry(cfg):
+    from cratekit.core import tree_registry
+
+    return tree_registry.read(cfg)
+
+
+def test_a_plan_that_moved_between_the_gate_and_the_write_refuses_with_nothing_written(
+    tree, db, on, tmp_path, offline
+):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    approved = _gated()["cause"]["detail"]["shown"]["digest"]
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET Title = 'renamed' WHERE ID = '1'")
+        conn.commit()
+    before = _database(cfg)
+    with pytest.raises(Exception) as caught:
+        _engine(cfg, approved)
+    assert caught.value.cause.reason == "decision-stale"
+    _untouched(cfg, before)
+
+
+def test_a_rehearsal_whose_plan_differs_stops_with_the_live_database_byte_identical(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    before = _database(cfg)
+    real = rehearsal.open_area
+
+    def drifted(*args, **kwargs):
+        area = real(*args, **kwargs)
+        with closing(sqlite3.connect(area.database)) as conn:
+            conn.execute("UPDATE djmdContent SET Title = 'drifted' WHERE ID = '1'")
+            conn.commit()
+        return area
+
+    monkeypatch.setattr(rehearsal, "open_area", drifted)
+    code, out = drive(VERB)
+    assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), out
+    assert out["cause"]["reason"] == "decision-stale" and out["cause"]["detail"]["rehearsal_area"]
+    _untouched(cfg, before)
+
+
+def test_a_rehearsal_that_fails_stops_with_nothing_live_written(tree, db, on, tmp_path, offline, monkeypatch):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    before = _database(cfg)
+    monkeypatch.setattr(rb_writer, "integrity_ok", lambda *args, **kwargs: False)
+    code, out = drive(VERB)
+    assert out["cause"]["reason"] == "snapshot-integrity-failed", out
+    _untouched(cfg, before)
+
+
+def test_a_failed_trash_move_leaves_the_file_reports_it_and_delete_review_finds_it(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+
+    def refused(*_args, **_kwargs):
+        raise OSError("the Trash refused the move")
+
+    monkeypatch.setattr(trash, "move_to_trash", refused)
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert "1" not in _rows(cfg) and _file(cfg, "1").exists()
+    (stayed,) = [w for w in out["warnings"] if w["code"] == apply_cli.STAYED]
+    assert "track 1.flac" in stayed["message"] and "the Trash refused the move" in stayed["message"]
+    assert _states(cfg)["1"][0] == str(answers.State.APPLIED)
+    (tombstone,) = [one for one in stores.list_tombstones(cfg) if one.payload.get("content_id") == "1"]
+    assert tombstone.payload["trashed_to"] == ""
+    handle = rb_writer.open_db(Path(cfg.library.db_path), unlock=False, cfg=cfg)
+    try:
+        found = deletion_run.plan(cfg, handle, actor="cli")
+    finally:
+        rb_writer.close_db(handle)
+    assert {one.row.content_id: one.deletable for one in found.candidates} == {"1": True}
+
+
+def test_a_run_stopped_after_its_removal_finishes_on_the_next(tree, db, on, tmp_path, offline, monkeypatch):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    real = deletion_run.finish_removed
+
+    def stopped(*_args, **_kwargs):
+        raise RuntimeError("stopped part way")
+
+    monkeypatch.setattr(deletion_run, "finish_removed", stopped)
+    code, out = _answer(_gated())
+    assert code != int(ExitCode.OK), out
+    assert "1" not in _rows(cfg) and _file(cfg, "1").exists()
+    assert _states(cfg)["1"][0] == str(answers.State.WAITING)
+    monkeypatch.setattr(deletion_run, "finish_removed", real)
+    refused = _gated()
+    items = {item["content_id"]: item for item in refused["cause"]["detail"]["shown"]["items"]}
+    assert (items["1"]["action"], items["1"]["why"]) == (engine.FINISH, engine.STOPPED)
+    assert refused["cause"]["detail"]["shown"]["to finish"]
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    assert not _file(cfg, "1").exists() and len(_trashed(tmp_path, cfg, "1")) == 1
+    assert _states(cfg)["1"][0] == str(answers.State.APPLIED)
+    (removal,) = [r for r in session.records(cfg) if r.workflow == engine.WORKFLOW]
+    with store.open_store(cfg) as held:
+        (off,) = store.off_account(held)
+    assert off.session_id == removal.session_id
+
+
+def test_a_dislike_another_phone_sent_after_the_removal_is_no_effect_and_not_finished():
+    """Only the answer the removal names is finished (decision 10)."""
+    records = [session.SessionRecord(
+        session_id="s-1", workflow=engine.WORKFLOW, started="2026-12-01T10:00:00Z",
+        state=session.SessionState.CLOSED,
+        detail={rb_writer.RECORDED_REMOVALS_KEY: {"rows": [{"content_id": "1", "arrival": 1}]}},
+    ), session.SessionRecord(
+        session_id="s-2", workflow="sync-removed", started="2026-12-01T10:00:00Z",
+        state=session.SessionState.CLOSED,
+        detail={rb_writer.RECORDED_REMOVALS_KEY: {"rows": [{"content_id": "2", "arrival": 2}]}},
+    )]
+    assert engine.removed_by_swipe(records) == {1: ("1", "s-1")}
+
+
+# Nothing is unlinked
+
+
+#: The modules of this card, and the function the deletion pass gained for it.
+_CARD = (engine, apply_cli)
+
+
+def test_no_code_path_of_the_card_unlinks():
+    import inspect
+
+    sources = [inspect.getsource(module) for module in _CARD]
+    sources.append(inspect.getsource(deletion_run.finish_removed))
+    sources.append(inspect.getsource(deletion_run._moved_to_trash))
+    for source in sources:
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Attribute):
+                assert node.attr not in {"unlink", "rmtree", "remove_file"}, node.attr
+                if isinstance(node.value, ast.Name) and node.value.id == "os":
+                    assert node.attr not in {"remove", "unlink", "rmdir"}, node.attr
+
+
+def test_a_whole_pass_unlinks_no_music_file(tree, db, on, tmp_path, offline, monkeypatch):
+    """Planted: every unlink, remove and tree removal raises when it reaches the Music folder."""
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    music = (Path(cfg.library.root) / "Music").resolve()
+    reached: list[str] = []
+
+    def guarded(real):
+        def call(path, *args, **kwargs):
+            if Path(path).resolve().is_relative_to(music):
+                reached.append(str(path))
+                raise AssertionError(f"unlinked {path}")
+            return real(path, *args, **kwargs)
+        return call
+
+    monkeypatch.setattr(os, "unlink", guarded(os.unlink))
+    monkeypatch.setattr(os, "remove", guarded(os.remove))
+    monkeypatch.setattr(shutil, "rmtree", guarded(shutil.rmtree))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert reached == [] and len(_trashed(tmp_path, cfg, "1")) == 1

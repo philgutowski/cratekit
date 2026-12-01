@@ -6,8 +6,8 @@ The rules are :mod:`cratekit.swipe.apply`'s; this is the order a person meets th
   opens no database;
 * the plan is made on a read only copy of the database; with no row to remove
   and no removed row to finish, nothing is written, the answers included;
-* rekordbox and its agent gone, the volume under its identity and the backup
-  acknowledgment, each asked before the gate;
+* rekordbox and its agent gone (the copy refuses them), the volume under its
+  identity and the backup acknowledgment, each asked before the gate;
 * the REHEARSAL: the removal applied to a scratch area's copy, the plan made
   there equal to this one, the live database witnessed unmoved;
 * the explicit gate ``swipe.apply.confirm`` over the digest, every row shown
@@ -115,8 +115,8 @@ def _gate(entry) -> Any:
 
 
 def _preconditions(cfg: config.Config) -> None:
-    """Rekordbox and its agent gone, the volume under its identity, the acknowledgment valid."""
-    rb_writer.assert_rekordbox_closed("taking disliked tracks out of the collection")
+    """The volume under its identity and the acknowledgment valid. Rekordbox and its agent
+    are refused by the copy the plan is read on, the rehearsal's copy and the write handle."""
     session.assert_volume_identity(cfg)
     session.assert_backup_acknowledged(cfg)
 
