@@ -36,13 +36,13 @@ import io
 import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from cratekit.cli.output import timestamp
 from cratekit.core import config, session
 from cratekit.core.cause import Cause, CratekitError, Remediation
-from cratekit.core.exit_codes import ExitCode
+from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.swipe import answers, store
 from cratekit.swipe.apply import UNATTENDED_KINDS
 
@@ -60,6 +60,9 @@ WAITED = "waiting"
 #: A refusal after rows had left or favourites were placed: part of the plan
 #: stands, and the next run finishes what is left.
 PARTLY = "partly applied"
+#: The setting read off before a run, or unreadable: nothing ran, and a
+#: person applies what waits.
+OFF = "off"
 
 #: Why a run waited, each said to the phone.
 REKORDBOX = "rekordbox-running"
@@ -143,27 +146,40 @@ def _gate_of(envelope: Any) -> str | None:
     return None if cause is None else (cause.detail or {}).get("gate")
 
 
-def run_once(cfg: config.Config, *, run: Dispatch = dispatch) -> store.UnattendedRun | None:
+def run_once(cfg: config.Config, *, run: Dispatch = dispatch) -> store.UnattendedRun:
     """Mint by the ages, ask the verb, answer its one gate as the app, and keep what happened.
 
     The configuration is read again, as the verb reads it, so the acknowledgment is
     minted for the library the verb then opens; a setting turned off since the
-    service started runs nothing.
+    service started, or a configuration that no longer reads, runs nothing and is
+    kept as ``off``.
     """
-    cfg = config.load()
-    if not cfg.swipe.auto_apply:
-        return None
     started = timestamp()
+    try:
+        cfg = config.load()
+    except Exception as exc:  # noqa: BLE001 - kept against the store the service opened
+        found = _waited(_cause_of(exc), None)
+        return _keep(cfg, replace(found, outcome=OFF), started)
+    if not cfg.swipe.auto_apply:
+        # Kept, so the phone is told a person applies what waits, not the next sync.
+        return _keep(cfg, store.UnattendedRun(outcome=OFF), started)
     try:
         found = _drive(cfg, run)
     except CratekitError as exc:
         found = _waited(exc.cause, None)
     except Exception as exc:  # noqa: BLE001 - kept as a wait, never lost
-        found = _waited(Cause(reason="internal-error", message=f"{type(exc).__name__}: {exc}", remediation=Remediation()), None)
-    done = store.UnattendedRun(
-        run_id=found.run_id, outcome=found.outcome, reason=found.reason,
-        message=found.message, started_at=started, ended_at=timestamp(),
-    )
+        found = _waited(_cause_of(exc), None)
+    return _keep(cfg, found, started)
+
+
+def _cause_of(exc: BaseException) -> Cause:
+    if isinstance(exc, CratekitError):
+        return exc.cause
+    return Cause(reason="internal-error", message=f"{type(exc).__name__}: {exc}", remediation=Remediation(remedy=Remedy.REPORT_DEFECT))
+
+
+def _keep(cfg: config.Config, found: store.UnattendedRun, started: str) -> store.UnattendedRun:
+    done = replace(found, started_at=started, ended_at=timestamp())
     with store.open_store(cfg) as held:
         store.record_run(held, done)
     return done
@@ -197,7 +213,7 @@ def _unknown(envelope: Any) -> Cause:
     return Cause(
         reason="swipe-auto-apply-unread",
         message=f"swipe apply ended {envelope.exit_code!s} without a reason it could read",
-        remediation=Remediation(),
+        remediation=Remediation(remedy=Remedy.REPORT_DEFECT),
     )
 
 
@@ -207,7 +223,7 @@ def said(last: store.UnattendedRun | None, *, on: bool, kind: str) -> str | None
     found = answers.Kind(kind)
     if found not in APPLIED_KINDS:
         return None
-    if not on or found not in UNATTENDED_KINDS:
+    if not on or found not in UNATTENDED_KINDS or (last is not None and last.outcome == OFF):
         return BY_A_PERSON
     if last is None or last.outcome == APPLIED:
         return NEXT_SYNC
@@ -276,7 +292,7 @@ class Runner:
 
 
 __all__ = [
-    "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
+    "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
     "REKORDBOX", "Runner", "SAID", "VERB", "VOLUME", "WAITED", "classify", "dispatch",
     "run_once", "said",
 ]

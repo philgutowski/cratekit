@@ -134,14 +134,14 @@ new = '''    partly = False'''
 
 [[rows]]
 id = "M14_setting_reread_dropped"
-description = "run_once: run on the configuration from start up, so a setting turned off still applies"
+description = "run_once: run though the setting was turned off since the service started"
 file = "src/cratekit/swipe/auto_apply.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py"]
 old = '''    if not cfg.swipe.auto_apply:
-        return None'''
+        # Kept, so the phone'''
 new = '''    if False:
-        return None'''
+        # Kept, so the phone'''
 
 [[rows]]
 id = "M15_two_runs_together"

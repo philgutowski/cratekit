@@ -51,7 +51,7 @@ FIVE_DAYS = timedelta(days=5)
 
 
 @pytest.fixture
-def switched(on, monkeypatch):
+def switched(on, gates_pass, monkeypatch):
     """The swipe and deletion modules on, ``swipe.auto_apply`` on, and both backups four days old."""
     turned = dataclasses.replace(on, swipe=dataclasses.replace(on.swipe, auto_apply=True))
     monkeypatch.setattr(config, "load", lambda *args, **kwargs: turned)
@@ -408,8 +408,13 @@ def test_a_refusal_after_rows_left_is_kept_as_partly_applied_and_said_so(
     assert (last.outcome, last.reason) == (auto_apply.PARTLY, auto_apply.REKORDBOX), last
     assert "1" not in _rows(cfg)
     assert _history(app, token)["1:dislike"] == (str(answers.State.WAITING), auto_apply.PARTLY_SAID)
+    # Again with a favourite: only finishing rows, the favourites placed are named.
+    _send(app, cfg, phone, token, ("4", "favorite"), start=5)
+    app.runner.join()
+    last = _last(cfg)
+    assert last.outcome == auto_apply.PARTLY and "favourite" in last.message, last
     monkeypatch.setattr(deletion_run, "finish_removed", real)
-    _send(app, cfg, phone, token, ("3", "like"), start=5)
+    _send(app, cfg, phone, token, ("3", "like"), start=9)
     app.runner.join()
     assert _history(app, token)["1:dislike"][0] == str(answers.State.APPLIED)
 
@@ -447,7 +452,21 @@ def test_a_setting_turned_off_since_the_service_started_runs_nothing(
     phone, token = _pair(app)
     _send(app, cfg, phone, token, ("1", "dislike"))
     app.runner.join()
-    assert _database(cfg) == before and _last(cfg) is None
+    assert _database(cfg) == before and _last(cfg).outcome == auto_apply.OFF
+    # No sync applies it now, so none is promised.
+    assert _history(app, token)["1:dislike"] == (str(answers.State.WAITING), auto_apply.BY_A_PERSON)
+
+
+def test_a_configuration_that_no_longer_reads_is_kept_as_off(switched, monkeypatch):
+    cfg = switched
+
+    def unreadable(*_args, **_kwargs):
+        raise RuntimeError("the configuration no longer reads")
+
+    monkeypatch.setattr(config, "load", unreadable)
+    found = auto_apply.run_once(cfg)
+    assert (found.outcome, found.message) == (auto_apply.OFF, "RuntimeError: the configuration no longer reads")
+    assert _last(cfg).outcome == auto_apply.OFF
 
 
 # One at a time
@@ -523,3 +542,14 @@ def test_no_path_launches_rekordbox(tree, db, switched, tmp_path, offline, monke
     }
     assert not names & {"subprocess", "Popen", "system", "launch", "open_rekordbox", "quit"}
     assert "rekordbox_running" not in source
+
+
+def test_a_refusal_with_no_cause_is_kept_as_a_refused_plan(switched):
+    class Bare:
+        exit_code = ExitCode.PRECONDITION
+        run_id = "r-bare"
+        cause = None
+
+    found = auto_apply.run_once(switched, run=lambda _argv: Bare())
+    assert (found.outcome, found.reason) == (auto_apply.WAITED, auto_apply.PLAN)
+    assert "without a reason it could read" in found.message

@@ -428,7 +428,10 @@ def apply(
             )
         except CratekitError as exc:
             if removal is None:
-                raise
+                # Only finishing rows, but favourites placed: their session is named (U994).
+                if placed is None:
+                    raise
+                raise _placed_then(exc.cause, placed, len(again.favoured.placed)) from exc
             raise _removed_then(exc.cause, removal, len(again.offered)) from exc
     sessions = {
         **again.sessions,
