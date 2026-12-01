@@ -1,0 +1,58 @@
+name = "r2192"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_open_outage_never_parks"
+description = "park_refused: never park a provider not reached at the open, so each item fails, one login each"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''    if parks(exc) or _session_refused(exc) or _open_unreached(exc):
+'''
+new = '''    if parks(exc) or _session_refused(exc):
+'''
+
+[[rows]]
+id = "M2_any_scope_parks"
+description = "_open_unreached: drop the run scope, so one item's provider failure blocks the job"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''        and cause.scope is Scope.RUN
+'''
+new = '''
+'''
+
+[[rows]]
+id = "M3_any_origin_parks"
+description = "_open_unreached: drop the origin, so a run scoped outage from any module parks"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''        and tuple(cause.origin) in _OPENS
+'''
+new = '''
+'''
+
+[[rows]]
+id = "M4_any_reason_parks"
+description = "_open_unreached: drop the reason, so an adapter that does not import parks rather than failing"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''        cause.reason == "unavailable-transient"
+        and cause.scope is Scope.RUN
+'''
+new = '''        cause.scope is Scope.RUN
+'''
+
+[[rows]]
+id = "M5_catalogue_open_dropped"
+description = "_OPENS: drop the catalogue open, so a label import fails each label on an outage"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''_OPENS = frozenset({("outbound", "account"), ("label", "catalogue")})
+'''
+new = '''_OPENS = frozenset({("outbound", "account")})
+'''
