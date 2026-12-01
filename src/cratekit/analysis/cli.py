@@ -44,6 +44,7 @@ from cratekit.core.exit_codes import Remedy
 from cratekit.core.naming import NameTemplate
 from cratekit.intake import drift as drift_words
 from cratekit.modules import extras, foreground
+from cratekit.write import hand_marks
 
 _ORIGIN = ("analysis", "cli")
 
@@ -695,11 +696,15 @@ def _finalize(cfg: config.Config, path: Path, scored: Mapping[str, Any]) -> None
     rides the same write, so a file is marked exactly when its values landed.
     An absent level or vocal score writes no tag, which routing reads as
     unscored. The drift level only when measured, its verdict whenever given
-    (U157).
+    (U157). AN ENERGY LEVEL SET BY HAND STANDS (U1024): a file whose level a
+    person chose, or whose mark cannot be read, keeps it, and the rest lands.
     """
+    level = scored.get("energy")
+    if level is not None and hand_marks.is_hand_set(path, "energylevel"):
+        level = None
     fields = {
         "title": _untitled(cfg, path),
-        "energylevel": scored.get("energy"),
+        "energylevel": level,
         "voxlevel": scored.get("voxlevel"),
         "voxgender": scored.get("voxgender"),
         "voxgenderconf": scored.get("voxgenderconf"),
@@ -985,15 +990,44 @@ def handle_restamp(job, item, cfg) -> jobs.Produced:
     THE PREVIOUS TAG TEXT IS RECORDED BEFORE THE WRITE in the undo log, the
     only surviving copy of it. A level that did not move is not rewritten.
     FILE TAG ONLY: the registry's ``db_metadata`` half is not written by this
-    build, so every report says ``db_written: false`` (U58).
+    build, so every report says ``db_written: false`` (U58). A LEVEL SET BY
+    HAND STANDS (U1024): a file a person banded is neither measured nor
+    written, and its report says ``set-by-hand``; one whose tags cannot be read
+    is not written either, and its item fails ``analysis-write-failed``.
     """
     path = _item_path(job, item, "restamp")
     calibration = _calibration_or_refuse(cfg)
     _require_heavy(energy.extractor_bound(), "measuring a track's energy")
-    features = energy.measure(path)
     # ONE READ OF THE TAG, so the logged text and the compared integer agree.
     previous_text = tags.read_tag(path, "energylevel")
     previous = as_level(previous_text)
+    mark = hand_marks.read_mark(path, "energylevel")
+    if mark is None:
+        # A FILE WHOSE TAGS CANNOT BE READ IS NOT ONE A PERSON BANDED: it is not
+        # written, as U1025 holds, and the item fails rather than read as set.
+        raise refuse(
+            "analysis-write-failed",
+            f"the tags of {path.name} cannot be read, so whether its energy was set by hand "
+            f"cannot be told. The file is untouched",
+            origin=_ORIGIN,
+            detail={"path": str(path), "stage": "tags"},
+        )
+    if mark:
+        return artifacts.produced(
+            cfg,
+            job,
+            item,
+            {
+                "item": item.item_id,
+                "path": str(path),
+                "status": hand_marks.SET_BY_HAND,
+                "previous": previous,
+                "level": None,
+                "written": False,
+                "db_written": False,
+            },
+        )
+    features = energy.measure(path)
     if features is None:
         return artifacts.produced(
             cfg,

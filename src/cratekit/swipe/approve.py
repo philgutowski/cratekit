@@ -1,8 +1,8 @@
 """A paired phone approves the swipes waiting at the apply gate (U1010).
 
 When answers wait for a person at ``swipe.apply.confirm``, any paired phone is
-shown the counts of what the plan does, remove, favourite, genres and vocal
-tags, with the digest those counts were read from, and nothing else of the
+shown the counts of what the plan does, remove, favourite, genres, vocal
+tags and energy bands (U1024), with the digest those counts were read from, and nothing else of the
 plan, by Phillip's choice. Its Approve names that digest, and the Mac:
 
 * takes the one apply lock the unattended runner holds, so two approvals, or
@@ -47,6 +47,7 @@ from cratekit.swipe import apply as engine
 from cratekit.swipe import (
     apply_cli,
     auto_apply,
+    energies,
     favourites,
     genres,
     phones,
@@ -61,7 +62,7 @@ from cratekit.swipe import (
 VERB: tuple[str, ...] = ("swipe", "apply")
 
 #: What a phone is told of the plan, in this order, and nothing else.
-COUNTS: tuple[str, ...] = ("remove", "favourite", "genres", "vocals")
+COUNTS: tuple[str, ...] = ("remove", "favourite", "genres", "vocals", "energy")
 
 #: The outcomes of one approval besides a run's own (``auto_apply``'s).
 STALE = "stale"
@@ -71,13 +72,15 @@ NOTHING_WAITS = "nothing waits"
 
 
 def counts(planned: engine.ApplyPlan) -> dict[str, int]:
-    """The plan's four counts, read off the totals a terminal's gate shows."""
+    """The plan's counts, read off the totals a terminal's gate shows; an energy band
+    chosen (U1024) is counted, so a phone never approves a write it was not shown."""
     totals = apply_cli.payload(planned)["totals"]
     return {
         "remove": totals[plan.OFFERED] + totals[engine.FINISH],
         "favourite": totals[favourites.FAVOURITE],
         "genres": totals[genres.GENRE],
         "vocals": totals[vocals.VOCALS],
+        "energy": totals[energies.ENERGY],
     }
 
 

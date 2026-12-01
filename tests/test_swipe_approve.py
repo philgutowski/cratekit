@@ -123,14 +123,14 @@ def _last(cfg) -> store.UnattendedRun | None:
 # The counts
 
 
-def test_the_phone_is_shown_the_four_counts_and_their_digest_and_nothing_else(
+def test_the_phone_is_shown_the_counts_and_their_digest_and_nothing_else(
     tree, db, fresh, tmp_path, offline
 ):
     app, _phone, token = _waiting(tree, db, fresh, ("1", "dislike"), ("4", "favorite"), ("2", "dislike"))
     shown = _shown(app, token)
     assert set(shown) == {"version", "waiting", "digest", "counts"}
     # Row 2 is kept by a playlist of yours, so the plan removes one.
-    assert shown["counts"] == {"remove": 1, "favourite": 1, "genres": 0, "vocals": 0}
+    assert shown["counts"] == {"remove": 1, "favourite": 1, "genres": 0, "vocals": 0, "energy": 0}
     assert shown["waiting"] is True and shown["digest"]
 
 
@@ -138,7 +138,7 @@ def test_with_nothing_waiting_the_phone_is_shown_nothing_to_approve(tree, db, fr
     app, _phone, token = _waiting(tree, db, fresh)
     assert _shown(app, token) == {
         "version": 1, "waiting": False, "digest": None,
-        "counts": {"remove": 0, "favourite": 0, "genres": 0, "vocals": 0},
+        "counts": {"remove": 0, "favourite": 0, "genres": 0, "vocals": 0, "energy": 0},
     }
     reply = _approve(app, token, "anything")
     assert (reply.status, reply.json()["error"]["code"]) == (409, "approval-nothing-waits")

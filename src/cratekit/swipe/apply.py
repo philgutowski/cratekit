@@ -9,7 +9,9 @@ THE SWIPED UP ROWS (U992) are planned by :mod:`cratekit.swipe.favourites`, and
 THE STANDING VOCALS ANSWERS (U999) by :mod:`cratekit.swipe.vocals`, into the
 same plan and the same digest, behind the same gate: no second gate and no
 second writer. THE GENRES CHOSEN ON THE PHONE (U1000) are planned by
-:mod:`cratekit.swipe.genres` through ``tag set``'s own planner the same way.
+:mod:`cratekit.swipe.genres` through ``tag set``'s own planner the same way,
+and THE ENERGY BANDS CHOSEN (U1024) by :mod:`cratekit.swipe.energies` through
+``organize mirror-edits``' band move.
 So are Liked and Disliked (U1003), by :mod:`cratekit.swipe.marks`: a dislike
 the settings or its phone's cap only let mark removes nothing, joins Disliked
 and settles ``kept`` with the marked reason. The settings and the caps are read
@@ -28,7 +30,10 @@ THE ORDER, each step one the next run can tell it reached:
    set``'s own writer on this handle, the file then the row, read back, BEFORE
    ANY ROW LEAVES, so a refusal of ``tag set``'s stops the pass with nothing
    removed; a run that stops after it finds those rows already carrying the
-   genre and settles them; then Liked and Disliked made where needed and given
+   genre and settles them; then each energy band chosen moved by
+   ``mirror-edits``' writer on this handle, the file's level and hand mark then
+   the memberships, read back, before any row leaves; a run that stops after it
+   finds those rows already in the band and marked, and settles them; then Liked and Disliked made where needed and given
    their rows in one commit, their departing rows taken out in a second, read
    back (U1003), after the placement so a playlist made at the root cannot
    move its digest; a run that stops after it plans the memberships as they
@@ -42,8 +47,8 @@ THE ORDER, each step one the next run can tell it reached:
    where it is and is said, and ``delete review`` offers it as any removed row's;
 3. the answers are settled in one transaction: each applied one with the record
    of its version to come off the account's playlists, each placed favourite
-   and each vocals answer ``applied``, each genre whose file read back
-   ``applied``, each kept or no effect one with its reason. A ``left`` answer,
+   and each vocals answer ``applied``, each genre and each energy band whose
+   file read back ``applied``, each kept or no effect one with its reason. A ``left`` answer,
    and a genre whose file did not take, stays waiting.
 
 The genre folders' Favorites are added by :func:`genre_half` after the write
@@ -56,8 +61,8 @@ named, and finishes them. NOTHING IS UNLINKED, by any path here.
 THE REHEARSAL (:func:`rehearse`) applies the tags, the placement and the removal to a scratch area's copy of
 the database first, the library state redirected, and refuses unless the plan
 made there equals the live one; the live database is witnessed untouched before
-and after. The genre writes are planned there and compared, never written
-there, since ``tag set``'s first write is the file itself.
+and after. The genre and energy writes are planned there and compared, never
+written there, since the first write of each is the file itself.
 
 Layer: modules. The verb hands :func:`plan_apply` a read only copy and
 :func:`apply` a handle opened to write.
@@ -75,7 +80,7 @@ from cratekit.core import config, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.favorites import add, backfill, placement
 from cratekit.intake import rehearsal
-from cratekit.swipe import answers, favourites, genres, marks, plan, rules, store, vocals
+from cratekit.swipe import answers, energies, favourites, genres, marks, plan, rules, store, vocals
 from cratekit.sync import removed
 from cratekit.write import genre_favorites, trees
 
@@ -111,6 +116,8 @@ class ApplyPlan:
     marked: marks.MarkPlan = field(default_factory=marks.MarkPlan)
     #: Each standing genre answer and ``tag set``'s plan for each genre chosen (U1000).
     genred: genres.GenrePlan = field(default_factory=genres.GenrePlan)
+    #: Each standing energy answer and its band move (U1024).
+    energised: energies.EnergyPlan = field(default_factory=energies.EnergyPlan)
     #: The removal session that took each finishing row, by arrival.
     sessions: Mapping[int, str] = field(default_factory=dict)
     #: U1002. Each row leaving that is a favourite as ``sync favorites`` reads one,
@@ -145,7 +152,7 @@ class ApplyPlan:
         that adds no tag, is still applied."""
         return bool(
             self.offered or self.finishing or self.favoured.placed or self.voiced.applied
-            or self.genred.placed or self.marking or self.marked.writes
+            or self.genred.placed or self.energised.placed or self.marking or self.marked.writes
         )
 
     @property
@@ -159,6 +166,8 @@ class ApplyPlan:
             + self.voiced.answers
             + self.voiced.replaced
             + self.genred.answers
+            + self.energised.answers
+            + self.energised.replaced
         )
 
     def action(self, one: plan.Planned) -> str:
@@ -179,6 +188,10 @@ def identity(planned: ApplyPlan) -> dict[str, Any]:
         "vocals": vocals.identity(planned.voiced),
         "marks": marks.identity(planned.marked),
         "genres": genres.identity(planned.genred),
+        # Only where an energy answer is in play (U1024), so a pass with none
+        # digests as before.
+        **({"energies": energies.identity(planned.energised)}
+           if planned.energised.answers or planned.energised.replaced else {}),
         "leaving_favourites": sorted(planned.leaving_favourites),
     }
 
@@ -317,6 +330,10 @@ def plan_apply(
     genred = genres.plan_genres(
         cfg, db, declared=declared, registry=registry, history=history, removing=leaving,
     )
+    energised = energies.plan_energies(
+        cfg, db, declared=declared, registry=registry, history=history, removing=leaving,
+        genred=[one.content_id for one in genred.placed], voiced=voiced,
+    )
     marked = marks.MarkPlan() if not mirror else marks.plan_marks(
         db, history=history, context=context,
         marking=[one.arrival for one in swiped.answers if one.answer == plan.MARKED],
@@ -330,6 +347,7 @@ def plan_apply(
         voiced=voiced,
         marked=marked,
         genred=genred,
+        energised=energised,
         sessions={one.arrival: named[one.arrival][1] for one in finishing},
         leaving_favourites=favourites_among(
             db, declared, (one.content_id for one in swiped.offered),
@@ -341,7 +359,8 @@ def plan_apply(
 
 
 #: What an unattended pass plans (U994): the four swipes and an undo; never a
-#: vocals answer or a genre chosen, which wait for a person at the gate.
+#: vocals answer, a genre chosen or an energy band chosen (U1024), which wait for
+#: a person at the gate.
 UNATTENDED_KINDS: frozenset[answers.Kind] = frozenset(answers.SWIPES | {answers.Kind.UNDO})
 
 
@@ -370,7 +389,7 @@ def waiting_work(
     records: Sequence[session.SessionRecord],
     context: rules.Context | None = None,
 ) -> bool:
-    """Whether a standing dislike, favorite, vocals answer or genre chosen waits, an answer a
+    """Whether a standing dislike, favorite, vocals answer, genre or energy band chosen waits, an answer a
     stopped pass's removal names still waits, or Liked or Disliked may need a change: one is
     recorded, or a standing answer would put a row in one (U1003). A verified genre alone never
     makes a pass."""
@@ -379,7 +398,7 @@ def waiting_work(
     return (
         bool(
             plan.waiting_dislikes(history) or favourites.waiting(history) or vocals.standing(history)
-            or genres.to_write(history)
+            or genres.to_write(history) or energies.waiting(history)
         )
         or any(one.state is answers.State.WAITING and one.arrival in named for one in history)
         or bool(context.playlists)
@@ -473,6 +492,8 @@ class Applied:
     mirrored: marks.Marked = field(default_factory=marks.Marked)
     #: What ``tag set``'s writer did with each genre chosen (U1000).
     genred: genres.GenresWritten = field(default_factory=genres.GenresWritten)
+    #: What ``mirror-edits``' writer did with each energy band chosen (U1024).
+    energised: energies.EnergiesWritten = field(default_factory=energies.EnergiesWritten)
 
 
 def _reason(one: plan.Planned) -> str:
@@ -539,6 +560,9 @@ def apply(
             if again.genred.writes
             else genres.GenresWritten()
         )
+        energised = energies.apply_energies(
+            cfg, db, again.energised, declared=declared, registry=registry
+        )
         marked = marks.apply_marks(
             cfg, db, again.marked,
             made=lambda role, playlist_id: store.record_playlist(held, role, playlist_id, now=timestamp()),
@@ -592,18 +616,24 @@ def apply(
             *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.voiced.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in genred.applied),
             *((one.arrival, answers.State(one.answer), one.why) for one in again.genred.settled),
+            *((one.arrival, answers.State.APPLIED, "") for one in energised.applied),
+            *((one.arrival, answers.State(one.answer), one.why) for one in again.energised.settled),
         ],
         now=timestamp(),
         by=by,
     )
     return Applied(
         removal=removal, files=files, applied=done,
-        settled=again.settled + again.favoured.settled + again.voiced.settled + again.genred.settled,
+        settled=(
+            again.settled + again.favoured.settled + again.voiced.settled + again.genred.settled
+            + again.energised.settled
+        ),
         finished=again.finishing,
         undone=tuple((one.dealt, sessions[one.arrival]) for one in done if one.arrival in moved),
         favoured=again.favoured.placed, placed=placed, added=again.favoured.added,
         unfavoured=tuple(one for one in again.favoured.placed if one.arrival in moved),
-        voiced=again.voiced.applied, tagged=tagged, genred=genred, marking=again.marking,
+        voiced=again.voiced.applied, tagged=tagged, genred=genred, energised=energised,
+        marking=again.marking,
         mirrored=marked,
     )
 
@@ -732,6 +762,7 @@ def _rehearse_in(
         "liked and disliked added": marked.added,
         "liked and disliked removed": marked.removed,
         "genres compared, not written there": len(there.genred.placed),
+        "energy bands compared, not written there": len(there.energised.placed),
         "integrity": "ok",
     }
 
@@ -746,13 +777,13 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
     """
     if not (
         live.offered or live.favoured.writes or live.voiced.writes or live.genred.writes
-        or live.marked.writes
+        or live.energised.writes or live.marked.writes
     ):
         return {
             "rehearsed": False,
             "why": (
                 "no row leaves the collection, no favourite is written, no tag is added or taken "
-                "off, no genre is written and Liked and Disliked stay as they are on this pass"
+                "off, no genre or energy band is written and Liked and Disliked stay as they are on this pass"
             ),
         }
     before = rehearsal.witness(cfg, ())
