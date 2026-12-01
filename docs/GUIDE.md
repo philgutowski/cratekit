@@ -1650,7 +1650,10 @@ crate swipe unheart
   in All Favorites and no favourite the library keeps carries its artist and
   title (a row a stopped pass removed is marked as that pass read it), so
   `crate swipe unheart` takes its heart off too, and each kept or `no effect` answer reads its reason; a `left` one
-  stays waiting. A file the Trash refuses stays where it is, is named in the
+  stays waiting. A Trash this process cannot write refuses the whole run,
+  before the gate and again before the write, with nothing removed and the
+  fix named (`trash-unavailable`, U1036). A file the Trash refuses at the move
+  itself stays where it is, is named in the
   report, and `crate delete review` offers it later. A file the deletion pass
   will not call the row's (its size differs, another row points at it, its
   version is ambiguous) also stays, and the report names it and says that
@@ -1898,7 +1901,17 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   folder. `--installed` says, writing nothing, whether it is installed,
   whether launchd has it loaded (or that launchd could not be read),
   whether the port answers, and the Mac's address on the tailnet, read from
-  `tailscale status`, or why there is none; `--uninstall` unloads it and deletes it, and with
+  `tailscale status`, or why there is none, and whether the service's own
+  last run could reach the library volume's Trash (U1036), read off that run
+  rather than tried from your terminal, since macOS judges a Trash folder by
+  the process asking: not read yet before the service has run, or refused with
+  the fix. On a Mac, a process launchd starts reaches a volume's Trash only
+  once the Python that runs Cratekit has Full Disk Access (System Settings,
+  Privacy and Security, Full Disk Access; the refusal names that Python's
+  path); grant it and restart the service with `--uninstall` then
+  `--install`, or apply from Terminal with `crate swipe apply`. Until then a
+  removal refuses before any row leaves the collection, so a track is never
+  taken out with its file left in place. `--uninstall` unloads it and deletes it, and with
   nothing installed does nothing. All three refuse on a platform without
   launchd and as root. `crate schedule show --swipe-serve` and `crate schedule
   remove --swipe-serve` do what `--installed` and `--uninstall` do and work with
@@ -1946,7 +1959,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   run at a time; a batch that arrives during one is applied by the run after
   it. It waits, writing nothing, while rekordbox or its agent runs, while
   either backup is five days old or its age is unknown, while the library's
-  volume is away, when the rehearsal fails or differs, or when the plan
+  volume is away, when the rehearsal fails or differs, when a disliked
+  track's file has no Trash the service can move it into (U1036), or when the plan
   refuses; the phone's History names the reason beside each waiting
   dislike and favourite, and the next batch tries again. Should one of those
   happen in the seconds after rows have left, the run is kept as partly
