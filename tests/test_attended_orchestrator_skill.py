@@ -83,7 +83,8 @@ def test_every_crate_command_it_names_parses(text):
         "crate backup run --job ID",
         "crate session ack",
     } <= set(spans)
-    assert worker == ["crate backup run"], worker
+    # The two verbs only the orchestrator runs, and the doctor read on a copy.
+    assert worker == ["crate backup run", "crate doctor", "crate session ack"], worker
     for span in spans + worker:
         assert _verb_problems(span, SKILL_DIR.name, real_parser) == [], span
 
@@ -120,7 +121,6 @@ def test_it_points_to_the_skills_that_own_their_steps(flat):
     owned = (
         "crate job list",  # both preflights
         "pgrep -x",  # the visit's check that rekordbox is gone
-        "/mcp",  # the visit's release of the desktop control lock
         "sort -t U",  # file-card's next U number
         "Analysis Mode",  # the visit's settings
         "High precision",
@@ -137,13 +137,17 @@ def test_it_points_to_the_skills_that_own_their_steps(flat):
     worker = WORKER.read_text()
     for step in owned:
         assert step not in flat and step not in worker, step
+    # `/mcp` is named once, in readiness, to enable the computer use server;
+    # the visit's release of the desktop control lock stays the visit's.
+    assert flat.count("/mcp") == 1 and "/mcp" not in worker
+    assert "the project's computer use server is off until enabled through `/mcp`" in flat
 
 
 def test_the_worker_rules_ship_beside_it_and_are_copied_into_the_state_folder(flat):
     assert WORKER.is_file()
     worker = WORKER.read_text()
     assert worker.startswith("# Cratekit attended worker\n")
-    assert "`WORKER.md`" in flat and "copy this skill's `WORKER.md`" in flat
+    assert "`WORKER.md`" in flat and "copy this skill's `WORKER.md` into it" in flat
     # The placeholder the orchestrator writes the date and sitting into on the copy.
     assert ".local/attended/<DATE>-s<N>/" in worker
     flat_worker = " ".join(worker.split())
@@ -154,8 +158,11 @@ def test_the_worker_rules_ship_beside_it_and_are_copied_into_the_state_folder(fl
         "only with rekordbox and rekordboxAgent both confirmed gone",
         "DJ_tools is read only",
         "You never commit, push, pull, check out, comment on or close a card, use "
-        "desktop control, run `crate backup run`, answer a gate, or run a verb "
-        "against the live database.",
+        "desktop control, run `crate backup run` or `crate session ack`, or answer "
+        "`apply` on any gate.",
+        "answer `abort` there, after `crate doctor` in that environment shows the "
+        "copy's state folder; that is the one gate answer you give.",
+        "Never a verb that writes the live database, the library's files or the streaming account.",
         "Never ask Phillip anything.",
     ):
         assert rule in flat_worker, rule
@@ -232,7 +239,7 @@ def test_the_docs_name_it_as_how_a_whole_sitting_runs():
         (
             "docs/METHOD-local.md",
             "A whole attended sitting, every open attended card at "
-            "once with worker sessions Phillip starts, runs by the project's "
+            "once with worker sessions the orchestrator launches itself, runs by the project's "
             "`attended-orchestrator` skill (U316)",
         ),
     ):
@@ -261,31 +268,43 @@ def test_the_state_folder_carries_the_sitting_number_and_a_fresh_one_resumes(fla
     assert "resumes from the folder whose STATE.md is not at its end state" in flat
 
 
-def test_each_kickoff_line_goes_to_the_clipboard_one_at_a_time(text, flat):
-    """Printed lines Phillip could not see to copy, so each is put on the clipboard."""
-    kickoff = (
-        "You are Cratekit attended worker W1. Read .local/attended/<DATE>-s<N>/WORKER.md "
-        "and follow it."
+def test_each_worker_is_launched_headless_on_the_rules_and_never_with_desktop_control(text, flat):
+    """The orchestrator launches its own workers (#1227): each launch line points the
+    worker at the copied rules, runs in the checked mode and bars desktop control."""
+    launch = (
+        '"You are a Cratekit attended worker. Read .local/attended/<DATE>-s<N>/WORKER.md, '
+        "then carry out .local/attended/<DATE>-s<N>/orders/NN-slug.md and write its report "
+        'to .local/attended/<DATE>-s<N>/reports/NN-slug.md."'
     )
-    assert f"    {kickoff}\n" in text, "the printed kickoff line"
-    assert f"printf '%s' '{kickoff}' | pbcopy" in text, "the clipboard command"
-    assert "W1's first, and W2's once he says W1's is pasted" in flat
-    # A replacement worker's line goes the same way.
-    assert "printed and put on the clipboard as Starting the workers says" in _section(
-        text, "**Keeping context small.**"
-    )
+    assert launch in text, "the launch line"
+    assert "--permission-mode auto --no-chrome --disallowedTools 'mcp__computer-use__*'" in text
+    assert "The permission mode is `auto`, never a mode that bypasses checks" in flat
+    assert "bypassPermissions" not in text and "dangerously" not in text
+    assert "A worker never holds desktop control." in flat
+    assert "When the shell exits, read the report, not the log" in flat
+    # The old clipboard kickoff, a worker Phillip starts, is gone whole.
+    for old in ("pbcopy", "worker W1", "W1's first"):
+        assert old not in text, old
 
 
 def test_copies_go_on_the_library_volume_and_never_in_the_state_folder(text, flat):
     """The checkout is mirrored to Google Drive, so no audio or database copy sits in it."""
     worker = " ".join(WORKER.read_text().split())
+    assert (
+        "no copy of a library audio file and no copy of a database ever goes in the "
+        "state folder, `scratch/` included" in flat
+    )
+    assert (
+        "a copy of a library audio file or of a database never goes in the state "
+        "folder, scratch/ included" in worker
+    )
     for body in (flat, worker):
         assert "one level down in the library volume's scratch folder" in body
         assert "mirrored to Google Drive" in body
         assert "the volume copies folder" in body
     assert (
-        "The state folder keeps orders, reports, STATE.md, JSON summaries and the throwaway audio only."
-        in flat
+        "The state folder keeps orders, reports, STATE.md, the worker rules, the run "
+        "logs, JSON summaries and the throwaway audio only." in flat
     )
     # The sweep and the settlement each name the volume, and the end deletes it.
     for heading in (
@@ -310,7 +329,10 @@ def test_a_worker_reads_a_database_copy_and_never_the_live_file():
         "a dated backup the orchestrator made, fetched read only from the backup remote" in worker
     )
     assert "the disposable copy run CLAUDE.md describes" in worker
-    assert "Never a direct read of the live database file by you." in worker
+    assert "Never a direct read of the live database file." in worker
+    assert "The one exception is its sha256, taken with `shasum` before and after" in worker
+    # Not even a read only verb runs on the live database from a worker.
+    assert "You never run a verb against the live database, to read it or to write it." in worker
 
 
 def test_the_backup_from_a_session_is_driven_by_its_job(flat):
@@ -333,7 +355,7 @@ def test_the_worker_takes_the_conservative_reading_and_names_no_personal_literal
 
 
 def test_ask_nothing_departs_from_the_stop_and_nothing_else(text):
-    ask = _section(text, "**Ask nothing.**")
+    ask = _section(text, "**Ask at the start, then nothing.**")
     assert "the one place" not in ask
     assert "departs from CLAUDE.md's stop" in ask
     assert "a worker still takes the conservative reading" in ask

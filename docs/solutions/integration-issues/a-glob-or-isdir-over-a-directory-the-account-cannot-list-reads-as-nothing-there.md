@@ -57,8 +57,9 @@ half before trusting an empty answer.
 
 ## How to test it here
 
-The cloud container runs as root, which no file mode bars, so a chmod proves
-nothing there. Refuse the one OS call for the one path in the test
+The cloud container runs as root, but since U1006 every test's own thread
+meets the mode bits an ordinary account does (`tests/_account.py`), so a chmod
+is enforced in the test; a child process the test launches is still root. Refuse the one OS call for the one path in the test
 (`tests/test_inbox_unmirrored.py`, `_refuse_under`), and keep a readable case
 beside it so the plain wording is still pinned. Refuse every call that lists:
 a glob lists through `os.scandir` and the scan through `os.listdir`, so a test
