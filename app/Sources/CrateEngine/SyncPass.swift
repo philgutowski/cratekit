@@ -301,7 +301,7 @@ public final class SyncController: @unchecked Sendable {
         // A PASS THIS APP LEFT WAITING IS CONTINUED, not started again, since
         // a pass writes no night record (the night record's own comes first).
         var passRun = named
-        if passRun == nil, case .ended(let last) = current { passRun = last.passToContinue }
+
         current = .running(SyncProgress())
         started += 1
         lock.unlock()
