@@ -21,6 +21,7 @@ from typing import Any
 
 from cratekit import __version__
 from cratekit.cli.output import Envelope
+from cratekit.core import config
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation
 from cratekit.core.exit_codes import Remedy
 
@@ -108,7 +109,7 @@ def install_one(name: str, into: Path) -> str:
         (destination / Path(stale).name).unlink(missing_ok=True)
     (destination / STAMP_NAME).unlink(missing_ok=True)
 
-    destination.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(destination)
     written = []
     for entry in _files(source):
         (destination / entry.name).write_bytes(entry.read_bytes())
@@ -150,7 +151,7 @@ def install_skills(ctx) -> Envelope:
     """
     into = Path(ctx.args.into).expanduser() if ctx.args.into else default_target()
     try:
-        into.mkdir(parents=True, exist_ok=True)
+        config.mkdir_mounted(into)
     except OSError as exc:
         raise CratekitError(
             Cause(

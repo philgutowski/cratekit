@@ -68,6 +68,11 @@ def _refuse_destination(destination: Path) -> None:
             )
     if os.path.lexists(destination):
         raise _taken(destination)
+    # The folders are made one level at a time below, so the drive is asked here,
+    # before the database is copied: one that is away is not a permission.
+    config.refuse_unless_mounted(
+        destination.parent, what="the export's folder", origin=("cli.export_collection",)
+    )
     _refuse_unwritable_folder(destination)
 
 

@@ -154,7 +154,12 @@ TOGGLE_HOMES = {
 #: rb_writer.playlist_kind and rb_writer.is_plain_playlist, the one reading of a playlist
 #: row's kind: intake and organize spelled int(Attribute) by hand four times, and a NULL
 #: kind raised there or was read as a playlist.
-CORE_NAMES_CEILING = 435
+#:
+#: 2026-11-30, R-2150, by the coordinator's call for #1133, raised by one for
+#: config.mkdir_mounted, the recursive mkdir that asks whether the drive is away: sixteen
+#: feature modules made folders with a raw mkdir, and mkdir_private would make a
+#: destination owner only.
+CORE_NAMES_CEILING = 436
 
 
 # ── Fixtures: a package of synthetic modules ─────────────────────────────────
