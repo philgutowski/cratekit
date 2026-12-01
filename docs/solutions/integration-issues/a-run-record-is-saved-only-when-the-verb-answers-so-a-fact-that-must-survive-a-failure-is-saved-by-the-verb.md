@@ -48,5 +48,6 @@ checks only the schema version, so a record that is not an object, or holds a
 list where a mapping goes, raises `AttributeError` past every reader that
 catches the gates module's refusals. `gates.load` now refuses a non object; a
 reader that scans every record (the sync land resolver) also catches
-`AttributeError`, and the doctor's run scan and `run retire` still do not,
+`AttributeError`, and `crate status`'s run lines report any record that will
+not load as a line of their own since R-2353; `run retire` still does not,
 recorded as a residual.
