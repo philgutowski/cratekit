@@ -16,7 +16,9 @@ holds, so the two never read differently.
   ``backup_stale`` when the last unattended run waited for that; and
   ``needs_person`` when no unattended run will apply them (the setting off, a
   run kept as off, only a vocals answer or a genre waiting) or the last run
-  waited for anything else. It is the reason the last run recorded, never a
+  waited for anything else. A run that waited for rekordbox or a backup is
+  said as that whatever the setting, since a phone's Approve (U1010) keeps
+  its run there too. It is the reason the last run recorded, never a
   probe of the Mac now: it lifts at the next sync, as the wait does.
 
 It only reads. :func:`read` opens the store through a connection that cannot
@@ -115,6 +117,10 @@ def reason(kinds: Iterable[str], last: tuple[str, str] | None, *, on: bool) -> s
     held = set(kinds)
     if not held:
         return NONE
+    if last is not None and last[0] == WAITED and last[1] in _BY_RUN_REASON:
+        # The Mac's own rules held the last try, a sync's or a phone's Approve
+        # (U1010), whoever asked: said so, setting on or off.
+        return _BY_RUN_REASON[last[1]]
     if not on or not held & _UNATTENDED or (last is not None and last[0] == OFF):
         return NEEDS_PERSON
     if last is None or last[0] not in (WAITED, PARTLY):

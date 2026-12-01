@@ -1,0 +1,160 @@
+"""A paired phone approves the swipes waiting at the apply gate (U1010).
+
+When answers wait for a person at ``swipe.apply.confirm``, any paired phone is
+shown the counts of what the plan does, remove, favourite, genres and vocal
+tags, with the digest those counts were read from, and nothing else of the
+plan, by Phillip's choice. Its Approve names that digest, and the Mac:
+
+* takes the one apply lock the unattended runner holds, so two approvals, or
+  an approval and a sync's own run, never run together, and a second phone
+  approving the same digest finds the plan changed and applies nothing;
+* reads the phone again, refusing one revoked while it waited (R-2270);
+* plans again on a read only copy and refuses a digest that is no longer the
+  plan's, minting nothing and writing nothing;
+* refuses a phone paired as never removes (U1003) while the plan removes any
+  row; with no removal it approves the rest;
+* then runs as the unattended run does (U994), with the phone's id as the
+  actor: the backup acknowledgment minted by the ages rule, never the terminal
+  rule, ``crate swipe apply`` driven to its gate, rehearsed on a copy, and the
+  gate answered with ``run decide --actor PHONE --expect-digest DIGEST``, so
+  the run's own offer must be the digest the phone showed.
+
+Every rule of the Mac holds with no override: rekordbox or its agent running,
+a backup five days old or of unknown age, the volume away, a rehearsal that
+fails or differs, each refuses, writes nothing to the database, and is kept as
+the last run with its reason, which the phone's status line reads (U1009).
+
+It never starts or quits rekordbox and answers no gate but the apply gate.
+
+Layer: modules. The dispatcher is handed in as :class:`auto_apply.Wiring`, by
+:mod:`cratekit.cli.swipe_serve`; this names nothing of ``cli`` but ``cli.output``.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import threading
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from cratekit.cli.output import timestamp
+from cratekit.core import config
+from cratekit.core.cause import CratekitError
+from cratekit.swipe import apply as engine
+from cratekit.swipe import (
+    apply_cli,
+    auto_apply,
+    favourites,
+    genres,
+    phones,
+    plan,
+    rules,
+    store,
+    vocals,
+)
+
+#: The full verb a person's approval drives: every kind, Liked and Disliked too.
+VERB: tuple[str, ...] = ("swipe", "apply")
+
+#: What a phone is told of the plan, in this order, and nothing else.
+COUNTS: tuple[str, ...] = ("remove", "favourite", "genres", "vocals")
+
+#: The outcomes of one approval besides a run's own (``auto_apply``'s).
+STALE = "stale"
+NOT_ALLOWED = "not allowed"
+REVOKED = "revoked"
+NOTHING_WAITS = "nothing waits"
+
+
+def counts(planned: engine.ApplyPlan) -> dict[str, int]:
+    """The plan's four counts, read off the totals a terminal's gate shows."""
+    totals = apply_cli.payload(planned)["totals"]
+    return {
+        "remove": totals[plan.OFFERED] + totals[engine.FINISH],
+        "favourite": totals[favourites.FAVOURITE],
+        "genres": totals[genres.GENRE],
+        "vocals": totals[vocals.VOCALS],
+    }
+
+
+def shown(cfg: config.Config) -> dict[str, Any]:
+    """What a phone shows: whether anything waits, the counts, and their digest."""
+    planned = apply_cli.waiting_plan(cfg)
+    if not planned.anything:
+        return {"waiting": False, "digest": None, "counts": dict.fromkeys(COUNTS, 0)}
+    return {"waiting": True, "digest": planned.digest, "counts": counts(planned)}
+
+
+@dataclass(frozen=True, slots=True)
+class Approval:
+    """What one Approve came to: ``outcome`` is one of this module's or a run's."""
+
+    outcome: str
+    message: str = ""
+    run: store.UnattendedRun | None = None
+
+
+def _phone(cfg: config.Config, phone: str) -> tuple[bool, str | None]:
+    """Whether the phone is paired and unrevoked now, and its cap."""
+    with store.open_store(cfg) as held:
+        live = any(one.phone == phone and one.revoked_at is None for one in phones.listed(held))
+        cap = store.read_context(held, cfg).cap(phone)
+    return live, cap
+
+
+def approve(
+    cfg: config.Config, phone: str, digest: object, *, wiring: auto_apply.Wiring,
+    lock: threading.Lock,
+) -> Approval:
+    """Apply the plan ``digest`` names, as ``phone``, under the Mac's rules, or say why not."""
+    if not isinstance(digest, str) or not digest:
+        return Approval(STALE, "the approval names no plan; read the counts again")
+    with lock:
+        return _approve(cfg, phone, digest, wiring)
+
+
+def _approve(cfg: config.Config, phone: str, digest: str, wiring: auto_apply.Wiring) -> Approval:
+    live, cap = _phone(cfg, phone)
+    if not live:
+        return Approval(REVOKED, "this phone is no longer paired, so it approves nothing")
+    started = timestamp()
+    try:
+        cfg = config.load()
+        planned = apply_cli.waiting_plan(cfg)
+    except CratekitError as exc:
+        return _kept(cfg, auto_apply.waited(exc.cause, None), started)
+    if not planned.anything:
+        return Approval(NOTHING_WAITS, "nothing waits to be applied now")
+    if planned.digest != digest:
+        return Approval(STALE, "the plan changed since these counts were read; read them again")
+    if cap != rules.REMOVE and counts(planned)["remove"]:
+        return Approval(
+            NOT_ALLOWED,
+            "this phone is paired as never removes, and the plan removes tracks; approve "
+            "from a phone that may remove, or at the Mac",
+        )
+    found = auto_apply.attempt(cfg, dataclasses.replace(wiring, actor=phone), verb=VERB, expect=digest)
+    return _kept(cfg, found, started)
+
+
+def _kept(cfg: config.Config, found: store.UnattendedRun, started: str) -> Approval:
+    done = auto_apply.keep(cfg, found, started)
+    if done.reason == auto_apply.STALE:
+        return Approval(STALE, "the plan changed since these counts were read; read them again", done)
+    return Approval(done.outcome, done.message, done)
+
+
+#: The error code of an approval the Mac's rules refused; the status line says why.
+WAITS = "approval-waits"
+
+#: How each outcome answers the phone: a status and an error code, or 200.
+HTTP: Mapping[str, tuple[int, str]] = {
+    STALE: (409, "approval-stale"),
+    NOTHING_WAITS: (409, "approval-nothing-waits"),
+    NOT_ALLOWED: (403, "approval-not-allowed"),
+    REVOKED: (401, "token-refused"),
+}
+
+
+__all__ = ["COUNTS", "HTTP", "NOTHING_WAITS", "NOT_ALLOWED", "REVOKED", "STALE", "VERB", "WAITS", "Approval", "approve", "counts", "shown"]
