@@ -1,0 +1,146 @@
+name = "u995"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_drag_threshold"
+description = "gesture.answerFor: drop the threshold, so any drag answers and nothing springs back"
+file = "src/cratekit/swipe/web/gesture.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  if (share < needed) return "";'''
+new = '''  if (share < 0) return "";'''
+
+[[rows]]
+id = "M2_refill_after_swipe"
+description = "queue.advance: start the refill at the swipe rather than after it"
+file = "src/cratekit/swipe/web/queue.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    setTimeout(() => this.fill(), 350);'''
+new = '''    this.fill();'''
+
+[[rows]]
+id = "M3_refill_at_all"
+description = "queue.fill: never deal again once a card shows, so the deck runs out after the first deal"
+file = "src/cratekit/swipe/web/queue.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (this.current && this.ready.length > AHEAD) return null;'''
+new = '''    if (this.current) return null;'''
+
+[[rows]]
+id = "M4_hold_before_send"
+description = "outbox: send every answer as it is made, leaving undo no window"
+file = "src/cratekit/swipe/web/outbox.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    const due = Math.min(...live.map((one) => (one.sent ? this.retryAt : one.queuedAt + this.hold)));
+    this.timer = setTimeout(() => this.flush(), Math.max(0, due - Date.now()));
+  }'''
+new = '''    this.timer = setTimeout(() => this.flush({ all: true }), 0);
+  }'''
+
+[[rows]]
+id = "M5_undo_only_unsent"
+description = "outbox.undo: take back an answer already sent, which the Mac then keeps while the phone forgets it"
+file = "src/cratekit/swipe/web/outbox.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (!item || item.sent) return false;'''
+new = '''    if (!item) return false;'''
+
+[[rows]]
+id = "M6_second_answer_replaces"
+description = "outbox.add: keep an unsent vocals or genre answer beside a second one of its kind"
+file = "src/cratekit/swipe/web/outbox.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (!SWIPES.includes(kind)) {'''
+new = '''    if (false) {'''
+
+[[rows]]
+id = "M7_same_origin_media"
+description = "api.media: fetch any address the deal names, another host included"
+file = "src/cratekit/swipe/web/api.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  if (!sameOriginPath(address)) {'''
+new = '''  if (false) {'''
+
+[[rows]]
+id = "M8_unpaired_forgets"
+description = "api.call: keep a token the Mac refused, so the phone never shows pairing again"
+file = "src/cratekit/swipe/web/api.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  if (response.status === 401) {
+    session.forget();'''
+new = '''  if (response.status === 401) {'''
+
+[[rows]]
+id = "M9_tap_during_flyoff"
+description = "app.js buttons: drop the guard on a card already flying off, so a second tap answers the next card unseen"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (busy || card.classList.contains("leaving") || !queue.current || !SWIPES.includes(kind)) return;'''
+new = '''    if (!queue.current || !SWIPES.includes(kind)) return;'''
+
+[[rows]]
+id = "M10_refused_batch_split"
+description = "outbox.flush: keep a refused batch whole, so one bad answer holds back every other"
+file = "src/cratekit/swipe/web/outbox.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''      if (!refusedWhole(error)) return;'''
+new = '''      return;'''
+
+[[rows]]
+id = "M11_undo_clears_card"
+description = "app.js history: undo leaves the card showing the vocals or genre answer it took back"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''        item.remove();
+        forget(entry);
+        toast('''
+new = '''        item.remove();
+        toast('''
+
+[[rows]]
+id = "M12_clip_failure_backoff"
+description = "queue.load: a deal whose clips all fail reads as an empty source"
+file = "src/cratekit/swipe/web/queue.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (added) this.retry = RETRY_MS;
+    else if (generation === this.generation) this.failed('''
+new = '''    if (added) this.retry = RETRY_MS;
+    else if (false) this.failed('''
+
+[[rows]]
+id = "M13_undo_restores_held_mark"
+description = "app.js forget: clear the mark an undone answer replaced instead of restoring the one the Mac holds"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (before[field] === undefined) delete track[field]; else track[field] = before[field];'''
+new = '''    delete track[field];'''
+
+[[rows]]
+id = "M14_only_400_parks"
+description = "outbox refusedWhole: park an answer on any 4xx, so a 429 or a 408 loses it"
+file = "src/cratekit/swipe/web/outbox.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  return Boolean(error) && error.status === 400;'''
+new = '''  return Boolean(error) && error.status >= 400 && error.status < 500 && error.status !== 401;'''
+
+[[rows]]
+id = "M15_ahead_is_three"
+description = "queue.fill: stop refilling once three wait, so a swipe can leave two"
+file = "src/cratekit/swipe/web/queue.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (this.current && this.ready.length > AHEAD) return null;'''
+new = '''    if (this.current && this.ready.length >= AHEAD) return null;'''
