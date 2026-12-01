@@ -3274,3 +3274,87 @@ job under no binding.
 
 **Closes when:** a retire and the record's removal are undone or done
 together, or the person is told which jobs to queue again, with a test.
+
+---
+
+## R-2177. A mirror plan with the library's drive away now refuses where its caller promises a not frozen note
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `mirror_frozen.freeze` makes its folder through `config.mkdir_mounted`, which refuses with `library-volume-not-mounted` when the drive is away. `account_mirror._record` catches only `OSError` around it and promises that neither failure refuses the plan. With fresh links the ledger's `mkdir_private` refuses first and is caught, as on the base. With nothing fresh and the plans folder absent, the refusal now leaves the plan.
+
+**Measured cost.** Driven through `add_steps` with the test harness and a leftover slot: the base answers "frozen on run", the branch refuses the plan. No sync verb was driven to `_record` with the drive away, so whether a person meets it is unmeasured. The refusal it gives is true.
+
+**Closes when:** `_record` catches the drive refusal as it catches `OSError`, or its promise is reworded and a test pins the choice. Ledger only.
+
+---
+
+## R-2178. A fetch whose staging folder's drive leaves mid run is told as a track unavailable
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `acquire.vendored` makes the fetch destination through `config.mkdir_mounted` before the downloader, and `acquire_one` turns the refusal into a per track `unavailable-transient`, `retry-later`. A slot whose name holds `404` reads as `unavailable-permanent`, since the classifier reads the path in the message.
+
+**Measured cost.** Driven at `acquire_one`. The CLI makes the staging folder first through `mkdir_private`, which refuses the whole verb, so this is reached only if the drive leaves between the two. The classifier reading a path for a status code was not driven at the CLI.
+
+**Closes when:** `acquire_one` lets `library-volume-not-mounted` through as the run's refusal, and the classifier never reads the path. Ledger only.
+
+---
+
+## R-2179. On Linux a folder under an ordinary folder in the media mount folder is refused as a drive that is away
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** U982's absent slot rule, which `config.mkdir_mounted` now asks for every destination, reads Linux's two rows (`/media` at depths one and two). A new destination under an ordinary folder `nas` in the media mount folder, whose deeper slot is absent, refuses with `library-volume-not-mounted`. `export collection` asks even when its folder is already there, where the two helpers skip the question, so an existing `nas/exports` refuses too, exit 22 where the base wrote the file.
+
+**Measured cost.** Driven through the real dispatcher with the two rows pointed at a temporary folder: `skills install` into `nas/agent/skills` exits 22 on the branch and 0 on the base. The real `/media` was not driven. macOS has one depth and does not meet it, and Cratekit's user is on macOS.
+
+**Closes when:** a slot at depth two is asked only when depth one holds a volume or is absent, and the export skips the question for a folder that is there as the helpers do (or the helpers ask as the export does, a leftover slot on a Mac being the case for asking), each pinned by a test over the two row table. Ledger only.
+
+---
+
+## R-2180. A destination through a symlink loop is now an internal error where it was a permission refusal
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `preflight.away_slot` resolves the path, and Python raises `RuntimeError` on a symlink loop. Every site moved onto `config.mkdir_mounted` now asks it first, so U982's residual over state folders widens to destinations.
+
+**Measured cost.** Driven with the real binary: `skills install` into a folder that links to itself exits 1, "internal-error ... this is a defect; report it", where the base exits 30 `path-permission-denied`. The loop was hand made; whether a real library holds one is unmeasured.
+
+**Closes when:** `away_slot` reads a loop as a path it cannot judge and lets the mkdir answer, with a test. Ledger only.
+
+---
+
+## R-2181. The recursive mkdir lint knows two spellings and exempts any function by its name
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** The battery test in `tests/test_config.py` finds `.mkdir(parents=...)` and `makedirs` by name. It does not see a positional `mkdir(0o755, True)`, a keyword splat, an aliased or `getattr` `makedirs`, a hand made loop of single level mkdirs, `os.renames`, `shutil.copytree`, `extractall` or a `mkdir -p` subprocess. It exempts any function named `mkdir_mounted` or `mkdir_private` in any module.
+
+**Measured cost.** Thirteen probes came back unseen. One spelling was live, the hand made loop of `export collection`, which this unit guards and tests. The three `copytree` sites (rehearsal, snapshot, restore) were read, not driven.
+
+**Closes when:** the lint finds the loop and `copytree` shapes, or each such site is listed with the guard that answers for it, and the exemption is confined to `core/config.py`. Ledger only.
+
+---
+
+## R-2182. Four choices at the moved mkdir sites kill nothing in their own test files
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `exist_ok=False` at `intake/fetch.py` and `intake/rehearsal.py`, the vendored fetch's `mkdir_mounted` over `refuse_unless_mounted`, and the umask mode (over owner only) at the skills target and the mastering archive are each unpinned. Every converted site also refuses as "the folder", and the one step speaks of the night pass inside any verb.
+
+**Measured cost.** Each was reverted alone and its own test file stayed green (41, 27, 159, 301 and 245 passed). No user cost was driven. In `master`, the archive copy beside the source is made before the output's drive is asked.
+
+**Closes when:** each choice has a test that fails without it, the sites name their folder, and the step is worded for the verb that refused. Ledger only.
+
+---
+
+## R-2183. The export asks whether its drive is away at the check only, and its write and the guard's place are unpinned
+
+**Found:** at the review of #1133, R-2150, 2026-12-01.
+
+**The mechanism.** `export collection` asks `config.refuse_unless_mounted` in `_refuse_destination`, before the database is copied. `_make_folders` and `_write_new` ask nothing, so a drive that leaves inside the read window has the export and its folders made under the absent slot. Moved below `_refuse_unwritable_folder`, the guard kills nothing in its test file, since the test's mount folder is writable, and a root owned mount folder then answers `path-permission-denied` again. `_refuse_destination`'s docstring does not name the drive refusal.
+
+**Measured cost.** Simulated by unmounting inside `_read`: exit 0, the export made under the absent slot. The eject inside the read window was not driven on a real drive. The reorder was a mutation and has no user cost today.
+
+**Closes when:** `_make_folders` asks too, and a test with the mount folder unwritable pins the guard ahead of the folder check. Ledger only.
