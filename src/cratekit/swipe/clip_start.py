@@ -58,8 +58,8 @@ DIP_DB = 9.0
 #: How long a dip must last to be a breakdown rather than a short drop out.
 DIP_MIN_SECONDS = 8.0
 
-#: Where the fallback's loudest window may start, as fractions of the track:
-#: the middle, away from the intro and the outro.
+#: The stretch the fallback's loudest window lies wholly inside, as fractions
+#: of the track: the middle, away from the intro and the outro.
 LOUDEST_FROM = 0.30
 LOUDEST_TO = 0.70
 
@@ -83,14 +83,17 @@ def _mono(samples: Any) -> Any:
     import numpy as np
 
     y = np.asarray(samples, dtype=np.float64)
+    if y.ndim == 2 and y.shape[0] > y.shape[1]:
+        # Channels last, as soundfile returns them: fewer channels than samples.
+        y = y.T
     if y.ndim > 1:
         # Channels first, as ``librosa.load(mono=False)`` returns them.
         y = y.mean(axis=0)
     return np.nan_to_num(y.reshape(-1))
 
 
-def energy_curve(samples: Any, rate: int) -> Any:
-    """The smoothed, low weighted energy of each frame, in decibels."""
+def _frame_levels(samples: Any, rate: int) -> Any:
+    """The low weighted energy of each frame, in decibels, unsmoothed."""
     import numpy as np
 
     y = _mono(samples)
@@ -103,7 +106,12 @@ def energy_curve(samples: Any, rate: int) -> Any:
     freqs = np.fft.rfftfreq(hop, d=1.0 / rate)
     weights = np.where(freqs < LOW_CUTOFF_HZ, LOW_WEIGHT, 1.0)
     power = (spectrum * weights).sum(axis=1) / hop
-    level = 10.0 * np.log10(np.maximum(power, POWER_FLOOR))
+    return 10.0 * np.log10(np.maximum(power, POWER_FLOOR))
+
+
+def _smoothed(level: Any) -> Any:
+    import numpy as np
+
     width = max(1, int(round(SMOOTH_SECONDS / FRAME_SECONDS)))
     left = width // 2
     padded = np.pad(level, (left, width - 1 - left), mode="edge")
@@ -134,10 +142,21 @@ def _held(runs: list[tuple[int, int]], frames: int, total: int, after: int) -> i
     return None
 
 
-def _drop_frame(curve: Any) -> int | None:
-    """The frame the first breakdown's drop lands on, or None when there is none."""
+def energy_curve(samples: Any, rate: int) -> Any:
+    """The smoothed, low weighted energy of each frame, in decibels."""
+    return _smoothed(_frame_levels(samples, rate))
+
+
+def _drop_frame(level: Any) -> int | None:
+    """The frame the first breakdown's drop lands on, or None when there is none.
+
+    Found on the smoothed curve, then placed on the unsmoothed one: the
+    smoothing lags a deep rise by up to its width, so the drop steps back to
+    the first frame of the rise that is already near full.
+    """
     import numpy as np
 
+    curve = _smoothed(level)
     total = len(curve)
     full = float(np.percentile(curve, FULL_PERCENTILE))
     hold = int(round(HOLD_SECONDS / FRAME_SECONDS))
@@ -150,14 +169,20 @@ def _drop_frame(curve: Any) -> int | None:
         if first < intro_end or past - first < dip_min:
             continue
         drop = _held(full_runs, hold, total, past)
-        if drop is not None:
-            return drop
-        return None
+        if drop is None:
+            return None
+        while drop > 0 and level[drop - 1] >= full - FULL_DB:
+            drop -= 1
+        return drop
     return None
 
 
 def _loudest_start(curve: Any, duration: float) -> float:
-    """The start, in seconds, of the loudest clip whose start lies in the middle."""
+    """The start, in seconds, of the loudest clip lying wholly in the middle.
+
+    A track too short for a clip to fit between the two fractions starts at
+    the first of them.
+    """
     import numpy as np
 
     width = int(round(CLIP_SECONDS / FRAME_SECONDS))
@@ -187,14 +212,12 @@ def clip_start(samples: Any, rate: int) -> ClipStart:
     duration = y.size / float(rate)
     if duration <= CLIP_SECONDS:
         return ClipStart(start=0.0, length=duration, rule=RULE_WHOLE)
-    curve = energy_curve(y, rate)
-    if len(curve) * FRAME_SECONDS < CLIP_SECONDS:
-        return ClipStart(start=0.0, length=duration, rule=RULE_WHOLE)
-    drop = _drop_frame(curve)
+    level = _frame_levels(y, rate)
+    drop = _drop_frame(level)
     if drop is not None:
         start = _clamped(drop * FRAME_SECONDS - LEAD_SECONDS, duration)
         return ClipStart(start=start, length=CLIP_SECONDS, rule=RULE_DROP)
-    start = _clamped(_loudest_start(curve, duration), duration)
+    start = _clamped(_loudest_start(_smoothed(level), duration), duration)
     return ClipStart(start=start, length=CLIP_SECONDS, rule=RULE_LOUDEST)
 
 

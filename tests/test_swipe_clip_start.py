@@ -43,15 +43,15 @@ def _inside(answer: cs.ClipStart, samples: np.ndarray) -> None:
     assert answer.rule in cs.RULES
     assert 0.0 <= answer.start
     assert answer.start + answer.length <= duration + 1e-9
-    assert answer.length == pytest.approx(min(cs.CLIP_SECONDS, duration))
+    assert answer.length == pytest.approx(min(30.0, duration))
 
 
 def test_intro_breakdown_drop_starts_ten_seconds_before_the_drop():
     samples = track(full(32), breakdown(32), full(64))
     answer = cs.clip_start(samples, RATE)
     assert answer.rule == cs.RULE_DROP
-    assert answer.start == pytest.approx(64 - cs.LEAD_SECONDS, abs=1.0)
-    assert answer.length == cs.CLIP_SECONDS
+    assert answer.start == pytest.approx(54, abs=0.5)
+    assert answer.length == 30.0
 
 
 def test_a_breakdown_that_keeps_its_highs_is_found_by_its_missing_low_end():
@@ -61,28 +61,28 @@ def test_a_breakdown_that_keeps_its_highs_is_found_by_its_missing_low_end():
     samples = track(loud, _tone(32, 1500.0, 0.2), np.tile(loud, 2))
     answer = cs.clip_start(samples, RATE)
     assert answer.rule == cs.RULE_DROP
-    assert answer.start == pytest.approx(64 - cs.LEAD_SECONDS, abs=1.0)
+    assert answer.start == pytest.approx(54, abs=0.5)
 
 
 def test_two_breakdowns_take_the_first():
     samples = track(full(30), breakdown(20), full(30), breakdown(20), full(30))
     answer = cs.clip_start(samples, RATE)
     assert answer.rule == cs.RULE_DROP
-    assert answer.start == pytest.approx(50 - cs.LEAD_SECONDS, abs=1.0)
+    assert answer.start == pytest.approx(40, abs=0.5)
 
 
 def test_a_quiet_opening_is_the_intro_not_the_breakdown():
     samples = track(breakdown(16), full(32), breakdown(32), full(60))
     answer = cs.clip_start(samples, RATE)
     assert answer.rule == cs.RULE_DROP
-    assert answer.start == pytest.approx(80 - cs.LEAD_SECONDS, abs=1.0)
+    assert answer.start == pytest.approx(70, abs=0.5)
 
 
 def test_a_short_drop_out_inside_the_intro_is_not_a_breakdown():
     samples = track(full(16), breakdown(4), full(16), breakdown(24), full(60))
     answer = cs.clip_start(samples, RATE)
     assert answer.rule == cs.RULE_DROP
-    assert answer.start == pytest.approx(60 - cs.LEAD_SECONDS, abs=1.0)
+    assert answer.start == pytest.approx(50, abs=0.5)
 
 
 def test_a_breakdown_with_no_return_is_not_a_drop():
@@ -94,7 +94,7 @@ def test_an_evenly_loud_track_falls_to_the_loudest_middle():
     samples = full(180)
     answer = cs.clip_start(samples, RATE)
     assert answer.rule == cs.RULE_LOUDEST
-    assert 0.3 * 180 <= answer.start <= 0.7 * 180 - cs.CLIP_SECONDS
+    assert 0.3 * 180 <= answer.start <= 0.7 * 180 - 30.0
     _inside(answer, samples)
 
 
@@ -125,7 +125,7 @@ def test_a_drop_in_the_last_five_seconds_still_fits_the_clip():
     answer = cs.clip_start(samples, RATE)
     _inside(answer, samples)
     assert answer.rule == cs.RULE_DROP
-    assert answer.start == pytest.approx(samples.size / RATE - cs.CLIP_SECONDS)
+    assert answer.start == pytest.approx(samples.size / RATE - 30.0)
 
 
 def test_a_quiet_ambient_piece_gives_an_answer_and_a_rule():
@@ -138,6 +138,28 @@ def test_a_quiet_ambient_piece_gives_an_answer_and_a_rule():
 def test_channels_first_audio_reads_as_its_mix():
     mono = track(full(32), breakdown(32), full(64))
     assert cs.clip_start(np.stack([mono, mono]), RATE) == cs.clip_start(mono, RATE)
+
+
+def test_channels_last_audio_reads_as_its_mix():
+    mono = track(full(32), breakdown(32), full(64))
+    assert cs.clip_start(np.stack([mono, mono], axis=1), RATE) == cs.clip_start(mono, RATE)
+
+
+@pytest.mark.parametrize("silent", [True, False])
+def test_the_drop_is_placed_within_half_a_second_wherever_it_falls(silent):
+    for offset in (0.0, 0.1, 0.25, 0.4):
+        quiet = np.zeros(int((32 + offset) * RATE)) if silent else breakdown(32 + offset)
+        samples = track(full(32), quiet, full(64))
+        answer = cs.clip_start(samples, RATE)
+        assert answer.rule == cs.RULE_DROP
+        assert answer.start == pytest.approx(54 + offset, abs=0.5)
+
+
+def test_a_short_hit_inside_the_breakdown_is_not_the_drop():
+    samples = track(full(32), breakdown(12), full(2), breakdown(18), full(64))
+    answer = cs.clip_start(samples, RATE)
+    assert answer.rule == cs.RULE_DROP
+    assert answer.start == pytest.approx(54, abs=0.5)
 
 
 def test_the_same_audio_gives_the_same_answer():
