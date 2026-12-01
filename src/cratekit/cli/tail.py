@@ -826,6 +826,9 @@ VERDICT_KEYS: tuple[str, ...] = ("verdict", "rehearsal_run", "rehearsal_digest",
 #: The summary's verdict on a rehearsal that ended the chain (U964).
 REHEARSAL_FAILED = "failed"
 
+#: The summary's verdict when no rehearsal ran, the gate's own spelling (U964).
+VERDICT_NONE = "none"
+
 
 def lift_verdict(chain: Chain, cause: Cause) -> None:
     """The landing's gate screen's rehearsal verdict, onto ``summary.rehearsal`` (U964).
@@ -1044,6 +1047,7 @@ __all__ = [
     "ACK_STOP",
     "REHEARSAL_FAILED",
     "VERDICT_KEYS",
+    "VERDICT_NONE",
     "after_landing",
     "lift_verdict",
     "ALL_SCORED",

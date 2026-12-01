@@ -126,6 +126,17 @@ def test_an_extra_file_reads_differs_in_writes_naming_it(cfg, silence):
     assert verdict["lines"] == shown["differs from the rehearsal"]
 
 
+def test_lines_past_the_screen_s_are_counted_beside_them_never_among_them(cfg, monkeypatch, silence):
+    monkeypatch.setattr(land_cli, "REHEARSAL_LINES_SHOWN", 2)
+    _rehearsed()
+    land._stage(cfg, silence, "Two.flac")
+    verdict = _verdict(land._land())
+    assert len(verdict["lines"]) == 2
+    assert all(line[:2] in ("- ", "+ ") for line in verdict["lines"]), verdict["lines"]
+    assert verdict["more_lines"] > 0
+    assert _verdict(["intake", "land", "--name", "never rehearsed"])["more_lines"] == 0
+
+
 def test_the_staging_folder_spelled_another_way_reads_differs_in_paths(cfg, tmp_path):
     rehearsed = _rehearsed()
     spelled = tmp_path / "staging-spelled"
@@ -268,4 +279,21 @@ def test_sync_land_rehearses_a_staged_native_landing_only(native_library, tmp_pa
     full = tmp_path / "full"
     full.mkdir()
     (full / "One.flac").write_bytes(b"x")
+    assert sync_land._unrehearsed(cfg, full) is None
+
+
+def test_a_medium_that_cannot_be_read_is_rehearsed_so_the_rehearsal_names_it(
+        native_library, tmp_path, monkeypatch):
+    from cratekit.core.cause import refuse
+    from cratekit.intake import ingest
+
+    cfg, _root = native_library
+    full = tmp_path / "full"
+    full.mkdir()
+    (full / "One.flac").write_bytes(b"x")
+
+    def unreadable(_cfg):
+        raise refuse("tree-unconverged", "the taxonomy cannot be read")
+
+    monkeypatch.setattr(ingest, "intake_medium", unreadable)
     assert sync_land._unrehearsed(cfg, full) is None

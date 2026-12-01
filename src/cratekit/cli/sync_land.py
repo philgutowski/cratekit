@@ -1299,6 +1299,12 @@ def _sync_land(ctx: Context) -> Envelope:
                 tail.rehearse(report, folder, ["--pass", name])
             else:
                 report.check(REHEARSE, "info", f"the landing is not rehearsed: {unrehearsed}")
+                # NONE UNTIL A GATE SAYS OTHERWISE: neither the bridge's gate
+                # nor the owned hearts' carries a verdict to lift.
+                report.summary["rehearsal"] = {
+                    "verdict": tail.VERDICT_NONE, "rehearsal_run": None,
+                    "rehearsal_digest": None, "plan_digest": None,
+                }
             try:
                 tail.land(report, folder, ["--pass", name])
             except _Attend as stop:

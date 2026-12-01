@@ -143,7 +143,12 @@ def test_a_rehearsal_needing_the_acknowledgment_stops_there(
 
 def test_on_the_bridge_the_pass_lands_unrehearsed_and_says_why(machine, monkeypatch, landing):
     _ready(machine, monkeypatch, "101")
+    landing.live = _refused(_gate("land-run"), "blocked")
     envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
     assert landing.rehearsed == [] and len(landing.landed) == 1
     check = _check(envelope, sync_land.REHEARSE)
     assert check["status"] == "info" and "xml bridge" in check["detail"]
+    # The bridge's gate carries no verdict, so the summary says none itself.
+    assert _summary(envelope)["rehearsal"] == {
+        "verdict": "none", "rehearsal_run": None, "rehearsal_digest": None, "plan_digest": None,
+    }

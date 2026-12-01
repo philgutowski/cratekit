@@ -363,7 +363,8 @@ events an app follows the pass by (see the root options above).
   gate opens over it; one that needs the backup acknowledgment stops there.
 - No rehearsal runs when the staging folder holds nothing a landing takes
   (the pass's owned hearts alone) or the intake tree is on the xml bridge; the
-  `sync.land.rehearse` check says which, and the gate reads `none`.
+  `sync.land.rehearse` check says which, and `data.summary.rehearsal.verdict`
+  reads `none`.
 - The tail's `analyze restamp` is passed `--scored-by` with the pass's
   `analyze run` job, so it does not measure energy again on a file that run
   just scored: the run measures energy the way the restamp does, over the

@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
-from cratekit.cli.output import Envelope, approving_actor
+from cratekit.cli.output import Envelope, approved_by_app, approving_actor
 from cratekit.core import config, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
 from cratekit.core.exit_codes import ExitCode
@@ -726,7 +726,7 @@ def _land_native(
     def write(db, rows: native.NativePlan) -> landing.LandedNative:
         # THE APP APPLIES ONLY OVER A REHEARSAL THAT MATCHES (U964), read off
         # the recorded decision, so a decide recorded by any route meets it.
-        if approving_actor(ctx, spec) == session.APP_ACTOR:
+        if approved_by_app(ctx, spec):
             assert_app_may_apply(planned, spec.name, **compared(rows))
         applied.append(rows)
         # ONE LANDING PER BATCH NAME, HELD ACROSS THE WHOLE APPLY (R-432).
@@ -1119,6 +1119,19 @@ def _shown_lines(lines: list[str]) -> list[str]:
     return shown
 
 
+def _cut(verdict: dict[str, Any]) -> dict[str, Any]:
+    """``verdict`` with its lines cut to the screen's and the rest counted in ``more_lines``.
+
+    Every entry of ``lines`` stays a differing line, so a reader never takes
+    the count for one.
+    """
+    lines = verdict["lines"]
+    return {
+        **verdict, "lines": lines[:REHEARSAL_LINES_SHOWN],
+        "more_lines": max(len(lines) - REHEARSAL_LINES_SHOWN, 0),
+    }
+
+
 def rehearsal_facts(planned: landing.Plan, *, digest: str, plan: list[str]) -> dict[str, Any]:
     """The gate screen's verdict on the rehearsal a live plan is compared against, and its lines.
 
@@ -1128,7 +1141,7 @@ def rehearsal_facts(planned: landing.Plan, *, digest: str, plan: list[str]) -> d
     """
     verdict = rehearsal_verdict(planned, digest=digest, plan=plan)
     facts: dict[str, Any] = {
-        "rehearsal_verdict": {**verdict, "lines": _shown_lines(verdict["lines"])}
+        "rehearsal_verdict": _cut(verdict)
     }
     if verdict["verdict"] == land_native.VERDICT_NONE:
         return facts
@@ -1156,6 +1169,4 @@ def assert_app_may_apply(planned: landing.Plan, gate: str, *, digest: str, plan:
             f"{verdict['rehearsal_digest']}) differs from this plan (digest {digest}) in "
             f"what is written, in {', '.join(verdict['fields']) or 'its digest alone'}"
         )
-    raise land_native.refuse_app_apply(
-        gate, {**verdict, "lines": _shown_lines(verdict["lines"])}, why
-    )
+    raise land_native.refuse_app_apply(gate, _cut(verdict), why)

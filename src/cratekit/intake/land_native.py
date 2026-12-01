@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, TypeVar
 
-from cratekit.cli.output import Envelope, approving_actor, digest_of
+from cratekit.cli.output import APP_ACTOR, Envelope, approved_by_app, digest_of
 from cratekit.core import analysis_store, config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
 from cratekit.intake import (
@@ -95,7 +95,7 @@ def no_rehearsal(plan_digest: str) -> dict[str, Any]:
     """The verdict of a plan no kept rehearsal covers."""
     return {
         "verdict": VERDICT_NONE, "rehearsal_run": None, "rehearsal_digest": None,
-        "plan_digest": plan_digest, "at": None, "lines": [], "fields": [],
+        "plan_digest": plan_digest, "at": None, "lines": [], "fields": [], "more_lines": 0,
     }
 
 
@@ -117,7 +117,7 @@ def refuse_app_apply(gate: str, verdict: dict[str, Any], why: str) -> CratekitEr
         f"plan and decides with crate run decide",
         remedy=Remedy.ANSWER_DECISION,
         origin=_ORIGIN,
-        detail={"gate": gate, "actor": session.APP_ACTOR, "rehearsal_verdict": verdict},
+        detail={"gate": gate, "actor": APP_ACTOR, "rehearsal_verdict": verdict},
     )
 
 
@@ -1106,7 +1106,7 @@ def _place_owned(
     def written(db, approved: backfill.BackfillPlan) -> backfill.Backfilled:
         # THE OWNED HEARTS ARE NEVER REHEARSED, so the app's answer meets no
         # rehearsal to read and is refused before the write (U964).
-        if approving_actor(ctx, spec) == session.APP_ACTOR:
+        if approved_by_app(ctx, spec):
             raise refuse_app_apply(
                 spec.name,
                 no_rehearsal(backfill.payload(approved, cfg)["digest"]),
