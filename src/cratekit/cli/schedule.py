@@ -180,8 +180,8 @@ def _domain() -> str:
     return f"gui/{uid()}"
 
 
-def _service() -> str:
-    return f"{_domain()}/{LABEL}"
+def _service(label: str = LABEL) -> str:
+    return f"{_domain()}/{label}"
 
 
 # ---------------------------------------------------------------------------
@@ -193,13 +193,13 @@ NOT_LOADED = "not loaded"
 UNKNOWN = "unknown"
 
 
-def loaded() -> tuple[str, Answer]:
-    """Whether launchd holds the agent: loaded, not loaded, or unknown.
+def loaded(label: str = LABEL) -> tuple[str, Answer]:
+    """Whether launchd holds the agent named ``label``: loaded, not loaded, or unknown.
 
     Only ``launchctl print``'s not found code reads as not loaded; any other
     failure is unknown, never absent.
     """
-    answer = launchctl("print", _service())
+    answer = launchctl("print", _service(label))
     if answer.ok:
         return LOADED, answer
     if answer.code == NOT_LOADED_CODE:
