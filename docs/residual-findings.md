@@ -2083,3 +2083,27 @@ driven; no verb writes a list as a verb, so reachability is unmeasured.
 **Measured cost.** Not driven in WebKit; only Chromium is in the container.
 
 **Closes when:** the card reads right on Phillip's iPhone. Ledger only.
+
+---
+
+## R-2420. The attended orchestrator checks nothing about the browser being signed in to the streaming site, and has no rule for an account change it cannot make
+
+**Found:** at the review of #1284, U1034, 2026-12-01.
+
+**The mechanism.** The sitting 114 edit moved every throwaway account edit to the session, through the browser tool signed in to the streaming site. Readiness does not check that sign in, and the skill names a fallback only for an undo the session could not make, not for the change itself.
+
+**Measured cost.** Not driven. A sign in that has lapsed is found mid sitting, as a need for Phillip's hands readiness never asked.
+
+**Closes when:** readiness reads the browser's sign in to the site, and the account check says what happens when the change cannot be made. Ledger only.
+
+---
+
+## R-2421. The attended orchestrator now makes its own account undo, and the same paragraph still says never delete or unfollow
+
+**Found:** at the review of #1284, U1034, 2026-12-01.
+
+**The mechanism.** Since the sitting 114 edit, the attended-orchestrator skill's account check has the session make a throwaway change on the streaming site and make its undo. The undo of a playlist the session made is a delete, and of a heart a removal, yet the paragraph still ends "Never buy, delete, unfollow, or send anything outside the project", which the brief required kept. The site paragraph also says "undo it where the card says" while the account check undoes always.
+
+**Measured cost.** Not driven. A session reading the never literally leaves its throwaway on the account.
+
+**Closes when:** one clause says the never covers what the session did not make, in Phillip's wording, and the two undo sentences agree. Ledger only.
