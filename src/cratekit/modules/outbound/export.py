@@ -214,12 +214,14 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
         outcomes.append((local, remote, said))
         by_outcome[said].append(remote)
     unfiled = ""
-    if reserved.created:
+    if reserved.created or reserved.owes_filing:
         # FILED AT CREATION (U131), after the tracks, so a refused move leaves
-        # a whole playlist at the root for ``crate organize``. ANY FAILURE HERE
+        # a whole playlist at the root for ``crate organize``; or on the call
+        # that resumes one stopped before its filing (R-2191). ANY FAILURE HERE
         # IS A WARNING, never the export's: the write is done and recorded.
         try:
             unfiled = kinds.file_new(cfg, account, remote_id, KIND, planned.filing)
+            ledger.settle_filing(cfg, reserved.key)
         except CratekitError as exc:
             unfiled = exc.cause.message
         except Exception as exc:  # noqa: BLE001 - reported as the warning

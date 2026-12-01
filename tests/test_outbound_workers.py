@@ -1721,6 +1721,24 @@ def test_a_created_playlist_is_filed_in_exports_as_its_gate_showed(queue):
     assert resumed["data"]["progress"]["outbound"]["unfiled"] == []
 
 
+def test_a_created_playlist_whose_first_add_is_rejected_is_filed_on_the_resume(queue):
+    """R-2191: the create is recorded, the add rejected before the filing; the
+    resume, which creates nothing, still owes and makes the move the gate showed."""
+    account = fake(1, 2, 3)
+    _rejects_once(account, "add_tracks")
+    job_id = queue(account)
+    assert _resume(job_id)[0] != int(ExitCode.OK)
+    assert account.created == [outbound_fakes.CRATE]
+    assert account.moves == []
+    resumed = _done(job_id)
+    assert account.folders_created == ["Exports"]
+    assert account.moves == [("pl-1", "folder-1")]
+    assert resumed["data"]["progress"]["outbound"]["unfiled"] == []
+    # Tried once: a later export of the same crate files nothing again.
+    _done(queue(account))
+    assert account.moves == [("pl-1", "folder-1")]
+
+
 def test_a_changed_exports_folder_makes_the_old_answer_stale(exported, monkeypatch):
     account = fake(1, 2, 3)
     bind(monkeypatch, account)
