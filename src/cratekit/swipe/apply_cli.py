@@ -40,6 +40,12 @@ APPLIED = "swipe-apply-applied"
 #: Files that stayed where they were, each said.
 STAYED = "swipe-apply-files-stayed"
 
+#: The deletion pass's category of a file no longer at its path, spelled as ``deletion.candidates`` spells it.
+GONE = "gone"
+
+#: Session records that could not be read, so a stopped pass's rows may go unfinished.
+RECORDS_UNREADABLE = "swipe-apply-records-unreadable"
+
 
 def build_apply(parser: argparse.ArgumentParser, entry: Any) -> None:
     """Declare ``swipe apply``."""
@@ -55,7 +61,7 @@ def payload(planned: engine.ApplyPlan) -> dict[str, Any]:
     """The plan as the envelope carries it: one item per standing dislike, its action what this pass does."""
     items = [
         {**one.identity(), "action": planned.action(one), "why": _why(planned, one)}
-        for one in planned.swiped.answers
+        for one in planned.answers
     ]
     return {
         "digest": planned.digest,
@@ -102,7 +108,7 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "version tombstoned so no sync acquires it again; then each answer settled, an "
             "applied one with a record that its version is to come off the account's "
             "playlists. A file the Trash refuses stays where it is and crate delete review "
-            "offers it"
+            "offers it; a file the deletion pass will not call the row's stays too, named"
         ),
     }
 
@@ -125,56 +131,96 @@ def swipe_apply(ctx) -> Envelope:
     """Plan, rehearse, ask, and only on ``apply`` remove, trash and settle."""
     cfg = config.load()
     with store.open_store(cfg) as held:
-        dislikes = plan.waiting_dislikes(store.history(held))
-    if not dislikes:
-        return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP)
+        history = store.history(held)
+    records, unreadable = session.scan_log(cfg)
+    warnings = _unreadable(unreadable)
+    if not engine.waiting_work(history, records):
+        return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
     asked = {
         "declared": active_taxonomy.load(cfg),
         "registry": tree_registry.read(cfg),
-        "records": session.scan_log(cfg)[0],
-        "dislikes": dislikes,
+        "records": records,
     }
+    from cratekit.deletion import run as deletion_run
+
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
-        planned = engine.plan_apply(cfg, copy, **asked)
+        planned = engine.plan_apply(cfg, copy, history=history, **asked)
+        if planned.anything:
+            # BEFORE THE GATE, what would stop the files once the rows are gone.
+            deletion_run.assert_files_answerable(cfg, copy)
     data = payload(planned)
     if not planned.anything:
-        return ctx.envelope(data=data, outcome=Outcome.NO_OP)
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     # BEFORE THE GATE, and again on the write handle.
     _preconditions(cfg)
     roots = analysis_store.watch_roots(cfg)
-    rehearsed = engine.rehearse(cfg, ctx.run.run_id, planned, analysis_roots=roots, **asked)
+    rehearsed = engine.rehearse(
+        cfg, ctx.run.run_id, planned, analysis_roots=roots, history=history, **asked
+    )
     if ctx.gate.require(_gate(ctx.entry), plan=data, context=facts(planned, rehearsed)) != "apply":
-        return ctx.envelope(data=data, outcome=Outcome.NO_OP)
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     # AGAIN JUST BEFORE THE WRITE: the handle refuses rekordbox, the engine's
-    # session gates the volume and the acknowledgment, and its replan the digest.
+    # session gates the volume and the acknowledgment, its replan the digest
+    # over the answers read again, and the deletion pass's check the library.
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
         with store.open_store(cfg) as held:
-            done = engine.apply(
-                cfg, db, planned.digest, held=held, analysis_roots=roots, **asked
-            )
+            done = engine.apply(cfg, db, planned.digest, held=held, analysis_roots=roots, **asked)
     finally:
         rb_writer.close_db(db)
-    return ctx.envelope(data=data, warnings=warnings_of(done))
+    return ctx.envelope(data=data, warnings=[*warnings, *warnings_of(done)])
+
+
+def _unreadable(unreadable: Any) -> list[dict[str, str]]:
+    if not unreadable:
+        return []
+    return [
+        {
+            "code": RECORDS_UNREADABLE,
+            "message": (
+                f"{len(unreadable)} session record(s) could not be read, so a row a stopped "
+                f"swipe apply removed may not be shown to finish, and a recorded twin may be "
+                f"unknown to the plan"
+            ),
+        }
+    ]
+
+
+def _said(one: Any) -> str:
+    """Where one removed row's file is now, and who answers it next."""
+    where = one.resolved or one.row.recorded
+    if str(one.category) == GONE:
+        return f"{where}: no longer at its path, so nothing was moved ({one.problem or 'gone'})"
+    if one.deletable:
+        return f"{where}: stays where it is ({one.problem}); crate delete review offers it"
+    return (
+        f"{where}: stays where it is, and crate delete review does not offer it while this "
+        f"holds ({one.category}: {one.problem})"
+    )
 
 
 def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
-    """What the pass did, and every file that stayed where it was."""
+    """What the pass did, and what became of every file it did not move."""
     files = done.files
-    trashed = len(files.trashed) if files is not None else 0
     removal = done.removal
+    trashed = len(files.trashed) if files is not None else 0
+    tombstoned = len(files.tombstoned) if files is not None else 0
     found = [
         {
             "code": APPLIED,
             "message": (
-                f"{len(done.applied)} disliked track(s) taken "
-                f"out of the collection or finished, "
-                f"{sum(removal.deleted.values()) if removal else 0} row(s) in all and "
-                f"{removal.renumbered if removal else 0} playlist membership(s) renumbered, "
-                f"each read back; {trashed} file(s) moved to the Trash and each version "
-                f"tombstoned; {len(done.settled)} answer(s) kept or of no effect, each with "
-                f"its reason"
-                + (f". Undo the removal with a restore of session {removal.session_id}" if removal else "")
+                f"{len(done.applied)} disliked track(s) out of the collection, "
+                f"{len(done.applied) - len(done.finished)} of them on this pass, {sum(removal.deleted.values()) if removal else 0} row(s) "
+                f"in all and {removal.renumbered if removal else 0} playlist membership(s) "
+                f"renumbered, each read back; {trashed} file(s) moved to the Trash and "
+                f"{tombstoned} version(s) tombstoned; {len(done.settled)} answer(s) kept or of "
+                f"no effect, each with its reason"
+                + (
+                    f". A restore of session {removal.session_id} brings the rows back; the "
+                    f"files stay in the Trash and the tombstones stand until revoked"
+                    if removal
+                    else ""
+                )
             ),
         }
     ]
@@ -186,10 +232,15 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 "code": STAYED,
                 "message": (
                     f"{len(stayed) + len(unreached)} removed track(s)' file(s) not moved to the "
-                    f"Trash, each where it was; crate delete review offers each: "
+                    f"Trash: "
                     + "; ".join(
-                        [f"{one.resolved or one.row.recorded} ({one.category}: {one.problem})" for one in stayed]
-                        + [f"row {one} (no removal the deletion pass could read)" for one in unreached]
+                        [_said(one) for one in stayed]
+                        + [
+                            f"row {one}: the deletion pass holds no open removal for it, so "
+                            f"nothing was moved or tombstoned here; crate delete review may "
+                            f"already have answered it"
+                            for one in unreached
+                        ]
                     )
                 ),
             }
@@ -197,4 +248,4 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
     return found
 
 
-__all__ = ["APPLIED", "CONFIRM_GATE", "STAYED", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]
+__all__ = ["APPLIED", "CONFIRM_GATE", "RECORDS_UNREADABLE", "STAYED", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]

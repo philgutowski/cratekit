@@ -87,7 +87,7 @@ MODULE_VERBS: tuple[Entry, ...] = (
         feature_rows=(37,), module_id="deletion", emits=frozenset({"review_set"}),
         output_schema="review_set/1", adjudicates=True, destructive=True,
         writes=frozenset({"files"}),
-        # ``library.trash`` only here, the one verb that trashes a file (R35);
+        # ``library.trash`` here and on ``swipe apply``, the two verbs that trash a file (R35);
         # a precondition, since the pass would otherwise refuse after the confirm.
         doctor_checks=(
             "library.mounted", "library.identity", "library.trash", "rekordbox.closed",

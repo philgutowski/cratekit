@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import json
 import os
 import shutil
 import sqlite3
@@ -240,13 +241,12 @@ def test_the_app_answering_with_no_digest_is_refused_and_records_nothing(tree, d
 def _engine(cfg, approved: str):
     """The engine over a handle opened to write, as the verb opens it."""
     with store.open_store(cfg) as held:
-        dislikes = plan.waiting_dislikes(store.history(held))
         handle = rb_writer.open_db(Path(cfg.library.db_path), unlock=False, cfg=cfg)
         try:
             return engine.apply(
                 cfg, handle, approved, held=held, declared=DECLARED,
                 registry=engine_registry(cfg), records=session.scan_log(cfg)[0],
-                dislikes=dislikes, analysis_roots=[Path(cfg.library.root)],
+                analysis_roots=[Path(cfg.library.root)],
             )
         finally:
             rb_writer.close_db(handle)
@@ -300,7 +300,14 @@ def test_a_rehearsal_that_fails_stops_with_nothing_live_written(tree, db, on, tm
     cfg = on
     _ready(tree, db, tmp_path, cfg)
     before = _database(cfg)
-    monkeypatch.setattr(rb_writer, "integrity_ok", lambda *args, **kwargs: False)
+    real = rb_writer.integrity_ok
+
+    def unsound(target, *args, **kwargs):
+        if "rehearsal" in str(target):
+            return False
+        return real(target, *args, **kwargs)
+
+    monkeypatch.setattr(rb_writer, "integrity_ok", unsound)
     code, out = drive(VERB)
     assert out["cause"]["reason"] == "snapshot-integrity-failed", out
     _untouched(cfg, before)
@@ -386,6 +393,11 @@ def test_no_code_path_of_the_card_unlinks():
 
     sources = [inspect.getsource(module) for module in _CARD]
     sources.append(inspect.getsource(deletion_run.finish_removed))
+    sources.append(inspect.getsource(deletion_run.assert_files_answerable))
+    sources.append(inspect.getsource(store.settle_pass))
+    from cratekit.sync import removed
+
+    sources.append(inspect.getsource(removed.commit_removal))
     sources.append(inspect.getsource(deletion_run._moved_to_trash))
     for source in sources:
         for node in ast.walk(ast.parse(source)):
@@ -474,7 +486,7 @@ def test_a_file_the_deletion_pass_cannot_prove_stays_and_is_reported(tree, db, o
     assert code == int(ExitCode.OK), out
     assert "1" not in _rows(cfg) and _file(cfg, "1").exists()
     (stayed,) = [w for w in out["warnings"] if w["code"] == apply_cli.STAYED]
-    assert "size" in stayed["message"]
+    assert "size" in stayed["message"] and "does not offer it" in stayed["message"]
     assert [one.payload["content_id"] for one in stores.list_tombstones(cfg)] == ["1"]
 
 
@@ -484,15 +496,20 @@ def test_the_files_finished_are_only_the_rows_it_was_named(tree, db, on, tmp_pat
     _ready(tree, db, tmp_path, cfg)
     handle = rb_writer.open_db(Path(cfg.library.db_path), unlock=False, cfg=cfg)
     try:
-        deletion_run.plan(cfg, handle, actor="cli")
+        mark = deletion_run.plan(cfg, handle, actor="cli").watermark.sequence
     finally:
         rb_writer.close_db(handle)
     with closing(sqlite3.connect(cfg.library.db_path)) as conn:
-        usn = conn.execute("SELECT MAX(rb_local_usn) FROM djmdContent").fetchone()[0] or 0
         conn.execute(
-            "UPDATE djmdContent SET rb_local_deleted = 1, rb_local_usn = ? WHERE ID = '3'", (usn + 5,)
+            "UPDATE djmdContent SET rb_local_deleted = 1, rb_local_usn = ? WHERE ID = '3'", (mark + 50,)
         )
         conn.commit()
+    handle = rb_writer.open_db(Path(cfg.library.db_path), unlock=False, cfg=cfg)
+    try:
+        held_open = {one.row.content_id for one in deletion_run.plan(cfg, handle, actor="cli").candidates}
+    finally:
+        rb_writer.close_db(handle)
+    assert held_open == {"3"}
     code, out = _answer(_gated())
     assert code == int(ExitCode.OK), out
     assert _file(cfg, "3").exists() and not _file(cfg, "1").exists()
@@ -501,3 +518,95 @@ def test_the_files_finished_are_only_the_rows_it_was_named(tree, db, on, tmp_pat
 
 def test_the_removals_key_is_spelled_as_the_guarded_writer_writes_it():
     assert engine.RECORDED_REMOVALS_KEY == rb_writer.RECORDED_REMOVALS_KEY
+
+
+def test_the_gone_category_is_spelled_as_the_deletion_pass_spells_it():
+    from cratekit.deletion.candidates import Category
+
+    assert apply_cli.GONE == str(Category.GONE)
+
+
+def test_a_path_the_deletion_pass_cannot_resolve_refuses_before_the_gate_with_nothing_removed(
+    tree, db, on, tmp_path, offline
+):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = '/Volumes/OtherDrive/Music/other.flac' WHERE ID = '4'")
+        conn.commit()
+    before = _database(cfg)
+    code, out = drive(VERB)
+    assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), out
+    assert out["cause"]["reason"] == "deletion-reference-set-incomplete", out
+    _untouched(cfg, before)
+
+
+def test_a_refusal_after_the_removal_names_the_removal(tree, db, on, tmp_path, offline, monkeypatch):
+    from cratekit.core.cause import refuse
+
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+
+    def refused(*_args, **_kwargs):
+        raise refuse("trash-unavailable", "the Trash went away", origin=("test",), detail={})
+
+    monkeypatch.setattr(deletion_run, "finish_removed", refused)
+    code, out = _answer(_gated())
+    assert out["cause"]["reason"] == "trash-unavailable", out
+    assert "left the collection" in out["cause"]["message"] and out["cause"]["detail"]["session_id"]
+
+
+def test_a_stopped_run_finishes_after_another_phone_disliked_the_row(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    real = deletion_run.finish_removed
+
+    def stopped(*_args, **_kwargs):
+        raise RuntimeError("stopped part way")
+
+    monkeypatch.setattr(deletion_run, "finish_removed", stopped)
+    _answer(_gated())
+    monkeypatch.setattr(deletion_run, "finish_removed", real)
+    later = tmp_path / "later.json"
+    later.write_text(json.dumps({"version": answers.BATCH_VERSION, "answers": [{
+        "phone": "phone-b", "id": "b0", "content_id": "1", "artist": "", "title": "track 1",
+        "location": str(_file(cfg, "1")), "kind": "dislike", "phone_time": "2026-12-01T11:00:00Z",
+    }]}), encoding="utf-8")
+    assert drive(["swipe", "record", str(later)])[0] == int(ExitCode.OK)
+    refused = _gated()
+    assert refused["cause"]["detail"]["shown"]["to finish"]
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    assert not _file(cfg, "1").exists() and len(_trashed(tmp_path, cfg, "1")) == 1
+    with store.open_store(cfg) as held:
+        states = {one.answer.phone: (str(one.state), one.reason) for one in store.history(held)
+                  if one.answer.content_id == "1"}
+        assert [one.content_id for one in store.off_account(held)] == ["1"]
+    assert states["phone-a"][0] == str(answers.State.APPLIED)
+    assert states["phone-b"] == (str(answers.State.NO_EFFECT), plan.ALREADY_REMOVED)
+
+
+def test_the_write_handle_replans_over_the_answers_read_again(tree, db, on, tmp_path, offline, monkeypatch):
+    """An undo recorded after the rehearsal moves the plan, and nothing is written."""
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    refused = _gated()
+    real = engine.rehearse
+
+    def then_undone(*args, **kwargs):
+        facts = real(*args, **kwargs)
+        undo = tmp_path / "undo.json"
+        undo.write_text(json.dumps({"version": answers.BATCH_VERSION, "answers": [{
+            "phone": "phone-a", "id": "u0", "content_id": "1", "artist": "", "title": "track 1",
+            "location": str(_file(cfg, "1")), "kind": "undo", "phone_time": "2026-12-01T10:30:00Z",
+        }]}), encoding="utf-8")
+        assert drive(["swipe", "record", str(undo)])[0] == int(ExitCode.OK)
+        return facts
+
+    monkeypatch.setattr(engine, "rehearse", then_undone)
+    before = _database(cfg)
+    code, out = _answer(refused)
+    assert out["cause"]["reason"] == "decision-stale", out
+    assert _database(cfg) == before and _file(cfg, "1").exists()

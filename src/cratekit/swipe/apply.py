@@ -43,6 +43,7 @@ from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import rehearsal
 from cratekit.swipe import answers, plan, store
 from cratekit.sync import removed
+from cratekit.write import trees
 
 _ORIGIN = ("swipe", "apply")
 
@@ -91,6 +92,12 @@ class ApplyPlan:
         """Whether a row leaves the collection or a removed one is finished: all a pass writes for."""
         return bool(self.offered or self.finishing)
 
+    @property
+    def answers(self) -> tuple[plan.Planned, ...]:
+        """Every answer the pass shows: the swipe plan's, then each finishing one it does not hold."""
+        held = {one.arrival for one in self.swiped.answers}
+        return self.swiped.answers + tuple(one for one in self.finishing if one.arrival not in held)
+
     def action(self, one: plan.Planned) -> str:
         """The answer as the screen shows it."""
         return FINISH if one.arrival in self.sessions else one.answer
@@ -125,6 +132,12 @@ def removed_by_swipe(records: Iterable[session.SessionRecord]) -> dict[int, tupl
     return named
 
 
+def _gone(db: Any, content_id: str) -> bool:
+    """Whether the row is out of the collection, as ``swipe plan`` reads it."""
+    row = db.get_content(ID=content_id)
+    return row is None or bool(trees.soft_delete_marker(row))
+
+
 def plan_apply(
     cfg: config.Config,
     db: Any,
@@ -132,17 +145,27 @@ def plan_apply(
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
     records: Sequence[session.SessionRecord],
-    dislikes: Sequence[answers.Recorded],
+    history: Sequence[answers.Recorded],
 ) -> ApplyPlan:
-    """The swipe plan, and each no effect answer a stopped run's removal names, to finish. Reads only."""
+    """The swipe plan over the standing dislikes, and the rows a stopped pass left to finish. Reads only.
+
+    A ROW IS FINISHED BY THE ANSWER ITS REMOVAL NAMES, while that answer still
+    waits and the row is still out of the collection, whatever answer now
+    stands on the row: a later dislike from another phone is then no effect.
+    """
     swiped = plan.plan_swipe(
-        cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes
+        cfg, db, declared=declared, registry=registry, records=records,
+        dislikes=plan.waiting_dislikes(history),
     )
     named = removed_by_swipe(records)
+    standing = {one.arrival: one for one in swiped.answers}
     finishing = tuple(
-        one
-        for one in swiped.answers
-        if one.answer == plan.NO_EFFECT and named.get(one.arrival, ("",))[0] == one.content_id
+        standing.get(one.arrival)
+        or plan.Planned(arrival=one.arrival, dealt=one.answer, answer=plan.NO_EFFECT, why=plan.ALREADY_REMOVED)
+        for one in history
+        if one.state is answers.State.WAITING
+        and named.get(one.arrival, ("",))[0] == one.answer.content_id
+        and _gone(db, one.answer.content_id)
     )
     unsigned = ApplyPlan(
         swiped=swiped,
@@ -150,6 +173,14 @@ def plan_apply(
         sessions={one.arrival: named[one.arrival][1] for one in finishing},
     )
     return replace(unsigned, digest=digest_of(identity(unsigned)))
+
+
+def waiting_work(history: Sequence[answers.Recorded], records: Sequence[session.SessionRecord]) -> bool:
+    """Whether a standing dislike waits, or an answer a stopped pass's removal names still waits."""
+    named = removed_by_swipe(records)
+    return bool(plan.waiting_dislikes(history)) or any(
+        one.state is answers.State.WAITING and one.arrival in named for one in history
+    )
 
 
 def _remove(
@@ -194,6 +225,8 @@ class Applied:
     files: Any = None
     applied: tuple[plan.Planned, ...] = ()
     settled: tuple[plan.Planned, ...] = ()
+    #: The applied answers whose rows a stopped pass had removed.
+    finished: tuple[plan.Planned, ...] = ()
 
 
 def _reason(one: plan.Planned) -> str:
@@ -209,18 +242,20 @@ def apply(
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
     records: Sequence[session.SessionRecord],
-    dislikes: Sequence[answers.Recorded],
     analysis_roots: Iterable[Path | str],
     home: Path | None = None,
 ) -> Applied:
     """Plan again on this handle, refuse a moved digest, then remove, finish the files, and settle.
 
-    THE PLAN IS TAKEN AGAIN ON THE WRITE HANDLE, since the approved one was read
-    on a copy: a moved digest refuses with nothing written. With nothing to
-    remove or finish, nothing is written, the answers included.
+    THE PLAN IS TAKEN AGAIN ON THE WRITE HANDLE, over the phones' answers read
+    again from the store, since the approved plan was read on a copy before the
+    rehearsal: a moved digest refuses with nothing written. The deletion pass's
+    own refusals are asked before a row leaves. With nothing to remove or
+    finish, nothing is written, the answers included.
     """
     again = plan_apply(
-        cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes
+        cfg, db, declared=declared, registry=registry, records=records,
+        history=store.history(held),
     )
     if again.digest != approved:
         raise refuse(
@@ -232,17 +267,23 @@ def apply(
         )
     if not again.anything:
         return Applied()
+    from cratekit.deletion import run as deletion_run
+
+    deletion_run.assert_files_answerable(cfg, db)
     removal = (
         _remove(cfg, db, again, declared=declared, registry=registry, analysis_roots=analysis_roots)
         if again.offered
         else None
     )
-    from cratekit.deletion import run as deletion_run
-
     done = (*again.offered, *again.finishing)
-    files = deletion_run.finish_removed(
-        cfg, db, [one.content_id for one in done], actor=ACTOR, home=home
-    )
+    try:
+        files = deletion_run.finish_removed(
+            cfg, db, [one.content_id for one in done], actor=ACTOR, home=home
+        )
+    except CratekitError as exc:
+        if removal is None:
+            raise
+        raise _removed_then(exc.cause, removal, len(again.offered)) from exc
     sessions = {
         **again.sessions,
         **{one.arrival: removal.session_id for one in again.offered if removal is not None},
@@ -263,7 +304,24 @@ def apply(
         settled=[(one.arrival, answers.State(one.answer), _reason(one)) for one in again.settled],
         now=timestamp(),
     )
-    return Applied(removal=removal, files=files, applied=done, settled=again.settled)
+    return Applied(
+        removal=removal, files=files, applied=done, settled=again.settled, finished=again.finishing
+    )
+
+
+def _removed_then(inner: Any, removal: removed.Removed, count: int) -> CratekitError:
+    """A refusal met after rows left the collection, said with the removal it followed."""
+    return refuse(
+        inner.reason,
+        f"{count} disliked row(s) left the collection (session {removal.session_id}), and then "
+        f"their files could not be finished: {inner.message}; their answers still wait, so "
+        f"running crate swipe apply again finishes them",
+        remedy=inner.remediation.remedy,
+        steps=inner.remediation.steps,
+        origin=_ORIGIN,
+        detail={**dict(inner.detail), "session_id": removal.session_id},
+        inner=inner,
+    )
 
 
 # The rehearsal
@@ -277,7 +335,7 @@ def _rehearse_in(
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
     records: Sequence[session.SessionRecord],
-    dislikes: Sequence[answers.Recorded],
+    history: Sequence[answers.Recorded],
     analysis_roots: Iterable[Path | str],
 ) -> dict[str, Any]:
     """Plan on the area's copy, compare, remove there with the state redirected, check the copy."""
@@ -285,7 +343,7 @@ def _rehearse_in(
     try:
         # THE LIVE CONFIGURATION PLANS, so the two plans differ only in the database.
         there = plan_apply(
-            cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes
+            cfg, db, declared=declared, registry=registry, records=records, history=history
         )
         if there.digest != live.digest:
             differ = rehearsal.differing(
@@ -367,5 +425,5 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 __all__ = [
     "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "identity",
-    "plan_apply", "rehearse", "removed_by_swipe",
+    "plan_apply", "rehearse", "removed_by_swipe", "waiting_work",
 ]

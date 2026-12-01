@@ -725,6 +725,35 @@ class Finished:
     stayed: tuple[Candidate, ...] = ()
     #: The rows named that this pass's plan holds no removal for, by content id.
     unreached: tuple[str, ...] = ()
+    #: Every row whose version stands tombstoned after this pass, by content id.
+    tombstoned: tuple[str, ...] = ()
+
+
+def assert_files_answerable(
+    cfg: config.Config,
+    db: Any,
+    *,
+    prefix_map: Sequence[locations.PrefixRule] | None = None,
+    identity_provider: session.IdentityProvider | None = None,
+    mount_enumerator: session.MountEnumerator | None = None,
+    stat: candidate_rules.Stat = os.stat,
+) -> None:
+    """Refuse now what would stop :func:`finish_removed`'s plan once the rows are gone.
+
+    Asked BEFORE A ROW LEAVES THE COLLECTION (U991), on a copy or the write
+    handle, so a library the deletion pass cannot read refuses with nothing
+    removed: every volume a rule reaches under its identity, rekordbox closed,
+    and the reference set over the active rows complete. Writes nothing, the
+    watermark included.
+    """
+    rules = _rules(cfg, prefix_map)
+    _assert_library_is_still(
+        cfg, db, rules=rules, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
+    seen = library.read_collection(db.get_content())
+    candidate_rules.assert_complete(
+        candidate_rules.reference_set(seen.active, root=cfg.library.root, prefix_map=rules, stat=stat)
+    )
 
 
 def _moved_to_trash(resolved: str, *, home: Path | None) -> Path | str:
@@ -772,6 +801,7 @@ def finish_removed(
     seams = {"identity_provider": identity_provider, "mount_enumerator": mount_enumerator}
     trashed: list[Trashed] = []
     stayed: list[Candidate] = []
+    tombstoned: list[str] = []
     with session.assert_gates(cfg, workflow=DELETION_WORKFLOW, **seams):
         found = plan(cfg, db, actor=actor, prefix_map=prefix_map, stat=stat, now=now, **seams)
         named = [item for item in found.candidates if item.row.content_id in wanted]
@@ -801,6 +831,7 @@ def finish_removed(
                     trashed.append(
                         Trashed(candidate=fresh, target=str(target), suppression_id=record.suppression_id)
                     )
+                    tombstoned.append(fresh.row.content_id)
                     continue
                 fresh = dataclasses.replace(fresh, problem=target)
             stayed.append(fresh)
@@ -810,15 +841,18 @@ def finish_removed(
                 )
             elif stores.identifiable(fresh.row):
                 stores.record_tombstone(cfg, fresh.row, actor=actor, trashed_to="")
+            if stores.tombstone_predicate(cfg)(fresh.row):
+                tombstoned.append(fresh.row.content_id)
             logger.warning(
-                "removed row %s's file %s was not moved to the Trash (%s: %s); crate delete "
-                "review offers it as it offers any removed row's",
+                "removed row %s's file %s was not moved to the Trash (%s: %s)",
                 fresh.row.content_id,
                 fresh.resolved or fresh.row.recorded,
                 fresh.category,
                 fresh.problem,
             )
-    return Finished(trashed=tuple(trashed), stayed=tuple(stayed), unreached=unreached)
+    return Finished(
+        trashed=tuple(trashed), stayed=tuple(stayed), unreached=unreached, tombstoned=tuple(tombstoned)
+    )
 
 
 #: The key set ``tombstone.removed_file_identity`` produces; a decline addressed

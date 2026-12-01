@@ -50,8 +50,8 @@ GENRE_VERIFIED = "verified"
 
 
 class State(StrEnum):
-    """Where an answer stands. ``store.settle`` moves one, from waiting only, for an
-    applier; the one other move is an undo retracting a waiting swipe."""
+    """Where an answer stands. ``store.settle`` or ``store.settle_pass`` moves one, from
+    waiting only, for an applier; the one other move is an undo retracting a waiting swipe."""
 
     WAITING = "waiting"
     APPLIED = "applied"

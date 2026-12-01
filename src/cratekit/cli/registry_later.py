@@ -1022,7 +1022,7 @@ LATER_VERBS: tuple[Entry, ...] = (
         writes=frozenset({"db_tree", "db_metadata", "files"}), destructive=True,
         doctor_checks=(
             "library.mounted", "library.identity", "library.trash", "rekordbox.closed",
-            "rekordbox.pins",
+            "rekordbox.pins", "library.paths_resolved",
         ),
         gates=(
             GateSpec(

@@ -5,8 +5,9 @@ One SQLite store in the declared ``swipe_answers`` directory, opened through
 pragmas: owner only, ``synchronous=FULL``, every write one immediate
 transaction, so a batch is recorded whole or not at all. A row is never deleted
 and its answer never edited. A state moves from ``waiting`` only: through
-:func:`settle`, the one function an applier calls, or by an undo retracting a
-waiting swipe, which passes the same guard.
+:func:`settle` or, for a whole ``swipe apply`` pass, :func:`settle_pass`, the
+functions an applier calls, or by an undo retracting a waiting swipe, all
+passing the same guard.
 
 Layer: modules. It opens no rekordbox database and writes nothing outside its
 own directory.
@@ -366,7 +367,7 @@ def _move(conn: sqlite3.Connection, arrivals: Iterable[int], state: State, reaso
 def settle(store: AnswerStore, arrivals: Iterable[int], state: State, reason: str = "") -> None:
     """Move waiting answers to ``applied``, ``kept`` or ``no effect``, all or none.
 
-    The one function an applier moves a state through. ``kept`` and ``no
+    The function an applier moves a state through, beside :func:`settle_pass`. ``kept`` and ``no
     effect`` carry their reason; an answer already settled refuses the call.
     """
     with store.immediate() as conn:

@@ -1457,16 +1457,21 @@ crate swipe apply
   state redirected, and unless the plan made there is the live plan, and the
   copy reads back sound, it stops with nothing written. The screen lists every
   offered, kept and left row with its reason; the menu bar app answers only
-  over the digest it was shown. On `apply` the plan is made again on the
-  database opened to write and refuses `decision-stale` if anything moved.
+  over the digest it was shown. Before the gate it also refuses what would
+  stop `delete review`'s own checks, an active row whose path cannot be
+  resolved among them, so no row leaves while its file could not be answered.
+  On `apply` the plan is made again on the database opened to write, over the
+  phones' answers read again, and refuses `decision-stale` if anything moved.
   Then each applied answer reads `applied`, beside a record that its version
   is to come off the account's playlists (read by a later step of the sync
   pass), and each kept or `no effect` answer reads its reason; a `left` one
-  stays waiting. A file the Trash refuses, or one the deletion pass cannot
-  prove is the row's, stays where it is, is named in the report, and `crate
-  delete review` offers it later as it offers any removed row's file. A run
-  stopped part way shows the rows it removed as `finish` on the next run and
-  completes them. With nothing offered and nothing to finish it writes
+  stays waiting. A file the Trash refuses stays where it is, is named in the
+  report, and `crate delete review` offers it later. A file the deletion pass
+  will not call the row's (its size differs, another row points at it, its
+  version is ambiguous) also stays, and the report names it and says that
+  `delete review` does not offer it while that holds. A pass stopped after its
+  removal says so, and the next run shows those rows as `finish` and completes
+  them, whatever answer another phone has given the row since. With nothing offered and nothing to finish it writes
   nothing, the answers included.
 
 ```bash
@@ -1917,8 +1922,8 @@ the `library.location_prefix_map` rule that would resolve it; rows that are no
 local file, rekordbox's streaming rows and `soundcloud:` locations among them,
 are left out and counted on the gate. A row rekordbox deletes outright on
 Remove from Collection leaves no mark for it to read, so its file is offered
-when a Cratekit record names the row: `crate sync removed` took it out and
-recorded it, or a native landing made it, since every landing names the rows
+when a Cratekit record names the row: `crate sync removed` or `crate swipe
+apply` took it out and recorded it, or a native landing made it, since every landing names the rows
 it makes on its session record. Such a removal is numbered the first time a
 review sees the row gone, so it is offered once, and the review that takes a
 library's first position takes the ones already gone as history. A track no
@@ -2519,7 +2524,8 @@ answered, `session`, `app` or the name given.
   ANLZ grid, in any container. rekordbox does its own analysis.
 - **The live database** is written only through the guarded write (see [How it
   works](#how-it-works)). Verbs that only read take a copy.
-- **Files** are trashed only by `delete review`, to the system Trash.
+- **Files** are trashed only by `delete review` and `swipe apply`, to the
+  system Trash, never deleted.
   Renames go through `name apply` and `repair paths --apply`, behind gates;
   `analyze run` renames nothing since U343.
 - **The account** is written behind explicit gates. Exports and label
