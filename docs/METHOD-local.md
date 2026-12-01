@@ -44,6 +44,16 @@ terminal and itself refuses unless both ages are under five days. Until the
 installed copy carries U184, use the gate; until it carries U138, run it
 under `script -q /dev/null`. Answer as `session` either way.
 
+**What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
+`crate swipe serve` runs `crate swipe apply --unattended` after each batch a
+phone sends, and answers its gate as `app`. A sitting reads it before opening
+rekordbox: `crate swipe verdicts --state applied` lists each answer applied,
+its `applied_by` naming the run, the actor (`app` for the service) and the
+time; `crate swipe verdicts --state waiting` gives each waiting answer's
+`waits`, the reason the last unattended run waited; `crate run show RUN`
+reads that run's gate, `recorded by app`. A removal is undone with `crate
+restore` on the session its run's warnings name, as for one a person approved.
+
 ## The board stays true on its own
 
 End the merge commit with the trailer `board.py start` printed, `Closes #11`;
