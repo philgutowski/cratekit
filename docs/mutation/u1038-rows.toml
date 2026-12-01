@@ -1,0 +1,87 @@
+name = "u1038"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_landed_id_ignored"
+description = "unlist._identity: ignore the landing's provider id, so a headed version filed away from its report matches by title alone"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''    ref = str(landed.get(str(one.content_id)) or "").strip()'''
+new = '''    ref = ""'''
+
+[[rows]]
+id = "M2_landed_row_not_reused"
+description = "unlist._identity: never take the reported row of the landed id, so its ISRC and title are lost"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''        return by_ref.get(ref) or match.Wanted(artist=one.artist, title=title, ref=ref)'''
+new = '''        return match.Wanted(artist=one.artist, title=title, ref=ref)'''
+
+[[rows]]
+id = "M3_head_kept"
+description = "unlist._identity: keep the head on the title, so a headed version matches no listed title"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''    title = bare(one.title).strip() or one.title'''
+new = '''    title = one.title'''
+
+[[rows]]
+id = "M4_report_first_dropped"
+description = "unlist._identity: skip the report by path, so the report's ISRC and id are never read"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''    if held is not None:
+        return held
+    title = bare'''
+new = '''    title = bare'''
+
+[[rows]]
+id = "M5_unlisted_blocks"
+description = "Read.blocks: an unlisted playlist blocks every settle again, so no version settles past a retired playlist"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''        return self.state not in (READ, UNLISTED)'''
+new = '''        return self.state != READ'''
+
+[[rows]]
+id = "M6_nothing_blocks"
+description = "Read.blocks: no read blocks, so a version settles past an unreadable or short playlist"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''        return self.state not in (READ, UNLISTED)'''
+new = '''        return False'''
+
+[[rows]]
+id = "M7_withheld_ignored_by_unheart"
+description = "unheart.read: any short heart listing is short again, so a withheld listing never settles"
+file = "src/cratekit/swipe/unheart.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''    if short is not None and not removed.withheld_only(short):'''
+new = '''    if short is not None:'''
+
+[[rows]]
+id = "M8_withheld_unbounded"
+description = "removed.withheld_only: no upper bound, so a listing short past the margin reads whole"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''    return 0 < short.withheld <= min(short.declared * WITHHELD_AT_MOST, WITHHELD_AT_MOST_HEARTS)'''
+new = '''    return 0 < short.withheld'''
+
+[[rows]]
+id = "M9_settles_line_always"
+description = "unlist.shown: say nothing settles whenever any playlist is left, an unlisted one included"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''    if any(one.blocks for one in planned.left):
+        said_out["settles"]'''
+new = '''    if planned.left:
+        said_out["settles"]'''
