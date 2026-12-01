@@ -586,13 +586,20 @@ def _vocals_baseline(cfg) -> dict[str, tuple[str, ...]]:
     return dict(row_baseline.read_recorded(cfg).values[row_baseline.VOCALS])
 
 
+def _unasked() -> dict:
+    """``--apply`` over a plan naming no value, which its gate never asks (U1030)."""
+    code, out = drive(["metadata", "mytags-vocals", "--apply"])
+    assert code == int(ExitCode.OK), out
+    return out["data"]
+
+
 def test_a_vox_taken_off_by_hand_after_a_run_is_never_added_back(ready):
     cfg, audio, db_path = ready
     assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
     assert _carried(db_path, "3") == {"vox", "male vox"}
     assert _vocals_baseline(cfg)["3"] == ("male vox", "vox")
     _take_off_by_hand(db_path, "3")
-    data = _plan(ExitCode.OK, "--apply")
+    data = _unasked()
     assert data["items"] == [{"content_id": "3", "values": [], "path": str(audio), "decided": NO}]
     assert data["totals"]["written"] == 0
     assert _carried(db_path, "3") == set()
@@ -632,7 +639,7 @@ def test_a_hand_change_in_rekordbox_outranks_an_older_phone_answer(ready):
     assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
     _take_off_by_hand(db_path, "3")
     assert _decided() == {"3": NO}
-    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 0
+    assert _unasked()["totals"]["written"] == 0
     assert _carried(db_path, "3") == set()
 
 
