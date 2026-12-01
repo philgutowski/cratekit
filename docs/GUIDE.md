@@ -395,14 +395,25 @@ crate sync land
 (rekordbox closed, no backup running), `sync all`, its intake jobs, the
 missing list, the download, then the tail in this order: `tag folder`, `tag
 guess`, `analyze run`, `analyze vocals --unscored`, `analyze restamp`, `name
-apply`. It then plans `intake land` and stops at `intake.land.native`, printing
-the two commands that answer and apply it and the rekordbox visit after.
+apply`. It then rehearses the landing on a disposable copy of its own, with
+the landing's own arguments, plans `intake land` and stops at
+`intake.land.native`, printing the two commands that answer and apply it and
+the rekordbox visit after. The gate's verdict on that rehearsal is
+`data.summary.rehearsal`: `verdict` (`equal`, `differs-in-paths`,
+`differs-in-writes` or `none`) with `rehearsal_run`, `rehearsal_digest` and
+`plan_digest`, so nothing more is run or read by hand to compare them.
 Each step is a line on standard error as it starts; `crate --output json
 --progress json sync land` writes them, and each job a step drives, as JSON
 events an app follows the pass by (see the root options above).
 
 - A tail step that fails ends the pass there; no landing is planned over
-  files the tail did not run on.
+  files the tail did not run on. A rehearsal that fails ends it too, with
+  `data.summary.rehearsal.verdict` `failed` and the cause beside it, so no
+  gate opens over it; one that needs the backup acknowledgment stops there.
+- No rehearsal runs when the staging folder holds nothing a landing takes
+  (the pass's owned hearts alone) or the intake tree is on the xml bridge; the
+  `sync.land.rehearse` check says which, and `data.summary.rehearsal.verdict`
+  reads `none`.
 - The tail's `analyze restamp` is passed `--scored-by` with the pass's
   `analyze run` job, so it does not measure energy again on a file that run
   just scored: the run measures energy the way the restamp does, over the
@@ -467,11 +478,10 @@ events an app follows the pass by (see the root options above).
 
 Then, in order:
 
-1. Optionally rehearse: the landing command with `--rehearse` (see [Land a
-   batch](#land-a-batch)).
-2. Answer and apply the landing with the two printed commands.
-3. The rekordbox visit, below.
-4. `crate sync mark --pass PASS` to record the finished account playlists as
+1. Read the rehearsal's verdict, then answer and apply the landing with the
+   two printed commands.
+2. The rekordbox visit, below.
+3. `crate sync mark --pass PASS` to record the finished account playlists as
    taken.
 
 **The rekordbox visit.** Cratekit never analyses inside rekordbox and never
@@ -626,7 +636,7 @@ unattended run needs, each a refusal before any provider call:
   cooldown stopped.
 - Whatever the ending it leaves one line: `crate doctor` shows it as
   `sync.night`, and `crate sync night --last` prints the line and, a row
-  each, the outcome, the gate's run, the pass run, the pass name, the
+  each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
   staging folder, what to do next and any track the download refused, and
   runs nothing; where `pmset` answers, the record also says, as
   `on_battery`, whether the Mac drew from its battery when the firing
@@ -639,8 +649,8 @@ unattended run needs, each a refusal before any provider call:
   tracks staged.
 
 At the Mac, a pass that waits at the landing gate goes straight to the
-rehearsal and the landing with the run, pass and staging folder `--last`
-names (the `crate-sync` skill does this); one that waits on the backup
+landing with the run, pass and staging folder `--last` names, its rehearsal
+already run and its verdict in the record (the `crate-sync` skill does this); one that waits on the backup
 acknowledgment takes `crate session ack --as session` and then the `crate
 sync land --pass-run RUN` its line names.
 
@@ -995,9 +1005,19 @@ Tag.
 
 - `--rehearse` copies the database and library state to a scratch folder,
   applies the landing to the copy over clones of the staged files, reports the
-  digest and removes the folder. Nothing live changes. The live landing then
-  says whether its plan equals the newest rehearsal. A failed rehearsal keeps
-  its folder and names it.
+  digest and removes the folder. Nothing live changes. The live landing's
+  gate then carries `rehearsal_verdict` on the newest rehearsal of the same
+  folder and batch: `equal` when the digests are; `differs-in-paths` when
+  every differing line is a path the scratch area stands for (the staging
+  folder, the batch folder or its stored folder path), the other side
+  differing at the same place; `differs-in-writes` for any other difference;
+  `none` when no rehearsal was kept. A failed rehearsal keeps its folder and
+  names it. `crate sync land` rehearses for you.
+- An answer recorded as `app` (the menu bar app) applies only over `equal` or
+  `differs-in-paths`; over any other verdict, and on the pass's owned hearts
+  alone, which no rehearsal covers, it is refused
+  `rehearsal-verdict-refused` before anything moves, and a person at a
+  terminal decides.
 - When the genre tree is native too, the same answer files the new rows into
   BY GENRE + ENERGY; the gate shows each row's bucket. If the plan after the
   commit differs, nothing is filed and the run names `crate adopt apply`.
