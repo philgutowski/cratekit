@@ -74,10 +74,12 @@ sign in step. A hearts sweep, an export or a label import job whose stored
 session the provider rejects when it signs in, whose session the keychain
 cannot read, or with no session stored, is blocked rather than failed, after
 at most one sign in: its items stay queued, and `crate job resume` runs them
-once `crate login provider-session` has renewed the session. A session the
-provider rejects part way through, on a heart or a track being written, fails
-that item; the resume then runs the rest and ends failed, naming the items an
-earlier run failed, so a job is never reported done over work it did not do.
+once the session is renewed with `crate login provider-session`, or the
+keychain repaired where the job's remedy says so. A session the provider
+rejects part way through fails the heart being written, or every track of an
+export's batch being added; the resume then runs the rest and ends failed,
+saying how many items an earlier run failed, so a job is never reported done
+over work it did not do.
 A provider that fails or cannot be reached is reported as an
 outage to wait out; the session is kept. A session the provider refreshed at
 sign in that the keychain cannot take is not stored, and the verb goes on: it

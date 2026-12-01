@@ -8,9 +8,9 @@ issue: yes
 `account.provider_failure` with an item scoped, non retryable
 `credential-missing`, and drops the session; the next item's open parks
 (R-2163). Once the session is renewed, the resume runs the rest and, since
-R-2163, ends FAILED naming the items an earlier run failed. The verdict reads
+R-2163, ends FAILED counting the items an earlier run failed. The verdict reads
 the failed item's cause as permanent, so the job says resuming it cannot
-succeed and `crate job retry` refuses `job-not-retryable`, although on the
+succeed and `crate job resume` refuses `job-not-retryable`, although on the
 renewed session the failed item would now succeed.
 
 **Measured cost.** Driven at the review over the outbound adapter's fake
