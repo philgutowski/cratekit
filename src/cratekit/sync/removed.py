@@ -660,7 +660,7 @@ def _under(path: str, folders: Iterable[str]) -> bool:
     return False
 
 
-def _twins(records: Iterable[session.SessionRecord]) -> dict[str, frozenset[str]]:
+def recorded_twins(records: Iterable[session.SessionRecord]) -> dict[str, frozenset[str]]:
     """The custom playlist twins standing landings recorded, by the account playlist they copy."""
     found: dict[str, set[str]] = {}
     for record in _standing(records):
@@ -678,12 +678,17 @@ def _twins(records: Iterable[session.SessionRecord]) -> dict[str, frozenset[str]
 
 
 def _routing_nodes(db: Any, declared: taxonomy.Taxonomy, registry: tree_registry.Registry) -> frozenset[str]:
-    """Every live node of the routing tree, when the registry holds it database native.
+    """Every live node of the routing tree, when the registry holds it database native."""
+    return tree_nodes(db, declared.tree.id, registry)
+
+
+def tree_nodes(db: Any, tree_id: str, registry: tree_registry.Registry) -> frozenset[str]:
+    """Every live node of one tree Cratekit made, its root included, when the registry holds it database native.
 
     A BRIDGE TREE OR AN UNANCHORED ROOT NAMES NOTHING, so its memberships keep
-    the row, the side that removes less.
+    the row, the side that removes less. ``sync removed`` and ``swipe plan``
+    both read Cratekit's own nodes through it (U990).
     """
-    tree_id = declared.tree.id
     if not registry.is_database_native(tree_id):
         return frozenset()
     try:
@@ -713,6 +718,16 @@ def memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tuple[st
     for content_id, playlist_id, name in db.session.execute(statement, {"ids": wanted}).fetchall():
         held.setdefault(str(content_id), []).append((str(playlist_id), str(name or "")))
     return {key: tuple(value) for key, value in held.items()}
+
+
+def in_yours(held_by: Iterable[tuple[str, str]], own: frozenset[str]) -> tuple[str, ...]:
+    """The playlists of a person's that hold a row: each live membership outside ``own``, by name, each once.
+
+    THE ONE KEPT REASON BOTH PLANNERS SHARE (U990): ``sync removed`` and
+    ``swipe plan`` each pass the set of Cratekit's own nodes they can prove,
+    and every other playlist is a person's. One with no name is shown by id.
+    """
+    return tuple(dict.fromkeys(name or playlist_id for playlist_id, name in held_by if playlist_id not in own))
 
 
 @dataclass
@@ -787,7 +802,7 @@ def plan_removed(
                 held.carried = True
                 if _under(path, folders.get(one.pass_name, ())):
                     held.brought = True
-        made = _twins(records)
+        made = recorded_twins(records)
         members = memberships(db, reached)
         unmeasured = rb_writer.CollectionRemoval.held(db, reached)
         for held in reached.values():
@@ -849,7 +864,7 @@ def _answer(
     )
     if still:
         return replace(shown, why=ON_ANOTHER, kept_by=still)
-    yours = tuple(dict.fromkeys(name or playlist_id for playlist_id, name in held_by if playlist_id not in own))
+    yours = in_yours(held_by, own)
     if yours:
         return replace(shown, why=IN_YOURS, kept_by=yours)
     if unmeasured:
@@ -1066,7 +1081,7 @@ __all__ = [
     "COLLECTION", "EMPTY", "GONE", "HEARTS", "HELD_BEFORE", "IN_YOURS", "KEPT", "LEFT",
     "NOT_THIS_PASS", "OFFERED", "ON_ANOTHER", "PARTIAL_READ", "READ", "SHORT", "UNMEASURED",
     "UNREADABLE", "Answer", "Downloaded", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
-    "account_listing", "apply_removed", "downloaded", "identity", "job_playlists", "memberships",
-    "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording",
-    "removals", "synced"
+    "account_listing", "apply_removed", "downloaded", "identity", "in_yours", "job_playlists",
+    "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording",
+    "recorded_twins", "removals", "synced", "tree_nodes"
 ]

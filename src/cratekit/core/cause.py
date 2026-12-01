@@ -712,6 +712,8 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "swipe-batch-invalid": ExitCode.PRECONDITION,
         # U985. The answers store unusable, or a state moved from a settled answer.
         "swipe-store-unusable": ExitCode.PRECONDITION,
+        # U990. The walk of the playlist memberships could not be shown whole.
+        "swipe-plan-incomplete": ExitCode.PRECONDITION,
         "backup-acknowledgment-missing": ExitCode.ACK_REQUIRED,
         # U8. No controlling terminal to mint the acknowledgment; that caller is
         # the one R34 forbids from satisfying this gate.

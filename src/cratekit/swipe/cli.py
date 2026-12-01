@@ -3,7 +3,8 @@
 ``record`` reads a versioned batch file, the seam the phone service and the
 tests both use, and records it whole or refuses it whole. ``verdicts`` lists the
 answers by state. Neither opens a rekordbox database nor writes anything
-outside the module's own store.
+outside the module's own store. ``plan`` (U990) answers each waiting dislike on
+a read only copy of the database and writes nothing at all.
 
 Layer note: MODULES. It imports ``cratekit.cli.output`` (FOUNDATION by KTD25)
 and nothing else of the command line layer.
@@ -17,8 +18,8 @@ from typing import Any
 
 from cratekit.cli.output import Envelope, timestamp
 from cratekit.core import active_taxonomy, config
-from cratekit.core.cause import refuse
-from cratekit.swipe import answers, store
+from cratekit.core.cause import Outcome, refuse
+from cratekit.swipe import answers, plan, store
 
 _ORIGIN = ("swipe", "cli")
 
@@ -102,3 +103,41 @@ def verdicts(ctx: Any) -> Envelope:
     return ctx.envelope(
         data={"queue": QUEUE, "items": [_shown(r) for r in shown], "unresolved": waiting}
     )
+
+
+def build_plan(parser: argparse.ArgumentParser, entry: Any) -> None:
+    """Declare ``swipe plan``."""
+    parser.set_defaults(_handler=plan_verb)
+
+
+def payload(planned: plan.SwipePlan) -> dict[str, Any]:
+    """The plan as the envelope carries it: one item per waiting dislike, its answer the action."""
+    return {
+        "digest": planned.digest,
+        "items": [{"action": one.answer, **one.identity()} for one in planned.answers],
+        "totals": {
+            "count": len(planned.answers),
+            **{kind: planned.count(kind) for kind in (plan.OFFERED, plan.KEPT, plan.LEFT, plan.NO_EFFECT)},
+            "memberships renumbered": planned.renumbered,
+        },
+        "chunk": None,
+    }
+
+
+def plan_verb(ctx: Any) -> Envelope:
+    """Answer each waiting dislike on a read only copy of the database. Writes nothing."""
+    from cratekit.core import rb_writer, session, tree_registry
+
+    cfg = config.load()
+    with store.open_store(cfg) as held:
+        dislikes = plan.waiting_dislikes(store.history(held))
+    if not dislikes:
+        return ctx.envelope(data=payload(plan.digested(plan.SwipePlan())), outcome=Outcome.NO_OP)
+    declared = active_taxonomy.load(cfg)
+    registry = tree_registry.read(cfg)
+    records, _unreadable = session.scan_log(cfg)
+    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
+        planned = plan.plan_swipe(
+            cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes
+        )
+    return ctx.envelope(data=payload(planned))
