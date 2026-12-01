@@ -69,6 +69,7 @@ from cratekit.core.processes import running_process_names as running_process_nam
 from cratekit.core.session_ack import ACK_SCHEMA_VERSION as ACK_SCHEMA_VERSION
 from cratekit.core.session_ack import AGES_ACTORS as AGES_ACTORS
 from cratekit.core.session_ack import APP_ACTOR as APP_ACTOR
+from cratekit.core.session_ack import PHONE_ACTOR_PREFIX as PHONE_ACTOR_PREFIX
 from cratekit.core.session_ack import RULE_SESSION_AGES as RULE_SESSION_AGES
 from cratekit.core.session_ack import SESSION_ACTOR as SESSION_ACTOR
 from cratekit.core.session_ack import SESSION_MAX_BACKUP_AGE as SESSION_MAX_BACKUP_AGE
@@ -78,8 +79,10 @@ from cratekit.core.session_ack import ack_path as ack_path
 from cratekit.core.session_ack import (
     assert_backup_record_reachable as assert_backup_record_reachable,
 )
+from cratekit.core.session_ack import by_ages as by_ages
 from cratekit.core.session_ack import derive_actor as derive_actor
 from cratekit.core.session_ack import has_controlling_terminal as has_controlling_terminal
+from cratekit.core.session_ack import is_phone_actor as is_phone_actor
 from cratekit.core.session_ack import read_acknowledgment as read_acknowledgment
 from cratekit.core.session_ack import record_acknowledgment as record_acknowledgment
 from cratekit.core.session_analysis import analysis_files_under as analysis_files_under

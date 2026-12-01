@@ -20,7 +20,9 @@ have left or favourites were placed is kept as ``partly applied``, said so,
 and the next run finishes the rest.
 
 **One at a time.** A batch that arrives while a run is under way marks one
-more run, which starts when that one ends; two never run together.
+more run, which starts when that one ends; two never run together, and a
+phone's Approve (U1010, :mod:`cratekit.swipe.approve`) takes the same lock,
+:attr:`Runner.guard`, and the same drive, :func:`attempt`, as its own actor.
 
 It never starts or quits rekordbox, and it never answers any gate but
 ``swipe.apply.confirm``. Vocals answers and genres chosen are left out of the
@@ -37,7 +39,7 @@ from __future__ import annotations
 import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from cratekit.cli.output import timestamp
@@ -71,6 +73,8 @@ BACKUP = "backup-not-fresh"
 VOLUME = "volume-away"
 REHEARSAL = "rehearsal-refused"
 PLAN = "plan-refused"
+#: The run offered another digest than the one its answer was bound to (U1010).
+STALE = "plan-changed"
 
 _BY_REASON: Mapping[str, str] = {
     "rekordbox-running": REKORDBOX,
@@ -78,6 +82,7 @@ _BY_REASON: Mapping[str, str] = {
     "backup-facts-unreadable": BACKUP,
     "library-volume-unmounted": VOLUME,
     "library-volume-mismatch": VOLUME,
+    "decision-digest-mismatch": STALE,
 }
 
 #: The words a phone shows beside a waiting answer, per reason.
@@ -87,6 +92,7 @@ SAID: Mapping[str, str] = {
     VOLUME: "waits: the library's volume is not on the Mac; it applies at the next sync once it is back",
     REHEARSAL: "waits: the rehearsal on a copy of the library failed or differed, so nothing was written",
     PLAN: "waits: the plan refused, so nothing was written",
+    STALE: "waits: the plan changed while it was approved, so nothing was written",
 }
 
 #: A waiting answer's words after a run that stopped part way.
@@ -140,7 +146,8 @@ class Wiring:
     actor: str
 
 
-def _waited(cause: Cause, run_id: str | None) -> store.UnattendedRun:
+def waited(cause: Cause, run_id: str | None) -> store.UnattendedRun:
+    """A refusal kept as a wait, or as partly applied when the pass had written."""
     why = classify(cause)
     detail = cause.detail or {}
     # Display only, as ``classify`` is: the pass's own refusal after a write
@@ -169,18 +176,29 @@ def run_once(cfg: config.Config, *, wiring: Wiring) -> store.UnattendedRun:
     try:
         cfg = config.load()
     except Exception as exc:  # noqa: BLE001 - kept against the store the service opened
-        found = _waited(_cause_of(exc), None)
-        return _keep(cfg, replace(found, outcome=OFF), started)
+        found = waited(_cause_of(exc), None)
+        return keep(cfg, replace(found, outcome=OFF), started)
     if not cfg.swipe.auto_apply:
         # Kept, so the phone is told a person applies what waits, not the next sync.
-        return _keep(cfg, store.UnattendedRun(outcome=OFF), started)
+        return keep(cfg, store.UnattendedRun(outcome=OFF), started)
+    return keep(cfg, attempt(cfg, wiring), started)
+
+
+def attempt(
+    cfg: config.Config, wiring: Wiring, *, verb: Sequence[str] = VERB, expect: str | None = None,
+) -> store.UnattendedRun:
+    """One drive as ``wiring.actor``, every refusal a wait, never raised.
+
+    ``expect`` is the digest the answer is bound to: a phone's Approve names the
+    one its counts were read from (U1010), and the run must offer that one or
+    nothing is written. Without it the run's own offer is answered, as U994's.
+    """
     try:
-        found = _drive(cfg, wiring)
+        return _drive(cfg, wiring, verb=verb, expect=expect)
     except CratekitError as exc:
-        found = _waited(exc.cause, None)
+        return waited(exc.cause, None)
     except Exception as exc:  # noqa: BLE001 - kept as a wait, never lost
-        found = _waited(_cause_of(exc), None)
-    return _keep(cfg, found, started)
+        return waited(_cause_of(exc), None)
 
 
 def _cause_of(exc: BaseException) -> Cause:
@@ -189,33 +207,36 @@ def _cause_of(exc: BaseException) -> Cause:
     return Cause(reason="internal-error", message=f"{type(exc).__name__}: {exc}", remediation=Remediation(remedy=Remedy.REPORT_DEFECT))
 
 
-def _keep(cfg: config.Config, found: store.UnattendedRun, started: str) -> store.UnattendedRun:
+def keep(cfg: config.Config, found: store.UnattendedRun, started: str) -> store.UnattendedRun:
+    """Keep one run in the answers store, so the history and the status read it."""
     done = replace(found, started_at=started, ended_at=timestamp())
     with store.open_store(cfg) as held:
         store.record_run(held, done)
     return done
 
 
-def _drive(cfg: config.Config, wiring: Wiring) -> store.UnattendedRun:
+def _drive(
+    cfg: config.Config, wiring: Wiring, *, verb: Sequence[str], expect: str | None,
+) -> store.UnattendedRun:
     run = wiring.dispatch
     # The ages rule every time, never a valid record reused: an acknowledgment
     # minted at a terminal checks no age, and one minted hours ago by this rule
     # may be over a backup that has since turned five days old.
     session.record_acknowledgment(cfg, decided_by=wiring.actor)
-    asked = run(VERB)
+    asked = run(list(verb))
     if asked.exit_code == ExitCode.OK:
         return store.UnattendedRun(run_id=asked.run_id, outcome=NOTHING)
     if asked.exit_code != ExitCode.DECISION_REQUIRED or _gate_of(asked) != GATE:
-        return _waited(asked.cause or _unknown(asked), asked.run_id)
-    offered = wiring.offered(asked.run_id, GATE)
+        return waited(asked.cause or _unknown(asked), asked.run_id)
+    offered = expect or wiring.offered(asked.run_id, GATE)
     if not offered:
-        return _waited(_unknown(asked), asked.run_id)
+        return waited(_unknown(asked), asked.run_id)
     done = run(
         ["run", "decide", asked.run_id, GATE, APPLY, "--actor", wiring.actor,
          "--expect-digest", offered, "--continue"]
     )
     if done.exit_code != ExitCode.OK:
-        return _waited(done.cause or _unknown(done), asked.run_id)
+        return waited(done.cause or _unknown(done), asked.run_id)
     return store.UnattendedRun(run_id=asked.run_id, outcome=APPLIED)
 
 
@@ -252,6 +273,8 @@ class Runner:
     cfg: config.Config
     run: Callable[[config.Config], Any]
     runs: int = 0
+    #: Held for each run, and by a phone's Approve (U1010), so no two applies overlap.
+    guard: threading.Lock = field(default_factory=threading.Lock)
 
     def __post_init__(self) -> None:
         self._lock = threading.Lock()
@@ -282,7 +305,8 @@ class Runner:
                     return
                 self._pending = False
             try:
-                self.run(self.cfg)
+                with self.guard:
+                    self.run(self.cfg)
             except Exception as exc:  # noqa: BLE001 - one failed run never stops the service
                 print(f"crate swipe serve: an unattended apply failed: {exc!r}", file=sys.stderr)
             finally:
@@ -309,6 +333,6 @@ class Runner:
 
 __all__ = [
     "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
-    "REKORDBOX", "Runner", "SAID", "VERB", "VOLUME", "WAITED", "Wiring", "classify",
-    "run_once", "said",
+    "REKORDBOX", "Runner", "SAID", "STALE", "VERB", "VOLUME", "WAITED", "Wiring", "attempt",
+    "classify", "keep", "run_once", "said", "waited",
 ]

@@ -333,13 +333,35 @@ phone's answers waiting, why they wait and the last apply; a source
 the glance could not read shows its message in its place, and a current
 reading ends with the time it was read.
 
-It runs `crate --output json status` and no other verb, by the path in its
-settings, every minute and when the menu opens, never two calls at once. A
+It runs `crate --output json status`, by the path in its settings, every
+minute and when the menu opens, never two calls at once. A
 call that fails (no `crate` at the path, a refusal, a non zero exit, output
 that is not an envelope, or no answer within 30 seconds) turns the icon to
 `fail` and leads the menu with what went wrong, the time it failed, and the
 last good reading under the time it was read, never as the current one. Each
 call keeps a run record, as every verb does.
+
+Its **Sync** item runs a sync pass, the one verb a person would type: `crate
+--output json --progress json sync land`, with `--pass-run` and the pass to
+continue when the night record waits at the backup acknowledgment, or else
+when the app's own last pass stopped at the acknowledgment or at an earlier
+step's gate, or failed at a step whose steps say to continue it, so a pass
+already begun is continued (U967). While the pass runs the menu shows `step N
+of M, name` and the counts of the job the step drives; a line of progress it
+cannot read is counted, never shown as a step. The pass ends on its envelope:
+stopped at the landing gate with the run waiting there and the rehearsal's
+verdict when the pass names one, stopped at the backup acknowledgment or at
+another step's gate, each with the steps the pass names, nothing to land, several earlier passes open with each named, or refused or failed
+with the cause's message and its steps; a `crate` that exits without an
+envelope is a failure with its exit status and its last event, never a
+success. Status is read again when it ends, so the glance shows what waits.
+Sync is greyed out, with its reason under it, while the glance shows a
+running job, a waiting gate, rekordbox open or unknown, a backup five days
+old or more, or before status has been read; `crate`'s own refusals stay the
+authority. One pass runs at a time, in a process group of its own, so
+quitting the app leaves it running, and the next start reads it off the
+glance. The app answers no gate and mints no acknowledgment: run those as the
+pass's steps say, until the gate view lands.
 
 Which workflows have run on a real library, and with what result, is recorded
 per workflow in [`cutover.md`](cutover.md). For a workflow not recorded there,
@@ -1743,7 +1765,8 @@ crate swipe deal phone-a --count 20 --playlist 1234
   genre or energy answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
-  for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
+  for 14 days, then dealt again, unless the phone let it go when its source
+  changed, which deals it again at once. Each wait is a setting under `[swipe]`.
 
 ```bash
 crate swipe clips --playlist 1234
@@ -1866,7 +1889,34 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   Mac` while a run is under way with this phone's answers waiting, read again every five
   seconds until it ends. Offline it shows the last line it read and how long ago. It
   only reads, from the same facts `crate status` carries as `swipe`, and a
-  revoked phone is refused it as every route.
+  revoked phone is refused it as every route. The one exception is this
+  phone's own Approve refused by the Mac's rules (below): its reason is shown,
+  whether or not answers of this phone's own wait, until the next read.
+- **Approving from the phone** (U1010). While answers wait for a person (the
+  setting off, a vocals answer or a genre chosen waiting, or the last run
+  waiting), any paired phone shows under the status line the counts of what
+  `crate swipe apply` would do now, `To apply: remove 2, favourite 1, 3
+  genres, 1 vocal tags`, and one Approve, and nothing else of the plan. Approve
+  sends the digest those counts were read from, and the Mac applies that plan
+  as the phone, by the same rules as ever and with no override: it mints the
+  backup acknowledgment by the ages rule with the phone's id as the actor,
+  refusing unless both backups are under five days old (never the terminal
+  rule, even at a terminal), runs `crate swipe apply` with its rehearsal on a
+  copy, and answers its gate as the phone, bound to that digest. A plan changed
+  since (new answers, another phone's Approve, a run of its own) is refused and
+  the phone shows the new counts; rekordbox or its agent running, a stale
+  backup, the volume away or a failed rehearsal refuse and write nothing (one
+  that stops the run after rows have left is kept as partly applied, as for a
+  sync, and the next apply finishes the rest), and
+  the status line says why (`Waiting: rekordbox is open`) until the phone
+  next reads the Mac's status, after a sync, at Start or when the connection
+  comes back, since nothing on the Mac lifts that wait on its own while
+  `swipe.auto_apply` is off. A phone paired as never removes (`--cap mark`)
+  approves only a plan that removes nothing; a revoked phone approves nothing.
+  One apply runs at a time, a sync's or an Approve's, so two phones approving
+  the same counts apply them once. The gate, the acknowledgment and History
+  name the phone's id (`applied by phone-...`), so an audit tells a phone's tap
+  from a session or the app.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
@@ -1987,7 +2037,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   phone reaches `crate swipe serve`. A self signed certificate would have to
   be installed and trusted on every phone first.
 - **Source, history, undo.** The bar at the top picks the whole library or one
-  playlist. History lists recent answers with where each stands. An answer
+  playlist. Switching lets go of the tracks loaded and not yet answered, and
+  the Mac may deal them again at once, under the new source or back under the
+  old one; a track answered keeps its wait. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo
   takes it back; once sent it is the Mac's. An answer the Mac refuses stays
   in History with the Mac's reason and a Remove button, and the others are
@@ -2866,7 +2918,8 @@ crate run decide RUN_ID GATE OPTION --expect-digest DIGEST   # only over the pla
 
 A fresh invocation without `--run` mints a new run, which meets the gate again.
 Without `--actor` the answer is recorded as `cli` at a terminal and `session`
-without one; the menu bar app answers as `app`.
+without one; the menu bar app answers as `app`, and a paired phone's Approve
+(U1010) as the phone's own id, `phone-` and twelve hex digits.
 
 - `crate run show RUN_ID` shows the gate the run waits at as its refusal
   showed it, the question, the options, the plan and its digest, from any
@@ -2885,8 +2938,8 @@ without one; the menu bar app answers as `app`.
   it is recorded only while the run offers that digest for the gate, the one
   `run show` printed. If another process planned again in between, it is
   refused as `decision-digest-mismatch`, naming both digests and `crate run
-  show RUN_ID`, and nothing is recorded. An answer as `app` on a gate that
-  shows a plan needs the flag, and is refused without it as
+  show RUN_ID`, and nothing is recorded. An answer as `app`, or as a
+  phone's id, on a gate that shows a plan needs the flag, and is refused without it as
   `decision-digest-required`; a gate with no digest, such as
   `session.ack.backup`, takes the app's answer without one. Without the flag
   an answer binds whatever plan the run offers when it is recorded.
