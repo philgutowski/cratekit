@@ -396,3 +396,81 @@ def test_a_cutover_line_is_proven_live_until_phillip_has_lived_on_it(text):
     assert "Sitting 101's 19 per workflow lines" in flat_blocks
     assert "read as proven live until Phillip says he has lived on each" in flat_blocks
     assert 'From U321 a sitting writes "proven live"' in flat_blocks
+
+
+def test_new_music_is_checked_before_a_sitting_plans_on_it(text):
+    """U1029: sitting 113 planned two cards on a playlist whose six tracks were all owned."""
+    new = _section(text, "**New music is checked before it is planned on.**")
+    assert "tracks not already in his library" in new
+    assert "reads its intake against the library" in new
+    assert "before the plan relies on it" in new
+
+
+def test_the_streaming_app_is_phillips_and_its_steps_are_batched(text, flat):
+    """U1029: desktop control refuses the streaming app by policy, with no override."""
+    app = _section(text, "**The streaming app is Phillip's.**")
+    assert "Desktop control refuses it by policy, with no override" in app
+    assert "into as few steps as it can" in app
+    assert "none waits on him later" in app
+    # No line still sends desktop control into the streaming app.
+    assert "desktop control for rekordbox, the streaming app" not in flat
+    assert "the streaming app and every app dialog need it" not in flat
+    assert "(the orchestrator, with desktop control)" not in flat
+
+
+def test_a_step_for_his_hands_is_a_numbered_list_of_single_actions(text):
+    """U1029: Phillip asked for this form at sitting 113."""
+    step = _section(text, "**A step for Phillip's hands is a numbered list")
+    for phrase in (
+        "of single actions",
+        "naming each screen and control as the device shows it",
+        "what done looks like",
+        "the exact reply",
+    ):
+        assert phrase in step, phrase
+
+
+def test_a_test_a_person_runs_is_verified_off_the_systems_record(text):
+    """U1029: never only his word; the phone's answers carry both clocks."""
+    rec = _section(text, "**A test a person runs is verified off the system's own record**")
+    assert "never only his word" in rec
+    assert "`recorded_at` against `phone_time`" in rec
+    assert "recorded in a batch on reconnect" in rec
+    assert "the undo window on every row means online" in rec
+
+
+def test_a_step_that_ends_the_host_is_the_sittings_last(text):
+    """U1029, from U1008's log out check: nothing is left unrecorded behind a logout."""
+    last = _section(
+        text, "**A step that logs out, restarts or quits the session's host is the sitting's last**"
+    )
+    assert "after the record, the cards and the keychain hand off" in last
+
+
+#: The one sentence section 3 and METHOD-local's attended work section share (U1029).
+RECORD_ROUTE = (
+    "Records reach `main` by a record branch and its pull request, merged by the "
+    "session once its checks pass"
+)
+
+
+def test_records_reach_main_by_a_record_branch_and_its_pull_request(text, flat):
+    """U1029: the same words in the skill and in METHOD-local, and no direct commit left."""
+    local = " ".join((REPO_ROOT / "docs" / "METHOD-local.md").read_text().split())
+    assert RECORD_ROUTE in _section(text, "## 3. How each card is closed")
+    assert RECORD_ROUTE in local
+    assert "commit on `main`, then a merge pull" not in flat
+    assert (
+        "write the record (`docs/cutover.md` or the card's own file), commit on `main`" not in local
+    )
+    # The merge stays a merge: never a rebase or a force.
+    assert "never a rebase or a force" in flat
+    assert "never a rebase or a force" in local
+
+
+def test_each_worker_is_its_own_background_command(flat):
+    """U1029: a worker's exit wakes the orchestrator only when it has a command of its own."""
+    assert "Each worker is launched as its own background command" in flat
+    assert "never several with `&` in one shell" in flat
+    assert "macOS has no `timeout`" in flat
+    assert "the keychain touch's watchdog is a loop" in flat
