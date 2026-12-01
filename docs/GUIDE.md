@@ -1981,21 +1981,27 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   replan at the gate keep two runs from writing the same plan.
 - **The Mac's status on the phone.** Above the card the phone shows one line
   about the Mac, read at start, after each sync and when the connection comes
-  back: `Applied 2h ago, removed 9, favourited 1` after an apply, or why
-  answers wait (`Waiting: rekordbox is open`, `Waiting: a backup is due`,
-  `Waiting: the Mac needs a person`, said only while this phone has answers
-  of its own waiting), with how many wait, or `Applying your answers on the
+  back: `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
+  many of this phone's answers wait and on what, with an accent dot (`3
+  answers waiting until rekordbox is closed`, `3 answers waiting for a fresh
+  backup`, `3 answers waiting on the Mac` when a person is needed, and `3
+  answers waiting for your OK` only while an Approve is offered, said only
+  while this phone has answers of its own waiting), `Nothing applied yet` before
+  any apply, with `. 3 answers to apply at the next sync` after the line when
+  this phone's answers wait on nothing but the next sync, or `Applying your answers on the
   Mac` while a run is under way with this phone's answers waiting, read again every five
-  seconds until it ends. Offline it shows the last line it read and how long ago. It
+  seconds until it ends. Offline it shows the last line it read and how long
+  ago (`, as of 3h ago`). It
   only reads, from the same facts `crate status` carries as `swipe`, and a
   revoked phone is refused it as every route. The one exception is this
   phone's own Approve refused by the Mac's rules (below): its reason is shown,
   whether or not answers of this phone's own wait, until the next read.
 - **Approving from the phone** (U1010). While answers wait for a person (the
   setting off, a vocals answer, a genre or an energy band chosen waiting, or
-  the last run waiting), any paired phone shows under the status line the
-  counts of what `crate swipe apply` would do now, `To apply: remove 2,
-  favourite 1, 3 genres, 1 vocal tags, 2 energy bands`, and one Approve, and nothing else of the plan. Approve
+  the last run waiting), any paired phone shows the status line, the counts of what
+  `crate swipe apply` would do now, `Ready to apply: 2 to delete, 1
+  favourite, 3 genres, 1 vocal tag, 2 energy bands`, wrapping rather than cut, and one Approve
+  together on one small card (U1033), and nothing else of the plan. Approve
   sends the digest those counts were read from, and the Mac applies that plan
   as the phone, by the same rules as ever and with no override: it mints the
   backup acknowledgment by the ages rule with the phone's id as the actor,
@@ -2007,7 +2013,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   backup, the volume away or a failed rehearsal refuse and write nothing (one
   that stops the run after rows have left is kept as partly applied, as for a
   sync, and the next apply finishes the rest), and
-  the status line says why (`Waiting: rekordbox is open`) until the phone
+  the status line says what the answers wait on (`3 answers waiting until
+  rekordbox is closed`, `Waiting until rekordbox is closed on the Mac` with
+  none of its own, or for the volume away or a failed rehearsal `3 answers
+  waiting on the Mac`) until the phone
   next reads the Mac's status, after a sync, at Start or when the connection
   comes back, since nothing on the Mac lifts that wait on its own while
   `swipe.auto_apply` is off. A phone paired as never removes (`--cap mark`)
