@@ -65,6 +65,13 @@ GENRE_WAITS = "swipe-apply-genre-waits"
 def build_apply(parser: argparse.ArgumentParser, entry: Any) -> None:
     """Declare ``swipe apply``."""
     del entry
+    parser.add_argument(
+        "--unattended", action="store_true",
+        help=(
+            "plan the dislikes and the favourites only, as crate swipe serve runs it when "
+            "swipe.auto_apply is on; a vocals answer or a genre chosen waits for a run without it"
+        ),
+    )
     parser.set_defaults(_handler=swipe_apply)
 
 
@@ -199,8 +206,13 @@ def _preconditions(cfg: config.Config) -> None:
 def swipe_apply(ctx) -> Envelope:
     """Plan, rehearse, ask, and only on ``apply`` remove, trash and settle."""
     cfg = config.load()
+    only_swipes = bool(getattr(ctx.args, "unattended", False))
     with store.open_store(cfg) as held:
         history = store.history(held)
+    if only_swipes:
+        # The same filtered answers plan here, in the rehearsal and on the write
+        # handle, so the three plans compare (U994).
+        history = engine.unattended(history)
     records, unreadable = session.scan_log(cfg)
     warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
     if not engine.waiting_work(history, records):
@@ -232,10 +244,15 @@ def swipe_apply(ctx) -> Envelope:
     # AGAIN JUST BEFORE THE WRITE: the handle refuses rekordbox, the engine's
     # session gates the volume and the acknowledgment, its replan the digest
     # over the answers read again, and the deletion pass's check the library.
+    answered = ctx.gate.state.decisions.get(CONFIRM_GATE)
+    by = (ctx.run.run_id, answered.actor if answered is not None else "")
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
         with store.open_store(cfg) as held:
-            done = engine.apply(cfg, db, planned.digest, held=held, analysis_roots=roots, **asked)
+            done = engine.apply(
+                cfg, db, planned.digest, held=held, analysis_roots=roots, by=by,
+                only_swipes=only_swipes, **asked,
+            )
     finally:
         rb_writer.close_db(db)
     genre = engine.genre_half(cfg, done, declared=asked["declared"], analysis_roots=roots)

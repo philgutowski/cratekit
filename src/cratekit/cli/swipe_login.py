@@ -6,7 +6,7 @@ absolute ``crate swipe serve --port N`` at login and again whenever it exits,
 and bootstraps it into ``gui/<uid>``; ``--uninstall`` boots it out and deletes
 its plist; ``--installed`` reads the plist, launchd and the port back and
 writes nothing. With none of the three, ``crate swipe serve`` serves in the
-terminal as it always did (:mod:`cratekit.swipe.serve_cli`).
+terminal as it always did (:mod:`cratekit.cli.swipe_serve`).
 
 The plist lives in the person's LaunchAgents, never in the repository, and
 carries the night schedule's environment (:func:`schedule.environment`):
@@ -27,7 +27,7 @@ import plistlib
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from cratekit.cli import schedule
+from cratekit.cli import schedule, swipe_serve
 from cratekit.cli.output import Envelope
 from cratekit.core import config
 from cratekit.core.cause import Outcome, refuse
@@ -115,9 +115,7 @@ def agent(crate: Path, port: int, log: Path, env: dict[str, str]) -> dict[str, A
 
 def build_serve(parser: argparse.ArgumentParser, entry: Any) -> None:
     """Declare ``swipe serve`` and its login item flags, one at a time."""
-    from cratekit.swipe import serve_cli  # noqa: PLC0415 - the seam, crossed where it is used
-
-    serve_cli.build_serve(parser, entry)
+    swipe_serve.build_serve(parser, entry)
     chosen = parser.add_mutually_exclusive_group()
     chosen.add_argument(
         "--install", action="store_true",
@@ -144,9 +142,7 @@ def serve(ctx: Context) -> Envelope:
         return uninstall(ctx)
     if ctx.args.installed:
         return installed(ctx)
-    from cratekit.swipe import serve_cli  # noqa: PLC0415 - the seam, crossed where it is used
-
-    return serve_cli.serve(ctx)
+    return swipe_serve.serve(ctx)
 
 
 # ---------------------------------------------------------------------------
