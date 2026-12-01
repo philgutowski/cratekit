@@ -1,0 +1,42 @@
+# The swipe routes, version 1
+
+Written by U995 (the phone screen) for U993 (`crate swipe serve`) to implement
+exactly. `contract.json` beside this file is the same contract as data, and
+`tests/test_swipe_web.py` holds the phone's client to it.
+
+- Every path is under `/api/v1/`. The app's own files are served from the
+  root, `index.html` at `/`, from this directory inside the package.
+- Every reply is JSON carrying `"version": 1`, except a clip and a cover. A
+  reply with any other version is refused by the phone, never guessed at.
+- Every route but `POST /api/v1/pair` and the app's own files needs
+  `Authorization: Bearer <token>`. A missing, wrong or revoked token gets 401
+  and the error shape, the same for each; the phone then shows pairing again.
+- An error is `{"version": 1, "error": {"code": ..., "message": ...}}`. The
+  phone shows the message.
+- A clip and a cover are fetched with the token into memory, never by an
+  `<audio>` or `<img>` address, which could not carry the header. Their
+  addresses come from the deal and must be paths under the prefix; the phone
+  refuses any other.
+- Every reply carries `X-Content-Type-Options: nosniff`, and the app's own
+  files `Content-Security-Policy: frame-ancestors 'none'`, which the page's
+  own meta element cannot set.
+
+| route | what |
+|---|---|
+| `POST /api/v1/pair` | `{code, name}` gives `{phone, token}`; 403 for a wrong, used or expired code, 429 for too many tries |
+| `GET /api/v1/playlists` | `{items}`, the tree `crate swipe playlists` gives; only a `playlist` node is dealt from |
+| `GET /api/v1/deal?count=N[&playlist=ID]` | `{left, tracks}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover); 404 for an unknown playlist |
+| `GET /api/v1/clip/{content_id}` | the clip's bytes |
+| `GET /api/v1/cover/{content_id}` | the cover's bytes |
+| `GET /api/v1/genres` | `{taxonomy, genres}`: exactly the names an answer's genre may carry, each passing `suggest.suggestable` over the active taxonomy, the test `parse_batch` is given |
+| `POST /api/v1/answers` | the body is exactly the batch `cratekit.swipe.answers.parse_batch` reads, every answer's `phone` the token's phone; the reply is `{results}`, one `store.Reply.to_json()`, `{phone, id, outcome, detail}`, per answer; 400 refuses the whole batch |
+| `GET /api/v1/history?limit=N` | `{answers}`, this phone's, newest first, each with its `state` (`waiting`, `applied`, `kept` or `no effect`) and `reason` |
+
+What the phone does with them: it deals six at a time and keeps at least three
+loaded behind the card shown; it holds each answer ten seconds, the window its
+undo has, then sends it, and keeps it until a result for its id comes back,
+sending it again with the same id until one does. A batch refused with a 400
+is sent again one answer at a time, and an answer refused
+alone is parked, shown in the history with the Mac's message, and never sent
+again. An undo on the phone takes
+back only an answer not yet sent, so it is never sent as an `undo` kind.
