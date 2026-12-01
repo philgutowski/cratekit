@@ -193,6 +193,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'rebuild-tree-not-native',
     'recovery-target-refused',
     'refused-by-policy',
+    'rehearsal-verdict-refused',  # 2026-12-01, U964: the app's answer over a rehearsal that differs.
     # U134, 2026-10-12: the refill's refusal of a recorded playlist moved out of INBOX.
     'refill-playlist-outside-inbox',
     'removal-sequence-unreadable',

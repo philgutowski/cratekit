@@ -24,10 +24,14 @@ KEBAB_LITERALS = {
         'swipe-apply',
     ],
     'swipe/apply_cli.py': [
-        'swipe-apply-applied', 'swipe-apply-files-stayed', 'swipe-apply-genre-skipped',
+        'swipe-apply-applied',
+        'swipe-apply-energy-waits',  # 2026-12-01, U1024: an energy band whose file did not take.
+        'swipe-apply-files-stayed', 'swipe-apply-genre-skipped',
         'swipe-apply-genre-waits',  # 2026-12-01, U1000: a genre chosen whose file did not take.
         'swipe-apply-records-unreadable', 'swipe-apply-undone-after-removal',
     ],
+    # 2026-12-01, U1024: the energy answers' planner and its workflow.
+    'swipe/energies.py': ['swipe-apply-energy'],
     # 2026-12-01, U999: the vocals answers' planner, its workflow and its read back refusal.
     'swipe/vocals.py': [
         'session-committed-unverified', 'swipe-apply-vocals',
@@ -68,8 +72,12 @@ KEBAB_LITERALS = {
     # waits, its wait reasons and its thread's name.
     'swipe/auto_apply.py': [
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'backup-not-fresh',
-        'internal-error', 'library-volume-mismatch', 'library-volume-unmounted', 'plan-refused',
-        'rehearsal-refused', 'rekordbox-running', 'swipe-auto-apply', 'volume-away',
+        'decision-digest-mismatch', 'internal-error', 'library-volume-mismatch',
+        'library-volume-unmounted', 'plan-changed', 'plan-refused', 'rehearsal-refused',
+        'rekordbox-running', 'swipe-auto-apply', 'volume-away',
+    ],
+    'swipe/approve.py': [  # 2026-12-01, U1010: a phone's Approve joined.
+        'approval-not-allowed', 'approval-nothing-waits', 'approval-stale', 'approval-waits',
     ],
 }
 
@@ -112,9 +120,10 @@ LITERAL_HOLDERS = {
         'swipe-playlist-missing',
     ],
     # 2026-12-01, U994: the refusals the unattended apply classes as waits, and its own.
-    'swipe/auto_apply.py': [
-        'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'internal-error',
-        'library-volume-mismatch', 'library-volume-unmounted', 'rekordbox-running',
+    'swipe/auto_apply.py': [  # U1010 adds the bound answer's refusal, read as plan-changed.
+        'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable',
+        'decision-digest-mismatch', 'internal-error', 'library-volume-mismatch',
+        'library-volume-unmounted', 'rekordbox-running',
     ],
     # 2026-12-01, U1009: the wait reason a phone's status reads as rekordbox open.
     'swipe/status.py': ['rekordbox-running'],

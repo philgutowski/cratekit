@@ -1,0 +1,146 @@
+name = "r2353"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_dispatcher_skips_save"
+description = "dispatcher: save every answered run again, ignoring records_run, so the poll grows the run directory"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''        if entry.records_run:
+            gates.save(state)'''
+new = '''        if True:
+            gates.save(state)'''
+
+[[rows]]
+id = "M2_dispatcher_never_saves"
+description = "dispatcher: skip the save for every verb, so a run that answered keeps no record"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''        if entry.records_run:
+            gates.save(state)'''
+new = '''        if not entry.records_run:
+            gates.save(state)'''
+
+[[rows]]
+id = "M3_status_keeps_record"
+description = "registry: status keeps its run record again"
+file = "src/cratekit/cli/registry_state.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''        records_run=False,'''
+new = '''        records_run=True,'''
+
+[[rows]]
+id = "M4_guard_admits_any"
+description = "registry: drop the refusal of records_run False on a verb with a gate, decision, job or write"
+file = "src/cratekit/cli/registry.py"
+surface = "maintainer"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''        if not self.records_run and (
+            self.gates or self.adjudicates or self.long_running or self.destructive or self.writes
+        ):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M5_guard_forgets_writes"
+description = "registry: the guard forgets declared write surfaces"
+file = "src/cratekit/cli/registry.py"
+surface = "maintainer"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''            self.gates or self.adjudicates or self.long_running or self.destructive or self.writes'''
+new = '''            self.gates or self.adjudicates or self.long_running or self.destructive'''
+
+[[rows]]
+id = "M6_guard_forgets_gates"
+description = "registry: the guard forgets gates"
+file = "src/cratekit/cli/registry.py"
+surface = "maintainer"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''            self.gates or self.adjudicates or self.long_running or self.destructive or self.writes'''
+new = '''            self.adjudicates or self.long_running or self.destructive or self.writes'''
+
+[[rows]]
+id = "M7_status_reads_twice"
+description = "status: the glance reads the records again instead of taking the loaded list"
+file = "src/cratekit/cli/status.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''            "glance": status_glance.glance(cfg, runs=records),'''
+new = '''            "glance": status_glance.glance(cfg),'''
+
+[[rows]]
+id = "M8_listing_failure_hides_glance"
+description = "status: a run directory that cannot be listed reads as no runs to the glance, not unreadable"
+file = "src/cratekit/cli/status.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''        records = exc
+    runs, folded'''
+new = '''        records = []
+    runs, folded'''
+
+[[rows]]
+id = "M9_unloadable_record_dropped"
+description = "status run lines: a record that will not load is skipped silently"
+file = "src/cratekit/cli/status.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''        if isinstance(state, Exception):
+            # Any record'''
+new = '''        if isinstance(state, Exception):
+            continue
+            # Any record'''
+
+[[rows]]
+id = "M10_foreign_exception_crashes"
+description = "status run lines: a load failure that is not a CratekitError raises again, as before the fix round"
+file = "src/cratekit/cli/status.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''        if isinstance(state, Exception):
+            # Any record'''
+new = '''        if isinstance(state, Exception):
+            if not isinstance(state, CratekitError):
+                raise state
+            # Any record'''
+
+[[rows]]
+id = "M11_read_runs_drops_failures"
+description = "read_runs: a record that will not load is left out rather than kept as its exception"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''            loaded.append((path, exc))
+    return loaded
+
+
+def gate_runs('''
+new = '''            pass
+    return loaded
+
+
+def gate_runs('''
+
+[[rows]]
+id = "M12_gate_runs_ignores_exception"
+description = "gate_runs: a listing failure handed in reads as no gate rather than unreadable"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''    if isinstance(runs, Exception):
+        return _unreadable(runs)'''
+new = '''    if isinstance(runs, Exception):
+        return []'''
+
+[[rows]]
+id = "M13_gate_runs_skips_bad_record"
+description = "gate_runs: a loaded failure is skipped rather than raised into the unreadable item"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_doctor.py", "tests/test_app_fixtures.py", "tests/test_cli_contract.py"]
+old = '''            if isinstance(state, Exception):
+                raise state'''
+new = '''            if isinstance(state, Exception):
+                continue'''

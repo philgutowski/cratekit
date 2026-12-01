@@ -13,6 +13,8 @@ export const PATHS = {
   answers: `${PREFIX}/answers`,
   history: `${PREFIX}/history`,
   status: `${PREFIX}/status`,
+  approval: `${PREFIX}/approval`,
+  approve: `${PREFIX}/approve`,
 };
 
 const TOKEN_KEY = "swipe.token";
@@ -80,14 +82,19 @@ async function call(path, { method = "GET", body, signal, raw = false } = {}) {
   if (!response.ok) {
     let code = "refused";
     let message = `The Mac refused (${response.status}).`;
+    let reason = "";
     try {
       const document = await response.json();
       if (document && document.error) {
         code = String(document.error.code || code);
         message = String(document.error.message || message);
+        // U1010: an Approve the Mac's rules refused names the status code that says why.
+        if (typeof document.reason === "string") reason = document.reason;
       }
     } catch { /* not JSON: the status says enough */ }
-    throw new ApiError(response.status, code, message);
+    const error = new ApiError(response.status, code, message);
+    error.reason = reason;
+    throw error;
   }
   if (raw) return response.blob();
   const document = await response.json();
@@ -114,9 +121,10 @@ export async function pair(code, name) {
 
 export const playlists = () => call(PATHS.playlists);
 
-export function deal(count, playlist) {
+export function deal(count, playlist, released = []) {
   const query = new URLSearchParams({ count: String(count) });
   if (playlist) query.set("playlist", playlist);
+  if (released.length) query.set("released", released.join(","));
   return call(`${PATHS.deal}?${query}`);
 }
 
@@ -137,3 +145,9 @@ export const history = (limit = 50) => call(`${PATHS.history}?limit=${limit}`);
 
 /** The Mac's status: why answers wait, the last apply, and this phone's count waiting. */
 export const status = () => call(PATHS.status);
+
+/** What waits at the Mac's apply gate (U1010): the counts and the digest they were read from. */
+export const approval = () => call(PATHS.approval);
+
+/** Approve the plan those counts were read from; the Mac refuses one that changed since. */
+export const approve = (digest) => call(PATHS.approve, { method: "POST", body: { digest } });

@@ -80,8 +80,8 @@ def test_the_lint_reads_the_skills_commands_at_all(text):
 def test_it_runs_the_steps_the_brief_names_in_order(flat):
     """Preflight, the pass, the rehearsal and gate, the visit, the account, the report."""
     order = [
-        "crate job list --state running", "crate --output json sync land", "--rehearse",
-        "intake.land.native apply --actor session --continue", "`rekordbox-visit` skill",
+        "crate job list --state running", "crate --output json sync land",
+        "`data.summary.rehearsal.verdict`", "intake.land.native apply --actor session --continue", "`rekordbox-visit` skill",
         "organize --only marks", "organize --only file", "One closing report",
     ]
     places = [flat.index(phrase) for phrase in order]
@@ -124,8 +124,6 @@ def test_the_actor_it_answers_as_is_the_one_the_decide_verb_reads_as_the_session
         pytest.param(
             ["run", "decide", "R", tail.LAND_GATE, tail.LAND_OPTION, "--actor", "session",
              "--continue"], "continue_run", id="continue-is-a-flag-the-decide-verb-takes"),
-        pytest.param(["intake", "land", "STAGING", "--pass", "PASS", "--rehearse"], "rehearse",
-                     id="the-rehearsal-command-is-the-flag-intake-land-takes"),
     ])
 def test_a_flag_the_skill_passes_is_one_its_verb_takes(argv, flag):
     assert getattr(build_parser().parse_args(argv), flag) is True
@@ -149,15 +147,22 @@ def test_the_summary_fields_it_reads_are_the_ones_sync_land_writes(flat):
         assert name in written or f'summary["{name}"]' in source, name
 
 
-def test_the_rehearsal_lines_it_reads_are_the_landings_own(flat):
-    """The gate screen's two keys and the phrase that means equal, from the verb."""
-    source = Path(land_cli.__file__).read_text()
-    assert '"rehearsal": (' in source
-    assert '"equal to this plan\'s"' in source or "equal to this plan's" in source
-    assert 'facts["differs from the rehearsal"]' in source
-    assert "`cause.detail.shown.rehearsal`" in flat
-    assert "ends \"equal to this plan's\"" in flat
-    assert '`cause.detail.shown["differs from the rehearsal"]`' in flat
+def test_the_rehearsal_verdicts_it_branches_on_are_the_landings_own(flat):
+    """U964: each verdict the gate and the pass give is a branch, read off the code."""
+    from cratekit.intake import land_native
+
+    for verdict in (
+        land_native.VERDICT_EQUAL, land_native.VERDICT_PATHS, land_native.VERDICT_WRITES,
+        land_native.VERDICT_NONE, tail.REHEARSAL_FAILED,
+    ):
+        assert f"`{verdict}`" in flat, verdict
+    for key in tail.VERDICT_KEYS[2:]:
+        assert f"`data.summary.rehearsal.{key}`" in flat, key
+    assert "`data.summary.rehearsal.cause`" in flat
+    assert f"`sync.land.{sync_land.REHEARSE}`" in flat
+    for key in ("lines", "fields"):
+        assert f"`cause.detail.shown.rehearsal_verdict.{key}`" in flat, key
+    assert land_cli.REHEARSAL_VERB == "intake land"
 
 
 def test_the_organize_kinds_it_runs_exist_and_root_is_never_run(text, flat):
@@ -221,7 +226,7 @@ def test_questions_wait_for_the_report(flat):
     assert "The questions no rule answers" in flat
 
 
-def test_step_three_re_planned_on_its_stopped_run_names_the_rehearsal_and_lands(
+def test_step_three_re_planned_on_its_stopped_run_reads_the_verdict_and_lands(
     native_library, silence):
     cfg, _root = native_library
     _stage(cfg, silence, "One.flac")
@@ -239,8 +244,9 @@ def test_step_three_re_planned_on_its_stopped_run_names_the_rehearsal_and_lands(
     assert code == int(ExitCode.DECISION_REQUIRED), again
     assert again["run_id"] == gate_run
     shown = again["cause"]["detail"]["shown"]
-    assert shown["rehearsal"].endswith("equal to this plan's"), shown["rehearsal"]
-    assert rehearsed["run_id"] in shown["rehearsal"]
+    assert shown["rehearsal_verdict"]["verdict"] == "equal", shown["rehearsal_verdict"]
+    assert shown["rehearsal_verdict"]["rehearsal_run"] == rehearsed["run_id"]
+    assert shown["rehearsal_verdict"]["lines"] == []
     assert _landed_rows(cfg) == []
     decide = ["run", "decide", gate_run, tail.LAND_GATE, tail.LAND_OPTION, "--actor", "session"]
     code, landed = drive([*decide, "--continue"])
@@ -254,7 +260,8 @@ def test_the_night_fields_and_outcomes_it_reads_are_the_night_passs_own(flat):
     firing = sync_night._Firing(night="n", started=sync_night._clock(), run_id="r")
     record = firing.record(sync_night.NOTHING, "line")
     named = set(re.findall(r"`data\.summary\.night\.([a-z_]+)`", flat))
-    assert {"outcome", "staging", "land_name", "gate_run", "pass_run", "line"} <= named
+    assert {"outcome", "staging", "land_name", "gate_run", "pass_run", "line",
+            "rehearsal_verdict"} <= named
     assert named <= set(record), sorted(named - set(record))
     branched = set(re.findall(r"\*\*`(waiting-[a-z-]+)`\.\*\*", flat))
     assert branched == {sync_night.WAITING_GATE, sync_night.WAITING_ACK}

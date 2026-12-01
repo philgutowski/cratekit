@@ -206,6 +206,25 @@ def test_nothing_is_sent_while_the_phone_is_offline() -> None:
     assert flush.index("if (navigator.onLine === false) return null;") < flush.index("one.sent = true;")
 
 
+def test_a_switch_names_what_it_let_go_on_the_next_deal() -> None:
+    """U1027: the rows a source switch drops are sent with the next deal, within
+    the Mac's bound, and forgotten only once a deal reply came."""
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    bound = int(re.search(r"export const RELEASED_MAX = (\d+);", pack).group(1))
+    assert bound == service.RELEASED_MAX
+    switch = pack[pack.index("  switchTo(source) {"):pack.index("  /** What the browser says")]
+    assert "letGo.push(String(row.content_id));" in switch
+    assert switch.index("this.update(") < switch.index("this.released.add(id)")
+    once = pack[pack.index("  async dealOnce("):pack.index("async function fetchRow(")]
+    sent = once.index("reply = await api.deal(count, source, named);")
+    assert once.index("for (const id of named) this.released.delete(id);") < sent
+    assert sent < once.index("for (const id of named) this.released.add(id);")
+    assert once.count("if (run.stop) {") == 2 and once.count("this.released.add(") == 3
+    client = (WEB / "api.js").read_text(encoding="utf-8")
+    assert 'query.set("released", released.join(","));' in client
+    assert "released" in CONTRACT["routes"]["deal"]["query"]
+
+
 def _scenarios() -> list[str]:
     return re.findall(r"^  async (\w+)\(browser\)", SCRIPT.read_text(encoding="utf-8"), re.M)
 
@@ -229,11 +248,17 @@ def test_the_scenarios_cover_the_brief() -> None:
         "mac_status",
         # U1020: the top bar below Safari's status area.
         "top_inset",
+        # U1010: the counts and one Approve.
+        "phone_approval",
+        # U1027: a switch while a deal is in flight releases what it brought.
+        "switch_midfill",
         # U1028: the clip's waveform, its playhead and seeking.
         "waveform_draws", "waveform_seeks", "waveform_playhead", "waveform_offline", "waveform_undecodable",
         # U1023: the energy answer.
         "energy_answer", "energy_hand_answer_shown", "energy_no_split", "energy_offline_undo",
         "energy_pack_before_update", "energy_no_split_shows_no_marks", "energy_undo_a_correction",
+        # U1032: the deck shares the height, and the Home Screen frame.
+        "spacing", "frame_standalone",
     }
 
 
@@ -264,6 +289,23 @@ def test_the_cache_version_moved_for_u1021() -> None:
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 5
+
+
+def test_the_frame_takes_the_screen_only_in_an_iphones_home_screen_app() -> None:
+    """U1032: the frame keeps 100dvh unless app.js finds an iPhone's Home Screen app short.
+
+    The behaviour is held by the browser scenario ``frame_standalone``; this holds the
+    gate's shape, iOS's own flag and never the display mode, which an installed app
+    on any system reports.
+    """
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    assert "height: var(--frame-height, 100dvh);" in css
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "navigator.standalone === true && portrait && inset >= 40" in script
+    assert "matchMedia" not in script.split("function fitFrame")[1].split("\n}\n")[0]
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 6
 
 
 def _pack_constant(name: str) -> str:

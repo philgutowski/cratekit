@@ -669,15 +669,24 @@ def dealt(store: AnswerStore) -> tuple[deck.Dealt, ...]:
 
 def deal(
     store: AnswerStore, *, phone: str, rows: Iterable[str], now: datetime,
-    waits: deck.Waits, count: int, seed: int,
+    waits: deck.Waits, count: int, seed: int, released: Iterable[str] = (),
 ) -> tuple[list[str], int, dict[str, Latest]]:
     """Deal ``count`` rows to one phone and record them dealt, in one transaction.
 
     Returns the rows dealt in order, how many more the phone could be dealt now,
     and the answers standing per row. Read and record under one write lock, so
     two deals to one phone at once never deal a row twice.
+
+    ``released`` names rows this phone let go unanswered when its source changed
+    (U1027): their record of being dealt to this phone is dropped first, so the
+    unanswered hold no longer covers them and they may be dealt again at once.
+    A row the phone answered keeps its wait, which its swipe holds, not this
+    record; a row never dealt to this phone, or dealt to another, is untouched.
     """
+    let_go = sorted({str(content_id) for content_id in released})
     with store.immediate() as conn:
+        conn.executemany("DELETE FROM dealt WHERE phone = ? AND content_id = ?",
+                         [(phone, content_id) for content_id in let_go])
         held = tuple(_recorded(r) for r in conn.execute("SELECT * FROM answers ORDER BY arrival"))
         ordered = deck.order(rows, held, _dealt(conn), phone=phone, now=now, waits=waits,
                              seed=seed)

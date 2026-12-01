@@ -1,0 +1,298 @@
+"""What ``crate swipe apply`` does with each row's standing energy answer (U1024).
+
+A Low, Med or High answer from the phone (U1023) moves the track to that band
+by ``organize mirror-edits``' own band move: the level nearest the file's own
+inside the chosen band, by :func:`cratekit.organize.mirror_edits.target_tags`,
+written to the file with its hand mark (U1025), then the routing tree's
+memberships moved by the derivation ``route resort`` writes by, in one guarded
+session through :func:`cratekit.organize.mirror_edits.write`. NO SECOND WRITER
+AND NO SECOND GATE: the plan is composed into ``swipe apply``'s, its identity
+into the one digest. The row's genre is never written here, and no beat grid,
+tempo or BPM is: the energy level and its mark are the only file fields.
+
+A PERSON'S BAND OUTRANKS THE MODEL. The mark is what every automatic writer of
+the energy level asks (:func:`cratekit.write.hand_marks.is_hand_set`): a
+landing's analysis and ``analyze restamp`` leave a marked file's level, and
+routing files by the file's tag, so adopt and organize keep the hand band.
+
+Each row's standing energy answer still waiting gets the first answer that holds:
+
+* ``no effect, its row leaves the collection on this pass``;
+* ``no effect, already removed``: the row is gone or marked removed;
+* ``left, not the track the phone was shown``: it stays waiting;
+* ``left, its genre is written on this pass``: the band is chosen within the
+  genre the file has now, so it waits for the next pass;
+* ``left``: its file cannot be found or read, or the routing tree or the vocal
+  calibration cannot be, so it waits for them;
+* ``kept, its file carries no genre``, or ``its genre's bucket has no energy
+  split``: no band can be chosen;
+* ``kept, no energy level files it into that band``;
+* ``no effect, already in that band, set by hand``;
+* ``energy``: the level and the mark written, the memberships moved. A file
+  already in the band with no mark is given the mark alone, as a genre the phone
+  confirmed is (U1025), so a later restamp cannot move it.
+
+An earlier energy answer still waiting that a later one replaced settles as of
+no effect.
+
+Layer: modules. It writes nothing; the verb hands it a read only copy, and the
+pass its write handle, which :func:`apply_energies` writes through.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import date
+from typing import Any
+
+from cratekit.core import config, routing, taxonomy, tree_registry
+from cratekit.core.cause import CratekitError
+from cratekit.organize import account_mirror, mirror_edits
+from cratekit.swipe import answers, deal_cli, genres, plan, vocals
+from cratekit.write import hand_marks, metadata_cli, rebuild, trees
+
+#: The answer an energy answer written on this pass gets, as the screen shows it.
+ENERGY = str(answers.Kind.ENERGY)
+
+#: The workflow the write's session record names.
+WORKFLOW = "swipe-apply-energy"
+
+#: The hand marked field.
+FIELD = "energylevel"
+
+#: Why, as the screen says it.
+GENRE_TOO = "its genre is written on this pass, so its band waits for the next pass"
+UNREADABLE = "its file cannot be found or read, so the band waits for it"
+NO_TREE = "the routing tree or the vocal calibration cannot be read, so the band waits for them"
+NO_SPLIT = "its genre's bucket has no energy split, so no band can be chosen"
+NO_GENRE = "its file carries no genre, so no band can be chosen"
+NO_LEVEL = "no energy level files it into that band by its genre"
+IN_BAND = "it is already in that band, set by hand"
+REPLACED = "a later energy answer replaced it"
+
+
+def waiting(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...]:
+    """Each row's standing energy answer, when it still waits, in arrival order."""
+    held = (one.energy for one in answers.latest(history).values())
+    return tuple(
+        sorted(
+            (one for one in held if one is not None and one.state is answers.State.WAITING),
+            key=lambda one: one.arrival,
+        )
+    )
+
+
+def replaced(history: Sequence[answers.Recorded]) -> tuple[answers.Recorded, ...]:
+    """Every energy answer still waiting that is not its row's standing one, in arrival order."""
+    stands = {one.energy.arrival for one in answers.latest(history).values() if one.energy is not None}
+    return tuple(
+        one for one in history
+        if one.answer.kind is answers.Kind.ENERGY
+        and one.state is answers.State.WAITING
+        and one.arrival not in stands
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class EnergyPlan:
+    """Every standing energy answer answered, the earlier ones replaced, and each band move."""
+
+    answers: tuple[plan.Planned, ...] = ()
+    replaced: tuple[plan.Planned, ...] = ()
+    #: Each written answer's move, by arrival: ``mirror-edits``' own change.
+    moves: Mapping[int, mirror_edits.Change] = field(default_factory=dict)
+
+    @property
+    def placed(self) -> tuple[plan.Planned, ...]:
+        """The energy answers this pass writes."""
+        return tuple(one for one in self.answers if one.answer == ENERGY)
+
+    @property
+    def settled(self) -> tuple[plan.Planned, ...]:
+        """The answers settled with their reason: no effect and kept, the replaced among them."""
+        return tuple(
+            one for one in (*self.answers, *self.replaced) if one.answer in (plan.NO_EFFECT, plan.KEPT)
+        )
+
+    @property
+    def writes(self) -> bool:
+        return bool(self.placed)
+
+
+def identity(planned: EnergyPlan) -> dict[str, Any]:
+    """What the digest covers: every answer, and each move as ``mirror-edits`` digests it."""
+    return {
+        "answers": [one.identity() for one in (*planned.answers, *planned.replaced)],
+        "moves": [planned.moves[one.arrival].identity() for one in planned.placed],
+    }
+
+
+def band_place(declared: taxonomy.Taxonomy, genre: str, value: str) -> tuple[str, str] | None:
+    """The genre folder and the band playlist the phone's Low, Med or High names for a file of
+    ``genre``, or None where its bucket has no energy split (:func:`deal_cli.energy_of`'s rule)."""
+    _band, split = deal_cli.energy_of(declared, genre, None)
+    if not split:
+        return None
+    bucket_id = routing.resolve_bucket(declared, genre).bucket_id
+    band = declared.energy.bands[answers.ENERGY_VALUES.index(value)].id
+    for level in range(1, int(declared.energy.scale_max) + 1):
+        sub = routing.energy_sub(declared, bucket_id, level, source_genre=genre)
+        if sub is not None and sub.id == band:
+            return declared.bucket(bucket_id).display, sub.display
+    return None
+
+
+def plan_energies(
+    cfg: config.Config,
+    db: Any,
+    *,
+    declared: taxonomy.Taxonomy,
+    registry: tree_registry.Registry,
+    history: Sequence[answers.Recorded],
+    removing: Iterable[str] = (),
+    genred: Iterable[str] = (),
+    voiced: vocals.VocalPlan | None = None,
+    today: date | None = None,
+) -> EnergyPlan:
+    """Answer every standing energy answer against the library as it is now. Reads, writes nothing.
+
+    ``removing`` is every row the same pass takes out of the collection, ``genred``
+    every row whose genre it writes, and ``voiced`` the vocals plan, whose vox My
+    Tags the pass adds or takes off before the move, so the vocal sub is derived as
+    the row will carry it.
+    """
+    leaving = frozenset(str(one) for one in removing)
+    genre_written = frozenset(str(one) for one in genred)
+    gone = tuple(
+        plan.Planned(arrival=one.arrival, dealt=one.answer, answer=plan.NO_EFFECT, why=REPLACED)
+        for one in replaced(history)
+    )
+    planned: list[plan.Planned] = []
+    asked: dict[int, mirror_edits.BandMove] = {}
+    for recorded in waiting(history):
+        one = plan.Planned(arrival=recorded.arrival, dealt=recorded.answer, answer=ENERGY)
+        row = db.get_content(ID=one.content_id)
+        if one.content_id in leaving:
+            planned.append(replace(one, answer=plan.NO_EFFECT, why=genres.DISLIKED))
+        elif row is None or trees.soft_delete_marker(row):
+            planned.append(replace(one, answer=plan.NO_EFFECT, why=plan.ALREADY_REMOVED))
+        elif not plan._shown(one.dealt, row):
+            planned.append(replace(one, answer=plan.LEFT, why=plan.NOT_SHOWN))
+        elif one.content_id in genre_written:
+            planned.append(replace(one, answer=plan.LEFT, why=GENRE_TOO))
+        else:
+            path = account_mirror.resolve_path(cfg, str(getattr(row, "FolderPath", "") or ""))
+            mark = hand_marks.read_mark(path, FIELD) if path is not None and path.is_file() else None
+            if mark is None:
+                planned.append(replace(one, answer=plan.LEFT, why=UNREADABLE))
+                continue
+            truth = rebuild.read_truth(path)
+            place = band_place(declared, truth.genre, one.dealt.value) if truth.genre else None
+            if not truth.genre:
+                planned.append(replace(one, answer=plan.KEPT, why=NO_GENRE))
+            elif place is None:
+                planned.append(replace(one, answer=plan.KEPT, why=NO_SPLIT))
+            elif mark and deal_cli.energy_of(declared, truth.genre, truth.energy)[0] == one.dealt.value:
+                planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_BAND))
+            else:
+                planned.append(one)
+                asked[one.arrival] = mirror_edits.BandMove(
+                    content_id=one.content_id, shown=f"{one.dealt.artist} - {one.dealt.title}",
+                    path=path, truth=truth, folder=place[0], playlist=place[1],
+                    hand=hand_marks.stamp(today or date.today()),
+                )
+    if not asked:
+        return EnergyPlan(answers=tuple(planned), replaced=gone)
+    try:
+        threshold = metadata_cli.load_vocal_threshold(cfg)
+        changes = mirror_edits.plan_band_moves(
+            db, declared, registry, list(asked.values()), threshold, voxed=_voxed(voiced),
+        )
+    except CratekitError:
+        return EnergyPlan(
+            answers=tuple(replace(one, answer=plan.LEFT, why=NO_TREE) if one.arrival in asked else one
+                          for one in planned),
+            replaced=gone,
+        )
+    moves: dict[int, mirror_edits.Change] = {}
+    answered: list[plan.Planned] = []
+    for one in planned:
+        change = changes.get(one.content_id) if one.arrival in asked else None
+        if one.arrival in asked and change is None:
+            answered.append(replace(one, answer=plan.KEPT, why=NO_LEVEL))
+            continue
+        if change is not None:
+            moves[one.arrival] = change
+        answered.append(one)
+    return EnergyPlan(answers=tuple(answered), replaced=gone, moves=moves)
+
+
+def _voxed(voiced: vocals.VocalPlan | None) -> dict[str, bool]:
+    """Each row whose vox My Tag the vocals plan adds (True) or takes off (False) on this pass."""
+    if voiced is None:
+        return {}
+    vox = metadata_cli.VALUE_VOX
+    return {
+        **{cid: False for cid, values in voiced.removes.items() if vox in values},
+        **{cid: True for cid, values in voiced.adds.items() if vox in values},
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class EnergiesWritten:
+    """What the pass's band moves did: the answers applied, those still waiting, and the session."""
+
+    applied: tuple[plan.Planned, ...] = ()
+    unwritten: tuple[plan.Planned, ...] = ()
+    session_id: str = ""
+    left: int = 0
+    joined: int = 0
+
+
+def apply_energies(
+    cfg: config.Config, db: Any, planned: EnergyPlan, *, declared: taxonomy.Taxonomy,
+    registry: tree_registry.Registry,
+) -> EnergiesWritten:
+    """Write each band move on this handle through ``mirror-edits``' writer, and read it back.
+
+    THE CALLER TOOK THE PLAN AGAIN ON THIS HANDLE and refused a moved digest. A
+    file that did not take keeps its row and memberships, and its answer waits.
+    """
+    if not planned.writes:
+        return EnergiesWritten()
+    changes = tuple(planned.moves[one.arrival] for one in planned.placed)
+    done = mirror_edits.write(
+        cfg, db, mirror_edits.Planned(changes=changes), tree_id=declared.tree.id, registry=registry,
+        workflow=WORKFLOW,
+    )
+    took = frozenset(done.tagged)
+    return EnergiesWritten(
+        applied=tuple(one for one in planned.placed if one.content_id in took),
+        unwritten=tuple(one for one in planned.placed if one.content_id not in took),
+        session_id=done.session_id,
+        left=done.left,
+        joined=done.joined,
+    )
+
+
+def said(planned: EnergyPlan) -> Mapping[int, str]:
+    """Each written answer's level and the band playlists it leaves and joins, for the screen."""
+    shown: dict[int, str] = {}
+    for one in planned.placed:
+        change = planned.moves[one.arrival]
+        moves = [f"leaves {folder} / {name}" for _pid, folder, name in change.leave]
+        moves += [f"joins {folder} / {name}" for _pid, folder, name in change.join]
+        shown[one.arrival] = (
+            f"energy {change.energy_was if change.energy_was is not None else 'none'} to "
+            f"{change.energy}, marked set by hand" + (f", {', '.join(moves)}" if moves else "")
+        )
+    return shown
+
+
+__all__ = [
+    "ENERGY", "EnergiesWritten", "EnergyPlan", "FIELD", "GENRE_TOO", "IN_BAND", "NO_GENRE", "NO_LEVEL",
+    "NO_SPLIT",
+    "NO_TREE", "REPLACED", "UNREADABLE", "WORKFLOW", "apply_energies", "band_place", "identity",
+    "plan_energies", "replaced", "said", "waiting",
+]

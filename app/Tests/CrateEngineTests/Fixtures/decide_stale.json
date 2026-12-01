@@ -1,0 +1,124 @@
+{
+  "cause": {
+    "code": 11,
+    "detail": {
+      "actual": "digest-fixture-1",
+      "expected": "digest-fixture-2",
+      "explicit": false,
+      "gate": "profile.set.apply",
+      "options": [
+        "apply",
+        "abort"
+      ],
+      "prompt": "Apply this change to module membership?",
+      "run_id": "run-fixture",
+      "shown": {
+        "count": 16,
+        "digest": "digest-fixture-1",
+        "disabling": 16,
+        "enabling": 0,
+        "items": [
+          {
+            "change": "off",
+            "module": "backup"
+          },
+          {
+            "change": "off",
+            "module": "deletion"
+          },
+          {
+            "change": "off",
+            "module": "desktop"
+          },
+          {
+            "change": "off",
+            "module": "duplicates"
+          },
+          {
+            "change": "off",
+            "module": "export"
+          },
+          {
+            "change": "off",
+            "module": "favorites"
+          },
+          {
+            "change": "off",
+            "module": "identify"
+          },
+          {
+            "change": "off",
+            "module": "labels"
+          },
+          {
+            "change": "off",
+            "module": "mastering"
+          },
+          {
+            "change": "off",
+            "module": "repair"
+          },
+          {
+            "change": "off",
+            "module": "reports"
+          },
+          {
+            "change": "off",
+            "module": "setbuilder"
+          },
+          {
+            "change": "off",
+            "module": "skills"
+          },
+          {
+            "change": "off",
+            "module": "swipe"
+          },
+          {
+            "change": "off",
+            "module": "vocals"
+          },
+          {
+            "change": "off",
+            "module": "web"
+          }
+        ],
+        "profile": "slim"
+      }
+    },
+    "inner": null,
+    "message": "the decision on 'profile.set.apply' was made against a plan that has since changed",
+    "origin": [
+      "gates",
+      "cli"
+    ],
+    "reason": "decision-stale",
+    "remediation": {
+      "doc": null,
+      "remedy": "replan-then-decide",
+      "steps": []
+    },
+    "retryable": true,
+    "scope": "run"
+  },
+  "data": {
+    "checks": [],
+    "summary": {}
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 11,
+  "outcome": "blocked",
+  "pending_human_action": null,
+  "resumable": true,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "profile.set",
+  "warnings": [
+    {
+      "code": "decision-recorded",
+      "message": "profile.set.apply answered apply as app on run run-fixture, then profile set slim continued"
+    }
+  ]
+}

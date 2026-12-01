@@ -3,8 +3,9 @@
 A chain of the verbs a person would type, each run through the real
 dispatcher under its own run with its own gates and refusals, so nothing is
 decided twice; that is why it is a CLI module. Preflight, the pass, its intake
-jobs, the missing list and the download are this verb's; the tail and the
-landing are :mod:`cratekit.cli.tail`'s, shared with ``label sync --go`` (U190).
+jobs, the missing list and the download are this verb's; the tail, the
+rehearsal of the landing on a disposable copy (U964) and the landing are
+:mod:`cratekit.cli.tail`'s, shared with ``label sync --go`` (U190).
 Every job is driven to settled, and a tail step that fails ends the pass.
 
 Rules that shape it. With the vocals module on and no model able to score,
@@ -13,8 +14,9 @@ own staged files: anything else in the staging folder, read through
 :func:`cratekit.intake.beside.beside` before the download, before the tail and
 after it, refuses naming how it lands (U212, R-1499). One pass stages at a
 time under :mod:`cratekit.core.staging_lock` (U293). A permanent download
-refusal is recorded and skipped; one that waiting mends ends the pass. It
-stops at ``intake land``'s gate, PENDING with the commands that answer it,
+refusal is recorded and skipped; one that waiting mends ends the pass. A
+rehearsal that fails ends the pass. It stops at ``intake land``'s gate, whose
+screen carries the rehearsal's verdict, PENDING with the commands that answer it,
 and never mints an acknowledgment, starts a backup, opens rekordbox or writes
 a beat grid. Downloads ``crate organize`` queued under no run are joined to a
 new pass (U227). Either the land run or the ``sync all`` run continues a pass
@@ -48,6 +50,7 @@ from cratekit.cli.tail import (
     NAME_GATE,
     NAME_OPTION,
     NAME_VERB,
+    REHEARSE,
     REKORDBOX_STEPS,
     RESTAMP,
     SESSION_ACTOR,
@@ -64,15 +67,16 @@ if TYPE_CHECKING:  # pragma: no cover - import cycle avoidance for typing only
 
 _ORIGIN = ("cli.sync_land",)
 
-#: The steps in order, each a check key ``sync.land.<step>``; the last six are
-#: :data:`cratekit.cli.tail.STEPS`.
+#: The steps in order, each a check key ``sync.land.<step>``: the pass's own,
+#: then :data:`cratekit.cli.tail.STEPS` with the rehearsal before the landing (U964).
 PREFLIGHT = "preflight"
 SYNC = "sync"
 INTAKE = "intake"
 MISSING = "missing"
 DOWNLOAD = "download"
 STEPS: tuple[str, ...] = (
-    PREFLIGHT, SYNC, INTAKE, MISSING, DOWNLOAD, TAG, GUESS, ANALYZE, RESTAMP, NAME, LAND,
+    PREFLIGHT, SYNC, INTAKE, MISSING, DOWNLOAD, TAG, GUESS, ANALYZE, RESTAMP, NAME, REHEARSE,
+    LAND,
 )
 
 #: The warning a tail record the pass could not keep is named under (R-1499).
@@ -926,8 +930,9 @@ def _attended(ctx: Context, report: _Pass, stop: _Attend) -> Envelope:
     Worded by :func:`cratekit.cli.tail.attended`; nothing is answered here.
     """
     resume = report.summary.get("pass_run")
-    if stop.step == LAND:
-        after = REKORDBOX_STEPS
+    landing_after = tail.after_landing(stop)
+    if landing_after is not None:
+        after = landing_after
     elif resume:
         after = (f"then continue the pass: {_continue_command(resume)}",)
     else:
@@ -947,7 +952,7 @@ def _attended(ctx: Context, report: _Pass, stop: _Attend) -> Envelope:
         kind=said.kind,
         id=f"sync-land-{report.summary['pass_run'] or ctx.run.run_id}",
         summary=summary,
-        verify_verb=LAND_VERB if stop.step == LAND else ctx.entry.name,
+        verify_verb=LAND_VERB if stop.step in (LAND, REHEARSE) else ctx.entry.name,
         steps=said.steps,
     )
     return ctx.envelope(
@@ -1175,6 +1180,32 @@ def _keep(
 
 
 # ---------------------------------------------------------------------------
+# The rehearsal (U964)
+# ---------------------------------------------------------------------------
+
+
+def _unrehearsed(cfg: config.Config, folder: Path) -> str | None:
+    """Why the landing over ``folder`` is not rehearsed, or None when it is.
+
+    Not when the folder holds no file a landing takes, since the landing then
+    places the pass's owned hearts alone, which ``--rehearse`` refuses; not
+    on the xml bridge, where a landing writes no database. A medium that
+    cannot be read is rehearsed, so the rehearsal names it.
+    """
+    from cratekit.intake import ingest, landing  # noqa: PLC0415 - the landing's own reading
+
+    if not folder.is_dir() or not landing.listing(folder):
+        return f"{folder} holds no file a landing takes"
+    try:
+        native = ingest.intake_medium(cfg).native
+    except CratekitError:
+        return None
+    if not native:
+        return "the intake tree is on the xml bridge, where a landing writes no database"
+    return None
+
+
+# ---------------------------------------------------------------------------
 # The verb
 # ---------------------------------------------------------------------------
 
@@ -1261,6 +1292,19 @@ def _sync_land(ctx: Context) -> Envelope:
             if changed is not None:
                 # Not continued, since no record was kept; the steps name the landing.
                 raise _Stop(LAND, changed, continues=False)
+            # THE LANDING REHEARSED ON A COPY FIRST, with its own arguments,
+            # so the live gate names the rehearsal and its verdict (U964).
+            unrehearsed = _unrehearsed(cfg, folder)
+            if unrehearsed is None:
+                tail.rehearse(report, folder, ["--pass", name])
+            else:
+                report.check(REHEARSE, "info", f"the landing is not rehearsed: {unrehearsed}")
+                # NONE UNTIL A GATE SAYS OTHERWISE: neither the bridge's gate
+                # nor the owned hearts' carries a verdict to lift.
+                report.summary["rehearsal"] = {
+                    "verdict": tail.VERDICT_NONE, "rehearsal_run": None,
+                    "rehearsal_digest": None, "plan_digest": None,
+                }
             try:
                 tail.land(report, folder, ["--pass", name])
             except _Attend as stop:

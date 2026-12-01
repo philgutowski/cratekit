@@ -13,6 +13,26 @@ const audio = $("#clip");
 const card = $("#card");
 const under = $("#card-next");
 const wave = new Wave($("#wave"), audio);
+
+// The Home Screen app on some iOS versions hands the page a viewport shorter
+// than its screen by the status bar it draws under, so a frame of 100dvh left a
+// band of empty paper below the four buttons (U1032). Only there, on an iPhone
+// with a notch or an island, in portrait and short by its own top inset, does
+// the frame take the screen's height. A Safari tab, an installed app on any
+// other system, an older iPhone's in call bar, a keyboard and every other
+// browser keep 100dvh.
+const INSET_SLACK = 8;
+function fitFrame() {
+  app.style.removeProperty("--frame-height");
+  const inset = parseFloat(getComputedStyle(app).paddingTop) || 0;
+  const short = screen.height - window.innerHeight;
+  const portrait = window.innerHeight > window.innerWidth;
+  if (navigator.standalone === true && portrait && inset >= 40 && Math.abs(short - inset) <= INSET_SLACK) {
+    app.style.setProperty("--frame-height", `${screen.height}px`);
+  }
+}
+fitFrame();
+window.addEventListener("resize", fitFrame);
 const SOURCE_KEY = "swipe.source";
 /** The genres the Mac last gave, kept so the genre sheet works with no connection. */
 const GENRES_KEY = "swipe.genres";
@@ -775,8 +795,8 @@ function statusLine(facts, now, fresh) {
   const mine = Number(facts.waiting) || 0;
   if (applyingMine(facts, fresh)) return "Applying your answers on the Mac";
   // The reason is the Mac's, over every phone's answers: said here only when
-  // this phone has answers of its own waiting.
-  let line = mine ? WAITS[facts.reason] || "" : "";
+  // this phone has answers of its own waiting, or its own Approve was refused (U1010).
+  let line = mine || facts.refused ? WAITS[facts.reason] || "" : "";
   const last = facts.last_apply;
   if (!line && last) {
     const at = Date.parse(last.at);
@@ -822,13 +842,75 @@ async function refreshStatus() {
     renderStatus(true);
     clearTimeout(refreshStatus.timer);
     if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+    refreshApproval(facts);
   } catch {
     renderStatus(false);
+    hideApproval();
     // A blip while a run is under way is read again, never left on the run before.
     clearTimeout(refreshStatus.timer);
     if (heldStatus && heldStatus.facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
   }
 }
+
+// Approve (U1010): while answers wait for a person, any paired phone shows the
+// counts of what the Mac's plan does and one Approve, bound to the digest the
+// counts were read from. Nothing else of the plan is shown, by Phillip's choice.
+
+let shownApproval = null;
+
+function countsLine(counts) {
+  const parts = [];
+  if (Number(counts.remove)) parts.push(`remove ${Number(counts.remove)}`);
+  if (Number(counts.favourite)) parts.push(`favourite ${Number(counts.favourite)}`);
+  if (Number(counts.genres)) parts.push(`${Number(counts.genres)} genres`);
+  if (Number(counts.vocals)) parts.push(`${Number(counts.vocals)} vocal tags`);
+  if (Number(counts.energy)) parts.push(`${Number(counts.energy)} energy bands`);
+  return parts.length ? `To apply: ${parts.join(", ")}` : "To apply";
+}
+
+function hideApproval() {
+  shownApproval = null;
+  $("#approval").hidden = true;
+}
+
+async function refreshApproval(facts) {
+  // Only when answers wait for something the next sync will not do on its own.
+  if (facts.reason === "none" || facts.applying) { hideApproval(); return; }
+  try {
+    const reply = await api.approval();
+    if (reply.waiting !== true || typeof reply.digest !== "string" || !reply.digest) { hideApproval(); return; }
+    shownApproval = { digest: reply.digest };
+    $("#approval-counts").textContent = countsLine(reply.counts || {});
+    $("#approve-button").disabled = false;
+    $("#approval").hidden = false;
+  } catch {
+    hideApproval();
+  }
+}
+
+$("#approve-button").addEventListener("click", async () => {
+  const shown = shownApproval;
+  if (!shown) return;
+  $("#approve-button").disabled = true;
+  try {
+    const reply = await api.approve(shown.digest);
+    toast(reply.outcome === "applied" ? "Applied on the Mac." : "Nothing to apply on the Mac.");
+  } catch (error) {
+    if (error.status !== 401) toast(error.message);
+    if (error.code === "approval-waits" && WAITS[error.reason] && heldStatus) {
+      // The Mac's rules refused: the status line says why until the next status
+      // read after the next sync, since with applying on its own off nothing on
+      // the Mac lifts that wait. The counts wait for that read too.
+      heldStatus = { facts: { ...heldStatus.facts, reason: error.reason, applying: false, refused: true }, readAt: Date.now() };
+      renderStatus(true);
+      hideApproval();
+      return;
+    }
+  }
+  // A plan changed since, or applied: the status and the counts are read again.
+  hideApproval();
+  refreshStatus();
+});
 
 // Offline: the app's files from the service worker, the deck from the pack.
 

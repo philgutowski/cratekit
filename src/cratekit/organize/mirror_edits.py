@@ -328,6 +328,11 @@ class Change:
     month: str = ""
     month_id: str = ""
     colour: bool = False
+    #: U1024. The day a person chose this energy, written as the level's hand
+    #: mark with it, ``""`` for an edit that writes none; and whether the row's
+    #: genre is asked to agree with the file's, which a band move never asks.
+    hand: str = ""
+    genre_row: bool = True
 
     def identity(self) -> list[Any]:
         return [
@@ -337,6 +342,9 @@ class Change:
             # Only where a second genre is in play (U340), so a one genre
             # change digests as before.
             *([[self.second_was, self.second]] if self.second_was or self.second else []),
+            # Only for a band a person chose (U1024), so every other change
+            # digests as before; the day is not digested, the mark is.
+            *([["hand", self.genre_row]] if self.hand else []),
         ]
 
     def item(self) -> dict[str, Any]:
@@ -524,7 +532,7 @@ def _plan_genre(
     from cratekit.core import routing
     from cratekit.modules.outbound import mirror_edits as edits
     from cratekit.organize import account_mirror
-    from cratekit.write import rebuild, routing_pass, vox_tag
+    from cratekit.write import rebuild, vox_tag
 
     tree = read_tree(db, declared, registry)
     routed = _routed(declared)
@@ -575,48 +583,131 @@ def _plan_genre(
                     shown=_folders(declared, {declared.bucket_for_display(decision.to.folder)}),
                 ))
                 continue
-        held = sorted(pid for pid in _live_in(db, decision.content_id) if pid in tree.names)
-        missing: list[str] = []
-        join: list[tuple[str, str, str]] = []
-        kept: list[str] = []
         if decision.outcome == edits.UNFILE:
-            leave_ids = held
+            held = sorted(pid for pid in _live_in(db, decision.content_id) if pid in tree.names)
+            moves: dict[str, Any] = {"leave": tuple((pid, *tree.names[pid]) for pid in held)}
         else:
             moved = rebuild.Truth(
                 location=str(path), genre=genre, energy=energy, voxlevel=truth.voxlevel,
                 second_genre=second,
             )
-            placements, _gaps = rebuild.derive_from_taxonomy(
-                declared, [moved], vocal_threshold=vocal_threshold,
-                carries_vox=_carries(tagged, decision.content_id),
+            moves = _refile(
+                db, declared, tree, routed, decision.content_id, moved, vocal_threshold,
+                tagged if reads_tag else None,
             )
-            wanted: set[str] = set()
-            for placement in placements:
-                names = routing_pass.destination(declared, placement.bucket, placement.sub)
-                pid = tree.playlists.get(names)
-                if pid is None:
-                    missing.append(f"{names[0]} / {names[1]}")
-                else:
-                    wanted.add(pid)
-            kept = _untagged_held(declared, tree, moved, placements, vocal_threshold, held) if reads_tag else []
-            leave_ids = [
-                pid for pid in held
-                if pid not in wanted and pid not in kept and routed(tree.names[pid])
-            ]
-            join = [(pid, *tree.names[pid]) for pid in sorted(wanted) if pid not in held]
         changes.append(Change(
             decision.content_id, decision.track, decision.outcome, _shown(row), str(path),
             truth.genre, genre, truth.energy, energy,
             second_was=second_was,
             second=second,
-            leave=tuple((pid, *tree.names[pid]) for pid in leave_ids),
-            join=tuple(join),
-            missing=tuple(missing),
-            untagged=tuple((pid, *tree.names[pid]) for pid in kept),
             why=decision.why,
             tree=edits.GENRE,
+            **moves,
         ))
     return changes
+
+
+def _refile(
+    db: Any, declared: Any, tree: Tree, routed: Any, content_id: str, moved: Any,
+    vocal_threshold: float | None, tagged: frozenset[str] | None,
+) -> dict[str, Any]:
+    """The tree memberships a track with the readings ``moved`` leaves and joins, by the rule
+    ``route resort`` writes by: ``Change``'s ``leave``, ``join``, ``missing`` and ``untagged``.
+
+    ``tagged`` is every row carrying the vox My Tag, or None where the library
+    reads no vox tag. A held playlist routing does not file into is left alone.
+    """
+    from cratekit.write import rebuild, routing_pass
+
+    held = sorted(pid for pid in _live_in(db, content_id) if pid in tree.names)
+    placements, _gaps = rebuild.derive_from_taxonomy(
+        declared, [moved], vocal_threshold=vocal_threshold,
+        carries_vox=_carries(tagged or frozenset(), content_id),
+    )
+    missing: list[str] = []
+    wanted: set[str] = set()
+    for placement in placements:
+        names = routing_pass.destination(declared, placement.bucket, placement.sub)
+        pid = tree.playlists.get(names)
+        if pid is None:
+            missing.append(f"{names[0]} / {names[1]}")
+        else:
+            wanted.add(pid)
+    kept = (
+        _untagged_held(declared, tree, moved, placements, vocal_threshold, held)
+        if tagged is not None else []
+    )
+    return {
+        "leave": tuple(
+            (pid, *tree.names[pid]) for pid in held
+            if pid not in wanted and pid not in kept and routed(tree.names[pid])
+        ),
+        "join": tuple((pid, *tree.names[pid]) for pid in sorted(wanted) if pid not in held),
+        "missing": tuple(missing),
+        "untagged": tuple((pid, *tree.names[pid]) for pid in kept),
+    }
+
+
+#: The outcome a band a person chose is planned under (U1024).
+BAND = "band"
+
+
+@dataclass(frozen=True, slots=True)
+class BandMove:
+    """One track a person put in an energy band (U1024): its row, its file and the file's
+    readings, the genre folder and band playlist chosen, and the day, its hand mark's value."""
+
+    content_id: str
+    shown: str
+    path: Path
+    truth: Any
+    folder: str
+    playlist: str
+    hand: str
+
+
+def plan_band_moves(
+    db: Any, declared: Any, registry: Any, moves: Sequence[BandMove], vocal_threshold: float | None,
+    *, voxed: Mapping[str, bool] | None = None,
+) -> dict[str, Change | None]:
+    """Each band move as this step's own change, by row, read on ``db``; None where no level of
+    the file's genre files it into the band. Reads only.
+
+    THE BAND MOVE OF A MOVE ON THE ACCOUNT: the level nearest the file's own inside
+    the band (:func:`target_tags`), under the file's genre, never another word, and
+    the memberships by the rule ``route resort`` writes by. ``voxed`` is each row
+    whose vox My Tag the same pass adds (True) or takes off (False) before the
+    move. Raises the refusal of the routing tree.
+    """
+    from cratekit.write import rebuild, vox_tag
+
+    tree = read_tree(db, declared, registry)
+    routed = _routed(declared)
+    tagged: frozenset[str] | None = None
+    if rebuild.reads_vox_tag(declared, vocal_threshold):
+        flips = dict(voxed or {})
+        carried = (vox_tag.vox_tagged(db) or frozenset()) - {cid for cid, on in flips.items() if not on}
+        tagged = frozenset(carried | {cid for cid, on in flips.items() if on})
+    found: dict[str, Change | None] = {}
+    for move in moves:
+        truth = move.truth
+        target = target_tags(declared, move.folder, move.playlist, truth.genre, truth.energy)
+        if target is None or target[0] != truth.genre:
+            found[move.content_id] = None
+            continue
+        level = target[1]
+        moved = rebuild.Truth(
+            location=str(move.path), genre=truth.genre, energy=level, voxlevel=truth.voxlevel,
+            second_genre=truth.second_genre,
+        )
+        found[move.content_id] = Change(
+            move.content_id, move.shown, BAND, move.shown, str(move.path),
+            truth.genre, truth.genre, truth.energy, level,
+            second_was=truth.second_genre or None, second=truth.second_genre or None,
+            hand=move.hand, genre_row=False,
+            **_refile(db, declared, tree, routed, move.content_id, moved, vocal_threshold, tagged),
+        )
+    return found
 
 
 def _untagged_held(
@@ -780,12 +871,22 @@ def _write_tags(change: Change) -> bool:
     """Write one file's tags and read them back. ``True`` when the file holds them.
 
     The genre and the energy, and the second genre only where it was there or
-    is to be (U340), so a one genre file is written exactly as before.
+    is to be (U340), so a one genre file is written exactly as before; a band a
+    person chose, the level and its hand mark alone (U1024).
     """
     from cratekit.core import tags
     from cratekit.write import hand_marks
 
     path = Path(change.path)
+    if change.outcome == BAND:
+        # A BAND A PERSON CHOSE WRITES THE LEVEL AND ITS MARK ALONE (U1024), so a
+        # genre the file holds, one value or several, is never rewritten.
+        mark = hand_marks.mark_of("energylevel")
+        return (
+            tags.write_tags(path, {"energylevel": change.energy, mark: change.hand})
+            and tags.read_energy_from_file(path) == change.energy
+            and hand_marks.read_mark(path, "energylevel") == change.hand
+        )
     pairs: list[tuple[str, object]] = [("genre", change.genre), ("energylevel", change.energy)]
     if change.second_was or change.second:
         pairs.append(("secondgenre", change.second))
@@ -845,9 +946,13 @@ def _month_rows(placed: Any) -> dict[str, str]:
 
 
 def write(
-    cfg: config.Config, db: Any, approved: Planned, *, tree_id: str, registry: Any, intake_id: str = ""
+    cfg: config.Config, db: Any, approved: Planned, *, tree_id: str, registry: Any, intake_id: str = "",
+    workflow: str = WORKFLOW,
 ) -> Applied:
     """Write every change in one guarded session on the write handle ``db``, and read it back.
+
+    ``workflow`` is what the session record names: this step's, or ``swipe apply``'s
+    for a band a person chose on the phone (U1024).
 
     THE TREE'S OWN LATCH FIRST: the routing tree's for a genre edit, the intake
     tree's for an INBOX edit; the Favorites folder is nobody's tree, so for it alone
@@ -873,7 +978,7 @@ def write(
     watched = list(analysis_store.watch_roots(cfg))
     placed: Any = None
     with (
-        session.assert_gates(cfg, workflow=WORKFLOW, analysis_roots=watched, keep=session.Keep.RECORD)
+        session.assert_gates(cfg, workflow=workflow, analysis_roots=watched, keep=session.Keep.RECORD)
         as gates,
         rb_writer.commit_witness(db) as witness,
     ):
@@ -892,7 +997,7 @@ def write(
         try:
             # EVERY ROW TAKING A GENRE IS ASKED, since the row may say another
             # genre than its file; the writer's policy skips one that holds it.
-            genres = {one.content_id: one.genre for one in taken if one.genre}
+            genres = {one.content_id: one.genre for one in taken if one.genre and one.genre_row}
             if genres:
                 metadata.enable((metadata.RETAG_GENRE,))
                 found = {cid: db.get_content(ID=cid) for cid in genres}

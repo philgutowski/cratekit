@@ -1,0 +1,56 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [
+      {
+        "detail": "known",
+        "key": "backup.age.files",
+        "status": "ok"
+      },
+      {
+        "detail": "known",
+        "key": "backup.age.database",
+        "status": "ok"
+      },
+      {
+        "detail": "recorded now, by the session-ages rule, valid until 2026-01-01T00:00:00+00:00",
+        "key": "backup.acknowledgment",
+        "status": "ok"
+      }
+    ],
+    "summary": {
+      "actor": "fixture@machine",
+      "already_valid": false,
+      "decided_by": "app",
+      "expires_at": "2026-01-01T00:00:00+00:00",
+      "recorded": true,
+      "recorded_at": "2026-01-01T00:00:00+00:00",
+      "rule": "session-ages",
+      "shown": [
+        {
+          "age_seconds": 86400,
+          "completed_at": "2026-01-01T00:00:00+00:00",
+          "portion": "files",
+          "state": "known"
+        },
+        {
+          "age_seconds": 86400,
+          "completed_at": "2026-01-01T00:00:00+00:00",
+          "portion": "database",
+          "state": "known"
+        }
+      ]
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "ok",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "session.ack",
+  "warnings": []
+}

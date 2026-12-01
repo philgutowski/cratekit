@@ -34,7 +34,7 @@ import pytest
 
 from cratekit import cli
 from cratekit.cli import gates, output, registry, status_glance, sync_night
-from cratekit.core import backup_facts, config, jobs, processes
+from cratekit.core import backup_facts, config, jobs, processes, session_ack
 from cratekit.core.cause import Cause, Remediation
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.core.taxonomy import default_taxonomy
@@ -50,9 +50,12 @@ RUN_ID = "run-fixture"
 INSTANT = "2026-01-01T00:00:00+00:00"
 ROOT = "/fixture"
 STATE = "/fixture-state"
+#: The account and host a gate's actor names, which the machine running the suite sets.
+ACTOR = "fixture@machine"
 
 REGENERATE_HINT = (
-    "regenerate it with REGEN=1 .venv/bin/python -m pytest tests/test_app_fixtures.py, "
+    "regenerate it with REGEN=1 .venv/bin/python -m pytest tests/test_app_fixtures.py "
+    "tests/test_app_gate_fixtures.py, "
     "read the diff, and let the app workflow read the new fixture on the pull request"
 )
 
@@ -322,6 +325,88 @@ def status_swipes_waiting(library: Path) -> dict[str, Any]:
     return document
 
 
+# The swipe menu's fixtures (U1011): one paired phone, the service read back,
+# and a pairing code, each held to fixed secrets and a fixed clock.
+
+PAIR_CODE = "40217736"
+FIXTURE_PHONE = "phone-0123456789ab"
+
+
+def _held_swipe(patch: pytest.MonkeyPatch) -> None:
+    """The swipe verbs' secrets and clock, fixed."""
+    import secrets
+
+    from cratekit.swipe import phones, serve_cli
+
+    patch.setattr(serve_cli, "_now", lambda: STATUS_NOW)
+    patch.setattr(secrets, "randbelow", lambda bound: int(PAIR_CODE))
+    patch.setattr(secrets, "token_hex", lambda size: FIXTURE_PHONE.removeprefix("phone-"))
+    patch.setattr(phones.secrets, "token_urlsafe", lambda size: "fixture-token")
+
+
+def swipe_phones(library: Path) -> dict[str, Any]:
+    """One live phone that synced, one revoked, as ``crate swipe phones`` lists them."""
+    from cratekit.swipe import phones
+    from cratekit.swipe import store as swipe_store
+
+    with pytest.MonkeyPatch.context() as patch:
+        _held_swipe(patch)
+        cfg = config.load()
+        with swipe_store.open_store(cfg) as held:
+            if not phones.listed(held):
+                code, _expires = phones.new_code(held, STATUS_NOW, cap="mark")
+                phones.exchange(held, code, "Fixture phone", STATUS_NOW)
+                held.conn.execute(
+                    "INSERT INTO dealt (phone, content_id, dealt_at, after_arrival) "
+                    "VALUES (?, '1', ?, 0)", (FIXTURE_PHONE, phones.stamp(STATUS_NOW + DAY)))
+                held.conn.execute(
+                    "INSERT INTO phones (phone, name, token_hash, paired_at, revoked_at, cap) "
+                    "VALUES ('phone-revoked', 'Old phone', 'x', ?, ?, 'remove')",
+                    (phones.stamp(STATUS_NOW - DAY), phones.stamp(STATUS_NOW)))
+                held.conn.commit()
+        document = emitted(["swipe", "phones"])
+    assert document["outcome"] == "ok", document
+    items = document["data"]["items"]
+    assert [one["label"] for one in items] == ["Old phone", "Fixture phone"], items
+    assert items[1]["last_synced"] == phones.stamp(STATUS_NOW + DAY), items
+    return document
+
+
+def swipe_pair(library: Path) -> dict[str, Any]:
+    with pytest.MonkeyPatch.context() as patch:
+        _held_swipe(patch)
+        document = emitted(["swipe", "pair", "--cap", "mark"])
+    assert document["data"]["summary"]["code"] == PAIR_CODE, document
+    return document
+
+
+def swipe_installed(library: Path) -> dict[str, Any]:
+    """The login item installed, loaded and answering, with a Tailscale name."""
+    from cratekit.cli import schedule, swipe_login
+
+    with pytest.MonkeyPatch.context() as patch:
+        agents = library.parent / "agents"
+        agents.mkdir(exist_ok=True)
+        crate = library.parent / "bin" / "crate"
+        crate.parent.mkdir(exist_ok=True)
+        crate.write_text("#!/bin/sh\n")
+        crate.chmod(0o755)
+        (agents / swipe_login.PLIST_NAME).write_bytes(swipe_login.plistlib.dumps(swipe_login.agent(
+            crate, swipe_login.DEFAULT_PORT, library.parent / "serve.log", {}), sort_keys=True))
+        patch.setattr(schedule, "platform", lambda: schedule.MACOS)
+        patch.setattr(schedule, "uid", lambda: 501)
+        patch.setattr(schedule, "launch_agents_dir", lambda: agents)
+        patch.setattr(schedule, "loaded", lambda label: (schedule.LOADED, None))
+        patch.setattr(schedule, "_domain", lambda: "gui/501")
+        patch.setattr(swipe_login, "probe", lambda port: True)
+        patch.setattr(swipe_login, "tailscale_status", lambda: (
+            {"BackendState": "Running", "Self": {"DNSName": "fixture-mac.example.ts.net."}}, ""))
+        document = emitted(["swipe", "serve", "--installed"])
+    summary = document["data"]["summary"]
+    assert summary["login_item"]["answering"] and summary["login_item"]["problems"] == [], summary
+    return document
+
+
 SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "doctor": doctor_on_a_green_machine,
     "gate_refusal": gate_refusal_with_its_screen,
@@ -332,7 +417,360 @@ SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "status_backup_due": status_backup_due,
     "status_swipes_waiting": status_swipes_waiting,
     "status_fail": status_fail,
+    "swipe_phones": swipe_phones,
+    "swipe_pair": swipe_pair,
+    "swipe_installed": swipe_installed,
 }
+
+
+# ---------------------------------------------------------------------------
+# The sync pass (U967): ``crate --output json --progress json sync land`` over
+# the sync land suite's fakes, each on a machine of its own, since a pass
+# leaves jobs and records the next would read. The progress stream is kept as
+# a JSON array, one element per line the verb wrote on standard error.
+# ---------------------------------------------------------------------------
+
+SYNC_FLAGGED = ["--output", "json", "--progress", "json", "sync", "land"]
+#: The stream the app follows to the landing gate, then the envelope it ends on.
+SYNC_STREAM = "sync_land_progress"
+#: The fixed form of each other run or job id, numbered in the order first seen.
+OTHER_ID = "id-fixture-{}"
+#: A run id or a job id as :func:`cratekit.core.snapshot.new_run_id` mints it.
+MINTED_ID = r"\d{4}-\d{2}-\d{2}T\d{2}:?\d{2}:?\d{2}Z-[0-9a-f]{16}"
+
+
+@pytest.fixture
+def sync_machine(tmp_path, monkeypatch, places):
+    """The slim profile and the tail standing in, as the sync land suite builds them.
+
+    The job watcher's own thread is stilled, so a job writes only the event
+    after its drive, and the recorded stream is the same on every run.
+    """
+    from cratekit.analysis import vocals
+    from cratekit.cli import progress
+    from cratekit.cli import tail as tail_chain
+    from tests.test_sync_land import Tail, _machine
+
+    monkeypatch.setattr(vocals, "_VOCAL_LOADER", lambda: object())
+    monkeypatch.setattr(vocals, "_VOCAL_MODEL", None)
+    monkeypatch.setattr(vocals, "_VOCAL_FAILED", False)
+    monkeypatch.setattr(progress._Watch, "_loop", lambda self: None)
+    cfg, script = _machine(tmp_path, monkeypatch, "slim")
+    stand_in = Tail()
+    monkeypatch.setattr(tail_chain, "dispatch", stand_in)
+    return (cfg, script), stand_in
+
+
+def sync_pass() -> tuple[list[Any], dict[str, Any]]:
+    """The lines on standard error and the envelope one ``sync land`` writes.
+
+    Each line through ``end`` is an event, validated; what follows ``end`` is
+    the dispatcher's own closing line, kept as the text it is, since the app
+    reads the stream as written.
+    """
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(SYNC_FLAGGED, stdout=out, stderr=err)
+    document = json.loads(out.getvalue())
+    assert output.envelope_problems(document) == [], document
+    assert document["exit_code"] == code, (code, document)
+    lines: list[Any] = []
+    ended = False
+    for line in err.getvalue().splitlines():
+        if ended:
+            lines.append(line)
+            continue
+        event = json.loads(line)
+        assert output.progress_problems(event) == [], event
+        lines.append(event)
+        ended = event["kind"] == "end"
+    assert ended and lines[-1] != lines[0], lines
+    (end,) = [item for item in lines if isinstance(item, dict) and item["kind"] == "end"]
+    assert end["exit_code"] == code, lines
+    return lines, document
+
+
+def sync_fixed(
+    item: Any, run_id: str, places: dict[Path, str]
+) -> Any:
+    """``item`` in :func:`fixed`'s form, every event's instant and other minted id too."""
+    import re
+
+    wrapped = {"run_id": run_id, "item": item}
+    text = json.dumps(fixed(wrapped, places)["item"])
+    text = re.sub(r'"at": "[^"]*"', f'"at": "{INSTANT}"', text)
+    seen: dict[str, str] = {}
+    for found in re.findall(MINTED_ID, text):
+        seen.setdefault(found, OTHER_ID.format(len(seen) + 1))
+    for real, name in seen.items():
+        text = text.replace(real, name)
+    made = json.loads(text)
+    if isinstance(made, dict) and "envelope" in made:
+        made["started"] = made["ended"] = INSTANT
+    return made
+
+
+def sync_to_the_gate(machine, patch, tail) -> None:
+    from tests.test_sync_land import _ready
+
+    _ready(machine, patch, "101", "102")
+
+
+def sync_to_the_acknowledgment(machine, patch, tail) -> None:
+    from tests.test_sync_land import _backup_missing, _ready
+
+    _ready(machine, patch, "101")
+    tail.landing = _backup_missing
+
+
+def sync_with_nothing_to_land(machine, patch, tail) -> None:
+    from tests.intake.test_workers import owned
+    from tests.test_sync_land import _ready
+
+    cfg, _script = _ready(machine, patch, "101")
+    owned(cfg.library.root, "Artist 101 - Title 101.flac")
+
+
+def sync_with_open_passes(machine, patch, tail) -> None:
+    from tests.test_sync_all import bind_playlists
+    from tests.test_sync_land import _enqueue
+
+    cfg, _script = machine
+    for run_id in ("run-fixture-one", "run-fixture-two"):
+        _enqueue(cfg, "intake.playlist", {"source": f"pl-{run_id}", "run_id": run_id}, "101")
+    bind_playlists(patch)
+
+
+def sync_refused_with_rekordbox_open(machine, patch, tail) -> None:
+    from cratekit.core import rb_writer
+    from tests.test_sync_land import _ready
+
+    _ready(machine, patch, "101")
+    patch.setattr(rb_writer, "rekordbox_running", lambda: True)
+
+
+#: Each ending the app reads, and the ``stopped_at`` its envelope carries.
+SYNC_ENDINGS: dict[str, tuple[Callable[..., None], str | None]] = {
+    "sync_land_gate": (sync_to_the_gate, "intake.land.native"),
+    "sync_land_acknowledgment": (sync_to_the_acknowledgment, "backup-acknowledgment-missing"),
+    "sync_land_nothing": (sync_with_nothing_to_land, "missing"),
+    "sync_land_open_passes": (sync_with_open_passes, "sync"),
+    # Refused before the chain began, so its envelope carries no summary.
+    "sync_land_refused": (sync_refused_with_rekordbox_open, None),
+}
+
+
+def sync_stopped_at(document: dict[str, Any]) -> str | None:
+    """The summary's ``stopped_at``, or None when the envelope carries no summary."""
+    detail = (document.get("cause") or {}).get("detail") or {}
+    data = detail.get("sync_land") or document.get("data") or {}
+    return (data.get("summary") or {}).get("stopped_at")
+
+
+@pytest.mark.parametrize("name", sorted(SYNC_ENDINGS))
+def test_each_sync_ending_is_what_the_pass_emits(name, sync_machine, monkeypatch, places):
+    machine, tail = sync_machine
+    prepare, stopped_at = SYNC_ENDINGS[name]
+    prepare(machine, monkeypatch, tail)
+    events, document = sync_pass()
+    assert sync_stopped_at(document) == stopped_at, document
+    texts = {name: text_of(sync_fixed(document, document["run_id"], places))}
+    if name == "sync_land_gate":
+        kept = [event for event in events if isinstance(event, dict)]
+        steps = [event["index"] for event in kept if event["kind"] == "step"]
+        assert steps == sorted(steps) and len(steps) > 3, events
+        assert any(event["kind"] == "job" for event in kept), events
+        # Each line as the app reads it: an event as one compact line of JSON.
+        stream = [
+            item if isinstance(item, str) else json.dumps(item, sort_keys=True)
+            for item in sync_fixed(events, document["run_id"], places)
+        ]
+        texts[SYNC_STREAM] = json.dumps(stream, indent=2) + "\n"
+    for fixture, text in texts.items():
+        assert RUN_ID in text and "id-fixture" not in fixture
+        for path in places:
+            assert str(path) not in text, path
+        if os.environ.get("REGEN") == "1":
+            (FIXTURES / f"{fixture}.json").write_text(text, encoding="utf-8")
+        check(fixture, text, FIXTURES)
+
+
+# ---------------------------------------------------------------------------
+# The gate view (U968): ``crate run show`` on a gate of another verb, a cut
+# screen and a missing one, ``run decide --actor app`` refused because the
+# offer moved or the continued verb found it stale, and ``session ack --as
+# app`` minted and refused too old. The
+# landing at each verdict is ``tests/test_app_gate_fixtures.py``'s, since the
+# native landing's fixtures share this file's names.
+# ---------------------------------------------------------------------------
+
+#: A digest as a plan or a file is bound by: a plan's sixteen hex digits, a
+#: file's sixty four, either under ``sha256:``, put in fixed form in order.
+DIGEST = r"(?<![0-9a-f])(?:sha256:)?(?:[0-9a-f]{64}|[0-9a-f]{16})(?![0-9a-f])"
+DIGEST_FIXTURE = "digest-fixture-{}"
+#: The row a landing's playlist would be given, which rekordbox's ids make random.
+PLAYLIST_ROW = r"\(row [0-9]+\)"
+#: An instant as a verb writes one off the real clock: a record's, a screen's, an ack's.
+INSTANT_TEXT = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\+00:00|Z)"
+TO_SLIM = ["profile", "set", "slim"]
+
+
+def gate_fixed(document: dict[str, Any], places: dict[Path, str]) -> dict[str, Any]:
+    """``document`` in :func:`sync_fixed`'s form, its digests and every instant too.
+
+    An age is kept to the whole day, since the ages read the real clock.
+    """
+    import re
+
+    text = json.dumps(sync_fixed(document, document["run_id"], places))
+    seen: dict[str, str] = {}
+    for found in re.findall(DIGEST, text):
+        seen.setdefault(found, DIGEST_FIXTURE.format(len(seen) + 1))
+    for real, name in seen.items():
+        text = text.replace(real, name)
+    text = re.sub(INSTANT_TEXT, INSTANT, text)
+    # An actor derived from the machine names its account and host.
+    text = text.replace(json.dumps(session_ack.derive_actor()), json.dumps(ACTOR))
+    # A staged file's size is the platform encoder's, so a Mac and a Linux run differ.
+    text = re.sub(r'(FileSize(?:\\?": | = ))[0-9]+', r"\g<1>1000", text)
+    # A playlist the plan would mint takes a random row id.
+    text = re.sub(PLAYLIST_ROW, "(row 1)", text)
+    text = re.sub(
+        r'"age_seconds": ([0-9.]+)',
+        lambda match: f'"age_seconds": {round(float(match.group(1)) / 86400) * 86400}', text)
+    return json.loads(text)
+
+
+def _profile_at_its_gate() -> str:
+    """``profile set slim`` left at its gate, its run id."""
+    document = emitted(TO_SLIM)
+    assert document["cause"]["reason"] == "decision-required", document
+    return document["run_id"]
+
+
+def _shown(run_id: str) -> dict[str, Any]:
+    document = emitted(["run", "show", run_id])
+    assert document["data"]["summary"]["gate"] is not None, document
+    return document
+
+
+def run_show_other_verb(library: Path) -> dict[str, Any]:
+    document = _shown(_profile_at_its_gate())
+    gate = document["data"]["summary"]["gate"]
+    assert (gate["name"], gate["explicit"], gate["writes_database"]) == (
+        "profile.set.apply", False, False), gate
+    return document
+
+
+def run_show_missing(library: Path) -> dict[str, Any]:
+    """A run kept before screens were, so ``run show`` names the command that shows it."""
+    run_id = _profile_at_its_gate()
+    record = json.loads(gates.run_path(run_id).read_text())
+    del record["screens"]
+    gates.run_path(run_id).write_text(json.dumps(record))
+    document = _shown(run_id)
+    assert document["data"]["summary"]["gate"]["screen_missing"], document
+    return document
+
+
+def run_show_cut(library: Path) -> dict[str, Any]:
+    """A database writer's run left at its gate over a plan past the screen's limit."""
+    from tests.test_run_show_gate import _saved_cut_run
+
+    run_id, _owner = _saved_cut_run()
+    document = _shown(run_id)
+    gate = document["data"]["summary"]["gate"]
+    assert gate["cut"] and gate["writes_database"] is True, gate
+    return document
+
+
+def decide_moved(library: Path) -> dict[str, Any]:
+    """The app's answer over a digest the run no longer offers: refused, nothing recorded."""
+    run_id = _profile_at_its_gate()
+    document = emitted([
+        "--progress", "json", "run", "decide", run_id, "profile.set.apply", "apply",
+        "--actor", "app", "--expect-digest", "sha256:" + "0" * 64, "--continue",
+    ])
+    assert document["cause"]["reason"] == "decision-digest-mismatch", document
+    assert not gates.load(run_id).decisions, "the refused answer was recorded"
+    return document
+
+
+def decide_stale(library: Path) -> dict[str, Any]:
+    """The app's answer over the digest shown, recorded, then the continued verb finds the plan moved."""
+    from tests.test_app_answers_a_gate import _switch_off_by_hand
+
+    before = config.load().to_toml_dict()
+    run_id = _profile_at_its_gate()
+    shown = _shown(run_id)["data"]["summary"]["gate"]["digest"]
+    _switch_off_by_hand("analysis")
+    document = emitted([
+        "--progress", "json", "run", "decide", run_id, "profile.set.apply", "apply",
+        "--actor", "app", "--expect-digest", shown, "--continue",
+    ])
+    # The machine as it was, so a second run moves the plan the same way.
+    config.save(config.from_dict(before))
+    config.reset_cache()
+    assert document["cause"]["reason"] == "decision-stale", document
+    return document
+
+
+def _ack(ages: timedelta) -> dict[str, Any]:
+    """``session ack --as app`` with both backups that old, on the library's volume."""
+    with pytest.MonkeyPatch.context() as patch:
+        _mounts.recorded_volume(patch, config.load().library.root, doctor_machines.VOLUME)
+        cfg = config.load()
+        from cratekit.core import session
+
+        # Each mint is a first one, never one that finds the last still valid.
+        session.ack_path(cfg).unlink(missing_ok=True)
+        now = datetime.now(timezone.utc)
+        for portion in (backup_facts.Portion.FILES, backup_facts.Portion.DATABASE):
+            backup_facts.record(
+                cfg, portion, completed_at=now - ages, destination="/backups/fixture")
+        return emitted(["session", "ack", "--as", "app"])
+
+
+def ack_minted(library: Path) -> dict[str, Any]:
+    document = _ack(DAY)
+    summary = document["data"]["summary"]
+    assert (summary["recorded"], summary["decided_by"]) == (True, "app"), document
+    return document
+
+
+def ack_too_old(library: Path) -> dict[str, Any]:
+    document = _ack(9 * DAY)
+    assert document["cause"]["reason"] == "backup-acknowledgment-backup-too-old", document
+    assert document["cause"]["remediation"]["remedy"] == "run-backup", document
+    return document
+
+
+GATE_SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
+    "run_show_other_verb": run_show_other_verb,
+    "run_show_missing": run_show_missing,
+    "run_show_cut": run_show_cut,
+    "decide_moved": decide_moved,
+    "decide_stale": decide_stale,
+    "ack_minted": ack_minted,
+    "ack_too_old": ack_too_old,
+}
+
+
+@pytest.mark.parametrize("name", sorted(GATE_SCENARIOS))
+def test_each_gate_fixture_is_what_its_verb_emits(name, machine, places):
+    text = text_of(gate_fixed(GATE_SCENARIOS[name](machine), places))
+    if os.environ.get("REGEN") == "1":
+        (FIXTURES / f"{name}.json").write_text(text, encoding="utf-8")
+    check(name, text, FIXTURES)
+
+
+@pytest.mark.parametrize("name", sorted(GATE_SCENARIOS))
+def test_a_gate_fixture_holds_no_value_that_differs_per_run(name, machine, places):
+    """Two runs give one text, naming no temporary root, so the fixed form is whole."""
+    first = text_of(gate_fixed(GATE_SCENARIOS[name](machine), places))
+    second = text_of(gate_fixed(GATE_SCENARIOS[name](machine), places))
+    assert first == second
+    for path in places:
+        assert str(path) not in first and str(path.resolve()) not in first, path
 
 
 def check(name: str, text: str, directory: Path) -> None:
@@ -360,7 +798,10 @@ def test_the_fixtures_are_the_scenarios_and_nothing_else():
     A hidden file, the .DS_Store Finder leaves, is no fixture and is passed over.
     """
     listed = [path for path in FIXTURES.iterdir() if not path.name.startswith(".")]
-    assert sorted(path.stem for path in listed) == sorted(SCENARIOS), listed
+    from tests.test_app_gate_fixtures import LANDINGS
+
+    written = [*SCENARIOS, *SYNC_ENDINGS, SYNC_STREAM, *GATE_SCENARIOS, *LANDINGS]
+    assert sorted(path.stem for path in listed) == sorted(written), listed
     assert all(path.suffix == ".json" for path in listed), listed
 
 

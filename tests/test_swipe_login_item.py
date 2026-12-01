@@ -90,8 +90,21 @@ def probed(monkeypatch) -> list[int]:
     return asked
 
 
+#: What the fake ``tailscale status --json`` says for this Mac (U1011).
+TAILNET = {"BackendState": "Running", "Self": {"DNSName": "mac.example.ts.net."}}
+
+
 @pytest.fixture
-def mac(monkeypatch, crate, agents, probed) -> FakeLaunchd:
+def tailnet(monkeypatch) -> list[tuple[Any, str]]:
+    """The answer ``tailscale status`` gives, the real one never run; a test
+    replaces the one answer to say something else."""
+    answer: list[tuple[Any, str]] = [(TAILNET, "")]
+    monkeypatch.setattr(swipe_login, "tailscale_status", lambda: answer[0])
+    return answer
+
+
+@pytest.fixture
+def mac(monkeypatch, crate, agents, probed, tailnet) -> FakeLaunchd:
     launchd = FakeLaunchd()
     monkeypatch.setattr(schedule, "platform", lambda: schedule.MACOS)
     monkeypatch.setattr(schedule, "launchctl", launchd)
@@ -509,3 +522,57 @@ def test_launchd_unreadable_after_an_answered_bootout_keeps_the_plist(mac, agent
 def test_the_core_show_with_nothing_installed_probes_the_default_port(mac, agents, probed):
     envelope = exited(drive(["schedule", "show", "--swipe-serve"]))
     assert _summary(envelope)["port"] == service.DEFAULT_PORT and probed == [8473]
+
+
+# ── U1011: the Tailscale address the menu bar app shows ──────────────────────
+
+
+def test_installed_names_the_macs_tailscale_address(mac, agents):
+    envelope = exited(drive(["swipe", "serve", "--installed"]))
+    tailscale = envelope["data"]["summary"]["tailscale"]
+    assert tailscale == {"address": "https://mac.example.ts.net", "said": ""}
+    [row] = [r for r in envelope["data"]["checks"] if r["key"] == "swipe.tailscale"]
+    assert row["detail"] == "https://mac.example.ts.net" and row["status"] == "ok"
+
+
+@pytest.mark.parametrize(
+    ("answer", "said"),
+    [
+        ((None, "tailscale is not installed"), "tailscale is not installed"),
+        (({"BackendState": "Stopped", "Self": {"DNSName": "mac.example.ts.net."}}, ""),
+         "tailscale is not running (Stopped)"),
+        (({"BackendState": "Running", "Self": {"DNSName": ""}}, ""),
+         "tailscale gives this Mac no MagicDNS name"),
+        (({"BackendState": "Running"}, ""), "tailscale gives this Mac no MagicDNS name"),
+        (([], ""), "tailscale status printed no status"),
+    ],
+)
+def test_no_tailscale_address_says_why_and_is_never_a_clean_row(mac, agents, tailnet, answer, said):
+    tailnet[0] = answer
+    envelope = exited(drive(["swipe", "serve", "--installed"]))
+    assert envelope["data"]["summary"]["tailscale"] == {"address": None, "said": said}
+    [row] = [r for r in envelope["data"]["checks"] if r["key"] == "swipe.tailscale"]
+    assert row["status"] == "warn" and said in row["detail"]
+
+
+def test_the_tailscale_seam_says_a_missing_command(monkeypatch, tmp_path):
+    import shutil
+
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setattr(swipe_login, "TAILSCALE_PATHS", (str(tmp_path / "absent"),))
+    assert swipe_login.tailscale_status() == (None, "tailscale is not installed")
+
+
+def test_the_tailscale_seam_reads_a_command_and_says_its_failure(monkeypatch, tmp_path):
+    import shutil
+
+    fake = tmp_path / "tailscale"
+    fake.write_text('#!/bin/sh\n[ "$1 $2" = "status --json" ] || exit 9\n'
+                    'echo \'{"BackendState": "Running", "Self": {"DNSName": "m.ts.net."}}\'\n')
+    fake.chmod(0o755)
+    monkeypatch.setattr(shutil, "which", lambda name: str(fake))
+    assert swipe_login.tailscale_address() == {"address": "https://m.ts.net", "said": ""}
+    fake.write_text("#!/bin/sh\necho logged out >&2\nexit 1\n")
+    assert swipe_login.tailscale_status() == (None, "tailscale status answered 1, logged out")
+    fake.write_text("#!/bin/sh\necho not json\n")
+    assert swipe_login.tailscale_status() == (None, "tailscale status printed no JSON")

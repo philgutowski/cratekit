@@ -1,0 +1,89 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [
+      {
+        "detail": "rekordbox is closed and no backup is running",
+        "key": "sync.land.preflight",
+        "remedy": null,
+        "status": "ok",
+        "title": "preflight"
+      },
+      {
+        "detail": "the vocals module is off on this profile, so the pass does not ask whether the vocal model can score",
+        "key": "sync.land.vocal-model",
+        "remedy": null,
+        "status": "info",
+        "title": "vocal-model"
+      },
+      {
+        "detail": "sync all queued 1 job(s) under run id-fixture-1",
+        "key": "sync.land.sync",
+        "remedy": null,
+        "status": "ok",
+        "title": "sync"
+      },
+      {
+        "detail": "1 intake job(s) of run id-fixture-1 succeeded: id-fixture-2",
+        "key": "sync.land.intake",
+        "remedy": null,
+        "status": "ok",
+        "title": "intake"
+      },
+      {
+        "detail": "the pass listed nothing to download (owned 1, offered 0, missing and not nameable 0), so nothing is downloaded or landed",
+        "key": "sync.land.missing",
+        "remedy": null,
+        "status": "info",
+        "title": "missing"
+      }
+    ],
+    "summary": {
+      "commands": [
+        [
+          "crate",
+          "sync",
+          "all"
+        ],
+        [
+          "crate",
+          "intake",
+          "playlist",
+          "pl-a",
+          "--job",
+          "id-fixture-2"
+        ],
+        [
+          "crate",
+          "intake",
+          "missing",
+          "--run",
+          "id-fixture-1"
+        ]
+      ],
+      "download_refused": [],
+      "pass_run": "id-fixture-1",
+      "replaced": [],
+      "steps": [
+        "preflight",
+        "sync",
+        "intake",
+        "missing"
+      ],
+      "stopped_at": "missing",
+      "sync_run": "id-fixture-1",
+      "vocal_scoring": "off"
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "no_op",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "sync.land",
+  "warnings": []
+}

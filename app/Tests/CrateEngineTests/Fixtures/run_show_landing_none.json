@@ -1,0 +1,115 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [
+      {
+        "detail": "apply, abort",
+        "key": "gate.intake.land.native",
+        "remedy": "answer-decision",
+        "status": "open",
+        "title": "intake.land.native"
+      }
+    ],
+    "summary": {
+      "created": "2026-01-01T00:00:00+00:00",
+      "gate": {
+        "answer": "crate run decide id-fixture-1 intake.land.native <option>",
+        "continue": "crate --run id-fixture-1 intake land --name 2026-09-29_favourites",
+        "cut": null,
+        "digest": "digest-fixture-1",
+        "explicit": true,
+        "kind": "open",
+        "name": "intake.land.native",
+        "options": [
+          "apply",
+          "abort"
+        ],
+        "pins": {
+          "database": "/fixture/library/db/master.db"
+        },
+        "prompt": "Move these files into the library and add them to the collection?",
+        "screen_missing": null,
+        "shown": {
+          "adds": 1,
+          "already present": 0,
+          "analyze": "INBOX / Analyze, every added row, made",
+          "content link": "4242, carried by 2 of the library's 2 live rows",
+          "count": 1,
+          "device": "d-mine (master 1)",
+          "digest": "digest-fixture-1",
+          "dyn My Tag": "0 of 1 added row(s), each whose drift is at or above the cut 1.5 percent; 1 file(s) carry no drift reading and get no tag",
+          "files after landing": "nothing, the tree 'genre_energy' is on the xml bridge; cut it over with crate tree cutover genre_energy",
+          "folder": "/fixture/staging",
+          "items": [
+            {
+              "action": "add",
+              "from": "/fixture/staging/One.flac",
+              "row": {
+                "ArtistID": {
+                  "SearchStr": null,
+                  "name": "Probe",
+                  "row": "mint"
+                },
+                "ContentLink": 4242,
+                "FileNameL": "One.flac",
+                "FileSize": 1000,
+                "FileType": 5,
+                "FolderPath": "/fixture/library/Music/Processed_Tracks/2026/09_29_26 favourites/One.flac",
+                "GenreID": {
+                  "name": "Deep House",
+                  "row": "mint"
+                },
+                "Title": "01A - 124 - One",
+                "rb_file_id": "the landed file's inode number, read when the row is made"
+              },
+              "to": "/fixture/library/Music/Processed_Tracks/2026/09_29_26 favourites/One.flac"
+            }
+          ],
+          "lands in": "/fixture/library/Music/Processed_Tracks/2026/09_29_26 favourites",
+          "left empty for rekordbox": [
+            "Analysed",
+            "AnalysisDataPath",
+            "AnalysisUpdated",
+            "BPM",
+            "BitDepth",
+            "BitRate",
+            "CueUpdated",
+            "ImagePath",
+            "KeyID",
+            "SampleRate"
+          ],
+          "left in staging": 0,
+          "paths stored": "under the mounted path",
+          "playlist": "2026-09-29_favourites under INBOX (row 1)",
+          "reads and writes": "/fixture/library/db/master.db",
+          "rehearsal_verdict": {
+            "at": null,
+            "fields": [],
+            "lines": [],
+            "more_lines": 0,
+            "plan_digest": "digest-fixture-1",
+            "rehearsal_digest": null,
+            "rehearsal_run": null,
+            "verdict": "none"
+          },
+          "vox My Tag": "none, the library has no vocal calibration, so no score can be read against a cut; run crate analyze calibrate and then crate metadata mytags-vocals --apply"
+        },
+        "writes_database": true
+      },
+      "open_gate": "intake.land.native",
+      "run_id": "id-fixture-1",
+      "verb": "intake.land"
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "ok",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "run.show",
+  "warnings": []
+}

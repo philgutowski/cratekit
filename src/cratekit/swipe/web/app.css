@@ -73,7 +73,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  /* app.js sets --frame-height only where an iPhone's Home Screen app reports
+     a viewport shorter than its screen by its top inset (U1032). */
+  height: var(--frame-height, 100dvh);
   max-width: 520px;
   margin: 0 auto;
   padding: max(env(safe-area-inset-top), var(--top-floor)) max(14px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px, env(safe-area-inset-left));
@@ -200,7 +202,15 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 
 /* The deck. */
 
-.deck { flex: 1; min-height: 0; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+/* The deck shares the height (U1032): every gap grows with the screen between
+   a floor and a ceiling, so a tall phone gets air between the card, the
+   waveform, the answers and the four buttons, and a short one keeps its card.
+   The four buttons sit just above the bottom safe area. */
+.deck {
+  --gap: clamp(10px, 1.6dvh, 16px);
+  flex: 1; min-height: 0; flex-direction: column; gap: var(--gap);
+  padding-bottom: clamp(6px, 1.2dvh, 12px);
+}
 
 .stage {
   position: relative;
@@ -287,6 +297,18 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mac-status[data-waiting="true"] { color: var(--ink); font-weight: 600; }
+/* U1010: the counts waiting at the Mac's gate and one Approve, nothing else of the plan. */
+.approval {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin: 4px 0 0; font-size: 13px; color: var(--ink);
+}
+.approval[hidden] { display: none; }
+.approval-counts { margin: 0; }
+.approve {
+  min-height: 36px; padding: 0 16px; border-radius: 18px; border: 0;
+  background: var(--accent); color: #fff; font: inherit; font-weight: 600;
+}
+.approve:disabled { opacity: 0.5; }
 .row { display: flex; gap: 10px; margin-top: 10px; }
 .row .primary { width: auto; }
 #app[data-deck="loading"] .card, #app[data-deck="empty"] .card { visibility: hidden; }
@@ -303,6 +325,8 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 
 .timeline {
   flex: none;
+  /* Clear of the card's shadow, which falls below it. */
+  margin-top: clamp(2px, 0.7dvh, 6px);
   display: grid;
   grid-template-columns: 3.1em 1fr 3.4em;
   align-items: center;
@@ -328,15 +352,15 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 
 /* Vocals, energy and genre: large, so a thumb finds them without looking. */
 
-.judge { flex: none; display: grid; gap: 8px; }
-.vocals, .energy, .genre { display: grid; gap: 8px; }
+.judge { --row-gap: clamp(8px, 1.1dvh, 10px); flex: none; display: grid; gap: var(--row-gap); }
+.vocals, .energy, .genre { display: grid; gap: var(--row-gap); }
 .vocals { grid-template-columns: 1fr 1fr; }
 .energy { grid-template-columns: 1fr 1fr 1fr; }
 .big:disabled { opacity: 0.45; }
 .genre { grid-template-columns: 1fr 56px; }
 .big {
   position: relative;
-  min-height: 56px;
+  min-height: clamp(56px, 6.6dvh, 60px);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 4px 10px;
   border: 1.5px solid var(--line);
@@ -357,7 +381,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 .actions {
   flex: none;
   display: flex; justify-content: space-evenly; align-items: center;
-  padding-top: 2px;
+  padding-top: clamp(2px, 0.6dvh, 6px);
 }
 .act {
   display: grid; place-items: center;
@@ -467,7 +491,9 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 @media (max-height: 640px) {
   .topbar { height: 44px; }
   /* Three rows of answers (U1023): tighter, and an empty tag takes no line. */
-  .judge, .vocals, .energy, .genre { gap: 6px; }
+  .deck { --gap: 10px; }
+  .timeline { margin-top: 0; }
+  .judge { --row-gap: 6px; }
   .big { min-height: 40px; padding: 2px 8px; font-size: 16px; }
   .big .tag { min-height: 0; }
   .act { width: 52px; height: 52px; }

@@ -22,7 +22,8 @@ The rules are :mod:`cratekit.swipe.apply`'s; this is the order a person meets th
 
 A swipe up is planned, shown, rehearsed and approved with the dislikes, in
 the one digest behind the one gate (U992), and so is a genre chosen on the
-phone, through ``tag set``'s own planner and writer (U1000).
+phone, through ``tag set``'s own planner and writer (U1000), and an energy band
+chosen on the phone, through ``organize mirror-edits``' band move (U1024).
 
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer.
@@ -36,7 +37,7 @@ from typing import Any
 from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome
-from cratekit.swipe import answers, favourites, genres, marks, plan, store, vocals
+from cratekit.swipe import answers, energies, favourites, genres, marks, plan, store, vocals
 from cratekit.swipe import apply as engine
 
 #: The explicit gate a disliked row's removal and its file's move are asked behind.
@@ -62,6 +63,9 @@ RECORDS_UNREADABLE = "swipe-apply-records-unreadable"
 
 #: A genre chosen whose file did not take; its answer waits (U1000).
 GENRE_WAITS = "swipe-apply-genre-waits"
+
+#: An energy band chosen whose file did not take; its answer waits (U1024).
+ENERGY_WAITS = "swipe-apply-energy-waits"
 
 
 def build_apply(parser: argparse.ArgumentParser, entry: Any) -> None:
@@ -99,6 +103,10 @@ def _item(planned: engine.ApplyPlan, one: plan.Planned) -> dict[str, Any]:
         item.update(month=planned.favoured.month(one), genre=_genres(planned, one))
     if one.dealt.kind is answers.Kind.GENRE:
         item.update(chosen=one.dealt.value, change=genres.said(planned.genred).get(one.arrival, ""))
+    if one.dealt.kind is answers.Kind.ENERGY:
+        item.update(
+            chosen=one.dealt.value, change=energies.said(planned.energised).get(one.arrival, "")
+        )
     return item
 
 
@@ -115,7 +123,7 @@ def payload(planned: engine.ApplyPlan) -> dict[str, Any]:
                 kind: sum(1 for item in items if item["action"] == kind)
                 for kind in (
                     plan.OFFERED, engine.FINISH, favourites.FAVOURITE, vocals.VOCALS, genres.GENRE,
-                    plan.MARKED,
+                    energies.ENERGY, plan.MARKED,
                     plan.KEPT, plan.LEFT, plan.NO_EFFECT,
                 )
             },
@@ -140,6 +148,7 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
 
     added = planned.favoured.added
     changed = genres.said(planned.genred)
+    banded = energies.said(planned.energised)
     return {
         "offered": [shown(one) for one in planned.offered],
         "to finish": [f"{shown(one)} ({engine.STOPPED})" for one in planned.finishing],
@@ -147,7 +156,7 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             f"{shown(one)} ({one.why}"
             + (f": {', '.join(one.kept_by)}" if one.kept_by else "")
             + ")"
-            for one in (*planned.swiped.answers, *planned.genred.answers)
+            for one in (*planned.swiped.answers, *planned.genred.answers, *planned.energised.answers)
             if one.answer == plan.KEPT
         ],
         "favourites": [f"{shown(one)} (into {into(one)})" for one in planned.favoured.placed],
@@ -155,6 +164,10 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
         "genres": [
             f"{shown(one)} ({changed.get(one.arrival, one.dealt.value)})"
             for one in planned.genred.placed
+        ],
+        "energy bands": [
+            f"{shown(one)} ({one.dealt.value}: {banded.get(one.arrival, '')})"
+            for one in planned.energised.placed
         ],
         "no effect or left": [
             f"{shown(one)} ({one.answer}, {one.why})"
@@ -214,7 +227,11 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "Then, still before any row leaves, each genre chosen on the phone written as crate "
             "tag set writes it: the file's genre tag, then the row's genre once the file reads "
             "back, and the genre folder it leaves recorded for crate adopt move; a file that "
-            "does not take leaves its answer waiting. And each liked or marked track put in "
+            "does not take leaves its answer waiting. Then each energy band chosen on the phone "
+            "moved as organize mirror-edits moves a band: the file's energy level, the nearest "
+            "inside the band, with its hand mark, so no restamp or landing writes the model's "
+            "level over it, then its routing tree memberships, the row's genre untouched; a "
+            "file that does not take leaves its answer waiting. And each liked or marked track put in "
             "Liked or Disliked, at the playlist root, made the first time it is needed, and "
             "each whose answer changed taken out. A marked dislike removes nothing and reads kept"
         ),
@@ -235,10 +252,8 @@ def _preconditions(cfg: config.Config) -> None:
     session.assert_backup_acknowledged(cfg)
 
 
-def swipe_apply(ctx) -> Envelope:
-    """Plan, rehearse, ask, and only on ``apply`` remove, trash and settle."""
-    cfg = config.load()
-    only_swipes = bool(getattr(ctx.args, "unattended", False))
+def _waiting(cfg: config.Config, *, only_swipes: bool) -> tuple[Any, Any, Any, Any]:
+    """The answers, the rule's context and the session records a plan reads."""
     with store.open_store(cfg) as held:
         history = store.history(held)
         context = store.read_context(held, cfg)
@@ -247,25 +262,55 @@ def swipe_apply(ctx) -> Envelope:
         # handle, so the three plans compare (U994).
         history = engine.unattended(history)
     records, unreadable = session.scan_log(cfg)
-    warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
-    if not engine.waiting_work(history, records, context):
-        return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
-    asked = {
+    return history, context, records, unreadable
+
+
+def _asked(cfg: config.Config, records: Any, *, remake: bool, only_swipes: bool) -> dict[str, Any]:
+    return {
         "declared": active_taxonomy.load(cfg),
         "registry": tree_registry.read(cfg),
         "records": records,
-        "remake": bool(getattr(ctx.args, "remake", False)),
+        "remake": remake,
         # U1003. An unattended pass writes no Liked or Disliked (CLAUDE.md).
         "mirror": not only_swipes,
     }
+
+
+def _planned(cfg: config.Config, history: Any, context: Any, asked: dict[str, Any], *,
+             files: bool) -> engine.ApplyPlan:
+    """The plan, made on a read only copy, which refuses rekordbox and its agent."""
     from cratekit.deletion import run as deletion_run
 
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
         planned = engine.plan_apply(cfg, copy, history=history, context=context, **asked)
-        if planned.offered or planned.finishing:
+        if files and (planned.offered or planned.finishing):
             # BEFORE THE GATE, what would stop the files once the rows are gone; a pass
             # that only makes favourites or tags moves no file (U992).
             deletion_run.assert_files_answerable(cfg, copy)
+    return planned
+
+
+def waiting_plan(cfg: config.Config) -> engine.ApplyPlan:
+    """The plan ``crate swipe apply`` would offer now, read only and by the same code, so
+    a phone's counts carry the digest the verb's gate then offers (U1010); empty when
+    nothing waits. Rekordbox running refuses, as the verb's copy does."""
+    history, context, records, _unreadable_records = _waiting(cfg, only_swipes=False)
+    if not engine.waiting_work(history, records, context):
+        return engine.ApplyPlan()
+    asked = _asked(cfg, records, remake=False, only_swipes=False)
+    return _planned(cfg, history, context, asked, files=False)
+
+
+def swipe_apply(ctx) -> Envelope:
+    """Plan, rehearse, ask, and only on ``apply`` remove, trash and settle."""
+    cfg = config.load()
+    only_swipes = bool(getattr(ctx.args, "unattended", False))
+    history, context, records, unreadable = _waiting(cfg, only_swipes=only_swipes)
+    warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
+    if not engine.waiting_work(history, records, context):
+        return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
+    asked = _asked(cfg, records, remake=bool(getattr(ctx.args, "remake", False)), only_swipes=only_swipes)
+    planned = _planned(cfg, history, context, asked, files=True)
     data = payload(planned)
     if not planned.anything:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
@@ -382,6 +427,8 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"made favourites; {len(done.genred.applied)} genre(s) chosen applied, "
                 f"{done.genred.files} file(s) and "
                 f"{sum(one.written for one in done.genred.written)} row(s) written; "
+                f"{len(done.energised.applied)} energy band(s) chosen applied, "
+                f"{done.energised.left} band membership(s) left and {done.energised.joined} joined; "
                 f"{len(done.settled)} answer(s) kept or of "
                 f"no effect, each with its reason; {len(done.voiced)} vocals answer(s) applied, "
                 f"{done.tagged.get('written', 0)} vocal My Tag(s) added and "
@@ -420,6 +467,21 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                     + "; ".join(
                         f"{one.dealt.artist} - {one.dealt.title} ({one.dealt.value})"
                         for one in done.genred.unwritten
+                    )
+                ),
+            }
+        )
+    if done.energised.unwritten:
+        found.append(
+            {
+                "code": ENERGY_WAITS,
+                "message": (
+                    f"{len(done.energised.unwritten)} energy band(s) chosen not written, since the "
+                    f"file did not read back carrying the level and its mark, so its memberships "
+                    f"stay and the answer waits for the next pass: "
+                    + "; ".join(
+                        f"{one.dealt.artist} - {one.dealt.title} ({one.dealt.value})"
+                        for one in done.energised.unwritten
                     )
                 ),
             }
@@ -468,4 +530,4 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
     return found
 
 
-__all__ = ["APPLIED", "CONFIRM_GATE", "GENRE_SKIPPED", "GENRE_WAITS", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]
+__all__ = ["APPLIED", "CONFIRM_GATE", "ENERGY_WAITS", "GENRE_SKIPPED", "GENRE_WAITS", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "waiting_plan", "warnings_of"]

@@ -774,6 +774,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # file moved; the whitelist governs rows and cannot see that write.
         "anlz-modified": ExitCode.REFUSED_BY_POLICY,
         "lossy-refused": ExitCode.REFUSED_BY_POLICY,
+        # U964. An answer the menu bar app recorded on a landing whose rehearsal
+        # differs in what is written, or was never kept: a person decides.
+        "rehearsal-verdict-refused": ExitCode.REFUSED_BY_POLICY,
         # ── Lifecycle ──
         "cancelled": ExitCode.INTERRUPTED,
         # ── U19's refusals, appended ──
