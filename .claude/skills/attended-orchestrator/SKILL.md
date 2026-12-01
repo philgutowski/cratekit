@@ -126,8 +126,9 @@ prompt nobody saw).
 - **For a phone card, the way in.** Tailscale running on the Mac and
   `tailscale serve status` showing the front before `crate swipe serve`; at
   sitting 114 it had stopped and the phone said only "Loading what the mac
-  recorded". Until U1032 lands, the swipe service's own process cannot reach
-  the library volume's Trash, so an unattended removal leaves its file.
+  recorded". Until a cloud card gives the swipe service's own process the
+  library volume's Trash, it cannot reach it, so an unattended removal
+  leaves its file; read the board for whether one has landed.
 
 **2. Triage every open attended card by what it waits on.** For each card
 not runnable now, name the one thing it waits on, then decide whether this
@@ -143,7 +144,7 @@ sitting can supply it itself:
   session and named in the record, at his word at sitting 114 ("pick one
   yourself for testing"). A throwaway a removal must take carries no My Tag:
   no voice, or the landing tags it `vox`, and a steady tempo, or it is
-  marked `dyn`; a removal keeps every row a My Tag names (A252). A metronome
+  marked `dyn`; a removal keeps every row a My Tag names. A metronome
   track served at sitting 114 where a sung and a rubato one did not. Say exactly what the stand in proves, and count it
   toward a card's Done when only where that Done when accepts it. A card
   that names a real track, a real removal, a real night or his ears is not
@@ -334,7 +335,7 @@ busy on something else, and never another builder's thread (CLAUDE.md, other
 builders share the board).
 
 **Who does what.** The orchestrator alone: desktop control, rekordbox, the
-steps it gives Phillip for the streaming app, the answer `apply` on any
+account edits it makes on the streaming site, the answer `apply` on any
 gate over the live library or the account, `crate backup run`, `crate session ack`, every commit, push, card
 comment and card close. Workers: the macOS battery, sweeps and reads on
 copies in the volume copies folder, building a disposable copy with library
@@ -468,18 +469,19 @@ rekordbox constraint allows, puts it back to Phillip's standard afterwards,
 and a screenshot confirms it. If the pass lands nothing, record that and
 leave the cards that needed files open, saying so.
 
-**Checks that need a change on Phillip's account (Phillip's hands, asked
-at readiness).** Where a card says Phillip should act in an app, the choice
-is the session's: pick the safest candidate the card allows (one on no
-playlist of his own and not among his favourites), note it, give him the
-change and its undo in the batched step readiness asks, run the check with
-rekordbox gone, then read the check once more after his undo to show it.
-An undo he never confirms is recorded and named in the closing report as
-his. Never buy, delete, unfollow, or send anything
+**Checks that need a change on the account (the session's, on the
+streaming site).** Where a card says Phillip should act in an app, the
+choice is the session's: pick the safest candidate the card allows (one on
+no playlist of his own and not among his favourites), note it, make the
+change on the streaming site itself, as section 2 says, run the check with
+rekordbox gone, make the undo, then read the check once more to show it.
+An undo the session could not make is recorded and named in the closing
+report as his. A change to a playlist of his own stays his, asked at
+readiness. Never buy, delete, unfollow, or send anything
 outside the project.
 
 **The fork comes before or after every live write, never between.**
-`crate fork` holds the library's session lock while it copies, and takes a
+`crate fork --target DIRECTORY` holds the library's session lock while it copies, and takes a
 database snapshot newer than the database's last change, so a live write
 during it is refused, and one before it needs a fresh backup first. It
 copies with `rclone copy` and deletes nothing on the target; old files there
@@ -487,8 +489,8 @@ are the owner's to clear. A rename to the first drive's name mounts it beside
 the library under the same name with a number, so eject it the moment the
 fork ends.
 
-**`swipe unlist` reads the account whole on every run.** Until U1033 lands
-it reads every synced playlist from scratch (about 2,300 calls at 743
+**`swipe unlist` reads the account whole on every run.** Until a cloud card
+makes it keep what it read, it reads every synced playlist from scratch (about 2,300 calls at 743
 playlists, sitting 114) and keeps nothing from a run a ceiling or the hour
 stopped. Run it once, with `--calls 3000`, when the account's hour has its
 3,375 reads free (`crate doctor`'s `provider.budget` names when), and never

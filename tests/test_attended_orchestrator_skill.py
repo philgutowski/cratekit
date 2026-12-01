@@ -410,13 +410,15 @@ def test_new_music_is_checked_before_a_sitting_plans_on_it(text):
     assert "`crate intake missing --job JOB_ID`" in new
 
 
-def test_the_streaming_app_is_phillips_and_its_steps_are_batched(text, flat):
-    """U1029: desktop control refuses the streaming app by policy, with no override."""
-    app = _section(text, "**The streaming app is Phillip's.**")
-    assert "Desktop control refuses it by policy, with no override" in app
-    assert "Readiness says so, and batches every account playlist edit" in app
-    assert "into as few steps as it can" in app
-    assert "none waits on him later" in app
+def test_the_session_makes_its_own_account_edits_on_the_streaming_site(text, flat):
+    """Sitting 114 reversed U1029: the browser tool is signed in to the streaming
+    site, so the session makes its own throwaway account edits there and asks
+    Phillip for none; desktop control still never drives the streaming app."""
+    site = _section(text, "**The streaming account is reached through its website.**")
+    assert "Desktop control refuses the streaming desktop app by policy, with no override" in site
+    assert "makes its own account edits there and asks him for none of them" in site
+    assert "keep what the session makes private, undo it where the card says" in site
+    assert "Only a change to a playlist of Phillip's own is his." in site
     # No line still sends desktop control into the streaming app.
     assert "desktop control for rekordbox, the streaming app" not in flat
     assert "the streaming app and every app dialog need it" not in flat
@@ -427,13 +429,22 @@ def test_the_streaming_app_is_phillips_and_its_steps_are_batched(text, flat):
     who = _section(text, "**Who does what.**")
     orchestrator = who[: who.index("Workers:")]
     assert "rekordbox, the streaming app" not in orchestrator
-    assert "the steps it gives Phillip for the streaming app" in orchestrator
-    account = _section(text, "**Checks that need a change on Phillip's account")
-    assert "give him the change and its undo in the batched step readiness asks" in account
-    assert "make the change, run the check" not in account
-    assert "An undo he never confirms is recorded" in account
-    triage = flat[flat.index("**Supply it.**") : flat.index("**Needs Phillip.**")]
-    assert "account" not in triage
+    assert "the account edits it makes on the streaming site" in orchestrator
+    # No line still hands Phillip an account step but a playlist of his own.
+    for gone in ("batched streaming app step", "give him the change and its undo",
+                 "the steps it gives Phillip for the streaming app"):
+        assert gone not in flat, gone
+    account = _section(text, "**Checks that need a change on the account")
+    assert "make the change on the streaming site itself" in account
+    assert "make the undo, then read the check once more to show it" in account
+    assert "An undo the session could not make is recorded" in account
+    assert "A change to a playlist of his own stays his" in account
+    assert "Never buy, delete, unfollow, or send anything outside the project" in account
+    needs = flat[flat.index("**Needs Phillip.**") : flat.index("**Needs the world.**")]
+    assert "a change to a playlist of his own" in needs
+    assert "account" not in needs
+    supply = flat[flat.index("**Supply it.**") : flat.index("**Needs Phillip.**")]
+    assert "a throwaway on the account, made by the session on the streaming site" in supply
 
 
 def test_a_step_for_his_hands_is_a_numbered_list_of_single_actions(text):
