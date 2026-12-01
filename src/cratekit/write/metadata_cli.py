@@ -433,14 +433,15 @@ def build_mytags_vocals(parser, entry) -> None:
 def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
     """Plan, and with ``--apply`` add, the vocal My Tags.
 
-    ``hand`` reads each row's standing vocals answer for a configuration (U999);
-    the modules layer passes it, since this layer may not read the answers store.
+    ``hand`` reads each row's standing vocals answer for a configuration and
+    this handle (U999); the modules layer passes it, since this layer may not
+    read the answers store.
     """
     cfg = load_config(_ORIGIN)
-    answers = hand(cfg) if hand is not None else {}
     writing = bool(getattr(ctx.args, "apply", False))
     db = _open(cfg, writing=writing)
     try:
+        answers = hand(cfg, db) if hand is not None else {}
         # One walk, kept beside the plan so the refusal names its prefixes.
         survey = _survey(cfg, db)
         # A majority unmapped refuses plan and apply alike, before the apply flag

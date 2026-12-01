@@ -1606,8 +1606,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   and a short drag springs back and answers nothing. Four buttons give the
   same answers.
 - **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
-  model's answer and any hand answer; a hand answer outranks the model once
-  `crate swipe apply` applies it. The genre button verifies the genre with
+  model's answer and any hand answer; a hand answer outranks the model from
+  the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens the active taxonomy's genres to choose
   another. Neither moves the card on.
 - **Always a track ready.** At least three tracks wait with their clips and

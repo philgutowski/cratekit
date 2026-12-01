@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.core import rb_writer, tags
+from cratekit.core import locations, rb_writer, tags
 from cratekit.core.exit_codes import ExitCode
 from cratekit.swipe import answers, apply_cli, store, vocals
 from cratekit.swipe import apply as engine
@@ -75,12 +75,15 @@ def test_a_hand_answer_outranks_the_score_and_gender_stays_the_models():
 # metadata mytags-vocals reads the hand answer first
 
 
-def _hand(cfg, *rows: tuple[str, str], phone_time: str = "2026-12-01T10:00:0{index}Z", tag: str = "v") -> None:
-    """Record vocals answers straight into the answers store, as ``swipe record`` would."""
+def _hand(ready, *rows: tuple[str, str], phone_time: str = "2026-12-01T10:00:0{index}Z",
+          tag: str = "v", title: str = "voiced.flac") -> None:
+    """Record vocals answers on the voiced row straight into the answers store, as ``swipe
+    record`` would, dealt as the row is unless ``title`` says otherwise."""
+    cfg, audio, _db = ready
     batch = [
         answers.Answer(
             phone="phone-a", answer_id=f"{tag}{index}", content_id=content_id,
-            artist="", title=f"track {content_id}", location=f"loc {content_id}",
+            artist="", title=title, location=locations.location_url(audio),
             kind=answers.Kind.VOCALS, value=value,
             phone_time=answers.phone_instant(phone_time.format(index=index)),
         )
@@ -88,6 +91,11 @@ def _hand(cfg, *rows: tuple[str, str], phone_time: str = "2026-12-01T10:00:0{ind
     ]
     with store.open_store(cfg) as held:
         store.record(held, batch, now="2026-12-01T11:00:00Z")
+
+
+def _decided() -> dict[str, str]:
+    """Each row the plan of ``metadata mytags-vocals`` says a person decided, and how."""
+    return {item["content_id"]: item["decided"] for item in _plan()["items"] if "decided" in item}
 
 
 def _plan(expected: ExitCode = ExitCode.OK, *extra: str) -> dict:
@@ -98,7 +106,7 @@ def _plan(expected: ExitCode = ExitCode.OK, *extra: str) -> dict:
 
 def test_a_hand_no_on_a_high_score_is_never_tagged_and_the_screen_names_it(ready):
     cfg, audio, db_path = ready
-    _hand(cfg, ("3", NO))
+    _hand(ready, ("3", NO))
     data = _plan()
     assert data["items"] == [{"content_id": "3", "values": [], "path": str(audio), "decided": NO}]
     assert data["totals"]["decided"] == 1
@@ -113,7 +121,7 @@ def test_a_hand_yes_on_a_low_score_is_tagged_with_the_models_gender_and_a_rerun_
     cfg, audio, db_path = ready
     assert tags.write_tags(audio, {"voxlevel": 1})
     assert _plan()["items"] == []
-    _hand(cfg, ("3", YES))
+    _hand(ready, ("3", YES))
     before = _sha(audio)
     applied = _plan(ExitCode.OK, "--apply")
     assert applied["items"] == [
@@ -129,19 +137,27 @@ def test_a_hand_yes_on_a_low_score_is_tagged_with_the_models_gender_and_a_rerun_
 
 def test_a_later_answer_replaces_an_earlier_one(ready):
     cfg, _audio, _db = ready
-    _hand(cfg, ("3", YES), ("3", NO))
-    assert mytags.hand_answers(cfg) == {"3": NO}
-    _hand(cfg, ("3", YES), phone_time="2026-12-01T10:00:5{index}Z", tag="w")
-    assert mytags.hand_answers(cfg) == {"3": YES}
+    _hand(ready, ("3", YES), ("3", NO))
+    assert _decided() == {"3": NO}
+    _hand(ready, ("3", YES), phone_time="2026-12-01T10:00:5{index}Z", tag="w")
+    assert _decided() == {"3": YES}
+
+
+def test_an_answer_about_a_row_no_longer_the_track_shown_is_not_read(ready):
+    cfg, _audio, db_path = ready
+    _hand(ready, ("3", YES), title="another title")
+    assert _decided() == {}
+    assert "decided" not in _plan(ExitCode.OK, "--apply")["items"][0]
+    assert _carried(db_path, "3") == {"vox", "male vox"}
 
 
 def test_an_answer_settled_as_of_no_effect_stands_for_nothing(ready):
     cfg, _audio, _db = ready
-    _hand(cfg, ("3", NO))
+    _hand(ready, ("3", NO))
     with store.open_store(cfg) as held:
         (one,) = store.history(held)
         store.settle(held, [one.arrival], answers.State.NO_EFFECT, "already removed")
-    assert mytags.hand_answers(cfg) == {}
+    assert _decided() == {}
     assert "3" in {item["content_id"] for item in _plan()["items"]}
 
 
@@ -149,7 +165,7 @@ def test_no_store_is_no_answers_and_none_is_made(ready):
     cfg, _audio, _db = ready
     path = store.store_path(cfg)
     assert not path.exists()
-    assert mytags.hand_answers(cfg) == {}
+    assert mytags.hand_answers(cfg, None) == {}
     assert _plan()["totals"]["decided"] == 0
     assert not path.exists()
 
@@ -157,12 +173,13 @@ def test_no_store_is_no_answers_and_none_is_made(ready):
 # swipe apply plans each waiting vocals answer in its one plan
 
 
-def _vocals_batch(tmp_path, cfg, *rows: tuple[str, str, str]) -> str:
+def _vocals_batch(tmp_path, cfg, *rows: tuple[str, str, str], title: str = "track {}") -> str:
     """A batch of (row, kind, value) answers as the phone sends them, dealt as the row is."""
     path = tmp_path / "vocals-batch.json"
     path.write_text(json.dumps({"version": answers.BATCH_VERSION, "answers": [
         {"phone": "phone-a", "id": f"b{index}", "content_id": content_id, "artist": "",
-         "title": f"track {content_id}", "location": f"{cfg.library.root}/Music/track {content_id}.flac",
+         "title": title.format(content_id),
+         "location": f"{cfg.library.root}/Music/track {content_id}.flac",
          "kind": kind, **({"value": value} if value else {}),
          "phone_time": f"2026-12-01T10:00:0{index}Z"}
         for index, (content_id, kind, value) in enumerate(rows)
@@ -170,8 +187,8 @@ def _vocals_batch(tmp_path, cfg, *rows: tuple[str, str, str]) -> str:
     return str(path)
 
 
-def _record(tmp_path, cfg, *rows: tuple[str, str, str]) -> None:
-    code, out = drive(["swipe", "record", _vocals_batch(tmp_path, cfg, *rows)])
+def _record(tmp_path, cfg, *rows: tuple[str, str, str], title: str = "track {}") -> None:
+    code, out = drive(["swipe", "record", _vocals_batch(tmp_path, cfg, *rows, title=title)])
     assert code == int(ExitCode.OK), out
 
 
@@ -239,8 +256,11 @@ def test_a_hand_no_on_a_tagged_row_is_left_waiting_and_nothing_is_written(
     assert item["kept_by"] == ["vox", "male vox"]
     assert Path(cfg.library.db_path).read_bytes() == before
     assert _states(cfg) == {"2": ("waiting", "")}
-    # mytags-vocals never adds the tag back over it, whatever the score.
-    assert mytags.hand_answers(cfg) == {"2": NO}
+    # mytags-vocals reads it first, so it never adds the tag back over it.
+    with store.open_store(cfg) as held:
+        history = store.history(held)
+    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
+        assert vocals.hand_answers(copy, history) == {"2": NO}
 
 
 def test_a_vocals_answer_on_a_row_this_pass_removes_is_of_no_effect(tree, db, on, tmp_path, offline):
@@ -303,3 +323,55 @@ def test_no_path_of_the_card_writes_a_file_tag(module):
 
     source = inspect.getsource(importlib.import_module(module))
     assert "write_tags" not in source and "write_tag(" not in source
+
+
+def test_a_vocals_answer_on_a_row_no_longer_the_track_shown_is_of_no_effect_and_not_read(
+    tree, db, on, tmp_path, offline
+):
+    cfg = on
+    _library(tree, db, cfg)
+    _record(tmp_path, cfg, ("1", "vocals", "yes"), title="another {}")
+    before = Path(cfg.library.db_path).read_bytes()
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == ("no effect", "not the track the phone was shown")
+    assert Path(cfg.library.db_path).read_bytes() == before
+    with store.open_store(cfg) as held:
+        history = store.history(held)
+    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
+        assert vocals.hand_answers(copy, history) == {}
+
+
+def test_a_library_where_no_my_tag_can_be_made_leaves_the_answer_waiting(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _library(tree, db, cfg)
+    monkeypatch.setattr(rb_writer, "my_tag_writable", lambda _db: False)
+    _record(tmp_path, cfg, ("1", "vocals", "yes"))
+    before = Path(cfg.library.db_path).read_bytes()
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == ("left", vocals.NO_TEMPLATE)
+    assert Path(cfg.library.db_path).read_bytes() == before
+    assert _states(cfg) == {"1": ("waiting", "")}
+
+
+def test_a_tag_that_does_not_read_back_refuses_by_name_and_the_answer_waits(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _library(tree, db, cfg)
+    monkeypatch.setattr(
+        metadata_cli, "apply_mytags",
+        lambda _cfg, _db, plan: {"written": len(plan["items"]), "already": 0},
+    )
+    _record(tmp_path, cfg, ("1", "vocals", "yes"))
+    code, out = drive(["swipe", "apply"])
+    assert code != int(ExitCode.OK), out
+    assert out["cause"]["reason"] == "session-committed-unverified", out["cause"]
+    assert "do not read back" in out["cause"]["message"]
+    assert _carried(cfg.library.db_path, "1") == set()
+    assert _states(cfg) == {"1": ("waiting", "")}

@@ -130,6 +130,26 @@ def identity(planned: VocalPlan) -> dict[str, Any]:
     }
 
 
+def hand_answers(db: Any, history: Sequence[answers.Recorded]) -> dict[str, str]:
+    """Each row's standing vocals answer that holds on ``db``, ``yes`` or ``no``, by content id.
+
+    What ``metadata mytags-vocals`` reads before the score. THE SAME TEST AS THE
+    PLAN'S: an answer settled as of no effect stands for nothing, and one on a
+    row gone or no longer the track the phone was shown is not read, so the two
+    paths never disagree about an answer. No earlier answer is read in its place.
+    """
+    found: dict[str, str] = {}
+    for content_id, held in answers.latest(history).items():
+        one = held.vocals
+        if one is None or one.state is answers.State.NO_EFFECT:
+            continue
+        row = db.get_content(ID=content_id)
+        if row is None or trees.soft_delete_marker(row) or not plan._shown(one.answer, row):
+            continue
+        found[content_id] = one.answer.value
+    return found
+
+
 def carried(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[str, ...]]:
     """The vocal values each named row carries, in the order of :data:`VALUES`."""
     held = vox_tag.vocal_values(db, content_ids)
@@ -224,7 +244,7 @@ def apply_tags(cfg: config.Config, db: Any, planned: VocalPlan) -> dict[str, int
     missing = {key: value for key, value in missing.items() if value}
     if missing:
         raise refuse(
-            "swipe-vocals-not-read-back",
+            "session-committed-unverified",
             f"the vocal My Tags of {len(missing)} row(s) were committed and do not read back, "
             f"so their answers still wait: "
             + "; ".join(f"{key}: {', '.join(value)}" for key, value in sorted(missing.items())),
@@ -235,6 +255,6 @@ def apply_tags(cfg: config.Config, db: Any, planned: VocalPlan) -> dict[str, int
 
 
 __all__ = [
-    "CANNOT_UNTAG", "NO_TEMPLATE", "REMOVED_HERE", "REPLACED", "VALUES", "VOCALS", "WORKFLOW",
+    "CANNOT_UNTAG", "NO_TEMPLATE", "hand_answers", "REMOVED_HERE", "REPLACED", "VALUES", "VOCALS", "WORKFLOW",
     "VocalPlan", "apply_tags", "carried", "identity", "plan_vocals", "replaced", "standing",
 ]

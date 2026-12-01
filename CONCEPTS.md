@@ -1400,7 +1400,8 @@ their own latest. Its state is `waiting` until an applier settles it as
 arrives after an undo its phone made later. History is never rewritten.
 
 ### Swipe apply
-The one gated pass that acts on a phone's dislike (U991): each row `swipe plan`
+The one gated pass that acts on a phone's dislike (U991), and on its vocals
+answer (U999, see Hand vocals answer): each row `swipe plan`
 offers leaves the collection through `sync removed`'s own removal, its file
 goes to its volume's Trash through `delete review`'s own checks, its version is
 tombstoned, and its answer reads `applied` beside a record that the version is
