@@ -360,8 +360,33 @@ running job, a waiting gate, rekordbox open or unknown, a backup five days
 old or more, or before status has been read; `crate`'s own refusals stay the
 authority. One pass runs at a time, in a process group of its own, so
 quitting the app leaves it running, and the next start reads it off the
-glance. The app answers no gate and mints no acknowledgment: run those as the
-pass's steps say, until the gate view lands.
+glance.
+
+Its **gate window** answers a waiting gate and the backup acknowledgment
+(U968). It opens from **Answer ...** beside each gate the menu lists, and from
+a Sync that stopped at the landing gate or at the acknowledgment. Every gate
+shows through the same screen, read fresh from `crate --output json run show
+RUN`: the prompt, the digest in short form, whether the gate is explicit and
+whether it writes the database, the facts the gate showed (a scalar as a line,
+a list as a list, in key order), the cut when the run kept the screen short,
+and a button per option. A gate with no screen to show names its reason and
+the command that shows it again, and offers no answer. For the landing's gate,
+`intake.land.native`, the rehearsal's verdict comes first, in words: equal,
+differs only in paths, differs in what is written, or no rehearsal; apply is
+unavailable, with the reason, unless it is equal or differs only in paths,
+and the engine refuses the app's answer there in any case (U964). Every option
+but the no answer (`abort`, `stop` or `skip`), and every option of an explicit
+gate, asks one confirmation that names the digest and says when the gate
+writes the database. The answer is `crate --output json --progress json run
+decide RUN GATE OPTION --actor app --expect-digest DIGEST --continue`, its
+progress shown as Sync shows it and its envelope at the end. When it is
+refused because the plan moved since the screen was shown, the window shows
+the run's current screen and sends nothing more; the app never answers a gate
+it has not shown in that window. At the acknowledgment the window offers
+**Acknowledge the backup**, which runs `crate --output json session ack --as
+app`, shows the ages it read or its refusal with the remedy, and when one is
+on record continues the stopped pass with its `--pass-run`, as Sync would,
+when the glance allows a pass. Retiring old gates stays in the terminal.
 
 Which workflows have run on a real library, and with what result, is recorded
 per workflow in [`cutover.md`](cutover.md). For a workflow not recorded there,
@@ -2891,7 +2916,8 @@ crate run decide RUN_ID GATE OPTION --expect-digest DIGEST   # only over the pla
 
 A fresh invocation without `--run` mints a new run, which meets the gate again.
 Without `--actor` the answer is recorded as `cli` at a terminal and `session`
-without one; the menu bar app answers as `app`.
+without one; the menu bar app answers as `app`, from its gate window, over the
+digest the window showed and with `--continue` (see The menu bar app).
 
 - `crate run show RUN_ID` shows the gate the run waits at as its refusal
   showed it, the question, the options, the plan and its digest, from any

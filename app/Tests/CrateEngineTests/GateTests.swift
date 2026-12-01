@@ -1,0 +1,264 @@
+import Foundation
+import XCTest
+
+@testable import CrateEngine
+
+/// The gate view (U968) over `run show`, `run decide` and `session ack`
+/// envelopes written by tests/test_app_fixtures.py from the real verbs.
+final class GateTests: XCTestCase {
+    /// Every `run show` fixture the gate view reads.
+    static let screens = [
+        "run_show_landing_equal", "run_show_landing_paths", "run_show_landing_writes",
+        "run_show_landing_none", "run_show_other_verb", "run_show_cut", "run_show_missing",
+    ]
+
+    private func result(_ name: String) throws -> VerbResult {
+        let data = try Fixtures.data(name)
+        let code = try XCTUnwrap(JSONDecoder().decode(JSONValue.self, from: data)["exit_code"]?.numberValue)
+        return CrateRunner.read(data, status: Int32(code), stderr: "")
+    }
+
+    private func screen(_ name: String) throws -> GateScreen {
+        guard case .envelope(let envelope, _, _) = try result(name) else {
+            throw GateScreen.ReadError.malformed("\(name) is not an envelope")
+        }
+        return try GateScreen.read(envelope)
+    }
+
+    /// A session whose crate answers each call with the next fixture named,
+    /// keeping every call it was given.
+    private final class Fake: @unchecked Sendable {
+        private let lock = NSLock()
+        private var queue: [VerbResult]
+        private(set) var calls: [VerbCall] = []
+
+        init(_ queue: [VerbResult]) { self.queue = queue }
+
+        func run(_ call: VerbCall) -> VerbResult {
+            lock.lock()
+            defer { lock.unlock() }
+            calls.append(call)
+            return queue.isEmpty ? .launchFailed("no fixture left") : queue.removeFirst()
+        }
+
+        var seen: [VerbCall] {
+            lock.lock()
+            defer { lock.unlock() }
+            return calls
+        }
+    }
+
+    private func session(_ fake: Fake) -> GateSession {
+        GateSession(run: { call, _ in fake.run(call) })
+    }
+
+    private func opened(_ fixture: String, then: [String] = []) async throws -> (GateSession, Fake) {
+        let fake = Fake(try ([fixture] + then).map(result))
+        let made = session(fake)
+        let phase = await made.open("run-fixture")?.value
+        guard case .showing = phase else {
+            XCTFail("\(fixture) was not shown: \(String(describing: phase))")
+            return (made, fake)
+        }
+        return (made, fake)
+    }
+
+    // MARK: the screen, generically
+
+    func testEachFixtureRendersItsFactsAndOptions() throws {
+        for name in Self.screens {
+            let read = try screen(name)
+            XCTAssertEqual(read.runId.isEmpty, false, name)
+            XCTAssertFalse(read.options.isEmpty, name)
+            if name == "run_show_missing" {
+                XCTAssertNotNil(read.missing, name)
+                XCTAssertTrue(read.facts.isEmpty, name)
+            } else {
+                XCTAssertNil(read.missing, name)
+                XCTAssertNotNil(read.digest, name)
+                XCTAssertFalse(read.facts.isEmpty, "\(name) showed no fact")
+            }
+        }
+    }
+
+    func testAGateOfAVerbTheAppHasNeverSeenRendersThroughTheGenericPath() throws {
+        let read = try screen("run_show_other_verb")
+        XCTAssertNotEqual(read.name, GateScreen.landingGate)
+        XCTAssertNil(read.verdict, "a gate other than the landing's carried a verdict")
+        XCTAssertEqual(read.options, ["apply", "abort"])
+        XCTAssertFalse(read.writesDatabase)
+        XCTAssertTrue(read.facts.contains { if case .list = $0 { return true } else { return false } })
+        XCTAssertNil(read.unavailable("apply"))
+    }
+
+    func testACutScreenSaysSo() throws {
+        let read = try screen("run_show_cut")
+        XCTAssertTrue(read.writesDatabase)
+        XCTAssertTrue(read.cut.first?.contains("kept this screen short") == true, "\(read.cut)")
+        XCTAssertTrue(read.cut.contains { $0.hasPrefix("items:") && $0.contains("left out") }, "\(read.cut)")
+        XCTAssertTrue(try screen("run_show_other_verb").cut.isEmpty)
+    }
+
+    // MARK: the landing's verdict
+
+    func testALandingAtEachVerdictEnablesApplyOnlyForEqualAndPaths() throws {
+        let expected: [(String, RehearsalVerdict, Bool)] = [
+            ("run_show_landing_equal", .equal, true),
+            ("run_show_landing_paths", .differsInPaths, true),
+            ("run_show_landing_writes", .differsInWrites, false),
+            ("run_show_landing_none", .noRehearsal, false),
+        ]
+        for (name, verdict, applies) in expected {
+            let read = try screen(name)
+            XCTAssertEqual(read.name, GateScreen.landingGate, name)
+            XCTAssertEqual(read.verdict, verdict, name)
+            XCTAssertTrue(read.writesDatabase, name)
+            XCTAssertEqual(read.unavailable("apply") == nil, applies, name)
+            XCTAssertNil(read.unavailable("abort"), "\(name): the no answer was held back")
+            XCTAssertFalse(read.facts.contains { fact in
+                if case .list(let key, _) = fact { return key == GateScreen.verdictFact }
+                return false
+            }, "\(name): the verdict was shown among the facts as well as first")
+        }
+        XCTAssertFalse(try screen("run_show_landing_writes").verdictLines.isEmpty)
+    }
+
+    func testALandingWhoseVerdictIsNotShownAppliesNothing() throws {
+        // The equal landing with its verdict taken off the screen, as a cut drops it.
+        var document = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: try Fixtures.data("run_show_landing_equal")) as? [String: Any])
+        var data = try XCTUnwrap(document["data"] as? [String: Any])
+        var summary = try XCTUnwrap(data["summary"] as? [String: Any])
+        var gate = try XCTUnwrap(summary["gate"] as? [String: Any])
+        var shown = try XCTUnwrap(gate["shown"] as? [String: Any])
+        shown[GateScreen.verdictFact] = nil
+        gate["shown"] = shown
+        summary["gate"] = gate
+        data["summary"] = summary
+        document["data"] = data
+        let bytes = try JSONSerialization.data(withJSONObject: document)
+        let read = try GateScreen.read(try Envelope.decode(bytes))
+        XCTAssertNotNil(read.unavailable("apply"), "apply was offered with no verdict shown")
+        XCTAssertNil(read.unavailable("abort"))
+        XCTAssertFalse(RehearsalVerdict(word: "differs-somehow").appMayApply)
+        XCTAssertEqual(RehearsalVerdict(word: "none"), .noRehearsal)
+    }
+
+    func testApplyOnAWritesLandingIsRefusedAndSendsNothing() async throws {
+        let (made, fake) = try await opened("run_show_landing_writes")
+        guard case .refused(let why) = made.answer("apply", confirmed: true) else {
+            return XCTFail("a landing that differs in writes was answered")
+        }
+        XCTAssertTrue(why.contains("what is written"), why)
+        XCTAssertEqual(fake.seen.count, 1)
+        XCTAssertTrue(made.answersSent.isEmpty)
+    }
+
+    // MARK: the answer
+
+    func testATapSendsTheDigestShownAndTheAppActor() async throws {
+        let (made, fake) = try await opened("run_show_landing_equal", then: ["ack_minted"])
+        let shown = try XCTUnwrap(made.phase.shownScreen)
+        guard case .sent(let task) = made.answer("apply", confirmed: true) else {
+            return XCTFail("apply over an equal rehearsal was not sent")
+        }
+        let after = await task.value
+        let call = try XCTUnwrap(fake.seen.last)
+        XCTAssertEqual(
+            call.arguments,
+            ["--progress", "json", "run", "decide", shown.runId, shown.name, "apply",
+             "--actor", "app", "--expect-digest", try XCTUnwrap(shown.digest), "--continue"])
+        XCTAssertEqual(CrateRunner.arguments(for: call).prefix(2), ["--output", "json"])
+        guard case .answered(let lines) = after else { return XCTFail("not answered: \(after)") }
+        XCTAssertFalse(lines.isEmpty)
+        // Answered, nothing is left to answer from this view.
+        guard case .refused = made.answer("apply", confirmed: true) else {
+            return XCTFail("a second answer was sent")
+        }
+        XCTAssertEqual(made.answersSent.count, 1)
+    }
+
+    func testAStaleRefusalReloadsTheScreenAndSendsNothingMore() async throws {
+        let (made, fake) = try await opened(
+            "run_show_other_verb", then: ["decide_moved", "run_show_other_verb"])
+        guard case .sent(let task) = made.answer("apply", confirmed: true) else {
+            return XCTFail("not sent")
+        }
+        let after = await task.value
+        guard case .showing(_, let note) = after else { return XCTFail("not shown again: \(after)") }
+        XCTAssertTrue(note?.contains("plan moved") == true, "\(String(describing: note))")
+        let verbs = fake.seen.map { $0.arguments.contains("decide") ? "decide" : "show" }
+        XCTAssertEqual(verbs, ["show", "decide", "show"])
+        XCTAssertEqual(made.answersSent.count, 1)
+    }
+
+    func testAMissingScreenOffersNoAnswer() async throws {
+        let (made, fake) = try await opened("run_show_missing")
+        let read = try XCTUnwrap(made.phase.shownScreen)
+        for option in read.options {
+            guard case .refused(let why) = made.answer(option, confirmed: true) else {
+                return XCTFail("\(option) was sent with no screen")
+            }
+            XCTAssertTrue(why.contains(try XCTUnwrap(read.missing).command), why)
+        }
+        XCTAssertEqual(fake.seen.count, 1)
+    }
+
+    func testAnExplicitGateNeedsTheConfirmation() async throws {
+        let (made, fake) = try await opened("run_show_landing_equal")
+        let read = try XCTUnwrap(made.phase.shownScreen)
+        XCTAssertEqual(read.explicit, true)
+        for option in ["apply", "abort"] {
+            guard case .needsConfirmation(let words) = made.answer(option, confirmed: false) else {
+                return XCTFail("\(option) on an explicit gate asked no confirmation")
+            }
+            XCTAssertTrue(words.contains(GateScreen.short(try XCTUnwrap(read.digest))), words)
+            XCTAssertTrue(words.contains("writes the rekordbox database"), words)
+        }
+        XCTAssertEqual(fake.seen.count, 1, "a confirmation sent something")
+        // A gate that is not explicit asks it for every option but the no answer.
+        let other = try screen("run_show_other_verb")
+        XCTAssertEqual(other.explicit, false)
+        XCTAssertNotNil(other.confirmation("apply"))
+        XCTAssertNil(other.confirmation("abort"))
+    }
+
+    func testNothingIsSentForAGateNotShownHere() {
+        let fake = Fake([])
+        guard case .refused = session(fake).answer("apply", confirmed: true) else {
+            return XCTFail("an answer was sent with no screen shown")
+        }
+        XCTAssertTrue(fake.seen.isEmpty)
+    }
+
+    // MARK: the backup acknowledgment
+
+    func testTheAckFixtureContinuesThePassWithItsPassRun() throws {
+        let ending = SyncEnding(try result("sync_land_acknowledgment"))
+        guard case .atAcknowledgment(_, _, let passRun) = ending else {
+            return XCTFail("not the acknowledgment: \(ending)")
+        }
+        XCTAssertEqual(GateCall.acknowledge.arguments, ["session", "ack", "--as", "app"])
+        let outcome = AcknowledgmentOutcome(try result("ack_minted"))
+        guard case .minted(let ages, false) = outcome else { return XCTFail("not minted: \(outcome)") }
+        XCTAssertEqual(ages.count, 2, "\(ages)")
+        let go = try XCTUnwrap(outcome.continuing(passRun, availability: .available(passRun: nil)))
+        XCTAssertEqual(go, .available(passRun: "id-fixture-1"))
+        guard case .available(let run) = go else { return XCTFail() }
+        XCTAssertEqual(
+            SyncCall.call(passRun: run).arguments.suffix(2), ["--pass-run", "id-fixture-1"])
+        XCTAssertNil(outcome.continuing(passRun, availability: .unavailable("rekordbox is open")))
+    }
+
+    func testTheTooOldRefusalShowsItsRemedyAndContinuesNothing() throws {
+        let outcome = AcknowledgmentOutcome(try result("ack_too_old"))
+        guard case .refused(let message, let remedy, _, let ages) = outcome else {
+            return XCTFail("not refused: \(outcome)")
+        }
+        XCTAssertTrue(message.contains("days old"), message)
+        XCTAssertEqual(remedy, "run-backup")
+        XCTAssertFalse(ages.isEmpty)
+        XCTAssertTrue(outcome.lines.contains { $0.text == "remedy: run-backup" })
+        XCTAssertNil(outcome.continuing("id-fixture-1", availability: .available(passRun: nil)))
+    }
+}
