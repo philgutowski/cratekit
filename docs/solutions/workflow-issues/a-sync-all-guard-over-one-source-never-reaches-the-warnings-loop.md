@@ -35,15 +35,16 @@ tags:
 `crate sync all` plans every enabled source, asks the one question favourites
 needs, queues, and only then builds its envelope. Before the envelope it has a
 short circuit: if nothing queued and any source refused, it RAISES that source's
-own cause rather than returning a report. The warnings loop, the per source
-checks and the summary are all below that raise.
+own cause rather than returning a report. The per source checks and the
+summary are built before that raise, and since U1014 the warnings loop too,
+but they ride only the refusal's detail, never the envelope's own warnings.
 
 A guard written on `relay/111` asserted that a DECLINED favourites source does
 not report the standing warning the queued one carries. It registered no label,
 bound no catalogue, and answered the confirm with abort. Every source then had
 nothing to do, nothing queued, and the pass raised. The envelope it asserted
-over was a refusal, which carries none of the report the loop builds, so the
-assertion held over an empty collection.
+over was a refusal, whose envelope carries none of the warnings the loop
+builds, so the assertion held over an empty collection.
 
 It would have held with the filter deleted, with `plan.warnings` never set, and
 with the entire loop removed. The mutation row that deleted the filter killed
