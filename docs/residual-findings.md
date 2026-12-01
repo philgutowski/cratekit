@@ -2179,3 +2179,47 @@ driven; no verb writes a list as a verb, so reachability is unmeasured.
 **Measured cost.** Driven at the review with the baseline file made unreadable by hand: the favourite was placed and the run exited 30 on every sync until the file was fixed; the landing named the moved file. No producer of an unreadable baseline was driven, so reachability is unmeasured.
 
 **Closes when:** `swipe apply` and `intake land` ask the baseline before their first write, with the other refusals they check at the start. Ledger only: nothing is lost, and the refusal names the file and the step.
+
+---
+
+## R-2428. The menu bar app's apply when rekordbox quits shares no lock with the swipe service's own run
+
+**Found:** at the build of #1207, U1012, 2026-12-01.
+
+**The mechanism.** `crate swipe serve --apply-waiting` runs `auto_apply.run_once` in its own
+process, and the service's runner and a phone's Approve hold `Runner.guard`, a lock held
+only within the service's process. A phone batch that arrives in the seconds after rekordbox
+quits can start the service's run while the app's runs. Both mint, plan and rehearse. The
+review drove the interleave: one run brought to its gate, the other applied, then the
+first answered over the digest it had offered. It exited 0 with the database bytes
+unchanged, each answer applied once and the status reading `none`, kept as an applied run
+that wrote nothing.
+
+**Measured cost.** None measured in the interleave driven: no row or file lost, nothing
+written twice, nothing false said. Other interleaves, such as both writing at once, rest on
+the database's write lock and were not driven. The conservative call was to reuse U994's rule
+unchanged rather than add a lock across processes.
+
+**Closes when:** the runner's guard becomes a file lock that both processes take, or the app
+asks the running service to kick its own runner. Ledger only.
+
+---
+
+## R-2429. CLAUDE.md's one unattended writer constraint names only a phone's sync, not the menu bar app's run when rekordbox quits
+
+**Found:** at the review of #1207, U1012, 2026-12-01.
+
+**The mechanism.** CLAUDE.md's standing constraints say `crate swipe apply` is the one verb
+that writes the live database with no person at its gate, "run when a paired phone syncs".
+Since U1012, the menu bar app also starts that same unattended run, through `crate swipe
+serve --apply-waiting`, when rekordbox quits with answers waiting on it alone. That is
+Phillip's answer on #1207 ("removals apply by themselves under #1158's rule"), under every
+rule of U994 unchanged. The line is Phillip's decision record. The build did not edit it
+and asked on the card instead.
+
+**Measured cost.** Nothing written differs, and every rule the constraint names still holds.
+The cost is that a session reading CLAUDE.md alone learns of one trigger, not two.
+GUIDE, CONCEPTS and METHOD-local were corrected in the same pull request.
+
+**Closes when:** the constraint names the app's run when rekordbox quits beside a phone's sync,
+or Phillip says the line stands as written. Ledger only.
