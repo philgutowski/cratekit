@@ -3,7 +3,8 @@
 ``playlists`` gives the library's playlist tree, each node with its id, name,
 kind and live track count. ``deal`` gives a phone its next tracks by
 :func:`cratekit.swipe.deck.order`, from the whole library or one playlist, and
-records what it dealt beside the answers. Both read the database through
+records what it dealt beside the answers. Each dealt track carries the model's
+vocals answer and its energy band (U1023) beside the standing hand answers. Both read the database through
 ``rb_writer.read_only_copy`` and nothing else, and neither writes anything but
 the swipe module's own store.
 
@@ -20,9 +21,9 @@ from pathlib import Path
 from typing import Any
 
 from cratekit.cli.output import Envelope
-from cratekit.core import config, rb_writer, tags
+from cratekit.core import active_taxonomy, config, rb_writer, routing, tags, taxonomy
 from cratekit.core.cause import CratekitError, refuse
-from cratekit.swipe import deck, store
+from cratekit.swipe import answers, deck, store
 from cratekit.swipe.cli import QUEUE
 
 _ORIGIN = ("swipe", "deal")
@@ -154,9 +155,9 @@ def _pink(db: Any) -> frozenset[str]:
         return frozenset()
 
 
-def _model_vocals(cfg: config.Config, location: str, cut: float | None) -> str | None:
-    """The model's answer from the file's level against the with-vox cut, or None."""
-    if cut is None or not location:
+def _track_file(cfg: config.Config, location: str) -> Path | None:
+    """The track's file, or None when its location will not decode or names no file."""
+    if not location:
         return None
     from cratekit.core import locations
     from cratekit.write import trees
@@ -168,12 +169,53 @@ def _model_vocals(cfg: config.Config, location: str, cut: float | None) -> str |
             location, root=cfg.library.root, prefix_map=trees.prefix_rules(cfg))
         if resolved.path is None or not Path(resolved.path).is_file():
             return None
-        level = tags.read_vox_from_file(Path(resolved.path))
     except (locations.LocationDecodeError, OSError):
+        return None
+    return Path(resolved.path)
+
+
+def _model_vocals(path: Path | None, cut: float | None) -> str | None:
+    """The model's answer from the file's level against the with-vox cut, or None."""
+    if cut is None or path is None:
+        return None
+    try:
+        level = tags.read_vox_from_file(path)
+    except OSError:
         return None
     if level is None:
         return None
     return "yes" if level >= cut else "no"
+
+
+def energy_of(
+    declared: taxonomy.Taxonomy | None, genre: str, level: int | None
+) -> tuple[str | None, bool | None]:
+    """The track's energy band as the phone names it, and whether its bucket splits by energy.
+
+    The bucket the row's genre resolves to splits when it routes by energy, not by
+    source genre, and the taxonomy and the bucket both enable energy: the tiers of
+    :func:`routing.energy_sub`, read off the declaration. Low, Med and High name a
+    three way split only, so a taxonomy with another count of bands splits nothing
+    here. The band is the place of the sub ``energy_sub`` gives among the bands, so
+    a band with the id ``med`` reads ``medium``; no reading gives no band on a
+    bucket that splits. With no taxonomy to read the split is None, unknown, and
+    the phone leaves the buttons live rather than say a genre is not split.
+    """
+    if declared is None:
+        return None, None
+    if len(declared.energy.bands) != len(answers.ENERGY_VALUES):
+        return None, False
+    bucket_id = routing.resolve_bucket(declared, genre).bucket_id
+    bucket = declared.bucket(bucket_id)
+    if bucket.sub_by_source is not None or not (declared.energy.enabled and bucket.energy.enabled):
+        return None, False
+    if level is None:
+        return None, True
+    sub = routing.energy_sub(declared, bucket_id, level, source_genre=genre)
+    bands = [band.id for band in declared.energy.bands]
+    if sub is None or sub.id not in bands:
+        return None, True
+    return answers.ENERGY_VALUES[bands.index(sub.id)], True
 
 
 def _cut(cfg: config.Config) -> float | None:
@@ -222,14 +264,28 @@ def deal_items(
             held, phone=phone, rows=facts, now=now, waits=waits(cfg),
             count=count, seed=seed)
     cut = _cut(cfg)
+    # A deal is never refused over the band: an unreadable taxonomy, which doctor
+    # names, deals the split unknown and the phone leaves the buttons live.
+    declared: taxonomy.Taxonomy | None = None
+    if chosen:
+        try:
+            declared = active_taxonomy.load(cfg)
+        except CratekitError:
+            declared = None
     items = []
     for content_id in chosen:
         fact = facts[content_id]
         hand = standing.get(content_id)
+        path = _track_file(cfg, fact["location"])
+        band, split = energy_of(
+            declared, fact["genre"], tags.read_energy_from_file(path) if path else None)
         items.append({
             "content_id": content_id, **fact,
-            "vocals": _model_vocals(cfg, fact["location"], cut),
+            "vocals": _model_vocals(path, cut),
             "hand_vocals": hand.vocals.answer.value if hand and hand.vocals else None,
+            "energy_band": band,
+            "energy_split": split,
+            "hand_energy": hand.energy.answer.value if hand and hand.energy else None,
             "favorite": content_id in pink,
         })
     return items, left

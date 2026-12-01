@@ -1,0 +1,107 @@
+name = "u1023"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_energy_value_refused"
+description = "parse_batch: accept any energy value"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''    if kind is Kind.ENERGY and value not in ENERGY_VALUES:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M2_energy_needs_a_value"
+description = "parse_batch: an energy answer needs no value, and one with a value is refused"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''_VALUED: frozenset[Kind] = frozenset({Kind.VOCALS, Kind.GENRE, Kind.ENERGY})'''
+new = '''_VALUED: frozenset[Kind] = frozenset({Kind.VOCALS, Kind.GENRE})'''
+
+[[rows]]
+id = "M3_energy_latest_slot"
+description = "latest: drop the energy answer that stands"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''energy=held.get("energy"),'''
+new = '''energy=None,'''
+
+[[rows]]
+id = "M4_energy_waits_said"
+description = "said: an energy answer gets no words on why it waits"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''    if found is answers.Kind.ENERGY:
+        return ENERGY_WAITS'''
+new = '''    if False:
+        return ENERGY_WAITS'''
+
+[[rows]]
+id = "M5_three_bands"
+description = "energy_of: a taxonomy of any band count splits"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''    if len(declared.energy.bands) != len(answers.ENERGY_VALUES):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M6_unread_unknown"
+description = "energy_of: an unread taxonomy reads as no split"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''    if declared is None:
+        return None, None'''
+new = '''    if declared is None:
+        return None, False'''
+
+[[rows]]
+id = "M7_sub_by_source_tier"
+description = "energy_of: a bucket routing by source genre splits"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''    if bucket.sub_by_source is not None or not (declared.energy.enabled and bucket.energy.enabled):'''
+new = '''    if not (declared.energy.enabled and bucket.energy.enabled):'''
+
+[[rows]]
+id = "M8_bucket_energy_tier"
+description = "energy_of: a bucket with energy off splits"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''    if bucket.sub_by_source is not None or not (declared.energy.enabled and bucket.energy.enabled):'''
+new = '''    if bucket.sub_by_source is not None or not declared.energy.enabled:'''
+
+[[rows]]
+id = "M9_band_place"
+description = "energy_of: every band reads low"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''    return answers.ENERGY_VALUES[bands.index(sub.id)], True'''
+new = '''    return answers.ENERGY_VALUES[0], True'''
+
+[[rows]]
+id = "M10_hand_energy"
+description = "deal: the standing hand energy answer is not carried"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''"hand_energy": hand.energy.answer.value if hand and hand.energy else None,'''
+new = '''"hand_energy": None,'''
+
+[[rows]]
+id = "M11_unread_caught"
+description = "deal: an unreadable taxonomy refuses the deal"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_deck.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_web.py", "tests/test_swipe_service.py", "tests/test_swipe_auto_apply.py"]
+old = '''        except CratekitError:
+            declared = None'''
+new = '''        except ZeroDivisionError:
+            declared = None'''
