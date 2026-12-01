@@ -207,7 +207,7 @@ def test_a_recorded_month_keeps_nothing_only_for_its_own_row(tree):
     {placement.PLACED_KEY: {"months": [{"name": "2019-06", "id": "9"}]}},
     {placement.PLACED_KEY: {"created": ["2019-06"], "months": "nine"}},
     {placement.PLACED_KEY: {"created": ["2019-06"], "months": ["nine", {"name": "2019-06"}]}},
-    {placement.PLACED_KEY: {"created": "2019-06", "months": [{"name": "2019-06", "id": "9"}]}},
+    {placement.PLACED_KEY: {"created": "2019-06", "months": [{"name": "2", "id": "9"}]}},
 ])
 def test_a_placement_record_that_cannot_be_read_names_nothing(detail):
     record = session.SessionRecord(
