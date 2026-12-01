@@ -7,7 +7,8 @@ package data. The browser half, ``tests/browser/swipe_app.cjs``, needs Node with
 Playwright and a browser, which the Mac's battery cannot be assumed to have and
 for which no skip may be constructed here, so it is not collected by the suite:
 it is run by hand, ``node tests/browser/swipe_app.cjs <scenario>``, and its
-result is in the unit's record (docs/restart/u995.md).
+result is in the unit's record (docs/restart/u995.md, and docs/restart/u996.md
+for the pack and offline scenarios).
 """
 
 from __future__ import annotations
@@ -15,10 +16,11 @@ from __future__ import annotations
 import fnmatch
 import json
 import re
+import struct
 import tomllib
 from pathlib import Path
 
-from cratekit.swipe import answers
+from cratekit.swipe import answers, service, store
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "cratekit" / "swipe" / "web"
@@ -30,9 +32,15 @@ def _web_files() -> list[Path]:
     return sorted(p for p in WEB.iterdir() if p.is_file())
 
 
+#: The icons are the app's only files that are not text (U996).
+_BINARY = {".png"}
+
+
 def test_no_web_file_names_another_host() -> None:
     """No CDN, no outside font, no analytics: no address with a host at all."""
     for path in _web_files():
+        if path.suffix in _BINARY:
+            continue
         text = path.read_text(encoding="utf-8")
         assert not re.search(r"(?i)\b(?:https?|wss?):|(?<![:/\w])//[\w.-]+\.\w", text), path.name
         assert "@import" not in text, path.name
@@ -105,6 +113,98 @@ def test_every_web_file_ships_as_package_data() -> None:
         assert any(fnmatch.fnmatch(relative, pattern) for pattern in patterns), relative
 
 
+def _png_size(path: Path) -> tuple[int, int]:
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", path.name
+    return struct.unpack(">II", data[16:24])
+
+
+def test_the_app_installs_to_the_home_screen() -> None:
+    """U996: a manifest the page links, standalone, with icons that are what they say."""
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert '<link rel="manifest" href="manifest.webmanifest">' in html
+    assert '<link rel="apple-touch-icon" href="icon-180.png">' in html
+    manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["display"] == "standalone"
+    assert manifest["start_url"] == manifest["scope"] == "./"
+    assert {icon["sizes"] for icon in manifest["icons"]} == {"180x180", "512x512"}
+    for icon in manifest["icons"]:
+        width, height = _png_size(WEB / icon["src"])
+        assert icon["sizes"] == f"{width}x{height}"
+
+
+def _shell() -> set[str]:
+    source = (WEB / "sw.js").read_text(encoding="utf-8")
+    block = re.search(r"const SHELL = \[(.*?)\];", source, re.S)
+    assert block, "sw.js names the files it keeps in one place"
+    return set(re.findall(r'"([^"]+)"', block.group(1)))
+
+
+def test_the_worker_keeps_every_file_the_app_loads() -> None:
+    """Offline, a file missing from the worker's list would leave the app broken."""
+    loaded = {p.name for p in _web_files()} - {"sw.js", "CONTRACT.md", "contract.json"}
+    assert _shell() == loaded | {"./"}
+
+
+def test_the_service_serves_every_file_the_worker_keeps() -> None:
+    """U996: each shell file is a flat name the swipe service serves, with its
+    type; every reply carries no-store (tests/test_swipe_service.py holds it), so
+    a new worker or shell reaches the phone the next time it is online."""
+    for name in _shell() - {"./"}:
+        assert service._WEB_NAME.fullmatch(name), name
+        assert Path(name).suffix in service._WEB_TYPES, name
+    assert service._WEB_TYPES[".webmanifest"] == "application/manifest+json"
+    assert service._WEB_TYPES[".png"] == "image/png"
+    assert service._WEB_TYPES[".js"].startswith("text/javascript")
+
+
+def test_the_worker_leaves_the_routes_alone() -> None:
+    """The Mac's replies are never kept or answered by the worker: answers and
+    clips are the app's own stores, and a cached reply would be a stale read back."""
+    source = (WEB / "sw.js").read_text(encoding="utf-8")
+    fetch = source[source.index('addEventListener("fetch"'):]
+    guard = fetch.index('url.pathname.startsWith("/api/")) return;')
+    assert guard < fetch.index("event.respondWith(")
+    assert 'request.method !== "GET"' in fetch[:guard]
+    assert "url.origin !== self.location.origin" in fetch[:guard]
+
+
+def test_the_worker_registers_only_in_a_secure_context() -> None:
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    assert 'if ("serviceWorker" in navigator && window.isSecureContext) {' in app
+    assert 'navigator.serviceWorker.register("sw.js")' in app
+
+
+def test_only_the_read_back_drops_a_clip() -> None:
+    """U996: a clip leaves the phone when the Mac's reply names its answer as
+    recorded, the store's own two outcomes, and never at the send."""
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    outcomes = re.search(r"export const READ_BACK = new Set\(\[(.*?)\]\);", pack).group(1)
+    assert set(re.findall(r'"([^"]+)"', outcomes)) == {store.RECORDED, store.ALREADY_RECORDED}
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    assert outbox.count("this.onReadBack(") == 1
+    success = outbox[outbox.index("api.sendAnswers("):outbox.index(".catch((error) =>")]
+    assert "this.onReadBack(reply.results || []);" in success
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "onReadBack: (results) => pack.readBack(results)" in app
+
+
+def test_the_answers_and_the_clips_are_separate_stores() -> None:
+    """Clearing the clips loses no answer: the outbox is in localStorage, the pack
+    in IndexedDB, and neither file touches the other's."""
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    assert "indexedDB" not in outbox and "localStorage.setItem(KEY" in outbox
+    assert "indexedDB.open(" in pack and "localStorage.setItem" not in pack
+
+
+def test_nothing_is_sent_while_the_phone_is_offline() -> None:
+    """An answer given offline stays unsent, so it stays undoable."""
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    flush = outbox[outbox.index("async flush("):]
+    assert flush.index("if (navigator.onLine === false) return null;") < flush.index("one.sent = true;")
+
+
 def _scenarios() -> list[str]:
     return re.findall(r"^  async (\w+)\(browser\)", SCRIPT.read_text(encoding="utf-8"), re.M)
 
@@ -115,5 +215,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "four_swipes", "spring_back", "no_request_at_swipe", "slow_network", "vocals_and_genre",
         "undo_unsent", "pairing", "layout_narrow", "empty_deck", "source_chooser",
         "refills_ahead", "refuses_other_addresses",
+        # U996: the pack offline and the read back.
+        "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
+        "cleared_pack", "two_phones", "rapid_swipes",
     }
 

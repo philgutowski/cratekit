@@ -1,6 +1,9 @@
 // Answers held on the phone until the Mac reads them back. An answer waits HOLD_MS
 // before it is sent, so an undo has a window; once sent it is the Mac's, and only
-// a result for its id takes it off the phone. Kept in storage, so a reload loses none.
+// a result for its id takes it off the phone. Kept in storage, so a reload loses none,
+// and apart from the pack (pack.js), so clearing the clips loses no answer. While
+// the browser says it is offline nothing is sent, so an answer given offline stays
+// the phone's, and undoable, until the phone next reaches the Mac.
 
 import * as api from "./api.js";
 
@@ -17,8 +20,9 @@ function newId() {
 }
 
 export class Outbox {
-  constructor({ onChange = () => {}, hold = HOLD_MS } = {}) {
+  constructor({ onChange = () => {}, onReadBack = () => {}, hold = HOLD_MS } = {}) {
     this.onChange = onChange;
+    this.onReadBack = onReadBack;
     this.hold = hold;
     this.items = load();
     this.sending = null;
@@ -102,6 +106,8 @@ export class Outbox {
     if (this.sending) return this.sending;
     // Unpaired, nothing is sent and nothing is scheduled: pairing schedules again.
     if (!api.session.paired()) return null;
+    // Offline, nothing is marked sent: the 'online' event sends it.
+    if (navigator.onLine === false) return null;
     const now = Date.now();
     let going = this.pending().filter((one) => one.sent || all || one.queuedAt + this.hold <= now);
     const split = going.filter((one) => one.split);
@@ -118,6 +124,7 @@ export class Outbox {
       const read = new Map((reply.results || []).map((r) => [String(r.id), r]));
       this.results = [...read.values(), ...this.results].slice(0, 200);
       this.items = this.items.filter((one) => !read.has(one.answer.id));
+      this.onReadBack(reply.results || []);
       // The next split answer goes at once only when this one was read back:
       // one the Mac left out waits like any other, never in a tight loop.
       if (going.every((one) => read.has(one.answer.id)) && this.items.some((one) => one.split)) wait = 0;

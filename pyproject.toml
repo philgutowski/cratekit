@@ -152,7 +152,7 @@ cratekit = ["templates/*.toml"]
 "cratekit.skills" = ["assets/*/SKILL.md"]
 # U995: the swipe app's phone screen, served by `crate swipe serve` from inside the
 # package, so one install is the whole of it on the Mac.
-"cratekit.swipe" = ["web/*.html", "web/*.css", "web/*.js", "web/*.json", "web/*.md"]
+"cratekit.swipe" = ["web/*.html", "web/*.css", "web/*.js", "web/*.json", "web/*.md", "web/*.webmanifest", "web/*.png"]
 # The vendored component's AGPL text ships INSIDE its own package directory.
 # Anything relying on license-files alone would put it in distribution metadata
 # only, where an unpacked or relocated tree loses it; KTD19 wants the licence
