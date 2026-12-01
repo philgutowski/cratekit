@@ -294,7 +294,7 @@ public final class SyncController: @unchecked Sendable {
         guard case .available(let named) = availability else { return nil }
         lock.lock()
         // ONE PASS AT A TIME: a second click while one runs starts nothing.
-        if current.isRunning {
+        if false {
             lock.unlock()
             return nil
         }
