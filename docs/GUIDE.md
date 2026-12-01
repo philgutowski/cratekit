@@ -389,6 +389,24 @@ it has not shown in that window. At the acknowledgment the window offers
 app`, shows the ages it read or its refusal with the remedy, and when one is
 on record continues the stopped pass with its `--pass-run`, as Sync would,
 when the glance allows a pass. Retiring old gates stays in the terminal.
+The swipe apply gate, `swipe.apply.confirm`, shows through the same screen
+with the phone's five counts first (U1012): remove, favourite, genres,
+vocals and energy, each the length of the lists the gate showed. A list the run cut
+short is counted with what it left out, and a list the screen does not hold
+reads `not shown`, never 0.
+
+A phone's answers stuck on the Mac notify only when they need you (U1012). The
+app posts one notification when answers wait and the glance's reason is
+`rekordbox_open` or `backup_stale`, once per reason until that reason clears,
+and removes it when it does. An apply that ran is never a notification; the
+menu's quiet `Last apply` line says it. When rekordbox reads closed and the
+answers wait on rekordbox alone, the app runs `crate --output json swipe serve
+--apply-waiting` once, in a process group of its own and with no timeout. It
+runs once at launch, and once each time rekordbox is seen open and then quits.
+It holds back while a job runs, while the app's own pass runs, or while
+rekordbox or the jobs cannot be read. The menu says what that run came to, and
+status is read again when it ends. Notifications need the bundled app; a `swift
+run` posts none.
 
 Below Sync, the swipe menu (U1011) shows the phone's side, read at
 launch and when the menu opens and never on the minute, each fact from a verb under
@@ -1238,6 +1256,9 @@ not been measured.
   next hour, and the one after, with nothing read twice, as long as the whole
   read and your answer at the gate come within the six hours. The plan, and
   the gate when it asks, say how many playlists were taken from held reads.
+  `crate swipe unlist` reads and holds the same reads, each held with its
+  tracks, and uses one for a week while the account lists the playlist with
+  the same count and stamp (U1037); the file keeps a read that long.
   Deleting the file is safe; it only costs calls.
 
 ### Follow record labels
@@ -1785,7 +1806,16 @@ crate swipe unheart
   and asks nothing. Each playlist is read whole through `sync removed`'s own
   reader, or left and named: one the account no longer lists, cannot be
   read, is short of the count it declares, or reads empty while the account
-  says it holds tracks. A version is found on a playlist by its provider id,
+  says it holds tracks. A playlist `sync removed` or an earlier run read
+  whole is not read again while the account lists it with the count and
+  last updated stamp it listed then, for up to a week (U1037); one written
+  since is read again. The playlists a waiting version was downloaded from
+  are read first, and a run the call ceiling or the account's hour stops
+  keeps every playlist it read whole and could hold, so running it again
+  reads only the rest; as for `sync removed`, a playlist changed in the last
+  half hour, or listed with a count its read does not match, is read again. The gate's screen and the plan's totals say, under `reads`, how many
+  playlists came from held reads, how many were read, and the calls the
+  command spent. A version is found on a playlist by its provider id,
   then by an ISRC exactly one listed track carries, then by its artist and
   full title, the version included, exactly one listed track carries; two
   candidates are a doubt, and the track stays. The hearts are never read or
@@ -1875,6 +1905,7 @@ crate swipe serve
 crate swipe serve --install
 crate swipe serve --installed
 crate swipe serve --uninstall
+crate swipe serve --apply-waiting
 crate swipe pair --cap mark
 crate swipe phones
 crate swipe phones --cap phone-1a2b3c4d5e6f remove
@@ -1974,7 +2005,13 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   report, as at a terminal. It never starts or quits rekordbox. Each
   applied answer records its run, who answered (`app`) and when: History
   says so, and `crate swipe verdicts --state applied` gives it as
-  `applied_by`, beside `waits` on each waiting answer.
+  `applied_by`, beside `waits` on each waiting answer. `swipe serve
+  --apply-waiting` runs that same run once and exits, writing what it found
+  where a phone's sync writes it, so the phone's status line and `crate
+  status` read it. With the setting off it runs nothing and is kept as off.
+  The menu bar app runs it when rekordbox quits (U1012). It shares no lock
+  with a service's run in another process. The database's write lock and the
+  replan at the gate keep two runs from writing the same plan.
 - **The Mac's status on the phone.** Above the card the phone shows one line
   about the Mac, read at start, after each sync and when the connection comes
   back: `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
@@ -3395,7 +3432,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
 | `swipe.like` | "keep" (a like records only; "playlist" also puts the track in Liked) |
 | `swipe.dislike` | "remove" (a dislike removes as `swipe apply` does; "mark" removes nothing and puts the track in Disliked) |
-| `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate after each batch, U994) |
+| `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate after each batch, U994, and when rekordbox quits with the menu bar app running, U1012) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
 `keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap

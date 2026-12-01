@@ -1,0 +1,88 @@
+name = "u1012"
+pass_kind = "full"
+
+[[rows]]
+id = "P1_flag_reaches_the_run"
+description = "swipe_login.serve: --apply-waiting reads the login item instead of running the waiting apply"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py"]
+old = '''        return swipe_serve.apply_waiting(ctx)'''
+new = '''        return installed(ctx)'''
+
+[[rows]]
+id = "P2_rule_and_kept_run"
+description = "apply_waiting: drive the run without run_once, so the setting is not read again and the run is not kept"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py"]
+old = '''    done = auto_apply.run_once(load_config(("swipe", "serve")), wiring=wiring())'''
+new = '''    done = auto_apply.attempt(load_config(("swipe", "serve")), wiring())'''
+
+[[rows]]
+id = "P3_outcome_said"
+description = "apply_waiting: say applied whatever the run came to"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py"]
+old = '''        "run_id": done.run_id, "outcome": done.outcome, "reason": done.reason,'''
+new = '''        "run_id": done.run_id, "outcome": auto_apply.APPLIED, "reason": done.reason,'''
+
+[[rows]]
+id = "P4_reason_said"
+description = "apply_waiting: drop the wait's reason from the summary"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py"]
+old = '''        "run_id": done.run_id, "outcome": done.outcome, "reason": done.reason,'''
+new = '''        "run_id": done.run_id, "outcome": done.outcome, "reason": "",'''
+
+[[rows]]
+id = "P5_run_id_said"
+description = "apply_waiting: drop the run id, so the app cannot name the run it started"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "maintainer"
+tests = ["tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py"]
+old = '''        "run_id": done.run_id, "outcome": done.outcome, "reason": done.reason,'''
+new = '''        "run_id": "", "outcome": done.outcome, "reason": done.reason,'''
+
+[[rows]]
+id = "P6_message_said"
+description = "apply_waiting: drop the wait's message"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py"]
+old = '''        "message": done.message, "started_at": done.started_at, "ended_at": done.ended_at,'''
+new = '''        "message": "", "started_at": done.started_at, "ended_at": done.ended_at,'''
+
+[[rows]]
+id = "S1_ages_rule_mint_sample"
+description = "auto_apply._drive (sample of the rule reused): skip the app's ages rule mint before the verb"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py"]
+old = '''    session.record_acknowledgment(cfg, decided_by=wiring.actor)
+    asked = run(list(verb))'''
+new = '''    asked = run(list(verb))'''
+
+[[rows]]
+id = "S2_setting_off_sample"
+description = "auto_apply.run_once (sample of the rule reused): run with swipe.auto_apply off"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py"]
+old = '''    if not cfg.swipe.auto_apply:
+        # Kept, so the phone is told a person applies what waits, not the next sync.'''
+new = '''    if False:
+        # Kept, so the phone is told a person applies what waits, not the next sync.'''
+
+[[rows]]
+id = "S3_bound_digest_sample"
+description = "auto_apply._drive (sample of the rule reused): answer the gate with no digest bound"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py"]
+old = '''        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", wiring.actor,
+         "--expect-digest", offered, "--continue"]'''
+new = '''        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", wiring.actor,
+         "--continue"]'''

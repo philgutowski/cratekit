@@ -5,8 +5,10 @@ Mac: ``--install`` writes one launchd agent of the person's own that runs the
 absolute ``crate swipe serve --port N`` at login and again whenever it exits,
 and bootstraps it into ``gui/<uid>``; ``--uninstall`` boots it out and deletes
 its plist; ``--installed`` reads the plist, launchd, the port, the Mac's
-Tailscale address and the service's Trash refusals (U1036) back and writes nothing. With none of the three, ``crate swipe serve`` serves in the
-terminal as it always did (:mod:`cratekit.cli.swipe_serve`).
+Tailscale address and the service's Trash refusals (U1036) back and writes nothing.
+``--apply-waiting`` runs the waiting answers' unattended apply once and exits (U1012,
+:func:`swipe_serve.apply_waiting`). With none of them, ``crate swipe serve`` serves in
+the terminal as it always did (:mod:`cratekit.cli.swipe_serve`).
 
 The plist lives in the person's LaunchAgents, never in the repository, and
 carries the night schedule's environment (:func:`schedule.environment`):
@@ -192,11 +194,19 @@ def build_serve(parser: argparse.ArgumentParser, entry: Any) -> None:
         "Mac's Tailscale address, and whether the service's runs were refused by the "
         "library volume's Trash, writing nothing",
     )
+    chosen.add_argument(
+        "--apply-waiting", action="store_true",
+        help="run the waiting answers' unattended apply once, as a phone's sync starts one "
+        "when swipe.auto_apply is on, keep it where the phone's status reads it, and exit; "
+        "with the setting off it runs nothing. The menu bar app runs it when rekordbox quits",
+    )
     parser.set_defaults(_handler=serve)
 
 
 def serve(ctx: Context) -> Envelope:
-    """The login item's three verbs, else serve in the terminal until stopped."""
+    """The login item's three verbs, one unattended apply, else serve in the terminal until stopped."""
+    if ctx.args.apply_waiting:
+        return swipe_serve.apply_waiting(ctx)
     if ctx.args.install:
         return install(ctx)
     if ctx.args.uninstall:

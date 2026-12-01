@@ -290,8 +290,12 @@ session once its plan is read,
 
     crate run decide RUN_ID swipe.unlist.confirm apply --actor session --continue
 
-and report what it took off and what it left, by name. A playlist left keeps
-every version waiting for the next pass.
+and report what it took off and what it left, by name, and the gate
+screen's `reads` figures (held, read, calls). A playlist left keeps every
+version waiting for the next pass. A run the call ceiling or the hour parks
+keeps every playlist it read whole and could hold (U1037), so run it again,
+once the hour allows, and it reads only the rest, less a playlist changed in
+the last half hour, which it reads again.
 
 **Then the hearts of the disliked favourites**, once `swipe unlist` is
 answered:

@@ -155,7 +155,8 @@ struct GateView: View {
     }
 }
 
-/// One gate's screen: the verdict first for a landing, then the prompt,
+/// One gate's screen: the counts first for the swipe apply gate, the
+/// verdict first for a landing, then the prompt,
 /// the digest, the facts, and a button per option.
 struct ScreenView: View {
     let screen: GateScreen
@@ -163,6 +164,18 @@ struct ScreenView: View {
     let tap: (String) -> Void
 
     var body: some View {
+        if !screen.counts.isEmpty {
+            // The swipe apply gate's counts lead (U1012), before anything else.
+            Text("This apply would").font(.headline)
+            ForEach(Array(screen.counts.enumerated()), id: \.offset) { _, count in
+                switch count {
+                case .line(let name, let value):
+                    Text("\(name): \(value)").bold()
+                case .list(let name, let items):
+                    Text("\(name): \(items.joined(separator: ", "))").bold()
+                }
+            }
+        }
         if let verdict = screen.verdict {
             Label(verdict.words, systemImage: verdict.appMayApply ? "checkmark.seal" : "xmark.seal")
                 .font(.headline)

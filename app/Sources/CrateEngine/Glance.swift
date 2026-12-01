@@ -132,7 +132,7 @@ public enum GateItem: Equatable, Sendable {
 }
 
 /// Why a phone's answers wait, `crate status`'s stable codes (U1009).
-public enum SwipeReason: Equatable, Sendable {
+public enum SwipeReason: Hashable, Sendable {
     /// Nothing waits, or the next sync applies what does.
     case none
     case rekordboxOpen

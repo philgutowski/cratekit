@@ -8,17 +8,26 @@ import SwiftUI
 /// Sync runs a pass, `crate sync land`, and shows each step to where it
 /// stops (U967); the gate window answers any waiting gate as `app` and mints
 /// the backup acknowledgment a pass stopped at (U968). The swipe menu shows
-/// the swipe service and the phones and pairs a phone (U1011). The app talks
+/// the swipe service and the phones and pairs a phone (U1011). A phone's
+/// answers stuck on rekordbox open or a backup stale are notified once per
+/// reason, and applied by `crate swipe serve --apply-waiting` once rekordbox
+/// quits (U1012). The app talks
 /// to the engine only through crate's verbs, by way of CrateEngine, and writes
 /// nothing itself.
 @main
 struct CratekitBarApp: App {
-    @StateObject private var model = StatusModel()
-    @StateObject private var sync = SyncModel()
+    @StateObject private var model: StatusModel
+    @StateObject private var sync: SyncModel
     @StateObject private var gate = GateModel()
     @StateObject private var swipe = SwipeModel()
+    @StateObject private var stuck: SwipeStuckModel
 
     init() {
+        let sync = SyncModel()
+        let stuck = SwipeStuckModel()
+        _sync = StateObject(wrappedValue: sync)
+        _stuck = StateObject(wrappedValue: stuck)
+        _model = StateObject(wrappedValue: StatusModel(sync: sync, stuck: stuck))
         // LSUIElement in the bundle's Info.plist keeps the Dock icon away;
         // this keeps it away for an unbundled `swift run` too.
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -26,7 +35,7 @@ struct CratekitBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenuView(model: model, sync: sync, gate: gate, swipe: swipe)
+            StatusMenuView(model: model, sync: sync, gate: gate, swipe: swipe, stuck: stuck)
         } label: {
             Image(systemName: model.icon.symbolName)
                 .accessibilityLabel(model.icon.label)
@@ -49,6 +58,8 @@ final class StatusModel: ObservableObject {
     @Published private(set) var state = StatusState.initial
 
     private let refresher = StatusRefresher.live()
+    private let sync: SyncModel
+    private let stuck: SwipeStuckModel
     private var ticking: Task<Void, Never>?
     private var menuOpens: NSObjectProtocol?
 
@@ -62,7 +73,9 @@ final class StatusModel: ObservableObject {
         return nil
     }
 
-    init() {
+    init(sync: SyncModel, stuck: SwipeStuckModel) {
+        self.sync = sync
+        self.stuck = stuck
         ticking = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -78,8 +91,13 @@ final class StatusModel: ObservableObject {
         }
     }
 
+    /// Read status, then hand a reading that succeeded to the stuck answers'
+    /// watch, never a failed one.
     func refresh() async {
         state = await refresher.refresh()
+        if let glance = state.current?.glance {
+            stuck.read(glance, busy: sync.phase.isRunning, status: self)
+        }
     }
 }
 
@@ -128,10 +146,12 @@ struct StatusMenuView: View {
     @ObservedObject var sync: SyncModel
     @ObservedObject var gate: GateModel
     @ObservedObject var swipe: SwipeModel
+    @ObservedObject var stuck: SwipeStuckModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         MenuLinesView(lines: model.lines)
+        MenuLinesView(lines: stuck.lines)
         ForEach(waitingGates, id: \.runId) { one in
             Button("Answer \(one.verb) at \(one.gate)...") { show { gate.open(run: one.runId) } }
         }
@@ -140,7 +160,8 @@ struct StatusMenuView: View {
         Button(sync.phase.isRunning ? "Sync is running" : "Sync") {
             sync.start(availability, status: model)
         }
-        .disabled(sync.phase.isRunning || availability.reason != nil)
+        // Held while the app's own swipe apply runs, as that apply holds for a pass.
+        .disabled(sync.phase.isRunning || stuck.applying || availability.reason != nil)
         if !sync.phase.isRunning, let reason = availability.reason {
             Text(reason)
         }

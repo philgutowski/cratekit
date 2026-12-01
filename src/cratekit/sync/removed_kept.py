@@ -27,6 +27,17 @@ retired one and the hearts are asked on every run, so the not found record
 (U320) and every fail closed rule of :mod:`cratekit.sync.removed` stand as
 they were: a playlist not read whole on this run still offers nothing.
 
+``crate swipe unlist`` READS AND WRITES THE SAME STORE (U1037). Each held
+read also names its tracks, so a disliked version is matched against a held
+read as against a fresh one, and that verb keeps what it reads as this one
+does. Its playlists are read once a week rather than every pass: it trusts a
+held read for :data:`MARKED_FOR` while the listing shows the mark it was read
+under, since an add, a removal or a reorder moves the mark, and the six hours
+of :data:`HELD_FOR` were sized for reading time, not for the mark's trust.
+``sync removed`` itself still reads past :data:`HELD_FOR` again. Each verb
+says a refused read or write of the store in its warnings, and ``swipe unlist``
+on its gate's screen too.
+
 Written as it goes, every :data:`FLUSH_EVERY` changes and on the way out, the
 call ceiling's park and the hour's included, so a stopped run keeps what it
 read; each write merges what another run wrote meanwhile, the later read of a
@@ -48,6 +59,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from cratekit.acquire import match
 from cratekit.core import config
 from cratekit.sync import removed, unavailable
 
@@ -61,6 +73,11 @@ STATE_KEY = "sync_removed_reads"
 #: reading at the hour's line on the measured account (717 playlists, about
 #: 2,300 calls), then time to rehearse and answer the gate.
 HELD_FOR = timedelta(hours=6)
+
+#: How long ``swipe unlist`` uses a held read whose mark is unchanged (U1037), and
+#: how long the store keeps one: a week, so a playlist nobody wrote is read
+#: once a week, while every write still moves its mark and is read again.
+MARKED_FOR = timedelta(days=7)
 
 #: How much older than the read the listing's stamp must be for the read to
 #: be held: twice the 13 minutes sitting 86 measured a paged read lagging.
@@ -128,6 +145,26 @@ def _strings(raw: Any) -> frozenset[str] | None:
     if not isinstance(raw, list) or not all(isinstance(one, str) for one in raw):
         return None
     return frozenset(raw)
+
+
+def _tracks(raw: Any) -> dict[str, match.Wanted] | None:
+    """A held read's tracks by id as ``swipe unlist`` matches them, or ``None`` when not whole."""
+    if not isinstance(raw, Mapping):
+        return None
+    tracks: dict[str, match.Wanted] = {}
+    for ref, said in raw.items():
+        if not (
+            isinstance(ref, str)
+            and isinstance(said, list)
+            and len(said) == 3
+            and all(isinstance(one, str) for one in said)
+        ):
+            return None
+        artist, listed, isrc = said
+        tracks[ref] = match.Wanted(
+            artist=artist, title=listed, spelled=listed, isrc=isrc or None, ref=ref
+        )
+    return tracks
 
 
 def _document(path: Path) -> tuple[dict[str, dict[str, Any]], str]:
@@ -209,7 +246,34 @@ class SyncedReads:
             refs=refs,
             isrcs=isrcs,
             recordings=recordings,
+            tracks=_tracks(entry.get("tracks")) or {},
         )
+
+    def tracks(
+        self, account: str, shown: catalogue.AccountPlaylist | None
+    ) -> dict[str, match.Wanted] | None:
+        """The held tracks of ``account`` for ``swipe unlist`` (U1037), else ``None``.
+
+        HELD WHILE THE LISTING SHOWS THE MARK THEY WERE READ UNDER, and under
+        :data:`MARKED_FOR`; a read made before the tracks were held answers nothing.
+        """
+        mark = mark_of(shown)
+        entry = self.entries.get(account)
+        if mark is None or entry is None:
+            return None
+        read_at = _instant(entry.get("read_at"))
+        if (
+            read_at is None
+            or not timedelta(0) <= self.moment - read_at < MARKED_FOR
+            or entry.get("reader") != READER
+            or entry.get("mark") != mark.stored()
+        ):
+            return None
+        held = _tracks(entry.get("tracks"))
+        if held is None:
+            return None
+        self.used[account] = None
+        return held
 
     def keep(
         self, account: str, shown: catalogue.AccountPlaylist | None, listing: removed.Listing
@@ -237,6 +301,12 @@ class SyncedReads:
             "isrcs": sorted(listing.isrcs),
             "recordings": sorted(listing.recordings),
         }
+        if set(listing.tracks) == set(listing.refs):
+            # EVERY TRACK NAMED, or ``swipe unlist`` would read a missing one as off it.
+            self.entries[account]["tracks"] = {
+                ref: [one.artist, one.listed, one.isrc or ""]
+                for ref, one in sorted(listing.tracks.items())
+            }
         self.dropped.pop(account, None)
         self.kept[account] = None
         self._counted()
@@ -261,7 +331,7 @@ class SyncedReads:
         )
 
     def flush(self) -> None:
-        """Write every entry still under :data:`HELD_FOR`, merged with what another run wrote.
+        """Write every entry still under :data:`MARKED_FOR`, merged with what another run wrote.
 
         THE LATER READ OF A PLAYLIST WINS, and one this run dropped stays
         dropped unless another run read it after the drop. A REFUSED WRITE IS SAID,
@@ -284,7 +354,7 @@ class SyncedReads:
                 for entry in (self.entries.get(account), other)
                 if entry is not None
                 and (read_at := _instant(entry.get("read_at"))) is not None
-                and self.moment - read_at < HELD_FOR
+                and self.moment - read_at < MARKED_FOR
             ]
             if held:
                 merged[account] = max(held, key=lambda one: one[0])[1]
@@ -342,6 +412,6 @@ def hours(span: timedelta) -> str:
 
 
 __all__ = [
-    "FLUSH_EVERY", "FROM_KEPT", "HELD_FOR", "Mark", "READER", "SETTLED", "STATE_KEY",
+    "FLUSH_EVERY", "FROM_KEPT", "HELD_FOR", "MARKED_FOR", "Mark", "READER", "SETTLED", "STATE_KEY",
     "SyncedReads", "UNKEPT", "UNREAD", "VERSION", "hours", "mark_of",
 ]
