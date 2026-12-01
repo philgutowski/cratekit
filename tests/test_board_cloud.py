@@ -244,10 +244,13 @@ def _held(hours: dict) -> dict:
     [
         (1, 2, _held({1: 1}), 0, ["Every lane is held"], ["Take #"]),
         (3, 5, _held({1: 2, 2: 1}), 0, ["Held, 2 of 3 lane(s): #1, #2", "Take #3 (ready)"], []),
-        (None, 12, _held({n: n / 10 for n in range(1, 10)}), 0,
-         ["Held, 9 of 10 lane(s): ", "Take #10 (ready)"], []),
-        (None, 12, _held({n: n / 10 for n in range(1, 11)}), 0,
-         ["Held, 10 of 10 lane(s): ", "Every lane is held"], ["Take #"]),
+        (None, 22, _held({n: n / 10 for n in range(1, 20)}), 0,
+         ["Held, 19 of 20 lane(s): ", "Take #20 (ready)"], []),
+        (None, 22, _held({n: n / 10 for n in range(1, 21)}), 0,
+         ["Held, 20 of 20 lane(s): ", "Every lane is held"], ["Take #"]),
+        # Two builders' holds together, fourteen as on 2026-12-01: nobody withdraws.
+        (None, 16, _held({n: n / 10 for n in range(1, 15)}), 0,
+         ["Held, 14 of 20 lane(s): ", "Take #15 (ready)"], ["MORE CARDS ARE HELD"]),
         # More holds than lanes: the earliest keep theirs and nothing is offered.
         (1, 3, _held({1: 0.5, 2: 1}), 1, ["#2, #1", "#2 held first and keep its lane"],
          ["Take #"]),
@@ -268,14 +271,16 @@ def test_the_lanes_bound_what_is_offered(
     assert not any(line in out for line in unsaid), out
 
 
-def test_the_cloud_runs_ten_lanes_and_its_help_says_so(board, monkeypatch, capsys):
-    assert board.CLOUD_LANES == 10, "Phillip's cap of 2026-11-21 (U291), raised from five"
+def test_the_cloud_runs_twenty_lanes_and_its_help_says_so(board, monkeypatch, capsys):
+    assert board.CLOUD_LANES == 20, (
+        "every builder's lanes together, Phillip of 2026-12-01 (U1015), raised from ten"
+    )
     monkeypatch.setattr(board.sys, "argv", ["board.py", "cloud", "--help"])
     with pytest.raises(SystemExit) as stop:
         board.main()
     assert stop.value.code == 0
     out = capsys.readouterr().out
-    assert re.search(r"\(default\s+10\)", out), out
+    assert re.search(r"\(default\s+20\)", out), out
 
 
 def test_local_lists_attended_cards_ready_and_waiting(board, monkeypatch, capsys):
@@ -294,3 +299,27 @@ def test_local_lists_attended_cards_ready_and_waiting(board, monkeypatch, capsys
     _wire(board, monkeypatch, [issue(1, "U1: a")])
     assert board.cmd_local(None) == 0
     assert "Nothing waits on your Mac." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("comments", "twice"),
+    [
+        # #1200 and #1203 on 2026-12-01: two sessions, two Started, no release.
+        ([_mine("## Started", 2), _mine("## Started", 1)], True),
+        ([_mine("## Started", 3), _mine("## Withdrawn", 2), _mine("## Started", 1)], False),
+        ([_mine("## Started", 3), _mine("## Landed on main as abc", 2),
+          _mine("## Started", 1)], False),
+        # A replacement thread resumes the same hold; that is one session's card.
+        ([_mine("## Started", 9), _mine("## Resumed", 1)], False),
+        ([_mine("## Started", 2), _mine("## Progress", 1)], False),
+        # Phillip's reply is not a session's hold.
+        ([_mine("## Started", 2), _theirs("Started", 1)], False),
+    ],
+)
+def test_a_card_started_by_two_sessions_is_named(board, monkeypatch, capsys, comments, twice):
+    assert board.started_twice(comments) is twice
+    _wire(board, monkeypatch, _cards(3), {1: comments})
+    board.cmd_cloud(SimpleNamespace(lanes=None))
+    out = capsys.readouterr().out
+    assert ("HELD TWICE: #1." in out) is twice, out
+    assert "Take #1 " not in out, out
