@@ -1006,7 +1006,9 @@ name keeps its old head, so every reader that would put it back (`name apply`,
 the library index) reads the title tag's head first. Never writes `KeyID`, the
 BPM column, a grid or a tempo tag. A title with no head is **stamped** (U342):
 given the naming engine's head of rekordbox's key and tempo before the whole
-title, both halves or none.
+title, both halves or none. Its scope is a landing by default; `--library`
+(U1018) takes every active row of the collection, for a title audit of the
+whole library.
 
 *Avoid:* adoption, `crate adopt`, which takes a library's playlists over; and
 re-stamping, which is `analyze restamp`'s energy tag alone.

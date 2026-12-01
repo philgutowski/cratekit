@@ -30,12 +30,21 @@ nothing else, under :data:`cratekit.write.metadata.ADOPT_REKORDBOX_HEAD`.
 THE SCOPE is ``analyze check``'s: a named pass or landing session, else INBOX /
 Analyze. When that playlist is empty the scope is empty, never the check's fall
 back to every unanalysed row, so the back catalogue is never in scope unasked.
+``--library`` asks for it (U1018): every active row of the collection, planned
+by the same rules.
+
+A TITLE WHOSE HEAD THIS ENGINE CANNOT READ IS NAMED, NEVER STAMPED AGAIN
+(U1018, R-1986, R-1989): a key and tempo at its front the parser does not read
+leaves it ``head-unread``, one at its end ``head-at-end``. A file a prefix rule
+puts outside the library root is left ``outside-root``, as adoption leaves it
+(U956).
 
 Layer: modules. It opens no database of its own and names no verb.
 """
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -97,10 +106,19 @@ FILE_MISSING = "file-missing"
 FILE_UNREADABLE = "file-unreadable"
 PATH_UNMAPPED = "path-unmapped"
 NO_PATH = "no-path"
+#: A title with no head this engine reads that begins, after any marker, with a key
+#: and a tempo it cannot read as one (R-1986): never given a second head (U1018).
+HEAD_UNREAD = "head-unread"
+#: A title with no head at its front that ends like one (R-1989), named apart from
+#: ``no-head`` (U1018).
+HEAD_AT_END = "head-at-end"
+#: A file a prefix rule resolves outside the library root, left as adoption leaves it (U956).
+OUTSIDE_ROOT = "outside-root"
 
 OUTCOMES: tuple[str, ...] = (
     ADOPT, STAMPED, AGREE, HELD_OUT, NOT_ANALYSED, GONE, NO_HEAD, NO_HEAD_UNANSWERED,
-    NO_REFERENCE, TAG_DIFFERS, FILE_MISSING, FILE_UNREADABLE, PATH_UNMAPPED, NO_PATH,
+    HEAD_UNREAD, HEAD_AT_END, NO_REFERENCE, TAG_DIFFERS, FILE_MISSING, FILE_UNREADABLE,
+    PATH_UNMAPPED, OUTSIDE_ROOT, NO_PATH,
 )
 
 #: The actions that write a row and its file.
@@ -128,6 +146,32 @@ tempo_differs = rc.tempo_differs
 
 
 # The answer, pure.
+
+
+def _shapes(template: NameTemplate) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """A key and a tempo at a title's front, after any marker, and at its end, read
+    loosely: any one or two digit number before the letter, spaced or not."""
+    sep = re.escape(template.head_sep.strip() or template.head_sep)
+    pair = rf"\d{{1,2}}[ABab]\s*{sep}\s*\d{{1,3}}"
+    return (
+        re.compile(rf"^\s*(?:\[[^\]]*\]\s*)?{pair}(?:\s*{sep}|\s*$)"),
+        re.compile(rf"{sep}\s*{pair}\s*$"),
+    )
+
+
+def unread_head(title: str, *, template: NameTemplate) -> str:
+    """Why a title with no head this engine reads still carries one, or empty.
+
+    ``head-unread`` for a key and tempo at its front the parser does not read,
+    off the wheel, alone, or behind the marker; ``head-at-end`` for one at its
+    end. Asked only of a title :func:`parse_head` reads no head in.
+    """
+    leading, trailing = _shapes(template)
+    if leading.match(title):
+        return HEAD_UNREAD
+    if trailing.search(title):
+        return HEAD_AT_END
+    return ""
 
 
 def reference_key(key_id: Any, scale_name: str | None) -> tuple[str | None, str]:
@@ -271,6 +315,10 @@ class AdoptPlan:
     counts: Mapping[str, int]
     notes: Mapping[str, int]
     leave_unmatched: tuple[str, ...] = ()
+    #: What the write changes, counted for the screen before the gate (U1018): the
+    #: titles stamped, those whose key or tempo changes, those whose file alone is
+    #: continued, and the rows left by reason. Out of the digest, which the items bind.
+    changes: Mapping[str, Any] = MappingProxyType({})
 
     @property
     def writes(self) -> tuple[Item, ...]:
@@ -309,13 +357,18 @@ def resolve_scope(
     registry: tree_registry.Registry,
     pass_name: str | None = None,
     session_id: str | None = None,
+    library: bool = False,
 ) -> rc.Scope:
     """The check's scope, less its fall back: an empty INBOX / Analyze is an empty scope.
+
+    ``library`` is every active row of the collection (U1018), asked for by name.
 
     AN INTAKE TREE THAT CANNOT BE READ REFUSES with its own reason (review round
     two): an empty plan over a playlist nobody read would read as nothing to
     correct. An Analyze playlist that is absent or empty is read, and is empty.
     """
+    if library:
+        return rc.library_scope(db)
     if pass_name is not None or session_id is not None:
         return rc.resolve_scope(
             cfg, db, declared=declared, registry=registry, pass_name=pass_name, session_id=session_id
@@ -339,14 +392,20 @@ def _resolved(cfg: config.Config, content: Any, rules: Sequence[Any]) -> tuple[P
         decoded = locations.location_to_path(recorded)
     except ValueError:
         return None, NO_PATH
-    resolved = locations.resolve_recorded_path(
-        decoded, root=Path(cfg.library.root), prefix_map=rules
-    )
+    root = Path(cfg.library.root)
+    resolved = locations.resolve_recorded_path(decoded, root=root, prefix_map=rules)
     if resolved.resolution is locations.Resolution.NOT_A_PATH:
         return None, NO_PATH
     if resolved.path is None:
         return None, PATH_UNMAPPED
     path = Path(resolved.path)
+    if (
+        resolved.resolution is locations.Resolution.REMAPPED
+        and locations.resolve_recorded_path(str(path), root=root).resolution
+        is not locations.Resolution.UNDER_ROOT
+    ):
+        # A PREFIX RULE POINTING OUT OF THE ROOT: left as adoption leaves it (U956).
+        return path, OUTSIDE_ROOT
     try:
         present = path.is_file()
     except (OSError, ValueError):
@@ -398,6 +457,10 @@ def plan_row(
         "tempo": tempo,
     }
     if parsed is None:
+        # A HEAD THE ENGINE CANNOT READ IS NAMED, NEVER GIVEN A SECOND (U1018).
+        unread = unread_head(title, template=template)
+        if unread:
+            return Item(content_id, LEAVE_ACTION, reason=unread, **common)
         # NO HEAD: STAMPED WHOLE OR NOT AT ALL (U342), never a key without a tempo.
         if key is None or tempo is None:
             return Item(content_id, LEAVE_ACTION, reason=NO_HEAD_UNANSWERED, **common)
@@ -502,7 +565,26 @@ def plan_adopt(
         counts=MappingProxyType(counts),
         notes=MappingProxyType(notes),
         leave_unmatched=tuple(sorted(held - held_out)),
+        changes=MappingProxyType(changed(items, counts, template=template)),
     )
+
+
+def changed(
+    items: Sequence[Item], counts: Mapping[str, int], *, template: NameTemplate
+) -> dict[str, Any]:
+    """What the plan's writes change, counted by action, and the rows left by reason."""
+    out: dict[str, Any] = {"stamped": 0, "key_changed": 0, "tempo_changed": 0, "file_only": 0}
+    for item in items:
+        if item.action == STAMPED:
+            out["stamped"] += 1
+        elif item.action == ADOPT:
+            before = parse_head(item.title, template=template) or {}
+            after = parse_head(item.new_title, template=template) or {}
+            out["key_changed"] += before.get("key") != after.get("key")
+            out["tempo_changed"] += before.get("bpm") != after.get("bpm")
+            out["file_only"] += item.new_title == item.title
+    out["left"] = {reason: counts[reason] for reason in LEFT if counts[reason]}
+    return out
 
 
 def _held(item: Item) -> Item:
@@ -730,11 +812,12 @@ def assert_read_back(written: Written) -> None:
 
 
 __all__: Sequence[str] = (
-    "ADOPT", "AGREE", "CHANGE_KEY", "FILE_MISSING", "FILE_UNREADABLE", "GONE", "HELD_OUT",
-    "KEY_EMPTY", "KEY_NOT_CAMELOT", "LEAVE_ACTION", "LEFT", "NOTES", "NOT_ANALYSED", "NO_HEAD",
-    "NO_HEAD_UNANSWERED", "NO_PATH", "NO_REFERENCE", "OUTCOMES", "PATH_UNMAPPED", "RECORD_KEY",
-    "STAMPED", "TAG_DIFFERS", "TEMPO_TOLERANCE", "TEMPO_ZERO", "WORKFLOW", "WRITING", "AdoptPlan", "FilesWritten", "Item", "Written",
-    "adopted", "apply_adopt", "assert_plan_unchanged", "assert_read_back", "judge", "plan_adopt",
-    "plan_row", "reference_key", "reference_tempo", "resolve_scope", "row_changes",
-    "tempo_differs", "write_files",
+    "ADOPT", "AGREE", "CHANGE_KEY", "FILE_MISSING", "FILE_UNREADABLE", "GONE", "HEAD_AT_END",
+    "HEAD_UNREAD", "HELD_OUT", "KEY_EMPTY", "KEY_NOT_CAMELOT", "LEAVE_ACTION", "LEFT", "NOTES",
+    "NOT_ANALYSED", "NO_HEAD", "NO_HEAD_UNANSWERED", "NO_PATH", "NO_REFERENCE", "OUTCOMES",
+    "OUTSIDE_ROOT", "PATH_UNMAPPED", "RECORD_KEY", "STAMPED", "TAG_DIFFERS", "TEMPO_TOLERANCE",
+    "TEMPO_ZERO", "WORKFLOW", "WRITING", "AdoptPlan", "FilesWritten", "Item", "Written",
+    "adopted", "apply_adopt", "assert_plan_unchanged", "assert_read_back", "changed", "judge",
+    "plan_adopt", "plan_row", "reference_key", "reference_tempo", "resolve_scope",
+    "row_changes", "tempo_differs", "unread_head", "write_files",
 )

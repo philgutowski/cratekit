@@ -39,6 +39,8 @@ KEBAB_LITERALS = {
         'decision-stale',
         'file-missing',
         'file-unreadable',
+        'head-at-end',  # 2026-12-01, U1018: a title ending like a head, named (R-1989).
+        'head-unread',  # 2026-12-01, U1018: a head the engine cannot read, never stamped.
         'held-out',
         'internal-error',
         'key-empty',
@@ -48,6 +50,7 @@ KEBAB_LITERALS = {
         'no-path',
         'no-reference',
         'not-analysed',
+        'outside-root',  # 2026-12-01, U1018: a file outside the root, as adoption leaves it.
         'path-unmapped',
         'tempo-zero',
         'title-tag-differs',
