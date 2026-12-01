@@ -106,6 +106,33 @@ def test_the_loudest_window_is_the_loud_stretch_of_the_middle():
     assert answer.start == pytest.approx(60, abs=1.0)
 
 
+def _flat_curve(frames: int) -> np.ndarray:
+    return np.full(frames, 27.0)
+
+
+def test_equal_windows_nudged_by_rounding_take_the_first():
+    # U1016: windows equal in the audio differ in their last bits by platform.
+    # A rise of 1e-14 a frame lifts each later window's sum a few units in its
+    # last place, so a plain argmax picks the last window on any platform.
+    curve = _flat_curve(400) + np.arange(400) * 1e-14
+    sums = np.convolve(curve, np.ones(60), mode="valid")[120:221]
+    assert int(np.argmax(sums)) == 100
+    assert cs._loudest_start(curve, 200.0) == pytest.approx(60.0)
+
+
+def test_a_window_louder_beyond_the_tolerance_wins_over_an_earlier_one():
+    curve = _flat_curve(400)
+    width = int(round(cs.CLIP_SECONDS / cs.FRAME_SECONDS))
+    # One frame inside the windows starting at frames 141 to 200 lifts their
+    # sums by twice the tolerance, so the first of them wins.
+    curve[200] += 2 * cs.LOUDEST_TIE_DB
+    assert cs._loudest_start(curve, 200.0) == pytest.approx((200 - width + 1) * 0.5)
+
+
+def test_the_tie_tolerance_is_far_under_an_audible_difference():
+    assert 0.0 < cs.LOUDEST_TIE_DB <= 1e-2
+
+
 def test_silence_gives_a_clip_inside_the_track():
     samples = np.zeros(120 * RATE)
     _inside(cs.clip_start(samples, RATE), samples)

@@ -725,3 +725,89 @@ def test_doctor_and_the_glance_agree_that_an_absent_volume_hides_the_backup_ages
         assert f"({_ejected_state(platform)})" in check["detail"], check
         assert f"({_ejected_state(platform)})" in found["backup"]["unreadable"]
         assert "no completion has been recorded" not in check["detail"], check
+
+
+# ═══ U1009: the swipe facts ═════════════════════════════════════════════════
+
+
+def _swiped(cfg: config.Config, *, waiting: int = 1, run: tuple[str, str] | None = None) -> None:
+    """``waiting`` dislikes from one phone, and the last unattended run's outcome and reason."""
+    from cratekit.swipe import store as swipe_store
+    from tests.test_swipe_status import answer
+
+    with swipe_store.open_store(cfg) as held:
+        for _ in range(waiting):
+            answer(held, "phone-1", "dislike")
+        if run is not None:
+            swipe_store.record_run(held, swipe_store.UnattendedRun(outcome=run[0], reason=run[1]))
+
+
+def _auto_apply(cfg: config.Config, on: bool = True) -> config.Config:
+    import dataclasses
+
+    return dataclasses.replace(cfg, swipe=dataclasses.replace(cfg.swipe, auto_apply=on))
+
+
+def test_no_answers_store_reads_a_quiet_swipe_and_creates_none(cfg):
+    from cratekit.swipe import store as swipe_store
+
+    backed_up(cfg)
+    found = glance_of(cfg)
+    assert found["swipe"] == {"waiting": {}, "last_apply": None, "reason": "none"}
+    assert found["attention"] == status_glance.OK
+    assert not swipe_store.store_path(cfg).parent.exists()
+
+
+@pytest.mark.parametrize("why,code", [
+    ("rekordbox-running", "rekordbox_open"), ("backup-not-fresh", "backup_stale"),
+])
+def test_answers_waiting_on_rekordbox_or_a_stale_backup_raise_attention(cfg, why, code):
+    backed_up(cfg)
+    _swiped(cfg, waiting=2, run=("waiting", why))
+    found = glance_of(_auto_apply(cfg))
+    assert found["swipe"]["reason"] == code and found["swipe"]["waiting"] == {"phone-1": 2}
+    assert found["attention"] == status_glance.SWIPES_WAITING
+
+
+@pytest.mark.parametrize("run,on", [
+    (("waiting", "volume-away"), True), (("applied", ""), True), (None, True),
+    (("waiting", "rekordbox-running"), False),
+])
+def test_any_other_wait_leaves_attention_alone(cfg, run, on):
+    backed_up(cfg)
+    _swiped(cfg, run=run)
+    found = glance_of(_auto_apply(cfg, on))
+    assert found["swipe"]["waiting"] == {"phone-1": 1}
+    assert found["attention"] == status_glance.OK
+
+
+def test_a_recorded_wait_with_nothing_waiting_leaves_attention_alone(cfg):
+    backed_up(cfg)
+    _swiped(cfg, waiting=0, run=("waiting", "rekordbox-running"))
+    found = glance_of(_auto_apply(cfg))
+    assert found["swipe"]["reason"] == "none" and found["attention"] == status_glance.OK
+
+
+def test_a_gate_outranks_swipes_waiting(cfg):
+    backed_up(cfg)
+    _swiped(cfg, run=("waiting", "rekordbox-running"))
+    at_gate("intake.land", "intake.land.native")
+    assert glance_of(_auto_apply(cfg))["attention"] == status_glance.GATE
+
+
+def test_an_unreadable_answers_store_reads_fail_not_quiet(cfg):
+    from cratekit.swipe import store as swipe_store
+
+    backed_up(cfg)
+    path = swipe_store.store_path(cfg)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"not a database at all, sixteen bytes and more")
+    found = glance_of(cfg)
+    assert status_glance.is_unreadable(found["swipe"])
+    assert found["attention"] == status_glance.FAIL
+
+
+def test_the_cli_glance_carries_the_swipe_facts(cfg):
+    backed_up(cfg)
+    _swiped(cfg)
+    assert status_glance_via_cli()["swipe"]["waiting"] == {"phone-1": 1}

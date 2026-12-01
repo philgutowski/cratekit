@@ -31,6 +31,8 @@ PROTOCOL_METHODS = frozenset(
         "tie_broken",
         "add_heart",
         "has_heart",
+        # U1002. A disliked favourite's heart, reserved in the ledger first.
+        "remove_heart",
         "create_playlist",
         "add_to_playlist",
         "playlist_tracks",
@@ -210,6 +212,13 @@ class FakeAccount:
 
     def has_heart(self, remote_id: str) -> bool:
         return remote_id in self.hearts
+
+    def remove_heart(self, remote_id: str) -> bool:
+        """U1002. Take the heart off; one not held is off already."""
+        self._bump(remote_id)
+        self.hearts.discard(remote_id)
+        self.removed.append(remote_id)
+        return True
 
     def create_playlist(self, name: str) -> str:
         self._bump(name)

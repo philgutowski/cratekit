@@ -81,13 +81,9 @@ def swipe_unlist(ctx) -> Envelope:
         removed_before=lambda arrival: ledger.dislike_removed(cfg, arrival),
     )
     data = engine.payload(planned, digest_of)
-    if not planned.writes:
+    remote = gated_account(ctx, cfg, planned, data, engine.shown(planned))
+    if remote is None:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP)
-    if ctx.gate.require(ctx.entry.gates[0], plan=data, context=engine.shown(planned)) != "apply":
-        return ctx.envelope(data=data, outcome=Outcome.NO_OP)
-    from cratekit.modules.outbound import account  # noqa: PLC0415
-
-    remote = account.resolve(cfg)
     done = engine.Unlisted()
     try:
         engine.apply(cfg, remote, planned, done)
@@ -96,6 +92,22 @@ def swipe_unlist(ctx) -> Envelope:
     applied = {"taken": {key: list(ids) for key, ids in done.taken.items()},
                "settled": list(done.settled)}
     return ctx.envelope(data={**data, "totals": {**data["totals"], "applied": applied}})
+
+
+def gated_account(ctx, cfg: config.Config, planned: engine.Taking, data: dict, context: Any) -> Any:
+    """The account's client once the explicit gate is answered ``apply``, else None.
+
+    None too when the plan writes nothing, which asks no gate. Only here is the
+    client resolved, so a plan read or refused never opens it. Shared with
+    ``swipe unheart`` (U1002).
+    """
+    if not planned.writes:
+        return None
+    if ctx.gate.require(ctx.entry.gates[0], plan=data, context=context) != "apply":
+        return None
+    from cratekit.modules.outbound import account  # noqa: PLC0415
+
+    return account.resolve(cfg)
 
 
 def _part_way(exc: CratekitError, done: engine.Unlisted) -> CratekitError:
@@ -118,4 +130,4 @@ def _part_way(exc: CratekitError, done: engine.Unlisted) -> CratekitError:
     )
 
 
-__all__ = ["CONFIRM_GATE", "build_unlist", "swipe_unlist"]
+__all__ = ["CONFIRM_GATE", "build_unlist", "gated_account", "swipe_unlist"]

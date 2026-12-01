@@ -44,6 +44,7 @@ from cratekit.cli.doctor_backup import (
     _check_full_comparison,
 )
 from cratekit.cli.doctor_keys import (
+    APPROVAL_CHECK,
     BINARY_NAMES,
     BINDING_CHECK,
     CREDENTIALS_BY_CHECK,
@@ -53,6 +54,7 @@ from cratekit.cli.doctor_keys import (
     _check_binary,
     _check_credential,
     _check_keychain,
+    _check_keychain_approval,
     contract_members,
 )
 from cratekit.cli.doctor_library import (
@@ -253,6 +255,8 @@ CHECKS: tuple[Check, ...] = (
     # Off the same kind of copy, after the paths (U958).
     Check("library.playlist_numbers", _check_playlist_numbers),
     Check("keychain.reachable", _check_keychain),
+    # After the backend, since it reads each item through it (U1013).
+    Check(APPROVAL_CHECK, _check_keychain_approval),
     *(_bound(key, _check_credential) for key in sorted(CREDENTIALS_BY_CHECK)),
     # After the provider credential it reads the account of (U976).
     Check(BINDING_CHECK, _check_account_binding),

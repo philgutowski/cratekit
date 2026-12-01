@@ -289,6 +289,12 @@ class Runner:
             finally:
                 self.runs += 1
 
+    @property
+    def busy(self) -> bool:
+        """Whether a run is under way or asked for, so a phone's status says so (U1009)."""
+        with self._lock:
+            return self._busy
+
     def join(self, timeout: float | None = None) -> None:
         """Wait for the runs asked so far, for a test or a stopping service."""
         while True:

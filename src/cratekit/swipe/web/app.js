@@ -3,15 +3,19 @@
 import * as api from "./api.js";
 import { bindDrag, flyOff } from "./gesture.js";
 import { Outbox, SWIPES } from "./outbox.js";
-import { Pack } from "./pack.js";
+import { PACK_SIZES, Pack, SIZE_KEY, wantedSize } from "./pack.js";
 import { TrackQueue } from "./queue.js";
+import { Wave } from "./wave.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const app = $("#app");
 const audio = $("#clip");
 const card = $("#card");
 const under = $("#card-next");
+const wave = new Wave($("#wave"), audio);
 const SOURCE_KEY = "swipe.source";
+/** The genres the Mac last gave, kept so the genre sheet works with no connection. */
+const GENRES_KEY = "swipe.genres";
 
 const KIND_LABEL = {
   like: "Liked", dislike: "Disliked", skip: "Skipped", favorite: "Favourited",
@@ -28,7 +32,8 @@ let sheetReturn = "deck";
 // The pack and the outbox are separate stores: a clip leaves the phone only when
 // the Mac's reply to the answers names its answer as recorded.
 const pack = new Pack({ onChange: () => queue.fill() });
-const outbox = new Outbox({ onChange: renderBadge, onReadBack: (results) => pack.readBack(results).catch(() => 0) });
+const outbox = new Outbox({ onChange: renderBadge, onReadBack: (results) => pack.readBack(results).catch(() => 0)
+  .finally(() => { refreshStatus(); }) });
 const queue = new TrackQueue({ pack, onChange: renderDeck, source: source.id });
 
 function readSource() {
@@ -102,6 +107,7 @@ $("#start-button").addEventListener("click", () => {
   audio.play().catch(() => {});
   show("deck");
   queue.reset(source.id);
+  refreshStatus();
 });
 
 // The deck.
@@ -225,6 +231,7 @@ function renderDeck() {
     audio.pause();
     audio.dataset.id = "";
   }
+  wave.show(track);
 }
 
 function renderBadge() {
@@ -331,7 +338,39 @@ $("#history-button").addEventListener("click", () => {
   if (app.dataset.screen === "deck") openSheet("history");
 });
 
-function choose(id, name) {
+// Whether the Mac answered the playlist tree in this opening of the source sheet:
+// only then may another source be chosen, since choosing one lets the pack of the
+// old one go, and a plane's Wi Fi can read online with no Mac behind it.
+let reachable = false;
+const KEEP_NOTE = "Loading another source needs the Mac. The tracks on this phone stay.";
+
+let choosing = false;
+// Each tap's number: a choice whose ask comes back after another tap, or after the
+// sheet closed, is dropped, so a person who backed out keeps the pack.
+let choiceSeq = 0;
+
+async function choose(id, name) {
+  const mine = ++choiceSeq;
+  if (id !== source.id) {
+    if (choosing) { choiceSeq -= 1; return; }
+    if (!reachable || navigator.onLine === false) { $("#tree-note").textContent = KEEP_NOTE; return; }
+    // The tree may have answered minutes ago: ask the Mac again, since the pack of
+    // this source goes the moment another is chosen.
+    choosing = true;
+    $("#tree-note").textContent = "Asking the Mac";
+    try {
+      await api.playlists();
+    } catch (failure) {
+      reachable = false;
+      $("#tree-note").textContent = `${failure.message} ${KEEP_NOTE}`;
+      showLoaded(false);
+      return;
+    } finally {
+      choosing = false;
+    }
+    if (mine !== choiceSeq || app.dataset.screen !== "source") return;
+    $("#tree-note").textContent = "";
+  }
   source = { id, name };
   try { localStorage.setItem(SOURCE_KEY, JSON.stringify(source)); } catch { /* this page only */ }
   $("#source-name").textContent = name;
@@ -362,7 +401,8 @@ function treeItem(node) {
   const count = document.createElement("small");
   button.append(name, count);
   if (node.kind === "playlist") {
-    count.textContent = node.tracks == null ? "" : String(node.tracks);
+    count.dataset.tracks = node.tracks == null ? "" : String(node.tracks);
+    count.textContent = count.dataset.tracks;
     button.addEventListener("click", () => choose(node.id, node.name));
   } else {
     button.disabled = true;
@@ -376,49 +416,97 @@ function treeItem(node) {
 async function loadTree() {
   const tree = $("#tree");
   const note = $("#tree-note");
+  reachable = false;
   note.textContent = "Loading playlists";
   try {
     const reply = await api.playlists();
     tree.replaceChildren(...(reply.items || []).map(treeItem));
     note.textContent = (reply.items || []).length ? "" : "The library has no playlists.";
+    reachable = navigator.onLine !== false;
   } catch (failure) {
-    note.textContent = failure.message;
+    note.textContent = `${failure.message} ${KEEP_NOTE}`;
+  }
+  showLoaded(reachable);
+}
+
+/** Which source the phone carries and how many of its tracks are ready to play,
+ * at the top of the source sheet and on that source's row; with the Mac out of
+ * reach every other source is shown as one that cannot be loaded now. */
+async function showLoaded(open) {
+  const held = await pack.unanswered(source.id).catch(() => 0);
+  $("#loaded-note").textContent = `On this phone: ${source.name}, ${held} tracks ready offline`;
+  const whole = $("#screen-source .choice");
+  whole.classList.toggle("current", source.id === "");
+  whole.disabled = !open && source.id !== "";
+  for (const leaf of document.querySelectorAll("#tree button.leaf")) {
+    const mine = leaf.dataset.playlist === source.id;
+    const count = $("small", leaf);
+    leaf.classList.toggle("current", mine);
+    if (count.dataset.tracks !== undefined) {
+      const total = count.dataset.tracks ? `${count.dataset.tracks} tracks, ` : "";
+      count.textContent = `${total}${mine ? `${held} loaded` : "not loaded"}`;
+    }
+    if (!open && !mine) leaf.disabled = true;
   }
 }
 
 async function loadGenres() {
   const list = $("#genre-list");
   const note = $("#genres-note");
-  const track = queue.current;
+  list.replaceChildren();
+  note.textContent = "Loading genres";
+  let reply;
   try {
     // Asked each time the sheet opens, so a genre the Mac no longer declares is never offered.
-    list.replaceChildren();
-    note.textContent = "Loading genres";
-    const genreCache = await api.genres();
-    note.textContent = genreCache.taxonomy ? `From the ${genreCache.taxonomy} taxonomy` : "";
-    const held = track ? (track.genreLocal || track.genre) : "";
-    list.replaceChildren(...(genreCache.genres || []).map((genre) => {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = genre;
-      button.classList.toggle("current", genre === held);
-      button.addEventListener("click", () => {
-        const now = queue.current;
-        if (now) {
-          remember(now, "genre");
-          outbox.add(now, "genre", genre);
-          now.genreLocal = genre;
-          now.genreAnswered = true;
-        }
-        show("deck");
-        renderJudge(queue.current);
-      });
-      item.append(button);
-      return item;
-    }));
+    reply = await keepGenres();
+    note.textContent = reply.taxonomy ? `From the ${reply.taxonomy} taxonomy` : "";
   } catch (failure) {
-    note.textContent = failure.message;
+    reply = keptGenres();
+    if (!reply) { note.textContent = failure.message; return; }
+    // The Mac still checks each genre when the answer reaches it.
+    note.textContent = failure.status === 0
+      ? "The Mac cannot be reached: these are the genres it gave last time."
+      : `${failure.message} These are the genres the Mac gave last time.`;
+  }
+  const track = queue.current;
+  const held = track ? (track.genreLocal || track.genre) : "";
+  list.replaceChildren(...(reply.genres || []).map((genre) => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = genre;
+    button.classList.toggle("current", genre === held);
+    button.addEventListener("click", () => {
+      const now = queue.current;
+      if (now) {
+        remember(now, "genre");
+        outbox.add(now, "genre", genre);
+        now.genreLocal = genre;
+        now.genreAnswered = true;
+      }
+      show("deck");
+      renderJudge(queue.current);
+    });
+    item.append(button);
+    return item;
+  }));
+}
+
+/** Ask the Mac for its genres and keep the answer for a time with no connection. */
+async function keepGenres() {
+  const reply = await api.genres();
+  try {
+    localStorage.setItem(GENRES_KEY, JSON.stringify({ taxonomy: reply.taxonomy || "", genres: reply.genres || [] }));
+  } catch { /* shown this time only */ }
+  return reply;
+}
+
+function keptGenres() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(GENRES_KEY) || "null");
+    return kept && Array.isArray(kept.genres) && kept.genres.length ? kept : null;
+  } catch {
+    return null;
   }
 }
 
@@ -521,19 +609,153 @@ async function loadHistory() {
   }
 }
 
-/** What the phone carries, and whether the browser keeps it, under the history. */
-async function showStorage() {
+/** What the phone carries, and whether the browser keeps it, under the pack controls. */
+// While Fill now runs, how far it has come, so nothing else writes Ready offline early.
+let packing = null;
+
+async function showStorage(lead = "") {
   const line = $("#storage-note");
+  for (const button of document.querySelectorAll("#pack-sizes button")) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.size) === wantedSize()));
+  }
+  if (packing) { line.textContent = `Packing ${Math.min(packing.held, wantedSize())} of ${wantedSize()}`; return; }
   try {
-    const held = await pack.usage();
-    const megabytes = (held.bytes / 1e6).toFixed(1);
-    line.textContent = `This phone carries ${held.tracks} tracks to answer`
-      + (held.waiting ? ` and ${held.waiting} answered, kept until the Mac reads them back` : "")
-      + `, ${megabytes} MB. `
-      + (held.refused ? `The browser refused more space, so the pack holds ${held.size}. ` : "")
-      + (held.kept ? "The browser keeps it." : "The browser may clear it when space runs short; it is fetched again.");
+    line.textContent = lead + readyLine(await pack.usage());
   } catch {
-    line.textContent = "";
+    line.textContent = lead;
+  }
+}
+
+function readyLine(held) {
+  const megabytes = (held.bytes / 1e6).toFixed(1);
+  return `Ready offline: ${held.tracks} tracks, ${megabytes} MB, `
+    + (held.kept ? "kept by the browser." : "may be cleared by the browser when space runs short; it is fetched again.")
+    + (held.waiting ? ` ${held.waiting} answered, kept until the Mac reads them back.` : "")
+    + (held.refused ? ` The browser refused more space, so the pack holds ${held.size}.` : "");
+}
+
+for (const button of document.querySelectorAll("#pack-sizes button")) {
+  if (!PACK_SIZES.includes(Number(button.dataset.size))) continue;
+  button.addEventListener("click", () => {
+    try { localStorage.setItem(SIZE_KEY, button.dataset.size); } catch { /* the default stands */ }
+    showStorage();
+  });
+}
+
+const STOPPED = {
+  full: "",
+  exhausted: "The Mac has no more tracks for this source. ",
+  refused: "",
+};
+
+$("#pack-fill").addEventListener("click", async () => {
+  const fill = $("#pack-fill");
+  if (fill.disabled) return;
+  fill.disabled = true;
+  packing = { held: 0 };
+  showStorage();
+  // The genre sheet's list, kept for the flight even if the sheet is never opened.
+  // Never held past a few seconds after the fill: a genres call left hanging ends the wait.
+  const genres = keepGenres().then(() => true, () => false);
+  const genresOrLate = () => Promise.race([genres, new Promise((resolve) => setTimeout(() => resolve(false), 5000))]);
+  try {
+    const done = await pack.fill(source.id, (held) => { packing = { held }; showStorage(); });
+    let lead = STOPPED[done.stop] || "";
+    if (done.stop === "error") {
+      lead = done.error && done.error.status === 0 ? "The Mac could not be reached. " : `${(done.error && done.error.message) || "The fill stopped."} `;
+    }
+    if (done.held) queue.revive();
+    if (!(await genresOrLate()) && !keptGenres()) lead += "The genre list could not be kept, so choosing a genre needs the Mac. ";
+    packing = null;
+    await showStorage(lead);
+  } finally {
+    packing = null;
+    fill.disabled = false;
+  }
+});
+
+// The Mac's status (U1009): one line, read at start, after each sync and back
+// online, and kept, so offline it shows the last line read and how long ago.
+
+const STATUS_KEY = "swipe.status";
+// While a run is under way, the status is read again this often until it ends.
+const STATUS_AGAIN_MS = 5000;
+const WAITS = {
+  rekordbox_open: "Waiting: rekordbox is open",
+  backup_stale: "Waiting: a backup is due",
+  needs_person: "Waiting: the Mac needs a person",
+};
+
+function ago(ms) {
+  const minutes = Math.floor(Math.max(0, ms) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
+}
+
+// Only this phone's own answers under way are said as applying: a run another
+// phone started is the Mac's business, as its reason is.
+function applyingMine(facts, fresh) {
+  return Boolean(facts.applying && fresh && Number(facts.waiting));
+}
+
+function statusLine(facts, now, fresh) {
+  const mine = Number(facts.waiting) || 0;
+  if (applyingMine(facts, fresh)) return "Applying your answers on the Mac";
+  // The reason is the Mac's, over every phone's answers: said here only when
+  // this phone has answers of its own waiting.
+  let line = mine ? WAITS[facts.reason] || "" : "";
+  const last = facts.last_apply;
+  if (!line && last) {
+    const at = Date.parse(last.at);
+    line = Number.isNaN(at) ? "Applied" : `Applied ${ago(now - at)}`;
+    if (last.removed) line += `, removed ${last.removed}`;
+    if (last.favourited) line += `, favourited ${last.favourited}`;
+    if (last.genres) line += `, ${last.genres} genres written`;
+  }
+  if (!line) line = "Nothing applied yet";
+  if (mine) line += `. ${mine} of yours waiting`;
+  return line;
+}
+
+function readStatus() {
+  try {
+    const held = JSON.parse(localStorage.getItem(STATUS_KEY) || "null");
+    if (held && held.facts && typeof held.readAt === "number") return held;
+  } catch { /* none kept */ }
+  return null;
+}
+
+let heldStatus = readStatus();
+
+function renderStatus(fresh) {
+  const element = $("#mac-status");
+  const held = heldStatus;
+  if (!held) { element.hidden = true; return; }
+  const now = Date.now();
+  element.textContent = statusLine(held.facts, now, fresh) + (fresh ? "" : ` (read ${ago(now - held.readAt)})`);
+  element.dataset.waiting = String(Boolean(WAITS[held.facts.reason] && Number(held.facts.waiting))
+    && !applyingMine(held.facts, fresh));
+  element.hidden = false;
+}
+
+async function refreshStatus() {
+  if (!api.session.paired()) return;
+  try {
+    const reply = await api.status();
+    const facts = { reason: String(reply.reason || "none"), last_apply: reply.last_apply || null,
+      waiting: Number(reply.waiting) || 0, applying: reply.applying === true };
+    heldStatus = { facts, readAt: Date.now() };
+    try { localStorage.setItem(STATUS_KEY, JSON.stringify(heldStatus)); } catch { /* this page only */ }
+    renderStatus(true);
+    clearTimeout(refreshStatus.timer);
+    if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+  } catch {
+    renderStatus(false);
+    // A blip while a run is under way is read again, never left on the run before.
+    clearTimeout(refreshStatus.timer);
+    if (heldStatus && heldStatus.facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
   }
 }
 
@@ -546,6 +768,7 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 pack.prune(new Set(outbox.items.map((one) => one.answer.id))).catch(() => 0);
 window.addEventListener("online", () => {
   outbox.flush();
+  refreshStatus();
   if (app.dataset.screen === "deck") queue.revive();
 });
 

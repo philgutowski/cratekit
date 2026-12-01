@@ -178,6 +178,19 @@
         ]
       },
       "note": "this phone's answers only; an undone swipe is no effect with the reason store gives, such as undone on the phone"
+    },
+    "status": {
+      "method": "GET",
+      "path": "/api/v1/status",
+      "token": true,
+      "reply": {
+        "version": 1,
+        "reason": "none, rekordbox_open, backup_stale or needs_person",
+        "last_apply": "null, or {at, run_id, actor, removed, favourited, genres}",
+        "waiting": "how many of this phone's answers wait, a whole number",
+        "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false"
+      },
+      "note": "read only, from cratekit.swipe.status.facts, the function crate status's glance reads; reason is why answers wait, as the last unattended run recorded it; a request changes nothing"
     }
   },
   "headers": "every reply carries X-Content-Type-Options: nosniff, and the app's own files Content-Security-Policy: frame-ancestors 'none', which a page's own meta element cannot set"

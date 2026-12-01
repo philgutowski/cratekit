@@ -993,6 +993,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "swipe.plan": [],  # U990. An empty store plans nothing and opens no database: OK.
         "swipe.apply": [],  # U991. An empty store applies nothing and opens no database: OK.
         "swipe.unlist": [],  # U1001. An empty store plans nothing and reads no account: OK.
+        "swipe.unheart": [],  # U1002. An empty store plans nothing and reads no account: OK.
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
         "match.run": [no_list],  # U16. An absent path, refused from the vocabulary.
         # U42. Download freezes an absent list unread and audit reads an empty music folder: OK.
@@ -1028,6 +1029,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U27. The wizard answers everything from the recorded file and reaches no prompt.
         "setup": [], "doctor": [], "status": [],
         "login": ["provider-session"],  # A credential is never an argument: the refusal.
+        "keychain.allow": [],  # U1013. Off the macOS keychain: nothing to allow.
         # U37. Identify refuses a missing recording before any paid call; set (U129) is lazy.
         "intake.set": _intake_set_reaching_account_gate,
         "intake.identify": [str(library / "no-such-set.mp3")],
@@ -1091,6 +1093,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U27. An absent export under the library (R1) refuses; tests/modules/test_reports.py.
         "audit.coverage": [absent_export], "audit.duplicates": [absent_export],
         "report.library": [absent_export], "report.intake-aging": [absent_export],
+        "audit.titles": [], "audit.vocals": [],  # U1017. Each reads a copy of the fixture.
         "restore.list": [], "restore.run": [],  # U27. An empty session log restores nothing.
         # U96. It refuses here, the behaviour under test, and declares no gate.
         "restore.bare-metal": ["--target", str(library / "replacement"), "--accept-replacement"],
@@ -1573,6 +1576,11 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "asked only when a version swipe apply recorded is waiting and a synced playlist "
             "lists it; the sample's answers store is empty, so NO_OP with no account read "
             "(U1001). Driven in tests/test_swipe_unlist.py."
+        ),
+        "swipe.unheart.confirm": (
+            "asked only when a favourite swipe apply recorded is waiting and the account "
+            "hearts it; the sample's answers store is empty, so NO_OP with no account read "
+            "(U1002). Driven in tests/test_swipe_unheart.py."
         ),
         "sync.removed.retire": (
             "asked only by --retire over a synced playlist whose id answered not found; the "
@@ -2301,6 +2309,7 @@ EXPECTED_UNREACHABLE_GATES = frozenset({
     "intake.shelve.native",
     "label.playlists.crawl", "sync.twins.approve", "rebuild.accept", "sync.removed.confirm",
     "sync.removed.retire", "swipe.apply.confirm", "swipe.unlist.confirm",
+    "swipe.unheart.confirm",
 })
 
 

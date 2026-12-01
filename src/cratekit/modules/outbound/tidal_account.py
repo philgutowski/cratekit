@@ -8,7 +8,8 @@ by, and :func:`open_account`.
 
 **THE REMOVALS, BECAUSE THE PROTOCOL DECLARES THEM (R-836).** The suite's scan
 of the adapter's files admits one removal call on the client inside each of
-four members and nowhere else. ``remove_tracks`` takes tracks off a playlist the
+five members and nowhere else. ``remove_heart`` (U1002) takes off only a heart
+a disliked favourite's removal holds reserved in the ledger. ``remove_tracks`` takes tracks off a playlist the
 outbound ledger records as the product's or the pairs name, or one a dislike's
 removal holds reserved in the ledger (U1001), and refuses any other before a
 provider call; ``remove_playlist`` (U123) is that rule for a
@@ -300,6 +301,33 @@ class TidalAccount(Reads):
                 RuntimeError("the provider did not accept the heart"), doing
             )
         hearts.add(identifier)
+
+    def remove_heart(self, remote_id: str) -> bool:
+        """Take the heart off one track, refused before any call unless a dislike holds it reserved.
+
+        THE ONE HEART REMOVAL (U1002): the outbound ledger must hold this heart
+        reserved by ``swipe unheart`` for a favourite a dislike took out of the
+        collection, which it writes just before the call and releases after it.
+        Retried, since taking off a heart already off changes nothing; the
+        provider's not found is that.
+        """
+        identifier = str(remote_id)
+        if not (self._cfg is not None and identifier and ledger.heart_reserved(self._cfg, identifier)):
+            raise _refused(
+                f"the outbound ledger holds no dislike's removal of the heart on {identifier}, "
+                f"so the heart was kept and the provider was not asked",
+                "take the heart off by hand in the provider's own player",
+                Scope.SOURCE, track_id=identifier, problem="heart-not-reserved",
+            )
+        doing = f"take the heart off the track {identifier}"
+        accepted = self._call(doing, lambda: self._session.user.favorites.remove_track(identifier))
+        if accepted is False:
+            raise account.provider_failure(
+                RuntimeError("the provider did not accept the removal of the heart"), doing
+            )
+        if self._hearts is not None:
+            self._hearts.discard(identifier)
+        return True
 
     # ── playlists ───────────────────────────────────────────────────────────
 

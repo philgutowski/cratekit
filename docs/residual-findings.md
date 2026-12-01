@@ -591,6 +591,14 @@ walk reads the service's table. Ledger only.
 
 **Closes when:** the fixture or the window search is read against the runner's ffmpeg and the difference named. Ledger only.
 
+**Closed 2026-12-01, U1016 (issue #1215).** The difference is rounding, not
+ffmpeg: the loud stretch's windows are equal in the audio, their summed levels
+differ only in the last bits, and that rounding differs by platform, so a plain
+argmax took a later window. `_loudest_start` now takes the first window within
+`LOUDEST_TIE_DB` of the loudest, and a guard with later windows nudged a few
+units in the last place kills a revert to argmax on Linux. The Mac's standing
+battery reads the test green at the next attended sitting.
+
 ---
 
 ## R-2315. On a GitHub macOS runner git's maintenance lock breaks the mutation driver's template copies
@@ -662,3 +670,479 @@ walk reads the service's table. Ledger only.
 **Measured cost.** Time only, driven with a night record planted through the verb's own writer: warm medians of about 430 ms against about 230 ms with no waiting record. U1004's guard covers the states with no waiting pass.
 
 **Closes when:** the landing check reads `landings_of_pass` from a module that does not import the write package, and the probe in `tests/test_cli_lazy.py` plants a waiting record. Ledger only, since the cost is time.
+
+---
+
+## R-2321. A job run under nohup from a shell with a terminal is decided attended, so its keychain read may still prompt
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `secrets.attended` is the gates' controlling terminal test (`core/terminal.py`). A command started under `nohup` from a terminal keeps that terminal, so it reads the keychain with prompts allowed; the brief named such a job as unattended. A worker the job engine spawns runs in a new session and is decided unattended, as is the launchd night.
+
+**Measured cost.** Driven in a pty under `nohup` with standard input null: the read was made with interaction allowed. Whether a sitting's own shells hold a terminal on the Mac was not measured; a person at that terminal can answer the prompt, so the cost is a wait, not a wrong answer. The guide says a command typed at a terminal may still ask, even under `nohup`.
+
+**Closes when:** a run can say it is unattended (a flag or an environment variable the night and the job engine set) and the keychain read honours it. Ledger only.
+
+---
+
+## R-2322. crate keychain allow exits 0 with outcome ok while a row says an item is still closed, and its human output drops why nothing was asked
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `cli/verbs/keychain.py` returns an ok envelope whatever the rows say; a `needs-approval` or `denied` row is a `fail` row under an ok headline. `summary.said`, `interpreter` and `asked` are not rendered for a person.
+
+**Measured cost.** Driven: unattended, the human output reads `keychain.allow: ok` above `[FAIL] keychain.provider-session: needs-approval`, exit 0; with Deny the same. Each row tells the truth, so nobody is told something false, only something mixed.
+
+**Closes when:** the verb ends with a warning, or a non zero code, when any row is not readable, and the human rendering says who was asked. Ledger only.
+
+---
+
+## R-2323. A keychain save macOS admits whose read back it then refuses says nothing was read or changed, after changing the item
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `secrets._mac_save` updates in place, then reads the value back with the same interaction rule. If macOS admits the update and refuses the read, `_approval_needed(name, "read")` says "Nothing was read or changed", and the index is not told the name.
+
+**Measured cost.** Driven only over a double that admits any update: exit 30 `keychain-approval-needed`, the false sentence, the item holding the new value. Whether macOS gates update and read differently for one program was not measured.
+
+**Closes when:** the read back's refusal after a successful update says the value was saved and only its read back was refused, or the Mac shows the two are gated alike. Ledger only.
+
+---
+
+## R-2324. The keychain seam is chosen only for keyring's macOS backend, so a chainer backend or a seam that cannot load falls back to delete and add without a word
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `secrets._security` returns the seam only when `keyring.get_keyring()` is `keyring.backends.macOS.Keyring`, and None on any exception. A keyring configured with its chainer backend on the Mac, or a framework that fails to load, uses keyring's save, which deletes and adds, and doctor's `keychain.approval` reads "not asserted: this keychain backend keeps no list".
+
+**Measured cost.** Driven with the chainer backend: the seam is not chosen and doctor says not asserted. Whether any of the three interpreters on the Mac resolves a chainer was not measured; the default resolves the macOS backend.
+
+**Closes when:** on macOS the seam is chosen whenever the Security framework loads, or doctor fails when it is not chosen on Darwin. Ledger only.
+
+---
+
+## R-2325. A locked login keychain answers the same status as an item needing approval, so the unattended refusal may name Always Allow where unlocking is the remedy
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** With interaction not allowed, macOS answers `errSecInteractionNotAllowed` (-25308) both when an item's access list would prompt and when the keychain is locked. `secrets._mac_read` maps that status to `keychain-approval-needed`, whose step is `crate keychain allow`.
+
+**Measured cost.** Not driven: the container has no keychain. On the Mac, a night run while the login keychain is locked would be told to allow the program, and running the allow command at a terminal would prompt to unlock, which also clears it, so the remedy still works by another road.
+
+**Closes when:** the refusal reads the keychain's lock state (`SecKeychainGetStatus`) and names unlocking when it is locked, proven at an attended sitting. Ledger only.
+
+---
+
+## R-2326. A heart put back between a failed unheart and its rerun is taken by a second dislike of the same track
+
+**Found:** at round two of the review of #1166, U1002, 2026-12-01.
+
+**The mechanism.** Two disliked favourites that match one heart take it off
+once in a pass. If that pass fails after the first took it and before it
+settled, and a person hearts the track again before the rerun, the first
+version is left (a heart was taken for it) but the second matches the heart
+and takes it (`swipe/unheart.py`, `plan`).
+
+**Measured cost.** Driven on the engine with hand built versions: the plan
+was the first left, the second take off. The producer, a person hearting the
+track in that window, was not driven, and two dislikes of one track on two
+rows is itself rare.
+
+**Closes when:** a heart the ledger records as taken for any version is
+never taken again by another. Ledger only.
+
+---
+
+## R-2327. A favourite the library keeps under a differently spelled name does not keep a disliked twin's heart
+
+**Found:** at round two of the review of #1166, U1002, 2026-12-01.
+
+**The mechanism.** `swipe apply` records a removed favourite as no favourite,
+so its heart stays, when a favourite the library keeps carries the same
+folded artist and title (`swipe/apply.py`, `favourites_among`). A kept twin
+with no artist where the removed row names one, or titled with its mix
+("track 1 (Original Mix)"), does not agree, so the removed row is recorded a
+favourite and `swipe unheart` may take a heart the twin also stands for.
+
+**Measured cost.** Driven to the record only: both runs recorded the removed
+row a favourite. The unheart half was not driven for these inputs. A heart
+taken this way leaves the ledger's recorded hearts, so the next `sync
+favorites` hearts it again if it matches the twin; that heal was not driven.
+
+**Closes when:** the comparison reads the twin's ISRC from its file, or
+Phillip asks for a looser name test. Ledger only.
+
+---
+
+## R-2328. A disliked favourite the hearts job downloaded is matched by artist and title alone, and a miss settles for good
+
+**Found:** at the review of #1166, U1002, 2026-12-01.
+
+**The mechanism.** `swipe unheart` takes each version's provider id and ISRC
+from the download report `removed.downloaded` reads, and that reader names no
+report for a file the hearts job downloaded (`account_playlists._named`
+returns None for a hearts job). Such a version is matched by its folded
+artist and full title alone. When the account spells the artist differently
+(a guest artist on one side only), nothing matches, the gate says the account
+hearts no disliked favourite, and answering it settles the version
+(`swipe/unheart.py`, `plan`).
+
+**Measured cost.** Driven by the reviewer on a fixture: the heart stays on the
+account, and no later pass asks again. How often the live library's hearts
+downloads differ in artist spelling is unmeasured. The heart staying is the
+conservative direction, never a heart wrongly taken.
+
+**Closes when:** the hearts job's downloads are named in the session records
+with their provider id and ISRC, or a miss stays queued. Ledger only.
+
+---
+
+## R-2329. analyze adopt names head-at-end for a stamp refused for another cause, and still stamps a second head on a key and tempo in lower case or uneven spacing
+
+**Found:** at review round two of #1220, U1018, 2026-12-01.
+
+**The mechanism.** `analysis/head_adopt.py`, `_shapes`: `head-unread` reads a
+leading head only in the spaced, upper case form the engine writes, so
+`13a - 124 - Romeo`, `13A-124 - Mike`, `13A  - 124 - Quebec` and
+`8a - 125 - Lima` are stamped a second head, as on main (R-1986's class).
+`refused_stamp` reads a trailing head loosely, so a title the stamp refused
+for another cause that also ends like a head, ` Oscar - 3a - 12` set with a
+leading blank in the database, is named `head-at-end`.
+
+**Measured cost.** Driven at review round two through the native landing, the
+visit and the gate: the four titles take a second head in the row, the title
+tag and the key tag, restorable from the session record; round one's wider
+pattern left them, at the price of leaving 19 of 62 shapes main stamped. The
+false reason is a word on a row left; the native landing strips the leading
+blank, so it did not produce it. No back catalogue title of either shape was
+measured; the attended title audit can count stamped items whose old title
+begins with digits and a letter at its gate.
+
+**Closes when:** the audit measures how many live titles carry such a shape,
+and the leading pattern is widened to what it finds, or R-1986 closes in
+`stamp_head`. Ledger only.
+
+---
+
+## R-2330. analyze adopt --library prints a gate and an answer of about two megabytes over five thousand rows, and its left counts as a Python dict
+
+**Found:** at review round one of #1220, U1018, 2026-12-01.
+
+**The mechanism.** `analysis/head_adopt_cli.py` puts every item of the plan in
+the gate's shown plan and in the answer's `data.items`, as every plan verb does
+through `tagging/plan_verbs.py`, `payload`. Over a pass that is tens of rows;
+over the whole library it is every active row. The human gate renders the
+`changes` mapping's `left` value with Python's own repr, `{'not-analysed': 3}`.
+
+**Measured cost.** Driven at review round one on one container over 5,014 rows
+(1,504 stamped, 503 not analysed, real FLAC copies): the gate envelope was
+2,341,397 bytes of JSON, the human gate 1,965,271 bytes in 5,071 lines, the
+answer 2.34 MB again. Gate 1.29 to 1.67 s over 3 runs, apply 3.72 s for 1,508
+writes, restore 1.1 s, peak RSS 247 MB, so linear and no time cost. A
+rehearsed sitting prints the plan three times, near 14 MB at a live library's
+size. Nothing is lost or written wrong; a person reading the gate scrolls.
+
+**Closes when:** the library gate shows the counts and the writing items, the
+rows left summarised by reason with their identifiers on request, and the human
+gate renders `left` as words. Ledger only.
+
+---
+
+## R-2331. analyze adopt's outside-root leave reads a gone volume as outside, misses dots after a link below the root, and changes what every scope leaves
+
+**Found:** at review round two of #1220, U1018, 2026-12-01.
+
+**The mechanism.** `analysis/head_adopt.py`, `_resolved`, leaves a row whose
+resolved file `adopt/scan.py` `within_root` does not place under the library
+root. It is shared by every scope, so the session, pass and INBOX / Analyze
+scopes leave such a row too, where main stamped it; the brief asked for the
+other scopes to plan exactly as before. `within_root` reads names before it
+asks the disk, so a recorded path `<root>/link/../X.flac`, with `link` a link
+to a folder outside the root, reads as inside and its file is written; and a
+root reached by a link whose volume is gone answers `outside-root` where the
+file is only missing.
+
+**Measured cost.** Driven at review round two on `_resolved` and through the
+verb with rows moved by SQL: a rule target outside the root is left in every
+scope (main wrote it); the link and dots path is written outside the root on
+main and on the branch alike; the gone volume is named `outside-root` instead
+of `file-missing`, and nothing is written. A landing's own rows are recorded
+under the root by name and never reach the walk; no producer of a hand added
+row under a rule out of the root, of a dotted recorded path, or of a missing
+volume at plan time was driven.
+
+**Closes when:** `within_root` resolves a path's links before it compares
+names, a directory that cannot be asked is named as unread rather than
+outside, and the record says whether the landing scopes keep the leave.
+Ledger only.
+
+---
+
+## R-2332. The swipe app's Safari tab floor also applies where nothing is drawn under the status area
+
+**Found:** at the build and review of #1235, U1020, 2026-12-01.
+
+**The mechanism.** The 62px top floor is gated on WebKit and `display-mode: browser`, which CSS cannot narrow further. So it also applies to Chrome and Firefox on iOS (WebKit, their toolbar above the page), Safari with its address bar at the top, Safari in landscape, and an iPhone with no Dynamic Island (the SE's status bar is 20px).
+
+**Measured cost.** Not driven, since no WebKit runs in the container: at most a 62px gap above the top bar in those layouts, the card keeping the rest of the height. Nothing is hidden or untappable.
+
+**Closes when:** Phillip's iPhone shows how much the gap costs in those layouts, and a narrower gate (a script reading the visual viewport, say) is chosen if it matters. Ledger only.
+
+---
+
+## R-2333. The swipe app's glow is clipped to its 520px column on a wide screen
+
+**Found:** at the review of #1235, U1020, 2026-12-01.
+
+**The mechanism.** U1020 made `#app::before` absolute rather than fixed, so Safari no longer tints its top bar from it. `#app` has `overflow: hidden` and a 520px maximum width, so on a screen wider than that the glow is sized to and clipped by the column.
+
+**Measured cost.** Driven by the review with screenshots: at 390 wide the two differ by at most 3 per channel; at 1024 wide the glow is a tinted column with hard vertical edges. An iPad or desktop only, cosmetic.
+
+**Closes when:** the glow is drawn by an element that spans the viewport without being fixed, or the column look is accepted. Ledger only.
+
+---
+
+## R-2334. The swipe app's sheets still start under Safari's blurred status area in a Safari tab
+
+**Found:** at the review of #1235, U1020, 2026-12-01.
+
+**The mechanism.** U1020 keeps the top bar below a 62px floor in an iPhone Safari tab, where the status area reports no inset. `.sheet` in `src/cratekit/swipe/web/app.css` still pads its top with `env(safe-area-inset-top)` alone, so the History, Source and Genre sheets start at the top edge there.
+
+**Measured cost.** Driven with the `top_inset` scenario's WebKit emulation: the close button's top is at 10px and the heading's at 15.5px in a Safari tab, under the blur; in the Home Screen app they sit at 69px. The card named only the top bar, and #1236 edits the same files next, so it was left. Nothing is lost; the close button reads washed out.
+
+**Closes when:** `.sheet` pads `max(env(safe-area-inset-top), var(--top-floor))`, with a scenario that opens a sheet in a Safari tab. Ledger only.
+
+---
+
+## R-2335. The glance reads whether answers apply on their own from the setting, the phone from the running service
+
+**Found:** at the review of #1204, U1009, 2026-12-01.
+
+**The mechanism.** `swipe/status.py`'s `facts` takes `on`, whether a phone's
+sync applies on its own. `crate status`'s glance passes `swipe.auto_apply` as
+the configuration reads it now; `crate swipe serve` passes whether it built a
+runner, which it does once, when it starts. A setting turned on while the
+service runs reads `none` in the glance and `needs_person` on the phone, and
+nothing applies the answers until the service is restarted. Turned off, both
+read `needs_person`, since U994's run keeps an `off` outcome.
+
+**Measured cost.** Driven by the review as a unit probe only. No menu bar
+app reads the glance yet (U1011 is on hold), so nobody sees the glance's
+word today.
+
+**Closes when:** the service records whether its runner is live where the
+glance can read it, or reads the setting before each run decides, so both
+read one fact. Ledger only.
+
+---
+
+## R-2336. The swipe waiting reason is the last unattended run's, not a reading of the Mac now
+
+**Found:** building #1204, U1009, 2026-12-01.
+
+**The mechanism.** `swipe/status.py` reads `rekordbox_open` or
+`backup_stale` off the last unattended run U994 recorded. Once rekordbox is
+quit or a backup made, the phone's line and the glance's `swipe.reason` (and
+`attention: swipes-waiting`) still say it until the next batch a phone sends
+starts a run, as U994's wait lifts only then. The card names the reason U994
+records, so this was the conservative reading.
+
+**Measured cost.** Not driven live. The glance's own `rekordbox` and
+`backup` keys read the Mac now beside it, so a reader of the glance can see
+both; the phone sees only the recorded reason.
+
+**Closes when:** a wait lifts on its own (a run tried when rekordbox quits or
+a backup lands), or the reason is shown with the time it was recorded.
+Ledger only.
+
+---
+
+## R-2337. A sync pass with a failing row and no refusal behind it, beside the unasked write, still stops naming the export
+
+**Found:** at the second review round of #1209, U1014, 2026-12-01.
+
+**The mechanism.** When `sync all` queues nothing, the favourites write half refuses `outbound-export-required`, and another row fails with no refusal behind it (a hearts listing short against its count), `sync land` raises `sync all`'s refusal as it came, as before U1014, so the stop's first step is "export the collection from rekordbox", which the pass cannot take. The real failure is in the stop's detail.
+
+**Measured cost.** Driven with the real adapter over a client declaring 5 hearts and serving 0. Whether the live provider ever serves none against a positive count is unmeasured; the live shape on record, 12 of 197 withheld, queues the hearts job and never reaches this path.
+
+**Closes when:** the stop names the failing row, as a reason of its own. Ledger only, since the live input is unmeasured.
+
+---
+
+## R-2338. A sync pass stopped by another source beside the unasked write drops sync all's guided line
+
+**Found:** at the second review round of #1209, U1014, 2026-12-01.
+
+**The mechanism.** `sync all` appends "labels are not swept by sync all; take them with: crate label sync" to its first refusal only. When that refusal is the favourites write half's, `sync land` rebuilds the stop from the next refusal in `detail.refusals`, which carries its own steps alone, and an origin without `sync all`'s inner boundary.
+
+**Measured cost.** One hint line missing from a failed pass's steps; the failure itself is named rightly. Driven with the hearts listing down.
+
+**Closes when:** the guided steps ride every refusal `sync all` records, or `sync land` appends them. Ledger only.
+
+---
+
+## R-2339. Seven guards of sync land's read of sync all's refusal kill no test alone
+
+**Found:** at the review and mutation table of #1209, U1014, 2026-12-01.
+
+**The mechanism.** `_queued_nothing` in `cli/sync_land.py` checks the refusal's reason, that it carries a report, refusals and warnings, that a source is held and nothing queued, and puts the report on a stop named from another refusal. Rows M2 to M7 and M11 of `docs/mutation/u1014.md` remove each alone and no test fails: the guards cover one another, and the refusals and failing row reads after them decide every state `sync all` produces.
+
+**Measured cost.** None. Round two drove seven states and nine doctored details through it; every one ends as the stop naming the export or the right named stop, never a clean report. No composite was measured.
+
+**Closes when:** a test drives each guard alone, or the redundant ones are folded into one. Ledger only.
+
+---
+
+## R-2340. crate audit vocals ends with internal-error when the swipe answers store is not a database
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `vocals.mytags.hand_answers` opens the store with no guard for a file that is not SQLite, so garbage bytes there raise past both `metadata mytags-vocals` and the new `audit vocals`, exit 1, where a refusal naming the store belongs. A wrong schema version already refuses as `swipe-store-unusable`.
+
+**Measured cost.** Driven at review round one by writing garbage over a real store; no producer known.
+
+**Closes when:** `swipe.store.open_store` refuses an unreadable file under `swipe-store-unusable`, for every caller. Ledger only.
+
+---
+
+## R-2341. A whole library audit refused over a majority of unmapped rows still prints a counts line of zeros
+
+**Found:** at review round two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `modules/audit_listing.py`, `payload`, always closes the checks with a counts line, and both verbs build the payload before reading the refusal, so a refused run prints `titles.counts: agrees 0, differs 0, ...` under the `library-paths-majority-unresolved` cause over rows it never read.
+
+**Measured cost.** Driven at review round two over five rows under an unmapped prefix. The refusal above the line is plain, so no one is shown a clean report.
+
+**Closes when:** the refused payload carries no counts line, or one saying no row was read. Ledger only.
+
+---
+
+## R-2342. crate audit titles notes near-head on a plain title ending in a key and a number, and misses a head written with en dashes or a key only head
+
+**Found:** at review rounds one and two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `analysis/title_audit.py`, `near_head`, asks the naming engine's parser at every position of a title with a body after it. So `Boeing 747B-8` (read as `7B-8`) and `Catch 2B-22` carry the note, while a head written with en dashes in place of its hyphens and `08A - Alpha` do not. The note is only a hint on a listed `no-head` row; the row's kind is right either way.
+
+**Measured cost.** Driven over 26 titles at review round one and 11 at round two, on the head that merged; no live count.
+
+**Closes when:** the attended title sweep reports the note's live hits and misses, and the rule is narrowed to what it finds. Ledger only.
+
+---
+
+## R-2343. crate audit vocals sorts a file whose voxlevel tag is not a number as no-level, the reason a level that is absent gets
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `tags.read_vox_from_file` answers None for a present value that is not a whole number, as the tagger reads it, so a `voxlevel` of `loud` is sorted `no-level` with the detail that the file carries no vocal level. The audit keeps the tagger's read on purpose, so the two never parse a level apart.
+
+**Measured cost.** Driven at review round one with a written `loud`. No producer of such a tag is known; every Cratekit writer stamps an integer.
+
+**Closes when:** a reader of the level distinguishes a malformed value (`tags.read_energy_checked` is the pattern) and both the tagger and the audit name it. Ledger only.
+
+---
+
+## R-2344. crate audit vocals lists a row whose vox association rekordbox marked removed as untagged-vocal, and the tagger writes nothing for it
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `vocals/audit.py` reads the tag through `vox_tag.vox_tagged`, which skips an association whose `rb_local_deleted` is set, while `rb_writer.add_my_tag` counts that row as already tagged. A level 80 row with a removed association is listed `untagged-vocal`, the apply reports `written 0, already 1`, and the next audit lists it again. Its detail says the apply tags a row that never carried the tag, so the wording no longer claims it, but the row stays listed.
+
+**Measured cost.** Driven at review round one on a disposable database. Whether rekordbox leaves a removed My Tag as a soft deleted association is unmeasured (R-2063), so no live row is known.
+
+**Closes when:** R-2063 is measured; if rekordbox does keep such rows, the audit names them as removed in rekordbox, or R-2277 gives the tagger a way to settle them. Ledger only.
+
+---
+
+## R-2345. Several behaviours of crate audit titles and crate audit vocals are bound by no test
+
+**Found:** at review rounds one and two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** Round one's mutations of the new code left survivors in `tests/test_crate_audit.py`: the soft delete filter in `vocals/audit.py`, the `no_op` outcome of `audit vocals`, the `untagged-vocal` and `tagged-under-cut` wording, the kinds' listing order past the first two, the tag in the `tag-differs` detail, and `rekordbox.closed` among `audit.titles`' doctor checks. The fix round bound the unreadable file, the title soft delete filter and `no_op`, the negative limit, the fitted cut, the track name in the detail and the order within a kind. Round two's 22 mutations of the fix left eleven more: an `unchecked` row or a hand answered row with an unreadable file, the artist half of a listed line (no test row has an artist), the content id fallback of the name, the counts line's text, the `tag-unread` and vocal `file-unreadable` wording, the listing order of `tag-unread` and of the vocal kinds, and the old adopt claim in the `no-head` detail. `test_a_title_is_sorted_by_adopt_s_own_agreement` never calls adopt, though the reviewer drove 207,900 heads through both with no disagreement.
+
+**Measured cost.** None today: each behaviour is right at the merge, driven.
+
+**Closes when:** a later unit touching these verbs binds each. Ledger only.
+
+---
+
+## R-2346. Ready offline counts the pack but never reads whether the app's own files are kept, so it can say ready where the app cannot open
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** `readyLine` in `swipe/web/app.js` reads the pack and the browser's persistence, never whether the service worker installed and holds the shell. On a plain `http` origin, where no worker registers, a fill ends `Ready offline: 12 tracks` and the offline reload fails.
+
+**Measured cost.** Driven on `http://sift.test` in Chromium. The one producer checked, the service, binds loopback only, so a phone arrives by Tailscale's HTTPS front and the worker registers; a worker that failed to install on https was not driven.
+
+**Closes when:** the line also reads `navigator.serviceWorker.controller` and the shell cache, and says when the app itself would not open offline. Ledger only.
+
+---
+
+## R-2347. A deal or playlists call that never answers has no time limit, so Fill now stays on Packing and the source sheet shows no loaded line
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** `api.call` in `swipe/web/api.js` sets no timeout, and `showLoaded` in `app.js` runs only after the playlists call settles. A request the network holds open leaves Fill now disabled and the source sheet empty of its loaded line.
+
+**Measured cost.** Driven in Chromium with the fake holding the deal, and then playlists, open: Packing at 1, 10, 30 and 60 seconds; Loading playlists for 30 seconds. What iOS Safari's own timeout does on a captive plane network is unmeasured.
+
+**Closes when:** the phone's JSON calls carry a time limit that ends as no answer (status 0), and the loaded line is drawn before the tree is asked for. Ledger only.
+
+---
+
+## R-2348. A connection lost in the middle of a deal of fifty leaves up to 49 dealt tracks unstored and held back by the Mac for its wait
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** The Mac records a track as dealt when it answers the deal (`swipe.unanswered_days`, fourteen as shipped), and the phone stores it only once its clip is fetched. Fill now deals fifty at a time, so a connection lost mid deal strands up to 49, where a deal of six stranded at most five.
+
+**Measured cost.** Driven: the Mac dealt 112, the phone stored 72, 40 held back; the phone said so honestly (`The Mac could not be reached. Ready offline: 72 tracks`). The cost is those tracks coming round two weeks later, nothing lost.
+
+**Closes when:** a deal the phone could not store is released on the Mac, or the wait counts only tracks whose clip was fetched. Ledger only.
+
+---
+
+## R-2349. A pack upgrade the browser refuses for space leaves the deck loading for ever while History reads Ready offline with no tracks
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** Version 2 of the phone's pack (`swipe/web/pack.js`, `upgrade`) moves each clip into its own store inside the upgrade transaction, which needs room for a second copy while it runs. A refusal aborts the upgrade, every later open fails, and `usage` reads an empty pack as `Ready offline: 0 tracks, 0.0 MB` over rows it could not read; the deck asks for no deal.
+
+**Measured cost.** Driven by making `put` throw QuotaExceededError inside the upgrade over a version 1 pack of five. The browser's own refusal was not produced, so reachability is unmeasured; the candidate is a phone already at its space cap when the new version arrives.
+
+**Closes when:** a failed open says so on the deck and in History, and offers to clear the pack (the answers are kept apart and lose nothing). Ledger only.
+
+---
+
+## R-2350. Several guards of the flight pack are held by no browser scenario, so removing one passes the suite
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** Round two removed each guard of the fix alone and ran all 38 scenarios: the clip's delete beside its row in `Pack.update`, `take`'s missing clip guard, the upgrade's delete of a clipless row and its `bytes`, `if (choosing)`, the reset of `reachable` after a failed choice, the outbox's immediate follow on after a full send of 200, the genre list's lead line and the non zero status genres note each survived. Under the first, a read back leaves the clip held (11 rows, 12 clips).
+
+**Measured cost.** None at the head; a later change can drop any of them unseen. The browser's real quota refusal over two stores was also not produced (Chromium's quota override did not take), only the scripted one.
+
+**Closes when:** scenarios open the `media` store beside the rows and time the follow on sends. Ledger only.
+
+---
+
+## R-2351. The Sift waveform strip takes its height from the cover on small phones
+
+**Found:** at the review of #1254, U1028, 2026-12-01.
+
+**The mechanism.** The strip sits in the deck's column between the card and the vocals and genre buttons, and the card's cover is sized from what height is left, so the strip's 50px (30px under the short phone rule) and the column's gap come out of the cover.
+
+**Measured cost.** Cover width, main against the branch: 243 to 195px at 320 by 568, 297 to 249px at 375 by 667, unchanged at 338px at 390 by 844 (review round one). `layout_narrow`'s 150px and `top_inset`'s 120px floors hold, the latter after the short phone rule was given its 30px strip.
+
+**Closes when:** Phillip says the smaller cover on a small phone is fine, or the strip moves over the foot of the cover. Ledger only.
+
+---
+
+## R-2352. Six of the Sift waveform's guards are reached by no browser scenario
+
+**Found:** at the review of #1254, U1028, 2026-12-01.
+
+**The mechanism.** `src/cratekit/swipe/web/wave.js` guards a late decode drawing over the next card (`if (this.track !== track) return;` after the decode), a second frame loop (`if (this.frame) return;` in `run`), the playhead following a held drag (`this.scrub` in `at`), the loop stopping on pause, the end clamp `duration - 0.01`, and the `pointercancel` reset; `app.css` hides `.timeline` with no card. Review round one removed each and every scenario still passed; it drove the first four by probe and saw each change behaviour (card 2 wearing card 1's bars when card 1 decoded late, 819 draws a second, a playhead stuck at 0 under a drag, 63 draws a second while paused). Rows 1 to 15 of `docs/mutation/u1028.md` are killed; row 16, the late decode, survives.
+
+**Measured cost.** None at this head: every guard holds. A later change can break any of them under a green run.
+
+**Closes when:** a scenario holds each, for the late decode with a decode slowed by an init script so it lands after a swipe. Ledger only.

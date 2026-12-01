@@ -413,6 +413,11 @@ class Probes:
     process_lister: processes.ProcessLister | None = None
     keychain_available: Callable[[], bool] = secrets.backend_available
     credential_recorded: Callable[[str], bool] = secrets.exists
+    #: What each recorded keychain item answers a read by this program with no
+    #: prompt allowed, or None off the macOS backend (U1013). Never a value.
+    keychain_access: Callable[[], Mapping[str, secrets.Access] | None] = (
+        lambda: secrets.access(interaction=False)
+    )
     #: Whether the opted-in environment fallback is supplying a credential, asked
     #: through the module that owns the rule.
     environment_credential: Callable[[str], str | None] = secrets.environment_value

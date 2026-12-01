@@ -505,6 +505,21 @@ def test_a_pass_with_nothing_new_says_so(plain, one_pass):
     assert "nothing new to land" in record["line"]
 
 
+def test_a_night_with_nothing_new_beside_the_unasked_favourites_write_says_so(
+    tmp_path, monkeypatch, tail
+):
+    """U1014: the favourites write half's refusal never makes a night with nothing new a stop."""
+    land._nothing_new(tmp_path, monkeypatch)
+
+    code, envelope = drive(["sync", "night"])
+
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert "nothing new to land" in record["line"]
+    assert land.EXPORT_STEP not in json.dumps(record)
+
+
 def test_a_record_that_cannot_be_read_continues_nothing(plain, monkeypatch):
     _status_text("{not json")
     stand_in = _standing(monkeypatch)
