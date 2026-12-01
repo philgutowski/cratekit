@@ -313,7 +313,8 @@ def test_parking_parks_a_session_refusal_of_either_scope_and_nothing_else():
 
     for other in (
         refuse("unavailable-transient", "x", scope=Scope.ITEM, origin=("outbound", "account")),
-        refuse("unavailable-transient", "x", scope=Scope.RUN, origin=("outbound", "account")),
+        refuse("unavailable-transient", "x", scope=Scope.RUN, origin=("acquire", "catalogue_api")),
+        refuse("outbound-account-unbound", "x", scope=Scope.RUN, origin=("outbound", "account")),
     ):
         with pytest.raises(CratekitError) as passed, account_binding.parking():
             raise other
@@ -372,3 +373,131 @@ def test_a_session_rejected_mid_run_parks_and_the_renewed_resume_lands_every_hea
     assert second.job.state is jobs.JobState.SUCCEEDED
     assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.DONE)
     assert hearted == ["one", "two", "three"]
+
+
+# ── R-2192: app credentials rejected on a lookup, a provider down at the open ──
+
+
+def test_parking_parks_a_provider_not_reached_at_either_open():
+    """R-2192: the account open and the catalogue open, each at run scope."""
+    for origin in (("outbound", "account"), ("label", "catalogue")):
+        down = refuse("unavailable-transient", "x", scope=Scope.RUN, origin=origin)
+        with pytest.raises(jobs.Parked) as parked, account_binding.parking():
+            raise down
+        assert parked.value.cause.reason == "unavailable-transient"
+        assert parked.value.__cause__ is down
+
+
+def test_a_sweep_whose_app_credentials_are_rejected_parks_and_resumes_once_recorded(
+    cfg, queue, monkeypatch
+):
+    """R-2192: every heart's lookup refused for Cratekit's app credentials, the
+    401 the adapter turns into ``catalogue_api.rejected``. The sweep blocks with
+    all three hearts queued after one login, and SUCCEEDS once they are recorded
+    again, rather than failing each heart."""
+    from cratekit.acquire import catalogue_api
+
+    store, root = queue
+    bind(cfg, MINE)
+    hearted: list[str] = []
+    recorded = {"again": False}
+
+    def heart(_payload, track_id, _cfg, _remote):
+        if not recorded["again"]:
+            rejected = catalogue_api.AppCredentialsRejected("401 Unauthorized", status=401)
+            raise catalogue_api.rejected(rejected, f"look up {track_id}") from rejected
+        hearted.append(track_id)
+        return {}
+
+    monkeypatch.setattr(favorites_cli, "run_heart_item", heart)
+    login = signed_in(monkeypatch, MINE)
+    job = jobs.enqueue(store, handler_key="sync.favorites", payload={}, cfg=cfg,
+                       item_ids=list(ITEMS))
+
+    first = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert first.job.state is jobs.JobState.BLOCKED
+    assert first.job.cause.reason == "credential-missing"
+    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.PENDING)
+    assert len(login.built) == 1
+    assert hearted == []
+
+    recorded["again"] = True
+    second = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert second.job.state is jobs.JobState.SUCCEEDED
+    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.DONE)
+    assert hearted == list(ITEMS)
+
+
+class _Down(binding.Client):
+    """A client whose login the provider answers 503: not reached, not judged."""
+
+    def load_oauth_session(self, *args, **kwargs) -> bool:
+        del args, kwargs
+        failure = RuntimeError("503 Service Unavailable")
+        failure.response = SimpleNamespace(status_code=503)  # type: ignore[attr-defined]
+        raise failure
+
+
+class _DownFactory(binding.Factory):
+    def __call__(self) -> binding.Client:
+        self.built.append(_Down(self.account))
+        return self.built[-1]
+
+
+@pytest.mark.parametrize(("key", "stub"), JOBS)
+def test_a_job_whose_provider_is_down_at_the_open_parks_and_resumes_once_it_answers(
+    cfg, queue, monkeypatch, key, stub
+):
+    """R-2192: the login answers 503. The job blocks after that one login with
+    every item queued, the session kept, and SUCCEEDS once the provider answers."""
+    store, root = queue
+    bind(cfg, MINE)
+    done = stub(monkeypatch)
+    signed_in(monkeypatch, MINE)  # the stored session the outage leaves unjudged
+    down = _DownFactory(MINE)
+    monkeypatch.setattr(binding.provider_session, "CLIENT_FACTORY", down)
+    job = jobs.enqueue(store, handler_key=key, payload={}, cfg=cfg, item_ids=list(ITEMS))
+
+    first = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert first.job.state is jobs.JobState.BLOCKED
+    assert first.job.cause.reason == "unavailable-transient"
+    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.PENDING)
+    assert len(down.built) == 1
+    assert done == []
+
+    answering = signed_in(monkeypatch, MINE)
+    second = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert second.job.state is jobs.JobState.SUCCEEDED
+    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.DONE)
+    assert len(answering.built) == 1
+    assert done
+
+
+def test_a_heart_the_provider_fails_after_the_open_still_fails_only_that_heart(
+    cfg, queue, monkeypatch
+):
+    """R-2192 parks the open only: ``account.provider_failure`` on one heart's
+    write is item scoped and fails that heart alone."""
+    from cratekit.modules.outbound import account
+
+    store, root = queue
+    bind(cfg, MINE)
+
+    def heart(_payload, track_id, _cfg, _remote):
+        if track_id == "two":
+            raise account.provider_failure(RuntimeError("502 Bad Gateway"), "heart two")
+        return {}
+
+    monkeypatch.setattr(favorites_cli, "run_heart_item", heart)
+    signed_in(monkeypatch, MINE)
+    job = jobs.enqueue(store, handler_key="sync.favorites", payload={}, cfg=cfg,
+                       item_ids=list(ITEMS))
+
+    result = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert result.job.state is not jobs.JobState.BLOCKED
+    assert _states(store, job)["two"] is jobs.ItemState.FAILED

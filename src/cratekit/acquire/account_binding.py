@@ -208,13 +208,34 @@ def _session_refused(exc: CratekitError) -> bool:
     return exc.cause.reason == "credential-missing"
 
 
+#: The opens whose provider not reached is a fact about the run (R-2192): the
+#: account open and the catalogue open, each raising it with run scope.
+_OPENS = frozenset({("outbound", "account"), ("label", "catalogue")})
+
+
+def _open_unreached(exc: CratekitError) -> bool:
+    """Whether the provider could not be reached at the account or catalogue open.
+
+    Every later item would meet the same outage, one login each, so the job
+    parks with its items queued (R-2192). A provider failure on one item's
+    write (``account.provider_failure``) is item scoped and stays the item's.
+    """
+    cause = exc.cause
+    return (
+        cause.reason == "unavailable-transient"
+        and cause.scope is Scope.RUN
+        and tuple(cause.origin) in _OPENS
+    )
+
+
 @contextmanager
 def parking() -> Iterator[None]:
     """A job item's account work, parking the job on a refusal of the run (R-2138, R-2163).
 
     For a worker that opens the account or the catalogue per item: a refusal
     of :func:`parks`, or a session the provider rejects at the open, on a
-    write after it (R-2191), or none stored, becomes the job engine's
+    write after it (R-2191), or none stored, or a provider not reached at the
+    open (R-2192), becomes the job engine's
     ``Parked``, so the job blocks with the item and the rest queued and one
     resume after the fix runs them, where failing the item would fail every
     item alike, one login each, as ``_acquire`` parks an adapter's rejected
@@ -237,7 +258,7 @@ def park_refused(exc: BaseException) -> None:
 
     if isinstance(exc, Parked) or not isinstance(exc, CratekitError):
         return
-    if parks(exc) or _session_refused(exc):
+    if parks(exc) or _session_refused(exc) or _open_unreached(exc):
         raise Parked(exc.cause) from exc
 
 

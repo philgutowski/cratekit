@@ -82,6 +82,9 @@ the rest, and the resume on the renewed session writes them all. A track the
 provider refuses on its own still fails that track alone. Cratekit's app
 credentials rejected, or a keychain that cannot be read, on a heart or an add
 after the sign in, block the job the same way, resumed once they are fixed.
+A provider that cannot be reached when such a job signs in blocks it the same
+way after that one sign in, its items queued, and `crate job resume` runs them
+once the provider answers.
 A playlist the export created before its first add was rejected is filed on
 the resume, as its gate showed. A resume that ends
 with a failed item ends failed, saying how many items failed in all and how
