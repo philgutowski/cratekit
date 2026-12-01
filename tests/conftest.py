@@ -585,6 +585,7 @@ def _no_live_launchd():
     test names the Mac and stands launchd in itself.
     """
     from cratekit.cli import schedule
+    from cratekit.swipe import login_item
 
     reached: list[str] = []
 
@@ -597,6 +598,9 @@ def _no_live_launchd():
     with _own_patch() as monkeypatch:
         monkeypatch.setattr(schedule, "launchctl", refused)
         monkeypatch.setattr(schedule, "platform", lambda: "linux")
+        # U1008: the swipe service's login item has its own seam, refused alike.
+        monkeypatch.setattr(login_item, "launchctl", refused)
+        monkeypatch.setattr(login_item, "platform", lambda: "linux")
         yield reached
     if reached:
         pytest.fail(

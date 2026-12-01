@@ -17,8 +17,8 @@ from datetime import datetime, timezone
 from typing import Any
 
 from cratekit.cli.output import Envelope, load_config
-from cratekit.core.cause import refuse
-from cratekit.swipe import phones, service, store
+from cratekit.core.cause import Outcome, refuse
+from cratekit.swipe import login_item, phones, service, store
 from cratekit.swipe.cli import QUEUE
 
 _ORIGIN = ("swipe", "serve")
@@ -52,6 +52,15 @@ def build_serve(parser: argparse.ArgumentParser, entry: Any) -> None:
     parser.add_argument("--port", type=_port, default=service.DEFAULT_PORT,
                         help=f"the loopback port to listen on, 0 for any free one "
                         f"(default {service.DEFAULT_PORT})")
+    item = parser.add_mutually_exclusive_group()
+    item.add_argument("--install", action="store_true",
+                      help="install a login item that runs this at login and again whenever it "
+                      "exits, serving --port (macOS)")
+    item.add_argument("--uninstall", action="store_true",
+                      help="remove the login item (macOS)")
+    item.add_argument("--installed", action="store_true",
+                      help="say whether the login item is installed, loaded and answering, "
+                      "and write nothing (macOS)")
     parser.set_defaults(_handler=serve)
 
 
@@ -94,7 +103,20 @@ def run_until_stopped(server: Any) -> None:
 
 
 def serve(ctx: Any) -> Envelope:
-    """Listen on the loopback address until stopped."""
+    """Listen on the loopback address until stopped, or install, remove or read the
+    login item that keeps it running (U1008)."""
+    args = ctx.args
+    if args.install or args.uninstall or args.installed:
+        if args.install:
+            changed, rows, summary = login_item.install(args.port)
+        elif args.uninstall:
+            changed, rows, summary = login_item.uninstall()
+        else:
+            changed, rows, summary = login_item.installed()
+        for row in rows:
+            _say(ctx, f"{row['title']}: {row['detail']}")
+        return ctx.envelope(data={"checks": rows, "summary": {"login_item": summary}},
+                            outcome=Outcome.OK if changed else Outcome.NO_OP)
     cfg = load_config(_ORIGIN)
     app = service.App(cfg)
     port = ctx.args.port
