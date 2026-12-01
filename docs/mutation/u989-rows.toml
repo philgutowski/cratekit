@@ -1,0 +1,220 @@
+name = "u989"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_date_ignored"
+description = "day: ignore --date and date every row today, so a named month is never the one asked"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '''    if not said:
+        return (now or datetime.now(timezone.utc)).astimezone(timezone.utc)'''
+new = '''    if True:
+        return (now or datetime.now(timezone.utc)).astimezone(timezone.utc)'''
+
+[[rows]]
+id = "M2_bad_date_unrefused"
+description = "day: catch the wrong error, so a date that is not one escapes as an internal error, not a refusal"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '''    except ValueError:
+        raise _invalid('''
+new = '''    except TypeError:
+        raise _invalid('''
+
+[[rows]]
+id = "M3_row_and_file_both"
+description = "row_ids: accept a row and a file together, so a run names more than it says"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '    if bool(row) == bool(rows_file):'
+new = '    if not row and not rows_file:'
+
+[[rows]]
+id = "M4_comment_kept"
+description = "row_ids: keep a line opening #, so a comment is read as a row id"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '''    kept = (one for one in said if one and not one.startswith("#"))'''
+new = '    kept = (one for one in said if one)'
+
+[[rows]]
+id = "M5_duplicates_kept"
+description = "row_ids: keep a row named twice, so the screen lists it twice"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '    ids = tuple(dict.fromkeys(kept))'
+new = '    ids = tuple(kept)'
+
+[[rows]]
+id = "M6_removed_row_live"
+description = "named_hearts: read a row rekordbox removed as live, so a removed track is made a favourite"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '        if row is None or trees.soft_delete_marker(row):'
+new = '        if row is None:'
+
+[[rows]]
+id = "M7_unknown_unrefused"
+description = "named_hearts: drop the refusal of an unknown row, so it is skipped in silence"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '''    if unknown:
+        raise refuse('''
+new = '''    if False:
+        raise refuse('''
+
+[[rows]]
+id = "M8_already_rule_dropped"
+description = "plan: no row is already placed, so an existing favourite is given a second month"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '    done = frozenset(in_source & filed)'
+new = '    done = frozenset()'
+
+[[rows]]
+id = "M9_already_rule_source_only"
+description = "plan: a row in All Favorites alone counts as placed, so it never takes its month"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '    done = frozenset(in_source & filed)'
+new = '    done = frozenset(in_source)'
+
+[[rows]]
+id = "M10_recolour_dropped"
+description = "plan: hand the planner no placed rows to colour, so a placed row with no colour stays grey"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = 'recolour=already, already=len(already))'
+new = 'recolour=(), already=len(already))'
+
+[[rows]]
+id = "M11_bridge_swallowed"
+description = "predict_genre: absorb every refusal of the genre plan, so a tree on the bridge reaches the gate"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '''        if exc.cause.reason != genre_favorites.SOURCE_MISSING:
+            raise'''
+new = '''        if False:
+            raise'''
+
+[[rows]]
+id = "M12_named_not_joining"
+description = "predict_genre: leave the named rows out of the favourites after the placement, so no genre add is shown"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '    after = frozenset(favourites) | wanted'
+new = '    after = frozenset(favourites)'
+
+[[rows]]
+id = "M13_named_counted_as_others"
+description = "predict_genre: drop every named row's genre add from the screen and the digest"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '        adds.extend(GenreAdd(one, folder.folder_display) for one in new if one in wanted)'
+new = '        adds.extend(GenreAdd(one, folder.folder_display) for one in new if one not in new)'
+
+[[rows]]
+id = "M14_genre_only_ignored"
+description = "AddPlan.writes: ignore the named rows' genre adds, so a row missing from its genre Favorites is never put there"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '        return self.placed.writes or bool(self.genre)'
+new = '        return self.placed.writes'
+
+[[rows]]
+id = "M15_others_count_as_writes"
+description = "AddPlan.writes: count other favourites' genre adds, so an existing favourite opens a gate and writes"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '        return self.placed.writes or bool(self.genre)'
+new = '        return self.placed.writes or bool(self.genre or self.genre_others)'
+
+[[rows]]
+id = "M16_genre_undigested"
+description = "AddPlan.identity: leave the genre adds out of the digest, so an answer over a moved genre plan is taken"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '''            "genre": [[one.content_id, one.folder] for one in self.genre],
+'''
+new = ''
+
+[[rows]]
+id = "M17_placement_skipped"
+description = "apply: never place, so an approved row joins no playlist"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '    if approved.placed.writes:'
+new = '    if False:'
+
+[[rows]]
+id = "M18_genre_half_skipped"
+description = "apply: never run the genre additive half, so the row never joins its genre Favorites"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '    if approved.genre_runs:'
+new = '    if False:'
+
+[[rows]]
+id = "M19_genre_read_back_unasked"
+description = "assert_read_back: drop the genre half's read back, so a disagreement is reported clean"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '        genre_favorites.assert_read_back(refreshed)'
+new = '        pass'
+
+[[rows]]
+id = "M20_placement_read_back_unasked"
+description = "assert_read_back: drop the placement's read back after the write, the one before the genre half kept"
+file = "src/cratekit/favorites/add.py"
+surface = "maintainer"
+tests = ["tests/test_favorites_add.py"]
+old = '        backfill.assert_read_back(done.placed)'
+new = '        pass'
+
+[[rows]]
+id = "M21_colour_unshown"
+description = "payload: show no row as taking Pink, so the screen understates the write"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '''                "into_colour": row in colours,'''
+new = '''                "into_colour": False,'''
+
+[[rows]]
+id = "M22_genre_skip_unsaid"
+description = "favorites_add: drop the note that the genre half skipped, so a partial write reads complete"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py"]
+old = '    if genre is None or not genre.skipped:'
+new = '    if True:'
+
+[[rows]]
+id = "M23_month_slot_sample"
+description = "month_row: a month made under a folder is left at its end, not its newest first slot (sample of the unit's existing guards)"
+file = "src/cratekit/favorites/placement.py"
+surface = "user"
+tests = ["tests/test_favorites_add.py", "tests/test_favorites_placement.py", "tests/test_favorites_backfill.py"]
+old = '''    if parent is not None:
+        _seat_new(db, made, parent_id, source_id)'''
+new = '''    if False:
+        _seat_new(db, made, parent_id, source_id)'''
