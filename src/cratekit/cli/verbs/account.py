@@ -111,20 +111,40 @@ def resumable(cfg) -> tuple[jobs.Job, ...]:
     )
 
 
-def _retire(cfg, closed: tuple[jobs.Job, ...], was: str) -> None:
-    """Close each job for good under :data:`RETIRED`, so ``jobs.retry`` refuses it."""
+def _retire(cfg, closed: tuple[jobs.Job, ...], was: str) -> tuple[str, ...]:
+    """Close each job for good under :data:`RETIRED`, so ``jobs.retry`` refuses it.
+
+    Returns each job retired, named, for the run's report.
+    """
     if not closed:
-        return
+        return ()
     cause = refuse(
         RETIRED,
-        f"this job was approved against the {was}, which this library was released "
-        f"from by crate account rebind, so it never runs on another account",
+        f"this job was approved against the {was} and was retired by crate account "
+        f"rebind before it released the library, so it never runs on another account",
         steps=("queue the work again under the account the library is bound to now",),
         scope=Scope.RUN,
     ).cause
     with jobs.open_store(jobs.queue_path(cfg)) as store:
         for job in closed:
             jobs.transition(store, job.job_id, job.state, cause=cause)
+    return tuple(_named(job) for job in closed)
+
+
+def _retired_check(retired: tuple[str, ...]) -> list[dict]:
+    """The report line naming what the answer retired, none when it retired nothing."""
+    if not retired:
+        return []
+    return [{
+        "key": "account.work",
+        "title": "the library's closed account work",
+        "status": "ok",
+        "detail": (
+            f"retired for good, so no resume runs it on the next account: "
+            f"{', '.join(retired)}; queue that work again once the new account is bound"
+        ),
+        "remedy": None,
+    }]
 
 
 def _refuse_open_work(cfg, record, *, bound: bool) -> None:
@@ -214,13 +234,17 @@ def rebind(ctx, *, terminal=None) -> Envelope:
         else "account this library was used with" if shown is None
         else "account this library was bound to"
     )
-    _retire(cfg, resumable(cfg), was_account)
+    retired = _retire(cfg, resumable(cfg), was_account)
     _refuse_open_work(cfg, place.record, bound=shown is not None)
     removed, was = account_binding.unbind(cfg)
     if not removed:
+        # A run that retired work wrote, so it is no no-op, and says what it closed.
         return ctx.envelope(
-            data={"checks": [], "summary": {"rebound": False, "bound": None}},
-            outcome=Outcome.NO_OP,
+            data={
+                "checks": _retired_check(retired),
+                "summary": {"rebound": False, "bound": None, "retired": list(retired)},
+            },
+            outcome=Outcome.OK if retired else Outcome.NO_OP,
         )
     released = (
         f"released from the {was.provider} account {was.account}"
@@ -239,10 +263,12 @@ def rebind(ctx, *, terminal=None) -> Envelope:
                         f"session signs in as"
                     ),
                     "remedy": None,
-                }
+                },
+                *_retired_check(retired),
             ],
             "summary": {
                 "rebound": True, "released": was.to_json() if was is not None else "unreadable",
+                "retired": list(retired),
             },
         }
     )

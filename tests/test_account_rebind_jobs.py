@@ -137,6 +137,32 @@ def test_the_rebind_retires_closed_account_work_so_no_resume_runs_it_on_the_next
         assert not jobs.get(store, job.job_id).is_open()
 
 
+@pytest.mark.parametrize("bound", [True, False])
+def test_the_answer_reports_what_it_retired(saved, at_a_terminal, bound):
+    if bound:
+        bind(saved, MINE)
+    job = queue(saved)
+    end(saved, job, "cancelled")
+    named = f"job {job.job_id} ({SWEEP}, cancelled)"
+
+    code, envelope = _rebind_through_the_gate("rebind")
+
+    assert code == 0, envelope
+    assert envelope["data"]["summary"]["retired"] == [named]
+    assert envelope["outcome"] == "ok"
+    (check,) = [one for one in envelope["data"]["checks"] if one["key"] == "account.work"]
+    assert named in check["detail"]
+    assert cause_of(saved, job).reason == account_verb.RETIRED
+
+
+def test_an_unbound_library_with_nothing_to_retire_is_still_a_no_op(saved, at_a_terminal):
+    code, envelope = _rebind_through_the_gate("rebind")
+
+    assert code == 0, envelope
+    assert envelope["outcome"] == "no_op"
+    assert envelope["data"]["summary"]["retired"] == []
+
+
 def test_the_question_shows_the_work_it_retires(saved, at_a_terminal):
     bind(saved, MINE)
     job = queue(saved)

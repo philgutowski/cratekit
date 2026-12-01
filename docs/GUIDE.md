@@ -109,7 +109,8 @@ favourites sweep, export, download or label import, naming each, binding
 adopted or not, since that work was approved against the account bound now and
 would run on whichever signs in next: finish it with `crate job resume` or stop
 it with `crate job cancel`, then rebind. Its question lists each cancelled or
-retryably failed job of those kinds, and answering it retires them under
+retryably failed job of those kinds, and answering it retires each such job it
+finds when the answer runs, naming them in its report, under
 `provider-account-mismatch`, a cause that is not retryable, so no later resume
 runs them on the next account; queue that work again once the new account is
 bound. It removes the binding and opens no account; the next account verb binds
