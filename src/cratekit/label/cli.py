@@ -1130,7 +1130,8 @@ def handle(job, item, cfg) -> jobs.Produced | None:
         # (R-685).
         declared = active_taxonomy.load(cfg)
         asked = _asked_for(cfg, entry.label_id)
-        # Another account's session parks the job, never fails each label (R-2138).
+        # Another account's, a rejected or no session parks the job, never fails
+        # each label (R-2138, R-2163).
         with account_binding.parking():
             found = catalogue.resolve(cfg)
         # One reader for ownership and the genre gate, which read the same rows.
