@@ -156,7 +156,7 @@ def _parsed(path, raw: Mapping[str, Any]) -> dict[str, Any]:
             and str(content_id) not in linked
         },
         # U1001. Each disliked version's removal from the synced playlists.
-        "dislikes": dislikes_document(raw.get("dislikes", {})),
+        "dislikes": dislikes_document(path, raw.get("dislikes", {})),
     }
 
 
@@ -652,6 +652,7 @@ from cratekit.modules.outbound.ledger_dislikes import (  # noqa: E402, F401
     dislike_reserved,
     dislikes_document,
     record_dislike_removal,
+    release_dislike_reservations,
     reserve_dislike_removal,
     settle_dislikes,
     settled_dislikes,

@@ -619,20 +619,22 @@ class TidalAccount(Reads):
         self._members[playlist_id] = members
         return members
 
-    def _vouched(self, identifier: str, kept: str, *, removal: bool = False) -> None:
+    def _vouched(
+        self, identifier: str, kept: str, *, removal: tuple[str, ...] = ()
+    ) -> None:
         """Refuse, before any provider call, a playlist nothing vouches for changing.
 
         TWO RECORDS VOUCH FOR ANY CHANGE: the outbound ledger, for a playlist the
         product made (R-836), and the playlist pairs, for one of the author's own
         the author marked to stay the same list as a rekordbox playlist (U130).
         A THIRD VOUCHES FOR A ``removal`` ALONE (U1001): a dislike's removal the
-        ledger holds reserved on that playlist, which ``swipe unlist`` writes
-        just before the call and releases after it. ``kept`` says what was not done.
+        ledger holds reserved for every one of those tracks on that playlist,
+        which ``swipe unlist`` writes just before the call and releases after it. ``kept`` says what was not done.
         """
         if self._cfg is not None and (
             ledger.product_made(self._cfg, identifier)
             or pairs.paired(self._cfg, identifier)
-            or (removal and ledger.dislike_reserved(self._cfg, identifier))
+            or (removal and ledger.dislike_reserved(self._cfg, identifier, removal))
         ):
             return
         raise _refused(
@@ -833,7 +835,7 @@ class TidalAccount(Reads):
         """
         identifier = str(playlist_id)
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
-        self._vouched(identifier, "no track was taken off it", removal=True)
+        self._vouched(identifier, "no track was taken off it", removal=tuple(wanted))
         asked = set(wanted)
         doing = f"take {len(wanted)} tracks off the playlist {identifier}"
         playlist, before = (

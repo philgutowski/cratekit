@@ -1166,7 +1166,8 @@ identified track in set order. Written by a landing given
 A playlist the outbound ledger records as created here (`ledger.product_made`).
 An adopted label year is recorded but not product made. `remove_tracks` and
 `order_tracks` refuse any playlist that is neither product made nor half of a
-playlist pair.
+playlist pair, except that `remove_tracks` also takes off tracks a dislike's
+removal holds reserved in the ledger for that playlist (U1001, `swipe unlist`).
 
 ### Prune
 `crate label prune` or `crate export prune`: takes ledger-added tracks off a

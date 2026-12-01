@@ -5,6 +5,7 @@ The rules are :mod:`cratekit.swipe.unlist`'s; this is the order a person meets t
 * the versions ``swipe apply`` recorded and no pass settled are read from the
   answers store and the outbound ledger; none is a no op that reads nothing
   from the account and asks no gate;
+* a reservation a stopped run left standing is released;
 * the session records name the download report of each version's file, for its
   provider id and ISRC;
 * every playlist the library syncs is read once, through ``sync removed``'s
@@ -43,13 +44,6 @@ def build_unlist(parser: argparse.ArgumentParser, entry: Any) -> None:
     parser.set_defaults(_handler=swipe_unlist)
 
 
-def _gate(entry) -> Any:
-    for spec in entry.gates:
-        if spec.name == CONFIRM_GATE:
-            return spec
-    raise LookupError(f"{entry.name} declares no {CONFIRM_GATE} gate")
-
-
 def _reads(cfg: config.Config, found: Any) -> list[engine.Read]:
     """Every synced playlist read once, against the account's listing read once."""
     from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
@@ -76,6 +70,9 @@ def swipe_unlist(ctx) -> Envelope:
         return ctx.envelope(
             data=engine.payload(engine.Plan(), digest_of), outcome=Outcome.NO_OP
         )
+    # A RESERVATION STILL STANDING IS A RUN STOPPED MID CALL: released before the
+    # account is read again, so it vouches for nothing past its own run.
+    ledger.release_dislike_reservations(cfg)
     records, _unreadable = session.scan_log(cfg)
     found = removed.downloaded(cfg, records)
     planned = engine.plan(
@@ -86,7 +83,7 @@ def swipe_unlist(ctx) -> Envelope:
     data = engine.payload(planned, digest_of)
     if not planned.writes:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP)
-    if ctx.gate.require(_gate(ctx.entry), plan=data, context=engine.shown(planned)) != "apply":
+    if ctx.gate.require(ctx.entry.gates[0], plan=data, context=engine.shown(planned)) != "apply":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP)
     from cratekit.modules.outbound import account  # noqa: PLC0415
 

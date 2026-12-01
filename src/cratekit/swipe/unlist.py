@@ -21,7 +21,7 @@ only "this is it" or "not sure":
 1. the provider id the version was downloaded under, when the listing holds it;
 2. else its ISRC, when exactly one listed track carries it;
 3. else its folded artist and its FULL title, version included, when exactly
-   one listed track carries both. ``sync removed`` folds the version away,
+   one listed track carries both and none carries an ISRC that disagrees. ``sync removed`` folds the version away,
    which errs toward keeping there and would err toward taking here, so a
    different mix of one title is never taken off.
 
@@ -31,7 +31,8 @@ third test alone.
 
 THE PLAN READS AND WRITES NOTHING. Its digest binds the explicit gate. The apply
 reserves each removal in the outbound ledger before the call, which is the one
-record the client takes as vouching for a playlist the product did not make,
+record the client takes as vouching, for those tracks alone, for a playlist the
+product did not make,
 and settles what the account said came off, releasing the reservation either
 way. A track the ledger records as taken off a playlist for this version is
 never taken off it again: one there now was put back by a person.
@@ -133,7 +134,7 @@ class Plan:
     def identity(self) -> dict[str, Any]:
         """What the digest covers: every step, every playlist left, every settlement."""
         return {
-            "kind": "swipe-unlist",
+            "kind": "swipe.unlist",
             "steps": [
                 [one.playlist, one.version.arrival, one.action, sorted(one.take), one.why]
                 for one in self.steps
@@ -255,7 +256,13 @@ def matched(version: Version, tracks: Mapping[str, match.Wanted]) -> tuple[tuple
     named = _named(version.wanted)
     if named is None:
         return (), ""
-    sharing = sorted(one for one, wanted in tracks.items() if _named(wanted) == named)
+    # AN ISRC THAT DISAGREES IS ANOTHER RECORDING (a remaster, a re-release),
+    # however its name reads, so the title never takes it.
+    sharing = sorted(
+        one
+        for one, wanted in tracks.items()
+        if _named(wanted) == named and not (code and _code(wanted) and _code(wanted) != code)
+    )
     if len(sharing) == 1:
         return (sharing[0],), ""
     if sharing:

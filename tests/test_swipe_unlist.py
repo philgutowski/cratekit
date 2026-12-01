@@ -81,6 +81,13 @@ def test_a_folded_title_two_tracks_share_is_a_doubt_and_left():
     assert engine.matched(version("dusk"), listing(("t1", "Dusk", ""))) == (("t1",), "")
 
 
+def test_a_title_match_whose_isrc_disagrees_is_never_taken():
+    tracks = listing(("t7", "Dusk", "USBBB2300009"), ("t8", "Other", "ISRC8"))
+    assert engine.matched(version("Dusk", isrc="GBAAA0000001"), tracks) == ((), "")
+    assert engine.matched(version("Dusk", isrc="GBAAA0000001"), listing(("t7", "Dusk", ""))) == (
+        ("t7",), "")
+
+
 def test_another_mix_of_the_title_is_never_taken():
     tracks = listing(("t1", "Dusk (Radio Edit)", ""))
     assert engine.matched(version("Dusk (Extended Mix)"), tracks) == ((), "")
@@ -152,6 +159,8 @@ def test_a_dislike_reservation_vouches_a_removal_alone_and_only_while_it_stands(
     with pytest.raises(CratekitError) as order:
         remote.order_tracks("theirs", ("b", "a"))
     assert order.value.cause.detail["problem"] == "not-product-made"
+    assert _refused(installed, store_, "theirs", ("a", "b")).detail["problem"] == "not-product-made"
+    assert _refused(installed, store_, "theirs", ("b",)).detail["problem"] == "not-product-made"
     assert remote.remove_tracks("theirs", ("a",)) == ("a",)
     assert store_.members["theirs"] == ["b"]
     ledger.record_dislike_removal(installed, 3, "theirs", ("a",))
@@ -160,12 +169,28 @@ def test_a_dislike_reservation_vouches_a_removal_alone_and_only_while_it_stands(
     assert _refused(installed, store_, "theirs", ("a",)).detail["problem"] == "not-product-made"
 
 
-def test_an_unreadable_dislikes_entry_is_dropped_and_the_rest_kept(installed):
+def test_a_reservation_a_stopped_run_left_is_released_and_a_settlement_clears_its_own(installed):
+    ledger.reserve_dislike_removal(installed, 3, "theirs", ("a",))
+    ledger.reserve_dislike_removal(installed, 4, "other", ("c",))
+    assert ledger.release_dislike_reservations(installed) == 2
+    assert not ledger.dislike_reserved(installed, "theirs", ("a",))
+    ledger.reserve_dislike_removal(installed, 5, "theirs", ("a",))
+    ledger.settle_dislikes(installed, [5])
+    assert not ledger.dislike_reserved(installed, "theirs", ("a",))
+    assert ledger.release_dislike_reservations(installed) == 0
+
+
+@pytest.mark.parametrize("broken", ['"dislikes": [], ', '"dislikes": {"9": 3}, '])
+def test_a_dislikes_map_that_is_not_one_refuses_rather_than_reads_empty(installed, broken):
     ledger.settle_dislikes(installed, [4])
     path = ledger.config.state_path("outbound_writes", installed)
-    text = path.read_text(encoding="utf-8").replace('"dislikes": {', '"dislikes": {"9": 3, ', 1)
-    path.write_text(text, encoding="utf-8")
-    assert ledger.settled_dislikes(installed) == frozenset({4})
+    text = path.read_text(encoding="utf-8")
+    start = text.index('"dislikes": {')
+    end = text.index("},\n", text.index("}", text.index('"4"'))) + 3
+    path.write_text(text[:start] + broken + text[end:], encoding="utf-8")
+    with pytest.raises(CratekitError) as refused:
+        ledger.settled_dislikes(installed)
+    assert refused.value.cause.reason == "outbound-ledger-unusable"
 
 
 # ── The verb, against the fakes ──────────────────────────────────────────────
@@ -295,3 +320,103 @@ def test_an_abort_writes_nothing(scene):
     code, out = _decide(drive(VERB)[1], "abort")
     assert code == int(ExitCode.OK), out
     assert scene.account.taken == [] and ledger.settled_dislikes(scene.cfg) == frozenset()
+
+
+# ── The reads, each one not whole left ───────────────────────────────────────
+
+
+def _catalogue_with(playlist: list, *, declared: int | None, counted: int) -> FakeCatalogue:
+    fake = FakeCatalogue()
+    fake.playlists["pl-a"] = FakePagedPlaylist(playlist, declared=declared)
+    fake.account.append(AccountPlaylist(playlist_id="pl-a", name="A", tracks=counted))
+    return fake
+
+
+def _read(fake: FakeCatalogue, playlist: str = "pl-a") -> engine.Read:
+    listed = removed.account_listing(fake)
+    return engine.read(fake, playlist, listed)
+
+
+def test_a_read_short_of_its_count_empty_against_its_count_or_unlisted_is_left():
+    assert _read(_catalogue_with([Listed("t1", "Dusk")], declared=2, counted=2)).state == engine.SHORT
+    assert _read(_catalogue_with([], declared=0, counted=3)).state == engine.EMPTY
+    assert _read(_catalogue_with([], declared=0, counted=0)).state == engine.READ
+    assert _read(_catalogue_with([], declared=0, counted=0), "pl-gone").state == engine.UNLISTED
+    held = _read(_catalogue_with([Listed("t1", "Dusk", code="ISRC1")], declared=1, counted=1))
+    assert held.whole and held.tracks["t1"].isrc == "ISRC1"
+
+
+# ── The apply ────────────────────────────────────────────────────────────────
+
+
+class _Says:
+    """An account whose removal says ``said``, or raises."""
+
+    def __init__(self, said=(), *, fails: bool = False) -> None:
+        self.said, self.fails, self.asked = tuple(said), fails, []
+
+    def remove_tracks(self, playlist_id, remote_ids):
+        self.asked.append((playlist_id, tuple(remote_ids)))
+        if self.fails:
+            raise RuntimeError("the call was cut")
+        return self.said
+
+
+def _two() -> engine.Plan:
+    return engine.plan(
+        [version("Dusk", arrival=2, ref="t1")],
+        [whole("pl-a", ("t1", "Dusk", "")), whole("pl-b", ("t1", "Dusk", ""))],
+    )
+
+
+def test_an_answer_not_saying_a_track_is_off_refuses_and_settles_nothing(installed):
+    done = engine.Unlisted()
+    with pytest.raises(CratekitError) as refused:
+        engine.apply(installed, _Says(), _two(), done)
+    assert refused.value.cause.detail["unsaid"] == ["t1"]
+    assert done.taken == {} and ledger.settled_dislikes(installed) == frozenset()
+    assert not ledger.dislike_reserved(installed, "pl-a", ("t1",))
+
+
+def test_a_call_that_raises_releases_its_reservation_and_settles_nothing(installed):
+    with pytest.raises(RuntimeError):
+        engine.apply(installed, _Says(fails=True), _two(), engine.Unlisted())
+    assert not ledger.dislike_reserved(installed, "pl-a", ("t1",))
+    assert ledger.settled_dislikes(installed) == frozenset()
+    assert ledger.dislike_removed(installed, 2) == {}
+
+
+def test_a_failure_on_the_second_playlist_keeps_the_first_settled_once_and_the_version_waiting(installed):
+    class Second(_Says):
+        def remove_tracks(self, playlist_id, remote_ids):
+            if playlist_id == "pl-b":
+                raise RuntimeError("the call was cut")
+            return super().remove_tracks(playlist_id, remote_ids)
+
+    done = engine.Unlisted()
+    with pytest.raises(RuntimeError):
+        engine.apply(installed, Second(said=("t1",)), _two(), done)
+    assert done.taken == {"pl-a": ["t1"]}
+    assert ledger.dislike_removed(installed, 2) == {"pl-a": ("t1",)}
+    assert ledger.settled_dislikes(installed) == frozenset()
+
+
+# ── The verb through the real client, its voucher and all ────────────────────
+
+
+def test_the_verb_through_the_real_client_takes_off_only_what_its_reservation_names(scene, monkeypatch):
+    from tests.test_prune import _Store
+
+    held = _Store()
+    held.members.update({"pl-a": ["t1", "t2"], "pl-b": ["t1"]})
+    monkeypatch.setattr(outbound_account, "resolve", lambda cfg: _adapter(cfg, held))
+    scene.lists("pl-a", Listed("t1", "Dusk"), Listed("t2", "Dawn"))
+    scene.lists("pl-b", Listed("t1", "Dusk"))
+    scene.synced("pl-a", "pl-b")
+    scene.disliked("Dusk")
+    ledger.reserve_dislike_removal(scene.cfg, 99, "pl-a", ("t2",))
+    code, out = _decide(drive(VERB)[1], "apply")
+    assert code == int(ExitCode.OK), out
+    assert held.members == {"pl-a": ["t2"], "pl-b": []}
+    assert not ledger.dislike_reserved(scene.cfg, "pl-a", ("t2",))
+    assert ledger.settled_dislikes(scene.cfg) == frozenset({1})

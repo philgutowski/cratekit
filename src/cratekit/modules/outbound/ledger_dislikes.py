@@ -24,10 +24,14 @@ from typing import Any
 from cratekit.core import config
 
 
-def dislikes_document(value: Any) -> dict[str, Any]:
-    """The ``dislikes`` map as read, an entry that is not a map dropped."""
-    if not isinstance(value, Mapping):
-        return {}
+def dislikes_document(path: Any, value: Any) -> dict[str, Any]:
+    """The ``dislikes`` map as read, REFUSED when it or an entry is not a map.
+
+    A map read as empty would plan every version again and forget every track
+    a person put back, and the next write would erase the rest.
+    """
+    if not _maps(value):
+        raise ledger._unusable(path, "dislikes must be a map of disliked version records")
     return {
         str(arrival): {
             "reserved": _by_playlist(entry.get("reserved")),
@@ -35,8 +39,11 @@ def dislikes_document(value: Any) -> dict[str, Any]:
             "settled": entry.get("settled") is True,
         }
         for arrival, entry in value.items()
-        if isinstance(entry, Mapping)
     }
+
+
+def _maps(value: Any) -> bool:
+    return isinstance(value, Mapping) and all(isinstance(one, Mapping) for one in value.values())
 
 
 def _by_playlist(value: Any) -> dict[str, list[str]]:
@@ -71,18 +78,38 @@ def dislike_removed(cfg: config.Config, arrival: int) -> dict[str, tuple[str, ..
     return {playlist: tuple(ids) for playlist, ids in (entry.get("removed") or {}).items()}
 
 
-def dislike_reserved(cfg: config.Config, playlist_id: str) -> bool:
-    """Whether a removal for a dislike is reserved on this playlist now.
+def dislike_reserved(cfg: config.Config, playlist_id: str, remote_ids: Iterable[str]) -> bool:
+    """Whether a dislike's removal holds every one of these tracks reserved on this playlist now.
 
-    THE THIRD VOUCHER of the account's removal (U1001): it stands only between
-    :func:`reserve_dislike_removal` and :func:`record_dislike_removal`.
+    THE THIRD VOUCHER of the account's removal (U1001), for THOSE TRACKS ALONE:
+    a track no reservation names is not vouched for, so a reservation a killed
+    run left standing never opens the playlist to any other removal. It stands
+    only between :func:`reserve_dislike_removal` and :func:`record_dislike_removal`,
+    and :func:`release_dislike_reservations` clears what a killed run left.
     """
     wanted = str(playlist_id or "")
-    if not wanted:
+    asked = {str(one) for one in remote_ids if str(one)}
+    if not wanted or not asked:
         return False
-    return any(
-        wanted in entry["reserved"] for entry in ledger._load(cfg)["dislikes"].values()
-    )
+    held: set[str] = set()
+    for entry in ledger._load(cfg)["dislikes"].values():
+        held.update(entry["reserved"].get(wanted, ()))
+    return asked <= held
+
+
+def release_dislike_reservations(cfg: config.Config) -> int:
+    """Clear every standing reservation, which only a run stopped mid call leaves; how many.
+
+    Called before a pass plans: the account is read again, so a removal that
+    landed reads off the playlist and one that did not is planned again.
+    """
+    with _open(cfg) as document:
+        stale = sum(len(entry["reserved"]) for entry in document["dislikes"].values())
+        if stale:
+            for entry in document["dislikes"].values():
+                entry["reserved"] = {}
+            ledger._write(cfg, document)
+    return stale
 
 
 def reserve_dislike_removal(
@@ -118,7 +145,9 @@ def settle_dislikes(cfg: config.Config, arrivals: Iterable[int]) -> None:
         return
     with _open(cfg) as document:
         for arrival in wanted:
-            _entry(document, arrival)["settled"] = True
+            entry = _entry(document, arrival)
+            entry["settled"] = True
+            entry["reserved"] = {}
         ledger._write(cfg, document)
 
 
