@@ -221,6 +221,9 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U1021: Keep and Delete, the quick undo, and pause.
         "keep_delete_words", "quick_undo", "quick_undo_guards", "quick_undo_expires", "quick_undo_next_swipe",
         "pause_holds", "hidden_pauses", "lock_screen_pause",
+        # U1022: packing for a flight.
+        "flight_pack", "fill_stops", "genres_offline", "source_kept_offline",
+        "long_flight_lands", "pack_upgrade",
         # U1009: the Mac's status line.
         "mac_status",
         # U1020: the top bar below Safari's status area.
@@ -254,4 +257,33 @@ def test_the_cache_version_moved_for_u1021() -> None:
     """The installed app takes the new files only when the worker's cache name changes."""
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
-    assert version >= 2
+    assert version >= 4
+
+
+def _pack_constant(name: str) -> str:
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    return re.search(rf"export const {name} = (.+?);", pack).group(1)
+
+
+def test_fill_now_deals_no_more_than_the_service_allows() -> None:
+    """U1022: Fill now's deal is the contract's largest, never past it."""
+    assert int(_pack_constant("FILL_DEAL_SIZE")) == service.DEAL_MAX
+    assert int(_pack_constant("DEAL_SIZE")) == service.DEAL_DEFAULT
+
+
+def test_the_pack_sizes_offered_are_the_ones_the_sheet_shows() -> None:
+    """U1022: the History sheet's buttons are exactly the sizes, the default among them."""
+    sizes = [int(n) for n in re.findall(r"\d+", _pack_constant("PACK_SIZES"))]
+    assert int(_pack_constant("PACK_SIZE")) in sizes and max(sizes) == 1000
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert [int(n) for n in re.findall(r'data-size="(\d+)"', html)] == sizes
+
+
+def test_another_source_is_chosen_only_with_the_mac_in_reach() -> None:
+    """U1022: choosing a source lets the old pack go, so it waits for the Mac."""
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    choose = app[app.index("async function choose(id, name) {"):]
+    guard = choose.index("if (!reachable || navigator.onLine === false)")
+    asked = choose.index("await api.playlists();")
+    assert guard < asked < choose.index("queue.reset(id);")
+

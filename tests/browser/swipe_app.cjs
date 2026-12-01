@@ -57,9 +57,10 @@ const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
   constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false, failAnswers = [],
-    loseReplies = 0, clipBytes = 800, css = null } = {}) {
+    loseReplies = 0, clipBytes = 800, refuseDeal = "", css = null } = {}) {
     this.css = css;
     this.total = total;
+    this.refuseDeal = refuseDeal;
     this.clipBytes = clipBytes;
     this.loseReplies = loseReplies;
     this.offline = false;
@@ -111,6 +112,8 @@ class Fake {
       await new Promise((resolve) => setTimeout(resolve, this.delay));
     }
     if (url.pathname === "/api/v1/deal") {
+      // As the service answers while rekordbox runs: 503 with its reason.
+      if (this.refuseDeal) return json(503, { version: 1, error: { code: "swipe-rekordbox-running", message: this.refuseDeal } });
       const count = Number(url.searchParams.get("count"));
       const tracks = [];
       while (tracks.length < count && this.next <= this.total) tracks.push(this.track(this.next++));
@@ -123,6 +126,7 @@ class Fake {
     if (match) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: cover(match[1]) });
     if (url.pathname === "/api/v1/genres") return json(200, { version: 1, taxonomy: "house", genres: GENRES });
     if (url.pathname === "/api/v1/playlists") {
+      if (this.treeDelay) await new Promise((resolve) => setTimeout(resolve, this.treeDelay));
       return json(200, { version: 1, items: [
         { id: "10", name: "Sets", kind: "folder", tracks: null, children: [
           { id: "11", name: "Warm up", kind: "playlist", tracks: 24, children: [] },
@@ -207,7 +211,8 @@ async function controlled(page) {
 /** The pack's rows as the phone holds them: content id and the answer each waits on. */
 function packRows(page) {
   return page.evaluate(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open("swipe-pack", 1);
+    // No version: the pack's own, whichever it is.
+    const request = indexedDB.open("swipe-pack");
     request.onupgradeneeded = () => request.result.createObjectStore("tracks", { keyPath: "content_id" });
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
@@ -303,9 +308,276 @@ async function visibility(page, state) {
 
 const clipPaused = (page) => page.$eval("#clip", (a) => a.paused);
 const undoShown = (page) => page.$eval("#quick-undo", (el) => !el.hidden);
+/** The pack's unanswered rows of one source. */
+function sourceRows(page, source) {
+  return page.evaluate((wanted) => new Promise((resolve, reject) => {
+    const request = indexedDB.open("swipe-pack");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const all = db.transaction("tracks").objectStore("tracks").getAll();
+      all.onsuccess = () => { db.close(); resolve(all.result.filter((row) => row.source === wanted && !row.answer).length); };
+      all.onerror = () => reject(all.error);
+    };
+  }), source);
+}
+
+/** Open History and press Fill now, keeping every line the storage note showed. */
+async function fillNow(page, size = 0) {
+  await page.click("#history-button");
+  if (size) await page.click(`#pack-sizes button[data-size="${size}"]`);
+  await page.evaluate(() => {
+    window.notes = [];
+    new MutationObserver(() => window.notes.push(document.querySelector("#storage-note").textContent))
+      .observe(document.querySelector("#storage-note"), { childList: true, characterData: true, subtree: true });
+  });
+  await page.click("#pack-fill");
+}
+
+/** Wait until the storage note matches, a fill being allowed a minute. */
+async function noted(page, pattern) {
+  await page.waitForFunction((source) => new RegExp(source).test(document.querySelector("#storage-note").textContent)
+    && !document.querySelector("#pack-fill").disabled, pattern.source, { timeout: 90000 });
+  return page.textContent("#storage-note");
+}
+
 const statusText = (page) => page.$eval("#mac-status", (el) => (el.hidden ? "" : el.textContent));
 
 const scenarios = {
+  // U1022: packing for a flight, the genres and the source kept offline.
+
+  async flight_pack(browser) {
+    // Six hundred chosen and filled at once, in deals of fifty, stopping at the size.
+    const fake = new Fake({ total: 700 });
+    const page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    await page.click("#history-button");
+    assert.equal(await page.getAttribute('#pack-sizes button[data-size="100"]', "aria-pressed"), "true", "100 is the default");
+    await page.click("#screen-history [data-close]");
+    fake.delay = 30;
+    await fillNow(page, 600);
+    assert.equal(await page.evaluate(() => localStorage.getItem("swipe.packSize")), "600");
+    // Mid fill, a tap on a size and History opened again still read Packing.
+    await page.waitForFunction(() => /^Packing [1-9]\d* of 600$/.test(document.querySelector("#storage-note").textContent));
+    await page.click('#pack-sizes button[data-size="600"]');
+    assert.match(await page.textContent("#storage-note"), /^Packing \d+ of 600$/);
+    await page.click("#screen-history [data-close]");
+    await page.click("#history-button");
+    await page.waitForTimeout(300);
+    assert.match(await page.textContent("#storage-note"), /^Packing \d+ of 600$/, "never Ready offline before the fill ends");
+    fake.delay = 0;
+    assert.equal(await page.getAttribute('#pack-sizes button[data-size="600"]', "aria-pressed"), "true");
+    const text = await noted(page, /^Ready offline: 60[0-5] tracks/);
+    assert.match(text, /MB, /);
+    const held = await sourceRows(page, "");
+    assert.ok(held >= 600 && held < 606, `the pack stops at its size, past it by less than one ordinary deal: ${held}`);
+    const counts = fake.log.filter((r) => r.path === "/api/v1/deal").map((r) => Number(new URLSearchParams(r.query).get("count")));
+    assert.ok(counts.every((n) => n >= 1 && n <= 50), "no deal asks for more than the contract's fifty");
+    assert.ok(counts.filter((n) => n === 50).length >= 8, "Fill now deals in fifties");
+    assert.ok(counts.length < 40, `${counts.length} deals, not a hundred`);
+    const notes = await page.evaluate(() => window.notes);
+    assert.ok(notes.some((n) => /^Packing \d+ of 600$/.test(n)), "progress is shown");
+    const packingAt = notes.map((n) => /^Packing/.test(n));
+    const during = notes.slice(packingAt.indexOf(true), packingAt.lastIndexOf(true));
+    assert.ok(!during.some((n) => /Ready offline/.test(n)), "Ready offline is said only at the end");
+    const shown = Number(/(\d+\.\d) MB/.exec(text)[1]);
+    assert.ok(shown > 0.4 && shown < 0.7, `the size counts the clips stored: ${shown} MB`);
+    return page;
+  },
+
+  async fill_stops(browser) {
+    // Each way a fill can end is said, and what was stored stays.
+    let fake = new Fake({ total: 30 });
+    let page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    await fillNow(page);
+    assert.match(await noted(page, /Ready offline/), /^The Mac has no more tracks for this source\. Ready offline: 30 tracks/);
+    // The Mac cut more clips since: a press asks it again.
+    fake.total = 60;
+    await page.click("#pack-fill");
+    assert.match(await noted(page, /Ready offline: 60 tracks/), /^The Mac has no more tracks for this source\. Ready offline: 60 tracks/);
+    await page.close();
+
+    // A deck emptied, then filled again: the deck plays what came.
+    fake = new Fake({ total: 3 });
+    page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    for (let i = 0; i < 2; i += 1) await swipe(page, "skip");
+    await page.click('.act[data-kind="skip"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "empty");
+    fake.total = 20;
+    await fillNow(page);
+    await noted(page, /Ready offline/);
+    await page.click("#screen-history [data-close]");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await page.close();
+
+    fake = new Fake({ total: 40 });
+    page = await open(browser, fake, { origin: SECURE, quota: 8 });
+    await startDeck(page);
+    await packed(page, 8);
+    await fillNow(page, 300);
+    assert.match(await noted(page, /Ready offline/), /refused more space, so the pack holds 8/);
+    await page.close();
+
+    // A plane's Wi Fi: the browser says online, and nothing answers.
+    fake = new Fake({ total: 400 });
+    page = await open(browser, fake, { origin: SECURE, packSize: 12 });
+    await startDeck(page);
+    await packed(page, 12);
+    fake.offline = true;
+    await fillNow(page, 300);
+    assert.match(await noted(page, /Ready offline/), /^The Mac could not be reached\. (The genre list could not be kept, so choosing a genre needs the Mac\. )?Ready offline: 12 tracks/);
+    fake.offline = false;
+    fake.refuseDeal = "Quit rekordbox and its agent, then deal again.";
+    await page.click("#pack-fill");
+    assert.match(await noted(page, /Ready offline/), /^Quit rekordbox and its agent, then deal again\. Ready offline: 12 tracks/);
+    assert.equal(await sourceRows(page, ""), 12, "a refused fill keeps what was stored");
+    return page;
+  },
+
+  async genres_offline(browser) {
+    // Fill now keeps the genres, so the sheet offers them with no connection.
+    const fake = new Fake({ total: 40 });
+    const page = await open(browser, fake, { origin: SECURE, packSize: 12 });
+    await controlled(page);
+    await startDeck(page);
+    await fillNow(page);
+    await noted(page, /^Ready offline: 12 tracks/);
+    await page.click("#screen-history [data-close]");
+    await offline(page, true);
+    await page.click("#genre-change");
+    await page.waitForSelector("#genre-list button");
+    assert.deepEqual(await page.$$eval("#genre-list button", (b) => b.map((x) => x.textContent)), GENRES);
+    assert.match(await page.textContent("#genres-note"), /cannot be reached/);
+    const id = await shownId(page);
+    await page.click('#genre-list button:text-is("Minimal")');
+    const held = await outbox(page);
+    assert.ok(held.some((one) => one.answer.kind === "genre" && one.answer.value === "Minimal" && one.answer.content_id === id),
+      "a genre chosen offline waits in the outbox");
+    // Online again, a fresh list replaces the kept one.
+    await offline(page, false);
+    await page.click("#genre-change");
+    await page.waitForFunction(() => /taxonomy/.test(document.querySelector("#genres-note").textContent));
+    return page;
+  },
+
+  async long_flight_lands(browser) {
+    // A flight's answers, more than one send may carry, all reach the Mac in sends of 200.
+    const fake = new Fake();
+    const answers = [];
+    for (let n = 1; n <= 450; n += 1) {
+      answers.push({ answer: { phone: PHONE, id: `a-${n}`, content_id: String(n), artist: `Artist ${n}`, title: `Track number ${n}`,
+        location: `/fixture/${n}.mp3`, kind: "like", phone_time: new Date(Date.UTC(2026, 11, 4, 10, 0, n)).toISOString() },
+      queuedAt: 0, sent: false });
+    }
+    const page = await open(browser, fake, { origin: SECURE, packSize: 12 });
+    await page.evaluate((held) => { localStorage.setItem("swipe.outbox", JSON.stringify(held)); }, answers);
+    await page.reload();
+    await startDeck(page);
+    for (let i = 0; i < 400 && fake.recorded.length < 450; i += 1) await page.waitForTimeout(25);
+    assert.equal(fake.recorded.length, 450, "every answer is recorded");
+    assert.ok(fake.batches.every((b) => b.answers.length <= 200), "no send carries more than 200");
+    assert.equal((await outbox(page)).length, 0, "the phone holds none once read back");
+    return page;
+  },
+
+  async pack_upgrade(browser) {
+    // A pack held before the clips had their own store is moved across, and plays offline.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE, paired: true });
+    await controlled(page);
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const gone = indexedDB.deleteDatabase("swipe-pack");
+      gone.onerror = () => reject(gone.error);
+      gone.onsuccess = () => resolve();
+    }));
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open("swipe-pack", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("tracks", { keyPath: "content_id" });
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("tracks", "readwrite");
+        const header = new Uint8Array([82, 73, 70, 70]);
+        for (let n = 901; n <= 905; n += 1) {
+          tx.objectStore("tracks").put({ content_id: String(n), track: { content_id: String(n), artist: "Old", title: `Kept ${n}`, genre: "Techno" },
+            clip: { bytes: header.buffer.slice(0), type: "audio/wav" }, cover: null, source: "", seq: n, answer: "" });
+        }
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    }));
+    fake.offline = true;
+    await page.reload();
+    await page.click("#start-button");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    assert.equal(await shownId(page), "901", "the oldest track held before the upgrade is shown");
+    assert.equal(await sourceRows(page, ""), 5);
+    return page;
+  },
+
+  async source_kept_offline(browser) {
+    // With the Mac out of reach the source sheet names what is loaded and cannot
+    // let it go; with the Mac back, another source is chosen as before.
+    const fake = new Fake();
+    const page = await open(browser, fake, { packSize: 12 });
+    await startDeck(page);
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    for (let i = 0; i < 200 && (await sourceRows(page, "11")) < 12; i += 1) await page.waitForTimeout(25);
+    assert.equal(await sourceRows(page, "11"), 12);
+    fake.offline = true;
+    await page.click("#source-button");
+    await page.waitForFunction(() => /needs the Mac/.test(document.querySelector("#tree-note").textContent));
+    await page.waitForFunction(() => /On this phone: Warm up, 12 tracks ready offline/.test(document.querySelector("#loaded-note").textContent));
+    assert.ok(await page.$eval("#screen-source .choice", (b) => b.disabled), "Whole library cannot be chosen");
+    assert.ok(await page.$eval('#tree button[data-playlist="13"]', (b) => b.disabled), "nor another playlist");
+    assert.match(await page.textContent('#tree button[data-playlist="11"] small'), /12 loaded/);
+    // Even a press the button lets through changes nothing.
+    await page.$eval("#screen-source .choice", (b) => { b.disabled = false; b.click(); });
+    assert.equal(await page.textContent("#source-name"), "Warm up");
+    assert.equal(await sourceRows(page, "11"), 12, "the pack is kept");
+    await page.click("#screen-source [data-close]");
+    fake.offline = false;
+    await page.click("#source-button");
+    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
+    assert.match(await page.textContent('#tree button[data-playlist="13"] small'), /^80 tracks, not loaded$/);
+    assert.match(await page.textContent('#tree button[data-playlist="11"] small'), /^24 tracks, 12 loaded$/);
+    // A choice backed out of while the Mac is asked: the late answer changes nothing.
+    fake.treeDelay = 600;
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="13"]');
+    await page.waitForFunction(() => /Asking the Mac/.test(document.querySelector("#tree-note").textContent));
+    await page.click("#screen-source [data-close]");
+    await page.waitForTimeout(1200);
+    assert.equal(await page.textContent("#source-name"), "Warm up");
+    assert.equal(await sourceRows(page, "11"), 12, "a choice backed out of keeps the pack");
+    fake.treeDelay = 0;
+    await page.click("#source-button");
+    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
+    // The tree answered, then the Mac went: the choice asks again and keeps the pack.
+    fake.offline = true;
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="13"]');
+    await page.waitForFunction(() => /needs the Mac/.test(document.querySelector("#tree-note").textContent));
+    assert.equal(await page.textContent("#source-name"), "Warm up");
+    assert.equal(await sourceRows(page, "11"), 12, "the pack is kept when the Mac went after the tree came");
+    fake.offline = false;
+    await page.click("#screen-source [data-close]");
+    await page.click("#source-button");
+    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="13"]');
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Digging");
+    for (let i = 0; i < 200 && (await sourceRows(page, "11")) > 0; i += 1) await page.waitForTimeout(25);
+    assert.equal(await sourceRows(page, "11"), 0, "online, the old source's tracks go as before");
+    return page;
+  },
+
   async mac_status(browser) {
     // U1009: one line about the Mac, read at start and after each sync; offline,
     // the last line read and how long ago. Reading it asks the Mac by GET only.
@@ -1220,8 +1492,9 @@ const scenarios = {
     assert.ok(await page.$eval('#tree button[data-playlist="12"]', (b) => b.disabled), "a smart playlist cannot be dealt from");
     await shot(page, "source");
     await page.click('#tree button[data-playlist="11"]');
+    // The choice asks the Mac once more before the old source's pack goes (U1022).
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Warm up");
     await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
-    assert.equal(await page.textContent("#source-name"), "Warm up");
     const deals = fake.log.filter((r) => r.path === "/api/v1/deal");
     assert.match(deals[deals.length - 1].query, /playlist=11/);
     assert.ok(!/playlist=/.test(deals[0].query), "the whole library is the default");

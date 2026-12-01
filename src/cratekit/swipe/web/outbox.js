@@ -13,6 +13,9 @@ export const HOLD_MS = 10000;
 export const QUICK_UNDO_MS = 5000;
 const KEY = "swipe.outbox";
 const RETRY_MS = 5000;
+/** The most answers one send carries: a flight's worth sent whole would pass the
+ * Mac's body limit, so the rest follow at once in sends of this size. */
+export const BATCH_MAX = 200;
 
 export const SWIPES = ["like", "dislike", "skip", "favorite"];
 
@@ -115,6 +118,7 @@ export class Outbox {
     let going = this.pending().filter((one) => one.sent || all || one.queuedAt + this.hold <= now);
     const split = going.filter((one) => one.split);
     if (split.length) going = [split[0]];
+    going = going.slice(0, BATCH_MAX);
     if (!going.length) { this.schedule(); return null; }
     for (const one of going) {
       // Stamped as it is first sent, so an answer made before a new pairing is this phone's now.
@@ -131,6 +135,8 @@ export class Outbox {
       // The next split answer goes at once only when this one was read back:
       // one the Mac left out waits like any other, never in a tight loop.
       if (going.every((one) => read.has(one.answer.id)) && this.items.some((one) => one.split)) wait = 0;
+      // A full send read back leaves more behind it: they go at once.
+      if (going.length === BATCH_MAX && going.every((one) => read.has(one.answer.id))) wait = 0;
     }).catch((error) => {
       if (!refusedWhole(error)) return;
       wait = 0;
