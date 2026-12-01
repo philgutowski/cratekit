@@ -182,8 +182,8 @@ sitting across midnight. Create it at the start, copy this skill's
 `WORKER.md` into it, and write the real date and number wherever
 `<DATE>-s<N>` appears, in the copy of `WORKER.md` and every launch line.
 A fresh orchestrator lists `.local/attended/` first and resumes from the
-folder whose STATE.md is not at its end state, the newest if two are; a folder named by date alone predates this form and is
-finished. With none, it starts a new sitting in a new folder. Its layout:
+folder whose STATE.md is not at its end state, the newest if two are; a folder named by date alone predates this
+form and is finished. With none, it starts a new sitting in a new folder. Its layout:
 
     STATE.md                 the ledger, written by the orchestrator only
     WORKER.md                the worker rules, copied from this skill's folder
