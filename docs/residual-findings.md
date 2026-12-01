@@ -591,6 +591,14 @@ walk reads the service's table. Ledger only.
 
 **Closes when:** the fixture or the window search is read against the runner's ffmpeg and the difference named. Ledger only.
 
+**Closed 2026-12-01, U1016 (issue #1215).** The difference is rounding, not
+ffmpeg: the loud stretch's windows are equal in the audio, their summed levels
+differ only in the last bits, and that rounding differs by platform, so a plain
+argmax took a later window. `_loudest_start` now takes the first window within
+`LOUDEST_TIE_DB` of the loudest, and a guard with later windows nudged a few
+units in the last place kills a revert to argmax on Linux. The Mac's standing
+battery reads the test green at the next attended sitting.
+
 ---
 
 ## R-2315. On a GitHub macOS runner git's maintenance lock breaks the mutation driver's template copies
