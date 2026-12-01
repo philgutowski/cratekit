@@ -39,8 +39,9 @@
 
 /* A Safari tab on an iPhone draws the page under its blurred status area and
    reports no top inset there, so the top bar keeps below a floor as tall as the
-   tallest Dynamic Island inset. The Home Screen app and other browsers report
-   their inset and keep a floor of nothing (U1020). */
+   tallest Dynamic Island inset. The Home Screen app and browsers outside
+   WebKit keep a floor of nothing; other iOS browsers run WebKit and take it
+   too (U1020). */
 :root { --top-floor: 0px; }
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: browser) {
