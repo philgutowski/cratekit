@@ -1391,7 +1391,7 @@ crate swipe verdicts --state waiting
   time wins on a row across every phone, a tie going to the one that arrived
   later. Vocals and genre each keep their own latest. Every answer stays in
   the history.
-- **Undo.** Retracts that phone's last swipe on the row made before it, while
+- **Undo.** Retracts that phone's last swipe on the row made at or before it, while
   it waits; one already applied is not undone, and the reply says so. A batch
   is taken in the phones' time order, and a swipe that arrives after the undo
   its phone made later is recorded as undone.

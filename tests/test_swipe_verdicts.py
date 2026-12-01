@@ -198,6 +198,15 @@ def test_a_swipe_arriving_after_its_undo_is_recorded_as_undone(held):
     assert {r.answer.answer_id: r.state for r in store.history(held)}["d0"] is State.WAITING
 
 
+def test_a_swipe_at_the_same_time_as_an_earlier_undo_stands(held):
+    """Round two: a tie is not a swipe made before the undo, so it is not taken back."""
+    _record(held, _answer("v1", "vocals", value="yes"))
+    reply = _record(held, _answer("u1", "undo", at="2026-12-01T10:05:00Z"),
+                    _answer("d1", "dislike", at="2026-12-01T10:05:00Z"))
+    assert reply[1].detail == ""
+    assert _id_of(store.standing(held)["101"].swipe) == "d1"
+
+
 def test_a_late_swipe_is_not_undone_when_a_later_swipe_sits_between(held):
     """The undo took back the phone's last swipe before it, so an earlier one stands."""
     _record(held, _answer("u1", "undo", at="2026-12-01T10:05:00Z"))

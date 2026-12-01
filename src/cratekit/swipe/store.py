@@ -204,13 +204,13 @@ def _undo_target(conn: sqlite3.Connection, answer: Answer) -> sqlite3.Row | None
 
 
 def _early_undo(conn: sqlite3.Connection, answer: Answer) -> sqlite3.Row | None:
-    """An undo this phone made after this swipe that arrived first and found
+    """An undo this phone made strictly after this swipe that arrived first and found
     nothing to take back, with no other swipe of the phone's between the two.
     The swipe a delayed delivery brings is the one the person undid."""
     return conn.execute(
         f"""
         SELECT * FROM answers AS u
-        WHERE u.phone = ? AND u.content_id = ? AND u.kind = ? AND u.phone_time >= ?
+        WHERE u.phone = ? AND u.content_id = ? AND u.kind = ? AND u.phone_time > ?
           AND u.retracts IS NULL AND u.reason = ?
           AND NOT EXISTS (SELECT 1 FROM answers AS t WHERE t.undone_by = u.arrival)
           AND NOT EXISTS (

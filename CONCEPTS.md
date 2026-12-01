@@ -1375,7 +1375,8 @@ and an id the phone made. For the four swipes the latest phone time stands per
 row across every phone, a tie to the later arrival; vocals and genre each keep
 their own latest. Its state is `waiting` until an applier settles it as
 `applied`, `kept` or `no effect`, or an undo from its phone takes it back to
-`no effect`; an undo itself is recorded settled. History is never rewritten.
+`no effect`; an undo itself is recorded settled, and so is a swipe that
+arrives after an undo its phone made later. History is never rewritten.
 
 ## Findings
 
