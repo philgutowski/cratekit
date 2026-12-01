@@ -14,9 +14,9 @@ tag, and sorts each into one kind:
   the head, its own kind since ``analyze adopt`` reads the tag first (R-1926);
 - ``unchecked``: a head on a row with no key and no BPM, nothing to check it by;
 - ``tag-unread``: a row that would agree, or be unchecked, by its ``Title``,
-  whose file was found and its tags could not be read, so nothing says the tag
-  agrees. A row of another kind whose tag could not be read keeps its kind and
-  says so.
+  whose file was not found or whose tags could not be read, so nothing says the
+  tag agrees. A row of another kind whose tag was not read keeps its kind and
+  says why.
 
 The five kinds a person acts on are listed by artist, title and content id, and
 the summary counts all seven. A title with no head that holds one the parser
@@ -186,7 +186,7 @@ def audit(cfg: config.Config, db: Any, *, template: NameTemplate) -> TitleAudit:
             else:
                 tag_title = read
         kind = classify(title, key=key, tempo=tempo, template=template, tag_title=tag_title)
-        if FILE_UNREADABLE in notes and kind in (AGREES, UNCHECKED):
+        if tag_title is None and kind in (AGREES, UNCHECKED):
             kind = TAG_UNREAD
         if kind in (NO_HEAD, NO_HEAD_UNANALYSED) and near_head(title, template=template):
             notes.append(NEAR_HEAD)
@@ -216,7 +216,10 @@ def describe(row: Row) -> str:
     elif row.kind == DIFFERS:
         said = f"the head says {row.head_key} at {row.head_tempo}; {reference}"
     elif row.kind == TAG_UNREAD:
-        said = f"the title's head agrees or has nothing to check it by; {reference}"
+        said = (
+            f"the file's title tag was not read, so nothing says it agrees with the "
+            f"title's head; {reference}"
+        )
     elif row.kind == NO_HEAD:
         said = f"no head; {reference}"
     else:

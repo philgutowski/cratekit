@@ -1894,8 +1894,8 @@ crate inbox rotate
   runs. `audit titles` sorts every row as `agrees`, `differs` (the head's key
   or tempo is not rekordbox's), `no-head` (rekordbox has a key or a tempo for
   it), `no-head-unanalysed`, `tag-differs` (the row's title and the file's
-  title tag disagree about the head), `tag-unread` (the title agrees but the
-  file's tags could not be read) or `unchecked` (a head with nothing to check
+  title tag disagree about the head), `tag-unread` (the title would agree or
+  be unchecked, but its file was not found or its tags could not be read) or `unchecked` (a head with nothing to check
   it by), and notes a near head, one the parser does not read as leading.
   `crate analyze adopt` corrects a `differs` row, and stamps a `no-head` row
   rekordbox gave both a key and a tempo, on the rows it covers. `audit vocals`

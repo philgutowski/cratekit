@@ -188,6 +188,7 @@ TITLE_ROWS = [
     dict(name="taghead", title="Tag Head", tag="08A - 124 - Tag Head", key="8A", bpm=12410),
     dict(name="near", title="13A - 124 - Near", key="8A", bpm=12410),
     dict(name="unchecked", title="08A - 124 - Unchecked"),
+    dict(name="gone", title="08A - 124 - Gone", key="8A", bpm=12410, path=False),
 ]
 
 
@@ -206,16 +207,17 @@ def test_every_title_kind_is_sorted_listed_and_counted_and_nothing_is_written(be
         ids["nokey"]: ta.NO_HEAD,
         ids["near"]: ta.NO_HEAD,
         ids["unanalysed"]: ta.NO_HEAD_UNANALYSED,
+        ids["gone"]: ta.TAG_UNREAD,  # a file not found is never counted as agreeing
         "1": ta.NO_HEAD_UNANALYSED,
         "2": ta.NO_HEAD_UNANALYSED,
     }
     summary = envelope["data"]["summary"]
     assert summary["kinds"] == {
         ta.AGREES: 1, ta.DIFFERS: 1, ta.NO_HEAD: 3, ta.NO_HEAD_UNANALYSED: 3,
-        ta.TAG_DIFFERS: 1, ta.UNCHECKED: 1, ta.TAG_UNREAD: 0,
+        ta.TAG_DIFFERS: 1, ta.UNCHECKED: 1, ta.TAG_UNREAD: 1,
     }
-    assert (summary["rows"], summary["to_act_on"], summary["listed"]) == (10, 8, 8)
-    assert (summary["active"], summary["unresolved"]) == (10, BENCH_ROWS)
+    assert (summary["rows"], summary["to_act_on"], summary["listed"]) == (11, 9, 9)
+    assert (summary["active"], summary["unresolved"]) == (11, BENCH_ROWS + 1)
     details = {check["key"]: check["detail"] for check in envelope["data"]["checks"]}
     assert "does not read as leading" in details[f"no-head.{ids['near']}"]
     assert "does not read as leading" not in details[f"no-head.{ids['nohead']}"]
@@ -224,8 +226,10 @@ def test_every_title_kind_is_sorted_listed_and_counted_and_nothing_is_written(be
     assert details[f"differs.{ids['differs']}"].startswith("09A - 124 - Differs: ")
     # Listed by kind, then by name within a kind.
     keys = [check["key"] for check in envelope["data"]["checks"] if check["status"] == "fail"]
-    assert keys[:2] == [f"tag-differs.{ids['taghead']}", f"differs.{ids['differs']}"]
-    assert keys[2:5] == [f"no-head.{ids[name]}" for name in ("near", "nohead", "nokey")]
+    assert keys[:3] == [
+        f"tag-differs.{ids['taghead']}", f"tag-unread.{ids['gone']}", f"differs.{ids['differs']}"
+    ]
+    assert keys[3:6] == [f"no-head.{ids[name]}" for name in ("near", "nohead", "nokey")]
 
 
 def test_a_limit_of_zero_lists_nothing_and_still_counts_everything(bench, silence):
@@ -236,10 +240,10 @@ def test_a_limit_of_zero_lists_nothing_and_still_counts_everything(bench, silenc
     assert code == int(ExitCode.OK), envelope
     checks = envelope["data"]["checks"]
     assert [check["key"] for check in checks] == ["titles.truncated", "titles.counts"]
-    assert "0 of 8" in checks[0]["detail"]
+    assert "0 of 9" in checks[0]["detail"]
     summary = envelope["data"]["summary"]
-    assert (summary["to_act_on"], summary["listed"]) == (8, 0)
-    assert sum(summary["kinds"].values()) == 10
+    assert (summary["to_act_on"], summary["listed"]) == (9, 0)
+    assert sum(summary["kinds"].values()) == 11
 
 
 VOCAL_ROWS = [
