@@ -3394,3 +3394,84 @@ together, or the person is told which jobs to queue again, with a test.
 **Measured cost.** Driven with a counting runner: `list-destination` ran twice and the outcome of a `library-root-unproven` refusal reports no command. A job's outcome omits two read only listings; nothing is sent or changed.
 
 **Closes when:** the refusal carries what was read, or the comment is narrowed. Ledger only.
+
+---
+
+## R-2187. route pending opens with write intent before it knows it has anything to place
+
+**Found:** at the review of #1124, R-2132, 2026-12-01.
+
+**The mechanism.** `route_pending` in `write/routing_cli.py` opens the
+database once, with `require_closed=True`, ahead of its loop over sessions.
+Since R-2132 that open asks the two process refusal, the application pin and
+U978's probe, so a pass that only closes a settled run, or whose intents
+reach no row yet, is refused while rekordbox runs (exit 21) or off the pin
+with no baseline (exit 23), where before it ran and placed nothing. With no
+session outstanding, or no native tree, it still opens nothing.
+
+**Measured cost.** Driven by the review on the resort fixture, with the
+states made by `routing_pass.record_intents` and an unknown session id, not
+by a landing verb, so whether the live library reaches them is unmeasured.
+Nothing is lost: the refusal says why and the pass runs again once
+rekordbox is closed.
+
+**Closes when:** `route_pending` opens with write intent only once a session
+has an outstanding intent whose location reaches a row, reading the rest
+first, with a test for each of the three states. Ledger only.
+
+---
+
+## R-2188. The write intent guard passes caller shapes src does not hold today, and checks its declared ends by name only
+
+**Found:** at the review of #1124, R-2132, 2026-12-01.
+
+**The mechanism.** `tests/_write_intent.py` traces each `commit_guarded`
+handle back to its `open_db` from the source. The review planted 29 caller
+shapes and found 17 where a read handle reaches the commit and the guard
+stays green, among them a parameter also bound locally, an explicit
+`__init__` built positionally, a commit through a local alias or a lazy
+accessor, a caller held in a table, a flag reassigned before the open or
+passed through double star options, and a dataclass field reassigned in a
+method. Beside them: `_callers` reports an unfollowed end only when it finds
+no caller at all, so `favorites.backfill:apply`, run as `engine.apply` by
+`favorites.spine`, is followed to one caller in `land_native` and its spine
+path is dropped without saying so; an open with `require_closed=True` and
+`check_app_version=False` counts as write intent though it skips the pin and
+the probe; `DECLARED_UNFOLLOWED` is keyed by where the trace stopped and
+the commit, so a declared site changed to open to read keeps the guard
+green; `test_every_commit_in_src_is_traced` compares the resolver's list of
+commits with itself; a correct early return opener (`if write: return
+open_db(..., require_closed=True)`) is blamed, the safe direction; and the
+src assertions take about 8.6 seconds alone, under the ten second bar.
+
+**Measured cost.** None today. The review's audit of the 28 commit calls in
+`src` found none of the 17 shapes, no `check_app_version=False` beside
+`require_closed=True`, and a runtime recorder over the full suite saw 1701
+commits, every one on a handle opened with write intent. A later change in
+one of these shapes would pass the static guard unjudged; the behaviour
+tests in `tests/test_tree_write_intent.py` hold only the three tree writes.
+
+**Closes when:** the guard is backed by a runtime check (every handle
+`commit_guarded` takes was opened with write intent and the version check,
+asserted in `rb_writer` itself or by a suite wide fixture), or the trace
+says an end for every shape it cannot follow, reads `check_app_version`
+beside `require_closed`, and checks each declared end's open at its site.
+Ledger only.
+
+---
+
+## R-2189. rebuild does not declare rekordbox.pins though its write now enforces the application pin
+
+**Found:** at the review of #1124, R-2132, 2026-12-01.
+
+**The mechanism.** Since R-2132, `rebuild`'s write opens with write intent
+and so checks the pinned rekordbox version, but `verbs_requiring("rekordbox.pins")`
+omits `rebuild` in both profiles.
+
+**Measured cost.** None found. The one consumer read, the missing binary row
+in `doctor_keys.py`, names no verbs in its failing pins row, and the route
+verbs already make the check required, so no line of doctor's output
+changes. Not driven to any other output.
+
+**Closes when:** `rebuild` declares `rekordbox.pins`, or a reading of every
+consumer of the declaration shows none would change. Ledger only.
