@@ -199,8 +199,8 @@ def _session_refused(exc: CratekitError) -> bool:
     """Whether the open was refused for the session itself: rejected, unreadable or none stored.
 
     The account and the catalogue open raise ``credential-missing`` with run
-    scope for each (R-2163); a later account call's rejection is item scoped
-    and stays the item's failure.
+    scope for each (R-2163); the rejection a write meets after the open
+    (``account.provider_failure``) is item scoped and stays the item's failure.
     """
     return exc.cause.reason == "credential-missing" and exc.cause.scope is Scope.RUN
 

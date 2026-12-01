@@ -316,3 +316,43 @@ def test_parking_parks_a_run_scoped_session_refusal_and_never_an_item_scoped_one
             raise other
         assert passed.value is other
         assert not isinstance(passed.value, jobs.Parked)
+
+
+def test_a_session_rejected_mid_run_never_resumes_to_a_clean_success(cfg, queue, monkeypatch):
+    """The review's road: the second heart's write is rejected and drops the session,
+    the third item's open then parks, and the resume on a renewed session must
+    answer for the failed heart rather than report the sweep succeeded (R-2163)."""
+    store, root = queue
+    bind(cfg, MINE)
+    hearted: list[str] = []
+
+    def heart(_payload, track_id, _cfg, _remote):
+        if track_id == "two":
+            # As account.provider_failure does: the item fails, the session is gone.
+            _rejected(monkeypatch)
+            binding.provider_session.forget()
+            binding.account.forget()
+            raise _item_rejected()
+        hearted.append(track_id)
+        return {}
+
+    monkeypatch.setattr(favorites_cli, "run_heart_item", heart)
+    signed_in(monkeypatch, MINE)
+    job = jobs.enqueue(store, handler_key="sync.favorites", payload={}, cfg=cfg,
+                       item_ids=list(ITEMS))
+
+    first = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert first.job.state is jobs.JobState.BLOCKED
+    assert _states(store, job) == {
+        "one": jobs.ItemState.DONE, "two": jobs.ItemState.FAILED, "three": jobs.ItemState.PENDING,
+    }
+
+    signed_in(monkeypatch, MINE)
+    handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+    after = jobs.get(store, job.job_id)
+
+    assert after.state is jobs.JobState.FAILED
+    assert after.cause.detail["failed_earlier"] == 1
+    assert "failed on an earlier run" in after.cause.message
+    assert hearted == ["one", "three"]

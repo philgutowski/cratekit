@@ -71,10 +71,14 @@ crate login NAME --from-file PATH
 
 A provider that rejects the stored session is reported as rejected, with the
 sign in step. A hearts sweep, an export or a label import job whose stored
-session the provider rejects, or with no session stored, is blocked rather
-than failed, after at most one sign in: its items stay queued, and
-`crate job resume` runs them once `crate login provider-session` has renewed
-the session. A provider that fails or cannot be reached is reported as an
+session the provider rejects when it signs in, whose session the keychain
+cannot read, or with no session stored, is blocked rather than failed, after
+at most one sign in: its items stay queued, and `crate job resume` runs them
+once `crate login provider-session` has renewed the session. A session the
+provider rejects part way through, on a heart or a track being written, fails
+that item; the resume then runs the rest and ends failed, naming the items an
+earlier run failed, so a job is never reported done over work it did not do.
+A provider that fails or cannot be reached is reported as an
 outage to wait out; the session is kept. A session the provider refreshed at
 sign in that the keychain cannot take is not stored, and the verb goes on: it
 says so in a `provider-session-not-stored` warning beside its own answer, and
