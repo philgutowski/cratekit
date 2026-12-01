@@ -13,8 +13,8 @@ second writer. THE GENRES CHOSEN ON THE PHONE (U1000) are planned by
 
 THE ORDER, each step one the next run can tell it reached:
 
-0. the vocal My Tags each applied vocals answer adds, through the write
-   layer's guarded commit, and read back; a row this pass removes gets none,
+0. the vocal My Tags each applied vocals answer adds, or a No vocals answer
+   takes off (R-2277), through the write layer's guarded commit, and read back; a row this pass removes gets none,
    and a run that stops after it plans those rows as already tagged; then the
    favourites placed through the backfill's writer on this handle, read back,
    before any row leaves, so the removal's renumbering cannot move the
@@ -232,6 +232,16 @@ def plan_apply(
     return replace(unsigned, digest=digest_of(identity(unsigned)))
 
 
+#: What an unattended pass plans (U994): the four swipes and an undo; never a
+#: vocals answer or a genre chosen, which wait for a person at the gate.
+UNATTENDED_KINDS: frozenset[answers.Kind] = frozenset(answers.SWIPES | {answers.Kind.UNDO})
+
+
+def unattended(history: Sequence[answers.Recorded]) -> tuple[answers.Recorded, ...]:
+    """The answers an unattended pass may apply, in the order given (U994)."""
+    return tuple(one for one in history if one.answer.kind in UNATTENDED_KINDS)
+
+
 def undone_after_removal(
     history: Sequence[answers.Recorded], records: Sequence[session.SessionRecord]
 ) -> tuple[tuple[answers.Answer, str], ...]:
@@ -357,6 +367,8 @@ def apply(
     records: Sequence[session.SessionRecord],
     analysis_roots: Iterable[Path | str],
     home: Path | None = None,
+    by: tuple[str, str] | None = None,
+    only_swipes: bool = False,
 ) -> Applied:
     """Plan again on this handle, refuse a moved digest, then remove, finish the files, and settle.
 
@@ -366,10 +378,15 @@ def apply(
     own refusals are asked before a row leaves. With nothing to remove or
     finish, no favourite or vocals answer to apply and no genre chosen to
     write, nothing is written, the answers included.
+
+    ``only_swipes`` replans over :func:`unattended`'s answers, as the approved
+    plan was made (U994); ``by``, the run and its gate's actor, is kept beside
+    each answer applied.
     """
+    read = store.history(held)
     again = plan_apply(
         cfg, db, declared=declared, registry=registry, records=records,
-        history=store.history(held),
+        history=unattended(read) if only_swipes else read,
     )
     if again.digest != approved:
         raise refuse(
@@ -411,7 +428,10 @@ def apply(
             )
         except CratekitError as exc:
             if removal is None:
-                raise
+                # Only finishing rows, but favourites placed: their session is named (U994).
+                if placed is None:
+                    raise
+                raise _placed_then(exc.cause, placed, len(again.favoured.placed)) from exc
             raise _removed_then(exc.cause, removal, len(again.offered)) from exc
     sessions = {
         **again.sessions,
@@ -440,6 +460,7 @@ def apply(
             *((one.arrival, answers.State(one.answer), one.why) for one in again.genred.settled),
         ],
         now=timestamp(),
+        by=by,
     )
     return Applied(
         removal=removal, files=files, applied=done,
@@ -566,6 +587,7 @@ def _rehearse_in(
         "memberships renumbered": done.renumbered if done is not None else 0,
         "favourites placed": len(there.favoured.added.placed.hearts) if placed is not None else 0,
         "vocal tags added": tagged["written"],
+        "vocal tags taken off": tagged["removed"],
         "genres compared, not written there": len(there.genred.placed),
         "integrity": "ok",
     }
@@ -576,15 +598,15 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
     difference refuses.
 
     NOTHING LIVE IS WRITTEN, witnessed before and after. A pass that removes no
-    row, places no favourite, adds no tag and writes no genre has nothing to rehearse and says
-    so. A failure keeps the area and names it.
+    row, places no favourite, adds or takes off no tag and writes no genre has nothing to
+    rehearse and says so. A failure keeps the area and names it.
     """
     if not (live.offered or live.favoured.writes or live.voiced.writes or live.genred.writes):
         return {
             "rehearsed": False,
             "why": (
-                "no row leaves the collection, no favourite is written, no tag is added and no "
-                "genre is written on this pass"
+                "no row leaves the collection, no favourite is written, no tag is added or taken "
+                "off and no genre is written on this pass"
             ),
         }
     before = rehearsal.witness(cfg, ())
@@ -621,5 +643,6 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 __all__ = [
     "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "genre_half",
-    "identity", "plan_apply", "rehearse", "removed_by_swipe", "undone_after_removal", "waiting_work",
+    "UNATTENDED_KINDS", "identity", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
+    "undone_after_removal", "waiting_work",
 ]

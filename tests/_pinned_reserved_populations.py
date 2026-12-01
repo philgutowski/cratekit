@@ -241,6 +241,12 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'soft-delete-marker-unreadable',
     'staging-held',  # 2026-11-21, U293: one pass stages at a time.
     'swipe-batch-invalid',  # 2026-12-01, U985: a phone's batch refused whole.
+    # 2026-12-01, U1008: the login item that keeps crate swipe serve running.
+    'swipe-login-item-crate-unresolved',
+    'swipe-login-item-launchctl-failed',
+    'swipe-login-item-port-unfixed',
+    'swipe-login-item-unsupported',
+    'swipe-login-item-unwritten',
     'swipe-phone-unknown',  # 2026-12-01, U993: a revoke named no paired phone.
     'swipe-plan-incomplete',  # 2026-12-01, U990: the membership walk not shown whole.
     'swipe-playlist-unknown',  # 2026-12-01, U986: a deal named no live playlist.

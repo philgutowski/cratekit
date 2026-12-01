@@ -321,6 +321,10 @@ def _validate_swipe(data: Mapping) -> list[str]:
             problems.append(
                 f"{key} must be a whole number of days from 1 to {MAX_SWIPE_DAYS}, found {days!r}."
             )
+    # U994. A switch, never a word read as one.
+    auto = _dig(data, "swipe.auto_apply")
+    if auto is not None and not isinstance(auto, bool):
+        problems.append(f"swipe.auto_apply must be true or false, found {auto!r}.")
     return problems
 
 

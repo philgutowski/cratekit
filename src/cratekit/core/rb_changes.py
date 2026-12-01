@@ -25,6 +25,7 @@ from cratekit.core.rb_tables import (
     PERMITTED_ROW_TABLES,
     REMOVABLE_TABLES,
     UNINSPECTABLE,
+    UNTAGGABLE_TABLES,
     FieldPolicy,
     Ownership,
     content_writable_columns,
@@ -40,14 +41,16 @@ def guard_violations(
     removals: Iterable[str] = (),
     creations: Iterable[str] = (),
     deletions: Iterable[str] = (),
+    untags: Iterable[str] = (),
 ) -> list[str]:
     """Judge a pending session against the whitelist. Empty means allowed.
 
-    ``removals`` (soft deletes), ``creations`` (beyond the whitelist, R-746) and
-    ``deletions`` (hard deletes, U288) name the tables this one commit admits,
-    each empty for every writer but its few; a name outside
-    :data:`REMOVABLE_TABLES`, :data:`ADMITTABLE_ROW_TABLES` or
-    :data:`DELETABLE_TABLES` is itself a violation. An admitted content row is
+    ``removals`` (soft deletes), ``creations`` (beyond the whitelist, R-746),
+    ``deletions`` (hard deletes, U288) and ``untags`` (a My Tag link's soft
+    delete, R-2277) name the tables this one commit admits, each empty for every
+    writer but its few; a name outside :data:`REMOVABLE_TABLES`,
+    :data:`ADMITTABLE_ROW_TABLES`, :data:`DELETABLE_TABLES` or
+    :data:`UNTAGGABLE_TABLES` is itself a violation. An admitted content row is
     still judged against :data:`CONTENT_ROW_EMPTY_COLUMNS`; which rows a hard
     delete takes is judged from SQL by :func:`assert_collection_removal_confined`.
     PURE, so every branch is tested with literals. Returns EVERY violation.
@@ -63,6 +66,7 @@ def guard_violations(
         (removals, REMOVABLE_TABLES, "remove", "a removal is"),
         (creations, ADMITTABLE_ROW_TABLES, "create", "a creation beyond the whitelist is"),
         (deletions, DELETABLE_TABLES, "delete", "a delete is"),
+        (untags, UNTAGGABLE_TABLES, "untag", "an untagging is"),
     ):
         asked = frozenset(asked)
         for table in sorted(asked - allowed):
@@ -71,7 +75,9 @@ def guard_violations(
                 f"{sorted(allowed)} and nowhere else"
             )
         admissions.append(asked & allowed)
-    admitted, creatable, deletable = admissions
+    removable, creatable, deletable, untaggable = admissions
+    # A soft delete marker is admitted where a removal or an untagging is.
+    admitted = removable | untaggable
 
     for table, columns in new:
         if table == CONTENT_TABLE and table in creatable:
