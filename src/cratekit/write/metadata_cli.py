@@ -2,7 +2,9 @@
 
 My Tags are not content columns, so U21's per-field policy does not govern
 them; the writers are :func:`cratekit.core.rb_writer.ensure_my_tag_value` and
-:func:`cratekit.core.rb_writer.add_my_tag`, add-only and idempotent. The open
+:func:`cratekit.core.rb_writer.add_my_tag`, add-only and idempotent. The one
+removal is a person's No vocals answer applied by ``swipe apply`` (R-2277),
+through :func:`commit_vocal_tags`; this verb never asks for one. The open
 names the configured database path explicitly (R-15), and the analysis watch
 names ``watch_roots``.
 
@@ -369,18 +371,78 @@ def apply_mytags(cfg: config.Config, db: Any, plan: dict[str, Any]) -> dict[str,
     return {"written": written, "already": already}
 
 
-def _record_mytags_commit(record: session.SessionRecord, written: int, cfg: config.Config) -> None:
+#: The vocal values a removal may take off, and no other My Tag (R-2277).
+VALUES = (VALUE_VOX, VALUE_MALE, VALUE_FEMALE)
+
+#: The one table the vocal write asks its commit to admit an untagging in.
+UNTAGS = (rb_writer.MYTAG_LINK_TABLE,)
+
+
+def _live(row: Any, what: str) -> bool:
+    """Whether one My Tag row is live, through the one read of the marker."""
+    return not rb_writer.soft_deleted(
+        row,
+        message=(
+            f"the {what} row {getattr(row, 'ID', '?')!r} cannot say whether rekordbox "
+            f"removed it, and treating it either way could take off a tag nobody asked to"
+        ),
+        origin=_ORIGIN,
+        detail={"row": str(getattr(row, "ID", "")), "kind": what},
+    )
+
+
+def remove_mytags(db: Any, plan: Mapping[str, Any]) -> int:
+    """Take each item's ``removes`` off its row, a soft delete of each live association. Does not commit.
+
+    R-2277: a person's No vocals answer on a row already tagged. ONLY THE THREE
+    VOCAL VALUES, inside a live category of :data:`CATEGORY`, as
+    :mod:`cratekit.write.vox_tag` reads them; any other name refuses before a
+    row is touched. Returns the associations marked.
+    """
+    asked = {name for item in plan["items"] for name in item.get("removes", ())}
+    stray = sorted(asked - set(VALUES))
+    if stray:
+        raise refuse(
+            "internal-error",
+            f"a vocal My Tag removal named {stray}, which are not vocal values, so nothing was taken off",
+            origin=_ORIGIN,
+            detail={"names": stray},
+        )
+    if not asked:
+        return 0
+    categories = {str(tag.ID) for tag in db.get_my_tag(Name=CATEGORY) if _live(tag, "My Tag")}
+    rows = {
+        name: [
+            value
+            for value in db.get_my_tag(Name=name)
+            if str(getattr(value, "ParentID", "") or "") in categories and _live(value, "My Tag")
+        ]
+        for name in sorted(asked)
+    }
+    return sum(
+        len(rb_writer.remove_my_tags(db, rows[name], str(item["content_id"])))
+        for item in plan["items"]
+        for name in item.get("removes", ())
+    )
+
+
+def _record_mytags_commit(
+    record: session.SessionRecord, written: int, cfg: config.Config, removed: int = 0
+) -> None:
     """Record this verb's commit on its session record, when it wrote anything.
 
     A second apply writes nothing and claims no commit. Keyed on ``CHANGE_KEY``,
-    never the category's display name (R19).
+    never the category's display name (R19). An association taken off is
+    counted ``updated``, since its row is marked and kept (R-2277).
     """
-    if written <= 0:
+    if written <= 0 and removed <= 0:
         return
     session.record_commit(
         record,
         CHANGE_KEY,
-        session.ChangeSummary((session.TreeChange(tree=CHANGE_KEY, created=written),)),
+        session.ChangeSummary(
+            (session.TreeChange(tree=CHANGE_KEY, created=written, updated=removed),)
+        ),
         cfg,
     )
 
@@ -388,13 +450,16 @@ def _record_mytags_commit(record: session.SessionRecord, written: int, cfg: conf
 def commit_vocal_tags(
     cfg: config.Config, db: Any, plan: Mapping[str, Any], *, workflow: str
 ) -> dict[str, int]:
-    """Add the plan's values through the guarded commit, behind the session gates, with its undo.
+    """Add the plan's values, and take off its ``removes``, through the guarded commit, behind the
+    session gates, with its undo.
 
     The one writer of the vocal My Tags on an existing row, shared by this verb
-    and ``swipe apply`` (U999). Add only: the guarded writer admits no removal
-    of a My Tag. The capture is attached to the session record before it is
-    judged, as ``trees.attached_capture`` says, and the commit is recorded the
-    instant it returns, or on an exception when the witness says it landed.
+    and ``swipe apply`` (U999). Only ``swipe apply`` plans a ``removes``, for a
+    No vocals answer (R-2277), and only then is the commit asked to admit an
+    untagging, in the link table alone. The capture is attached to the session
+    record before it is judged, as ``trees.attached_capture`` says, and the
+    commit is recorded the instant it returns, or on an exception when the
+    witness says it landed. ``removed`` is in the counts.
     """
     with session.assert_gates(
         cfg,
@@ -404,18 +469,18 @@ def commit_vocal_tags(
     ) as gates, rb_writer.commit_witness(db) as witness:
         # The record is what makes the capture an undo (R-375).
         record, _capture = trees.attached_capture(gates, cfg, db)
-        counts = {"written": 0, "already": 0}
+        counts = {"written": 0, "already": 0, "removed": 0}
         try:
-            counts = apply_mytags(cfg, db, plan)
-            rb_writer.commit_guarded(db)
+            counts = {**apply_mytags(cfg, db, plan), "removed": remove_mytags(db, plan)}
+            rb_writer.commit_guarded(db, untags=UNTAGS if counts["removed"] else ())
         except BaseException:
             _rollback_quietly(db)
             # An exception is not proof nothing landed; the witness answers.
             if witness.landed:
-                _record_mytags_commit(record, counts["written"], cfg)
+                _record_mytags_commit(record, counts["written"], cfg, counts["removed"])
             raise
         # Recorded the instant the commit returns.
-        _record_mytags_commit(record, counts["written"], cfg)
+        _record_mytags_commit(record, counts["written"], cfg, counts["removed"])
     return counts
 
 

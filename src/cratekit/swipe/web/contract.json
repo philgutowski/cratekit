@@ -73,7 +73,11 @@
             "clip": "the address of this track's clip, a path under the prefix",
             "cover": "the address of this track's cover, a path under the prefix, or null"
           }
-        ]
+        ],
+        "swipes": {
+          "like": "keep or playlist: what this phone's like does now, read from the library's settings",
+          "dislike": "remove or mark: what this phone's dislike does now, the weaker of the library's setting and this phone's cap"
+        }
       },
       "refusals": {
         "404": "the playlist id names no live playlist"

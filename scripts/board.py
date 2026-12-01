@@ -1232,6 +1232,9 @@ HEAD_LANDED = "landed"
 HEAD_WITHDRAWN = "withdrawn"
 # The relay thread posts Phillip's answer under this heading: a reply, not a hold.
 HEAD_ANSWER = "answer from phillip"
+# An orchestrator's note on a card, such as "Sequenced after #1171" beside a changed
+# Depends on line, read by its first words: never a hold, never a refresh (U1007).
+ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "orchestrator note", "coordinator note")
 
 # A hold older than this is a session that died, and the card is resumed.
 STALE_HOURS = 8
@@ -1275,6 +1278,11 @@ def _relayed_answer(comment: dict) -> bool:
     return comment_heading(comment.get("body") or "") == HEAD_ANSWER
 
 
+def _orchestrator_note(comment: dict) -> bool:
+    heading = comment_heading(comment.get("body") or "")
+    return any(heading == n or heading.startswith(n + " ") for n in ORCHESTRATOR_NOTES)
+
+
 def _when(comment: dict) -> str:
     return comment.get("created_at") or ""
 
@@ -1290,7 +1298,10 @@ def cloud_state(node: dict, comments: list[dict]) -> tuple[str, str]:
         return "blocked", "waits on " + ", ".join(f"#{d}" for d in node["open_deps"])
 
     ordered = sorted(comments, key=_when)
-    mine = [c for c in ordered if SESSION_MARK in (c.get("body") or "") and not _relayed_answer(c)]
+    mine = [
+        c for c in ordered
+        if SESSION_MARK in (c.get("body") or "") and not _relayed_answer(c) and not _orchestrator_note(c)
+    ]
     if not mine:
         return "ready", "no cloud session has taken it"
     # Progress notes do not set the state, but they do refresh the hold.

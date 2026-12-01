@@ -588,7 +588,7 @@ def test_the_service_touches_no_rekordbox_and_no_outside_service():
 # ── the verbs ────────────────────────────────────────────────────────────────
 
 def test_pair_shows_a_code_a_phone_can_spend(library):  # noqa: F811
-    code, out, err = _drive(["swipe", "pair"])
+    code, out, err = _drive(["swipe", "pair", "--cap", "remove"])
     assert code == int(ExitCode.OK), err or out
     summary = json.loads(out)["data"]["summary"]
     assert len(summary["code"]) == phones.CODE_DIGITS and summary["code"].isdigit()
