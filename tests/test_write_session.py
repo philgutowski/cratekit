@@ -1892,7 +1892,7 @@ def test_every_capture_taken_in_src_is_attached_to_a_record_and_its_commit_recor
         "favorites/split.py::apply",  # U145, the quarters split into months.
         "favorites/order.py::apply",  # U180, the Favorites folder ordered.
         "write/genre_favorites.py::apply_refresh",  # U119, the genre Favorites refresh.
-        "write/metadata_cli.py::mytags_vocals",
+        "write/metadata_cli.py::commit_vocal_tags",  # U999, shared by mytags-vocals and swipe apply.
         "write/playlist_pair.py::apply",  # U130, a playlist pair's rekordbox side.
         "write/numbers.py::apply",  # U958, the product's playlists numbered 1 to N.
         "write/row_defaults.py::apply_rows",  # R-923, rekordbox's defaults on bare rows.
