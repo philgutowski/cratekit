@@ -291,7 +291,7 @@ public final class SyncController: @unchecked Sendable {
     /// Returns the task that ends with its ending, or nil when nothing started.
     @discardableResult
     public func start(_ availability: SyncAvailability) -> Task<SyncEnding, Never>? {
-        guard case .available(let named) = availability else { return nil }
+        let named: String? = { if case .available(let run) = availability { return run } else { return nil } }()
         lock.lock()
         // ONE PASS AT A TIME: a second click while one runs starts nothing.
         if current.isRunning {
