@@ -32,6 +32,18 @@ function silentWav(samples = 800) {
   return buffer;
 }
 
+/** A tone that swells from near silence to full over its length (U1028), so its peaks rise. */
+function toneWav(seconds = 12) {
+  const rate = 8000;
+  const samples = rate * seconds;
+  const buffer = silentWav(samples);
+  for (let i = 0; i < samples; i += 1) {
+    const level = 0.04 + 0.96 * (i / samples);
+    buffer[44 + i] = 128 + Math.round(127 * level * Math.sin((2 * Math.PI * 440 * i) / rate));
+  }
+  return buffer;
+}
+
 function cover(id) {
   const hue = (Number(id) * 47) % 360;
   return Buffer.from(
@@ -57,8 +69,9 @@ const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
   constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false, failAnswers = [],
-    loseReplies = 0, clipBytes = 800, css = null } = {}) {
+    loseReplies = 0, clipBytes = 800, css = null, tone = false } = {}) {
     this.css = css;
+    this.tone = tone;
     this.total = total;
     this.clipBytes = clipBytes;
     this.loseReplies = loseReplies;
@@ -117,7 +130,7 @@ class Fake {
     }
     let match = url.pathname.match(/^\/api\/v1\/clip\/(\d+)$/);
     if (match && this.clipFails) return refuse(500, "clip-unreadable");
-    if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav(this.clipBytes) });
+    if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: this.tone ? toneWav() : silentWav(this.clipBytes) });
     match = url.pathname.match(/^\/api\/v1\/cover\/(\d+)$/);
     if (match) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: cover(match[1]) });
     if (url.pathname === "/api/v1/genres") return json(200, { version: 1, taxonomy: "house", genres: GENRES });
@@ -238,6 +251,39 @@ async function startDeck(page) {
   return shownId(page);
 }
 
+/** The waveform strip's state, waited for: loading, ready, flat (U1028). */
+async function waveState(page, state) {
+  await page.waitForFunction((s) => document.querySelector("#wave").dataset.state === s, state);
+  await page.clock.runFor(50);
+}
+
+/** Each bar's height above the floor line, in canvas pixels, read off the strip. */
+const barHeights = (page) => page.evaluate(() => {
+  const canvas = document.querySelector("#wave canvas");
+  const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+  const ratio = canvas.width / canvas.clientWidth;
+  const count = 72;
+  const gap = canvas.clientWidth / count > 4 ? 2 : 1;
+  const bar = (canvas.clientWidth - gap * (count - 1)) / count;
+  const floor = Math.round(canvas.clientHeight * 0.68) * ratio;
+  const heights = [];
+  for (let i = 0; i < count; i += 1) {
+    const x = Math.round((i * (bar + gap) + bar / 2) * ratio);
+    let tall = 0;
+    for (let y = 0; y < floor; y += 1) if (data[(y * canvas.width + x) * 4 + 3] > 20) tall += 1;
+    heights.push(tall);
+  }
+  return heights;
+});
+
+/** Where the playhead stands, in canvas pixels: the one opaque column along the strip's bottom row. */
+const playhead = (page) => page.evaluate(() => {
+  const canvas = document.querySelector("#wave canvas");
+  const row = canvas.getContext("2d").getImageData(0, canvas.height - 1, canvas.width, 1).data;
+  for (let x = 0; x < canvas.width; x += 1) if (row[x * 4 + 3] > 240) return x;
+  return -1;
+});
+
 const shownId = (page) => page.$eval("#card", (el) => (el.hidden ? "" : el.dataset.id));
 const outbox = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]"));
 
@@ -315,6 +361,112 @@ const scenarios = {
       assert.ok(cached.includes(file), `${file} is kept for offline`);
     }
     assert.ok(!cached.some((p) => p.startsWith("/api/")), "no route of the Mac's is kept by the worker");
+    return page;
+  },
+
+  // U1028: the clip as a waveform with a playhead, and a tap or drag on it seeks.
+
+  async waveform_draws(browser) {
+    // A clip with sound draws bars of its peaks, louder toward its end.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake, { scheme: "dark" });
+    await startDeck(page);
+    await waveState(page, "ready");
+    const bars = await barHeights(page);
+    assert.ok(bars.length > 20, "the strip draws its bars");
+    assert.ok(bars.at(-1) > bars[2] * 2, "the bars follow the clip's peaks, quiet at its start and loud at its end");
+    assert.equal(await page.$eval("#wave", (el) => el.closest("#card")), null, "the strip is outside the card");
+    assert.equal(await page.$eval("#wave", (el) => el.getAttribute("role")), "slider");
+    await shot(page, "waveform-dark");
+    assert.deepEqual(page.errors, []);
+    return page;
+  },
+
+  async waveform_seeks(browser) {
+    // A tap at three quarters moves playback there; a drag scrubs and seeks on
+    // release, and never answers the card; the arrow keys step five seconds.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake);
+    const first = await startDeck(page);
+    await waveState(page, "ready");
+    await page.waitForFunction(() => document.querySelector("#clip").duration > 0);
+    const duration = await page.$eval("#clip", (a) => a.duration);
+    const box = await page.locator("#wave").boundingBox();
+    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+    let at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(Math.abs(at - duration * 0.75) < duration * 0.06, `a tap seeks to three quarters, not ${at} of ${duration}`);
+    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.move(box.x - 60, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.up();
+    at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(at < duration * 0.06, `a drag past the start seeks to the start, not ${at}`);
+    assert.equal(await shownId(page), first, "a drag on the strip never answers the card");
+    assert.deepEqual(await outbox(page), [], "nothing is answered");
+    await page.focus("#wave");
+    await page.keyboard.press("ArrowRight");
+    at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(at >= 4.5 && at <= 5.6, `the right arrow steps five seconds, not ${at}`);
+    assert.equal(await page.$eval("#wave", (el) => el.getAttribute("aria-valuemax")), String(Math.round(duration)));
+    assert.deepEqual(page.errors, []);
+    return page;
+  },
+
+  async waveform_playhead(browser) {
+    // The playhead follows playback, a frame at a time, while the clip plays.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await waveState(page, "ready");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    const before = await playhead(page);
+    await page.waitForFunction(() => document.querySelector("#clip").currentTime > 1.2, null, { timeout: 6000 });
+    await page.clock.runFor(100);
+    const after = await playhead(page);
+    assert.ok(after > before + 3, `the playhead moves with playback, from ${before} to ${after}`);
+    await shot(page, "waveform");
+    assert.deepEqual(page.errors, []);
+    return page;
+  },
+
+  async waveform_offline(browser) {
+    // Offline, from the pack, the strip still reads its peaks and draws.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 6);
+    await offline(page, true);
+    await page.reload();
+    await startDeck(page);
+    await waveState(page, "ready");
+    const bars = await barHeights(page);
+    assert.ok(bars.at(-1) > bars[2] * 2, "the bars are the clip's peaks with no connection");
+    assert.deepEqual(page.errors, []);
+    return page;
+  },
+
+  async waveform_undecodable(browser) {
+    // A clip the decoder refuses gets flat bars, and the strip still seeks.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake);
+    await page.addInitScript(() => {
+      OfflineAudioContext.prototype.decodeAudioData = () => Promise.reject(new DOMException("no", "EncodingError"));
+    });
+    await page.reload();
+    await startDeck(page);
+    await waveState(page, "flat");
+    // The first bar sits under the playhead at the start, so it is left out.
+    const bars = (await barHeights(page)).slice(2);
+    assert.ok(bars[0] > 0 && Math.max(...bars) - Math.min(...bars) <= 1, "the bars are flat");
+    await page.waitForFunction(() => document.querySelector("#clip").duration > 0);
+    const duration = await page.$eval("#clip", (a) => a.duration);
+    const box = await page.locator("#wave").boundingBox();
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
+    const at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(Math.abs(at - duration * 0.5) < duration * 0.06, `the flat strip still seeks, to ${at} of ${duration}`);
+    assert.deepEqual(page.errors, []);
     return page;
   },
 

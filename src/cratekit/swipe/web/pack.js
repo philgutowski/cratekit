@@ -109,11 +109,16 @@ export class Pack {
         && !this.gone.has(row.content_id))
       .sort((a, b) => a.seq - b.seq)
       .slice(0, limit);
-    return rows.map((row) => ({
-      ...row.track,
-      clipUrl: URL.createObjectURL(new Blob([row.clip.bytes], { type: row.clip.type })),
-      coverUrl: row.cover ? URL.createObjectURL(new Blob([row.cover.bytes], { type: row.cover.type })) : "",
-    }));
+    return rows.map((row) => {
+      // The blob is kept beside its address so the waveform reads its peaks (U1028).
+      const clip = new Blob([row.clip.bytes], { type: row.clip.type });
+      return {
+        ...row.track,
+        clipBlob: clip,
+        clipUrl: URL.createObjectURL(clip),
+        coverUrl: row.cover ? URL.createObjectURL(new Blob([row.cover.bytes], { type: row.cover.type })) : "",
+      };
+    });
   }
 
   async unanswered(source) {

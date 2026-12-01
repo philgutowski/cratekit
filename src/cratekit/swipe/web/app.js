@@ -5,12 +5,14 @@ import { bindDrag, flyOff } from "./gesture.js";
 import { Outbox, SWIPES } from "./outbox.js";
 import { Pack } from "./pack.js";
 import { TrackQueue } from "./queue.js";
+import { Wave } from "./wave.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const app = $("#app");
 const audio = $("#clip");
 const card = $("#card");
 const under = $("#card-next");
+const wave = new Wave($("#wave"), audio);
 const SOURCE_KEY = "swipe.source";
 
 const KIND_LABEL = {
@@ -201,6 +203,7 @@ function renderDeck() {
     audio.pause();
     audio.dataset.id = "";
   }
+  wave.show(track);
 }
 
 function renderBadge() {
