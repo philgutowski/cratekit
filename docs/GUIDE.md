@@ -338,8 +338,10 @@ minute and when the menu opens, never two status calls at once. A
 call that fails (no `crate` at the path, a refusal, a non zero exit, output
 that is not an envelope, or no answer within 30 seconds) turns the icon to
 `fail` and leads the menu with what went wrong, the time it failed, and the
-last good reading under the time it was read, never as the current one. Each
-call keeps a run record, as every verb does.
+last good reading under the time it was read, never as the current one.
+`crate status` keeps no run record of a call that answers, unlike other
+verbs, so the minute refresh never grows the run records it reads, and it
+reads each record once a call.
 
 Its **Sync** item runs a sync pass, the one verb a person would type: `crate
 --output json --progress json sync land`, with `--pass-run` and the pass to

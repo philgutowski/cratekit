@@ -113,6 +113,10 @@ class Entry:
 
     #: The unit that lands ``module``. None means it is here now.
     planned_in: str | None = None
+    #: False for a plain read an app polls, whose run the dispatcher keeps no
+    #: record of when it answers (R-2353): a record a minute is a directory
+    #: that grows without end, read by the very verb that grows it.
+    records_run: bool = True
 
     def __post_init__(self) -> None:
         problems: list[str] = []
@@ -162,6 +166,14 @@ class Entry:
             problems.append(
                 f"{self.module_id!r} is not a declared feature module; "
                 f"declared: {', '.join(sorted(_KNOWN_MODULES))}"
+            )
+        if not self.records_run and (
+            self.gates or self.adjudicates or self.long_running or self.destructive or self.writes
+        ):
+            problems.append(
+                "only a plain read keeps no run record (R-2353): a verb with a "
+                "gate, a decision, a queued job or a write needs its record to "
+                "be continued, answered or read back"
             )
         if self.planned_in is not None and not (
             self.planned_in.startswith("U") and self.planned_in[1:].isdigit()
