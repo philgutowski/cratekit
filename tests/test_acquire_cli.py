@@ -223,7 +223,7 @@ def test_a_directory_it_cannot_list_is_reported(tmp_path):
     (locked / "b.mp3").write_bytes(b"x")
     os.chmod(locked, 0o000)
     try:
-        assert not os.access(locked, os.R_OK), (
+        assert not os.access(locked, os.R_OK, effective_ids=True), (
             "this test needs a directory the walk cannot list, and this process "
             "can list it anyway; running the battery as root removes the state "
             "the guard below is measuring"
@@ -243,7 +243,7 @@ def test_the_unreadable_row_counts_toward_the_outstanding_total(configured, tmp_
     (locked / "b.mp3").write_bytes(b"x")
     os.chmod(locked, 0o000)
     try:
-        assert not os.access(locked, os.R_OK), "see the test above: no skip, an assertion"
+        assert not os.access(locked, os.R_OK, effective_ids=True), "see the test above: no skip, an assertion"
         code, out, _ = drive(["--output", "json", "acquire", "audit"])
     finally:
         os.chmod(locked, stat.S_IRWXU)

@@ -196,7 +196,7 @@ def test_an_unreadable_fact_file_refuses_and_the_remedy_the_raiser_chose_travels
         os.chmod(facts, 0o000)
         # Asserted rather than skipped: an account the mode bits do not restrain
         # would pass this test over a refusal that never happened.
-        assert not os.access(facts, os.R_OK), "run the battery as an unprivileged account"
+        assert not os.access(facts, os.R_OK, effective_ids=True), "run the battery as an unprivileged account"
     elif damage == "corrupt":
         facts.write_text("this is not json")
     else:
