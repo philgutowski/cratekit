@@ -405,6 +405,11 @@ STATE_FILES: tuple[StateFile, ...] = (
         "output.",
     ),
     _installation(
+        "swipe_serve_log", "schedule/swipe-serve.log",
+        "Where launchd appends the swipe service's output when crate swipe serve --install "
+        "keeps it running (U1008). Installation state; losing it loses only output.",
+    ),
+    _installation(
         "staging_lock", "staging.lock",
         "One pass stages at a time (U293, U295): land, label sync --go, sync night and schedule "
         "install or remove hold it, so no two share a staging folder or end a night pass. The "

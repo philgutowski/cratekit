@@ -234,3 +234,299 @@ while a record is unreadable. Ledger only.
 **Measured cost.** Driven only by a monkeypatch that runs the revoke inside `settle_pass`; two real processes were not raced. A person pays a false verdict and warning, and the track stays on the account's playlists. A revoke between the gate and the approval, or during the rehearsal, was driven and is safe (no op, or a stale decision with nothing written).
 
 **Closes when:** `settle_pass` treats an answer kept with `REVOKED` after its removal as applied, or the revoke and the apply pass share a store lock, with a test of the interleaving. Ledger only: no row or file is lost, the removal itself was approved at the gate.
+
+---
+
+## R-2293. The unattended apply is one run at a time within one service process, not across processes
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `swipe/auto_apply.py`'s `Runner` holds its one run at a
+time with an in process lock. A second `crate swipe serve` on another port, or
+a person running `crate swipe apply` at a terminal while the app's run is
+under way, is not held back by it, and the app does not read the sibling run
+warning that approving both would race two writes.
+
+**Measured cost.** Not driven with two processes. The write handle replans and
+refuses a moved digest (`decision-stale`), and the destructive session's own
+lock stands between two writers, so the second is refused rather than racing;
+the cost expected is a wait said as plan refused.
+
+**Closes when:** a library scoped file lock is held around `run_once`, or a
+test with two processes shows the second refused with nothing written. Ledger
+only.
+
+---
+
+## R-2294. The unattended run's rehearsal redirects the process environment while the service's routes keep answering
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `crate swipe serve` now dispatches `swipe apply` in its own
+process, on the runner's thread. The rehearsal (`intake/rehearsal.py`,
+`redirected`) sets the configuration and state directories in `os.environ` and
+resets the configuration cache for the whole process, while the HTTP threads
+keep answering phones.
+
+**Measured cost.** None found: the routes read the clip folder, the answers
+store and the taxonomy from paths fixed when the service started. Not driven
+with a request landing inside a rehearsal.
+
+**Closes when:** the run is dispatched in a child process, or the routes pause
+while a run rehearses, or a test lands a request inside a rehearsal and reads
+the right store. Ledger only.
+
+---
+
+## R-2295. A swipe serve killed by SIGTERM or SIGHUP stops an unattended run wherever it is
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `swipe/serve_cli.py` joins the runner when the service
+stops on Ctrl-C, and the runner's thread is not a daemon, so a normal stop
+lets a run under way finish. A SIGTERM or SIGHUP (a terminal window closed, a
+launch agent stopped) has no handler and ends the process mid run.
+
+**Measured cost.** Not driven. A run cut after rows left the collection is
+finished by the next run, as a stopped `swipe apply` is (U991's finishing
+path); a run cut inside the database write is the write handle's own
+transaction.
+
+**Closes when:** `swipe serve` turns SIGTERM and SIGHUP into the same stop as
+Ctrl-C, or a test kills a run mid pass and the next run finishes it. Ledger
+only.
+
+---
+
+## R-2296. An unattended run that waits at its gate leaves its run record open
+
+**Found:** building #1158, U994, 2026-12-01.
+
+**The mechanism.** Every unattended run asks `swipe apply --unattended`,
+which records a run at its gate; when the answer as `app` is then refused (the
+plan moved, rekordbox opened), the run keeps its recorded answer and is never
+continued. The next batch starts a new run, so these accumulate under the
+runs directory.
+
+**Measured cost.** Not driven over time. Each is a small file; an answer bound
+to its digest cannot apply a moved plan, and `crate run retire` takes old
+gates away.
+
+**Closes when:** the service retires the runs it leaves, or a sitting's
+`crate run retire` is shown to take them. Ledger only.
+
+---
+
+## R-2297. A swipe login item's bootout that launchd settles late is read as a failure, and --installed exits 0 with problems
+
+**Found:** at the review of #1203, U1008, 2026-12-01.
+
+**The mechanism.** `cli/swipe_login.py: _boot_out` reads `launchctl print` once right after `bootout`. Real launchd can answer the bootout before the service has gone, so a replace or an uninstall may refuse with "launchd still holds the login item" while it is still leaving, as `crate schedule` does for the night's agent. Separately, `--installed` exits 0 with outcome no op whatever its `problems` list holds, where `crate schedule show` fails; the summary carries every problem as data for the menu bar app that will read it.
+
+**Measured cost.** Not driven against real launchd, which a cloud container cannot run; on the fake the refusal is correct and running the verb again succeeds. No consumer reads `--installed`'s exit code yet.
+
+**Closes when:** the bootout is read again for a bounded few seconds before refusing, and the menu bar card that shows the login item (filed behind the menu bar hold) decides whether problems fail the verb. Ledger only.
+
+---
+
+## R-2298. An installed swipe login item is reported ok while its service cannot start, and the probe accepts any page on the port
+
+**Found:** at the review of #1203, U1008, 2026-12-01.
+
+**The mechanism.** `crate swipe serve --install` proves only that launchd loaded the agent, not that `crate swipe serve` starts under it: with no configuration file, or with the port already held by another process, the agent exits with `config-unusable` or `swipe-serve-unavailable` and launchd starts it again about every ten seconds, appending each refusal to `schedule/swipe-serve.log`. `--installed` then reads loaded, and its probe (`cli/swipe_login.py: probe`) reads any 200 on `GET /` as the swipe service answering, so a foreign server on the port shows every row ok.
+
+**Measured cost.** Driven by the round one reviewer on fakes: 247 and 332 bytes a start, about 2.9 MB a day at launchd's documented throttle (the rate not measured). The likely producer, a terminal `crate swipe serve` left open at install, ends well when it closes. A plain `http.server` stood in for the foreign server.
+
+**Closes when:** install loads the configuration and checks the port before bootstrap, reads the probe again shortly after it, and the probe asks a route only the swipe service answers. Ledger only: the status says loaded truly, and the log is the place a person reads why.
+
+---
+
+## R-2299. Whether rekordbox reads a My Tag link marked removed as taken off is unmeasured, and mytags-vocals now tags such a row again
+
+**Found:** at the build of #1196, R-2277, 2026-12-01.
+
+**The mechanism.** A No vocals answer on a tagged track takes the vocal My Tags off by setting `rb_local_deleted` on each `djmdSongMyTag` link and keeping the row (`rb_nodes.remove_my_tags`, through the guard's `untags` admission). Every Cratekit reader (`write/vox_tag.py`) reads a marked link as no tag, so routing follows it. Whether rekordbox's own My Tag view and its export read the marker the same way, and whether rekordbox marks a link it takes off by hand or deletes it, was not measured: the container has no rekordbox. Since `add_my_tag` now reads the marker as the reader does (the mechanism of R-2063), `metadata mytags-vocals --apply` tags a row again whose link reads marked removed, unless a hand No stands for it; on base it reported that link `already`.
+
+**Measured cost.** None driven. If rekordbox ignores the marker, a track a No took `vox` off still shows `vox` in rekordbox while Cratekit files it outside `with vox`. If rekordbox marks a link a person takes off by hand, `mytags-vocals --apply` puts the tag back when the file's score clears the cut and no hand No stands.
+
+**Closes when:** the first real phone sync (#1162) reads, on a throwaway track, what rekordbox shows after a No took its `vox` off, and a My Tag taken off by hand in rekordbox is read back from the copy. Ledger only: it closes at an attended sitting.
+
+---
+
+## R-2300. ensure_my_tag_value mints a djmdMyTag id as an int, the shape the link table's fix removed
+
+**Found:** at review round two of #1196, R-2277, 2026-12-01.
+
+**The mechanism.** `rb_nodes.ensure_my_tag_value` creates a `djmdMyTag` row with `ID=db.generate_unused_id(..., is_28_bit=True)`, an int, while every row read back carries a text id. Round one of R-2277 found the same shape in `add_my_tag`, where an int link id beside a marked link in one flush made the commit raise `Could not sort objects by primary key`, and fixed it there with `str()`. A clash in `djmdMyTag` needs an existing text keyed row of that table dirtied in the same flush, and no writer in `src` modifies an existing `djmdMyTag` row.
+
+**Measured cost.** None. Two mixed passes that create int keyed values beside marked links were driven and neither produces it; reachability is otherwise unmeasured.
+
+**Closes when:** the id is coerced to text at its source, `ID=str(...)`, as `docs/solutions/database-writes` prescribes for a minted content id, with a test. Ledger only.
+
+---
+
+## R-2301. A building session's Paused comment reads as a dead hold, so the queue offers paused work as resume
+
+**Found:** at the review of #1202, U1007, 2026-12-01.
+
+**The mechanism.** `cloud_state` in `scripts/board.py` reads any session heading it does not know as a hold. #1083 and #1085 each end on a building session's `**Paused.**` of 2026-11-30, so after eight hours `board.py cloud` lists both as `resume ... the session is gone` and offers them first.
+
+**Measured cost.** On 2026-12-01 the queue offered both paused cards to new threads; the review replayed their real comments on base and branch alike. Whether a pause meant "do not take" was not asked.
+
+**Closes when:** a pause is carried by the `on-hold` label U1015 added, which the queue already honours, or the skill's heading table names `Paused` with its meaning and the reader honours it, or building sessions stop posting it. Ledger only: it needs a decision on what a pause means before it is a card.
+
+---
+
+## R-2302. A swipe apply stopped between making Liked or Disliked and recording its id leaves a playlist that reads as a person's
+
+**Found:** at the build of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `marks._add` makes the playlist inside the additions
+commit, and its id reaches the answers store only once that commit has landed
+(the witness calls `made` even when the commit then raises). A process killed
+between the two leaves a live playlist named Liked or Disliked that the store
+does not record: the next pass makes another, and the first, being nobody's
+record, counts as a playlist of yours, so it keeps its rows from removal.
+
+**Measured cost.** The review of round one forced the store's write to fail
+after the commit (by patching it, so the producer is not driven): the pass
+ends in an internal error, the Liked it made is never recorded, and a later
+dislike of that row is kept with `kept_by` naming Liked, against the brief's
+rule that neither playlist protects a track; the next pass makes another.
+A process dying in the same window does the same. The cost leans safe, a row
+kept rather than removed, and a duplicate playlist a person can delete.
+
+**Closes when:** the playlist's id is recorded before its commit (an id chosen
+first) or a pass adopts an unrecorded Cratekit playlist from its session
+record. Ledger only.
+
+---
+
+## R-2303. Once Liked or Disliked is recorded, a swipe apply with nothing to do opens a copy and refuses while rekordbox runs
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `apply.waiting_work` says there is work whenever a Liked or
+Disliked is recorded, since a setting changed back may owe it removals, so the
+pass opens a read only copy of the database to plan. With nothing waiting on
+`main` before this card it opened none.
+
+**Measured cost.** Driven at review: after a marked pass, a second run is a no
+op; with rekordbox running the same run exits `rekordbox-running` instead.
+Nothing would have been written either way.
+
+**Closes when:** the no op is decided from the store alone where it can be, or
+the refusal reads as a no op when the plan would write nothing. Ledger only.
+
+---
+
+## R-2304. Liked and Disliked drop a track whose title, artist or file path changes after its answer
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `marks._live` admits a row only while it is still the track
+the phone was shown (`plan._shown`), as every other swipe answer is judged, so
+a title edited in rekordbox takes the row out of Liked or Disliked at the next
+pass, said on the gate as taken out.
+
+**Measured cost.** Driven at review with a title changed by hand. No Cratekit
+verb writes a title, artist or path after landing, so the producer is
+rekordbox, not driven.
+
+**Closes when:** a membership is kept for a row whose identity holds by row id
+and the change is a tag edit, or the gate says why. Ledger only.
+
+---
+
+## R-2305. sync removed counts Liked and Disliked as playlists of yours, so a marked track in Disliked is kept from it
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `swipe plan` counts the recorded Liked and Disliked as
+Cratekit's own, but `sync removed` has its own set, the intake and routing
+trees with the twin, and does not read the answers store, so either playlist
+keeps a track from `sync removed` as a playlist of yours.
+
+**Measured cost.** Read from `sync/removed.py`, not driven. It errs safe: a
+track kept, not removed.
+
+**Closes when:** `sync removed` reads the recorded playlists too, or the
+difference is a decision. Ledger only.
+
+---
+
+## R-2306. The gate's memberships renumbered is too low when Liked gains a row after one the same pass removes
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** The plan counts the memberships the removal renumbers before
+anything is written, and the Liked and Disliked commit lands before the
+removal, so a row Liked gains after a member the removal takes is renumbered
+too and was not counted.
+
+**Measured cost.** Driven at review: rows 1 and 2 liked, then row 1 disliked
+and row 3 liked; the plan says 3 renumbered, the rehearsal and the live pass
+renumber 4. The rehearsal's true figure is on the same gate.
+
+**Closes when:** the plan counts the renumbering over the memberships as the
+marks will leave them. Ledger only.
+
+---
+
+## R-2307. The phone app does not yet show what its like and dislike do, though the deal now says
+
+**Found:** at the build of #1168, U1003, 2026-12-01.
+
+**The mechanism.** The deal reply carries `swipes`, what this phone's like and
+dislike do now under the weaker of the library's setting and its cap, so the
+app can say on the card whether a dislike removes. `src/cratekit/swipe/web/`
+does not read it yet, so a phone capped `mark` still looks the same as one
+that removes.
+
+**Measured cost.** A person swiping left on a phone capped `mark` is not told
+on the card that nothing will be removed; the History shows `kept` with the
+marked reason once the pass runs.
+
+**Closes when:** the app reads `swipes` and words the card and the left swipe
+from it, with a browser scenario. Ledger only.
+
+---
+
+## R-2308. Three calls U1003 made without Phillip, a phone paired before caps marks, an unpaired phone id is uncapped, Liked and Disliked sit at the root
+
+**Found:** at the build of #1168, U1003, 2026-12-01.
+
+**The mechanism.** The brief left three things open, and the conservative call
+was taken for each. A phone paired before this card carries no cap, and
+`store.read_context` reads it as `mark`, so its dislikes stop removing until
+`crate swipe phones --cap PHONE remove` says otherwise; the other way would
+let a phone remove without anyone saying so. An answer from a phone id that no
+pairing holds can only come from `crate swipe record` on the Mac, run by the
+library's owner, so no cap weakens it and the library's setting alone decides;
+this is also what keeps every existing swipe test unchanged, as the brief
+requires. Liked and Disliked are made at the playlist root, outside every tree
+Cratekit owns, so no tree's convergence reads them.
+
+**Measured cost.** None driven: each is the behaviour the tests in
+`tests/test_swipe_settings.py` hold. A DJ who paired a phone before this card
+sees its dislikes mark instead of remove until the cap is set.
+
+**Closes when:** Phillip confirms or reverses any of the three. Ledger only.
+
+---
+
+## R-2309. A marked dislike is known only by its reason text, and the no route test reads the contract rather than the service's routes
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `marks.marked_before` knows a dislike was marked by its
+settled reason equalling `plan.MARKED_WHY` exactly, so rewording that sentence
+would take every earlier marked track out of Disliked. And
+`test_no_route_changes_a_cap_or_a_setting_and_the_deal_says_what_swipes_do`
+walks the routes in `web/contract.json`, a list kept by hand, rather than the
+service's own route table; all eight served routes are in it today.
+
+**Measured cost.** Maintainer facing, not driven.
+
+**Closes when:** the marked state has its own column or state, and the route
+walk reads the service's table. Ledger only.
