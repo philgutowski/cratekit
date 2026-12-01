@@ -590,6 +590,8 @@ def test_only_the_rotation_asks_its_commit_to_admit_a_removed_playlist():
         "favorites/split.py": ["REMOVALS"],
         "intake/analyzed.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
         "organize/mirror_edits.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
+        # U1003. Liked and Disliked, behind swipe apply's explicit gate.
+        "swipe/marks.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
     }
     assert set(rotate.REMOVALS) == {rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE}
     from cratekit.favorites import split
