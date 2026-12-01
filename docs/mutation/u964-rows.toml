@@ -7,10 +7,10 @@ description = "the landing's write step: drop the app refusal, so an app answer 
 file = "src/cratekit/intake/land_cli.py"
 surface = "user"
 tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
-old = '''        if approved_by_app(ctx, spec):
-            assert_app_may_apply'''
+old = '''        if ctx.gate.answered_by_app(spec.name):
+            assert_app_may_apply('''
 new = '''        if False:
-            assert_app_may_apply'''
+            assert_app_may_apply('''
 
 [[rows]]
 id = "R02_app_check_owned_hearts"
@@ -18,17 +18,19 @@ description = "the owned hearts write: drop the app refusal, so the app places h
 file = "src/cratekit/intake/land_native.py"
 surface = "user"
 tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
-old = '''        if approved_by_app(ctx, spec):'''
-new = '''        if False:'''
+old = '''        if ctx.gate.answered_by_app(spec.name):
+            raise refuse_app_apply('''
+new = '''        if False:
+            raise refuse_app_apply('''
 
 [[rows]]
 id = "R03_app_actor_spelling"
-description = "approved_by_app compares against the session's actor, so the app's answer is never read as the app's"
-file = "src/cratekit/cli/output.py"
+description = "Gates.answered_by_app compares against the session's actor, so the app's answer is never read as the app's"
+file = "src/cratekit/cli/gates.py"
 surface = "user"
 tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
-old = '''    return approving_actor(ctx, spec) == APP_ACTOR'''
-new = '''    return approving_actor(ctx, spec) == "session"'''
+old = '''        return decision is not None and decision.actor == APP_ACTOR'''
+new = '''        return decision is not None and decision.actor == "session"'''
 
 [[rows]]
 id = "R04_may_apply_writes"

@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
-from cratekit.cli.output import Envelope, approved_by_app, approving_actor
+from cratekit.cli.output import Envelope, approving_actor
 from cratekit.core import config, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
 from cratekit.core.exit_codes import ExitCode
@@ -726,8 +726,10 @@ def _land_native(
     def write(db, rows: native.NativePlan) -> landing.LandedNative:
         # THE APP APPLIES ONLY OVER A REHEARSAL THAT MATCHES (U964), read off
         # the recorded decision, so a decide recorded by any route meets it.
-        if approved_by_app(ctx, spec):
-            assert_app_may_apply(planned, spec.name, **compared(rows))
+        if ctx.gate.answered_by_app(spec.name):
+            assert_app_may_apply(
+                planned, spec.name, actor=approving_actor(ctx, spec), **compared(rows)
+            )
         applied.append(rows)
         # ONE LANDING PER BATCH NAME, HELD ACROSS THE WHOLE APPLY (R-432).
         with landing.batch_lock(planned.batch):
@@ -1156,7 +1158,9 @@ def rehearsal_facts(planned: landing.Plan, *, digest: str, plan: list[str]) -> d
     return facts
 
 
-def assert_app_may_apply(planned: landing.Plan, gate: str, *, digest: str, plan: list[str]) -> None:
+def assert_app_may_apply(
+    planned: landing.Plan, gate: str, *, actor: str, digest: str, plan: list[str]
+) -> None:
     """Refuse an answer recorded as the app unless the verdict is equal or differs in paths (U964)."""
     verdict = rehearsal_verdict(planned, digest=digest, plan=plan)
     if verdict["verdict"] in land_native.APP_MAY_APPLY:
@@ -1169,4 +1173,4 @@ def assert_app_may_apply(planned: landing.Plan, gate: str, *, digest: str, plan:
             f"{verdict['rehearsal_digest']}) differs from this plan (digest {digest}) in "
             f"what is written, in {', '.join(verdict['fields']) or 'its digest alone'}"
         )
-    raise land_native.refuse_app_apply(gate, _cut(verdict), why)
+    raise land_native.refuse_app_apply(gate, _cut(verdict), why, actor=actor)

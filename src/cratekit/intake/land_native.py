@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, TypeVar
 
-from cratekit.cli.output import APP_ACTOR, Envelope, approved_by_app, digest_of
+from cratekit.cli.output import Envelope, approving_actor, digest_of
 from cratekit.core import analysis_store, config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
 from cratekit.intake import (
@@ -104,10 +104,11 @@ def no_rehearsal(plan_digest: str) -> dict[str, Any]:
 REHEARSAL_VERDICT_REFUSED = "rehearsal-verdict-refused"
 
 
-def refuse_app_apply(gate: str, verdict: dict[str, Any], why: str) -> CratekitError:
-    """The refusal of an ``app`` answer over ``verdict``, saying a person at a terminal decides.
+def refuse_app_apply(gate: str, verdict: dict[str, Any], why: str, *, actor: str) -> CratekitError:
+    """The refusal of the app's answer over ``verdict``, saying a person at a terminal decides.
 
-    ``why`` says, in words, what the verdict means for this plan.
+    ``why`` says, in words, what the verdict means for this plan; ``actor`` is
+    the answer's recorded actor.
     """
     return refuse(
         REHEARSAL_VERDICT_REFUSED,
@@ -117,7 +118,7 @@ def refuse_app_apply(gate: str, verdict: dict[str, Any], why: str) -> CratekitEr
         f"plan and decides with crate run decide",
         remedy=Remedy.ANSWER_DECISION,
         origin=_ORIGIN,
-        detail={"gate": gate, "actor": APP_ACTOR, "rehearsal_verdict": verdict},
+        detail={"gate": gate, "actor": actor, "rehearsal_verdict": verdict},
     )
 
 
@@ -1106,12 +1107,13 @@ def _place_owned(
     def written(db, approved: backfill.BackfillPlan) -> backfill.Backfilled:
         # THE OWNED HEARTS ARE NEVER REHEARSED, so the app's answer meets no
         # rehearsal to read and is refused before the write (U964).
-        if approved_by_app(ctx, spec):
+        if ctx.gate.answered_by_app(spec.name):
             raise refuse_app_apply(
                 spec.name,
                 no_rehearsal(backfill.payload(approved, cfg)["digest"]),
                 "the pass's owned hearts are placed with no file landed, which no "
                 "rehearsal covers",
+                actor=approving_actor(ctx, spec),
             )
         return backfill.apply(
             cfg, db, approved, source=source, analysis_roots=analysis_store.watch_roots(cfg)

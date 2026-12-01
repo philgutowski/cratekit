@@ -22,7 +22,6 @@ from typing import Any, Mapping, Sequence
 from cratekit.core import config
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, Scope, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
-from cratekit.core.session_ack import APP_ACTOR
 
 #: The outer contract version, bumped only when the frame itself changes.
 ENVELOPE_VERSION = 1
@@ -658,11 +657,6 @@ def approving_actor(ctx, spec) -> str:
     return decision.actor if decision is not None else ""
 
 
-def approved_by_app(ctx, spec) -> bool:
-    """Whether the run record says the menu bar app answered ``spec``'s gate (U964)."""
-    return approving_actor(ctx, spec) == APP_ACTOR
-
-
 def no_job(state: str, **progress: Any) -> dict[str, Any]:
     """The ``job_state`` payload for a run that correctly queued nothing.
 
@@ -680,8 +674,6 @@ __all__ = [
     "Envelope",
     "PendingHumanAction",
     "SchemaError",
-    "APP_ACTOR",
-    "approved_by_app",
     "approving_actor",
     "build",
     "canonical_json",
