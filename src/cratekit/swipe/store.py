@@ -5,8 +5,9 @@ One SQLite store in the declared ``swipe_answers`` directory, opened through
 pragmas: owner only, ``synchronous=FULL``, every write one immediate
 transaction, so a batch is recorded whole or not at all. A row is never deleted
 and its answer never edited. A state moves from ``waiting`` only: through
-:func:`settle`, the one function an applier calls, or by an undo retracting a
-waiting swipe, which passes the same guard.
+:func:`settle` or, for a whole ``swipe apply`` pass, :func:`settle_pass`, the
+functions an applier calls, or by an undo retracting a waiting swipe, all
+passing the same guard.
 
 Layer: modules. It opens no rekordbox database and writes nothing outside its
 own directory.
@@ -69,6 +70,19 @@ _SCHEMA = (
         dealt_at TEXT NOT NULL,
         after_arrival INTEGER NOT NULL,
         PRIMARY KEY (phone, content_id)
+    )
+    """,
+    # U991. Each version a dislike took out of the collection, to come off the
+    # account's playlists (U1001). Additive, so the store keeps schema 1.
+    """
+    CREATE TABLE IF NOT EXISTS off_account (
+        arrival INTEGER PRIMARY KEY REFERENCES answers (arrival),
+        content_id TEXT NOT NULL,
+        artist TEXT NOT NULL,
+        title TEXT NOT NULL,
+        location TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        recorded_at TEXT NOT NULL
     )
     """,
 )
@@ -353,11 +367,81 @@ def _move(conn: sqlite3.Connection, arrivals: Iterable[int], state: State, reaso
 def settle(store: AnswerStore, arrivals: Iterable[int], state: State, reason: str = "") -> None:
     """Move waiting answers to ``applied``, ``kept`` or ``no effect``, all or none.
 
-    The one function an applier moves a state through. ``kept`` and ``no
+    The function an applier moves a state through, beside :func:`settle_pass`. ``kept`` and ``no
     effect`` carry their reason; an answer already settled refuses the call.
     """
     with store.immediate() as conn:
         _move(conn, arrivals, State(state), reason)
+
+
+@dataclass(frozen=True, slots=True)
+class OffAccount:
+    """One version a dislike took out of the collection, to come off the account's playlists (U991).
+
+    Written beside the answer's move to ``applied``, in one transaction, and
+    read by the step of the sync pass that takes it off the account (U1001).
+    ``session_id`` is the removal's record, which names every column of the row.
+    """
+
+    arrival: int
+    content_id: str
+    artist: str
+    title: str
+    location: str
+    session_id: str
+
+
+def settle_pass(
+    store: AnswerStore,
+    *,
+    applied: Sequence[OffAccount],
+    settled: Sequence[tuple[int, State, str]],
+    now: str,
+) -> tuple[int, ...]:
+    """Settle one ``swipe apply`` pass in one transaction: each applied answer with its
+    version's record, each other with its state and reason, so a stopped pass settles nothing.
+
+    AN ANSWER NO LONGER WAITING IS LEFT AS IT IS and its arrival returned, since an
+    undo may settle it while the pass runs; the pass then says what it did to that row.
+    """
+    with store.immediate() as conn:
+        asked = [one.arrival for one in applied] + [arrival for arrival, _state, _reason in settled]
+        moved = tuple(
+            arrival
+            for arrival in asked
+            if (row := conn.execute("SELECT state FROM answers WHERE arrival = ?", (arrival,)).fetchone())
+            is not None
+            and row["state"] != State.WAITING
+        )
+        applied = [one for one in applied if one.arrival not in moved]
+        _move(conn, (one.arrival for one in applied), State.APPLIED, "")
+        for arrival, state, reason in settled:
+            if arrival not in moved:
+                _move(conn, (arrival,), state, reason)
+        conn.executemany(
+            "INSERT INTO off_account (arrival, content_id, artist, title, location, session_id, "
+            "recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                (one.arrival, one.content_id, one.artist, one.title, one.location, one.session_id, now)
+                for one in applied
+            ],
+        )
+    return moved
+
+
+def off_account(store: AnswerStore) -> tuple[OffAccount, ...]:
+    """Every version a dislike took out of the collection, in arrival order."""
+    rows = store.conn.execute(
+        "SELECT arrival, content_id, artist, title, location, session_id FROM off_account "
+        "ORDER BY arrival"
+    )
+    return tuple(
+        OffAccount(
+            arrival=int(row["arrival"]), content_id=row["content_id"], artist=row["artist"],
+            title=row["title"], location=row["location"], session_id=row["session_id"],
+        )
+        for row in rows
+    )
 
 
 def _dealt(conn: sqlite3.Connection) -> tuple[deck.Dealt, ...]:

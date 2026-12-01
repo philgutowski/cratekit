@@ -4627,3 +4627,75 @@ the fake account; the wording on the real provider was not.
 **Closes when:** a write's 403 alone carries its own reason and remedy (the
 item refused, nothing to renew) and keeps the held session, or the real
 provider's 403 on a write is shown to mean a dead session. Ledger only.
+
+---
+
+## R-2254. A like given after a stopped swipe pass does not stop that pass being finished
+
+**Found:** at review round two of #1155, U991, 2026-12-01.
+
+**The mechanism.** A row a stopped pass removed is finished by the answer its removal names while that answer waits (`swipe/apply.py: plan_apply`), whatever answer stands on the row since. A like from another phone stays waiting, the file goes to the Trash and the version is tombstoned; the gate shows the row only as to finish. An undo of the dislike itself stops the finish.
+
+**Measured cost.** Driven: the like stays waiting and the row is finished. By decision 10 the latest answer wins, which this reading departs from for a row already out of the collection.
+
+**Closes when:** a person decides whether a later like on a removed row stops the finish. Ledger only.
+
+---
+
+## R-2255. Swipe apply tombstones a version the deletion pass calls ambiguous
+
+**Found:** at review round one of #1155, U991, 2026-12-01.
+
+**The mechanism.** `deletion/run.py: finish_removed` tombstones every named row's version whose file stays, the ambiguous ones included, where `delete review` would not, since a tombstone for one of two rows sharing a version suppresses the other.
+
+**Measured cost.** Driven to the tombstone; the cost needs the twin to be wanted again by a later sync, which was not driven.
+
+**Closes when:** a person decides whether a dislike's tombstone should stand over an ambiguous version. Ledger only.
+
+---
+
+## R-2256. A dislike undone on the phone after its row left is said, and the row stays out
+
+**Found:** at review round two of #1155, U991, 2026-12-01.
+
+**The mechanism.** Once a `crate swipe apply` removal commits, an undo of that dislike recorded by `crate swipe record` (while the pass runs, or after a pass stopped part way) cannot take the removal back. `store.settle_pass` leaves the undone answer as the undo settled it, and the pass, and every later run while the answer stands, names the row and the session whose restore brings it back (`swipe-apply-undone-after-removal`). The file stays where the pass left it, in the Trash or on disk, and its tombstone, when written, stands. `crate swipe plan` (U990) says nothing of such a row.
+
+**Measured cost.** Driven with a seam forcing the moment, as the review did: the row stays out of the collection, its removal is reported with its session, and the phone's reply said the undo took. The natural width of the window on a real library was not measured. The warning repeats on every run after a restore brought the row back, since it reads the answers and the records and not the database.
+
+**Closes when:** the phone service (U993, U994) refuses an undo for a row a pass has taken, or a pass restores the row itself. Ledger only.
+
+---
+
+## R-2257. A swipe apply with nothing offered leaves its kept and no effect answers waiting
+
+**Found:** at the build of #1155, U991, 2026-12-01.
+
+**The mechanism.** `crate swipe apply` writes nothing when no row is offered and no stopped pass left a row to finish, the answers store included (`swipe/apply_cli.py`, `swipe/apply.py: apply`). So a dislike kept by a playlist of yours, or one whose row is already gone, stays `waiting` until some later pass offers a row, and only then reads `kept` or `no effect` with its reason. The conservative call: a kept answer is settled only behind the gate that shows it.
+
+**Measured cost.** None to the library. The dislike is planned again on every run, and anything that reads the answers by state (the deck's waits, U986) sees it waiting longer than it is. Not driven against the deck.
+
+**Closes when:** a person decides whether a pass with nothing to remove settles its kept and no effect answers without a gate, or behind a gate of their own. Ledger only.
+
+---
+
+## R-2258. A swipe pass names sync removed as the deletion pass's first position, and records an empty version for a row with no names
+
+**Found:** at review round one of #1155, U991, 2026-12-01.
+
+**The mechanism.** The shared commit (`sync/removed.py: commit_removal`) gives the deletion pass its first position with the actor `sync-removed` whatever verb removed the row. And a row with no artist and no title is removed, its file stays with no tombstone (no version can be composed), and the record of the version to come off the account carries empty names.
+
+**Measured cost.** The actor is read off the watermark, nothing acts on it. The empty record was driven by SQL only; no verb that makes such a row was driven.
+
+**Closes when:** the shared commit takes the actor from its caller, and the account record is written only for a row with a composed version. Ledger only.
+
+---
+
+## R-2259. The swipe apply rehearsal witnesses the live database, not the installation state
+
+**Found:** at review round one of #1155, U991, 2026-12-01.
+
+**The mechanism.** `swipe/apply.py: rehearse` witnesses the live database file set before and after, as `crate intake land --rehearse` does, but not the installation state the redirection (`intake/rehearsal.py: redirected`) points away from. With the redirection made a no op, the rehearsal's removal wrote `rekordbox_versions.json` into the live installation state and the witness passed.
+
+**Measured cost.** None as shipped: the redirection is in place, and the only new file up to the gate is the run record (driven). A guard that kills no test.
+
+**Closes when:** the rehearsal module witnesses the installation state too, for every verb that rehearses. Ledger only.

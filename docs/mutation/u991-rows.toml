@@ -1,0 +1,252 @@
+name = "u991"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_removal_records_its_workflow"
+description = "commit_removal: record every removal under sync removed's workflow, so a swipe removal is never named for finishing"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_sync_removed.py"]
+old = '''            cfg, workflow=workflow, analysis_roots=watched, keep=session.Keep.RECORD'''
+new = '''            cfg, workflow=WORKFLOW, analysis_roots=watched, keep=session.Keep.RECORD'''
+
+[[rows]]
+id = "M2_a_finishing_row_keeps_its_session"
+description = "plan_apply: record a finishing row's version for the account with no removal session named"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''        sessions={one.arrival: named[one.arrival][1] for one in finishing},'''
+new = '''        sessions={one.arrival: "" for one in finishing},'''
+
+[[rows]]
+id = "M3_finish_only_the_named_rows"
+description = "finish_removed: take every removal the deletion pass holds, not only the rows it was named"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''        named = [item for item in found.candidates if item.row.content_id in wanted]'''
+new = '''        named = list(found.candidates)'''
+
+[[rows]]
+id = "M4_a_refused_move_stays"
+description = "_moved_to_trash: let a move the filesystem refuses stop the pass instead of leaving the file and saying so"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    except OSError as exc:
+        return f"the move to the Trash failed ({exc})"'''
+new = '''    except OSError:
+        raise'''
+
+[[rows]]
+id = "M5_a_moved_file_is_tombstoned"
+description = "finish_removed: move the file and write no tombstone for its version"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''                    record = _record_or_put_it_back(cfg, fresh, target, actor=actor)
+                    trashed.append('''
+new = '''                    record = Trashed(candidate=fresh, target="", suppression_id="")
+                    trashed.append('''
+
+[[rows]]
+id = "M6_a_file_that_stays_is_still_tombstoned"
+description = "finish_removed: tombstone no version whose file stayed where it was"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''            elif stores.identifiable(fresh.row):'''
+new = '''            elif False:'''
+
+[[rows]]
+id = "M7_only_a_deletable_file_moves"
+description = "finish_removed: move a file the categoriser will not call deletable"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''            if fresh.deletable and fresh.resolved is not None:'''
+new = '''            if fresh.resolved is not None:'''
+
+[[rows]]
+id = "M8_applied_answers_move"
+description = "settle_pass: leave every applied answer waiting"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''        _move(conn, (one.arrival for one in applied), State.APPLIED, "")'''
+new = '''        pass'''
+
+[[rows]]
+id = "M9_the_account_record_is_written"
+description = "settle_pass: write no record of the versions to come off the account"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''                for one in applied
+            ],
+        )'''
+new = '''                for one in applied
+                if False
+            ],
+        )'''
+
+[[rows]]
+id = "M10_kept_answers_settle"
+description = "settle_pass: leave every kept and no effect answer waiting"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''        for arrival, state, reason in settled:
+            if arrival not in moved:'''
+new = '''        for arrival, state, reason in ():
+            if arrival not in moved:'''
+
+[[rows]]
+id = "M11_finishing_reads_its_own_workflow"
+description = "removed_by_swipe: read every removal record, sync removed's included, as a swipe removal"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''        if record.workflow != WORKFLOW:
+            continue'''
+new = '''        if False:
+            continue'''
+
+[[rows]]
+id = "M12_finishing_names_the_answer"
+description = "plan_apply: finish every waiting answer on a row a swipe removal took, not only the answer it names"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''        and named.get(one.arrival, ("",))[0] == one.answer.content_id'''
+new = '''        and one.answer.content_id in {row for row, _session in named.values()}'''
+
+[[rows]]
+id = "M13_the_write_handle_replans"
+description = "apply: write over an approved digest the write handle's plan no longer reads"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    if again.digest != approved:
+        raise refuse(
+            "decision-stale",
+            "the collection, its playlists'''
+new = '''    if False:
+        raise refuse(
+            "decision-stale",
+            "the collection, its playlists'''
+
+[[rows]]
+id = "M14_the_deletion_check_before_the_gate"
+description = "swipe_apply: reach the gate over a library the deletion pass cannot read"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''            deletion_run.assert_files_answerable(cfg, copy)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M15_finishing_rows_are_trashed"
+description = "apply: trash only the rows this pass removed, never a stopped pass's"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''        cfg, db, [one.content_id for one in done], actor=ACTOR, home=home'''
+new = '''        cfg, db, [one.content_id for one in again.offered], actor=ACTOR, home=home'''
+
+[[rows]]
+id = "M16_a_kept_reason_names_the_playlists"
+description = "_reason: settle a kept answer without the playlists that keep it"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    return f"{one.why}: {', '.join(one.kept_by)}" if one.kept_by else one.why'''
+new = '''    return one.why'''
+
+[[rows]]
+id = "M17_the_rehearsal_compares"
+description = "_rehearse_in: apply the removal on the copy whatever the plan made there reads"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''        if there.digest != live.digest:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M18_the_rehearsal_checks_the_copy"
+description = "_rehearse_in: take a copy that fails its integrity check as sound"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    if not rb_writer.integrity_ok(area.database):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M19_a_removal_is_rehearsed"
+description = "rehearse: skip the rehearsal whatever the pass removes"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    if not live.offered:
+        return {"rehearsed": False'''
+new = '''    if True:
+        return {"rehearsed": False'''
+
+[[rows]]
+id = "M20_nothing_to_do_writes_nothing"
+description = "swipe_apply: ask the gate and rehearse with nothing to remove or finish"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    if not planned.anything:
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)'''
+new = '''    if False:
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)'''
+
+[[rows]]
+id = "M21_a_file_delete_review_will_not_offer_is_said"
+description = "_said: tell a person delete review offers a file it will not offer"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    if one.deletable:
+        return f"{where}: stays where it is'''
+new = '''    if True:
+        return f"{where}: stays where it is'''
+
+[[rows]]
+id = "M22_the_acknowledgment_before_the_gate"
+description = "_preconditions: reach the rehearsal with no valid backup acknowledgment"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    session.assert_backup_acknowledged(cfg)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M23_only_apply_writes"
+description = "swipe_apply: write whatever the gate was answered"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    if ctx.gate.require(_gate(ctx.entry), plan=data, context=facts(planned, rehearsed)) != "apply":'''
+new = '''    if ctx.gate.require(_gate(ctx.entry), plan=data, context=facts(planned, rehearsed)) is None:'''
+
+[[rows]]
+id = "M24_a_stayed_file_is_said"
+description = "warnings_of: say nothing of a removed row's file that stayed where it was"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''    if stayed or unreached:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M25_the_removal_session_is_recorded_for_the_account"
+description = "apply: record the versions to come off the account with no removal session named"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py"]
+old = '''        **{one.arrival: removal.session_id for one in again.offered if removal is not None},'''
+new = '''        **{one.arrival: "" for one in again.offered if removal is not None},'''

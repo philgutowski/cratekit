@@ -1899,7 +1899,7 @@ def test_every_capture_taken_in_src_is_attached_to_a_record_and_its_commit_recor
         "write/row_link.py::apply_probes",  # A32, the row probe's values.
         "sync/twins.py::write",  # U149, the custom playlist twins.
         "sync/pair_reverse.py::create",  # U202, a pair's rekordbox side for an account playlist.
-        "sync/removed.py::apply_removed",  # U288, offered rows taken out of the collection.
+        "sync/removed.py::commit_removal",  # U288, offered rows taken out of the collection; shared with swipe apply by U991.
         # R-758. One capture before two commits, and both are recorded.
         "write/trees.py::move_tree_membership",
         "write/trees.py::write_tree_membership",

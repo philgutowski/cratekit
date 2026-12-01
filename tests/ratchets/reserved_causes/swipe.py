@@ -16,6 +16,17 @@ KEBAB_LITERALS = {
         'swipe-plan',
         'swipe-plan-incomplete',
     ],
+    # 2026-12-01, U991: swipe apply joined, its refusals and its workflow.
+    'swipe/apply.py': [
+        'decision-stale',
+        'internal-error',
+        'snapshot-integrity-failed',
+        'swipe-apply',
+    ],
+    'swipe/apply_cli.py': [
+        'swipe-apply-applied', 'swipe-apply-files-stayed', 'swipe-apply-records-unreadable',
+        'swipe-apply-undone-after-removal',
+    ],
     # 2026-12-01, U988: the clip cutter and its verb joined.
     'swipe/clips.py': ['utf-8'],
     'swipe/clips_cli.py': ['encoder-missing', 'playlist-empty'],
@@ -40,6 +51,8 @@ LITERAL_HOLDERS = {
     'swipe/plan.py': [
         'swipe-plan-incomplete',
     ],
+    # 2026-12-01, U991: swipe apply's refusals of a moved plan, a failed rehearsal and its copy.
+    'swipe/apply.py': ['decision-stale', 'internal-error', 'snapshot-integrity-failed'],
     # 2026-12-01, U988: the verb refuses a missing encoder by its reserved slug.
     'swipe/clips_cli.py': ['encoder-missing'],
     'swipe/deal_cli.py': [  # 2026-12-01, U986: the deal verbs joined.

@@ -365,8 +365,10 @@ def test_the_state_entry_starts_empty_on_a_fork_and_is_never_restored():
 
 #: U986's deal verbs read the database, through ``rb_writer.read_only_copy`` only;
 #: ``tests/test_swipe_deck.py`` holds them to that. U990's ``plan.py`` is the module
-#: ``swipe plan`` reads its copy through, imported where that verb runs.
-READS_A_COPY = {"deal_cli.py", "plan.py"}
+#: ``swipe plan`` reads its copy through, imported where that verb runs. U991's
+#: ``apply.py`` and ``apply_cli.py`` are ``swipe apply``'s, which writes the database
+#: through ``sync removed``'s commit; ``tests/test_swipe_apply.py`` holds them.
+READS_A_COPY = {"deal_cli.py", "plan.py", "apply.py", "apply_cli.py"}
 
 
 def test_the_package_imports_nothing_that_reaches_rekordbox():
