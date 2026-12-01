@@ -310,8 +310,10 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"in all and {removal.renumbered if removal else 0} playlist membership(s) "
                 f"renumbered, each read back; {trashed} file(s) moved to the Trash and "
                 f"{tombstoned} version(s) tombstoned; {len(done.favoured)} swiped up track(s) "
-                f"made favourites; {len(done.genred.applied)} genre(s) chosen written to file "
-                f"and row; {len(done.settled)} answer(s) kept or of "
+                f"made favourites; {len(done.genred.applied)} genre(s) chosen applied, "
+                f"{done.genred.files} file(s) and "
+                f"{sum(one.written for one in done.genred.written)} row(s) written; "
+                f"{len(done.settled)} answer(s) kept or of "
                 f"no effect, each with its reason"
                 + (
                     f". A restore of session {done.placed.session_id} takes the favourites' "
@@ -320,8 +322,8 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                     else ""
                 )
                 + "".join(
-                    f". A restore of session {one.session_id} puts back the genre its "
-                    f"{len(one.files.read_back)} file(s) and {one.written} row(s) carried"
+                    f". A restore of session {one.session_id} puts back the genre the "
+                    f"files and the {one.written} row(s) it wrote carried"
                     for one in done.genred.written
                 )
                 + (

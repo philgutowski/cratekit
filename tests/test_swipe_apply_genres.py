@@ -25,6 +25,7 @@ from tests.test_genre_favorites import AFRO, DECLARED, DEEP, FAVORITES, _closed
 from tests.test_swipe_apply import VERB, _answer, _database, _file, _gated, _rows, _sized, _states
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
 from tests.test_swipe_apply_favourites import _live
+from tests.test_swipe_plan import _hand_made
 from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_swipe_plan import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_swipe_plan import cfg as cfg  # noqa: PLC0414
@@ -47,13 +48,15 @@ def silence(tmp_path_factory) -> Path:
     return synth_container(tmp_path_factory.mktemp("silence"), ".flac")
 
 
-def _prepare(tree, db, cfg, silence, *, favourites: bool = False):
+def _prepare(tree, db, cfg, silence, *, favourites: bool = False, yours: bool = False):
     """Rows 1 to 3 in Deep House's Med, each file a real container carrying Deep House; with
     ``favourites``, row 3 already in All Favorites and Deep House's Favorites."""
     tree.playlist(DEEP, "Med", "1", "2", "3")
     if favourites:
         tree.playlist(DEEP, FAVORITES.display, "3")
         tree.source("3")
+    if yours:
+        _hand_made(db, "Warmup", "2")
     genre = db.add_genre(DEEP.display)
     for row in ("1", "2", "3"):
         shutil.copyfile(silence, _file(cfg, row))
@@ -73,6 +76,12 @@ def home(tree, db, on, silence):
 @pytest.fixture
 def favoured(tree, db, on, silence):
     return _prepare(tree, db, on, silence, favourites=True)
+
+
+@pytest.fixture
+def kept(tree, db, on, silence):
+    """Row 2 also in a playlist a person made, so a dislike of it is kept."""
+    return _prepare(tree, db, on, silence, yours=True)
 
 
 def _record(tmp_path, cfg, *rows: tuple[str, str, str]) -> None:
@@ -130,7 +139,10 @@ def test_two_rows_to_two_genres_are_one_plan_one_gate_and_land_on_file_and_row(h
     assert (_genre(cfg, "2"), _row_genre(cfg, "2")) == (TECH.display, TECH.display)
     assert (_genre(cfg, "3"), _row_genre(cfg, "3")) == (DEEP.display, DEEP.display)
     assert _genre_states(cfg) == {"1": APPLIED, "2": APPLIED}
-    assert any("2 genre(s) chosen written" in one["message"] for one in out["warnings"]), out
+    assert any(
+        "2 genre(s) chosen applied, 2 file(s) and 2 row(s) written" in one["message"]
+        for one in out["warnings"]
+    ), out
     # The move out of the old genre folder is recorded, as tag set records it, for adopt move.
     assert genre_moves.read(cfg) == {"1": frozenset({DEEP.id}), "2": frozenset({DEEP.id})}
 
@@ -217,3 +229,39 @@ def test_a_refusal_of_tag_sets_stops_the_pass_before_any_row_leaves(home, tmp_pa
     assert code != int(ExitCode.OK), out
     assert "2" in _rows(cfg) and _file(cfg, "2").exists()
     assert _states(cfg) == {"2": (WAITING, ""), "1": (WAITING, "")}
+
+
+def test_a_dislike_kept_by_a_playlist_of_yours_does_not_hold_the_genre_back(kept, tmp_path, offline):
+    cfg = kept
+    _record(tmp_path, cfg, ("2", "dislike", ""), ("2", "genre", AFRO.display),
+            ("1", "genre", TECH.display))
+
+    code, out = _answer(_gated())
+
+    assert code == int(ExitCode.OK), out
+    assert "2" in _rows(cfg)
+    assert (_genre(cfg, "2"), _row_genre(cfg, "2")) == (AFRO.display, AFRO.display)
+    assert _genre_states(cfg) == {"2": APPLIED, "1": APPLIED}
+    with store.open_store(cfg) as held:
+        (dislike,) = [one for one in store.history(held) if one.answer.kind is answers.Kind.DISLIKE]
+    assert dislike.state is answers.State.KEPT
+
+
+def test_a_genre_chosen_after_the_gate_refuses_the_pass_and_writes_nothing(home, tmp_path, offline):
+    cfg = home
+    _record(tmp_path, cfg, ("1", "genre", AFRO.display))
+    refused = _gated()
+    path = tmp_path / "later.json"
+    path.write_text(json.dumps({"version": answers.BATCH_VERSION, "answers": [
+        {"phone": "phone-b", "id": "later", "content_id": "2", "artist": "", "title": "track 2",
+         "location": f"{cfg.library.root}/Music/track 2.flac", "kind": "genre",
+         "value": TECH.display, "phone_time": "2026-11-21T10:00:00Z"}
+    ]}), encoding="utf-8")
+    assert drive(["swipe", "record", str(path)])[0] == int(ExitCode.OK)
+    before = _database(cfg), _file(cfg, "1").read_bytes(), _file(cfg, "2").read_bytes()
+
+    code, out = _answer(refused)
+
+    assert code != int(ExitCode.OK) and out["cause"]["reason"] == "decision-stale", out
+    assert (_database(cfg), _file(cfg, "1").read_bytes(), _file(cfg, "2").read_bytes()) == before
+    assert _genre_states(cfg) == {"1": (WAITING, ""), "2": (WAITING, "")}

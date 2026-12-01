@@ -1486,8 +1486,8 @@ crate swipe apply
   dislike itself was undone on the phone: then the run, and every run after,
   names the row and the session whose restore brings it back, and does
   nothing more to it. An undo that lands while a pass runs is told the same
-  way. With nothing offered, nothing to finish and no favorite to apply it
-  writes nothing, the answers included.
+  way. With nothing offered, nothing to finish, no favorite to apply and no
+  genre chosen to write it writes nothing, the answers included.
 - **Applying the favorites.** In the same pass, in the same plan and digest
   and behind the same gate (U992), each row's standing favorite is made a
   favourite exactly as `crate favorites add` makes one: All Favorites, the
@@ -1513,18 +1513,22 @@ crate swipe apply
   `crate tag set` writes one, the rows grouped by the genre chosen: the
   file's genre tag, then the row's genre once the file reads back, and the
   genre folder the row leaves recorded so `crate adopt move` takes it out
-  and `crate adopt apply` files it under the new one. Every refusal of `tag
-  set`'s stands, and one stops the pass before any disliked row leaves. A
-  `verified` answer is a record only: it writes nothing, never starts a pass
-  of its own, and reads `no effect` once a pass runs. A genre the active
-  taxonomy no longer declares is `kept` with that reason, and so is a file
-  holding several genres. A row whose latest swipe is a dislike gets the
-  removal alone, its genre answer `no effect`. A file that cannot be read
-  leaves the genre `left` and waiting while the rest of the pass goes on,
-  and so does a file that does not take the write; with the library volume
-  itself away, every write of the pass still refuses at its session gate. The genres are written after the favourites and before the
-  removals; the rehearsal compares them on its copy but writes none there,
-  since the first write is the file itself.
+  and `crate adopt apply` files it under the new one. A refusal `tag set`
+  makes before it writes stands, and stops the pass before any disliked row
+  leaves. A file that does not take the write, which `tag set` itself
+  refuses over once the rest has landed, leaves its answer waiting here and
+  is named, and the pass goes on. A `verified` answer is a record only: it
+  writes nothing, never starts a pass of its own, and reads `no effect` once
+  a pass runs. A genre the active taxonomy no longer declares is `kept` with
+  that reason, and so is a file holding several genres. A row the pass
+  takes out of the collection gets the removal alone, its genre answer `no
+  effect`; a dislike kept by a playlist of yours, or left, does not hold the
+  genre back. A file that cannot be read leaves the genre `left` and waiting
+  while the rest of the pass goes on; with the library volume itself away,
+  every write of the pass still refuses at its session gate. The genres are
+  written after the favourites and before the removals; the rehearsal
+  compares them on its copy but writes none there, since the first write is
+  the file itself.
 
 ```bash
 crate swipe playlists

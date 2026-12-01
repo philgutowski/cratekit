@@ -368,7 +368,9 @@ def test_the_state_entry_starts_empty_on_a_fork_and_is_never_restored():
 #: ``swipe plan`` reads its copy through, imported where that verb runs. U991's
 #: ``apply.py`` and ``apply_cli.py`` are ``swipe apply``'s, which writes the database
 #: through ``sync removed``'s commit; ``tests/test_swipe_apply.py`` holds them.
-READS_A_COPY = {"deal_cli.py", "plan.py", "apply.py", "apply_cli.py", "favourites.py"}
+#: U1000's ``genres.py`` plans on the same copy and writes through ``tag set``'s
+#: writer on the pass's handle; ``tests/test_swipe_apply_genres.py`` holds it.
+READS_A_COPY = {"deal_cli.py", "plan.py", "apply.py", "apply_cli.py", "favourites.py", "genres.py"}
 
 
 def test_the_package_imports_nothing_that_reaches_rekordbox():

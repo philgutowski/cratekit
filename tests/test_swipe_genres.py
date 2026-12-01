@@ -58,11 +58,11 @@ def _answer(cfg, content_id: str, value: str, *, arrival: int = 1,
     )
 
 
-def _plan(cfg, *history) -> genres.GenrePlan:
+def _plan(cfg, *history, removing=()) -> genres.GenrePlan:
     with opened(cfg) as db:
         return genres.plan_genres(
             cfg, db, declared=active_taxonomy.load(cfg), registry=tree_registry.read(cfg),
-            history=history,
+            history=history, removing=removing,
         )
 
 
@@ -112,20 +112,20 @@ def test_a_genre_the_taxonomy_no_longer_holds_is_kept_with_that_reason(machine, 
     assert (one.answer, one.why) == (plan.KEPT, genres.UNDECLARED)
 
 
-def test_a_disliked_rows_genre_is_no_effect_and_an_undone_dislike_is_not(machine, silence):
+def test_a_row_the_pass_removes_gets_the_removal_alone_and_a_dislike_kept_does_not(machine, silence):
     cfg = machine
     build(cfg, silence, Track("10", MELODIC, MELODIC))
     dislike = _answer(cfg, "10", "", arrival=1, kind=answers.Kind.DISLIKE)
     chosen = _answer(cfg, "10", DEEP, arrival=2)
 
-    planned = _plan(cfg, dislike, chosen)
+    planned = _plan(cfg, dislike, chosen, removing=("10",))
 
     assert [(one.arrival, one.answer, one.why) for one in planned.answers] == [
         (2, plan.NO_EFFECT, genres.DISLIKED)
     ]
     assert planned.sets == ()
-    liked = _answer(cfg, "10", "", arrival=3, kind=answers.Kind.LIKE)
-    assert _plan(cfg, dislike, chosen, liked).placed[0].arrival == 2
+    # A dislike the swipe plan keeps or leaves removes nothing, so the genre goes ahead.
+    assert [one.arrival for one in _plan(cfg, dislike, chosen).placed] == [2]
 
 
 def test_a_row_not_the_track_shown_waits_and_a_gone_row_is_no_effect(machine, silence):

@@ -204,7 +204,10 @@ def plan_apply(
     favoured = favourites.plan_favourites(
         cfg, db, declared=declared, favourites=favourites.waiting(history)
     )
-    genred = genres.plan_genres(cfg, db, declared=declared, registry=registry, history=history)
+    genred = genres.plan_genres(
+        cfg, db, declared=declared, registry=registry, history=history,
+        removing=[one.content_id for one in (*swiped.offered, *finishing)],
+    )
     unsigned = ApplyPlan(
         swiped=swiped,
         favoured=favoured,
@@ -343,7 +346,8 @@ def apply(
     again from the store, since the approved plan was read on a copy before the
     rehearsal: a moved digest refuses with nothing written. The deletion pass's
     own refusals are asked before a row leaves. With nothing to remove or
-    finish, nothing is written, the answers included.
+    finish, no favourite to apply and no genre chosen to write, nothing is
+    written, the answers included.
     """
     again = plan_apply(
         cfg, db, declared=declared, registry=registry, records=records,

@@ -11,7 +11,9 @@ Each row's standing genre answer still waiting gets the first answer that holds:
 
 * ``no effect, verified, a record only``: a tap that confirmed the genre the
   track has; it plans no write and never makes a pass on its own;
-* ``no effect, its standing swipe is a dislike``: the row gets the removal alone;
+* ``no effect, its row leaves the collection on this pass``: a dislike the pass
+  removes or finishes gets the removal alone; a dislike kept by a playlist of
+  yours, or left, holds the genre back in nothing;
 * ``no effect, already removed``: the row is gone or marked removed;
 * ``left, not the track the phone was shown``: it stays waiting;
 * ``kept, no longer a genre the active taxonomy declares``: checked again here,
@@ -45,7 +47,7 @@ GENRE = "genre"
 
 #: Why, as the screen says it.
 VERIFIED = "verified, a record only"
-DISLIKED = "its standing swipe is a dislike, so it gets the removal alone"
+DISLIKED = "its row leaves the collection on this pass, so it gets the removal alone"
 UNDECLARED = "no longer a genre the active taxonomy declares"
 ALREADY = "the file and the row already carry it"
 MULTI_VALUED = "its file holds several genres, which tag set leaves"
@@ -67,15 +69,6 @@ def waiting(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...]
 def to_write(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...]:
     """The waiting genre answers that choose a genre: the ones that may make a pass."""
     return tuple(one for one in waiting(history) if one.answer.value != answers.GENRE_VERIFIED)
-
-
-def disliked(history: Iterable[answers.Recorded]) -> frozenset[str]:
-    """Every row whose standing swipe is a dislike, whatever its state."""
-    return frozenset(
-        content_id
-        for content_id, held in answers.latest(history).items()
-        if held.swipe is not None and held.swipe.answer.kind is answers.Kind.DISLIKE
-    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,9 +142,15 @@ def plan_genres(
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
     history: Sequence[answers.Recorded],
+    removing: Iterable[str] = (),
 ) -> GenrePlan:
-    """Answer every standing genre answer against the library as it is now. Reads, writes nothing."""
-    dislikes = disliked(history)
+    """Answer every standing genre answer against the library as it is now. Reads, writes nothing.
+
+    ``removing`` is every row the same pass takes out of the collection, offered or
+    finishing: ONLY THOSE get the removal alone. A dislike the swipe plan keeps or
+    leaves removes nothing, so the genre chosen goes ahead (review round one).
+    """
+    dislikes = frozenset(str(one) for one in removing)
     planned: list[plan.Planned] = []
     for recorded in waiting(history):
         one = plan.Planned(arrival=recorded.arrival, dealt=recorded.answer, answer=GENRE)
@@ -193,6 +192,8 @@ class GenresWritten:
 
     written: tuple[genre_set.Written, ...] = ()
     applied: tuple[plan.Planned, ...] = ()
+    #: The files whose genre tag was written, apart from those already carrying it.
+    files: int = 0
     #: The genre answers whose file did not read back, still waiting.
     unwritten: tuple[plan.Planned, ...] = ()
 
@@ -215,6 +216,7 @@ def apply_genres(
     roots = list(analysis_roots)
     written: list[genre_set.Written] = []
     landed: set[str] = set()
+    files = 0
     for one in planned.sets:
         if not one.writes:
             continue
@@ -222,12 +224,15 @@ def apply_genres(
         genre_set.assert_read_back(done)
         written.append(done)
         landed.update(f"{one.genre}\0{content_id}" for content_id in done.files.read_back)
+        took = frozenset(done.files.read_back)
+        files += sum(1 for item in one.writes if item.file_writes and item.content_id in took)
     applied = tuple(
         one for one in planned.placed if f"{one.dealt.value}\0{one.content_id}" in landed
     )
     return GenresWritten(
         written=tuple(written),
         applied=applied,
+        files=files,
         unwritten=tuple(one for one in planned.placed if one not in applied),
     )
 
@@ -252,6 +257,6 @@ def said(planned: GenrePlan) -> Mapping[int, str]:
 
 __all__ = [
     "ALREADY", "DISLIKED", "GENRE", "GenrePlan", "GenresWritten", "MULTI_VALUED", "NOT_READ_BACK",
-    "UNDECLARED", "UNREADABLE", "VERIFIED", "apply_genres", "disliked", "held", "identity",
+    "UNDECLARED", "UNREADABLE", "VERIFIED", "apply_genres", "held", "identity",
     "plan_genres", "said", "to_write", "waiting",
 ]
