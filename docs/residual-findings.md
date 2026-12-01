@@ -4541,3 +4541,47 @@ phone for two weeks. Not measured on a real library.
 
 **Closes when:** the phone keeps its loaded deck across a reload, or the
 service learns which dealt tracks a phone dropped unseen. Ledger only.
+
+---
+
+## R-2250. A login that fails for a reason that is not an answer from the provider now parks its job as an outage
+
+**Found:** at the review of #1172, R-2192, 2026-12-01.
+
+**The mechanism.** `provider_session._login` reads any login exception the
+provider did not answer as a rejection as `ProviderUnavailable`, so a defect
+in the client (a `TypeError`, say) becomes the run scoped
+`unavailable-transient` that R-2192 now parks. The job blocks with
+`retry-later` and a message saying the provider could not be reached; each
+resume spends one login and meets the same defect. Before R-2192 the same
+defect failed every item.
+
+**Measured cost.** Driven by the reviewer with a fake client raising
+`TypeError` from its login: BLOCKED, `retry-later`. No real client was
+driven to raise one.
+
+**Closes when:** `_login` tells an exception that carries no answer and no
+network failure from an outage, and reports it as an internal defect.
+Ledger only: the classification predates R-2192.
+
+---
+
+## R-2251. An outage on a heart or an add after the open fails each item for good, and the job cannot be retried
+
+**Found:** at the review of #1172, R-2192, 2026-12-01.
+
+**The mechanism.** `account.provider_failure` (`modules/outbound/account.py`)
+turns a provider failure on one item's write into an item scoped
+`unavailable-transient` with `retryable` left false, though its message says
+to resume the job to retry the item. A provider that goes down after the open
+fails every remaining item that way; the job ends failed with no evidence of
+success, and `jobs.retry` refuses it as `job-not-retryable`. R-2192 parks only
+the outage met at the open.
+
+**Measured cost.** Driven by the reviewer with a stub raising
+`provider_failure` on each of three hearts: every item failed and the retry
+was refused, the same on base. Not driven against a live outage.
+
+**Closes when:** an outage after the open either parks the job as R-2191
+parks a rejection, or marks the item retryable so the resume its message
+names can run it. Ledger only: a rare, base behaviour, outside this card.
