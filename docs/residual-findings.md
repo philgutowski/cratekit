@@ -1488,3 +1488,83 @@ engine's wording and the `none` code are U1009's, left for its module.
 **Measured cost.** Conservative in both cases: the verdict reads a write, the app is refused and the session stops and reads the lines. Five candidates for a wrong `differs-in-paths` were driven at review (a renamed file, an extra file, a changed time, a respelled folder, a target with rows added) and none produced one.
 
 **Closes when:** the membership test is driven over a set landing, an account pass and a label filing, and the readings in `vox.rows` and `dyn.rows` are compared apart from their path, or the conservative reading is accepted as the rule.
+
+---
+
+## R-2376. A source switch's release lives only in the page's memory, so a reload before the next deal loses it
+
+**Found:** at the build of #1247, U1027, 2026-12-01.
+
+**The mechanism.** `Pack.switchTo` (`src/cratekit/swipe/web/pack.js`) keeps the
+rows it let go in `this.released`, a set in memory, and the next deal names
+them. `pack.js` keeps nothing in localStorage by `tests/test_swipe_web.py`'s
+separate stores test, and a new IndexedDB store would be a schema change for
+one list. A page reloaded, or a browser that dropped the tab, between the
+switch and the next deal forgets the list, and those rows stay held on the Mac
+for `swipe.unanswered_days`, as before U1027.
+
+**Measured cost.** Not driven. In the app the next deal follows the switch at
+once, so the window is the time one deal takes, or longer while offline.
+
+**Closes when:** the release is kept where a reload reads it back, or the Mac
+learns what the phone holds by another seam. Ledger only.
+
+---
+
+## R-2377. A dealt track the pack never wrote, for a clip that would not load or a refused space, stays held fourteen days
+
+**Found:** at the review of #1247, U1027, 2026-12-01.
+
+**The mechanism.** `Pack.dealOnce` (`src/cratekit/swipe/web/pack.js`) now names
+as released a dealt track it dropped because the source changed (U1027's round
+one). A track dropped because `fetchRow` could not load its clip, or because the
+browser refused the space (`QuotaExceededError`), is not named: the Mac keeps it
+as dealt to that phone and holds it for `swipe.unanswered_days`. Releasing a
+track whose clip will not load would deal it again at once and fail again, so
+the conservative call kept today's hold.
+
+**Measured cost.** Not driven. A clip that fails to load is rare (the deal
+deals only rows with a clip, U993), and the refused space case stops dealing.
+
+**Closes when:** a deal tells the Mac which tracks it could not take, with a
+rule for a clip that keeps failing. Ledger only.
+
+---
+
+## R-2378. Rows a stopped deal lets go after the new source ran out are not named until the next switch
+
+**Found:** at the review of #1247, U1027, round two, 2026-12-01.
+
+**The mechanism.** When a source switch stops a deal in flight, `Pack.dealOnce`
+(`src/cratekit/swipe/web/pack.js`) adds the tracks it never stored to
+`released` only once the clip fetch then under way returns. If the new source
+is exhausted before that (`this.exhausted`, and the queue's own flag), no deal
+follows to name them, so they stay held on the Mac until the DJ switches
+source again, or for `swipe.unanswered_days` if the page reloads first.
+
+**Measured cost.** Simulated by the reviewer with a fake that stalled one clip
+eight seconds while a small playlist ran out; not driven on a phone. At most
+one deal's six rows, on a source whose only unanswered rows were in flight.
+
+**Closes when:** a release added under a stopped run clears the source's
+exhaustion, in the pack and the queue, so a deal follows. Ledger only.
+
+---
+
+## R-2379. Three of U1027's pack guards are held only by their source text, and one by nothing
+
+**Found:** at the review of #1247, U1027, round two, 2026-12-01.
+
+**The mechanism.** In `Pack.dealOnce` (`src/cratekit/swipe/web/pack.js`), the
+`run.stop` check after `fetchRow`, the put back of the named ids when a deal
+throws, and taking them out while the deal is in flight are pinned only by
+`tests/test_swipe_web.py`'s text assertions, since the browser scenarios are
+run by hand and not collected. `this.released.delete(row.content_id)` on a
+write is pinned by nothing. Only the first `run.stop` release, round one's
+defect, is held by a behaviour scenario, `switch_midfill`.
+
+**Measured cost.** None driven. Removing the second check stores a row under
+the old source after a switch, hidden and unreleased until the next switch.
+
+**Closes when:** a browser scenario drives each, or the pack's logic gains a
+Node test the suite collects. Ledger only.
