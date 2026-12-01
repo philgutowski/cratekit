@@ -73,8 +73,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   position: relative;
   display: flex;
   flex-direction: column;
-  /* app.js sets --frame-height only where the Home Screen app reports a
-     viewport shorter than the screen (U1032). */
+  /* app.js sets --frame-height only where an iPhone's Home Screen app reports
+     a viewport shorter than its screen by its top inset (U1032). */
   height: var(--frame-height, 100dvh);
   max-width: 520px;
   margin: 0 auto;

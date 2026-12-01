@@ -197,14 +197,16 @@ async function open(browser, fake, { paired = true, width = 390, height = 844, s
   origin = ORIGIN, packSize = 0, quota = 0, phone = PHONE, insetTop = null, standalone = false, screenHeight = 0 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: false });
   if (standalone || screenHeight) {
-    // The Home Screen app as iOS reports it (U1032): standalone, and a screen
-    // taller than the viewport it hands the page.
-    await context.addInitScript(([on, tall]) => {
-      if (on) {
+    // An installed app as the system reports it (U1032): "ios" sets iOS's own
+    // navigator.standalone, "display" only the display mode any system reports;
+    // and a screen taller than the viewport handed the page.
+    await context.addInitScript(([mode, tall]) => {
+      if (mode) {
         const real = window.matchMedia.bind(window);
         window.matchMedia = (query) => (query === "(display-mode: standalone)"
           ? { matches: true, media: query, addEventListener() {}, removeEventListener() {} } : real(query));
       }
+      if (mode === "ios") Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
       if (tall) Object.defineProperty(Object.getPrototypeOf(screen), "height", { get: () => tall, configurable: true });
     }, [standalone, screenHeight]);
   }
@@ -1960,6 +1962,7 @@ const scenarios = {
   async spacing(browser) {
     // U1032: the deck shares the height, with the four buttons near the bottom,
     // on a small, a common and a tall iPhone.
+    let last = null;
     for (const [width, height] of [[375, 667], [393, 852], [430, 932]]) {
       const fake = new Fake();
       const page = await open(browser, fake, { width, height });
@@ -1986,31 +1989,50 @@ const scenarios = {
       assert.ok(report.judgeToActions >= 12, `the buttons keep clear of the answers at ${label}, ${report.judgeToActions}`);
       assert.ok(report.cover >= 160, `the cover stays large at ${label}, ${report.cover}`);
       await shot(page, `spacing-${width}x${height}`);
-      await page.close();
+      if (last) await last.close();
+      last = page;
     }
-    return null;
+    return last;
   },
 
   async frame_standalone(browser) {
-    // U1032: a Home Screen app that reports a viewport shorter than its screen
-    // by a status bar takes the screen's height; anything else keeps 100dvh.
+    // U1032: an iPhone's Home Screen app that reports a viewport shorter than its
+    // screen by its own top inset takes the screen's height; anything else keeps
+    // the viewport's.
     const cases = [
-      { standalone: true, screenHeight: 852, height: 793, frame: 852 },
-      { standalone: true, screenHeight: 852, height: 852, frame: 852 },
-      { standalone: false, screenHeight: 852, height: 793, frame: 793 },
-      { standalone: true, screenHeight: 852, height: 500, frame: 500 },
-      { standalone: true, screenHeight: 430, height: 380, width: 852, frame: 380 },
+      { name: "the island iPhone's short app", standalone: "ios", screenHeight: 852, height: 793, inset: 59, frame: 852 },
+      { name: "a healthy app", standalone: "ios", screenHeight: 852, height: 852, inset: 59, frame: 852 },
+      { name: "a Safari tab", standalone: false, screenHeight: 852, height: 793, inset: 59, frame: 793 },
+      { name: "a keyboard", standalone: "ios", screenHeight: 852, height: 500, inset: 59, frame: 500 },
+      { name: "landscape", standalone: "ios", screenHeight: 439, height: 380, width: 852, inset: 59, frame: 380 },
+      { name: "an SE's in call bar", standalone: "ios", screenHeight: 667, height: 647, width: 375, inset: 20, frame: 647 },
+      { name: "a short app by more than its inset", standalone: "ios", screenHeight: 852, height: 793, inset: 47, frame: 793 },
+      { name: "an installed app elsewhere", standalone: "display", screenHeight: 900, height: 850, width: 520, inset: 50, frame: 850 },
     ];
+    let last = null;
     for (const one of cases) {
       const fake = new Fake();
-      const page = await open(browser, fake, { width: one.width || 393, height: one.height, standalone: one.standalone, screenHeight: one.screenHeight });
+      const page = await open(browser, fake, { width: one.width || 393, height: one.height, standalone: one.standalone,
+        screenHeight: one.screenHeight, insetTop: one.inset });
       await startDeck(page);
       await loaded(page, fake, 3);
       const frame = await page.evaluate(() => document.querySelector("#app").getBoundingClientRect().height);
-      assert.equal(Math.round(frame), one.frame, `the frame is ${one.frame} tall for ${JSON.stringify(one)}`);
-      await page.close();
+      assert.equal(Math.round(frame), one.frame, `the frame is ${one.frame} tall for ${one.name}`);
+      if (one.frame === 852 && one.height === 793) {
+        // A turn to landscape and back clears the frame, then sets it again.
+        await page.setViewportSize({ width: 852, height: 380 });
+        await page.waitForTimeout(100);
+        const turned = await page.evaluate(() => document.querySelector("#app").getBoundingClientRect().height);
+        assert.equal(Math.round(turned), 380, "a turn to landscape clears the frame");
+        await page.setViewportSize({ width: 393, height: 793 });
+        await page.waitForTimeout(100);
+        const back = await page.evaluate(() => document.querySelector("#app").getBoundingClientRect().height);
+        assert.equal(Math.round(back), 852, "a turn back sets it again");
+      }
+      if (last) await last.close();
+      last = page;
     }
-    return null;
+    return last;
   },
 
   async top_inset(browser) {
