@@ -593,6 +593,32 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    # ── One row made a favourite by its id (U989) ───────────────────────────
+    # The backfill's placement and writer, from row ids in place of hearts.
+    Entry(
+        name="favorites.add",
+        summary=(
+            "make the rows named by id favourites, as a landed heart is: All Favorites, "
+            "the month's playlist, Pink when uncoloured and the genre folder's Favorites, "
+            "adding and never removing"
+        ),
+        module="cratekit.favorites.add_cli", builder="build", handler_key="favorites.add",
+        # No feature row: the source had no verb that favourited one row.
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: Memberships added, and the colour on rows with none.
+        writes=frozenset({"db_tree", "db_metadata"}), destructive=True,
+        taxonomy_terms=("favorites",),
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+        gates=(
+            GateSpec(
+                name="favorites.add.approve", options=("approve", "abort"),
+                prompt="Make these rows favourites, adding them and taking nothing out?",
+                #: Explicit (R34): a write to the live library's playlists.
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
     # ── The quarters split into months (U145) ───────────────────────────────
     # One time: splits the quarter playlists into months (U145).
     Entry(

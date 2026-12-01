@@ -1141,6 +1141,10 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # ── R-228's refusal ──
         # No live Pink colour row, so the favourites sweep cannot tell pink rows.
         "favorites-pink-colour-missing": ExitCode.PRECONDITION,
+        # ── U989's refusals ──
+        # ``favorites add`` named a row no live track is, or rows or a date it cannot read.
+        "favorites-row-unknown": ExitCode.PRECONDITION,
+        "favorites-add-invalid": ExitCode.PRECONDITION,
         # ── U123's refusals ──
         # ``label heard`` was given a year or date that is not one.
         "label-heard-invalid": ExitCode.PRECONDITION,
