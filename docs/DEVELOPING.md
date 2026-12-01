@@ -406,6 +406,12 @@ signs it ad hoc (no Apple account), and zips it. No container compiles Swift,
 so `.github/workflows/app.yml` does all three on a macOS runner whenever `app/`,
 the fixture test or the workflow changes, and uploads the zip for seven days;
 the repository is public, so those minutes cost nothing.
+`.github/workflows/macos-battery.yml` runs the whole Python battery on a
+macOS runner nightly against `main` and on demand (U1005), caching the venv
+by the digest of `pyproject.toml` and installing ffmpeg and rclone with
+Homebrew; its job log and run summary carry the one line verdict
+`scripts/macos_battery_summary.py` writes, and its `macos-battery-<sha>`
+artifact holds that line and the junit report.
 
 ## Deferred guards
 
