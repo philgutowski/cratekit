@@ -60,6 +60,13 @@ KEBAB_LITERALS = {
     ],
     # 2026-12-01, U1001: swipe unlist joined, its step actions and its one refusal.
     'swipe/unlist.py': ['internal-error', 'left-alone', 'take-off'],
+    # 2026-12-01, U994: the unattended apply joined, the refusals it classes as
+    # waits, its wait reasons and its thread's name.
+    'swipe/auto_apply.py': [
+        'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'backup-not-fresh',
+        'internal-error', 'library-volume-mismatch', 'library-volume-unmounted', 'plan-refused',
+        'rehearsal-refused', 'rekordbox-running', 'swipe-auto-apply', 'volume-away',
+    ],
 }
 
 LITERAL_HOLDERS = {
@@ -98,6 +105,11 @@ LITERAL_HOLDERS = {
         'decision-stale', 'session-committed-unverified', 'swipe-playlist-doubled',
         'swipe-playlist-missing',
     ],
+    # 2026-12-01, U994: the refusals the unattended apply classes as waits, and its own.
+    'swipe/auto_apply.py': [
+        'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'internal-error',
+        'library-volume-mismatch', 'library-volume-unmounted', 'rekordbox-running',
+    ],
 }
 
 NAMED_WITHOUT_OWN = {
@@ -105,6 +117,8 @@ NAMED_WITHOUT_OWN = {
     'swipe/plan.py': ['swipe-plan-incomplete'],
     # 2026-12-01, U1003: Liked or Disliked gone or doubled, held as MISSING and DOUBLED.
     'swipe/marks.py': ['swipe-playlist-doubled', 'swipe-playlist-missing'],
+    # 2026-12-01, U994: the refusal the unattended apply reads as rekordbox running.
+    'swipe/auto_apply.py': ['rekordbox-running'],
 }
 
 NAMED_WITH_OWN = {
@@ -112,6 +126,8 @@ NAMED_WITH_OWN = {
     'swipe/plan.py': ['swipe-plan-incomplete'],
     # 2026-12-01, U1003: Liked or Disliked gone or doubled, held as MISSING and DOUBLED.
     'swipe/marks.py': ['swipe-playlist-doubled', 'swipe-playlist-missing'],
+    # 2026-12-01, U994: the refusal the unattended apply reads as rekordbox running.
+    'swipe/auto_apply.py': ['rekordbox-running'],
 }
 
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({

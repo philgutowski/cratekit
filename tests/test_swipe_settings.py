@@ -501,3 +501,20 @@ class _no_gates:
 
     def __exit__(self, *exc):
         return False
+
+
+def test_an_unattended_pass_marks_but_writes_no_liked_or_disliked_and_the_next_attended_does(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = _set(monkeypatch, on, dislike=rules.MARK, like=rules.LIKE_PLAYLIST)
+    tree.playlist(DEEP, "Med", "1")
+    _closed(db)
+    _sized(cfg)
+    _send(tmp_path, cfg, ("1", "dislike"), ("2", "like"))
+    before = _database(cfg)
+    _apply_with("--unattended")
+    assert _database(cfg) == before and _recorded(cfg) == {}
+    assert sorted(_states(cfg).values())[0] == (str(answers.State.KEPT), plan.MARKED_WHY)
+    _apply()
+    [disliked], [liked] = _recorded(cfg)[marks.DISLIKED], _recorded(cfg)[marks.LIKED]
+    assert _members(cfg, disliked) == {"1"} and _members(cfg, liked) == {"2"}

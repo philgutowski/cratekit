@@ -1651,7 +1651,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   listens on the loopback address, port 8473 unless `--port` names another, and
   on nothing else: there is no option to listen anywhere else. It reads the
   database only through a copy, reads the clip cache, and writes only the
-  answers store; it opens rekordbox for nothing and calls no outside service.
+  answers store, unless `swipe.auto_apply` is on (below); it opens rekordbox
+  for nothing and calls no outside service.
   A phone is dealt only tracks that have a clip, so run `swipe clips` first.
   While rekordbox or its background agent runs, a deal and the playlist tree
   are refused and the phone shows why; quit rekordbox and the next deal
@@ -1672,11 +1673,37 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   they are and a fork pairs its own. `swipe phones` lists every phone paired
   by its id, its label, its cap and when it was paired or revoked, never a
   token; `--cap PHONE remove|mark` changes a cap, which governs every answer
-  applied after, those still waiting included; `--revoke` refuses that phone on every route from then on, and pairing again
-  gives it a new id. Every route but pairing and the app's own files needs the
-  token. A batch naming any phone but the one sending it is refused whole and
+  applied after, those still waiting included; `--revoke` refuses that phone
+  on every route from then on, and pairing again gives it a new id. Every
+  answer of that phone still waiting is kept at the revoke, its reason naming
+  the revoke, and one `swipe record` brings in naming it later is kept the
+  same way, so `swipe apply` applies none of them; an answer applied before
+  the revoke stays applied. Every route but pairing and the app's own files
+  needs the token. A batch naming any phone but the one sending it is refused whole and
   nothing in it is recorded; the phone then sends each answer alone, so an
   answer held under an old pairing stays in its History with the Mac's reason.
+- **Applying on its own.** With `swipe.auto_apply = true` under `[swipe]`
+  (off as shipped, read when `swipe serve` starts and again before each run), each batch a phone sends
+  starts one `crate swipe apply --unattended` run once it is recorded, with
+  nobody at the gate: the dislikes and the favourites only, since a vocals
+  answer and a genre chosen wait for a person to run `crate swipe apply`. A
+  dislike that only marks (U1003) is settled `kept` there, but Liked and
+  Disliked are written only by a run with a person at the gate, which gives
+  them their rows. The
+  service mints the backup acknowledgment as `app` by the ages rule and
+  answers the gate as `app`, bound to the digest the run showed, so every
+  check the verb makes at a terminal still runs, the rehearsal included. One
+  run at a time; a batch that arrives during one is applied by the run after
+  it. It waits, writing nothing, while rekordbox or its agent runs, while
+  either backup is five days old or its age is unknown, while the library's
+  volume is away, when the rehearsal fails or differs, or when the plan
+  refuses; the phone's History names the reason beside each waiting
+  dislike and favourite, and the next batch tries again. Should one of those
+  happen in the seconds after rows have left, the run is kept as partly
+  applied, History says so, and the next run finishes the rest. It never starts or quits rekordbox. Each
+  applied answer records its run, who answered (`app`) and when: History
+  says so, and `crate swipe verdicts --state applied` gives it as
+  `applied_by`, beside `waits` on each waiting answer.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
@@ -2896,6 +2923,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
 | `swipe.like` | "keep" (a like records only; "playlist" also puts the track in Liked) |
 | `swipe.dislike` | "remove" (a dislike removes as `swipe apply` does; "mark" removes nothing and puts the track in Disliked) |
+| `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate after each batch, U994) |
 
 Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
 `keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap

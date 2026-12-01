@@ -520,6 +520,10 @@ class SwipeConfig:
     #: ``remove`` or ``mark``. A phone's cap can only weaken the dislike.
     like: str = "keep"
     dislike: str = "remove"
+    #: U994. Whether ``crate swipe serve`` applies a phone's answers on its own,
+    #: with nobody at the gate, after each batch it records. Off as shipped: the
+    #: answers then wait for a person to run ``crate swipe apply``.
+    auto_apply: bool = False
 
 
 @dataclass(frozen=True, slots=True)

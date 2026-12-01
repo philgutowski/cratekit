@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 
 from cratekit.core.cause import refuse
 from cratekit.swipe import rules
-from cratekit.swipe.store import AnswerStore
+from cratekit.swipe.store import REVOKED, AnswerStore, keep_waiting_of
 
 _ORIGIN = ("swipe", "phones")
 
@@ -37,6 +37,7 @@ _ORIGIN = ("swipe", "phones")
 CODE_DIGITS = 8
 CODE_SECONDS = 300
 CODE_TRIES = 5
+
 
 #: The longest label a phone may give itself; a longer one is cut.
 NAME_LIMIT = 64
@@ -195,15 +196,21 @@ def set_cap(store: AnswerStore, phone: str, cap: str) -> Phone:
 
 
 def revoke(store: AnswerStore, phone: str, now: datetime) -> Phone:
-    """Revoke one phone for good. Revoking a revoked phone changes nothing."""
+    """Revoke one phone for good. Revoking a revoked phone changes nothing.
+
+    Every answer of the phone still waiting is kept, with :data:`REVOKED` as its
+    reason, in the revoke's own transaction, so ``swipe apply`` never applies an
+    answer of a phone revoked as lost (R-2270). An answer already applied stays.
+    """
     with store.immediate() as conn:
         _known(conn, phone, "revoked")
         conn.execute("UPDATE phones SET revoked_at = ? WHERE phone = ? AND revoked_at IS NULL",
                      (stamp(now), phone))
+        keep_waiting_of(conn, phone, REVOKED)
     return next(one for one in listed(store) if one.phone == phone)
 
 
 __all__ = [
-    "CODE_DIGITS", "CODE_SECONDS", "CODE_TRIES", "NAME_LIMIT", "Phone", "code_of",
+    "CODE_DIGITS", "CODE_SECONDS", "CODE_TRIES", "NAME_LIMIT", "REVOKED", "Phone", "code_of",
     "exchange", "listed", "name_of", "new_code", "phone_for", "revoke", "set_cap", "stamp",
 ]

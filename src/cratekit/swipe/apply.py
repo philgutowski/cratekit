@@ -212,11 +212,15 @@ def plan_apply(
     history: Sequence[answers.Recorded],
     context: rules.Context | None = None,
     remake: bool = False,
+    mirror: bool = True,
 ) -> ApplyPlan:
     """The swipe plan over the standing dislikes, and the rows a stopped pass left to finish. Reads only.
 
     ``context`` is the settings, caps and recorded playlists as they stand now
-    (U1003); none is the shipped values with no phone capped.
+    (U1003); none is the shipped values with no phone capped. ``mirror`` False
+    plans no Liked or Disliked write, for an unattended pass, whose writes
+    CLAUDE.md limits to removals and favourites: its marked dislikes settle,
+    and the next pass with a person at the gate gives Disliked its rows.
 
     A ROW IS FINISHED BY THE ANSWER ITS REMOVAL NAMES, while that answer still
     waits and the row is still out of the collection, whatever answer now
@@ -245,7 +249,7 @@ def plan_apply(
     genred = genres.plan_genres(
         cfg, db, declared=declared, registry=registry, history=history, removing=leaving,
     )
-    marked = marks.plan_marks(
+    marked = marks.MarkPlan() if not mirror else marks.plan_marks(
         db, history=history, context=context,
         marking=[one.arrival for one in swiped.answers if one.answer == plan.MARKED],
         leaving=[one.content_id for one in (*swiped.offered, *finishing)],
@@ -261,6 +265,16 @@ def plan_apply(
         sessions={one.arrival: named[one.arrival][1] for one in finishing},
     )
     return replace(unsigned, digest=digest_of(identity(unsigned)))
+
+
+#: What an unattended pass plans (U994): the four swipes and an undo; never a
+#: vocals answer or a genre chosen, which wait for a person at the gate.
+UNATTENDED_KINDS: frozenset[answers.Kind] = frozenset(answers.SWIPES | {answers.Kind.UNDO})
+
+
+def unattended(history: Sequence[answers.Recorded]) -> tuple[answers.Recorded, ...]:
+    """The answers an unattended pass may apply, in the order given (U994)."""
+    return tuple(one for one in history if one.answer.kind in UNATTENDED_KINDS)
 
 
 def undone_after_removal(
@@ -402,6 +416,9 @@ def apply(
     analysis_roots: Iterable[Path | str],
     home: Path | None = None,
     remake: bool = False,
+    mirror: bool = True,
+    by: tuple[str, str] | None = None,
+    only_swipes: bool = False,
 ) -> Applied:
     """Plan again on this handle, refuse a moved digest, then remove, finish the files, and settle.
 
@@ -413,10 +430,16 @@ def apply(
     nothing to mark or mirror into Liked or Disliked, nothing is written, the
     answers included. ``remake`` makes a recorded Liked or Disliked that is gone
     again (U1003).
+
+    ``only_swipes`` replans over :func:`unattended`'s answers, as the approved
+    plan was made (U994); ``by``, the run and its gate's actor, is kept beside
+    each answer applied.
     """
+    read = store.history(held)
     again = plan_apply(
         cfg, db, declared=declared, registry=registry, records=records,
-        history=store.history(held), context=store.read_context(held, cfg), remake=remake,
+        history=unattended(read) if only_swipes else read,
+        context=store.read_context(held, cfg), remake=remake, mirror=mirror,
     )
     if again.digest != approved:
         raise refuse(
@@ -462,7 +485,10 @@ def apply(
             )
         except CratekitError as exc:
             if removal is None:
-                raise
+                # Only finishing rows, but favourites placed: their session is named (U994).
+                if placed is None:
+                    raise
+                raise _placed_then(exc.cause, placed, len(again.favoured.placed)) from exc
             raise _removed_then(exc.cause, removal, len(again.offered)) from exc
     sessions = {
         **again.sessions,
@@ -492,6 +518,7 @@ def apply(
             *((one.arrival, answers.State(one.answer), one.why) for one in again.genred.settled),
         ],
         now=timestamp(),
+        by=by,
     )
     return Applied(
         removal=removal, files=files, applied=done,
@@ -571,6 +598,7 @@ def _rehearse_in(
     analysis_roots: Iterable[Path | str],
     context: rules.Context | None = None,
     remake: bool = False,
+    mirror: bool = True,
 ) -> dict[str, Any]:
     """Plan on the area's copy, compare, remove there with the state redirected, check the copy."""
     db = rb_writer.open_db(area.database, require_closed=True, cfg=area.cfg)
@@ -578,7 +606,7 @@ def _rehearse_in(
         # THE LIVE CONFIGURATION PLANS, so the two plans differ only in the database.
         there = plan_apply(
             cfg, db, declared=declared, registry=registry, records=records, history=history,
-            context=context, remake=remake,
+            context=context, remake=remake, mirror=mirror,
         )
         if there.digest != live.digest:
             differ = rehearsal.differing(
@@ -684,5 +712,6 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 __all__ = [
     "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "genre_half",
-    "identity", "plan_apply", "rehearse", "removed_by_swipe", "undone_after_removal", "waiting_work",
+    "UNATTENDED_KINDS", "identity", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
+    "undone_after_removal", "waiting_work",
 ]
