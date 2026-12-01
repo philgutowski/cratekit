@@ -20,10 +20,13 @@ Layer: write. It reads one open handle and writes nothing.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from cratekit.core import rb_writer
 from cratekit.write.metadata_cli import CATEGORY as CATEGORY
+from cratekit.write.metadata_cli import VALUE_FEMALE as VALUE_FEMALE
+from cratekit.write.metadata_cli import VALUE_MALE as VALUE_MALE
 from cratekit.write.metadata_cli import VALUE_VOX as VALUE_VOX
 
 _ORIGIN = ("write", "vox_tag")
@@ -76,3 +79,28 @@ def vox_tagged(db: Any) -> frozenset[str] | None:
         for song in db.get_my_tag_songs(MyTagID=str(value.ID))
         if not _removed(song, "My Tag association")
     )
+
+
+def vocal_values(db: Any, content_ids: Iterable[str]) -> dict[str, frozenset[str]]:
+    """Which of the three vocal values, ``vox`` and the two genders, each named row carries (U999).
+
+    Read as :func:`vox_tagged` reads the one: a value of the name inside a
+    category of the category name, live rows only, and a row that cannot say
+    whether it was removed refuses. A row carrying none is absent.
+    """
+    wanted = {str(one) for one in content_ids}
+    categories = {
+        str(tag.ID)
+        for tag in db.get_my_tag(Name=CATEGORY)
+        if not _removed(tag, "My Tag")
+    }
+    found: dict[str, set[str]] = {}
+    for name in (VALUE_VOX, VALUE_MALE, VALUE_FEMALE):
+        for value in db.get_my_tag(Name=name):
+            if str(getattr(value, "ParentID", "") or "") not in categories or _removed(value, "My Tag"):
+                continue
+            for content_id in sorted(wanted):
+                for song in db.get_my_tag_songs(MyTagID=str(value.ID), ContentID=content_id):
+                    if not _removed(song, "My Tag association"):
+                        found.setdefault(content_id, set()).add(name)
+    return {key: frozenset(value) for key, value in found.items()}

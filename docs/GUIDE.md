@@ -1485,8 +1485,8 @@ crate swipe apply
   dislike itself was undone on the phone: then the run, and every run after,
   names the row and the session whose restore brings it back, and does
   nothing more to it. An undo that lands while a pass runs is told the same
-  way. With nothing offered, nothing to finish and no favorite to apply it
-  writes nothing, the answers included.
+  way. With nothing offered, nothing to finish, no favorite and no vocals
+  answer to apply it writes nothing, the answers included.
 - **Applying the favorites.** In the same pass, in the same plan and digest
   and behind the same gate (U992), each row's standing favorite is made a
   favourite exactly as `crate favorites add` makes one: All Favorites, the
@@ -1500,13 +1500,30 @@ crate swipe apply
   favourites it and removes nothing. If All Favorites is missing or there
   are two, the whole pass refuses by name before the gate, the removals
   included, so one gate never half applies. The favourites are placed
-  first, then the rows removed, and the rehearsal does both on its copy; a
+  before any row is removed, after the vocal tags, and the rehearsal does
+  each on its copy; a
   pass stopped between the two finds the favourites already placed on its
   next run and applies their answers. A row already placed still has its
   answer applied. The genre Favorites are added as `favorites add` adds
   them: a skip is said, the placement stands, and `crate favorites refresh`
   adds what is owed. A favorite undone on the phone while the pass runs is
   named, with the session whose restore takes its placement back out.
+- **Applying a vocals answer.** A person's Vocals or No vocals outranks the
+  model (U999). `crate swipe apply` plans each row's latest waiting vocals
+  answer into the same plan, digest and gate: Vocals adds the `vox` My Tag,
+  with the gender the model's file tag names, whatever the score; No vocals
+  adds none. The tags are added first, through the same guarded commit
+  `metadata mytags-vocals` uses, rehearsed on the copy and read back, and the
+  answer reads `applied`. The model's score in the file is never written. An
+  answer on a row that is gone, leaves on this pass, or is no longer the track
+  the phone was shown reads `no effect`, and so does an earlier waiting answer
+  a later one replaced. A No vocals answer on a row that already carries
+  `vox` or a gender tag stays waiting and is shown as `left`: Cratekit's
+  guarded writer adds My Tags and never removes one, so take the tag off by
+  hand in rekordbox. From then on `metadata mytags-vocals` reads the hand
+  answer before the score, so it never adds `vox` back over a No, and its
+  plan marks each decided row with `decided`. Where the row files follows the
+  tag through the verbs that already read it, `route resort` among them.
 
 ```bash
 crate swipe playlists
@@ -1611,7 +1628,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   and a short drag springs back and answers nothing. Four buttons give the
   same answers.
 - **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
-  model's answer and any hand answer. The genre button verifies the genre with
+  model's answer and any hand answer; a hand answer outranks the model from
+  the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens the active taxonomy's genres to choose
   another. Neither moves the card on.
 - **Always a track ready.** At least three tracks wait with their clips and
@@ -2172,8 +2190,9 @@ crate metadata mytags-vocals [--apply]
   fit samples 500 tracks at an even stride (`--sample N`); `--vocal-cut`
   sets the vocal cut by hand. `analyze restamp` carries a new calibration
   across the catalogue.
-- `metadata mytags-vocals` plans My Tags from vocal scores; `--apply` writes
-  them.
+- `metadata mytags-vocals` plans My Tags from vocal scores, a person's
+  Vocals or No vocals answer from the phone read first and marked `decided`;
+  `--apply` writes them.
 
 ### Build a set, master a recording
 

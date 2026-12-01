@@ -34,7 +34,7 @@ from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome
 from cratekit.swipe import apply as engine
-from cratekit.swipe import favourites, plan, store
+from cratekit.swipe import favourites, plan, store, vocals
 
 #: The explicit gate a disliked row's removal and its file's move are asked behind.
 CONFIRM_GATE = "swipe.apply.confirm"
@@ -93,8 +93,8 @@ def payload(planned: engine.ApplyPlan) -> dict[str, Any]:
             **{
                 kind: sum(1 for item in items if item["action"] == kind)
                 for kind in (
-                    plan.OFFERED, engine.FINISH, favourites.FAVOURITE, plan.KEPT, plan.LEFT,
-                    plan.NO_EFFECT,
+                    plan.OFFERED, engine.FINISH, favourites.FAVOURITE, vocals.VOCALS, plan.KEPT,
+                    plan.LEFT, plan.NO_EFFECT,
                 )
             },
             "memberships renumbered": planned.swiped.renumbered,
@@ -129,6 +129,19 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             for one in planned.answers
             if one.answer in (plan.NO_EFFECT, plan.LEFT) and one.arrival not in planned.sessions
         ],
+        "vocals": [
+            f"{shown(one)} ({one.dealt.value}: "
+            + (", ".join(planned.voiced.adds.get(one.content_id, ())) or "no tag to add")
+            + ")"
+            for one in planned.voiced.applied
+        ],
+        "vocals left": [
+            f"{shown(one)} ({one.dealt.value}, {one.why}"
+            + (f": {', '.join(one.kept_by)}" if one.kept_by else "")
+            + ")"
+            for one in planned.voiced.answers
+            if one.answer == plan.LEFT
+        ],
         "memberships renumbered": (
             f"{planned.swiped.renumbered} before the favourites are placed; the rehearsal's "
             f"count is the pass's"
@@ -145,10 +158,11 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "applied one with a record that its version is to come off the account's "
             "playlists. A file the Trash refuses stays where it is and crate delete review "
             "offers it; a file the deletion pass will not call the row's stays too, named. "
-            "Before any of it, each swiped up row is made a favourite as crate favorites add "
-            "makes one: All Favorites, the month of its swipe, Pink where it has no colour, "
-            "and after the pass its genre folder's Favorites; nothing is taken out, and its "
-            "answer reads applied"
+            "Before all of it, each vocals answer's My Tags added, vox with the model's gender "
+            "for Vocals, none for No vocals, never removed and never written to the file; and "
+            "each swiped up row made a favourite as crate favorites add makes one: All "
+            "Favorites, the month of its swipe, Pink where it has no colour, and after the pass "
+            "its genre folder's Favorites; nothing is taken out, and its answer reads applied"
         ),
     }
 
@@ -187,7 +201,7 @@ def swipe_apply(ctx) -> Envelope:
         planned = engine.plan_apply(cfg, copy, history=history, **asked)
         if planned.offered or planned.finishing:
             # BEFORE THE GATE, what would stop the files once the rows are gone; a pass
-            # that only makes favourites moves no file (U992).
+            # that only makes favourites or tags moves no file (U992).
             deletion_run.assert_files_answerable(cfg, copy)
     data = payload(planned)
     if not planned.anything:
@@ -297,7 +311,8 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"renumbered, each read back; {trashed} file(s) moved to the Trash and "
                 f"{tombstoned} version(s) tombstoned; {len(done.favoured)} swiped up track(s) "
                 f"made favourites; {len(done.settled)} answer(s) kept or of "
-                f"no effect, each with its reason"
+                f"no effect, each with its reason; {len(done.voiced)} vocals answer(s) applied, "
+                f"{done.tagged.get('written', 0)} vocal My Tag(s) added"
                 + (
                     f". A restore of session {done.placed.session_id} takes the favourites' "
                     f"memberships and colours back out"

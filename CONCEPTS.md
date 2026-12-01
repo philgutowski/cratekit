@@ -1400,7 +1400,8 @@ their own latest. Its state is `waiting` until an applier settles it as
 arrives after an undo its phone made later. History is never rewritten.
 
 ### Swipe apply
-The one gated pass that acts on a phone's dislike (U991) and favorite: each row `swipe plan`
+The one gated pass that acts on a phone's dislike (U991), on its vocals
+answer (U999, see Hand vocals answer), and on its favorite (U992): each row `swipe plan`
 offers leaves the collection through `sync removed`'s own removal, its file
 goes to its volume's Trash through `delete review`'s own checks, its version is
 tombstoned, and its answer reads `applied` beside a record that the version is
@@ -1410,6 +1411,13 @@ its dislike was undone since; that row is named with the session to restore.
 In the same plan, digest and gate (U992), each row's standing favorite is
 placed as `favorites add` places one, dated by the month of its swipe, before
 any row is removed; a favourite that cannot be placed refuses the whole pass.
+
+### Hand vocals answer
+A phone's Vocals or No vocals for a row (U999), the latest standing across
+phones. It outranks the model's score everywhere the vocal My Tags are
+derived: `metadata mytags-vocals` reads it first, and `swipe apply` adds `vox`
+for a Vocals answer, with the model's gender. The score in the file stays the
+model's. A No on a row already tagged waits, since no My Tag is removed.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,
