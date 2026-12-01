@@ -786,3 +786,120 @@ conservative direction, never a heart wrongly taken.
 
 **Closes when:** the hearts job's downloads are named in the session records
 with their provider id and ISRC, or a miss stays queued. Ledger only.
+
+---
+
+## R-2329. analyze adopt names head-at-end for a stamp refused for another cause, and still stamps a second head on a key and tempo in lower case or uneven spacing
+
+**Found:** at review round two of #1220, U1018, 2026-12-01.
+
+**The mechanism.** `analysis/head_adopt.py`, `_shapes`: `head-unread` reads a
+leading head only in the spaced, upper case form the engine writes, so
+`13a - 124 - Romeo`, `13A-124 - Mike`, `13A  - 124 - Quebec` and
+`8a - 125 - Lima` are stamped a second head, as on main (R-1986's class).
+`refused_stamp` reads a trailing head loosely, so a title the stamp refused
+for another cause that also ends like a head, ` Oscar - 3a - 12` set with a
+leading blank in the database, is named `head-at-end`.
+
+**Measured cost.** Driven at review round two through the native landing, the
+visit and the gate: the four titles take a second head in the row, the title
+tag and the key tag, restorable from the session record; round one's wider
+pattern left them, at the price of leaving 19 of 62 shapes main stamped. The
+false reason is a word on a row left; the native landing strips the leading
+blank, so it did not produce it. No back catalogue title of either shape was
+measured; the attended title audit can count stamped items whose old title
+begins with digits and a letter at its gate.
+
+**Closes when:** the audit measures how many live titles carry such a shape,
+and the leading pattern is widened to what it finds, or R-1986 closes in
+`stamp_head`. Ledger only.
+
+---
+
+## R-2330. analyze adopt --library prints a gate and an answer of about two megabytes over five thousand rows, and its left counts as a Python dict
+
+**Found:** at review round one of #1220, U1018, 2026-12-01.
+
+**The mechanism.** `analysis/head_adopt_cli.py` puts every item of the plan in
+the gate's shown plan and in the answer's `data.items`, as every plan verb does
+through `tagging/plan_verbs.py`, `payload`. Over a pass that is tens of rows;
+over the whole library it is every active row. The human gate renders the
+`changes` mapping's `left` value with Python's own repr, `{'not-analysed': 3}`.
+
+**Measured cost.** Driven at review round one on one container over 5,014 rows
+(1,504 stamped, 503 not analysed, real FLAC copies): the gate envelope was
+2,341,397 bytes of JSON, the human gate 1,965,271 bytes in 5,071 lines, the
+answer 2.34 MB again. Gate 1.29 to 1.67 s over 3 runs, apply 3.72 s for 1,508
+writes, restore 1.1 s, peak RSS 247 MB, so linear and no time cost. A
+rehearsed sitting prints the plan three times, near 14 MB at a live library's
+size. Nothing is lost or written wrong; a person reading the gate scrolls.
+
+**Closes when:** the library gate shows the counts and the writing items, the
+rows left summarised by reason with their identifiers on request, and the human
+gate renders `left` as words. Ledger only.
+
+---
+
+## R-2331. analyze adopt's outside-root leave reads a gone volume as outside, misses dots after a link below the root, and changes what every scope leaves
+
+**Found:** at review round two of #1220, U1018, 2026-12-01.
+
+**The mechanism.** `analysis/head_adopt.py`, `_resolved`, leaves a row whose
+resolved file `adopt/scan.py` `within_root` does not place under the library
+root. It is shared by every scope, so the session, pass and INBOX / Analyze
+scopes leave such a row too, where main stamped it; the brief asked for the
+other scopes to plan exactly as before. `within_root` reads names before it
+asks the disk, so a recorded path `<root>/link/../X.flac`, with `link` a link
+to a folder outside the root, reads as inside and its file is written; and a
+root reached by a link whose volume is gone answers `outside-root` where the
+file is only missing.
+
+**Measured cost.** Driven at review round two on `_resolved` and through the
+verb with rows moved by SQL: a rule target outside the root is left in every
+scope (main wrote it); the link and dots path is written outside the root on
+main and on the branch alike; the gone volume is named `outside-root` instead
+of `file-missing`, and nothing is written. A landing's own rows are recorded
+under the root by name and never reach the walk; no producer of a hand added
+row under a rule out of the root, of a dotted recorded path, or of a missing
+volume at plan time was driven.
+
+**Closes when:** `within_root` resolves a path's links before it compares
+names, a directory that cannot be asked is named as unread rather than
+outside, and the record says whether the landing scopes keep the leave.
+Ledger only.
+
+---
+
+## R-2332. The swipe app's Safari tab floor also applies where nothing is drawn under the status area
+
+**Found:** at the build and review of #1235, U1020, 2026-12-01.
+
+**The mechanism.** The 62px top floor is gated on WebKit and `display-mode: browser`, which CSS cannot narrow further. So it also applies to Chrome and Firefox on iOS (WebKit, their toolbar above the page), Safari with its address bar at the top, Safari in landscape, and an iPhone with no Dynamic Island (the SE's status bar is 20px).
+
+**Measured cost.** Not driven, since no WebKit runs in the container: at most a 62px gap above the top bar in those layouts, the card keeping the rest of the height. Nothing is hidden or untappable.
+
+**Closes when:** Phillip's iPhone shows how much the gap costs in those layouts, and a narrower gate (a script reading the visual viewport, say) is chosen if it matters. Ledger only.
+
+---
+
+## R-2333. The swipe app's glow is clipped to its 520px column on a wide screen
+
+**Found:** at the review of #1235, U1020, 2026-12-01.
+
+**The mechanism.** U1020 made `#app::before` absolute rather than fixed, so Safari no longer tints its top bar from it. `#app` has `overflow: hidden` and a 520px maximum width, so on a screen wider than that the glow is sized to and clipped by the column.
+
+**Measured cost.** Driven by the review with screenshots: at 390 wide the two differ by at most 3 per channel; at 1024 wide the glow is a tinted column with hard vertical edges. An iPad or desktop only, cosmetic.
+
+**Closes when:** the glow is drawn by an element that spans the viewport without being fixed, or the column look is accepted. Ledger only.
+
+---
+
+## R-2334. The swipe app's sheets still start under Safari's blurred status area in a Safari tab
+
+**Found:** at the review of #1235, U1020, 2026-12-01.
+
+**The mechanism.** U1020 keeps the top bar below a 62px floor in an iPhone Safari tab, where the status area reports no inset. `.sheet` in `src/cratekit/swipe/web/app.css` still pads its top with `env(safe-area-inset-top)` alone, so the History, Source and Genre sheets start at the top edge there.
+
+**Measured cost.** Driven with the `top_inset` scenario's WebKit emulation: the close button's top is at 10px and the heading's at 15.5px in a Safari tab, under the blur; in the Home Screen app they sit at 69px. The card named only the top bar, and #1236 edits the same files next, so it was left. Nothing is lost; the close button reads washed out.
+
+**Closes when:** `.sheet` pads `max(env(safe-area-inset-top), var(--top-floor))`, with a scenario that opens a sheet in a Safari tab. Ledger only.
