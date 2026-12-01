@@ -1442,6 +1442,31 @@ crate swipe deal phone-a --count 20 --playlist 1234
   the collection. A track dealt to a phone and not swiped there is held back
   for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
 
+```bash
+crate swipe clips --playlist 1234
+crate swipe clips --all
+crate swipe clips status
+crate swipe clips --all --prune
+```
+
+- **Clips.** `swipe clips` cuts a thirty second clip and a cover for each row
+  of one playlist, named by its identifier, or of the whole library, so the
+  swipe app plays tracks without the DJ volume. The clip starts about ten
+  seconds before the drop that ends the first breakdown (else the loudest
+  thirty seconds of the middle), fades in and out, and is AAC in an `.m4a` a
+  phone's browser plays; the cover is the file's embedded picture as a 600
+  pixel JPEG, and a track with none is listed. Clips live in the
+  installation's state folder, never on the DJ volume or in the library's
+  `.cratekit/`, and carry no tags, no tempo and no BPM. The source files are
+  only read. A row already cut is skipped unless its file changed size or
+  date, so a stopped run picks up where it left off and a second run cuts
+  nothing. A file that will not decode is listed and passed over. The DJ
+  volume away refuses before anything is made, and ffmpeg missing refuses with
+  doctor's remedy. `status` counts the clips and covers and their sizes, and
+  reads only the cache. `--prune` removes the clips of rows no longer in the
+  library; otherwise a clip goes only when its file changed and then would not
+  cut, since it is the old file's.
+
 ### Organize
 
 ```bash
@@ -2516,7 +2541,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, ISRC answers, the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |

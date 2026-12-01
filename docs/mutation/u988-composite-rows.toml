@@ -1,0 +1,11 @@
+name = "u988-composite"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_fingerprint_whole"
+description = "is_current: composite of M1 and M2, a source of another size and another modification time reads as current"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    if entry.get("size") != size or entry.get("mtime_ns") != mtime:'''
+new = '''    if False:'''
