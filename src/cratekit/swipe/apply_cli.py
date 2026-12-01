@@ -14,7 +14,12 @@ The rules are :mod:`cratekit.swipe.apply`'s; this is the order a person meets th
   with what it does and why; the app answers it only over the digest it was
   shown (U962);
 * only ``apply`` opens the database to write, where the engine rechecks the
-  session gates and replans, refusing ``decision-stale`` on any change.
+  session gates and replans, refusing ``decision-stale`` on any change;
+* once that handle is closed, the genre folders' Favorites for the favourites
+  placed (U992), as ``crate favorites add`` adds them, a skip said.
+
+A swipe up is planned, shown, rehearsed and approved with the dislikes, in
+the one digest behind the one gate (U992).
 
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer.
@@ -29,7 +34,7 @@ from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome
 from cratekit.swipe import apply as engine
-from cratekit.swipe import plan, store
+from cratekit.swipe import favourites, plan, store
 
 #: The explicit gate a disliked row's removal and its file's move are asked behind.
 CONFIRM_GATE = "swipe.apply.confirm"
@@ -46,6 +51,9 @@ GONE = "gone"
 #: A removed row whose dislike was undone after it left.
 UNDONE = "swipe-apply-undone-after-removal"
 
+#: The genre folders' Favorites not all added; the favourites placed stand (U992).
+GENRE_SKIPPED = "swipe-apply-genre-skipped"
+
 #: Session records that could not be read, so a stopped pass's rows may go unfinished.
 RECORDS_UNREADABLE = "swipe-apply-records-unreadable"
 
@@ -60,12 +68,23 @@ def _why(planned: engine.ApplyPlan, one: plan.Planned) -> str:
     return engine.STOPPED if one.arrival in planned.sessions else one.why
 
 
+def _genres(planned: engine.ApplyPlan, one: plan.Planned) -> list[str]:
+    """The genre folders' Favorites a placed favourite joins."""
+    added = planned.favoured.added
+    return [] if added is None else [add.folder for add in added.genre if add.content_id == one.content_id]
+
+
+def _item(planned: engine.ApplyPlan, one: plan.Planned) -> dict[str, Any]:
+    item = {**one.identity(), "action": planned.action(one), "why": _why(planned, one)}
+    if one.answer == favourites.FAVOURITE:
+        item.update(month=planned.favoured.month(one), genre=_genres(planned, one))
+    return item
+
+
 def payload(planned: engine.ApplyPlan) -> dict[str, Any]:
-    """The plan as the envelope carries it: one item per standing dislike, its action what this pass does."""
-    items = [
-        {**one.identity(), "action": planned.action(one), "why": _why(planned, one)}
-        for one in planned.answers
-    ]
+    """The plan as the envelope carries it: one item per standing dislike and favorite, its action
+    what this pass does."""
+    items = [_item(planned, one) for one in planned.answers]
     return {
         "digest": planned.digest,
         "items": items,
@@ -73,7 +92,10 @@ def payload(planned: engine.ApplyPlan) -> dict[str, Any]:
             "count": len(items),
             **{
                 kind: sum(1 for item in items if item["action"] == kind)
-                for kind in (plan.OFFERED, engine.FINISH, plan.KEPT, plan.LEFT, plan.NO_EFFECT)
+                for kind in (
+                    plan.OFFERED, engine.FINISH, favourites.FAVOURITE, plan.KEPT, plan.LEFT,
+                    plan.NO_EFFECT,
+                )
             },
             "memberships renumbered": planned.swiped.renumbered,
         },
@@ -86,6 +108,10 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
     def shown(one: plan.Planned) -> str:
         return f"{one.dealt.artist} - {one.dealt.title}: {one.dealt.location}"
 
+    def into(one: plan.Planned) -> str:
+        return ", ".join([planned.favoured.month(one), *_genres(planned, one)])
+
+    added = planned.favoured.added
     return {
         "offered": [shown(one) for one in planned.offered],
         "to finish": [f"{shown(one)} ({engine.STOPPED})" for one in planned.finishing],
@@ -96,9 +122,11 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             for one in planned.swiped.answers
             if one.answer == plan.KEPT
         ],
+        "favourites": [f"{shown(one)} (into {into(one)})" for one in planned.favoured.placed],
+        "month playlists to create": list(added.placed.placements.creates) if added else [],
         "no effect or left": [
             f"{shown(one)} ({one.answer}, {one.why})"
-            for one in planned.swiped.answers
+            for one in planned.answers
             if one.answer in (plan.NO_EFFECT, plan.LEFT) and one.arrival not in planned.sessions
         ],
         "memberships renumbered": planned.swiped.renumbered,
@@ -111,7 +139,11 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "version tombstoned so no sync acquires it again; then each answer settled, an "
             "applied one with a record that its version is to come off the account's "
             "playlists. A file the Trash refuses stays where it is and crate delete review "
-            "offers it; a file the deletion pass will not call the row's stays too, named"
+            "offers it; a file the deletion pass will not call the row's stays too, named. "
+            "Before any of it, each swiped up row is made a favourite as crate favorites add "
+            "makes one: All Favorites, the month of its swipe, Pink where it has no colour, "
+            "and after the pass its genre folder's Favorites; nothing is taken out, and its "
+            "answer reads applied"
         ),
     }
 
@@ -171,7 +203,23 @@ def swipe_apply(ctx) -> Envelope:
             done = engine.apply(cfg, db, planned.digest, held=held, analysis_roots=roots, **asked)
     finally:
         rb_writer.close_db(db)
-    return ctx.envelope(data=data, warnings=[*warnings, *warnings_of(done)])
+    genre = engine.genre_half(cfg, done, declared=asked["declared"], analysis_roots=roots)
+    return ctx.envelope(data=data, warnings=[*warnings, *warnings_of(done), *_skipped(genre)])
+
+
+def _skipped(genre: Any) -> list[dict[str, str]]:
+    """The genre half's skip, said; the favourites placed stand."""
+    if genre is None or not genre.skipped:
+        return []
+    return [
+        {
+            "code": GENRE_SKIPPED,
+            "message": (
+                f"the genre Favorites were not all added: {genre.skipped}; the favourites "
+                f"placed stand, and crate favorites refresh adds what is owed"
+            ),
+        }
+    ]
 
 
 def _undone(found: Any) -> list[dict[str, str]]:
@@ -241,8 +289,15 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"{len(done.applied) - len(done.finished)} of them on this pass, {sum(removal.deleted.values()) if removal else 0} row(s) "
                 f"in all and {removal.renumbered if removal else 0} playlist membership(s) "
                 f"renumbered, each read back; {trashed} file(s) moved to the Trash and "
-                f"{tombstoned} version(s) tombstoned; {len(done.settled)} answer(s) kept or of "
+                f"{tombstoned} version(s) tombstoned; {len(done.favoured)} swiped up track(s) "
+                f"made favourites; {len(done.settled)} answer(s) kept or of "
                 f"no effect, each with its reason"
+                + (
+                    f". A restore of session {done.placed.session_id} takes the favourites' "
+                    f"memberships and colours back out"
+                    if done.placed is not None
+                    else ""
+                )
                 + (
                     f". A restore of session {removal.session_id} brings the rows back; the "
                     f"files stay in the Trash and the tombstones stand until revoked"
@@ -277,4 +332,4 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
     return found
 
 
-__all__ = ["APPLIED", "CONFIRM_GATE", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]
+__all__ = ["APPLIED", "CONFIRM_GATE", "GENRE_SKIPPED", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]
