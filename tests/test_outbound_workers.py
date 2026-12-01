@@ -648,6 +648,60 @@ def test_a_sweep_whose_second_heart_is_rejected_resumes_to_every_heart(installed
     assert sorted(account.hearted) == ["tid-1", "tid-2", "tid-3"]
 
 
+class _Answer:
+    """A provider answer carrying only its status, as ``answered_status`` reads it."""
+
+    def __init__(self, status: int) -> None:
+        self.status_code = status
+
+
+class _Forbidden(Exception):
+    """A 403 the provider answers about one item, the client's HTTP error shape."""
+
+    def __init__(self) -> None:
+        super().__init__("403 the account may not add this track")
+        self.response = _Answer(403)
+
+
+def test_a_sweep_whose_second_heart_answers_403_every_time_fails_that_heart_alone(
+    installed, queue
+):
+    """R-2236: a 403 alone is about the heart, so the sweep fails it and hearts
+    the rest rather than parking every resume on the same answer."""
+    account = fake(1, 2, 3)
+    real = account.add_heart
+    met: list[str] = []
+
+    def heart(remote_id):
+        if remote_id == "tid-2":
+            met.append(remote_id)
+            raise account_module.provider_failure(_Forbidden(), "heart tid-2")
+        real(remote_id)
+
+    account.add_heart = heart
+    job_id = _three_favourites(installed, queue, account)
+    _resume(job_id)
+    assert met == ["tid-2"]
+    assert _job(job_id).state is not jobs.JobState.BLOCKED
+    assert _states(job_id) == {"1": DONE, "2": FAILED, "3": DONE}
+    assert sorted(account.hearted) == ["tid-1", "tid-3"]
+
+
+def test_an_export_whose_add_answers_403_every_time_fails_and_never_blocks(queue):
+    """R-2236: the export's batch meets a 403 on its add; its tracks fail and
+    the job ends rather than blocking on a renewal that cannot clear it."""
+    account = fake(1, 2, 3)
+
+    def forbidden(*_args, **_kwargs):
+        raise account_module.provider_failure(_Forbidden(), "add tracks")
+
+    account.add_tracks = forbidden
+    job_id = queue(account)
+    _resume(job_id)
+    assert _job(job_id).state is not jobs.JobState.BLOCKED
+    assert set(_states(job_id).values()) == {FAILED}
+
+
 def test_an_export_of_150_whose_first_add_is_rejected_resumes_to_every_track(installed, queue):
     indexes = range(1, 151)
     big = outbound_fakes.write_export(

@@ -4585,3 +4585,45 @@ was refused, the same on base. Not driven against a live outage.
 **Closes when:** an outage after the open either parks the job as R-2191
 parks a rejection, or marks the item retryable so the resume its message
 names can run it. Ledger only: a rare, base behaviour, outside this card.
+
+---
+
+## R-2252. A 403 on an export's batch add fails every track of that batch, not the one the provider refused
+
+**Found:** at the review of R-2236, #1183, 2026-12-01.
+
+**The mechanism.** The export worker adds a batch of up to 100 planned tracks
+in one `outbound_export.apply`, and a failure of that call is every planned
+track's outcome (`export/cli.py`, the batch's `except`). Since R-2236 a 403
+alone on the add fails rather than parks, so a 403 about one track in the
+batch fails the whole batch, as it did before R-2191; a 403 during a track's
+planning fails that track alone.
+
+**Measured cost.** Not driven against the real provider: whether it answers
+403 for a whole add because of one track is unknown. The fake account's add
+answering 403 every time fails all three tracks of a three track export.
+
+**Closes when:** a refused batch add is retried track by track, or the real
+provider is shown never to refuse a whole add for one track. Ledger only.
+
+---
+
+## R-2253. A write's 403 alone still says the session was rejected and costs the next item a login
+
+**Found:** at the review of R-2236, #1183, 2026-12-01.
+
+**The mechanism.** `account.provider_failure` keeps the reason
+`credential-missing`, the remedy `reauthenticate-provider` and the message
+"rejected the session" for a 403 alone, now marked `refused: item` and failed
+rather than parked, and still drops the held adapter, so the next item logs
+in again. The card's conservative call kept the cause's shape, so a 403 that
+really is a dead session still sends the person to renew it.
+
+**Measured cost.** A person whose one heart the provider refuses is told to
+renew a session that may not be dead, and resuming the job says it cannot
+succeed. Each refused item costs one extra login. Driven by the review with
+the fake account; the wording on the real provider was not.
+
+**Closes when:** a write's 403 alone carries its own reason and remedy (the
+item refused, nothing to renew) and keeps the held session, or the real
+provider's 403 on a write is shown to mean a dead session. Ledger only.
