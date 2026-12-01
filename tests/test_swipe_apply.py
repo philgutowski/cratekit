@@ -532,7 +532,7 @@ def test_a_path_the_deletion_pass_cannot_resolve_refuses_before_the_gate_with_no
     cfg = on
     _ready(tree, db, tmp_path, cfg)
     with closing(sqlite3.connect(cfg.library.db_path)) as conn:
-        conn.execute("UPDATE djmdContent SET FolderPath = '/Volumes/OtherDrive/Music/other.flac' WHERE ID = '4'")
+        conn.execute("UPDATE djmdContent SET FolderPath = 'C:/Music/other.flac' WHERE ID = '4'")
         conn.commit()
     before = _database(cfg)
     code, out = drive(VERB)
