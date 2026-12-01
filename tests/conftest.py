@@ -139,7 +139,12 @@ def _isolate_keychain():
     def _delete(service: str, username: str) -> None:
         store.pop((service, username), None)
 
+    from cratekit.core import secrets  # noqa: PLC0415 - after keyring, as above
+
     with _own_patch() as monkeypatch:
+        # The macOS seam calls Security itself, past keyring's functions, so it is
+        # switched off too; a test that drives it binds a double (U1013).
+        monkeypatch.setattr(secrets, "_security", lambda: None)
         monkeypatch.setattr(keyring, "set_password", _set)
         monkeypatch.setattr(keyring, "get_password", _get)
         monkeypatch.setattr(keyring, "delete_password", _delete)
@@ -245,6 +250,21 @@ def _a_platform_with_no_adapter_answers_like_a_mac():
         return
     with _own_patch() as monkeypatch:
         _mounts.platform_adapter(monkeypatch, _mounts.FOREIGN_PLATFORM_VOLUME)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _root_meets_the_permissions_an_account_does():
+    """Under root on Linux, every test meets file mode bits as the Mac's account does (U1006).
+
+    A cloud container runs the suite as root, whose overrides open every
+    ``0o000`` seal a test sets, so a test of how the code answers a refusal
+    failed there for the machine's reason. ``tests._account`` drops those two
+    capabilities for the test's own thread; the kernel enforces the bits.
+    """
+    from tests import _account
+
+    with _account.ordinary_account():
         yield
 
 

@@ -31,6 +31,7 @@ exactly. `contract.json` beside this file is the same contract as data, and
 | `GET /api/v1/genres` | `{taxonomy, genres}`: exactly the names an answer's genre may carry, each passing `suggest.suggestable` over the active taxonomy, the test `parse_batch` is given |
 | `POST /api/v1/answers` | the body is exactly the batch `cratekit.swipe.answers.parse_batch` reads, every answer's `phone` the token's phone; the reply is `{results}`, one `store.Reply.to_json()`, `{phone, id, outcome, detail}`, per answer; 400 refuses the whole batch |
 | `GET /api/v1/history?limit=N` | `{answers}`, this phone's, newest first, each with its `state` (`waiting`, `applied`, `kept` or `no effect`) and `reason`: for a waiting answer why it waits, for an applied one who applied it, on which run and when (U994) |
+| `GET /api/v1/status` | `{reason, last_apply, waiting, applying}` (U1009): `reason` why answers wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`; `last_apply` null or `{at, run_id, actor, removed, favourited, genres}`; `waiting` how many of this phone's answers wait; `applying` true while an unattended run is under way, the phone reading again until it is false. Read only, from `swipe/status.py`'s `facts`, which `crate status`'s glance reads too |
 
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its

@@ -49,6 +49,8 @@ KEBAB_LITERALS = {
         'swipe-playlist-doubled', 'swipe-playlist-missing', 'swipe-playlists',
     ],
     'swipe/serve_cli.py': ['swipe-serve-unavailable'],
+    # 2026-12-01, U1009: U994's wait reasons, spelled so crate status loads no engine.
+    'swipe/status.py': ['backup-not-fresh', 'rekordbox-running'],
     'swipe/service.py': [
         'no-referrer', 'no-store', 'swipe-batch-invalid', 'swipe-not-found',
         'swipe-pair-limited', 'swipe-pair-refused', 'swipe-playlist-unknown',
@@ -59,6 +61,8 @@ KEBAB_LITERALS = {
         'swipe-store-unusable',
     ],
     # 2026-12-01, U1001: swipe unlist joined, its step actions and its one refusal.
+    # 2026-12-01, U1002: swipe unheart joined, its one refusal.
+    'swipe/unheart.py': ['internal-error'],
     'swipe/unlist.py': ['internal-error', 'left-alone', 'take-off'],
     # 2026-12-01, U994: the unattended apply joined, the refusals it classes as
     # waits, its wait reasons and its thread's name.
@@ -96,6 +100,8 @@ LITERAL_HOLDERS = {
         'swipe-batch-invalid',
         'swipe-store-unusable',
     ],
+    # 2026-12-01, U1002: an account answer that does not say a heart came off.
+    'swipe/unheart.py': ['internal-error'],
     # 2026-12-01, U1001: an account answer that does not say a track came off.
     'swipe/unlist.py': ['internal-error'],
     # 2026-12-01, U999: a vocal My Tag that does not read back after its commit.
@@ -110,6 +116,8 @@ LITERAL_HOLDERS = {
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'internal-error',
         'library-volume-mismatch', 'library-volume-unmounted', 'rekordbox-running',
     ],
+    # 2026-12-01, U1009: the wait reason a phone's status reads as rekordbox open.
+    'swipe/status.py': ['rekordbox-running'],
 }
 
 NAMED_WITHOUT_OWN = {

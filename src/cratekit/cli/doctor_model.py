@@ -1,6 +1,7 @@
-"""What doctor's checks answer with and are handed: the finding, the report, the probes.
+"""What doctor's checks are handed: the probes and the inputs.
 
-Split out of ``cli.doctor`` by U303. The names other code reads on
+Split out of ``cli.doctor`` by U303. ``Status``, ``Finding`` and ``Report`` moved
+to ``cli.findings`` by U1004 and are still named here. The names other code reads on
 ``cratekit.cli.doctor`` stay reachable there; the rest are read here.
 """
 
@@ -14,7 +15,6 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from enum import StrEnum
 from importlib import metadata
 from pathlib import Path
 from types import MappingProxyType
@@ -22,6 +22,9 @@ from typing import TYPE_CHECKING, Any
 
 import cratekit
 from cratekit.cli import registry
+from cratekit.cli.findings import Finding as Finding
+from cratekit.cli.findings import Report as Report
+from cratekit.cli.findings import Status as Status
 from cratekit.core import (
     binaries,
     config,
@@ -34,11 +37,7 @@ from cratekit.core import (
     taxonomy,
 )
 from cratekit.core.cause import (
-    Cause,
     CratekitError,
-    Remediation,
-    Scope,
-    access_refusal,
     access_remedy,
 )
 from cratekit.core.exit_codes import Remedy
@@ -47,121 +46,6 @@ from cratekit.write import metadata_cli
 if TYPE_CHECKING:  # pragma: no cover - import cycle avoidance for typing only
     from cratekit.deletion.trash import TrashStatus
     from cratekit.write.numbers import NumbersPlan
-
-
-class Status(StrEnum):
-    """The three answers a check gives.
-
-    ``INFO`` is not a weaker ``FAIL``: it means "worth knowing, nothing to do
-    now", and filing such notes under red would train people to ignore red.
-    """
-
-    OK = "ok"
-    FAIL = "fail"
-    INFO = "info"
-
-
-@dataclass(frozen=True, slots=True)
-class Finding:
-    """One check's answer: what was asked, what was seen, what fixes it.
-
-    ``remedy`` is a token the CLI renders, never a command line (D2); when no
-    token fits it is None and ``detail`` states the act. A finding built from a
-    caught exception is classified here, as a raised refusal is, so pass
-    ``error`` and the remedy follows the kind of refusal the operating system
-    made, without each reporting site having to get it right.
-    """
-
-    key: str
-    title: str
-    status: Status
-    detail: str
-    remedy: Remedy | None = None
-    #: The structured cause when a check refused under a declared reason. It
-    #: carries the reason slug and so the reserved exit code, which
-    #: ``failure_cause`` uses instead of the report's generic one.
-    cause: Cause | None = None
-    #: The exception this answer came from catching, read once at construction to
-    #: decide whether the operating system refused. Never rendered or serialized,
-    #: and outside equality, since two findings saying the same thing are equal.
-    error: BaseException | None = field(default=None, compare=False, repr=False)
-
-    def __post_init__(self) -> None:
-        """Correct the remedy, and give a failure a cause, when the answer is an OS refusal.
-
-        The remedy follows the kind of refusal, so a read only volume is not sent
-        to Full Disk Access, and a failing finding with no cause gains one so a
-        machine consumer sees the remedy. The words are left alone, and a finding
-        with no exception, or one the OS did not refuse, is left as built.
-        """
-        if self.error is None:
-            return
-        refusal = access_refusal(self.error)
-        if refusal is None:
-            return
-        if self.remedy is not refusal.remedy:
-            object.__setattr__(self, "remedy", refusal.remedy)
-        if self.cause is None and self.status is Status.FAIL:
-            object.__setattr__(
-                self,
-                "cause",
-                Cause(
-                    reason=refusal.reason,
-                    message=self.detail,
-                    remediation=Remediation(remedy=refusal.remedy),
-                    scope=Scope.RUN,
-                    origin=("cli.doctor",),
-                    detail={
-                        "path": refusal.path,
-                        "access": str(refusal.kind),
-                        "check": self.key,
-                    },
-                ),
-            )
-
-    @property
-    def failed(self) -> bool:
-        return self.status is Status.FAIL
-
-    def to_json(self) -> dict[str, Any]:
-        """The ported check shape, with ``fix`` replaced by a remediation token."""
-        return {
-            "key": self.key,
-            "title": self.title,
-            "status": str(self.status),
-            "detail": self.detail,
-            "remedy": str(self.remedy) if self.remedy is not None else None,
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class Report:
-    """Every check's answer from one run, in the declared order."""
-
-    findings: tuple[Finding, ...] = ()
-
-    @property
-    def failures(self) -> tuple[Finding, ...]:
-        return tuple(f for f in self.findings if f.failed)
-
-    @property
-    def ok(self) -> bool:
-        return not self.failures
-
-    def payload(self) -> dict[str, Any]:
-        """The ``diagnostic`` surface: the checks, plus counts for a consumer."""
-        counted = {
-            str(status): sum(1 for f in self.findings if f.status is status)
-            for status in Status
-        }
-        return {
-            "checks": [f.to_json() for f in self.findings],
-            "summary": {
-                "checked": len(self.findings),
-                "failing": len(self.failures),
-                "counts": counted,
-            },
-        }
 
 
 def _declared_python_bound() -> str | None:
@@ -529,6 +413,11 @@ class Probes:
     process_lister: processes.ProcessLister | None = None
     keychain_available: Callable[[], bool] = secrets.backend_available
     credential_recorded: Callable[[str], bool] = secrets.exists
+    #: What each recorded keychain item answers a read by this program with no
+    #: prompt allowed, or None off the macOS backend (U1013). Never a value.
+    keychain_access: Callable[[], Mapping[str, secrets.Access] | None] = (
+        lambda: secrets.access(interaction=False)
+    )
     #: Whether the opted-in environment fallback is supplying a credential, asked
     #: through the module that owns the rule.
     environment_credential: Callable[[str], str | None] = secrets.environment_value

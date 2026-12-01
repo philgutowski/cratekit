@@ -1,0 +1,66 @@
+name = "u1004"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_status_imports_the_doctor"
+description = "status.py imports cli.doctor at module scope, so every status call pays for the doctor's checks again"
+file = "src/cratekit/cli/status.py"
+surface = "user"
+tests = ["tests/test_cli_lazy.py"]
+old = '''from cratekit.cli import gates, registry
+'''
+new = '''from cratekit.cli import doctor, gates, registry  # noqa: F401
+'''
+
+[[rows]]
+id = "M2_reports_take_the_doctor"
+description = "reports.py takes the finding types from cli.doctor again, loading the doctor for every report"
+file = "src/cratekit/cli/reports.py"
+surface = "user"
+tests = ["tests/test_cli_lazy.py", "tests/modules/test_reports.py"]
+old = '''from cratekit.cli.findings import Finding, Status'''
+new = '''from cratekit.cli.doctor import Finding, Status'''
+
+[[rows]]
+id = "M3_glance_hoisted"
+description = "status.py imports the glance at module scope, so status help loads what only the verb reads"
+file = "src/cratekit/cli/status.py"
+surface = "maintainer"
+tests = ["tests/test_cli_lazy.py"]
+old = '''from cratekit.cli import gates, registry
+'''
+new = '''from cratekit.cli import gates, registry, status_glance  # noqa: F401
+'''
+
+[[rows]]
+id = "M4_watermarks_hoisted"
+description = "status.py imports the watermark store at module scope, so status help loads it"
+file = "src/cratekit/cli/status.py"
+surface = "maintainer"
+tests = ["tests/test_cli_lazy.py"]
+old = '''from cratekit.core import config, session, tree_registry
+'''
+new = '''from cratekit.core import config, session, tree_registry
+from cratekit.sync import watermarks as _watermarks  # noqa: F401
+'''
+
+[[rows]]
+id = "M5_findings_reach_the_write_package"
+description = "findings.py imports the write package, so status and the reports load it through the types"
+file = "src/cratekit/cli/findings.py"
+surface = "user"
+tests = ["tests/test_cli_lazy.py"]
+old = '''from cratekit.core.exit_codes import Remedy
+'''
+new = '''from cratekit.core.exit_codes import Remedy
+from cratekit.write import metadata_cli as _metadata_cli  # noqa: F401
+'''
+
+[[rows]]
+id = "M6_status_registered_on_the_doctor"
+description = "the registry's status entry names cli.doctor's module again, which no longer builds it"
+file = "src/cratekit/cli/registry_state.py"
+surface = "user"
+tests = ["tests/test_cli_lazy.py", "tests/test_cli_contract.py"]
+old = '''module="cratekit.cli.status", builder="build_status"'''
+new = '''module="cratekit.cli.doctor", builder="build_status"'''
