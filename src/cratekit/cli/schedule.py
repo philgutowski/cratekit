@@ -5,7 +5,10 @@
 ``remove`` boots it out and deletes the plist. The agent runs exactly the
 absolute ``crate`` with ``sync night`` and nothing else, so every limit is the
 night verb's own. Only the person's own LaunchAgents directory and GUI domain
-are touched, and all three verbs refuse root.
+are touched, and all three verbs refuse root. ``show --swipe-serve`` and
+``remove --swipe-serve`` read and remove the swipe service's login item instead
+(U1008, :mod:`cratekit.cli.swipe_login`), so it stays reachable with the swipe
+module switched off.
 
 Install and remove hold the staging lock while booting out, so a night in
 progress is never cut short. Success means the plist is written and launchd
@@ -180,8 +183,8 @@ def _domain() -> str:
     return f"gui/{uid()}"
 
 
-def _service() -> str:
-    return f"{_domain()}/{LABEL}"
+def _service(label: str = LABEL) -> str:
+    return f"{_domain()}/{label}"
 
 
 # ---------------------------------------------------------------------------
@@ -193,13 +196,13 @@ NOT_LOADED = "not loaded"
 UNKNOWN = "unknown"
 
 
-def loaded() -> tuple[str, Answer]:
-    """Whether launchd holds the agent: loaded, not loaded, or unknown.
+def loaded(label: str = LABEL) -> tuple[str, Answer]:
+    """Whether launchd holds the agent named ``label``: loaded, not loaded, or unknown.
 
     Only ``launchctl print``'s not found code reads as not loaded; any other
     failure is unknown, never absent.
     """
-    answer = launchctl("print", _service())
+    answer = launchctl("print", _service(label))
     if answer.ok:
         return LOADED, answer
     if answer.code == NOT_LOADED_CODE:
@@ -432,13 +435,23 @@ def build_install(parser: argparse.ArgumentParser, entry: registry.Entry) -> Non
     parser.set_defaults(_handler=install)
 
 
+def _swipe_serve_flag(parser: argparse.ArgumentParser, verb: str) -> None:
+    parser.add_argument(
+        "--swipe-serve", action="store_true",
+        help=f"{verb} the swipe service's login item instead of the night's, which works "
+        "with the swipe module switched off",
+    )
+
+
 def build_show(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
     del entry
+    _swipe_serve_flag(parser, "show")
     parser.set_defaults(_handler=show)
 
 
 def build_remove(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
     del entry
+    _swipe_serve_flag(parser, "remove")
     parser.set_defaults(_handler=remove)
 
 
@@ -638,6 +651,10 @@ def _night_line(found: Installed | None) -> tuple[str, str]:
 
 def show(ctx: Context) -> Envelope:
     """Read the schedule back, and write nothing. See the module docstring."""
+    if ctx.args.swipe_serve:
+        from cratekit.cli import swipe_login  # noqa: PLC0415 - it imports this module
+
+        return swipe_login.installed(ctx)
     _macos_only("show")
     _as_the_person("show")
     target = plist_path()
@@ -732,6 +749,10 @@ def show(ctx: Context) -> Envelope:
 
 def remove(ctx: Context) -> Envelope:
     """Boot the agent out and delete its plist. See the module docstring."""
+    if ctx.args.swipe_serve:
+        from cratekit.cli import swipe_login  # noqa: PLC0415 - it imports this module
+
+        return swipe_login.uninstall(ctx)
     _macos_only("remove")
     _as_the_person("remove")
     target = plist_path()
