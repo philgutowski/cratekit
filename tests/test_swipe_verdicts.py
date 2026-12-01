@@ -260,10 +260,10 @@ def test_the_store_survives_a_torn_write(tmp_path, monkeypatch):
                 raise OSError("the write was torn")
             return real(*args, **kwargs)
 
-        monkeypatch.setattr(store, "_insert", tear)
-        with pytest.raises(OSError):
-            _record(opened, _answer("a2", "skip"), _answer("a3", "dislike"))
-    monkeypatch.undo()
+        with monkeypatch.context() as scoped:
+            scoped.setattr(store, "_insert", tear)
+            with pytest.raises(OSError):
+                _record(opened, _answer("a2", "skip"), _answer("a3", "dislike"))
     with store.open_store(path=path) as reopened:
         assert [r.answer.answer_id for r in store.history(reopened)] == ["a1"]
         _record(reopened, _answer("a2", "skip"), _answer("a3", "dislike"))

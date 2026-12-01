@@ -1,7 +1,7 @@
 """The library's record of what each phone answered: kept whole, never rewritten.
 
 One SQLite store in the declared ``swipe_answers`` directory, opened through
-``core.private_store`` on the review queue's pragmas: owner only, ``synchronous
+``core.private_store`` (by way of ``core.review``) on the review queue's pragmas: owner only, ``synchronous
 =FULL``, every write one immediate transaction, so a batch is recorded whole or
 not at all. A row is never deleted and its answer never edited; the only column
 that moves is an answer's state, through :func:`settle`, from ``waiting`` only.
@@ -21,7 +21,7 @@ from pathlib import Path
 
 from cratekit.core import config
 from cratekit.core.cause import refuse
-from cratekit.core.private_store import PrivateStore
+from cratekit.core.review import ReviewStore
 from cratekit.swipe.answers import SWIPES, Answer, Kind, Latest, Recorded, State, latest
 
 #: The store's schema. A cross version read refuses rather than guessing.
@@ -86,8 +86,13 @@ def _own_only(path: Path) -> None:
         ) from exc
 
 
-class AnswerStore(PrivateStore):
-    """The connection to the answers, on the review queue's pragmas."""
+class AnswerStore(ReviewStore):
+    """The connection to the answers, on the review queue's pragmas.
+
+    A ``ReviewStore`` by inheritance only for its ``core.private_store`` base,
+    reached through ``core.review`` because that is the core interface feature
+    packages may cross into; it keeps its own refusal for a mode it cannot set.
+    """
 
     _own_only = staticmethod(_own_only)
 
