@@ -1,0 +1,119 @@
+name = "u985"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_tie_to_later_arrival"
+description = "latest: an equal phone time goes to the earlier arrival instead of the later"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''    return (recorded.answer.phone_time, recorded.arrival)'''
+new = '''    return (recorded.answer.phone_time, -recorded.arrival)'''
+
+[[rows]]
+id = "M2_retracted_never_stands"
+description = "latest: a swipe an undo retracted still stands"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''        if kind is Kind.UNDO or recorded.arrival in retracted or recorded.undone_by is not None:'''
+new = '''        if kind is Kind.UNDO or recorded.undone_by is not None:'''
+
+[[rows]]
+id = "M3_offset_required"
+description = "phone_instant: a phone time with no offset is read rather than refused"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''    if moment.tzinfo is None or moment.utcoffset() is None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M4_ranked_as_utc"
+description = "phone_instant: times kept in the phone's own zone, so two zones rank as text"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")'''
+new = '''    return moment.strftime("%Y-%m-%dT%H:%M:%S.%fZ")'''
+
+[[rows]]
+id = "M5_unknown_genre_refused"
+description = "_answer: a genre the taxonomy does not declare is recorded"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''    if kind is Kind.GENRE and value != GENRE_VERIFIED and not is_genre(value):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M6_reused_id_refused"
+description = "record: an id already held for a different answer is read as a resend"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''        if not _same(held, answer):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M7_applied_not_undone"
+description = "record: an undo retracts a swipe already applied"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''    if target["state"] != State.WAITING:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M8_settled_never_moves"
+description = "_move: a settled answer is moved again"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''        if row["state"] != State.WAITING:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M9_kept_says_why"
+description = "_move: kept or no effect with no reason is accepted"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''    if state in (State.KEPT, State.NO_EFFECT) and not reason.strip():'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M10_undo_bound_by_its_time"
+description = "_undo_target: an undo takes back a swipe made after it, round one's finding"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''          AND a.phone_time <= ? AND a.undone_by IS NULL'''
+new = '''          AND (a.phone_time <= ? OR 1) AND a.undone_by IS NULL'''
+
+[[rows]]
+id = "M11_batch_in_time_order"
+description = "record: a batch taken in file order rather than the phones' time order"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''    order = sorted(range(len(answers)), key=lambda index: answers[index].phone_time)'''
+new = '''    order = list(range(len(answers)))'''
+
+[[rows]]
+id = "M12_late_swipe_undone"
+description = "_record_one: a swipe arriving after its later undo is left waiting"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''        if early is not None:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M13_undone_never_stands"
+description = "latest: a swipe recorded as undone before it arrived still stands"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py"]
+old = '''        if kind is Kind.UNDO or recorded.arrival in retracted or recorded.undone_by is not None:'''
+new = '''        if kind is Kind.UNDO or recorded.arrival in retracted:'''

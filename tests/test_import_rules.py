@@ -109,6 +109,7 @@ TOGGLE_HOMES = {
     "mastering": ("cratekit.master", "cratekit.modules.tools.mastering"),
     "backup": ("cratekit.backup", "cratekit.modules.tools.backup"),
     "skills": ("cratekit.skills",),
+    "swipe": ("cratekit.swipe",),
 }
 
 #: The most distinct core names feature packages may use between them: 437 on the commit

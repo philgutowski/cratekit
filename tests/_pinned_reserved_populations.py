@@ -41,6 +41,8 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'auth-failed',
     'awaiting-human-action',
     'awaiting-import',
+    'favorites-add-invalid',  # 2026-12-01, U989: favorites add given rows or a date it cannot read.
+    'favorites-row-unknown',  # 2026-12-01, U989: favorites add given a row no live track is.
     # 2026-10-12, U138: the session's age rule refusal joined.
     'backup-acknowledgment-backup-too-old',
     'backup-acknowledgment-missing',
@@ -237,6 +239,9 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'snapshot-store-full',
     'soft-delete-marker-unreadable',
     'staging-held',  # 2026-11-21, U293: one pass stages at a time.
+    'swipe-batch-invalid',  # 2026-12-01, U985: a phone's batch refused whole.
+    'swipe-playlist-unknown',  # 2026-12-01, U986: a deal named no live playlist.
+    'swipe-store-unusable',  # 2026-12-01, U985: the swipe answers store.
     'sync-artifacts-unusable',
     'sync-mark-record-unusable',
     'sync-marks-blocked',

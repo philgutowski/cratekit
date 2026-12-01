@@ -97,8 +97,10 @@ KEBAB_LITERALS = {
         'export-set-ambiguous',
         # 2026-10-13, U140: the set rename's refusal joined.
         'export-set-rename-unresolved',
+        'favorites-add-invalid',  # 2026-12-01, U989
         'favorites-class-undeclared',
         'favorites-pink-colour-missing',
+        'favorites-row-unknown',  # 2026-12-01, U989
         'favorites-source-missing',
         'fork-refused',  # 2026-11-30, U975
         'gate-not-reached',  # 2026-11-06, R-1349
@@ -258,6 +260,9 @@ KEBAB_LITERALS = {
         'source-missing',
         'source-unsupported',
         'staging-held',  # 2026-11-21, U293
+        'swipe-batch-invalid',  # 2026-12-01, U985
+        'swipe-playlist-unknown',  # 2026-12-01, U986
+        'swipe-store-unusable',  # 2026-12-01, U985
         'sync-artifacts-unusable',
         'sync-mark-record-unusable',
         'sync-marks-blocked',

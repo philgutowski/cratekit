@@ -708,6 +708,12 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # An export or decision store unusable. Not config's slug: the file is
         # data a person may have carried between machines.
         "review-file-unusable": ExitCode.PRECONDITION,
+        # U985. A phone's batch with one malformed answer is refused whole.
+        "swipe-batch-invalid": ExitCode.PRECONDITION,
+        # U985. The answers store unusable, or a state moved from a settled answer.
+        "swipe-store-unusable": ExitCode.PRECONDITION,
+        # U986. A deal named a playlist id that is not a live plain playlist.
+        "swipe-playlist-unknown": ExitCode.PRECONDITION,
         "backup-acknowledgment-missing": ExitCode.ACK_REQUIRED,
         # U8. No controlling terminal to mint the acknowledgment; that caller is
         # the one R34 forbids from satisfying this gate.
@@ -1137,6 +1143,10 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # ── R-228's refusal ──
         # No live Pink colour row, so the favourites sweep cannot tell pink rows.
         "favorites-pink-colour-missing": ExitCode.PRECONDITION,
+        # ── U989's refusals ──
+        # ``favorites add`` named a row no live track is, or rows or a date it cannot read.
+        "favorites-row-unknown": ExitCode.PRECONDITION,
+        "favorites-add-invalid": ExitCode.PRECONDITION,
         # ── U123's refusals ──
         # ``label heard`` was given a year or date that is not one.
         "label-heard-invalid": ExitCode.PRECONDITION,

@@ -1360,6 +1360,8 @@ longer holds.
 ```bash
 crate sync favorites --export /path/to/collection-export.xml
 crate favorites backfill
+crate favorites add ROW_ID [--date YYYY-MM-DD]
+crate favorites add --rows FILE [--date YYYY-MM-DD]
 crate favorites refresh
 crate favorites split
 crate favorites order
@@ -1370,12 +1372,96 @@ crate favorites order
 | `sync favorites` | Hearts the library's favourites on the account. Add only; writes nothing locally. |
 | `intake playlist favorites` | Queues hearts the library does not own for acquisition. |
 | `favorites backfill` | Puts every owned heart into All Favorites and its month playlist, coloured Pink when uncoloured. Adds only. |
+| `favorites add` | Makes the row named by id, or the rows listed one per line in `--rows FILE`, favourites as a landed heart is: All Favorites, the month of `--date` (today in UTC when absent), Pink when uncoloured, and the genre folder's Favorites. Adds only. A row already in all of them, coloured, plans nothing and opens no gate; an id naming no live track refuses before the gate, and so does a routing tree not cut over, or not converged when the genre half would run. The genre half also adds what other favourites are owed, counted on the gate. |
 | `favorites refresh` | Makes each genre folder's Favorites playlist mirror All Favorites. |
 | `favorites split` | Splits quarter playlists into month playlists and retires the emptied quarters. |
 | `favorites order` | Orders the folder: All Favorites, months newest first, `Undated`, then the rest as they were. Positions only. |
 
 A landing that places a heart colours it Pink in the same write. A colour you
 set by hand is never overwritten. Nothing un-hearts or un-colours.
+
+### Answers from a phone
+
+The swipe app (idea #1148) is being built. Its first piece is where the
+answers land: with the `swipe` module on, a batch of answers a phone gave is
+recorded, and listed by where each stands, and a phone is dealt its next
+tracks. Nothing yet applies an answer, so recording one changes nothing in
+rekordbox. The module is on in
+the `full` profile, or set `modules.swipe = true` in the configuration.
+
+```bash
+crate swipe record batch.json
+crate swipe verdicts --state waiting
+```
+
+- **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
+  each answer naming its `phone`, an `id` the phone made, the row it was shown
+  (`content_id`, `artist`, `title`, `location`), its `kind` and the
+  `phone_time` with its offset. Kinds are `like`, `dislike`, `skip`,
+  `favorite`, `undo`, `vocals` with a `value` of `yes` or `no`, and `genre`
+  with `verified` or a genre the active taxonomy declares.
+- **Whole or not at all.** One malformed answer, an unknown kind, an unknown
+  genre or an answer with no phone refuses the whole batch and records
+  nothing. A batch sent twice is recorded once.
+- **Which answer stands.** For the four swipes, the latest by the phone's own
+  time wins on a row across every phone, a tie going to the one that arrived
+  later. Vocals and genre each keep their own latest. Every answer stays in
+  the history.
+- **Undo.** Retracts that phone's last swipe on the row made at or before it, while
+  it waits; one already applied is not undone, and the reply says so. A batch
+  is taken in the phones' time order, and a swipe that arrives after the undo
+  its phone made later is recorded as undone.
+- **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
+  its reason. The answers live in `.cratekit/local/swipe/`, a restore
+  leaves them as they are, and a fork starts without them.
+
+```bash
+crate swipe playlists
+crate swipe deal phone-a --count 20 --playlist 1234
+```
+
+- **Playlists.** The library's playlist tree as JSON, each node with its id,
+  name, kind (`playlist`, `folder`, `smart`, or `unknown` for a node that
+  records none) and, for a playlist, how many
+  live tracks it holds. Read from a copy of the database, with rekordbox
+  closed.
+- **Dealing.** A phone's next tracks, from the whole library or one playlist
+  by its id, each with its row id, artist, title, genre, file location, the
+  model's vocals answer, any hand answer from a phone, and whether it is Pink.
+  Tracks this phone never swiped come first, shuffled; then those whose wait
+  has lapsed, the longest lapsed first. Each phone has its own deck and waits.
+  `--seed` repeats a shuffle.
+- **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
+  was kept 365, counted from the phone's own time of the swipe; a vocals or
+  genre answer alone starts none. A track whose latest swipe from any phone is
+  a dislike still waiting, or applied, is never dealt, nor is one removed from
+  the collection. A track dealt to a phone and not swiped there is held back
+  for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
+
+```bash
+crate swipe clips --playlist 1234
+crate swipe clips --all
+crate swipe clips status
+crate swipe clips --all --prune
+```
+
+- **Clips.** `swipe clips` cuts a thirty second clip and a cover for each row
+  of one playlist, named by its identifier, or of the whole library, so the
+  swipe app plays tracks without the DJ volume. The clip starts about ten
+  seconds before the drop that ends the first breakdown (else the loudest
+  thirty seconds of the middle), fades in and out, and is AAC in an `.m4a` a
+  phone's browser plays; the cover is the file's embedded picture as a 600
+  pixel JPEG, and a track with none is listed. Clips live in the
+  installation's state folder, never on the DJ volume or in the library's
+  `.cratekit/`, and carry no tags, no tempo and no BPM. The source files are
+  only read. A row already cut is skipped unless its file changed size or
+  date, so a stopped run picks up where it left off and a second run cuts
+  nothing. A file that will not decode is listed and passed over. The DJ
+  volume away refuses before anything is made, and ffmpeg missing refuses with
+  doctor's remedy. `status` counts the clips and covers and their sizes, and
+  reads only the cache. `--prune` removes the clips of rows no longer in the
+  library; otherwise a clip goes only when its file changed and then would not
+  cut, since it is the old file's.
 
 ### Organize
 
@@ -1901,32 +1987,6 @@ crate metadata mytags-vocals [--apply]
 - `metadata mytags-vocals` plans My Tags from vocal scores; `--apply` writes
   them.
 
-### Cut clips for the swipe app
-
-```bash
-crate swipe clips --playlist 12345678
-crate swipe clips --all
-crate swipe clips status
-crate swipe clips --all --prune
-```
-
-`swipe clips` cuts a thirty second clip and a cover for each row of one
-playlist, named by its identifier, or of the whole library, so the swipe app
-plays tracks without the DJ volume. The clip starts about ten seconds before
-the drop that ends the first breakdown (else the loudest thirty seconds of the
-middle), fades in and out, and is AAC in an `.m4a` a phone's browser plays; the
-cover is the file's embedded picture as a 600 pixel JPEG, and a track with
-none is listed. Clips live in the installation's state folder, never on the DJ
-volume or in the library's `.cratekit/`, and carry no tags, no tempo and no
-BPM. The source files are only read. A row already cut is skipped unless its
-file changed size or date, so a stopped run picks up where it left off and a
-second run cuts nothing. A file that will not decode is listed and passed
-over. The DJ volume away refuses before anything is made, and ffmpeg missing
-refuses with doctor's remedy. `status` counts the clips and covers and their
-sizes, and reads only the cache. `--prune` removes the clips of rows no longer
-in the library; otherwise a clip goes only when its file changed and then
-would not cut, since it is the old file's.
-
 ### Build a set, master a recording
 
 ```bash
@@ -2173,7 +2233,7 @@ crate fork --target /path/to/second-drive --drive-name source
   a carried record stores are moved onto the new drive.
 - **What it leaves.** Nothing of the first person's accounts: no playlist
   pairs, outbound record, source or label watermarks, mark record, favorites
-  state, review queue or Bandcamp record. Nothing of this drive's history or
+  state, review queue, phone answers or Bandcamp record. Nothing of this drive's history or
   backups either: no session log, snapshots, backup facts or
   acknowledgment, undo logs or caches. Nothing from this Mac's configuration
   or keychain. Each state entry declares which of the three it is, travels,
@@ -2296,6 +2356,7 @@ without one; the menu bar app answers as `app`.
 | `sync.removed.retire` | retire | `sync removed --retire` |
 | `inbox.analyzed.approve` | apply | `inbox analyzed` |
 | `favorites.backfill.approve` | approve | `favorites backfill` |
+| `favorites.add.approve` | approve | `favorites add` |
 | `favorites.refresh.approve` | approve | `favorites refresh` |
 | `favorites.split.approve` | approve | `favorites split` |
 | `favorites.order.approve` | approve | `favorites order` |
@@ -2486,7 +2547,7 @@ The configuration is TOML. `crate setup` writes it. Its sections are
 `[library]`, `[paths]`, `[profile]`, `[modules]` (one toggle per module, which
 wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 `[analysis]`, `[rekordbox]`, `[backup]`, `[reports]`, `[outbound]`,
-`[recognition]`, `[provider]` and `[labels]`. Every key, with its default
+`[recognition]`, `[provider]`, `[labels]` and `[swipe]`. Every key, with its default
 (required keys have none, and setup asks for each):
 
 | Key | Default |
@@ -2545,6 +2606,13 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `provider.night_calls_per_hour` | 600 (the hour the night pass holds the account to) |
 | `labels.offer_per_sweep` | 10 |
 | `labels.new_playlist_age_days` | 30 |
+| `swipe.skip_days` | 7 |
+| `swipe.like_days` | 180 |
+| `swipe.favorite_days` | 365 |
+| `swipe.dislike_kept_days` | 365 |
+| `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
+
+Each `swipe` wait is a whole number of days from 1 to 3650.
 
 An ISRC answer is shared by every verb, so a rehearsal and the live run pay
 for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point
