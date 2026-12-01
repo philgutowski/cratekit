@@ -1,10 +1,12 @@
 """The library's record of what each phone answered: kept whole, never rewritten.
 
 One SQLite store in the declared ``swipe_answers`` directory, opened through
-``core.private_store`` (by way of ``core.review``) on the review queue's pragmas: owner only, ``synchronous
-=FULL``, every write one immediate transaction, so a batch is recorded whole or
-not at all. A row is never deleted and its answer never edited; the only column
-that moves is an answer's state, through :func:`settle`, from ``waiting`` only.
+``core.private_store`` (by way of ``core.review``) on the review queue's
+pragmas: owner only, ``synchronous=FULL``, every write one immediate
+transaction, so a batch is recorded whole or not at all. A row is never deleted
+and its answer never edited. A state moves from ``waiting`` only: through
+:func:`settle`, the one function an applier calls, or by an undo retracting a
+waiting swipe, which passes the same guard.
 
 Layer: modules. It opens no rekordbox database and writes nothing outside its
 own directory.
@@ -51,6 +53,7 @@ _SCHEMA = (
         state TEXT NOT NULL,
         reason TEXT NOT NULL DEFAULT '',
         retracts INTEGER REFERENCES answers (arrival),
+        undone_by INTEGER REFERENCES answers (arrival),
         UNIQUE (phone, answer_id)
     )
     """,
@@ -66,6 +69,8 @@ NOT_UNDONE = "not undone"
 #: The reason an undo that retracted nothing gives, and a retracted swipe's.
 NOTHING_TO_UNDO = "this phone had no swipe on the row to undo"
 UNDONE_ON_PHONE = "undone on the phone"
+#: The reason a swipe gives that arrived after the undo its phone made later.
+UNDONE_BEFORE_ARRIVAL = "undone on the phone before it arrived"
 
 
 def _own_only(path: Path) -> None:
@@ -160,6 +165,7 @@ def _recorded(row: sqlite3.Row) -> Recorded:
         state=State(row["state"]),
         reason=row["reason"],
         retracts=row["retracts"],
+        undone_by=row["undone_by"],
     )
 
 
@@ -178,31 +184,58 @@ def standing(store: AnswerStore) -> dict[str, Latest]:
     return latest(history(store))
 
 
+_SWIPE_KINDS = tuple(sorted(str(kind) for kind in SWIPES))
+_IN_SWIPES = f"({','.join('?' * len(_SWIPE_KINDS))})"
+
+
 def _undo_target(conn: sqlite3.Connection, answer: Answer) -> sqlite3.Row | None:
-    """This phone's last swipe on the row that no undo has retracted."""
-    kinds = sorted(str(kind) for kind in SWIPES)
+    """This phone's last swipe on the row, made no later than the undo, that no
+    undo has taken back. A swipe made after the undo is never its target."""
     return conn.execute(
         f"""
         SELECT * FROM answers AS a
-        WHERE a.phone = ? AND a.content_id = ? AND a.kind IN ({",".join("?" * len(kinds))})
+        WHERE a.phone = ? AND a.content_id = ? AND a.kind IN {_IN_SWIPES}
+          AND a.phone_time <= ? AND a.undone_by IS NULL
           AND NOT EXISTS (SELECT 1 FROM answers AS u WHERE u.retracts = a.arrival)
         ORDER BY a.phone_time DESC, a.arrival DESC LIMIT 1
         """,
-        (answer.phone, answer.content_id, *kinds),
+        (answer.phone, answer.content_id, *_SWIPE_KINDS, answer.phone_time),
+    ).fetchone()
+
+
+def _early_undo(conn: sqlite3.Connection, answer: Answer) -> sqlite3.Row | None:
+    """An undo this phone made after this swipe that arrived first and found
+    nothing to take back, with no other swipe of the phone's between the two.
+    The swipe a delayed delivery brings is the one the person undid."""
+    return conn.execute(
+        f"""
+        SELECT * FROM answers AS u
+        WHERE u.phone = ? AND u.content_id = ? AND u.kind = ? AND u.phone_time >= ?
+          AND u.retracts IS NULL AND u.reason = ?
+          AND NOT EXISTS (SELECT 1 FROM answers AS t WHERE t.undone_by = u.arrival)
+          AND NOT EXISTS (
+            SELECT 1 FROM answers AS s
+            WHERE s.phone = u.phone AND s.content_id = u.content_id AND s.kind IN {_IN_SWIPES}
+              AND s.phone_time > ? AND s.phone_time <= u.phone_time)
+        ORDER BY u.phone_time ASC, u.arrival ASC LIMIT 1
+        """,
+        (answer.phone, answer.content_id, str(Kind.UNDO), answer.phone_time, NOTHING_TO_UNDO,
+         *_SWIPE_KINDS, answer.phone_time),
     ).fetchone()
 
 
 def _insert(conn: sqlite3.Connection, answer: Answer, *, state: State, reason: str,
-            retracts: int | None, now: str) -> int:
+            retracts: int | None, now: str, undone_by: int | None = None) -> int:
     cursor = conn.execute(
         """
         INSERT INTO answers (phone, answer_id, content_id, artist, title, location, kind,
-                             value, phone_time, recorded_at, state, reason, retracts)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                             value, phone_time, recorded_at, state, reason, retracts,
+                             undone_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (answer.phone, answer.answer_id, answer.content_id, answer.artist, answer.title,
          answer.location, str(answer.kind), answer.value, answer.phone_time, now,
-         str(state), reason, retracts),
+         str(state), reason, retracts, undone_by),
     )
     return int(cursor.lastrowid)
 
@@ -214,54 +247,66 @@ def _same(row: sqlite3.Row, answer: Answer) -> bool:
 def record(store: AnswerStore, answers: Sequence[Answer], *, now: str) -> tuple[Reply, ...]:
     """Record a parsed batch in one transaction, and say what became of each answer.
 
-    An answer whose ``(phone, id)`` is already held is recorded once: the reply
-    says so. The same id naming a different answer refuses the batch whole. An
-    undo retracts that phone's last swipe on the row while it waits, moving it
-    to ``no effect`` through :func:`settle`'s rule; one already settled is not
-    undone, and the reply says why.
+    The batch is taken in the phones' time order, so an undo meets the swipes
+    made before it. An answer whose ``(phone, id)`` is already held is recorded
+    once: the reply says so, with what became of it. The same id naming a
+    different answer refuses the batch whole. An undo retracts that phone's last
+    swipe on the row made before it, while it waits, moving it to ``no effect``
+    by :func:`settle`'s guard; one already settled is not undone, and the reply
+    says why. A swipe that arrives after the undo its phone made later is
+    recorded as undone.
     """
-    replies: list[Reply] = []
+    replies: dict[int, Reply] = {}
+    order = sorted(range(len(answers)), key=lambda index: answers[index].phone_time)
     with store.immediate() as conn:
-        for answer in answers:
-            held = conn.execute(
-                "SELECT * FROM answers WHERE phone = ? AND answer_id = ?",
-                (answer.phone, answer.answer_id),
-            ).fetchone()
-            if held is not None:
-                if not _same(held, answer):
-                    raise refuse(
-                        "swipe-batch-invalid",
-                        f"the id {answer.answer_id!r} from phone {answer.phone!r} already "
-                        f"names a different answer, so the whole batch was refused and "
-                        f"nothing in it was recorded",
-                        steps=("give each answer on a phone its own id",),
-                        origin=_ORIGIN, detail={"phone": answer.phone, "id": answer.answer_id},
-                    )
-                replies.append(Reply(answer.phone, answer.answer_id, ALREADY_RECORDED))
-                continue
-            if answer.kind is not Kind.UNDO:
-                _insert(conn, answer, state=State.WAITING, reason="", retracts=None, now=now)
-                replies.append(Reply(answer.phone, answer.answer_id, RECORDED))
-                continue
-            target = _undo_target(conn, answer)
-            if target is None:
-                _insert(conn, answer, state=State.NO_EFFECT, reason=NOTHING_TO_UNDO,
-                        retracts=None, now=now)
-                replies.append(Reply(answer.phone, answer.answer_id, NOT_UNDONE, NOTHING_TO_UNDO))
-                continue
-            if target["state"] != State.WAITING:
-                why = (f"the swipe {target['answer_id']!r} is already {target['state']}, "
-                       f"and an answer already applied cannot be undone")
-                _insert(conn, answer, state=State.NO_EFFECT, reason=why, retracts=None, now=now)
-                replies.append(Reply(answer.phone, answer.answer_id, NOT_UNDONE, why))
-                continue
-            _insert(conn, answer, state=State.APPLIED,
-                    reason=f"retracted {target['answer_id']!r}",
-                    retracts=int(target["arrival"]), now=now)
-            _move(conn, (int(target["arrival"]),), State.NO_EFFECT, UNDONE_ON_PHONE)
-            replies.append(Reply(answer.phone, answer.answer_id, UNDONE,
-                                 f"retracted {target['answer_id']!r}"))
-    return tuple(replies)
+        for index in order:
+            answer = answers[index]
+            replies[index] = _record_one(conn, answer, now)
+    return tuple(replies[index] for index in range(len(answers)))
+
+
+def _record_one(conn: sqlite3.Connection, answer: Answer, now: str) -> Reply:
+    """One answer, inside the batch's transaction."""
+    held = conn.execute(
+        "SELECT * FROM answers WHERE phone = ? AND answer_id = ?",
+        (answer.phone, answer.answer_id),
+    ).fetchone()
+    if held is not None:
+        if not _same(held, answer):
+            raise refuse(
+                "swipe-batch-invalid",
+                f"the id {answer.answer_id!r} from phone {answer.phone!r} already "
+                f"names a different answer, so the whole batch was refused and "
+                f"nothing in it was recorded",
+                steps=("give each answer on a phone its own id",),
+                origin=_ORIGIN, detail={"phone": answer.phone, "id": answer.answer_id},
+            )
+        # What became of it, so a resent undo still says whether it undid anything.
+        return Reply(answer.phone, answer.answer_id, ALREADY_RECORDED, held["reason"])
+    if answer.kind in SWIPES:
+        early = _early_undo(conn, answer)
+        if early is not None:
+            _insert(conn, answer, state=State.NO_EFFECT, reason=UNDONE_BEFORE_ARRIVAL,
+                    retracts=None, now=now, undone_by=int(early["arrival"]))
+            return Reply(answer.phone, answer.answer_id, RECORDED, UNDONE_BEFORE_ARRIVAL)
+    if answer.kind is not Kind.UNDO:
+        _insert(conn, answer, state=State.WAITING, reason="", retracts=None, now=now)
+        return Reply(answer.phone, answer.answer_id, RECORDED)
+    target = _undo_target(conn, answer)
+    if target is None:
+        _insert(conn, answer, state=State.NO_EFFECT, reason=NOTHING_TO_UNDO,
+                retracts=None, now=now)
+        return Reply(answer.phone, answer.answer_id, NOT_UNDONE, NOTHING_TO_UNDO)
+    if target["state"] != State.WAITING:
+        why = (f"the swipe {target['answer_id']!r} is already {target['state']}, "
+               f"and an answer already settled cannot be undone")
+        _insert(conn, answer, state=State.NO_EFFECT, reason=why, retracts=None, now=now)
+        return Reply(answer.phone, answer.answer_id, NOT_UNDONE, why)
+    _insert(conn, answer, state=State.APPLIED,
+            reason=f"retracted {target['answer_id']!r}",
+            retracts=int(target["arrival"]), now=now)
+    _move(conn, (int(target["arrival"]),), State.NO_EFFECT, UNDONE_ON_PHONE)
+    return Reply(answer.phone, answer.answer_id, UNDONE, f"retracted {target['answer_id']!r}")
 
 
 def _move(conn: sqlite3.Connection, arrivals: Iterable[int], state: State, reason: str) -> None:
@@ -304,6 +349,6 @@ def settle(store: AnswerStore, arrivals: Iterable[int], state: State, reason: st
 
 __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "SCHEMA_VERSION",
-    "STORE_FILENAME", "UNDONE", "UNDONE_ON_PHONE", "AnswerStore", "Reply", "history",
+    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply", "history",
     "open_store", "record", "settle", "standing", "store_path",
 ]

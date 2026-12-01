@@ -82,6 +82,7 @@ def _shown(recorded: answers.Recorded) -> dict[str, Any]:
         "location": answer.location, "kind": str(answer.kind), "value": answer.value,
         "phone_time": answer.phone_time, "state": str(recorded.state),
         "reason": recorded.reason, "retracts": recorded.retracts,
+        "undone_by": recorded.undone_by,
     }
 
 

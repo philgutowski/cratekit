@@ -50,7 +50,8 @@ GENRE_VERIFIED = "verified"
 
 
 class State(StrEnum):
-    """Where an answer stands. Only ``store.settle`` moves one, from waiting."""
+    """Where an answer stands. ``store.settle`` moves one, from waiting only, for an
+    applier; the one other move is an undo retracting a waiting swipe."""
 
     WAITING = "waiting"
     APPLIED = "applied"
@@ -93,6 +94,9 @@ class Recorded:
     reason: str = ""
     #: The arrival this undo retracted, or None.
     retracts: int | None = None
+    #: The undo that had already arrived when this swipe, made before it, came:
+    #: the swipe was undone on the phone before it reached the Mac. Or None.
+    undone_by: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,8 +192,8 @@ def genres_named(text: str) -> bool:
     try:
         document = json.loads(text)
         return any(
-            isinstance(raw, Mapping) and raw.get("kind") == Kind.GENRE
-            and raw.get("value") != GENRE_VERIFIED
+            isinstance(raw, Mapping) and str(raw.get("kind") or "").strip() == Kind.GENRE
+            and str(raw.get("value") or "").strip() != GENRE_VERIFIED
             for raw in document.get("answers") or ()
         )
     except (ValueError, AttributeError, TypeError):
@@ -205,7 +209,7 @@ def parse_batch(text: str, is_genre: Callable[[str], bool]) -> tuple[Answer, ...
     if not isinstance(document, Mapping):
         raise _invalid("it is not a JSON object", None)
     version = document.get("version")
-    if version != BATCH_VERSION or isinstance(version, bool):
+    if type(version) is not int or version != BATCH_VERSION:
         raise _invalid(
             f"its version {version!r} is not {BATCH_VERSION}, the one this build reads",
             None, {"version": version},
@@ -241,7 +245,7 @@ def latest(history: Iterable[Recorded]) -> dict[str, Latest]:
     best: dict[str, dict[str, Recorded]] = {}
     for recorded in rows:
         kind = recorded.answer.kind
-        if kind is Kind.UNDO or recorded.arrival in retracted:
+        if kind is Kind.UNDO or recorded.arrival in retracted or recorded.undone_by is not None:
             continue
         slot = "swipe" if kind in SWIPES else str(kind)
         held = best.setdefault(recorded.answer.content_id, {})

@@ -64,6 +64,7 @@ def test_a_batch_recorded_twice_is_one_set_of_answers(held):
     again = _record(held, *raws)
     assert [r.outcome for r in first] == [store.RECORDED, store.RECORDED]
     assert [r.outcome for r in again] == [store.ALREADY_RECORDED, store.ALREADY_RECORDED]
+    assert [r.detail for r in again] == ["", ""]
     assert len(store.history(held)) == 2
 
 
@@ -147,7 +148,7 @@ def test_an_undo_refuses_an_applied_swipe_and_says_so(held):
     store.settle(held, [store.history(held)[0].arrival], State.APPLIED)
     reply = _record(held, _answer("a2", "undo", at="2026-12-01T10:01:00Z"))
     assert reply[0].outcome == store.NOT_UNDONE
-    assert "cannot be undone" in reply[0].detail
+    assert "already applied" in reply[0].detail and "cannot be undone" in reply[0].detail
     assert _id_of(store.standing(held)["101"].swipe) == "a1"
     assert store.history(held)[0].state is State.APPLIED
 
@@ -164,6 +165,64 @@ def test_an_undo_leaves_vocals_and_genre_alone(held):
     reply = _record(held, _answer("a2", "undo", at="2026-12-01T10:01:00Z"))
     assert reply[0].outcome == store.NOT_UNDONE
     assert _id_of(store.standing(held)["101"].vocals) == "a1"
+
+
+def test_an_undo_never_retracts_a_swipe_made_after_it(held):
+    """Round one's finding: the favorite came later, so the dislike is what was undone."""
+    _record(held, _answer("f1", "favorite", at="2026-12-01T10:10:00Z"))
+    reply = _record(held, _answer("d1", "dislike", at="2026-12-01T10:03:00Z"),
+                    _answer("u1", "undo", at="2026-12-01T10:05:00Z"))
+    assert reply[1].detail == "retracted 'd1'"
+    assert _id_of(store.standing(held)["101"].swipe) == "f1"
+
+
+def test_a_batch_is_taken_in_the_phones_time_order(held):
+    reply = _record(held, _answer("u1", "undo", at="2026-12-01T10:05:00Z"),
+                    _answer("d1", "dislike", at="2026-12-01T10:03:00Z"))
+    assert [r.answer_id for r in reply] == ["u1", "d1"], "replies keep the batch's order"
+    assert reply[0].outcome == store.UNDONE
+    assert store.standing(held) == {}
+
+
+def test_a_swipe_arriving_after_its_undo_is_recorded_as_undone(held):
+    _record(held, _answer("u1", "undo", at="2026-12-01T10:05:00Z"))
+    reply = _record(held, _answer("d1", "dislike", at="2026-12-01T10:03:00Z"))
+    assert (reply[0].outcome, reply[0].detail) == (store.RECORDED, store.UNDONE_BEFORE_ARRIVAL)
+    undone = store.history(held)[1]
+    assert (undone.state, undone.undone_by) == (State.NO_EFFECT, store.history(held)[0].arrival)
+    assert store.standing(held) == {}
+    # The undo is spent: a second late swipe stands, and so does one made after it.
+    _record(held, _answer("d0", "like", at="2026-12-01T10:01:00Z"),
+            _answer("d9", "skip", at="2026-12-01T10:09:00Z"))
+    assert _id_of(store.standing(held)["101"].swipe) == "d9"
+    assert {r.answer.answer_id: r.state for r in store.history(held)}["d0"] is State.WAITING
+
+
+def test_a_late_swipe_is_not_undone_when_a_later_swipe_sits_between(held):
+    """The undo took back the phone's last swipe before it, so an earlier one stands."""
+    _record(held, _answer("u1", "undo", at="2026-12-01T10:05:00Z"))
+    _record(held, _answer("s1", "skip", at="2026-12-01T10:04:00Z"))
+    reply = _record(held, _answer("d1", "dislike", at="2026-12-01T10:03:00Z"))
+    assert reply[0].detail == ""
+    assert _id_of(store.standing(held)["101"].swipe) == "d1"
+    assert {r.answer.answer_id: r.reason for r in store.history(held)}["s1"] == (
+        store.UNDONE_BEFORE_ARRIVAL)
+
+
+def test_two_undos_take_back_two_swipes(held):
+    _record(held, _answer("a1", "like", at="2026-12-01T10:00:00Z"),
+            _answer("a2", "dislike", at="2026-12-01T10:01:00Z"),
+            _answer("a3", "favorite", at="2026-12-01T10:02:00Z"),
+            _answer("u1", "undo", at="2026-12-01T10:03:00Z"),
+            _answer("u2", "undo", at="2026-12-01T10:04:00Z"))
+    assert _id_of(store.standing(held)["101"].swipe) == "a1"
+
+
+def test_a_resent_undo_still_says_what_it_did(held):
+    raws = (_answer("a1", "dislike"), _answer("u1", "undo", at="2026-12-01T10:01:00Z"))
+    _record(held, *raws)
+    again = _record(held, *raws)
+    assert again[1].detail == "retracted 'a1'"
 
 
 # ── settle, the one function that moves a state ──────────────────────────────
@@ -231,6 +290,7 @@ def test_a_malformed_answer_refuses_the_whole_batch(held, bad, says):
 @pytest.mark.parametrize(("text", "says"), [
     ("{", "not JSON"), ("[]", "not a JSON object"),
     (_batch(_answer("a1"), version=2), "version"), (_batch(_answer("a1"), version=True), "version"),
+    (_batch(_answer("a1"), version=1.0), "version"),
     (json.dumps({"version": 1}), "no list of answers"),
 ])
 def test_a_malformed_batch_is_refused(text, says):
@@ -243,6 +303,7 @@ def test_genres_named_only_for_a_genre_other_than_verified():
     assert not answers.genres_named(_batch(_answer("a1", "genre", value="verified")))
     assert not answers.genres_named(_batch(_answer("a1", "like")))
     assert not answers.genres_named("{")
+    assert answers.genres_named(_batch(_answer("a1", " genre ", value="Synth Genre")))
 
 
 # ── the store itself ─────────────────────────────────────────────────────────

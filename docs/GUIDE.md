@@ -1391,11 +1391,13 @@ crate swipe verdicts --state waiting
   time wins on a row across every phone, a tie going to the one that arrived
   later. Vocals and genre each keep their own latest. Every answer stays in
   the history.
-- **Undo.** Retracts that phone's last swipe on the row while it waits; one
-  already applied is not undone, and the reply says so.
+- **Undo.** Retracts that phone's last swipe on the row made before it, while
+  it waits; one already applied is not undone, and the reply says so. A batch
+  is taken in the phones' time order, and a swipe that arrives after the undo
+  its phone made later is recorded as undone.
 - **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
-  its reason. The answers live in `.cratekit/swipe/` and a fork starts
-  without them.
+  its reason. The answers live in `.cratekit/local/swipe/`, a restore
+  leaves them as they are, and a fork starts without them.
 
 ### Organize
 
