@@ -269,6 +269,7 @@ def validate(data: Mapping) -> list[str]:
     problems += _validate_recognition(data)
     problems += _validate_provider(data)
     problems += _validate_labels(data)
+    problems += _validate_swipe(data)
 
     return problems
 
@@ -297,6 +298,21 @@ def _validate_labels(data: Mapping) -> list[str]:
             f"playlist may sit before organize reports it, found {age!r}."
         ]
     return []
+
+
+def _validate_swipe(data: Mapping) -> list[str]:
+    """The swipe app's waits (U986), each a whole number of days from one up.
+
+    Zero is refused, since a wait of none deals a judged track straight back.
+    """
+    problems: list[str] = []
+    for name in ("skip_days", "like_days", "favorite_days", "dislike_kept_days",
+                 "unanswered_days"):
+        key = f"swipe.{name}"
+        days = _dig(data, key)
+        if days is not None and (not isinstance(days, int) or isinstance(days, bool) or days < 1):
+            problems.append(f"{key} must be a positive whole number of days, found {days!r}.")
+    return problems
 
 
 def _validate_provider(data: Mapping) -> list[str]:

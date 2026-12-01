@@ -1381,8 +1381,9 @@ set by hand is never overwritten. Nothing un-hearts or un-colours.
 
 The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
-recorded, and listed by where each stands. Nothing yet deals a deck or applies
-an answer, so recording one changes nothing in rekordbox. The module is on in
+recorded, and listed by where each stands, and a phone is dealt its next
+tracks. Nothing yet applies an answer, so recording one changes nothing in
+rekordbox. The module is on in
 the `full` profile, or set `modules.swipe = true` in the configuration.
 
 ```bash
@@ -1410,6 +1411,28 @@ crate swipe verdicts --state waiting
 - **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
   its reason. The answers live in `.cratekit/local/swipe/`, a restore
   leaves them as they are, and a fork starts without them.
+
+```bash
+crate swipe playlists
+crate swipe deal phone-a --count 20 --playlist 1234
+```
+
+- **Playlists.** The library's playlist tree as JSON, each node with its id,
+  name, kind (`playlist`, `folder` or `smart`) and, for a playlist, how many
+  live tracks it holds. Read from a copy of the database, with rekordbox
+  closed.
+- **Dealing.** A phone's next tracks, from the whole library or one playlist
+  by its id, each with its row id, artist, title, genre, file location, the
+  model's vocals answer, any hand answer from a phone, and whether it is Pink.
+  Tracks this phone never swiped come first, shuffled; then those whose wait
+  has lapsed, the longest lapsed first. Each phone has its own deck and waits.
+  `--seed` repeats a shuffle.
+- **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
+  was kept 365, counted from the phone's own time of the swipe; a vocals or
+  genre answer alone starts none. A track whose latest swipe from any phone is
+  a dislike still waiting, or applied, is never dealt, nor is one removed from
+  the collection. A track dealt to a phone and not swiped there is held back
+  for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
 
 ### Organize
 
@@ -2553,6 +2576,11 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `provider.night_calls_per_hour` | 600 (the hour the night pass holds the account to) |
 | `labels.offer_per_sweep` | 10 |
 | `labels.new_playlist_age_days` | 30 |
+| `swipe.skip_days` | 7 |
+| `swipe.like_days` | 180 |
+| `swipe.favorite_days` | 365 |
+| `swipe.dislike_kept_days` | 365 |
+| `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
 
 An ISRC answer is shared by every verb, so a rehearsal and the live run pay
 for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point

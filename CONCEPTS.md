@@ -1380,6 +1380,13 @@ their own latest. Its state is `waiting` until an applier settles it as
 `no effect`; an undo itself is recorded settled, and so is a swipe that
 arrives after an undo its phone made later. History is never rewritten.
 
+### Swipe deal
+The tracks one phone is given next (U986): rows it never swiped first,
+shuffled, then rows whose wait has lapsed, the longest lapsed first. A wait is
+read from that phone's own standing swipe; a track dealt and not swiped there
+is held back for `swipe.unanswered_days`. What was dealt is kept beside the
+answers.
+
 ## Findings
 
 ### Residual finding

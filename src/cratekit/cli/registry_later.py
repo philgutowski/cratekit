@@ -974,4 +974,21 @@ LATER_VERBS: tuple[Entry, ...] = (
         module="cratekit.swipe.cli", builder="build_verdicts", handler_key="swipe.verdicts",
         module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
     ),
+    Entry(
+        name="swipe.playlists",
+        summary="list the library's playlist tree with live track counts, from a copy",
+        module="cratekit.swipe.deal_cli", builder="build_playlists",
+        handler_key="swipe.playlists",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        doctor_checks=("library.mounted", "rekordbox.closed"),
+    ),
+    Entry(
+        name="swipe.deal",
+        summary="deal a phone its next tracks, never judged ones first, from a copy",
+        module="cratekit.swipe.deal_cli", builder="build_deal", handler_key="swipe.deal",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed"),
+    ),
 )

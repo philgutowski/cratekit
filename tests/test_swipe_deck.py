@@ -1,0 +1,272 @@
+"""U986: a phone is dealt never judged tracks first, then those whose wait lapsed.
+
+Every name here is synthesized (D1): no real phone, track or path.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import io
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from cratekit.core import config, rb_writer
+from cratekit.core.exit_codes import ExitCode
+from cratekit.swipe import answers, deck, store
+from cratekit.swipe.answers import Kind, State
+from tests.test_config import valid_data
+
+NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+ROWS = [str(n) for n in range(101, 111)]
+
+
+def _answer(answer_id, kind="like", *, phone="phone-a", content_id="101", value="",
+            at=NOW) -> answers.Answer:
+    return answers.Answer(
+        phone=phone, answer_id=answer_id, content_id=content_id, artist="An Artist",
+        title="A Title", location="Music/a.flac", kind=Kind(kind), value=value,
+        phone_time=answers.phone_instant(at.isoformat()),
+    )
+
+
+@pytest.fixture
+def held(tmp_path):
+    with store.open_store(path=tmp_path / "swipe" / store.STORE_FILENAME) as opened:
+        yield opened
+
+
+def _record(held, *made):
+    return store.record(held, made, now=NOW.isoformat())
+
+
+def _order(held, phone="phone-a", *, now=NOW, rows=ROWS, waits=deck.Waits(), **more):
+    return deck.order(rows, store.history(held), store.dealt(held), phone=phone, now=now,
+                      waits=waits, **more)
+
+
+# ── the order, with no database ──────────────────────────────────────────────
+
+def test_never_answered_rows_precede_lapsed_ones_and_the_longest_lapsed_leads(held):
+    _record(held, _answer("a", "skip", content_id="101", at=NOW - timedelta(days=30)),
+            _answer("b", "skip", content_id="102", at=NOW - timedelta(days=8)),
+            _answer("c", "skip", content_id="103", at=NOW - timedelta(days=60)))
+    dealt = _order(held, rows=["101", "102", "103", "104", "105"])
+    assert sorted(dealt[:2]) == ["104", "105"]
+    assert dealt[2:] == ["103", "101", "102"]
+
+
+def test_the_shuffle_is_fixed_by_its_seed_and_moved_by_another(held):
+    first = _order(held, seed=7)
+    assert first == _order(held, seed=7)
+    assert sorted(first) == ROWS
+    assert any(_order(held, seed=s) != first for s in range(8, 12))
+
+
+@pytest.mark.parametrize(("kind", "days"), [
+    ("skip", 7), ("like", 180), ("favorite", 365), ("dislike", 365),
+])
+def test_each_wait_holds_a_row_to_the_day_and_releases_it_after(held, kind, days):
+    _record(held, _answer("a", kind, at=NOW))
+    if kind == "dislike":
+        store.settle(held, [store.history(held)[0].arrival], State.KEPT, "a playlist holds it")
+    rows = ["101"]
+    assert _order(held, rows=rows, now=NOW + timedelta(days=days) - timedelta(seconds=1)) == []
+    assert _order(held, rows=rows, now=NOW + timedelta(days=days)) == ["101"]
+
+
+def test_a_vocals_or_genre_answer_alone_starts_no_wait(held):
+    _record(held, _answer("a", "vocals", value="yes"), _answer("b", "genre", value="verified"))
+    assert _order(held, rows=["101"]) == ["101"]
+
+
+def test_two_phones_keep_their_own_decks(held):
+    _record(held, _answer("a", "like", phone="phone-a"))
+    assert _order(held, "phone-a", rows=["101"]) == []
+    assert _order(held, "phone-b", rows=["101"]) == ["101"]
+
+
+def test_a_removed_row_and_a_waiting_or_applied_dislike_are_never_dealt(held):
+    _record(held, _answer("a", "dislike", phone="phone-b", content_id="102"),
+            _answer("b", "dislike", phone="phone-b", content_id="103"))
+    store.settle(held, [store.history(held)[1].arrival], State.APPLIED)
+    far = NOW + timedelta(days=4000)
+    assert _order(held, "phone-a", rows=["101", "102", "103"], removed={"101"}, now=far) == []
+
+
+def test_a_later_answer_on_another_phone_lifts_a_waiting_dislike(held):
+    _record(held, _answer("a", "dislike", phone="phone-b"),
+            _answer("b", "skip", phone="phone-c", at=NOW + timedelta(minutes=1)))
+    assert _order(held, "phone-a", rows=["101"]) == ["101"]
+
+
+def test_an_undone_swipe_starts_no_wait(held):
+    _record(held, _answer("a", "like"), _answer("u", "undo", at=NOW + timedelta(seconds=1)))
+    assert _order(held, rows=["101"]) == ["101"]
+
+
+def test_a_dealt_row_is_not_dealt_again_inside_its_hold_and_is_after(held):
+    store.deal(held, phone="phone-a", rows={"101": {}}, now=NOW, waits=deck.Waits(),
+               count=5, seed=1)
+    assert _order(held, rows=["101"], now=NOW + timedelta(days=14, seconds=-1)) == []
+    assert _order(held, rows=["101"], now=NOW + timedelta(days=14)) == ["101"]
+    assert _order(held, "phone-b", rows=["101"]) == ["101"]
+
+
+def test_a_swipe_arriving_after_the_deal_answers_it(held):
+    store.deal(held, phone="phone-a", rows={"101": {}}, now=NOW, waits=deck.Waits(),
+               count=5, seed=1)
+    _record(held, _answer("a", "skip", at=NOW - timedelta(days=30)))
+    assert _order(held, rows=["101"]) == ["101"]
+
+
+def test_a_swipe_from_before_the_deal_does_not_answer_it(held):
+    _record(held, _answer("a", "skip", at=NOW - timedelta(days=30)))
+    store.deal(held, phone="phone-a", rows={"101": {}}, now=NOW, waits=deck.Waits(),
+               count=5, seed=1)
+    assert _order(held, rows=["101"]) == []
+
+
+def test_an_empty_deck_answers_empty(held):
+    assert _order(held, rows=[]) == []
+    chosen, left, _standing = store.deal(held, phone="phone-a", rows={}, now=NOW,
+                                         waits=deck.Waits(), count=5, seed=1)
+    assert (chosen, left) == ([], 0)
+
+
+def test_a_changed_wait_is_honoured(held):
+    _record(held, _answer("a", "skip"))
+    short = deck.Waits(skip=2)
+    assert _order(held, rows=["101"], now=NOW + timedelta(days=2), waits=short) == ["101"]
+    assert _order(held, rows=["101"], now=NOW + timedelta(days=2)) == []
+
+
+def test_a_deal_takes_the_count_and_says_how_many_are_left(held):
+    rows = {cid: {} for cid in ROWS}
+    chosen, left, _ = store.deal(held, phone="phone-a", rows=rows, now=NOW,
+                                 waits=deck.Waits(), count=3, seed=1)
+    assert len(chosen) == 3 and left == 7
+    again, left, _ = store.deal(held, phone="phone-a", rows=rows, now=NOW,
+                                waits=deck.Waits(), count=30, seed=1)
+    assert sorted(again) == sorted(set(ROWS) - set(chosen)) and left == 0
+
+
+# ── the settings ─────────────────────────────────────────────────────────────
+
+def test_the_settings_default_to_the_cards_waits_and_refuse_a_day_below_one():
+    held = config.SwipeConfig()
+    assert (held.skip_days, held.like_days, held.favorite_days, held.dislike_kept_days,
+            held.unanswered_days) == (7, 180, 365, 365, 14)
+    assert config._validate_swipe({"swipe": {"skip_days": 0}})
+    assert config._validate_swipe({"swipe": {"like_days": True}})
+    assert config._validate_swipe({"swipe": {"skip_days": 3}}) == []
+
+
+# ── the verbs, on a disposable database built by the test ────────────────────
+
+@pytest.fixture
+def library(tmp_path, monkeypatch):
+    from pyrekordbox.db6 import tables
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from tests.test_rb_writer_db import _build_disposable_database, _row
+
+    root = tmp_path / "library"
+    (root / "db").mkdir(parents=True)
+    (root / "Music").mkdir(parents=True)
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(root))
+    on_disk = config.from_dict(valid_data(root, profile={"name": "custom"},
+                                          modules={"swipe": True}))
+    on_disk = dataclasses.replace(on_disk, swipe=config.SwipeConfig(skip_days=3))
+    config.save(on_disk)
+    config.reset_cache()
+    target = root / "disposable" / "master.db"
+    _build_disposable_database(target)
+    engine = create_engine(f"sqlite:///{target}")
+    with Session(engine) as session:
+        session.add(_row(tables.DjmdColor, ID="1", ColorCode=1, SortKey=1, Commnt="Pink"))
+        session.add(_row(tables.DjmdContent, ID="3", Title="gone", rb_local_deleted=1))
+        session.query(tables.DjmdContent).filter_by(ID="1").update({"ColorID": "1"})
+        session.add(_row(tables.DjmdPlaylist, ID="20", Name="Crates", Attribute=1,
+                         ParentID="root", Seq=1, rb_local_deleted=0))
+        session.add(_row(tables.DjmdPlaylist, ID="21", Name="Warm", Attribute=0,
+                         ParentID="20", Seq=1, rb_local_deleted=0))
+        session.add(_row(tables.DjmdSongPlaylist, ID="31", PlaylistID="21", ContentID="2",
+                         TrackNo=1, rb_local_deleted=0))
+        session.add(_row(tables.DjmdSongPlaylist, ID="32", PlaylistID="21", ContentID="3",
+                         TrackNo=2, rb_local_deleted=0))
+        session.commit()
+    engine.dispose()
+    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: False)
+    monkeypatch.setattr(rb_writer, "rekordbox_agent_running", lambda: False)
+    monkeypatch.setattr(rb_writer, "live_db_path", lambda cfg=None: target)
+    yield on_disk
+    config.reset_cache()
+
+
+def _drive(argv):
+    from cratekit import cli
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(["--output", "json", *argv], stdout=out, stderr=err)
+    return code, out.getvalue(), err.getvalue()
+
+
+def test_playlists_gives_the_tree_with_live_counts(library):
+    code, out, err = _drive(["swipe", "playlists"])
+    assert code == int(ExitCode.OK), err or out
+    items = json.loads(out)["data"]["items"]
+    crates = next(item for item in items if item["id"] == "20")
+    assert crates["kind"] == "folder" and crates["tracks"] is None
+    assert crates["children"] == [{"id": "21", "name": "Warm", "kind": "playlist",
+                                   "tracks": 1, "children": []}]
+
+
+def test_deal_gives_every_live_row_once_with_its_facts(library):
+    code, out, err = _drive(["swipe", "deal", "phone-a", "--seed", "3"])
+    assert code == int(ExitCode.OK), err or out
+    data = json.loads(out)["data"]
+    by_id = {item["content_id"]: item for item in data["items"]}
+    assert sorted(by_id) == ["1", "2"] and data["unresolved"] == 0
+    assert by_id["1"]["favorite"] is True and by_id["2"]["favorite"] is False
+    assert by_id["1"]["title"] == "a track" and by_id["1"]["hand_vocals"] is None
+    assert set(by_id["1"]) == {"content_id", "artist", "title", "genre", "location",
+                               "vocals", "hand_vocals", "favorite"}
+    code, out, _err = _drive(["swipe", "deal", "phone-a"])
+    assert json.loads(out)["data"]["items"] == []
+    code, out, _err = _drive(["swipe", "deal", "phone-b", "--count", "1"])
+    data = json.loads(out)["data"]
+    assert len(data["items"]) == 1 and data["unresolved"] == 1
+
+
+def test_a_playlist_deal_holds_only_its_live_rows(library):
+    code, out, err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
+    assert code == int(ExitCode.OK), err or out
+    assert [item["content_id"] for item in json.loads(out)["data"]["items"]] == ["2"]
+
+
+@pytest.mark.parametrize("playlist", ["20", "99"])
+def test_a_folder_or_an_unknown_id_refuses(library, playlist):
+    code, out, _err = _drive(["swipe", "deal", "phone-a", "--playlist", playlist])
+    assert code != int(ExitCode.OK)
+    assert json.loads(out)["cause"]["reason"] == "swipe-playlist-unknown"
+
+
+def test_deal_carries_the_hand_vocals_answer(library):
+    with store.open_store(library) as opened:
+        _record(opened, _answer("v", "vocals", content_id="2", value="no"))
+    code, out, _err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
+    assert json.loads(out)["data"]["items"][0]["hand_vocals"] == "no"
+
+
+def test_the_deal_verbs_open_the_database_only_through_a_read_only_copy():
+    import ast
+    from pathlib import Path
+
+    from cratekit.swipe import deal_cli
+    tree = ast.parse(Path(deal_cli.__file__).read_text())
+    called = {node.attr for node in ast.walk(tree)
+              if isinstance(node, ast.Attribute)
+              and isinstance(node.value, ast.Name) and node.value.id == "rb_writer"}
+    assert called == {"read_only_copy", "live_db_path", "playlist_kind", "node_removed"}
