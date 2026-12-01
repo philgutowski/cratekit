@@ -1,0 +1,36 @@
+{
+  "cause": null,
+  "data": {
+    "items": [
+      {
+        "cap": "remove",
+        "label": "Old phone",
+        "last_synced": null,
+        "paired_at": "2025-12-31T12:00:00.000000Z",
+        "phone": "phone-revoked",
+        "revoked_at": "2026-01-01T12:00:00.000000Z"
+      },
+      {
+        "cap": "mark",
+        "label": "Fixture phone",
+        "last_synced": "2026-01-02T12:00:00.000000Z",
+        "paired_at": "2026-01-01T12:00:00.000000Z",
+        "phone": "phone-0123456789ab",
+        "revoked_at": null
+      }
+    ],
+    "queue": "swipe",
+    "unresolved": 0
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "ok",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "review_set/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "swipe.phones",
+  "warnings": []
+}

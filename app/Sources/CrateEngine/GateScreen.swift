@@ -1,0 +1,222 @@
+import Foundation
+
+/// The landing's verdict on its rehearsal, as `land_native` names it (U964).
+/// A word this app does not know is kept, and allows no apply.
+public enum RehearsalVerdict: Equatable, Sendable {
+    case equal
+    case differsInPaths
+    case differsInWrites
+    case noRehearsal
+    case unrecognised(String)
+
+    public init(word: String) {
+        switch word {
+        case "equal": self = .equal
+        case "differs-in-paths": self = .differsInPaths
+        case "differs-in-writes": self = .differsInWrites
+        case "none": self = .noRehearsal
+        default: self = .unrecognised(word)
+        }
+    }
+
+    /// The verdict in words, as the gate view puts it first.
+    public var words: String {
+        switch self {
+        case .equal: return "The rehearsal is equal to this plan"
+        case .differsInPaths: return "The rehearsal differs from this plan only in paths"
+        case .differsInWrites: return "The rehearsal differs from this plan in what is written"
+        case .noRehearsal: return "No rehearsal of this plan was kept"
+        case .unrecognised(let word): return "The rehearsal's verdict is \(word), which this app does not know"
+        }
+    }
+
+    /// `land_native.APP_MAY_APPLY`: the verdicts the engine lets the app apply over.
+    public var appMayApply: Bool { self == .equal || self == .differsInPaths }
+}
+
+/// One fact a gate showed, read generically: a scalar as a line, a list as a
+/// list, an object as its members. No verb has a screen of its own here.
+public enum GateFact: Equatable, Sendable {
+    case line(name: String, value: String)
+    case list(name: String, items: [String])
+}
+
+/// Why a waiting gate has no screen to show, and the command that shows it.
+public struct MissingScreen: Equatable, Sendable {
+    public let reason: String
+    public let command: String
+}
+
+/// The gate a run waits at, as `crate run show RUN` carries it in
+/// `data.summary.gate` (U961), read for the gate view (U968).
+public struct GateScreen: Equatable, Sendable {
+    public let runId: String
+    public let verb: String
+    public let name: String
+    /// `open`, `stale` or `unknown-option`; nil when no screen is kept.
+    public let kind: String?
+    public let prompt: String?
+    public let options: [String]
+    /// Nil when this build no longer declares the gate.
+    public let explicit: Bool?
+    public let writesDatabase: Bool
+    public let digest: String?
+    public let facts: [GateFact]
+    /// The cut marker in words, empty when the screen is whole.
+    public let cut: [String]
+    /// Why no screen can be shown, and the command that shows it again.
+    public let missing: MissingScreen?
+    /// The landing's verdict, nil for any other gate.
+    public let verdict: RehearsalVerdict?
+    /// The differing lines the verdict carries, as the screen kept them.
+    public let verdictLines: [String]
+
+    /// The landing's own gate (`tail.LAND_GATE`), the one that carries a verdict.
+    public static let landingGate = SyncEnding.landingGate
+    /// The fact the landing's verdict rides in (`land_cli.rehearsal_facts`).
+    public static let verdictFact = "rehearsal_verdict"
+    /// The options that answer no: nothing is written on them.
+    public static let noAnswers: Set<String> = ["abort", "stop", "skip"]
+
+    /// Why the screen could not be read off `run show`'s envelope.
+    public enum ReadError: Error, Equatable, CustomStringConvertible {
+        case noGate(runId: String)
+        case malformed(String)
+
+        public var description: String {
+            switch self {
+            case .noGate(let run): return "run \(run) waits at no gate"
+            case .malformed(let why): return "run show's gate could not be read: \(why)"
+            }
+        }
+    }
+
+    /// The screen `run show`'s envelope carries.
+    public static func read(_ envelope: Envelope) throws -> GateScreen {
+        let summary = envelope.data["summary"]
+        guard let runId = summary?["run_id"]?.stringValue, let verb = summary?["verb"]?.stringValue
+        else { throw ReadError.malformed("the summary names no run or verb") }
+        guard let gate = summary?["gate"], !gate.isNull else { throw ReadError.noGate(runId: runId) }
+        guard let name = gate["name"]?.stringValue else { throw ReadError.malformed("the gate has no name") }
+        guard let options = gate["options"]?.arrayValue?.compactMap({ $0.stringValue }) else {
+            throw ReadError.malformed("the gate has no options")
+        }
+        guard let writes = gate["writes_database"]?.boolValue else {
+            throw ReadError.malformed("the gate does not say whether it writes the database")
+        }
+        var missing: MissingScreen?
+        if let gone = gate["screen_missing"], !gone.isNull {
+            missing = MissingScreen(
+                reason: gone["reason"]?.stringValue ?? "no screen was kept",
+                command: gone["command"]?.stringValue ?? "crate run show \(runId)")
+        }
+        let shown = gate["shown"]?.objectValue ?? [:]
+        var verdict: RehearsalVerdict?
+        var verdictLines: [String] = []
+        if name == landingGate {
+            // A landing whose screen lost its verdict reads as an unknown one,
+            // so apply stays unavailable; never as equal.
+            let word = shown[verdictFact]?["verdict"]?.stringValue
+            verdict = word.map(RehearsalVerdict.init(word:)) ?? .unrecognised("not shown")
+            verdictLines = shown[verdictFact]?["lines"]?.arrayValue?.map(text) ?? []
+            if let more = shown[verdictFact]?["more_lines"]?.numberValue, more > 0 {
+                verdictLines.append("and \(Int(more)) more line(s)")
+            }
+        }
+        return GateScreen(
+            runId: runId, verb: verb, name: name,
+            kind: gate["kind"]?.stringValue, prompt: gate["prompt"]?.stringValue,
+            options: options, explicit: gate["explicit"]?.boolValue,
+            writesDatabase: writes, digest: gate["digest"]?.stringValue,
+            facts: facts(shown, leaving: name == landingGate ? [verdictFact] : []),
+            cut: cutLines(gate["cut"]), missing: missing,
+            verdict: verdict, verdictLines: verdictLines)
+    }
+
+    /// Each fact in key order, since a decoded object keeps no order of its own.
+    static func facts(_ shown: [String: JSONValue], leaving: Set<String>) -> [GateFact] {
+        shown.keys.sorted().filter { !leaving.contains($0) }.map { key in
+            let value = shown[key]!
+            switch value {
+            case .array(let items):
+                return .list(name: key, items: items.map(text))
+            case .object(let members):
+                return .list(
+                    name: key, items: members.keys.sorted().map { "\($0): \(text(members[$0]!))" })
+            default:
+                return .line(name: key, value: text(value))
+            }
+        }
+    }
+
+    /// One value as a line: a string as itself, an object as its members.
+    static func text(_ value: JSONValue) -> String {
+        switch value {
+        case .null: return "none"
+        case .bool(let flag): return flag ? "yes" : "no"
+        case .number(let number):
+            return number == number.rounded() && abs(number) < 1e15
+                ? String(Int(number)) : String(number)
+        case .string(let words): return words
+        case .array(let items): return items.map(text).joined(separator: ", ")
+        case .object(let members):
+            return members.keys.sorted().map { "\($0): \(text(members[$0]!))" }
+                .joined(separator: ", ")
+        }
+    }
+
+    /// The cut marker (`gates.cut_shown`) in words.
+    static func cutLines(_ cut: JSONValue?) -> [String] {
+        guard let cut, !cut.isNull else { return [] }
+        var made = ["The run kept this screen short; the whole plan is shown by its command"]
+        if let lists = cut["lists"]?.objectValue {
+            for name in lists.keys.sorted() {
+                let kept = lists[name]?["kept"].map(text) ?? "some"
+                let out = lists[name]?["left_out"].map(text) ?? "some"
+                made.append("\(name): \(kept) shown, \(out) left out")
+            }
+        }
+        if let dropped = cut["dropped"]?.arrayValue, !dropped.isEmpty {
+            made.append("left out: " + dropped.map(text).joined(separator: ", "))
+        }
+        return made
+    }
+
+    /// Whether `option` answers no.
+    public func isNoAnswer(_ option: String) -> Bool { Self.noAnswers.contains(option) }
+
+    /// Why `option` cannot be answered from this screen, or nil when it can.
+    /// The engine's own refusals stay the authority; this spares a doomed tap.
+    public func unavailable(_ option: String) -> String? {
+        if let missing {
+            return "No screen of this gate can be shown (\(missing.reason)); show it again with \(missing.command)"
+        }
+        guard options.contains(option) else { return "\(option) is not one of this gate's options" }
+        if let verdict, !isNoAnswer(option), !verdict.appMayApply {
+            return "\(option) is unavailable: \(verdict.words.lowercasedFirst), and the app"
+                + " applies a landing only over a rehearsal that is equal or differs only in paths"
+        }
+        return nil
+    }
+
+    /// The one confirmation an answer asks, or nil when it asks none: every
+    /// option but the no answer, and every option of an explicit gate.
+    public func confirmation(_ option: String) -> String? {
+        guard !isNoAnswer(option) || explicit == true else { return nil }
+        var made = "Answer \(option) to \(name) on run \(runId)"
+        made += digest.map { ", over the plan with digest \(GateScreen.short($0))" } ?? ", a gate with no digest"
+        if writesDatabase { made += ". This writes the rekordbox database" }
+        return made + "?"
+    }
+
+    /// A digest in short form: its algorithm and first twelve characters.
+    public static func short(_ digest: String) -> String {
+        let parts = digest.split(separator: ":", maxSplits: 1)
+        guard parts.count == 2 else { return String(digest.prefix(12)) }
+        return "\(parts[0]):\(parts[1].prefix(12))"
+    }
+}
+
+extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}

@@ -1,0 +1,71 @@
+import Foundation
+
+/// One paired phone, as `crate swipe phones` lists it (U993, U1003, U1011).
+public struct PairedPhone: Equatable, Sendable {
+    /// The id a revoke and a cap change name.
+    public let phone: String
+    public let label: String
+    public let cap: String
+    public let pairedAt: String
+    public let revokedAt: String?
+    /// The latest answer or deal the phone asked for, nil if it never synced.
+    public let lastSynced: String?
+
+    /// The phone's dislikes never remove a track: its cap is `mark`.
+    public var neverRemoves: Bool { cap == PhoneCap.mark.rawValue }
+}
+
+public enum PhoneList {
+    /// The phones not revoked, in the order paired, from the envelope's `data`.
+    public static func decode(_ data: JSONValue) throws -> [PairedPhone] {
+        guard let items = try data.required("items", in: "the envelope's data").arrayValue else {
+            throw ShapeError(message: "the envelope's items are not a list")
+        }
+        let all = try items.enumerated().map { index, item -> PairedPhone in
+            let what = "phone \(index + 1)"
+            return PairedPhone(
+                phone: try item.text("phone", in: what),
+                label: try item.text("label", in: what),
+                cap: try item.text("cap", in: what),
+                pairedAt: try item.text("paired_at", in: what),
+                revokedAt: try item.optionalText("revoked_at", in: what),
+                lastSynced: try item.optionalText("last_synced", in: what))
+        }
+        return all.filter { $0.revokedAt == nil }
+    }
+
+    /// What a run of a `crate swipe phones` call came to; `verb` names it.
+    public static func loaded(_ result: VerbResult, verb: String = "swipe phones") -> Loaded<[PairedPhone]> {
+        switch SwipeVerbs.data(result, verb: verb) {
+        case .failure(let problem):
+            return .problem(problem.message)
+        case .success(let data):
+            do {
+                return .value(try decode(data))
+            } catch let error as ShapeError {
+                return .problem("crate \(verb) printed what this app cannot read: \(error.message)")
+            } catch {
+                return .problem("crate \(verb) could not be read: \(error)")
+            }
+        }
+    }
+
+    /// The Phones submenu's line for `phone`: its label, when it last synced
+    /// and its answers waiting, read from the glance's `swipe.waiting`, which
+    /// counts by phone id. A glance that could not be read says so rather
+    /// than showing none waiting.
+    public static func line(_ phone: PairedPhone, waiting: Readable<SwipeFacts>?) -> String {
+        let synced = phone.lastSynced.map { "last synced \($0)" } ?? "never synced"
+        let count: String
+        switch waiting {
+        case .none:
+            count = "answers waiting not read yet"
+        case .some(.unreadable):
+            count = "answers waiting could not be read"
+        case .some(.value(let facts)):
+            let number = facts.waiting[phone.phone] ?? 0
+            count = number == 1 ? "1 answer waiting" : "\(number) answers waiting"
+        }
+        return "\(phone.label): \(synced), \(count)"
+    }
+}

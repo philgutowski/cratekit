@@ -1,0 +1,75 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [
+      {
+        "detail": "installed at /fixture/agents/cratekit.swipe-serve.plist",
+        "key": "swipe.login_item",
+        "remedy": null,
+        "status": "ok",
+        "title": "login item"
+      },
+      {
+        "detail": "/fixture/bin/crate swipe serve --port 8473",
+        "key": "swipe.runs",
+        "remedy": null,
+        "status": "info",
+        "title": "runs"
+      },
+      {
+        "detail": "loaded into gui/501",
+        "key": "swipe.loaded",
+        "remedy": null,
+        "status": "ok",
+        "title": "launchd"
+      },
+      {
+        "detail": "answering on 127.0.0.1:8473",
+        "key": "swipe.answering",
+        "remedy": null,
+        "status": "ok",
+        "title": "port"
+      },
+      {
+        "detail": "https://fixture-mac.example.ts.net",
+        "key": "swipe.tailscale",
+        "remedy": null,
+        "status": "ok",
+        "title": "tailscale"
+      }
+    ],
+    "summary": {
+      "login_item": {
+        "answering": true,
+        "argv": [
+          "/fixture/bin/crate",
+          "swipe",
+          "serve",
+          "--port",
+          "8473"
+        ],
+        "installed": true,
+        "label": "cratekit.swipe-serve",
+        "loaded": "loaded",
+        "plist": "/fixture/agents/cratekit.swipe-serve.plist",
+        "port": 8473,
+        "problems": []
+      },
+      "tailscale": {
+        "address": "https://fixture-mac.example.ts.net",
+        "said": ""
+      }
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "no_op",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "swipe.serve",
+  "warnings": []
+}

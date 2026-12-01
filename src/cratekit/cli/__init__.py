@@ -935,7 +935,10 @@ def _dispatched_in_scope(
         if progress is not None:
             progress.run_id = state.run_id
         envelope = args._handler(context)
-        gates.save(state)
+        # A plain read an app polls keeps no record of a run that answered
+        # (R-2353); its envelope still carries the run id.
+        if entry.records_run:
+            gates.save(state)
     except CratekitError as exc:
         cause = exc.cause
         ceiling_stop = cause.reason == provider_gate.CEILING

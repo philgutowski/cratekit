@@ -1,0 +1,52 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [
+      {
+        "detail": "apply, abort",
+        "key": "gate.profile.set.apply",
+        "remedy": "answer-decision",
+        "status": "open",
+        "title": "profile.set.apply"
+      }
+    ],
+    "summary": {
+      "created": "2026-01-01T00:00:00+00:00",
+      "gate": {
+        "answer": "crate run decide id-fixture-1 profile.set.apply <option>",
+        "continue": "crate --run id-fixture-1 profile set slim",
+        "cut": null,
+        "digest": null,
+        "explicit": false,
+        "kind": null,
+        "name": "profile.set.apply",
+        "options": [
+          "apply",
+          "abort"
+        ],
+        "pins": null,
+        "prompt": "Apply this change to module membership?",
+        "screen_missing": {
+          "command": "crate --run id-fixture-1 profile set slim",
+          "reason": "no screen of profile.set.apply that can be shown is kept on this run: the gate opened before a run kept its gate's screen, or the kept one could not be read"
+        },
+        "shown": null,
+        "writes_database": false
+      },
+      "open_gate": "profile.set.apply",
+      "run_id": "id-fixture-1",
+      "verb": "profile.set"
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "ok",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "run.show",
+  "warnings": []
+}

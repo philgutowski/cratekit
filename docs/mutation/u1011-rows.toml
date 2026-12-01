@@ -1,0 +1,76 @@
+name = "u1011"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_last_synced_drops_deals"
+description = "phones.listed: read the latest answer alone, so a phone that only fetched cards reads as never synced"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_app_fixtures.py", "tests/test_swipe_settings.py"]
+old = '''              _later(r["answered"], r["dealt"]))'''
+new = '''              _later(r["answered"]))'''
+
+[[rows]]
+id = "M2_last_answer_is_the_oldest"
+description = "phones.listed: take the first answer recorded instead of the latest"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_app_fixtures.py", "tests/test_swipe_settings.py"]
+old = '''        " ORDER BY a.arrival DESC LIMIT 1) AS answered, "'''
+new = '''        " ORDER BY a.arrival ASC LIMIT 1) AS answered, "'''
+
+[[rows]]
+id = "M3_later_is_the_earlier"
+description = "phones._later: the earliest stamp instead of the latest"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_app_fixtures.py", "tests/test_swipe_settings.py"]
+old = '''        return max(timed, key=lambda pair: pair[0])[1]'''
+new = '''        return min(timed, key=lambda pair: pair[0])[1]'''
+
+[[rows]]
+id = "M4_unreadable_stamp_wins"
+description = "phones._later: prefer the first stamp as stored over any that read as a time"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_app_fixtures.py", "tests/test_swipe_settings.py"]
+old = '''    if timed:
+        return max'''
+new = '''    if timed and not found:
+        return max'''
+
+[[rows]]
+id = "M5_listing_drops_last_synced"
+description = "Phone.to_json: leave last_synced out of the listing the app reads"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_app_fixtures.py", "tests/test_swipe_settings.py"]
+old = '''                "last_synced": self.last_synced}'''
+new = '''                }'''
+
+[[rows]]
+id = "M6_stopped_tailscale_has_an_address"
+description = "tailscale_address: drop the BackendState check, so a stopped tailnet shows an address no phone reaches"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py", "tests/test_app_fixtures.py"]
+old = '''    if state != "Running":'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M7_address_keeps_the_root_dot"
+description = "tailscale_address: keep MagicDNS's trailing dot in the address"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py", "tests/test_app_fixtures.py"]
+old = '''    return {"address": f"https://{name.strip().rstrip('.')}", "said": ""}'''
+new = '''    return {"address": f"https://{name.strip()}", "said": ""}'''
+
+[[rows]]
+id = "M8_no_address_row_reads_clean"
+description = "installed: the tailscale row reads ok when there is no address"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py", "tests/test_app_fixtures.py"]
+old = '''                     "ok" if tailscale["address"] else "warn"))'''
+new = '''                     "ok"))'''

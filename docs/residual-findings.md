@@ -1593,6 +1593,13 @@ Node test the suite collects. Ledger only.
 
 **Closes when:** `tests/test_app_fixtures.py` records a gate fixture over a native intake tree with a rehearsal that ran. Ledger only; the gate view card (#1087) reads the same verdict.
 
+**Closed 2026-12-01, U968 (issue #1087).** `tests/test_app_gate_fixtures.py`
+records `crate run show` on a real native landing at each verdict, equal,
+differs in paths, differs in writes and none, each after a rehearsal that ran
+(none after none), and `GateTests` reads each from that recorded envelope.
+`sync land`'s own summary is still recorded only as `none` over the sync land
+suite's fakes; the gate window reads the verdict off `run show`, not off it.
+
 ---
 
 ## R-2382. A night pass that stopped and names a pass to continue is not continued by the menu bar app's Sync
@@ -1724,3 +1731,211 @@ Node test the suite collects. Ledger only.
 **Measured cost.** Driven by the review: setting off, rekordbox planted running, before any Approve; 503, no Approve, the line reads "Waiting: the Mac needs a person". Nothing is written or claimed falsely; the phone says less than it could.
 
 **Closes when:** the approval route answers a refusal of the copy with the status code (`rekordbox_open`) and the phone shows it on its line, or the status reads rekordbox's state now. Ledger only.
+
+---
+
+## R-2393. The swipe menu's Install before any login item is read takes crate's default port, and its phones list is ordered by when a call started, not when the store answered
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** `SwipePanel` installs on the last login item's port it read; Install is also offered while the service is not read yet or its read failed, and then `crate swipe serve --install` runs with no `--port`, so a login item on another port is replaced on 8473. Separately, a phones list is kept only from a call started after the last one kept, so a read that starts after a revoke but runs its query before the revoke commits is kept, and shows the revoked phone until the next read.
+
+**Measured cost.** Neither Swift path was driven, since the container has no Swift toolchain. The Python half of the first was: an install with no port over a login item on 9000 lands on 8473. Reaching it from the menu needs Install chosen before the launch read returns, or after a failed read.
+
+**Closes when:** Install is withheld until the service has been read, and the phones list is replaced by the latest call to finish, read against the terminal at the next attended sitting. Ledger only.
+
+---
+
+## R-2394. The menu bar app's Restart reinstalls the swipe login item from the app's environment, so a location override set at install is dropped
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** Restart and Install run `crate swipe serve --install`, which writes the night schedule's environment into the plist from the environment it runs in. The app runs crate in a minimal environment (`HOME`, the locale keys, `TMPDIR`, `PATH`), so a `CRATEKIT_LIBRARY_ROOT` or other location override set when the login item was installed from a terminal is not carried over, and `--installed` reports no problem with a plist that lacks it.
+
+**Measured cost.** Driven in the review on the test seams: install with the override set, then the menu's uninstall and install without it, and the plist's override is gone, so the service serves the default library. Whether Phillip's Mac sets any override is unmeasured; the app's other reads already share this environment.
+
+**Closes when:** `--installed` reports the plist's environment overrides and the app's Install passes them, or the app's environment carries the person's overrides. Ledger only.
+
+---
+
+## R-2395. The swipe menu revokes a phone with no confirmation and shows when a phone last synced as a raw stamp
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** The Phones submenu's Revoke runs `crate swipe phones --revoke` on one tap, though a revoke is permanent and pairing again gives a new id; and each phone's line shows `last_synced` as the stored UTC stamp, not a local time or an age.
+
+**Measured cost.** Not driven, no Swift toolchain in the container. A revoke made by mistake costs one pairing; the stamp is true but hard to read.
+
+**Closes when:** Revoke asks once before it runs, and the line shows the stamp as an age or local time, read against the terminal at the next attended sitting. Ledger only.
+
+---
+
+## R-2396. crate swipe serve --installed shows the Mac's Tailscale address without checking that tailscale serve fronts the swipe port
+
+**Found:** at the review of #1206, U1011, 2026-12-01.
+
+**The mechanism.** `tailscale_address` reads `BackendState` and the MagicDNS name from `tailscale status --json`, and the check row reads `ok` and the menu says "Phones reach it at" whenever the tailnet runs and the name exists. Nothing reads `tailscale serve status`, so a front that was reset, or points at another port, is not seen.
+
+**Measured cost.** Driven on the Python seam in the review: a running tailnet with a name and no serve configured gives an `ok` row. A person told the phone can reach the Mac when it cannot would look elsewhere first; the swipe row's own answering line is still true. The card asked for the address only.
+
+**Closes when:** `--installed` reads `tailscale serve status --json` and says whether the HTTPS front proxies the service's port, with the menu line worded on it. Ledger only.
+
+---
+
+## R-2397. The menu bar app's gate window shows a gate's facts in key order, not in the order the verb showed them
+
+**Found:** at the build of #1087, U968, 2026-12-01.
+
+**The mechanism.** `GateScreen.facts` reads `run show`'s `gate.shown` through Foundation's JSON decoding, which keeps no key order, so the window lists the facts sorted by name. The terminal's `run show` prints them in the order the verb showed them (U961 keeps that order in the run record as JSON text), and `crate --output json` writes them in that order too.
+
+**Measured cost.** Not driven on a person: every fact is shown, only in another order, so a plan's `count` and `digest` can sit apart from its `items`. Nothing is hidden and nothing is answered differently.
+
+**Closes when:** the app decodes `shown` with an order keeping reader, or `run show` carries the order as a list of names. Ledger only.
+
+---
+
+## R-2398. The menu bar app knows a gate's no answer by a fixed list of words, not from the registry
+
+**Found:** at the build of #1087, U968, 2026-12-01.
+
+**The mechanism.** The card asks every option but the gate's no answer to ask one confirmation. A `GateSpec` declares no answer as such, so `GateScreen.noAnswers` names the three the registry uses today: `abort`, `stop` and `skip`. A later gate whose no answer is another word gets a confirmation on that word too, and an explicit gate asks one on every option, both the conservative side.
+
+**Measured cost.** None today: every gate in the registry ends in one of the three (measured over `registry.ENTRIES`). A new word costs one extra confirmation, never an answer without one.
+
+**Closes when:** `run show` carries which option answers no, read from the registry. Ledger only.
+
+---
+
+## R-2399. crate status prints a run id that crate run show refuses, since status keeps no run record
+
+**Found:** at review round one of #1265, R-2353, 2026-12-01.
+
+**The mechanism.** Since R-2353 `crate status` keeps no run record of a call
+that answers, but its envelope and its human render still carry a run id
+(`cli/render.py`, the `run:` line). `crate run show <that id>` answers
+blocked, "no run recorded with the identifier", and points at `run decide`.
+
+**Measured cost.** Driven: on main the same id answers `run.show: ok`. Nothing
+false is said and nothing needed is refused; every failed run already has the
+same shape.
+
+**Closes when:** the status envelope says its run is not recorded, or `run
+show` names a verb that keeps none. Ledger only.
+
+---
+
+## R-2400. status's own glob loader is reached only from tests, and still lets a record that is not a CratekitError escape
+
+**Found:** at review round one of #1265, R-2353, 2026-12-01.
+
+**The mechanism.** `crate status` always hands `_run_report` the records
+`status_glance.read_runs` loaded, so `status._globbed_runs`, the fallback
+when none are handed in, is reached only by `_run_findings` in
+`tests/test_doctor.py` (two tests named for the verb). It catches only a
+`CratekitError`, while `read_runs` keeps any exception, so the two loaders
+disagree: `_run_findings()` over a record of `{"version": 1}` raises
+`KeyError`. The new FAIL line's exception name and text are also asserted by
+no test.
+
+**Measured cost.** None to a person: no verb reaches the fallback. Driven in
+review rounds one and two.
+
+**Closes when:** the fallback reads through `read_runs` (moving the two doctor
+tests onto the verb), or is removed. Ledger only.
+
+---
+
+## R-2401. The registry's plain read rule for a verb that keeps no run record admits verbs that write installation state
+
+**Found:** at review round one of #1265, R-2353, 2026-12-01.
+
+**The mechanism.** `Entry.__post_init__` refuses `records_run=False` only on a
+verb with gates, a decision, a queued job, a destructive flag or a declared
+write surface. Forty eight of 149 entries pass, among them `run.decide`,
+`login`, `setup` and `swipe.record`, which write installation state the
+write surfaces do not name.
+
+**Measured cost.** None today: only `status` opts out, pinned by
+`test_status_is_the_only_verb_that_keeps_no_run_record`, so a second verb
+opting out fails that test.
+
+**Closes when:** the registry can say a verb writes installation state, and the
+rule reads it. Ledger only.
+
+---
+
+## R-2402. crate status fails whole on a run record that loads but whose verb is not a name, at the old gate fold
+
+**Found:** at review round two of #1265, R-2353, 2026-12-01.
+
+**The mechanism.** `_run_report` in `cli/status.py` calls `gates.old_gate`
+outside any handler; a record that loads with `"verb": ["x"]`, an open gate,
+and an age past the retire threshold raises `TypeError` there. The glance's
+`gate_runs` wraps the same step. The comment at the load failure line, "never a
+crash that hides the runs beside it", holds for a load failure only.
+
+**Measured cost.** Driven with a hand written record: exit 1,
+`internal-error`, no checks, no glance. The same on main. No producer was
+driven; no verb writes a list as a verb, so reachability is unmeasured.
+
+**Closes when:** the fold's step is wrapped as `gate_runs` wraps it. Ledger only.
+
+---
+
+## R-2403. The swipe service's unattended removal cannot reach the volume's Trash, so a removed row's file stays in its folder
+
+**Found:** at sitting 114, U998 (#1162), 2026-12-01.
+
+**The mechanism.** `crate swipe serve`, started by its launchd login item, ran `crate swipe apply --unattended`, which took the disliked throwaway out of the collection and tombstoned it, then refused to move its file: `deletion/trash.py` found the volume's `.Trashes/501` not writable by this account (`os.access` false) and, by design, did not unlink. The same interpreter from an interactive shell reads the folder as writable. macOS guards Trash folders by its privacy controls, so the login item's process, which has no such grant, is refused there though it writes the database on the same volume.
+
+**Measured cost.** One file left in its batch folder with its row gone, waiting for `crate delete review`. U998 stopped by its own rule, `swipe.auto_apply` turned off.
+
+**Closes when:** U1032 (#1280, filed at the sitting) lands and U998 shows the service's removal moving the file to the volume's Trash.
+
+---
+
+## R-2404. Where Sift's frame takes the screen's height in a viewport truly that short, the page scrolls
+
+**Found:** at the review of #1274, U1032, 2026-12-01.
+
+**The mechanism.** `html` and `body` are 100 percent tall with no overflow rule, so a frame of the screen's height inside a viewport that really is shorter makes the document scrollable; the review panned it 59px with one wheel event in Chromium, the top bar leaving the screen. The gate fires only on an iPhone's Home Screen app short by its own top inset, where the reading is that the viewport is not truly short.
+
+**Measured cost.** Emulated only; whether iOS pans there is unmeasured.
+
+**Closes when:** the frame's case is read on an iPhone, and the page holds its scroll if it is ever truly short. Ledger only.
+
+---
+
+## R-2405. Five of Sift's new spacing values and the short rule's three new lines kill no scenario
+
+**Found:** at the review of #1274, U1032, 2026-12-01.
+
+**The mechanism.** `spacing` reads the gaps at three sizes against floors, so a value reverted to the base's still passes where the floor allows: the buttons' height clamp, the actions' padding and the short rule's `--gap`, `.timeline` margin and `--row-gap` lines among them. `navigator.standalone` set and the gate's frame lines are held by `frame_standalone`.
+
+**Measured cost.** The review's mutation pass: 12 of 18 survived the first head; the fix round's table, `docs/mutation/u1032.md`, kills its own rows. A change to these values would show only in a screenshot.
+
+**Closes when:** a scenario reads each value at a size where it is not at its floor, or the values are accepted as look only. Ledger only.
+
+---
+
+## R-2406. Sift's wider gaps come out of the cover, about 5 to 10 percent on every screen above the short rule
+
+**Found:** at the review of #1274, U1032, 2026-12-01.
+
+**The mechanism.** The stage is the deck's only flexible box, so each gap `clamp()` grows takes its height from the card, whose width follows the stage's height.
+
+**Measured cost.** Driven by the review: 393x852 with insets 248.8 to 225.5px; 430x932 312.8 to 274.1; a Safari tab at 393x659 119.2 to 112.3. The short rule's sizes at 640 and under are unchanged. Phillip's own phone gains, since the frame's fix gives back about 59pt.
+
+**Closes when:** Phillip reads the balance on his phone and keeps it, or the gaps' ceilings come down. Ledger only.
+
+---
+
+## R-2407. Sift's Home Screen frame fix rests on a reading of one screenshot, never on an iPhone
+
+**Found:** at the review of #1274, U1032, 2026-12-01.
+
+**The mechanism.** `app.js` gives the frame the screen's height when an iPhone's Home Screen app reports a viewport shorter than its screen by its own top inset. The cause was read off Phillip's screenshot: about 94pt below the four buttons, against the 42pt a healthy frame leaves (34 of bottom inset and 8 of padding), which is within a few points of the 101 that a frame short by the 59pt top inset leaves. No iPhone was driven, so whether `innerHeight` reads short there, at launch and after a turn, is unmeasured. If the phone is healthy the gate never fires and the spacing alone applies; if it is short by something other than its inset, the band stays.
+
+**Measured cost.** Not driven on iOS. Emulated in Chromium by `frame_standalone`.
+
+**Closes when:** the Home Screen app on Phillip's iPhone shows the four buttons just above the home indicator. Ledger only.
