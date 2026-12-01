@@ -1017,7 +1017,8 @@ def test_the_two_row_writes_report_through_one_shape_and_one_adds_what_it_renumb
         return [one.name for one in dataclasses.fields(written)]
 
     assert names(base) == ["session_id", "written", "read_back", "wrong", "moved"]
-    assert names(genres) == names(base)
+    # The genre write adds what it copied to the files of rows changed by hand (U1026).
+    assert names(genres) == [*names(base), "copied", "not_copied"]
     assert names(defaults)[-1] == "renumbered"
     assert isinstance(defaults, row_defaults.RowsWritten)
     assert isinstance(genres, row_defaults.RowsWritten)

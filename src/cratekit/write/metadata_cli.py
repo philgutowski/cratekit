@@ -26,7 +26,7 @@ from cratekit.cli.output import Envelope, digest_of, load_config
 from cratekit.core import analysis_store, config, locations, rb_writer, session, tags
 from cratekit.core.cause import Cause, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.write import routing_pass, row_baseline, trees
+from cratekit.write import routing_pass, trees
 
 _ORIGIN = ("write", "metadata_cli")
 
@@ -500,7 +500,10 @@ def commit_vocal_tags(
         # Recorded the instant the commit returns.
         _record_mytags_commit(record, counts["written"], cfg, counts["removed"])
         # AFTER THE COMMIT AND THE CAPTURE, so a restore takes it back and this
-        # write is never read as a hand change (U1026).
+        # write is never read as a hand change (U1026). Imported here so the
+        # doctor's help, which loads this module, loads nothing more.
+        from cratekit.write import row_baseline
+
         row_baseline.record(cfg, db, row_baseline.VOX, vox_written(plan))
     return counts
 
