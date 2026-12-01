@@ -1,0 +1,221 @@
+name = "r2132"
+pass_kind = "light"
+
+[[rows]]
+id = "W1_inbox_opens_to_read"
+description = "apply_inbox: open the tree write with require_closed=True removed, so route inbox writes unjudged by the pin and the probe"
+file = "src/cratekit/write/routing_cli.py"
+surface = "user"
+tests = ["tests/test_tree_write_intent.py", "tests/test_write_intent_guard.py", "tests/test_resort_scope.py", "tests/test_routing_workers.py", "tests/test_deferred_routing.py"]
+old = '''    # WRITE INTENT (R-2132): the pin, the probe of an update and a running rekordbox, at the open.
+    handle = rb_writer.open_db(cfg=cfg, require_closed=True)'''
+new = '''    # WRITE INTENT (R-2132): the pin, the probe of an update and a running rekordbox, at the open.
+    handle = rb_writer.open_db(cfg=cfg)'''
+
+[[rows]]
+id = "W2_pending_opens_to_read"
+description = "route_pending: open the tree write with require_closed=True removed, so route pending writes unjudged"
+file = "src/cratekit/write/routing_cli.py"
+surface = "user"
+tests = ["tests/test_tree_write_intent.py", "tests/test_write_intent_guard.py", "tests/test_resort_scope.py", "tests/test_routing_workers.py", "tests/test_deferred_routing.py"]
+old = '''    # WRITE INTENT (R-2132), as ``apply_inbox`` opens.
+    handle = rb_writer.open_db(cfg=cfg, require_closed=True)'''
+new = '''    # WRITE INTENT (R-2132), as ``apply_inbox`` opens.
+    handle = rb_writer.open_db(cfg=cfg)'''
+
+[[rows]]
+id = "W3_opened_ignores_write"
+description = "_opened: open to read whatever write says, so rebuild and route resort write unjudged"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_tree_write_intent.py", "tests/test_write_intent_guard.py", "tests/test_resort_scope.py", "tests/test_rebuild.py", "tests/test_rebuild_one_open.py", "tests/test_routing_workers.py"]
+old = '''    handle = rb_writer.open_db(cfg=cfg, require_closed=write)'''
+new = '''    handle = rb_writer.open_db(cfg=cfg, require_closed=False)'''
+
+[[rows]]
+id = "W4_rebuild_asks_no_write"
+description = "rebuild_governed_tree: open through _opened without write=True, so the rebuild's write opens to read"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_tree_write_intent.py", "tests/test_write_intent_guard.py", "tests/test_resort_scope.py", "tests/test_rebuild.py", "tests/test_rebuild_one_open.py", "tests/test_routing_workers.py"]
+old = '''    with _opened(cfg, write=True) as (entries, declared, handle, rows, root_exists):'''
+new = '''    with _opened(cfg) as (entries, declared, handle, rows, root_exists):'''
+
+[[rows]]
+id = "W5_preview_opens_to_write"
+description = "_opened: always open to write, so the resort's gate refuses with rekordbox open and the preview runs the pin"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_tree_write_intent.py", "tests/test_resort_scope.py", "tests/test_rebuild.py", "tests/test_rebuild_one_open.py", "tests/test_routing_workers.py"]
+old = '''    handle = rb_writer.open_db(cfg=cfg, require_closed=write)'''
+new = '''    handle = rb_writer.open_db(cfg=cfg, require_closed=True)'''
+
+[[rows]]
+id = "W6_pending_skips_the_version"
+description = "route_pending: open to write with check_app_version=False, so the pin and the probe are skipped though rekordbox is still refused"
+file = "src/cratekit/write/routing_cli.py"
+surface = "user"
+tests = ["tests/test_tree_write_intent.py", "tests/test_write_intent_guard.py", "tests/test_deferred_routing.py"]
+old = '''    # WRITE INTENT (R-2132), as ``apply_inbox`` opens.
+    handle = rb_writer.open_db(cfg=cfg, require_closed=True)'''
+new = '''    # WRITE INTENT (R-2132), as ``apply_inbox`` opens.
+    handle = rb_writer.open_db(cfg=cfg, require_closed=True, check_app_version=False)'''
+
+[[rows]]
+id = "G1_nothing_without_intent"
+description = "without_intent: report nothing, so every read open committed passes"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''        return [found for found in self.opens if not found.write_intent]'''
+new = '''        return []'''
+
+[[rows]]
+id = "G2_every_open_writes"
+description = "_call: record every open as write intent whatever require_closed says"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''call.lineno, value is True, commit, via))'''
+new = '''call.lineno, True, commit, via))'''
+
+[[rows]]
+id = "G3_absent_intent_writes"
+description = "_call: read an open with no require_closed as write intent, though open_db defaults it False"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''value = _value(intent, env) if intent is not None else False'''
+new = '''value = _value(intent, env) if intent is not None else True'''
+
+[[rows]]
+id = "G4_runtime_intent_recorded"
+description = "_call: record an open whose intent is decided at run time instead of saying it cannot follow it"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''            if value is UNKNOWN:
+                self._stop(call,'''
+new = '''            if value is UNKNOWN and False:
+                self._stop(call,'''
+
+[[rows]]
+id = "G5_value_ignores_callers"
+description = "_value: ignore what the caller fixed a parameter to, so an intent the caller sets is never judged"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''        return env.get(node.id, UNKNOWN)'''
+new = '''        return UNKNOWN'''
+
+[[rows]]
+id = "G6_every_branch_reached"
+description = "_reached: treat every branch as reached, so a branch the caller's flag rules out is blamed"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''        while parent is not None and parent is not scope:'''
+new = '''        while False:'''
+
+[[rows]]
+id = "G7_else_branch_reached"
+description = "_reached: never rule out an else branch, so the read open beside a write=True is blamed"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''                    if child in parent.orelse and value:
+                        return False
+'''
+new = ''''''
+
+[[rows]]
+id = "G8_tuple_first_element"
+description = "_expr: take a tuple's first element whatever index is unpacked, so a yielded handle is lost"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''self._expr(node.elts[select], env, None, commit, via, depth + 1)'''
+new = '''self._expr(node.elts[0], env, None, commit, via, depth + 1)'''
+
+[[rows]]
+id = "G9_no_reexport_hop"
+description = "_named: follow no import hop, so a name re-exported through another module is not resolved"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''        if base in self.trees and hops < 4:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "G10_passed_refs_dropped"
+description = "_callers: drop the runners of a function passed as an argument, so a callback is never followed"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''            callers += self._run_by(ref)'''
+new = '''            callers += []'''
+
+[[rows]]
+id = "G11_lambda_never_run"
+description = "_callers: say no runner for a lambda, so a lambda committing a handle is unfollowed"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''            return self._run_by(scope) or self._none_runs(scope, commit)'''
+new = '''            return self._none_runs(scope, commit)'''
+
+[[rows]]
+id = "G12_cls_constructor_dropped"
+description = "_callers: drop the cls(...) construction, so a classmethod built object is not followed"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''and found.func.id == "cls"'''
+new = '''and found.func.id == "_never_cls"'''
+
+[[rows]]
+id = "G13_may_run_always"
+description = "_may_run: every construction may run the write, so a check that never writes is blamed"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''                return True
+        return False
+
+    def _name('''
+new = '''                return True
+        return True
+
+    def _name('''
+
+[[rows]]
+id = "G14_may_run_never"
+description = "_may_run: no construction runs the write, so a handle carried on an object passes"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''        parent = self.source.parent.get(built)
+        if not (isinstance(parent, ast.Assign)'''
+new = '''        return False
+        parent = self.source.parent.get(built)
+        if not (isinstance(parent, ast.Assign)'''
+
+[[rows]]
+id = "G15_assignment_branch_ignored"
+description = "_name: follow an assignment whatever branch it sits in"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''                if not self._reached(found, scope, env):
+                    continue
+'''
+new = ''''''
+
+[[rows]]
+id = "G16_shallow_trace"
+description = "DEPTH: stop at three hops, so the deep paths in src become unfollowed"
+file = "tests/_write_intent.py"
+surface = "maintainer"
+tests = ["tests/test_write_intent_guard.py"]
+old = '''DEPTH = 24'''
+new = '''DEPTH = 3'''
