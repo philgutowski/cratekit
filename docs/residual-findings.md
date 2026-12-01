@@ -4359,3 +4359,63 @@ mutation row for it was dropped as equivalent rather than reported as a zero.
 **Closes when:** a later card either removes the redundant wrap or gives the
 single worker a path that raises a session rejection outside
 `run_export_items`. Ledger only.
+
+---
+
+## R-2239. A playlist made by hand and named like a month, Undated or a quarter beside All Favorites protects nothing in swipe plan
+
+**Found:** at the round one review of #1154, U990, 2026-12-01.
+
+**The mechanism.** `swipe/plan.py` `_favourites_nodes` takes as Cratekit's own every plain playlist beside the favourites source whose name passes `placeholders.is_filing`, the favourites module's own rule (`placement.filed` reads the same names). With All Favorites at the playlist root, that is every root playlist so named.
+
+**Measured cost.** Driven through `swipe record` then `swipe plan`: hand made root playlists `2019-06` and `Undated`, each a row's only membership, answered `offered`, `kept_by` empty. `swipe plan` writes nothing, so nobody pays yet; `swipe apply` (U991) would remove those rows from the collection. Whether a real library holds such a playlist is unmeasured.
+
+**Closes when:** the plan can tell a dated playlist Cratekit made from one a person named alike, for example by a record of the playlists the favourites placement made, or by keeping a dated name it cannot prove; and a test plants a hand made `YYYY-MM` beside All Favorites and reads it kept. It earns an issue because the planner that decides a removal says offered over a playlist a person made, before U991 applies it.
+
+---
+
+## R-2240. A playlist made by hand under the routing or intake root protects nothing in swipe plan, whose reach is every row
+
+**Found:** at the round one review of #1154, U990, 2026-12-01.
+
+**The mechanism.** `removed.tree_nodes` counts every live node under an adopted root as Cratekit's, the brief's definition and `sync removed`'s rule. `sync removed` only reaches rows its own pass brought; `swipe plan` reaches any row a phone disliked.
+
+**Measured cost.** Driven on `plan_swipe`: `My picks` under the routing root, `Closing set` in a hand made folder under a genre folder, and a playlist under a native intake root, each the row's only membership, all `offered`. Prevalence in a real library unmeasured.
+
+**Closes when:** the tree walk names only the nodes Cratekit's taxonomy or records declare (the genre folders, their bands and Favorites, the intake batches), or Phillip decides a playlist under those roots is the tree's. Ledger only: nothing writes on this answer until U991.
+
+---
+
+## R-2241. swipe plan answers each row's standing dislike only, so an older waiting dislike of the same row stays waiting
+
+**Found:** at the round one review of #1154, U990, 2026-12-01.
+
+**The mechanism.** `plan.waiting_dislikes` reads `answers.latest`, one standing swipe per row. Two phones disliking one row leave two waiting answers in the store and one item in the plan.
+
+**Measured cost.** Driven through the verb with two phones: one item. Nothing is lost, since the standing answer decides the row; the older answer stays `waiting` until something settles it.
+
+**Closes when:** the applier (U991) settles the superseded answers of each row it settles, or the plan names them as `no effect`. Ledger only.
+
+---
+
+## R-2242. Guards of swipe plan that the reviewer's mutation pass killed with no test
+
+**Found:** at the round one review of #1154, U990, 2026-12-01.
+
+**The mechanism.** The round one reviewer mutated 34 rows. Four the brief names were killed by none and gained tests in the fix round (the intake tree line, the artist comparison, a file resolving to no row of its own, the renumbering in the digest). Four of lower value remain unkilled: a removed membership counted live, the NFC fold in the comparison, the payload digest truncated, and twins of records that are not standing landings counted.
+
+**Measured cost.** A maintainer cost: a regression of those four would pass the suite. Each behaves correctly when driven.
+
+**Closes when:** a test plants each. Ledger only.
+
+---
+
+## R-2243. A second row claiming a disliked row's file in another case or spelling is not seen, and the row is offered
+
+**Found:** at the round one review of #1154, U990, 2026-12-01.
+
+**The mechanism.** The two rows check is the shared resolver, `set_playlist.collection_rows`, which compares paths in one Unicode form only.
+
+**Measured cost.** Driven on Linux: row 2's path set to row 1's file in upper case, with the name in another case, with a double slash and with a dot segment; row 1 `offered` each time. A file URL spelling is caught. On the Mac's case insensitive volume the first two name one file; unmeasured there.
+
+**Closes when:** the resolver folds what the volume folds, measured on the Mac. Ledger only: the resolver is shared and not this unit's.
