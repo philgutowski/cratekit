@@ -2360,3 +2360,39 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** None today; each was driven to the right answer on the head. A regression in any would ship green.
 
 **Closes when:** a test drives each: a finishing row with the Trash sealed between the copy's check and the write, two Trashes with the second sealed, and a store at an unknown schema read by `--installed`.
+
+---
+
+## R-2439. U1038's empty title fallback in unlist._identity kills no test
+
+**Found:** at the review of #1285, U1038, 2026-12-01.
+
+**The mechanism.** `bare(one.title).strip() or one.title` keeps the recorded title when the head strip leaves nothing; dropping `or one.title` passes every test.
+
+**Measured cost.** None a person pays: an empty title matches nothing, as the recorded head alone would not either. Maintainer facing.
+
+**Closes when:** a test pins a title that is all head. Ledger only.
+
+---
+
+## R-2440. swipe unlist trusts a landing's recorded provider id over a title match, and the head strip can take a trailing key and tempo off a real title
+
+**Found:** at the review of #1285, U1038, 2026-12-01.
+
+**The mechanism.** `unlist._identity` takes the provider id `account_mirror.landed_tracks` gives a content row and matches by it alone, so a row whose id a landing recorded for another track would take that track off; records that disagree already drop the id. Its title fallback reads the head off with `naming.strip_heads`, which also takes a trailing `- 1A - 100` off a title such as `Intro - 1A - 100`, so that version could match the same artist's `Intro`.
+
+**Measured cost.** Not driven: the first needs a content id reused or a landing rolled back while its record stands (pyrekordbox ids are random 28 bit), the second a real title ending in a key and tempo that reaches the title fallback. Both were driven only through `versions` with hand made inputs.
+
+**Closes when:** the landed id is checked against the version's title or ISRC before it is trusted, and only a leading head is read off. Ledger only.
+
+---
+
+## R-2441. swipe unlist settles past a synced playlist the account listing leaves out without opening its id, so a live playlist omitted from a listing keeps the disliked track for good
+
+**Found:** at the review of #1285, U1038, 2026-12-01.
+
+**The mechanism.** U1038 made an `unlisted` read block no settle, as the card asked, so retired playlists stop holding every dislike. `unlist._read` does not open an unlisted id, where `sync removed`'s `read_one` does. The reviewer drove a synced playlist the listing omitted while its id still opened and held the version: the plan took nothing off, settled the version, and a rerun had nothing queued.
+
+**Measured cost.** The track stays on that playlist for good, and the gate screen says no synced playlist lists it. Reachability is unmeasured: the producer is an account listing that leaves out a live playlist (the listing has no total, R-385), and no input producing one was driven.
+
+**Closes when:** an unlisted id is opened as `sync removed` opens it, blocking the settle unless it answers not found or is retired. Ledger only.
