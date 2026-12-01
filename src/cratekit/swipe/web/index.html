@@ -72,10 +72,21 @@
         </div>
       </div>
 
+      <div class="timeline">
+        <span class="wave-elapsed" aria-hidden="true"></span>
+        <div id="wave" class="wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><canvas aria-hidden="true"></canvas></div>
+        <span class="wave-left" aria-hidden="true"></span>
+      </div>
+
       <div class="judge" id="judge">
         <div class="vocals" role="group" aria-label="Vocals">
           <button id="vocals-yes" class="big" type="button" data-value="yes"><span>Vocals</span><small class="tag"></small></button>
           <button id="vocals-no" class="big" type="button" data-value="no"><span>No vocals</span><small class="tag"></small></button>
+        </div>
+        <div class="energy" role="group" aria-label="Energy">
+          <button id="energy-low" class="big" type="button" data-value="low"><span>Low</span><small class="tag"></small></button>
+          <button id="energy-medium" class="big" type="button" data-value="medium"><span>Med</span><small class="tag"></small></button>
+          <button id="energy-high" class="big" type="button" data-value="high"><span>High</span><small class="tag"></small></button>
         </div>
         <div class="genre" role="group" aria-label="Genre">
           <button id="genre-verify" class="big genre-name" type="button"><span id="genre-label">No genre</span><small class="tag"></small></button>

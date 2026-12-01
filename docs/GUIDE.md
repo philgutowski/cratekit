@@ -314,6 +314,33 @@ unreadable while the library root is absent, or is not on the volume recorded
 for it, since their record is on that volume. It only reads, and
 `tests/schemas/status_glance.v1.json` is its shape.
 
+### The menu bar app
+
+The menu bar app under `app/` shows that glance, and nothing it does not say
+(U966). It is not yet ready to install; until it is, `crate status` is the
+same reading. Its icon is one shape per `attention` word: a check for `ok`, a
+raised hand for `gate`, circling arrows for `running`, a drive with an
+exclamation mark for `backup-due`, a phone for `swipes-waiting` and a
+crossed octagon for `fail`, so it
+reads without colour, and three dots before its first reading; a word the
+app does not know, from a newer `crate`, is shown as `fail` with the word
+named. Its menu lists both backup ages in whole
+days (or never recorded, or recorded ahead of now), whether rekordbox is
+closed, open or unknown, each running job, each run waiting at a gate with its
+verb, gate, how long it has waited, whether it writes the database and `old`
+when `crate run retire` would retire it, the night pass's line, and each
+phone's answers waiting, why they wait and the last apply; a source
+the glance could not read shows its message in its place, and a current
+reading ends with the time it was read.
+
+It runs `crate --output json status` and no other verb, by the path in its
+settings, every minute and when the menu opens, never two calls at once. A
+call that fails (no `crate` at the path, a refusal, a non zero exit, output
+that is not an envelope, or no answer within 30 seconds) turns the icon to
+`fail` and leads the menu with what went wrong, the time it failed, and the
+last good reading under the time it was read, never as the current one. Each
+call keeps a run record, as every verb does.
+
 Which workflows have run on a real library, and with what result, is recorded
 per workflow in [`cutover.md`](cutover.md). For a workflow not recorded there,
 run a small batch first, with a current backup, and check `crate restore list`
@@ -1471,15 +1498,16 @@ crate swipe unheart
   each answer naming its `phone`, an `id` the phone made, the row it was shown
   (`content_id`, `artist`, `title`, `location`), its `kind` and the
   `phone_time` with its offset. Kinds are `like`, `dislike`, `skip`,
-  `favorite`, `undo`, `vocals` with a `value` of `yes` or `no`, and `genre`
-  with `verified` or a genre the active taxonomy declares.
+  `favorite`, `undo`, `vocals` with a `value` of `yes` or `no`, `genre`
+  with `verified` or a genre the active taxonomy declares, and `energy` with
+  `low`, `medium` or `high`.
 - **Whole or not at all.** One malformed answer, an unknown kind, an unknown
   genre or an answer with no phone refuses the whole batch and records
   nothing. A batch sent twice is recorded once.
 - **Which answer stands.** For the four swipes, the latest by the phone's own
   time wins on a row across every phone, a tie going to the one that arrived
-  later. Vocals and genre each keep their own latest. Every answer stays in
-  the history.
+  later. Vocals, genre and energy each keep their own latest. Every answer
+  stays in the history.
 - **Undo.** Retracts that phone's last swipe on the row made at or before it, while
   it waits; one already applied is not undone, and the reply says so. A batch
   is taken in the phones' time order, and a swipe that arrives after the undo
@@ -1683,13 +1711,15 @@ crate swipe deal phone-a --count 20 --playlist 1234
   closed.
 - **Dealing.** A phone's next tracks, from the whole library or one playlist
   by its id, each with its row id, artist, title, genre, file location, the
-  model's vocals answer, any hand answer from a phone, and whether it is Pink.
+  model's vocals answer, the energy band the file's level files it in and
+  whether its genre folder splits by energy at all, any hand answer from a
+  phone, and whether it is Pink.
   Tracks this phone never swiped come first, shuffled; then those whose wait
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
   `--seed` repeats a shuffle.
 - **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
-  was kept or marked 365, counted from the phone's own time of the swipe; a vocals or
-  genre answer alone starts none. A track whose latest swipe from any phone is
+  was kept or marked 365, counted from the phone's own time of the swipe; a vocals,
+  genre or energy answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
   for 14 days, then dealt again, unless the phone let it go when its source
@@ -1855,6 +1885,25 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens the active taxonomy's genres to choose
   another. Neither moves the card on.
+- **Energy.** Three buttons, Low, Med and High, sit under Vocals: the band
+  the model's energy level files the track in within its genre folder is
+  marked, and a tap records your band, held offline and undoable like a
+  vocals answer, without moving the card on. A genre folder with no energy
+  split, one that files by source genre instead, or a taxonomy whose energy is
+  not three bands, shows them greyed, marked "no split". When the Mac could
+  not read its taxonomy, or the track was carried from before this button
+  existed, they stay live with no band marked. The Mac keeps the answer, the
+  latest standing per track, and `crate swipe verdicts` lists it waiting:
+  nothing is written to the library from it yet (U1024 will).
+- **The waveform.** Under the card the clip playing is drawn as a row of
+  bars, its peaks, with the part played in the accent colour, a playhead
+  that moves as it plays, the time gone on the left and the time left on the
+  right. Tap the strip to jump there, or drag along it and let go; with a
+  keyboard, the arrow keys then step five seconds. The peaks are read on the
+  phone from the clip it already holds, so the strip draws offline too; a
+  clip the phone cannot read, or a silent one, gets flat bars and still
+  seeks. It shows the clip only, never a beat
+  grid or the whole track.
 - **Always a track ready.** At least three tracks wait with their clips and
   covers already loaded, so the next card is there the moment you swipe. When
   the network is slow you keep swiping through those; when they run out the

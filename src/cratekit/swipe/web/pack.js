@@ -132,9 +132,12 @@ export class Pack {
     return rows.flatMap((row, i) => {
       const one = media[i];
       if (!one || !one.clip) return [];
+      // The blob is kept beside its address so the waveform reads its peaks (U1028).
+      const clip = new Blob([one.clip.bytes], { type: one.clip.type });
       return [{
         ...row.track,
-        clipUrl: URL.createObjectURL(new Blob([one.clip.bytes], { type: one.clip.type })),
+        clipBlob: clip,
+        clipUrl: URL.createObjectURL(clip),
         coverUrl: one.cover ? URL.createObjectURL(new Blob([one.cover.bytes], { type: one.cover.type })) : "",
       }];
     });
