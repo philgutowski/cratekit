@@ -109,6 +109,7 @@ class Fake {
     if (match) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: cover(match[1]) });
     if (url.pathname === "/api/v1/genres") return json(200, { version: 1, taxonomy: "house", genres: GENRES });
     if (url.pathname === "/api/v1/playlists") {
+      if (this.treeDelay) await new Promise((resolve) => setTimeout(resolve, this.treeDelay));
       return json(200, { version: 1, items: [
         { id: "10", name: "Sets", kind: "folder", tracks: null, children: [
           { id: "11", name: "Warm up", kind: "playlist", tracks: 24, children: [] },
@@ -363,6 +364,20 @@ const scenarios = {
     assert.match(await noted(page, /Ready offline: 60 tracks/), /^The Mac has no more tracks for this source\. Ready offline: 60 tracks/);
     await page.close();
 
+    // A deck emptied, then filled again: the deck plays what came.
+    fake = new Fake({ total: 3 });
+    page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    for (let i = 0; i < 2; i += 1) await swipe(page, "skip");
+    await page.click('.act[data-kind="skip"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "empty");
+    fake.total = 20;
+    await fillNow(page);
+    await noted(page, /Ready offline/);
+    await page.click("#screen-history [data-close]");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await page.close();
+
     fake = new Fake({ total: 40 });
     page = await open(browser, fake, { origin: SECURE, quota: 8 });
     await startDeck(page);
@@ -498,6 +513,18 @@ const scenarios = {
     await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
     assert.match(await page.textContent('#tree button[data-playlist="13"] small'), /^80 tracks, not loaded$/);
     assert.match(await page.textContent('#tree button[data-playlist="11"] small'), /^24 tracks, 12 loaded$/);
+    // A choice backed out of while the Mac is asked: the late answer changes nothing.
+    fake.treeDelay = 600;
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="13"]');
+    await page.waitForFunction(() => /Asking the Mac/.test(document.querySelector("#tree-note").textContent));
+    await page.click("#screen-source [data-close]");
+    await page.waitForTimeout(1200);
+    assert.equal(await page.textContent("#source-name"), "Warm up");
+    assert.equal(await sourceRows(page, "11"), 12, "a choice backed out of keeps the pack");
+    fake.treeDelay = 0;
+    await page.click("#source-button");
+    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
     // The tree answered, then the Mac went: the choice asks again and keeps the pack.
     fake.offline = true;
     await page.click("#tree summary");

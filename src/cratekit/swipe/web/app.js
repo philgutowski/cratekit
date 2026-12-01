@@ -303,10 +303,14 @@ let reachable = false;
 const KEEP_NOTE = "Loading another source needs the Mac. The tracks on this phone stay.";
 
 let choosing = false;
+// Each tap's number: a choice whose ask comes back after another tap, or after the
+// sheet closed, is dropped, so a person who backed out keeps the pack.
+let choiceSeq = 0;
 
 async function choose(id, name) {
+  const mine = ++choiceSeq;
   if (id !== source.id) {
-    if (choosing) return;
+    if (choosing) { choiceSeq -= 1; return; }
     if (!reachable || navigator.onLine === false) { $("#tree-note").textContent = KEEP_NOTE; return; }
     // The tree may have answered minutes ago: ask the Mac again, since the pack of
     // this source goes the moment another is chosen.
@@ -322,6 +326,7 @@ async function choose(id, name) {
     } finally {
       choosing = false;
     }
+    if (mine !== choiceSeq || app.dataset.screen !== "source") return;
     $("#tree-note").textContent = "";
   }
   source = { id, name };
@@ -607,14 +612,17 @@ $("#pack-fill").addEventListener("click", async () => {
   packing = { held: 0 };
   showStorage();
   // The genre sheet's list, kept for the flight even if the sheet is never opened.
+  // Never held past a few seconds after the fill: a genres call left hanging ends the wait.
   const genres = keepGenres().then(() => true, () => false);
+  const genresOrLate = () => Promise.race([genres, new Promise((resolve) => setTimeout(() => resolve(false), 5000))]);
   try {
     const done = await pack.fill(source.id, (held) => { packing = { held }; showStorage(); });
     let lead = STOPPED[done.stop] || "";
     if (done.stop === "error") {
       lead = done.error && done.error.status === 0 ? "The Mac could not be reached. " : `${(done.error && done.error.message) || "The fill stopped."} `;
     }
-    if (!(await genres) && !keptGenres()) lead += "The genre list could not be kept, so choosing a genre needs the Mac. ";
+    if (done.held) queue.revive();
+    if (!(await genresOrLate()) && !keptGenres()) lead += "The genre list could not be kept, so choosing a genre needs the Mac. ";
     packing = null;
     await showStorage(lead);
   } finally {
