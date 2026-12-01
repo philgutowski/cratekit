@@ -290,6 +290,14 @@ def test_each_worker_is_launched_headless_on_the_rules_and_never_with_desktop_co
 def test_copies_go_on_the_library_volume_and_never_in_the_state_folder(text, flat):
     """The checkout is mirrored to Google Drive, so no audio or database copy sits in it."""
     worker = " ".join(WORKER.read_text().split())
+    assert (
+        "no copy of a library audio file and no copy of a database ever goes in the "
+        "state folder, `scratch/` included" in flat
+    )
+    assert (
+        "a copy of a library audio file or of a database never goes in the state "
+        "folder, scratch/ included" in worker
+    )
     for body in (flat, worker):
         assert "one level down in the library volume's scratch folder" in body
         assert "mirrored to Google Drive" in body
@@ -322,6 +330,9 @@ def test_a_worker_reads_a_database_copy_and_never_the_live_file():
     )
     assert "the disposable copy run CLAUDE.md describes" in worker
     assert "Never a direct read of the live database file." in worker
+    assert "The one exception is its sha256, taken with `shasum` before and after" in worker
+    # Not even a read only verb runs on the live database from a worker.
+    assert "You never run a verb against the live database, to read it or to write it." in worker
 
 
 def test_the_backup_from_a_session_is_driven_by_its_job(flat):
