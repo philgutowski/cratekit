@@ -141,6 +141,22 @@ def account_of(client: Any) -> str | None:
     return _id(getattr(getattr(client, "user", None), "id", None))
 
 
+def streamrip_account_of(client: Any) -> str | None:
+    """The account a streamrip client carries after its login, off the client, with no call.
+
+    Read from streamrip 2.1.0 (R-2141): the client keeps it on its provider
+    configuration as ``config.user_id`` and sets ``logged_in`` once its login
+    completes. With more than a day left on the token the login asks the
+    provider's sessions endpoint and refuses an answer naming another account;
+    within a day it only refreshes the token, and ``user_id`` stays as
+    configured, unconfirmed (a residual). A client whose login did not
+    complete says nothing.
+    """
+    if getattr(client, "logged_in", None) is not True:
+        return None
+    return _id(getattr(getattr(client, "config", None), "user_id", None))
+
+
 def ask_account(client: Any) -> str | None:
     """Ask the provider whose the session is, once, for a client whose login did not say.
 
@@ -177,6 +193,27 @@ def parks(exc: CratekitError) -> bool:
     yet; neither is the item's, and one resume after the fix redoes the rest.
     """
     return tuple(exc.cause.origin) == ORIGIN
+
+
+@contextmanager
+def parking() -> Iterator[None]:
+    """A job item's account open, parking the job on this module's refusal (R-2138).
+
+    For a worker that opens the account or the catalogue per item: a refusal
+    of :func:`parks` becomes the job engine's ``Parked``, so the job blocks
+    with the rest queued and one resume under the right login runs them,
+    where failing the item would fail every item alike, one login each.
+    """
+    from cratekit.core.jobs import Parked  # noqa: PLC0415 - every opener loads this module, few run jobs
+
+    try:
+        yield
+    except Parked:
+        raise
+    except CratekitError as exc:
+        if parks(exc):
+            raise Parked(exc.cause) from exc
+        raise
 
 
 def _unreadable(path: Path, why: str) -> CratekitError:
@@ -486,6 +523,6 @@ def unbind(cfg: config.Config) -> tuple[bool, Binding | None]:
 __all__ = [
     "BOUND", "Binding", "HELD_KEYS", "LOCK_KEY", "LOGIN_STEP", "ORIGIN", "PROVIDER", "RECORD_KEY",
     "RECORD_VERSION", "SEEN_KEY", "Where", "account_of", "assert_unheld", "ask_account", "bound_notes",
-    "forget_seen", "held_state", "identify", "library_present", "note_seen", "parks", "read",
-    "require", "require_library", "seen", "unbind", "where",
+    "forget_seen", "held_state", "identify", "library_present", "note_seen", "parking", "parks",
+    "read", "require", "require_library", "seen", "streamrip_account_of", "unbind", "where",
 ]

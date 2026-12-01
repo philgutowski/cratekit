@@ -89,8 +89,9 @@ with `provider-account-mismatch`: sign in as the recorded account with
 `crate login provider-session`. Cratekit's app credentials, used for catalogue
 lookups, are never checked themselves, but a verb reaches them only through the
 account's sign in, so a catalogue lookup is refused under a mismatch too. A
-download job refused this way is blocked rather than failed: its items stay
-queued, and `crate job resume` runs them once the right account is signed in.
+download, a hearts sweep, an export or a label import job refused this way is
+blocked rather than failed, after one sign in: its items stay queued, and
+`crate job resume` runs them once the right account is signed in.
 A library whose music folder is not there is never bound or released, since
 its record cannot be read; the run refuses with `library-volume-unmounted`. A rehearsal reads the
 same record, so it refuses as the live run would. `crate doctor` reports the binding as `account.binding`:
