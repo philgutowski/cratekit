@@ -178,10 +178,10 @@ directory, so nothing in it is ever committed:
 the form 2026-11-21 and `<N>` the sitting number, this sitting's own, one
 past the last that orientation read, so two
 sittings on one day never share a folder. The name is kept for the whole
-sitting across midnight. Create it at the start, and write the real date and
-number wherever `<DATE>-s<N>` appears, in the copy of `WORKER.md` and every
-launch line. A fresh orchestrator lists `.local/attended/` first and
-resumes from the folder whose STATE.md is not at its end state, the newest
+sitting across midnight. Create it at the start, copy this skill's
+`WORKER.md` into it, and write the real date and number wherever
+`<DATE>-s<N>` appears, in the copy of `WORKER.md` and every launch line.
+A fresh orchestrator lists `.local/attended/` first and resumes from the folder whose STATE.md is not at its end state, the newest
 if two are; a folder named by date alone predates this form and is
 finished. With none, it starts a new sitting in a new folder. Its layout:
 
@@ -191,6 +191,9 @@ finished. With none, it starts a new sitting in a new folder. Its layout:
     reports/NN-slug.md       the report that run wrote, same name
     logs/NN-slug.json        the run's own output, read only when a report is missing
     scratch/                 sweeps' JSON, diff reports, long output, the throwaway audio
+
+The state folder keeps orders, reports, STATE.md, the worker rules, the run
+logs, JSON summaries and the throwaway audio only.
 
 **Copies live on the library volume, never here.** The checkout is
 mirrored to Google Drive, so no copy of a library audio file and no copy of
