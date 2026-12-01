@@ -56,6 +56,7 @@ ALL_FIELDS = {
     "secondgenre": "Probe Second Genre",
     "analyzed": "1",
     "genrehand": "2026-12-01",
+    "energyhand": "2026-12-01",
 }
 
 

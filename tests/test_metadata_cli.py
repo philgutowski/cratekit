@@ -10,6 +10,8 @@ from pyrekordbox.db6 import tables
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from cratekit.cli import gates
+from cratekit.cli.output import digest_of
 from cratekit.core import config, locations, rb_writer, session, tags
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
@@ -26,6 +28,32 @@ def _exited(result: tuple[int, dict], expected: ExitCode = ExitCode.OK) -> dict:
     code, envelope = result
     assert code == int(expected), envelope
     return envelope
+
+
+APPLY = ["metadata", "mytags-vocals", "--apply"]
+GATE = metadata_cli.CONFIRM_GATE
+
+
+def decide(run_id: str, answer: str = "apply") -> None:
+    """Answer the confirm gate of run ``run_id`` as a separate recorded act (U1030)."""
+    code, envelope = drive(["run", "decide", run_id, GATE, answer, "--actor", "a-person"])
+    assert code == int(ExitCode.OK), envelope
+
+
+def gated() -> dict:
+    """The refusal ``--apply`` stops with at the confirm gate, which writes nothing."""
+    code, refused = drive(APPLY)
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    detail = refused["cause"]["detail"]
+    assert detail["gate"] == GATE and detail["explicit"] is True, detail
+    return refused
+
+
+def through_gate(answer: str = "apply") -> tuple[int, dict]:
+    """``--apply`` to its gate, the gate answered, then the run continued: both acts."""
+    refused = gated()
+    decide(refused["run_id"], answer)
+    return drive(["--run", refused["run_id"], *APPLY])
 
 
 def _voiced_row(db_path: Path, audio: Path) -> None:
@@ -175,7 +203,7 @@ def test_a_vocal_calibration_this_account_cannot_read_refuses(tmp_path, monkeypa
 def test_a_corrupt_vocal_calibration_refuses_through_the_verb_and_writes_nothing(ready):
     cfg, _audio, db_path = ready
     _vocal_calibration(cfg, '{"threshold": 37.')
-    envelope = _exited(drive(["metadata", "mytags-vocals", "--apply"]), ExitCode.PRECONDITION)
+    envelope = _exited(drive(APPLY), ExitCode.PRECONDITION)
     assert envelope["cause"]["reason"] == "vocal-calibration-unreadable"
 
     db = rb_writer.open_db(db_path, unlock=False, cfg=cfg)
@@ -216,7 +244,7 @@ def test_apply_writes_my_tags_and_does_not_write_a_content_column(ready):
     finally:
         rb_writer.close_db(before)
 
-    envelope = _exited(drive(["metadata", "mytags-vocals", "--apply"]))
+    envelope = _exited(through_gate())
     assert envelope["data"]["totals"]["written"] >= 1
     assert envelope["data"]["totals"]["written"] == 2, envelope["data"]["totals"]
 
@@ -239,8 +267,8 @@ def test_apply_writes_my_tags_and_does_not_write_a_content_column(ready):
 
 
 def test_a_second_apply_is_idempotent(ready):
-    drive(["metadata", "mytags-vocals", "--apply"])
-    envelope = _exited(drive(["metadata", "mytags-vocals", "--apply"]))
+    through_gate()
+    envelope = _exited(through_gate())
     assert envelope["data"]["totals"]["written"] == 0
     assert envelope["data"]["totals"]["already"] == 2
 
@@ -251,7 +279,7 @@ def test_a_library_with_no_tag_category_refuses_through_the_verb(ready, monkeypa
     db_path.unlink()
     _build_disposable_database(db_path, with_tag_category=False)
     _voiced_row(db_path, Path(cfg.library.root) / "Music" / "voiced.flac")
-    code, envelope = drive(["metadata", "mytags-vocals", "--apply"])
+    code, envelope = through_gate()
     assert code != int(ExitCode.OK), envelope
     assert envelope["cause"]["reason"] == "mytag-category-template-missing"
 
@@ -259,7 +287,7 @@ def test_a_library_with_no_tag_category_refuses_through_the_verb(ready, monkeypa
 def test_an_apply_is_listed_by_restore_list_as_a_restorable_session(ready):
     """The cost R-375 names, reproduced through both verbs a person would type."""
     cfg, _audio, _db_path = ready
-    _exited(drive(["metadata", "mytags-vocals", "--apply"]))
+    _exited(through_gate())
 
     listing = _exited(drive(["restore", "list"]))
     rows = listing["data"]["items"]
@@ -292,7 +320,7 @@ def test_an_apply_that_refuses_mid_write_is_abandoned_and_claims_no_commit(ready
         raise RuntimeError("the commit never landed")
 
     monkeypatch.setattr(metadata_cli.rb_writer, "commit_guarded", refuse_the_commit)
-    code, envelope = drive(["metadata", "mytags-vocals", "--apply"])
+    code, envelope = through_gate()
     assert code != int(ExitCode.OK), envelope
 
     recorded = session.records(cfg)
@@ -312,7 +340,7 @@ def test_the_capture_is_protected_while_the_apply_is_in_flight(ready, monkeypatc
         return real_commit(handle, *args, **kwargs)
 
     monkeypatch.setattr(metadata_cli.rb_writer, "commit_guarded", commit_and_look)
-    _exited(drive(["metadata", "mytags-vocals", "--apply"]))
+    _exited(through_gate())
 
     (record,) = session.records(cfg)
     assert seen["protected"] == {Path(record.snapshot_path).resolve()}
@@ -321,8 +349,8 @@ def test_the_capture_is_protected_while_the_apply_is_in_flight(ready, monkeypatc
 def test_a_second_apply_writes_nothing_and_claims_no_commit(ready):
     """A restore reads a committed source as work it would discard. A no-op is not work."""
     cfg, _audio, _db_path = ready
-    drive(["metadata", "mytags-vocals", "--apply"])
-    envelope = _exited(drive(["metadata", "mytags-vocals", "--apply"]))
+    through_gate()
+    envelope = _exited(through_gate())
     assert envelope["data"]["totals"]["written"] == 0
 
     first, noop = sorted(session.records(cfg), key=lambda entry: entry.started)
@@ -344,7 +372,7 @@ def test_an_apply_whose_commit_lands_and_then_raises_is_recorded_as_committed(re
         raise OSError("the playlist file could not be saved")
 
     monkeypatch.setattr(binding.Rekordbox6Database, "commit", lands_then_fails)
-    code, envelope = drive(["metadata", "mytags-vocals", "--apply"])
+    code, envelope = through_gate()
     assert code != int(ExitCode.OK), envelope
 
     (record,) = session.records(cfg)
@@ -353,3 +381,217 @@ def test_an_apply_whose_commit_lands_and_then_raises_is_recorded_as_committed(re
     assert record.change.trees == (
         session.TreeChange(tree=metadata_cli.CHANGE_KEY, created=2, updated=0),
     )
+
+
+# U1030: --apply stops at a confirm gate bound to the plan's digest.
+
+
+def _carried(cfg, db_path: Path) -> set[str]:
+    """The vocal My Tag values content row 3 carries."""
+    db = rb_writer.open_db(db_path, unlock=False, cfg=cfg)
+    try:
+        return {
+            tag.Name
+            for tag in db.get_my_tag()
+            if tag.Name in metadata_cli.VALUES
+            and db.get_my_tag_songs(MyTagID=str(tag.ID), ContentID="3").first() is not None
+        }
+    finally:
+        rb_writer.close_db(db)
+
+
+def test_apply_stops_at_the_gate_showing_the_digest_and_counts_and_writes_nothing(ready):
+    cfg, _audio, db_path = ready
+    planned = _exited(drive(["metadata", "mytags-vocals"]))
+    refused = gated()
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["digest"] == planned["data"]["digest"]
+    assert shown["count"] == 1 and shown["rows"] == 1 and shown["decided"] == 0
+    assert shown["values"] == {"vox": 1, "male vox": 1, "female vox": 0}
+    assert shown["cut"] == 12.0
+    # Rows 1 and 2 of the fixture record files that are not there, counted at the gate.
+    assert shown["collection"] == {"active": 3, "unresolved": 2, "unmapped": 0}, shown
+    assert _carried(cfg, db_path) == set()
+    assert session.records(cfg) == ()
+
+
+def test_the_gate_takes_no_inline_answer(ready):
+    cfg, _audio, db_path = ready
+    code, refused = drive(["-d", f"{GATE}=apply", *APPLY])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    assert _carried(cfg, db_path) == set()
+
+
+def test_apply_writes_exactly_the_planned_associations(ready):
+    cfg, _audio, db_path = ready
+    planned = _exited(drive(["metadata", "mytags-vocals"]))["data"]
+    applied = _exited(through_gate())["data"]
+    assert applied["digest"] == planned["digest"]
+    assert _carried(cfg, db_path) == set(planned["items"][0]["values"])
+    assert applied["totals"]["written"] == 2
+
+
+def test_abort_writes_nothing_and_settles_the_run(ready):
+    cfg, _audio, db_path = ready
+    code, declined = through_gate("abort")
+    assert code == int(ExitCode.OK), declined
+    assert declined["outcome"] == "no_op" and declined["data"]["totals"]["written"] == 0
+    assert _carried(cfg, db_path) == set()
+    assert session.records(cfg) == ()
+
+
+def test_a_plan_changed_after_the_gate_refuses_naming_both_digests(ready):
+    cfg, audio, db_path = ready
+    refused = gated()
+    decide(refused["run_id"])
+    approved = refused["cause"]["detail"]["shown"]["digest"]
+    # A new vocal reading between the answer and the continue: the plan is female now.
+    assert tags.write_tags(audio, {"voxgender": "F"})
+    code, stale = drive(["--run", refused["run_id"], *APPLY])
+    assert code == int(ExitCode.DECISION_STALE), stale
+    assert stale["cause"]["reason"] == "decision-stale"
+    detail = stale["cause"]["detail"]
+    assert detail["expected"] == approved and detail["actual"] not in ("", approved), detail
+    assert _carried(cfg, db_path) == set()
+    assert session.records(cfg) == ()
+
+
+def test_a_plan_that_moves_on_the_write_handle_refuses_before_any_write(ready, monkeypatch):
+    """The plan taken again on the write handle is the last word, past the gate's own check."""
+    cfg, audio, db_path = ready
+    refused = gated()
+    decide(refused["run_id"])
+    real = metadata_cli._plan_from
+    calls: list[int] = []
+
+    def plan_then_move(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            assert tags.write_tags(audio, {"voxgender": "F"})
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(metadata_cli, "_plan_from", plan_then_move)
+    code, stale = drive(["--run", refused["run_id"], *APPLY])
+    assert len(calls) == 2
+    assert stale["cause"]["reason"] == "decision-stale", stale
+    detail = stale["cause"]["detail"]
+    assert detail["approved"] == refused["cause"]["detail"]["shown"]["digest"]
+    assert detail["now"] != detail["approved"] and detail["moved"] == ["3"]
+    assert detail["approved"] in stale["cause"]["message"] and detail["now"] in stale["cause"]["message"]
+    assert "1 row(s) moved: 3" in stale["cause"]["message"]
+    assert _carried(cfg, db_path) == set()
+    assert session.records(cfg) == ()
+
+
+def test_an_empty_plan_exits_ok_without_a_gate(ready):
+    cfg, audio, db_path = ready
+    assert tags.write_tags(audio, {"voxlevel": 1})
+    code, envelope = drive(APPLY)
+    assert code == int(ExitCode.OK), envelope
+    assert envelope["data"]["items"] == [] and envelope["data"]["totals"]["written"] == 0
+    run = gates.load(envelope["run_id"])
+    assert run.offers == {} and run.decisions == {} and run.open_gate is None
+    assert session.records(cfg) == ()
+
+
+def test_the_plan_without_apply_is_unchanged_and_asks_nothing(ready):
+    cfg, _audio, _db_path = ready
+    code, envelope = drive(["metadata", "mytags-vocals"])
+    assert code == int(ExitCode.OK), envelope
+    items = envelope["data"]["items"]
+    expected = digest_of({"kind": metadata_cli.WORKFLOW, "cut": 12.0, "items": items})
+    assert envelope["data"]["digest"] == expected
+
+
+def test_the_gate_is_declared_explicit_beside_the_cloud_sync_gate():
+    from cratekit.cli import registry
+
+    names = [spec.name for spec in registry.entry("metadata.mytags-vocals").gates]
+    assert names == [metadata_cli.CONFIRM_GATE, "write.cloudsync.unreadable"]
+    confirm = registry.entry("metadata.mytags-vocals").gates[0]
+    assert confirm.explicit and confirm.options == ("apply", "abort")
+    assert confirm.digest_source == "plan"
+
+
+def test_the_cloud_sync_gate_still_fires_where_it_did(ready, monkeypatch):
+    """An unreadable cloud sync state stops ``--apply`` at its own gate when the library
+    is opened to write, before the plan and so before the confirm gate, as before U1030."""
+    cfg, _audio, db_path = ready
+
+    def unreadable(*args, **kwargs):
+        raise OSError("the settings file could not be read")
+
+    monkeypatch.setattr(rb_writer, "read_rekordbox_settings", unreadable)
+    code, stopped = drive(APPLY)
+    assert code == int(ExitCode.DECISION_REQUIRED), stopped
+    assert stopped["cause"]["reason"] == "cloud-sync-unreadable", stopped
+    assert stopped["outcome"] == "blocked" and stopped["resumable"] is True
+    assert _carried(cfg, db_path) == set()
+    # The plan alone reads, so no cloud sync question is asked of it.
+    assert drive(["metadata", "mytags-vocals"])[0] == int(ExitCode.OK)
+
+
+def test_a_plan_whose_cut_alone_moved_is_stale_and_says_so():
+    item = {"content_id": "3", "values": ["vox"], "path": "x"}
+    approved = {"digest": "aaaa", "items": [item]}
+    again = {"digest": "bbbb", "items": [dict(item)]}
+    with pytest.raises(CratekitError) as caught:
+        metadata_cli.assert_plan_unchanged(approved, again)
+    cause = caught.value.cause
+    assert cause.reason == "decision-stale" and cause.detail["moved"] == []
+    assert "the cut moved" in cause.message and "aaaa" in cause.message and "bbbb" in cause.message
+    metadata_cli.assert_plan_unchanged(approved, {"digest": "aaaa", "items": []})
+
+
+def test_without_an_acknowledgment_apply_refuses_before_the_gate(ready, monkeypatch):
+    cfg, _audio, db_path = ready
+    session.ack_path(cfg).unlink()
+    walked: list[int] = []
+    real = metadata_cli._survey
+    monkeypatch.setattr(metadata_cli, "_survey", lambda *a, **k: walked.append(1) or real(*a, **k))
+    code, refused = drive(APPLY)
+    assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), refused
+    # Read before the plan is built, so no walk is spent on a refused apply.
+    assert walked == []
+    assert refused["cause"]["reason"] == "backup-acknowledgment-missing", refused
+    assert "gate" not in (refused["cause"].get("detail") or {})
+    assert _carried(cfg, db_path) == set()
+    # The plan alone needs no acknowledgment.
+    assert drive(["metadata", "mytags-vocals"])[0] == int(ExitCode.OK)
+
+
+def test_a_hand_no_alone_adds_nothing_so_apply_asks_nothing(ready, monkeypatch):
+    from cratekit.vocals import mytags
+
+    cfg, _audio, db_path = ready
+    monkeypatch.setattr(mytags, "hand_answers", lambda cfg, db: {"3": metadata_cli.HAND_NO})
+    code, envelope = drive(APPLY)
+    assert code == int(ExitCode.OK), envelope
+    assert envelope["data"]["items"][0]["decided"] == metadata_cli.HAND_NO
+    assert envelope["data"]["totals"]["written"] == 0
+    assert gates.load(envelope["run_id"]).open_gate is None
+    assert session.records(cfg) == ()
+
+
+def test_a_hand_no_beside_a_valued_row_still_asks_and_writes_only_the_value(ready, monkeypatch):
+    """The ordinary shape of a library with phone answers: one row decided No, one tagged."""
+    from cratekit.vocals import mytags
+
+    cfg, audio, db_path = ready
+    other = audio.with_name("other.flac")
+    shutil.copy2(audio, other)
+    engine = create_engine(f"sqlite:///{db_path}")
+    with Session(engine) as db_session:
+        db_session.add(
+            _row(tables.DjmdContent, ID="4", Title="other.flac", rb_local_deleted=0,
+                 FolderPath=locations.location_url(other))
+        )
+        db_session.commit()
+    engine.dispose()
+    monkeypatch.setattr(mytags, "hand_answers", lambda cfg, db: {"3": metadata_cli.HAND_NO})
+    shown = gated()["cause"]["detail"]["shown"]
+    assert shown["count"] == 2 and shown["decided"] == 1
+    code, applied = through_gate()
+    assert code == int(ExitCode.OK), applied
+    assert applied["data"]["totals"]["written"] == 2
+    assert _carried(cfg, db_path) == set()

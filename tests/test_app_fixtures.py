@@ -34,7 +34,7 @@ import pytest
 
 from cratekit import cli
 from cratekit.cli import gates, output, registry, status_glance, sync_night
-from cratekit.core import backup_facts, config, jobs, processes
+from cratekit.core import backup_facts, config, jobs, processes, session_ack
 from cratekit.core.cause import Cause, Remediation
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.core.taxonomy import default_taxonomy
@@ -50,6 +50,8 @@ RUN_ID = "run-fixture"
 INSTANT = "2026-01-01T00:00:00+00:00"
 ROOT = "/fixture"
 STATE = "/fixture-state"
+#: The account and host a gate's actor names, which the machine running the suite sets.
+ACTOR = "fixture@machine"
 
 REGENERATE_HINT = (
     "regenerate it with REGEN=1 .venv/bin/python -m pytest tests/test_app_fixtures.py "
@@ -626,6 +628,10 @@ def gate_fixed(document: dict[str, Any], places: dict[Path, str]) -> dict[str, A
     for real, name in seen.items():
         text = text.replace(real, name)
     text = re.sub(INSTANT_TEXT, INSTANT, text)
+    # An actor derived from the machine names its account and host.
+    text = text.replace(json.dumps(session_ack.derive_actor()), json.dumps(ACTOR))
+    # A staged file's size is the platform encoder's, so a Mac and a Linux run differ.
+    text = re.sub(r'(FileSize(?:\\?": | = ))[0-9]+', r"\g<1>1000", text)
     # A playlist the plan would mint takes a random row id.
     text = re.sub(PLAYLIST_ROW, "(row 1)", text)
     text = re.sub(

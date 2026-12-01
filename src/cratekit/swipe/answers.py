@@ -37,7 +37,7 @@ class Kind(StrEnum):
     UNDO = "undo"
     VOCALS = "vocals"
     GENRE = "genre"
-    #: U1023: the energy band a person hears, recorded and not yet applied (U1024).
+    #: U1023: the energy band a person hears, applied by ``swipe apply`` (U1024).
     ENERGY = "energy"
 
 

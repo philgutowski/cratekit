@@ -1570,8 +1570,8 @@ The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
 recorded, and listed by where each stands, and a phone is dealt its next
 tracks. Recording an answer changes nothing in rekordbox; only `crate swipe
-apply`, behind its gate, acts on a dislike, a favorite, a genre chosen, or a
-like when `swipe.like` says `playlist`. The module is on in the `full`
+apply`, behind its gate, acts on a dislike, a favorite, a genre or an energy
+band chosen, or a like when `swipe.like` says `playlist`. The module is on in the `full`
 profile, or set `modules.swipe = true` in the configuration.
 
 ```bash
@@ -1747,6 +1747,31 @@ crate swipe unheart
   written after the favourites and the vocal tags and before the removals;
   the rehearsal compares them on its copy but writes none there, since the
   first write is the file itself.
+- **Applying the energy bands chosen.** In the same pass, plan, digest and
+  gate (U1024), each row's latest energy answer moves the track to that band
+  as a move made on the account does through `organize`'s mirror edits: the
+  file's energy level set to the level nearest its own inside the band, by
+  the active taxonomy, with a hand mark beside it (`CratekitEnergyHand`, the
+  day it was set), then the row's memberships in its genre folder moved by
+  the rule `route resort` files by, so it leaves its old band playlist and
+  joins the new one. Nothing else is written: not the file's genre, not the
+  row's genre, and never a tempo, BPM or grid. A row already in that band
+  and marked reads `no effect`; one in the band with no mark is given the mark
+  alone. A genre folder with no energy split, or a file with no genre, is
+  `kept` with that reason; a file that cannot be read, a row whose genre is
+  chosen on the same pass (its band waits for the next), or a routing tree or
+  vocal calibration that cannot be read leaves the answer `left` and waiting.
+  A later answer replaces an earlier one, which reads `no effect`. A file
+  that does not read back its level and mark keeps its memberships, and its
+  answer waits and is named. The bands are written after the genres and
+  before the removals; the rehearsal compares them on its copy and writes
+  none there. **A band you chose stays**: a landing's `analyze run` writes
+  every value it measured but a marked file's level, and `analyze restamp`
+  leaves a marked file unmeasured, its report saying `set-by-hand`; routing
+  files by the file's level, so a resort, an adopt and an organize keep it in
+  your band. A file whose tags cannot be read is never restamped; its item
+  fails `analysis-write-failed`. An unfile carried in from the account clears
+  the mark with the level.
 - **Taking a disliked track off the account.** `crate swipe unlist` (U1001)
   reads the versions `swipe apply` recorded as taken out of the collection
   and takes each one off the account's playlists the library syncs (the
@@ -1910,7 +1935,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   (off as shipped, read when `swipe serve` starts and again before each run), each batch a phone sends
   starts one `crate swipe apply --unattended` run once it is recorded, with
   nobody at the gate: the dislikes and the favourites only, since a vocals
-  answer and a genre chosen wait for a person to run `crate swipe apply`. A
+  answer, a genre chosen and an energy band chosen wait for a person to run
+  `crate swipe apply`. A
   dislike that only marks (U1003) is settled `kept` there, but Liked and
   Disliked are written only by a run with a person at the gate, which gives
   them their rows. The
@@ -1946,10 +1972,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   phone's own Approve refused by the Mac's rules (below): its reason is shown,
   whether or not answers of this phone's own wait, until the next read.
 - **Approving from the phone** (U1010). While answers wait for a person (the
-  setting off, a vocals answer or a genre chosen waiting, or the last run
-  waiting), any paired phone shows the status line, the counts of what
+  setting off, a vocals answer, a genre or an energy band chosen waiting, or
+  the last run waiting), any paired phone shows the status line, the counts of what
   `crate swipe apply` would do now, `Ready to apply: 2 to delete, 1
-  favourite, 3 genres, 1 vocal tag`, wrapping rather than cut, and one Approve
+  favourite, 3 genres, 1 vocal tag, 2 energy bands`, wrapping rather than cut, and one Approve
   together on one small card (U1033), and nothing else of the plan. Approve
   sends the digest those counts were read from, and the Mac applies that plan
   as the phone, by the same rules as ever and with no override: it mints the
@@ -2032,8 +2058,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   not three bands, shows them greyed, marked "no split". When the Mac could
   not read its taxonomy, or the track was carried from before this button
   existed, they stay live with no band marked. The Mac keeps the answer, the
-  latest standing per track, and `crate swipe verdicts` lists it waiting:
-  nothing is written to the library from it yet (U1024 will).
+  latest standing per track, and `crate swipe verdicts` lists it waiting for a
+  person: `crate swipe apply`, or a phone's Approve, moves the track to that
+  band (U1024), and the unattended run leaves it waiting.
 - **The waveform.** Under the card the clip playing is drawn as a row of
   bars, its peaks, with the part played in the accent colour, a playhead
   that moves as it plays, the time gone on the left and the time left on the
@@ -2612,7 +2639,10 @@ crate metadata mytags-vocals [--apply]
   left), so a file measured before or since is never measured again, and
   `analyze vocals --unscored` scores the ones it finished with no
   `voxlevel`; a file `analyze adopt` stamped keeps a name with no head and
-  is skipped by its mark. `analyze restamp` writes the energy tag alone.
+  is skipped by its mark. `analyze restamp` writes the energy tag alone. A
+  level you chose on the phone (U1024) carries a hand mark, and neither writes
+  over it: `analyze run` writes the rest, `analyze restamp` reports the file
+  `set-by-hand`.
   Doctor's `install.extras` row says when vocals cannot score.
 - `analyze run` measures a track's energy exactly as `analyze restamp` does,
   over the same central two minutes (decoded alone, or for a file only ffmpeg
@@ -2672,7 +2702,15 @@ crate metadata mytags-vocals [--apply]
   across the catalogue.
 - `metadata mytags-vocals` plans My Tags from vocal scores, a person's
   Vocals or No vocals answer from the phone read first and marked `decided`;
-  `--apply` writes them.
+  `--apply` stops at the `metadata.mytags-vocals.confirm` gate, which shows
+  the plan's digest and counts and takes no inline answer. Answer it with
+  `crate run decide RUN_ID metadata.mytags-vocals.confirm apply --actor NAME`
+  (or `abort`), then run `crate --run RUN_ID metadata mytags-vocals --apply`,
+  which plans again and writes nothing if the digest moved. A plan that names
+  no value, none at all or a No vocals answer alone, asks nothing; values
+  already on their rows are still shown and asked, and the apply counts them
+  `already`. Without
+  a current backup acknowledgment `--apply` refuses before the gate.
 
 ### Build a set, master a recording
 
@@ -3029,6 +3067,8 @@ digits.
 | `tag.retag.confirm` | apply | `tag retag` |
 | `tag.rows.confirm` | apply | `tag rows` |
 | `analyze.adopt.confirm` | apply | `analyze adopt` |
+| `metadata.mytags-vocals.confirm` | apply | `metadata mytags-vocals --apply` |
+| `rekordbox.accept.apply` | apply | `rekordbox accept` |
 | `tag.remap.confirm` | apply | `tag remap` |
 | `tag.suggest.confirm` | apply | `tag suggest` |
 | `tag.set.confirm` | apply | `tag set` |
@@ -3045,6 +3085,8 @@ digits.
 | `sync.removed.confirm` | apply | `sync removed` |
 | `sync.removed.retire` | retire | `sync removed --retire` |
 | `swipe.apply.confirm` | apply | `swipe apply` |
+| `swipe.unlist.confirm` | apply | `swipe unlist` |
+| `swipe.unheart.confirm` | apply | `swipe unheart` |
 | `inbox.analyzed.approve` | apply | `inbox analyzed` |
 | `favorites.backfill.approve` | approve | `favorites backfill` |
 | `favorites.add.approve` | approve | `favorites add` |

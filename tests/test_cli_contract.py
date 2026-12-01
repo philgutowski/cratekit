@@ -1567,6 +1567,11 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "track taken off on the account; the fixture downloaded nothing, so NO_OP with no gate "
             "(U288). Driven in tests/test_sync_removed.py."
         ),
+        "metadata.mytags-vocals.confirm": (
+            "asked only by --apply over a plan naming a value, which needs a row whose file "
+            "carries a vocal reading or a hand Yes; the sample passes no flag, so the plan "
+            "alone, OK with no gate (U1030). Driven in tests/test_metadata_cli.py."
+        ),
         "swipe.apply.confirm": (
             "asked only when a waiting dislike is offered or a stopped pass left a row to "
             "finish; the sample's answers store is empty, so NO_OP with no database opened "
@@ -2309,7 +2314,7 @@ EXPECTED_UNREACHABLE_GATES = frozenset({
     "intake.shelve.native",
     "label.playlists.crawl", "sync.twins.approve", "rebuild.accept", "sync.removed.confirm",
     "sync.removed.retire", "swipe.apply.confirm", "swipe.unlist.confirm",
-    "swipe.unheart.confirm",
+    "swipe.unheart.confirm", "metadata.mytags-vocals.confirm",
 })
 
 

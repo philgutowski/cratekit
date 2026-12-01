@@ -892,6 +892,7 @@ function countsLine(counts) {
   if (Number(counts.favourite)) parts.push(plural(Number(counts.favourite), "favourite"));
   if (Number(counts.genres)) parts.push(plural(Number(counts.genres), "genre"));
   if (Number(counts.vocals)) parts.push(plural(Number(counts.vocals), "vocal tag"));
+  if (Number(counts.energy)) parts.push(plural(Number(counts.energy), "energy band"));
   return `Ready to apply: ${parts.length ? parts.join(", ") : "nothing new"}`;
 }
 
