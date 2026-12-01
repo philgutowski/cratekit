@@ -1358,6 +1358,7 @@ longer holds.
 ```bash
 crate sync favorites --export /path/to/collection-export.xml
 crate favorites backfill
+crate favorites add ROW_ID [--rows FILE] [--date YYYY-MM-DD]
 crate favorites refresh
 crate favorites split
 crate favorites order
@@ -1368,6 +1369,7 @@ crate favorites order
 | `sync favorites` | Hearts the library's favourites on the account. Add only; writes nothing locally. |
 | `intake playlist favorites` | Queues hearts the library does not own for acquisition. |
 | `favorites backfill` | Puts every owned heart into All Favorites and its month playlist, coloured Pink when uncoloured. Adds only. |
+| `favorites add` | Makes the rows named by id, or listed one per line in `--rows FILE`, favourites as a landed heart is: All Favorites, the month of `--date` (today in UTC when absent), Pink when uncoloured, and the genre folder's Favorites. Adds only; a row already a favourite plans nothing, and an id naming no live track refuses before the gate. |
 | `favorites refresh` | Makes each genre folder's Favorites playlist mirror All Favorites. |
 | `favorites split` | Splits quarter playlists into month playlists and retires the emptied quarters. |
 | `favorites order` | Orders the folder: All Favorites, months newest first, `Undated`, then the rest as they were. Positions only. |
@@ -2268,6 +2270,7 @@ without one; the menu bar app answers as `app`.
 | `sync.removed.retire` | retire | `sync removed --retire` |
 | `inbox.analyzed.approve` | apply | `inbox analyzed` |
 | `favorites.backfill.approve` | approve | `favorites backfill` |
+| `favorites.add.approve` | approve | `favorites add` |
 | `favorites.refresh.approve` | approve | `favorites refresh` |
 | `favorites.split.approve` | approve | `favorites split` |
 | `favorites.order.approve` | approve | `favorites order` |
