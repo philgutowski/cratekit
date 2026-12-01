@@ -1765,9 +1765,10 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   screen says it is loading, and an empty source says so with its own screen.
 - **A pack, offline.** Added to the Home Screen (Share, Add to Home Screen),
   the app opens with no connection: its own files are kept by a service
-  worker, and the phone carries a pack of 100 tracks with their clips and
-  covers in the browser's own storage, topped up in deals of six whenever it
-  reaches the Mac. Answers given offline wait on the phone, each undoable,
+  worker, and the phone carries a pack of tracks with their clips and covers
+  in the browser's own storage, 100 unless History's Tracks to carry offline
+  says 300, 600 or 1000 (about 450 MB, several hours of swiping), topped up in
+  deals of six whenever it reaches the Mac. Answers given offline wait on the phone, each undoable,
   and are sent when it is back online. A track's clip and cover leave the
   phone only when the Mac's reply names its answer as recorded, never at the
   send, so a reply lost on the way keeps the clip and the answer is sent
@@ -1776,8 +1777,25 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   filled again with other tracks, since the Mac holds back what it dealt for
   fourteen days, and the answers, kept apart, are not lost with it. When the browser refuses more
   space the pack holds what it has. Choosing another source lets go of the
-  tracks dealt from the old one and not yet answered. Each phone has its own
-  pack.
+  tracks dealt from the old one and not yet answered, so it is allowed only
+  while the Mac answers: the source sheet opens with the source the phone
+  carries and how many of its tracks are ready (`On this phone: Warm up, 600
+  tracks ready offline`), marks that row with its count and the others as not
+  loaded, and with the Mac out of reach keeps every other source greyed and
+  the pack as it is. Each phone has its own pack.
+- **Packing for a trip.** Before a flight, on a network that reaches the Mac
+  and with rekordbox quit, choose the size in History and press Fill now: it
+  deals in fifties and shows `Packing 240 of 1000`, then ends on `Ready
+  offline: 1000 tracks, 450 MB, kept by the browser`, or says first why it
+  stopped (the Mac has no more tracks for the source, the browser refused
+  more space, the Mac could not be reached, or the Mac's own refusal, such as
+  rekordbox running). Keep the app open until it reads Ready offline. Fill
+  now also keeps the genre list, so the genre sheet works on the plane, from
+  the list the Mac last gave; the Mac still checks each genre when the answer
+  arrives. A phone is dealt only tracks with a clip, so run `crate swipe
+  clips` over enough of the library first. After landing, open the app once
+  where it reaches the Mac and leave it open until History shows nothing
+  waiting.
 - **HTTPS with a trusted certificate.** A browser keeps an app's files for
   offline use, and installs it, only from a secure address: a plain `http`
   address on the home network opens the app but never offline. Tailscale's
