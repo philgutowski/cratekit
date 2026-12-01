@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import socket
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
@@ -56,6 +57,24 @@ APP_ACTOR = "app"
 #: The answers :func:`record_acknowledgment` judges by the backup ages rather
 #: than by a terminal (U138, U962): every other actor takes the terminal rule.
 AGES_ACTORS: tuple[str, ...] = (SESSION_ACTOR, APP_ACTOR)
+
+#: What a paired phone's id begins with, as ``swipe.phones`` makes one (U1010).
+PHONE_ACTOR_PREFIX = "phone-"
+
+#: A paired phone answers the swipe apply gate as its own id (U1010): the prefix
+#: and twelve hex digits, nothing else, so a tap is told from a session or the app.
+_PHONE_ACTOR = re.compile(PHONE_ACTOR_PREFIX + r"[0-9a-f]{12}")
+
+
+def is_phone_actor(actor: object) -> bool:
+    """Whether ``actor`` is a paired phone's id, the actor its Approve records (U1010)."""
+    return isinstance(actor, str) and _PHONE_ACTOR.fullmatch(actor) is not None
+
+
+def by_ages(actor: object) -> bool:
+    """Whether ``actor`` mints by the backup ages rule: the session, the app (U962) or a
+    paired phone (U1010). Every other actor takes the terminal rule, which checks no age."""
+    return actor in AGES_ACTORS or is_phone_actor(actor)
 
 #: The oldest any backup portion may be for a session to mint (U138).
 SESSION_MAX_BACKUP_AGE = timedelta(days=5)
@@ -380,9 +399,9 @@ def record_acknowledgment(
     seams, not overrides. THERE IS NO ACTOR PARAMETER
     and no affirmative one, or the gate would be under the control of what it
     gates. ``decided_by`` is a rule selector (U138): an actor in
-    :data:`AGES_ACTORS`, the session or the app (U962), swaps the terminal
-    check for the rule that every portion reads under
-    :data:`SESSION_MAX_BACKUP_AGE`, so neither is ever given the terminal rule.
+    :func:`by_ages`, the session, the app (U962) or a paired phone (U1010),
+    swaps the terminal check for the rule that every portion reads under
+    :data:`SESSION_MAX_BACKUP_AGE`, so none is ever given the terminal rule.
     Every rule first asks :func:`assert_backup_record_reachable`, so off a
     volume this run could not establish no age is read and nothing is written
     (R-2096).
@@ -393,11 +412,11 @@ def record_acknowledgment(
     _session().assert_backup_record_reachable(
         cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
     )
-    if decided_by in AGES_ACTORS:
+    if by_ages(decided_by):
         shown = _shown_ages(cfg, moment)
         stale = _too_old_for_a_session(shown)
         if stale:
-            who = "a session" if decided_by == SESSION_ACTOR else "the app"
+            who = {SESSION_ACTOR: "a session", APP_ACTOR: "the app"}.get(str(decided_by), "a phone")
             raise refuse(
                 "backup-acknowledgment-backup-too-old",
                 f"{who} mints the backup acknowledgment only while every backup "

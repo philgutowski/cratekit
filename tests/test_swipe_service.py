@@ -539,6 +539,12 @@ def test_every_route_of_the_contract_is_served_with_its_shape(served):
             reply = _post(served, path, {"code": _code(served), "name": "x"})
         elif name == "answers":
             reply = _post(served, path, _batch(_answer(phone, "z")), token)
+        elif name == "approve":
+            # U1010: nothing waits here and this service has no dispatcher, so it is
+            # refused; the applied reply's shape is driven in test_swipe_approve.
+            assert route["method"] == "POST"
+            assert _post(served, path, {"digest": "x"}, token).status in (409, 503)
+            continue
         else:
             assert route["method"] == "GET"
             reply = _get(served, path, token)
@@ -553,6 +559,7 @@ def test_every_route_of_the_contract_is_served_with_its_shape(served):
     guarded = {route["path"] for route in contract["routes"].values() if route["token"]}
     for path in guarded:
         assert _get(served, path.replace("{content_id}", "1")).status == 401
+        assert _post(served, path.replace("{content_id}", "1"), {"digest": "x"}).status == 401
 
 
 # ── the socket ───────────────────────────────────────────────────────────────
