@@ -903,3 +903,154 @@ Ledger only.
 **Measured cost.** Driven with the `top_inset` scenario's WebKit emulation: the close button's top is at 10px and the heading's at 15.5px in a Safari tab, under the blur; in the Home Screen app they sit at 69px. The card named only the top bar, and #1236 edits the same files next, so it was left. Nothing is lost; the close button reads washed out.
 
 **Closes when:** `.sheet` pads `max(env(safe-area-inset-top), var(--top-floor))`, with a scenario that opens a sheet in a Safari tab. Ledger only.
+
+---
+
+## R-2335. The glance reads whether answers apply on their own from the setting, the phone from the running service
+
+**Found:** at the review of #1204, U1009, 2026-12-01.
+
+**The mechanism.** `swipe/status.py`'s `facts` takes `on`, whether a phone's
+sync applies on its own. `crate status`'s glance passes `swipe.auto_apply` as
+the configuration reads it now; `crate swipe serve` passes whether it built a
+runner, which it does once, when it starts. A setting turned on while the
+service runs reads `none` in the glance and `needs_person` on the phone, and
+nothing applies the answers until the service is restarted. Turned off, both
+read `needs_person`, since U994's run keeps an `off` outcome.
+
+**Measured cost.** Driven by the review as a unit probe only. No menu bar
+app reads the glance yet (U1011 is on hold), so nobody sees the glance's
+word today.
+
+**Closes when:** the service records whether its runner is live where the
+glance can read it, or reads the setting before each run decides, so both
+read one fact. Ledger only.
+
+---
+
+## R-2336. The swipe waiting reason is the last unattended run's, not a reading of the Mac now
+
+**Found:** building #1204, U1009, 2026-12-01.
+
+**The mechanism.** `swipe/status.py` reads `rekordbox_open` or
+`backup_stale` off the last unattended run U994 recorded. Once rekordbox is
+quit or a backup made, the phone's line and the glance's `swipe.reason` (and
+`attention: swipes-waiting`) still say it until the next batch a phone sends
+starts a run, as U994's wait lifts only then. The card names the reason U994
+records, so this was the conservative reading.
+
+**Measured cost.** Not driven live. The glance's own `rekordbox` and
+`backup` keys read the Mac now beside it, so a reader of the glance can see
+both; the phone sees only the recorded reason.
+
+**Closes when:** a wait lifts on its own (a run tried when rekordbox quits or
+a backup lands), or the reason is shown with the time it was recorded.
+Ledger only.
+
+---
+
+## R-2337. A sync pass with a failing row and no refusal behind it, beside the unasked write, still stops naming the export
+
+**Found:** at the second review round of #1209, U1014, 2026-12-01.
+
+**The mechanism.** When `sync all` queues nothing, the favourites write half refuses `outbound-export-required`, and another row fails with no refusal behind it (a hearts listing short against its count), `sync land` raises `sync all`'s refusal as it came, as before U1014, so the stop's first step is "export the collection from rekordbox", which the pass cannot take. The real failure is in the stop's detail.
+
+**Measured cost.** Driven with the real adapter over a client declaring 5 hearts and serving 0. Whether the live provider ever serves none against a positive count is unmeasured; the live shape on record, 12 of 197 withheld, queues the hearts job and never reaches this path.
+
+**Closes when:** the stop names the failing row, as a reason of its own. Ledger only, since the live input is unmeasured.
+
+---
+
+## R-2338. A sync pass stopped by another source beside the unasked write drops sync all's guided line
+
+**Found:** at the second review round of #1209, U1014, 2026-12-01.
+
+**The mechanism.** `sync all` appends "labels are not swept by sync all; take them with: crate label sync" to its first refusal only. When that refusal is the favourites write half's, `sync land` rebuilds the stop from the next refusal in `detail.refusals`, which carries its own steps alone, and an origin without `sync all`'s inner boundary.
+
+**Measured cost.** One hint line missing from a failed pass's steps; the failure itself is named rightly. Driven with the hearts listing down.
+
+**Closes when:** the guided steps ride every refusal `sync all` records, or `sync land` appends them. Ledger only.
+
+---
+
+## R-2339. Seven guards of sync land's read of sync all's refusal kill no test alone
+
+**Found:** at the review and mutation table of #1209, U1014, 2026-12-01.
+
+**The mechanism.** `_queued_nothing` in `cli/sync_land.py` checks the refusal's reason, that it carries a report, refusals and warnings, that a source is held and nothing queued, and puts the report on a stop named from another refusal. Rows M2 to M7 and M11 of `docs/mutation/u1014.md` remove each alone and no test fails: the guards cover one another, and the refusals and failing row reads after them decide every state `sync all` produces.
+
+**Measured cost.** None. Round two drove seven states and nine doctored details through it; every one ends as the stop naming the export or the right named stop, never a clean report. No composite was measured.
+
+**Closes when:** a test drives each guard alone, or the redundant ones are folded into one. Ledger only.
+
+---
+
+## R-2340. crate audit vocals ends with internal-error when the swipe answers store is not a database
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `vocals.mytags.hand_answers` opens the store with no guard for a file that is not SQLite, so garbage bytes there raise past both `metadata mytags-vocals` and the new `audit vocals`, exit 1, where a refusal naming the store belongs. A wrong schema version already refuses as `swipe-store-unusable`.
+
+**Measured cost.** Driven at review round one by writing garbage over a real store; no producer known.
+
+**Closes when:** `swipe.store.open_store` refuses an unreadable file under `swipe-store-unusable`, for every caller. Ledger only.
+
+---
+
+## R-2341. A whole library audit refused over a majority of unmapped rows still prints a counts line of zeros
+
+**Found:** at review round two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `modules/audit_listing.py`, `payload`, always closes the checks with a counts line, and both verbs build the payload before reading the refusal, so a refused run prints `titles.counts: agrees 0, differs 0, ...` under the `library-paths-majority-unresolved` cause over rows it never read.
+
+**Measured cost.** Driven at review round two over five rows under an unmapped prefix. The refusal above the line is plain, so no one is shown a clean report.
+
+**Closes when:** the refused payload carries no counts line, or one saying no row was read. Ledger only.
+
+---
+
+## R-2342. crate audit titles notes near-head on a plain title ending in a key and a number, and misses a head written with en dashes or a key only head
+
+**Found:** at review rounds one and two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `analysis/title_audit.py`, `near_head`, asks the naming engine's parser at every position of a title with a body after it. So `Boeing 747B-8` (read as `7B-8`) and `Catch 2B-22` carry the note, while a head written with en dashes in place of its hyphens and `08A - Alpha` do not. The note is only a hint on a listed `no-head` row; the row's kind is right either way.
+
+**Measured cost.** Driven over 26 titles at review round one and 11 at round two, on the head that merged; no live count.
+
+**Closes when:** the attended title sweep reports the note's live hits and misses, and the rule is narrowed to what it finds. Ledger only.
+
+---
+
+## R-2343. crate audit vocals sorts a file whose voxlevel tag is not a number as no-level, the reason a level that is absent gets
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `tags.read_vox_from_file` answers None for a present value that is not a whole number, as the tagger reads it, so a `voxlevel` of `loud` is sorted `no-level` with the detail that the file carries no vocal level. The audit keeps the tagger's read on purpose, so the two never parse a level apart.
+
+**Measured cost.** Driven at review round one with a written `loud`. No producer of such a tag is known; every Cratekit writer stamps an integer.
+
+**Closes when:** a reader of the level distinguishes a malformed value (`tags.read_energy_checked` is the pattern) and both the tagger and the audit name it. Ledger only.
+
+---
+
+## R-2344. crate audit vocals lists a row whose vox association rekordbox marked removed as untagged-vocal, and the tagger writes nothing for it
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `vocals/audit.py` reads the tag through `vox_tag.vox_tagged`, which skips an association whose `rb_local_deleted` is set, while `rb_writer.add_my_tag` counts that row as already tagged. A level 80 row with a removed association is listed `untagged-vocal`, the apply reports `written 0, already 1`, and the next audit lists it again. Its detail says the apply tags a row that never carried the tag, so the wording no longer claims it, but the row stays listed.
+
+**Measured cost.** Driven at review round one on a disposable database. Whether rekordbox leaves a removed My Tag as a soft deleted association is unmeasured (R-2063), so no live row is known.
+
+**Closes when:** R-2063 is measured; if rekordbox does keep such rows, the audit names them as removed in rekordbox, or R-2277 gives the tagger a way to settle them. Ledger only.
+
+---
+
+## R-2345. Several behaviours of crate audit titles and crate audit vocals are bound by no test
+
+**Found:** at review rounds one and two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** Round one's mutations of the new code left survivors in `tests/test_crate_audit.py`: the soft delete filter in `vocals/audit.py`, the `no_op` outcome of `audit vocals`, the `untagged-vocal` and `tagged-under-cut` wording, the kinds' listing order past the first two, the tag in the `tag-differs` detail, and `rekordbox.closed` among `audit.titles`' doctor checks. The fix round bound the unreadable file, the title soft delete filter and `no_op`, the negative limit, the fitted cut, the track name in the detail and the order within a kind. Round two's 22 mutations of the fix left eleven more: an `unchecked` row or a hand answered row with an unreadable file, the artist half of a listed line (no test row has an artist), the content id fallback of the name, the counts line's text, the `tag-unread` and vocal `file-unreadable` wording, the listing order of `tag-unread` and of the vocal kinds, and the old adopt claim in the `no-head` detail. `test_a_title_is_sorted_by_adopt_s_own_agreement` never calls adopt, though the reviewer drove 207,900 heads through both with no disagreement.
+
+**Measured cost.** None today: each behaviour is right at the merge, driven.
+
+**Closes when:** a later unit touching these verbs binds each. Ledger only.

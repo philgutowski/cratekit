@@ -3,7 +3,9 @@
 Version 1 of the routes U995 wrote into ``web/contract.json`` beside this file,
 implemented exactly: the pairing exchange, the playlist tree, a deal of tracks
 that have a clip, a clip, a cover, the active taxonomy's genres, a batch of
-answers in and this phone's history. Every reply is JSON carrying the version,
+answers in, this phone's history and the Mac's status (U1009), read by
+:func:`cratekit.swipe.status.facts`, the function ``crate status``'s glance
+reads, and changing nothing. Every reply is JSON carrying the version,
 but a clip and a cover. The app's own files are served from the package.
 
 **Who may ask.** Every route under the prefix but the pairing exchange needs a
@@ -53,7 +55,7 @@ from urllib.parse import parse_qs, urlsplit
 from cratekit.cli.output import timestamp
 from cratekit.core import active_taxonomy, config
 from cratekit.core.cause import CratekitError
-from cratekit.swipe import answers, auto_apply, clips, phones, rules, store
+from cratekit.swipe import answers, auto_apply, clips, phones, rules, status, store
 
 #: The routes' version and the prefix every route but the app's files is under.
 VERSION = 1
@@ -295,7 +297,7 @@ class App:
         for name, verb, handler in (
             ("/playlists", "GET", self._playlists), ("/deal", "GET", self._deal),
             ("/genres", "GET", self._genres), ("/answers", "POST", self._answers),
-            ("/history", "GET", self._history),
+            ("/history", "GET", self._history), ("/status", "GET", self._status),
         ):
             if path == name:
                 if method != verb:
@@ -412,6 +414,18 @@ class App:
             "state": str(r.state), "reason": self._reason(r, last, by),
         } for r in rows]
         return _reply(200, {"answers": shown})
+
+    def _status(self, *, phone: str, **_ignored: Any) -> Response:
+        """Why answers wait, the last apply, and how many of this phone's wait (U1009)."""
+        with store.open_store(self.cfg) as held:
+            found = status.facts(held.conn, on=self.runner is not None)
+        return _reply(200, {
+            "reason": found["reason"], "last_apply": found["last_apply"],
+            "waiting": found["waiting"].get(phone, 0),
+            # A run the last batch started may still be under way: the phone
+            # says so and reads again, never showing the run before it as now.
+            "applying": self.runner is not None and self.runner.busy,
+        })
 
     def _reason(self, row: answers.Recorded, last: store.UnattendedRun | None,
                 by: Mapping[int, store.AppliedBy]) -> str:

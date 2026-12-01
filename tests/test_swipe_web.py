@@ -237,6 +237,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U996: the pack offline and the read back.
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
         "cleared_pack", "two_phones", "rapid_swipes",
+        # U1009: the Mac's status line.
+        "mac_status",
         # U1020: the top bar below Safari's status area.
         "top_inset",
         # U1027: a switch while a deal is in flight releases what it brought.

@@ -12,6 +12,7 @@ export const PATHS = {
   genres: `${PREFIX}/genres`,
   answers: `${PREFIX}/answers`,
   history: `${PREFIX}/history`,
+  status: `${PREFIX}/status`,
 };
 
 const TOKEN_KEY = "swipe.token";
@@ -134,3 +135,6 @@ export const sendAnswers = (answers) =>
   call(PATHS.answers, { method: "POST", body: { version: VERSION, answers } });
 
 export const history = (limit = 50) => call(`${PATHS.history}?limit=${limit}`);
+
+/** The Mac's status: why answers wait, the last apply, and this phone's count waiting. */
+export const status = () => call(PATHS.status);

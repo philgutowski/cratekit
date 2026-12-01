@@ -317,6 +317,29 @@ PIPELINE_VERBS: tuple[Entry, ...] = (
         feature_rows=(14,), source_scripts=("dj-audit-genres",), emits=frozenset({"diagnostic"}),
         output_schema="diagnostic/1", taxonomy_terms=("genre_energy",),
     ),
+    # Whole library audits over a copy of the database (U1017): each reads,
+    # sorts every active row, lists the gaps and writes nothing.
+    Entry(
+        name="audit.titles",
+        summary=(
+            "list every title whose head is missing or disagrees with rekordbox's "
+            "key and tempo; reads a copy, writes nothing"
+        ),
+        module="cratekit.analysis.title_audit", builder="build", handler_key="audit.titles",
+        module_id="analysis", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        doctor_checks=("library.mounted", "rekordbox.closed", "library.paths_resolved"),
+    ),
+    Entry(
+        name="audit.vocals",
+        summary=(
+            "list every track whose vox My Tag disagrees with its vocal level or a "
+            "person's answer, or that has no level; reads a copy, writes nothing"
+        ),
+        module="cratekit.vocals.audit", builder="build", handler_key="audit.vocals",
+        module_id="vocals", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        taxonomy_terms=("with_vox",),
+        doctor_checks=("library.mounted", "rekordbox.closed", "library.paths_resolved"),
+    ),
     Entry(
         name="audit.duplicates",
         summary="review-gated duplicate audit; never deletes, remembers intentional alternates",
