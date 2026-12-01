@@ -333,13 +333,33 @@ phone's answers waiting, why they wait and the last apply; a source
 the glance could not read shows its message in its place, and a current
 reading ends with the time it was read.
 
-It runs `crate --output json status` and no other verb, by the path in its
-settings, every minute and when the menu opens, never two calls at once. A
+It runs `crate --output json status` by the path in its settings, every
+minute and when the menu opens, never two status calls at once. A
 call that fails (no `crate` at the path, a refusal, a non zero exit, output
 that is not an envelope, or no answer within 30 seconds) turns the icon to
 `fail` and leads the menu with what went wrong, the time it failed, and the
 last good reading under the time it was read, never as the current one. Each
 call keeps a run record, as every verb does.
+
+Below the status, the swipe menu (U1011) shows the phone's side, read when
+the menu opens and never on the minute, each fact from a verb under
+`--output json`. The swipe row reads `crate swipe serve --installed`: the
+service answering on its port, installed and not answering, or no login item
+installed, with any way the login item differs from what this build writes,
+and the address Tailscale gives the Mac, or why there is none. It offers
+Install the swipe service when no login item is there (`crate swipe serve
+--install`) and Restart the swipe service when one is, which runs
+`--uninstall` and then `--install`, installing nothing when the uninstall
+refuses. Phones lists each phone `crate swipe phones` lists that is not
+revoked, with when it last synced and its answers waiting, from the glance;
+each phone's submenu has Never removes, which sets its cap to `mark` when on
+and `remove` when off (`crate swipe phones --cap`), and Revoke (`--revoke`).
+Pair a phone asks whose dislikes may remove or that never removes, runs
+`crate swipe pair --cap` with that cap, and opens a window with the code as a
+QR code and its eight digits. The QR code carries the digits alone, since an
+address would open the browser and not the Home Screen app, which pairs on
+its own; read or copy them into the app's form. A verb that refuses shows its
+reason, its message and its first step in the menu.
 
 Which workflows have run on a real library, and with what result, is recorded
 per workflow in [`cutover.md`](cutover.md). For a workflow not recorded there,
@@ -1777,15 +1797,16 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   nothing; another port, or a location override set or cleared since, replaces
   it and restarts the service. Its output goes to `schedule/swipe-serve.log` in the state
   folder. `--installed` says, writing nothing, whether it is installed,
-  whether launchd has it loaded (or that launchd could not be read) and
-  whether the port answers; `--uninstall` unloads it and deletes it, and with
+  whether launchd has it loaded (or that launchd could not be read),
+  whether the port answers, and the Mac's address on the tailnet, read from
+  `tailscale status`, or why there is none; `--uninstall` unloads it and deletes it, and with
   nothing installed does nothing. All three refuse on a platform without
   launchd and as root. `crate schedule show --swipe-serve` and `crate schedule
   remove --swipe-serve` do what `--installed` and `--uninstall` do and work with
   the swipe module switched off, so uninstall it before switching the module off,
   or remove it this way after. Stop it with `--uninstall`, not Ctrl-C or a kill,
-  which launchd answers by starting it again. The menu bar app will show and
-  manage this login item later; until then these flags are how.
+  which launchd answers by starting it again. The menu bar app's swipe menu
+  shows this login item and installs and restarts it with these flags.
 - **Pairing.** `swipe pair --cap remove` or `--cap mark` shows a code of
   eight digits that lives five minutes, and the phone it pairs gets that cap
   (U1003). The cap is required and has no default, so no phone may remove a
@@ -1800,8 +1821,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   refuses every pairing until the ten minutes pass. Only a digest of each
   token is kept, beside the answers, so a restore leaves the paired phones as
   they are and a fork pairs its own. `swipe phones` lists every phone paired
-  by its id, its label, its cap and when it was paired or revoked, never a
-  token; `--cap PHONE remove|mark` changes a cap, which governs every answer
+  by its id, its label, its cap, when it was paired or revoked and when it
+  last synced, its latest answer recorded or card dealt, never a token; `--cap PHONE remove|mark` changes a cap, which governs every answer
   applied after, those still waiting included; `--revoke` refuses that phone
   on every route from then on, and pairing again gives it a new id. Every
   answer of that phone still waiting is kept at the revoke, its reason naming
