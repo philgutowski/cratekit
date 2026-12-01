@@ -335,6 +335,177 @@ SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
 }
 
 
+# ---------------------------------------------------------------------------
+# The sync pass (U967): ``crate --output json --progress json sync land`` over
+# the sync land suite's fakes, each on a machine of its own, since a pass
+# leaves jobs and records the next would read. The progress stream is kept as
+# a JSON array, one element per line the verb wrote on standard error.
+# ---------------------------------------------------------------------------
+
+SYNC_FLAGGED = ["--output", "json", "--progress", "json", "sync", "land"]
+#: The stream the app follows to the landing gate, then the envelope it ends on.
+SYNC_STREAM = "sync_land_progress"
+#: The fixed form of each other run or job id, numbered in the order first seen.
+OTHER_ID = "id-fixture-{}"
+#: A run id or a job id as :func:`cratekit.core.snapshot.new_run_id` mints it.
+MINTED_ID = r"\d{4}-\d{2}-\d{2}T\d{2}:?\d{2}:?\d{2}Z-[0-9a-f]{16}"
+
+
+@pytest.fixture
+def sync_machine(tmp_path, monkeypatch, places):
+    """The slim profile and the tail standing in, as the sync land suite builds them.
+
+    The job watcher's own thread is stilled, so a job writes only the event
+    after its drive, and the recorded stream is the same on every run.
+    """
+    from cratekit.analysis import vocals
+    from cratekit.cli import progress
+    from cratekit.cli import tail as tail_chain
+    from tests.test_sync_land import Tail, _machine
+
+    monkeypatch.setattr(vocals, "_VOCAL_LOADER", lambda: object())
+    monkeypatch.setattr(vocals, "_VOCAL_MODEL", None)
+    monkeypatch.setattr(vocals, "_VOCAL_FAILED", False)
+    monkeypatch.setattr(progress._Watch, "_loop", lambda self: None)
+    cfg, script = _machine(tmp_path, monkeypatch, "slim")
+    stand_in = Tail()
+    monkeypatch.setattr(tail_chain, "dispatch", stand_in)
+    return (cfg, script), stand_in
+
+
+def sync_pass() -> tuple[list[Any], dict[str, Any]]:
+    """The lines on standard error and the envelope one ``sync land`` writes.
+
+    Each line through ``end`` is an event, validated; what follows ``end`` is
+    the dispatcher's own closing line, kept as the text it is, since the app
+    reads the stream as written.
+    """
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(SYNC_FLAGGED, stdout=out, stderr=err)
+    document = json.loads(out.getvalue())
+    assert output.envelope_problems(document) == [], document
+    assert document["exit_code"] == code, (code, document)
+    lines: list[Any] = []
+    ended = False
+    for line in err.getvalue().splitlines():
+        if ended:
+            lines.append(line)
+            continue
+        event = json.loads(line)
+        assert output.progress_problems(event) == [], event
+        lines.append(event)
+        ended = event["kind"] == "end"
+    assert ended and lines[-1] != lines[0], lines
+    (end,) = [item for item in lines if isinstance(item, dict) and item["kind"] == "end"]
+    assert end["exit_code"] == code, lines
+    return lines, document
+
+
+def sync_fixed(
+    item: Any, run_id: str, places: dict[Path, str]
+) -> Any:
+    """``item`` in :func:`fixed`'s form, every event's instant and other minted id too."""
+    import re
+
+    wrapped = {"run_id": run_id, "item": item}
+    text = json.dumps(fixed(wrapped, places)["item"])
+    text = re.sub(r'"at": "[^"]*"', f'"at": "{INSTANT}"', text)
+    seen: dict[str, str] = {}
+    for found in re.findall(MINTED_ID, text):
+        seen.setdefault(found, OTHER_ID.format(len(seen) + 1))
+    for real, name in seen.items():
+        text = text.replace(real, name)
+    made = json.loads(text)
+    if isinstance(made, dict) and "envelope" in made:
+        made["started"] = made["ended"] = INSTANT
+    return made
+
+
+def sync_to_the_gate(machine, patch, tail) -> None:
+    from tests.test_sync_land import _ready
+
+    _ready(machine, patch, "101", "102")
+
+
+def sync_to_the_acknowledgment(machine, patch, tail) -> None:
+    from tests.test_sync_land import _backup_missing, _ready
+
+    _ready(machine, patch, "101")
+    tail.landing = _backup_missing
+
+
+def sync_with_nothing_to_land(machine, patch, tail) -> None:
+    from tests.intake.test_workers import owned
+    from tests.test_sync_land import _ready
+
+    cfg, _script = _ready(machine, patch, "101")
+    owned(cfg.library.root, "Artist 101 - Title 101.flac")
+
+
+def sync_with_open_passes(machine, patch, tail) -> None:
+    from tests.test_sync_all import bind_playlists
+    from tests.test_sync_land import _enqueue
+
+    cfg, _script = machine
+    for run_id in ("run-fixture-one", "run-fixture-two"):
+        _enqueue(cfg, "intake.playlist", {"source": f"pl-{run_id}", "run_id": run_id}, "101")
+    bind_playlists(patch)
+
+
+def sync_refused_with_rekordbox_open(machine, patch, tail) -> None:
+    from cratekit.core import rb_writer
+    from tests.test_sync_land import _ready
+
+    _ready(machine, patch, "101")
+    patch.setattr(rb_writer, "rekordbox_running", lambda: True)
+
+
+#: Each ending the app reads, and the ``stopped_at`` its envelope carries.
+SYNC_ENDINGS: dict[str, tuple[Callable[..., None], str | None]] = {
+    "sync_land_gate": (sync_to_the_gate, "intake.land.native"),
+    "sync_land_acknowledgment": (sync_to_the_acknowledgment, "backup-acknowledgment-missing"),
+    "sync_land_nothing": (sync_with_nothing_to_land, "missing"),
+    "sync_land_open_passes": (sync_with_open_passes, "sync"),
+    # Refused before the chain began, so its envelope carries no summary.
+    "sync_land_refused": (sync_refused_with_rekordbox_open, None),
+}
+
+
+def sync_stopped_at(document: dict[str, Any]) -> str | None:
+    """The summary's ``stopped_at``, or None when the envelope carries no summary."""
+    detail = (document.get("cause") or {}).get("detail") or {}
+    data = detail.get("sync_land") or document.get("data") or {}
+    return (data.get("summary") or {}).get("stopped_at")
+
+
+@pytest.mark.parametrize("name", sorted(SYNC_ENDINGS))
+def test_each_sync_ending_is_what_the_pass_emits(name, sync_machine, monkeypatch, places):
+    machine, tail = sync_machine
+    prepare, stopped_at = SYNC_ENDINGS[name]
+    prepare(machine, monkeypatch, tail)
+    events, document = sync_pass()
+    assert sync_stopped_at(document) == stopped_at, document
+    texts = {name: text_of(sync_fixed(document, document["run_id"], places))}
+    if name == "sync_land_gate":
+        kept = [event for event in events if isinstance(event, dict)]
+        steps = [event["index"] for event in kept if event["kind"] == "step"]
+        assert steps == sorted(steps) and len(steps) > 3, events
+        assert any(event["kind"] == "job" for event in kept), events
+        # Each line as the app reads it: an event as one compact line of JSON.
+        stream = [
+            item if isinstance(item, str) else json.dumps(item, sort_keys=True)
+            for item in sync_fixed(events, document["run_id"], places)
+        ]
+        texts[SYNC_STREAM] = json.dumps(stream, indent=2) + "\n"
+    for fixture, text in texts.items():
+        assert RUN_ID in text and "id-fixture" not in fixture
+        for path in places:
+            assert str(path) not in text, path
+        if os.environ.get("REGEN") == "1":
+            (FIXTURES / f"{fixture}.json").write_text(text, encoding="utf-8")
+        check(fixture, text, FIXTURES)
+
+
 def check(name: str, text: str, directory: Path) -> None:
     """Fail unless the fixture ``name`` in ``directory`` holds exactly ``text``."""
     path = directory / f"{name}.json"
@@ -360,7 +531,8 @@ def test_the_fixtures_are_the_scenarios_and_nothing_else():
     A hidden file, the .DS_Store Finder leaves, is no fixture and is passed over.
     """
     listed = [path for path in FIXTURES.iterdir() if not path.name.startswith(".")]
-    assert sorted(path.stem for path in listed) == sorted(SCENARIOS), listed
+    written = [*SCENARIOS, *SYNC_ENDINGS, SYNC_STREAM]
+    assert sorted(path.stem for path in listed) == sorted(written), listed
     assert all(path.suffix == ".json" for path in listed), listed
 
 

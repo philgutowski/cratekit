@@ -1,0 +1,316 @@
+{
+  "cause": {
+    "code": 12,
+    "detail": {
+      "pending_id": "sync-land-id-fixture-1",
+      "verify_verb": "intake.land"
+    },
+    "inner": null,
+    "message": "the pass is downloaded, tagged, analysed and named; the pass waits on intake.land.native under run land-run, at its land step",
+    "origin": [
+      "cli"
+    ],
+    "reason": "awaiting-human-action",
+    "remediation": {
+      "doc": null,
+      "remedy": "complete-pending-action",
+      "steps": [
+        "read the plan, then answer the gate as the session: crate run decide land-run intake.land.native apply --actor session",
+        "apply it: crate --run land-run intake land /fixture/staging --pass id-fixture-2_synced",
+        "in rekordbox, select the INBOX / Analyze playlist, which holds every landed row waiting for analysis, and run Analyze Tracks first on its rows carrying the dyn My Tag, if any: Analysis Mode Dynamic, every other setting the same as the Normal run's; then last on its rows without the dyn My Tag, if any: Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off, so the mode the next launch reads is Normal unless every row carries the tag; or, with Auto Analysis on, open rekordbox with its window in front and press OK on its Auto Analysis dialog only when it shows every one of those Normal settings and no field set otherwise, else Cancel it and select as above; Auto Analysis runs on its preference's own mode, so the rows carrying the dyn My Tag, if any, still take Analyze Tracks with Analysis Mode Dynamic, every other setting the same, and then, when they did and a row lacks the tag, one row without it takes Analyze Tracks with Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off again, so the visit ends on Normal",
+        "quit rekordbox and confirm rekordbox and rekordboxAgent are both gone before any other verb runs",
+        "then take the analysed rows out of it: crate inbox analyzed"
+      ]
+    },
+    "retryable": true,
+    "scope": "run"
+  },
+  "data": {
+    "checks": [
+      {
+        "detail": "rekordbox is closed and no backup is running",
+        "key": "sync.land.preflight",
+        "remedy": null,
+        "status": "ok",
+        "title": "preflight"
+      },
+      {
+        "detail": "the vocals module is off on this profile, so the pass does not ask whether the vocal model can score",
+        "key": "sync.land.vocal-model",
+        "remedy": null,
+        "status": "info",
+        "title": "vocal-model"
+      },
+      {
+        "detail": "sync all queued 1 job(s) under run id-fixture-1",
+        "key": "sync.land.sync",
+        "remedy": null,
+        "status": "ok",
+        "title": "sync"
+      },
+      {
+        "detail": "1 intake job(s) of run id-fixture-1 succeeded: id-fixture-3",
+        "key": "sync.land.intake",
+        "remedy": null,
+        "status": "ok",
+        "title": "intake"
+      },
+      {
+        "detail": "2 missing track(s) listed as one at /fixture/staging/lists/id-fixture-2_synced.list.json",
+        "key": "sync.land.missing",
+        "remedy": null,
+        "status": "ok",
+        "title": "missing"
+      },
+      {
+        "detail": "download job id-fixture-4 landed 2 track(s)",
+        "key": "sync.land.download",
+        "remedy": null,
+        "status": "ok",
+        "title": "download"
+      },
+      {
+        "detail": "crate tag folder job id-fixture-5 succeeded over /fixture/staging",
+        "key": "sync.land.tag",
+        "remedy": null,
+        "status": "ok",
+        "title": "tag"
+      },
+      {
+        "detail": "tag guess gave 0 file(s) a genre over /fixture/staging: 0 of 2 carried one before it and 0 after it, 2 still carry none",
+        "key": "sync.land.guess",
+        "remedy": null,
+        "status": "ok",
+        "title": "guess"
+      },
+      {
+        "detail": "crate analyze run job id-fixture-6 succeeded over /fixture/staging",
+        "key": "sync.land.analyze",
+        "remedy": null,
+        "status": "ok",
+        "title": "analyze"
+      },
+      {
+        "detail": "the vocals module is off on this profile, so no staged file was scored for vocals after analyze run",
+        "key": "sync.land.rescore",
+        "remedy": null,
+        "status": "info",
+        "title": "rescore"
+      },
+      {
+        "detail": "crate analyze restamp job id-fixture-7 succeeded over /fixture/staging, leaving out no staged file, since analyze run job id-fixture-6 scored none of them in this pass under the calibration active now with its energy tag still reading that level",
+        "key": "sync.land.restamp",
+        "remedy": null,
+        "status": "ok",
+        "title": "restamp"
+      },
+      {
+        "detail": "name apply ran over /fixture/staging: {\"renamed\": 0}",
+        "key": "sync.land.name",
+        "remedy": null,
+        "status": "ok",
+        "title": "name"
+      },
+      {
+        "detail": "crate intake land /fixture/staging --pass id-fixture-2_synced waits on intake.land.native under run land-run",
+        "key": "sync.land.land",
+        "remedy": null,
+        "status": "info",
+        "title": "land"
+      }
+    ],
+    "summary": {
+      "attended": [
+        "read the plan, then answer the gate as the session: crate run decide land-run intake.land.native apply --actor session",
+        "apply it: crate --run land-run intake land /fixture/staging --pass id-fixture-2_synced",
+        "in rekordbox, select the INBOX / Analyze playlist, which holds every landed row waiting for analysis, and run Analyze Tracks first on its rows carrying the dyn My Tag, if any: Analysis Mode Dynamic, every other setting the same as the Normal run's; then last on its rows without the dyn My Tag, if any: Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off, so the mode the next launch reads is Normal unless every row carries the tag; or, with Auto Analysis on, open rekordbox with its window in front and press OK on its Auto Analysis dialog only when it shows every one of those Normal settings and no field set otherwise, else Cancel it and select as above; Auto Analysis runs on its preference's own mode, so the rows carrying the dyn My Tag, if any, still take Analyze Tracks with Analysis Mode Dynamic, every other setting the same, and then, when they did and a row lacks the tag, one row without it takes Analyze Tracks with Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off again, so the visit ends on Normal",
+        "quit rekordbox and confirm rekordbox and rekordboxAgent are both gone before any other verb runs",
+        "then take the analysed rows out of it: crate inbox analyzed"
+      ],
+      "commands": [
+        [
+          "crate",
+          "sync",
+          "all"
+        ],
+        [
+          "crate",
+          "intake",
+          "playlist",
+          "pl-a",
+          "--job",
+          "id-fixture-3"
+        ],
+        [
+          "crate",
+          "intake",
+          "missing",
+          "--run",
+          "id-fixture-1"
+        ],
+        [
+          "crate",
+          "acquire",
+          "download",
+          "/fixture/staging/lists/id-fixture-2_synced.list.json"
+        ],
+        [
+          "crate",
+          "acquire",
+          "download",
+          "--job",
+          "id-fixture-4"
+        ],
+        [
+          "crate",
+          "tag",
+          "folder",
+          "--queue-only",
+          "/fixture/staging"
+        ],
+        [
+          "crate",
+          "tag",
+          "folder",
+          "/fixture/staging",
+          "--job",
+          "id-fixture-5"
+        ],
+        [
+          "crate",
+          "tag",
+          "guess",
+          "/fixture/staging",
+          "--pass",
+          "id-fixture-2_synced"
+        ],
+        [
+          "crate",
+          "analyze",
+          "run",
+          "--queue-only",
+          "/fixture/staging"
+        ],
+        [
+          "crate",
+          "analyze",
+          "run",
+          "/fixture/staging",
+          "--job",
+          "id-fixture-6"
+        ],
+        [
+          "crate",
+          "analyze",
+          "restamp",
+          "--scored-by",
+          "id-fixture-6",
+          "--queue-only",
+          "/fixture/staging"
+        ],
+        [
+          "crate",
+          "analyze",
+          "restamp",
+          "/fixture/staging",
+          "--job",
+          "id-fixture-7"
+        ],
+        [
+          "crate",
+          "-d",
+          "name.apply.confirm=apply",
+          "name",
+          "apply",
+          "--root",
+          "/fixture/staging"
+        ],
+        [
+          "crate",
+          "intake",
+          "land",
+          "/fixture/staging",
+          "--pass",
+          "id-fixture-2_synced"
+        ]
+      ],
+      "download_job": "id-fixture-4",
+      "download_refused": [],
+      "downloaded": 2,
+      "gate_run": "land-run",
+      "guess": {
+        "after": 0,
+        "bands": {
+          "high": 0,
+          "low": 0,
+          "medium": 0,
+          "split": 0
+        },
+        "before": 0,
+        "files": 2,
+        "left": 2,
+        "unread": 0,
+        "written": 0
+      },
+      "land_name": "id-fixture-2_synced",
+      "list": "/fixture/staging/lists/id-fixture-2_synced.list.json",
+      "pass_run": "id-fixture-1",
+      "replaced": [],
+      "restamp_left_out": 0,
+      "staged": 0,
+      "staging": "/fixture/staging",
+      "steps": [
+        "preflight",
+        "sync",
+        "intake",
+        "missing",
+        "download",
+        "tag",
+        "guess",
+        "analyze",
+        "restamp",
+        "name",
+        "land"
+      ],
+      "stopped_at": "intake.land.native",
+      "sync_run": "id-fixture-1",
+      "vocal_rescore": "off",
+      "vocal_scoring": "off"
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 12,
+  "outcome": "pending",
+  "pending_human_action": {
+    "artifact": null,
+    "blocks": [],
+    "expires": null,
+    "id": "sync-land-id-fixture-1",
+    "kind": "external_step",
+    "steps": [
+      "read the plan, then answer the gate as the session: crate run decide land-run intake.land.native apply --actor session",
+      "apply it: crate --run land-run intake land /fixture/staging --pass id-fixture-2_synced",
+      "in rekordbox, select the INBOX / Analyze playlist, which holds every landed row waiting for analysis, and run Analyze Tracks first on its rows carrying the dyn My Tag, if any: Analysis Mode Dynamic, every other setting the same as the Normal run's; then last on its rows without the dyn My Tag, if any: Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off, so the mode the next launch reads is Normal unless every row carries the tag; or, with Auto Analysis on, open rekordbox with its window in front and press OK on its Auto Analysis dialog only when it shows every one of those Normal settings and no field set otherwise, else Cancel it and select as above; Auto Analysis runs on its preference's own mode, so the rows carrying the dyn My Tag, if any, still take Analyze Tracks with Analysis Mode Dynamic, every other setting the same, and then, when they did and a row lacks the tag, one row without it takes Analyze Tracks with Analysis Mode Normal, high precision off, BPM/Grid, Phrase, KEY and Vocal on, CUE off again, so the visit ends on Normal",
+      "quit rekordbox and confirm rekordbox and rekordboxAgent are both gone before any other verb runs",
+      "then take the analysed rows out of it: crate inbox analyzed"
+    ],
+    "summary": "the pass is downloaded, tagged, analysed and named; the pass waits on intake.land.native under run land-run, at its land step",
+    "verify_verb": "intake.land"
+  },
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "sync.land",
+  "warnings": [
+    {
+      "code": "tag-guess-no-votes",
+      "message": "guess: 2 file(s) carry no genre and nothing voted for one, no track by the artist and no playlist it came from carrying a genre the taxonomy declares: 101.wav, 102.wav; they need a genre by hand"
+    },
+    {
+      "code": "tag-guess-library-unread",
+      "message": "guess: the library could not be read, so no track of the artist's in it voted: there is no rekordbox database at /fixture/library/db/master.db"
+    }
+  ]
+}
