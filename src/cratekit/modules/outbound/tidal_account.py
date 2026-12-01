@@ -8,7 +8,8 @@ by, and :func:`open_account`.
 
 **THE REMOVALS, BECAUSE THE PROTOCOL DECLARES THEM (R-836).** The suite's scan
 of the adapter's files admits one removal call on the client inside each of
-four members and nowhere else. ``remove_tracks`` takes tracks off a playlist the
+five members and nowhere else. ``remove_heart`` (U1002) takes off only a heart
+a disliked favourite's removal holds reserved in the ledger. ``remove_tracks`` takes tracks off a playlist the
 outbound ledger records as the product's or the pairs name, or one a dislike's
 removal holds reserved in the ledger (U1001), and refuses any other before a
 provider call; ``remove_playlist`` (U123) is that rule for a
