@@ -77,6 +77,7 @@ from cratekit.intake import cli as intake_cli
 from cratekit.sync import playlists, twins, unavailable
 from cratekit.sync.watermarks import WatermarkStore
 from cratekit.write import trees
+from cratekit.write.row_defaults import watched_roots
 
 if TYPE_CHECKING:
     from cratekit.label import catalogue
@@ -984,18 +985,6 @@ def apply_removed(
     return replace(done, rows=offered)
 
 
-def watched_roots(analysis_roots: Iterable[Path | str]) -> list[Path]:
-    """The analysis roots a removal's session watches, refusing none."""
-    watched = [Path(root) for root in analysis_roots]
-    if not watched:
-        raise ValueError(
-            "analysis_roots is empty, so the analysis-file watch would watch nothing "
-            "and this session would report itself clean whatever happened to the "
-            "library's grids; name the roots this write could touch"
-        )
-    return watched
-
-
 def commit_removal(
     cfg: config.Config,
     db: Any,
@@ -1122,5 +1111,5 @@ __all__ = [
     "UNREADABLE", "Answer", "Downloaded", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
     "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists",
     "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording",
-    "recorded_twins", "removals", "synced", "tree_nodes", "watched_roots"
+    "recorded_twins", "removals", "synced", "tree_nodes"
 ]

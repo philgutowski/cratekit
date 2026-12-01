@@ -56,6 +56,11 @@ STOPPED = "removed by a swipe apply that stopped before it finished"
 #: Who the deletion pass's records and the tombstones name.
 ACTOR = "swipe-apply"
 
+#: The guarded writer's ``RECORDED_REMOVALS_KEY``, spelled here as
+#: ``deletion.library`` and ``session.restore_cli`` spell it, so this package
+#: names no more of the core; a test holds the spellings equal.
+RECORDED_REMOVALS_KEY = "collection_removed"
+
 
 @dataclass(frozen=True, slots=True)
 class ApplyPlan:
@@ -112,7 +117,7 @@ def removed_by_swipe(records: Iterable[session.SessionRecord]) -> dict[int, tupl
     for record in records:
         if record.workflow != WORKFLOW:
             continue
-        recorded = record.detail.get(rb_writer.RECORDED_REMOVALS_KEY) or {}
+        recorded = record.detail.get(RECORDED_REMOVALS_KEY) or {}
         for row in recorded.get("rows") or ():
             arrival = row.get("arrival")
             if isinstance(arrival, int) and row.get("content_id"):

@@ -134,8 +134,8 @@ def swipe_apply(ctx) -> Envelope:
         "records": session.scan_log(cfg)[0],
         "dislikes": dislikes,
     }
-    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
-        planned = engine.plan_apply(cfg, db, **asked)
+    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
+        planned = engine.plan_apply(cfg, copy, **asked)
     data = payload(planned)
     if not planned.anything:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP)

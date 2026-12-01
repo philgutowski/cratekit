@@ -1031,6 +1031,7 @@ LATER_VERBS: tuple[Entry, ...] = (
                 #: Explicit (R34): a removal from the collection and a move to the Trash.
                 explicit=True, digest_source="plan",
             ),
+            CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
     Entry(

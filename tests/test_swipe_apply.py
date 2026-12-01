@@ -365,11 +365,11 @@ def test_a_dislike_another_phone_sent_after_the_removal_is_no_effect_and_not_fin
     records = [session.SessionRecord(
         session_id="s-1", workflow=engine.WORKFLOW, started="2026-12-01T10:00:00Z",
         state=session.SessionState.CLOSED,
-        detail={rb_writer.RECORDED_REMOVALS_KEY: {"rows": [{"content_id": "1", "arrival": 1}]}},
+        detail={engine.RECORDED_REMOVALS_KEY: {"rows": [{"content_id": "1", "arrival": 1}]}},
     ), session.SessionRecord(
         session_id="s-2", workflow="sync-removed", started="2026-12-01T10:00:00Z",
         state=session.SessionState.CLOSED,
-        detail={rb_writer.RECORDED_REMOVALS_KEY: {"rows": [{"content_id": "2", "arrival": 2}]}},
+        detail={engine.RECORDED_REMOVALS_KEY: {"rows": [{"content_id": "2", "arrival": 2}]}},
     )]
     assert engine.removed_by_swipe(records) == {1: ("1", "s-1")}
 
@@ -497,3 +497,7 @@ def test_the_files_finished_are_only_the_rows_it_was_named(tree, db, on, tmp_pat
     assert code == int(ExitCode.OK), out
     assert _file(cfg, "3").exists() and not _file(cfg, "1").exists()
     assert [one.payload["content_id"] for one in stores.list_tombstones(cfg)] == ["1"]
+
+
+def test_the_removals_key_is_spelled_as_the_guarded_writer_writes_it():
+    assert engine.RECORDED_REMOVALS_KEY == rb_writer.RECORDED_REMOVALS_KEY
