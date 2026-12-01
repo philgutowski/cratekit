@@ -459,8 +459,11 @@ def trash_row() -> dict[str, Any]:
     if applied_since:
         return _row("swipe.trash", title, f"refused at {at}, and a run has applied since; the next "
                     "removal asks the Trash again")
-    return _row("swipe.trash", title, f"the service could not reach it at {at}, so nothing was "
-                f"removed and the answers wait: {message}", "warn")
+    # Said as what that run met, since a Terminal apply since is never kept as a
+    # service run: the warning stands until the service itself applies.
+    return _row("swipe.trash", title, f"the service's run at {at} could not reach it, and no run "
+                f"of the service has applied since (an apply from Terminal is not counted): "
+                f"{message}", "warn")
 
 
 def installed(ctx: Context) -> Envelope:

@@ -216,8 +216,8 @@ def test_a_row_a_stopped_pass_removed_is_not_finished_into_a_sealed_trash(
     assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), out
     assert out["cause"]["reason"] == "trash-unavailable", out
     assert _database(cfg) == before and _file(cfg, "1").exists()
-    assert stores.list_tombstones(cfg) == () or all(
-        one.trashed_to == "" for one in stores.list_tombstones(cfg)
+    assert all(
+        not (one.payload or {}).get("trashed_to") for one in stores.list_tombstones(cfg)
     )
 
 
@@ -264,6 +264,7 @@ def test_installed_warns_with_the_fix_after_the_service_was_refused(on):
     _kept(on, _refused())
     row = swipe_login.trash_row()
     assert row["status"] == "warn" and "Full Disk Access" in row["detail"], row
+    assert "an apply from Terminal is not counted" in row["detail"], row
 
 
 def test_installed_keeps_warning_through_a_later_wait(on):

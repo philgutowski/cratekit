@@ -339,6 +339,6 @@ class Runner:
 
 __all__ = [
     "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
-    "REKORDBOX", "Runner", "SAID", "STALE", "VERB", "VOLUME", "WAITED", "Wiring", "attempt",
+    "REKORDBOX", "Runner", "SAID", "STALE", "TRASH", "VERB", "VOLUME", "WAITED", "Wiring", "attempt",
     "classify", "keep", "run_once", "said", "waited",
 ]

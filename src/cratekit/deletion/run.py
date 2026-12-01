@@ -784,7 +784,7 @@ def assert_files_answerable(
 TRASH_ACCESS_STEPS: tuple[str, ...] = (
     "on a Mac, give the Python that runs Cratekit, {python}, Full Disk Access in System "
     "Settings, Privacy and Security, Full Disk Access, then restart the swipe service with "
-    "crate swipe serve --uninstall and crate swipe serve --install",
+    "crate swipe serve --uninstall and crate swipe serve --install, with the same --port as before",
     "or apply from Terminal with crate swipe apply, which reaches the Trash as you do",
 )
 

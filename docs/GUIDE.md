@@ -1911,9 +1911,12 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   once the Python that runs Cratekit has Full Disk Access (System Settings,
   Privacy and Security, Full Disk Access; the refusal names that Python's
   path); grant it and restart the service with `--uninstall` then
-  `--install`, or apply from Terminal with `crate swipe apply`. Until then a
-  removal refuses before any row leaves the collection, so a track is never
-  taken out with its file left in place. `--uninstall` unloads it and deletes it, and with
+  `--install` on the same `--port`, or apply from Terminal with `crate swipe
+  apply`. Until then a removal refuses before any row leaves the collection,
+  rather than taking a track out with its file left in place; a Trash that
+  passes this check and still refuses the move leaves the file, as below. The
+  row's warning stands until a run of the service applies, since an apply
+  from Terminal is not kept as one. `--uninstall` unloads it and deletes it, and with
   nothing installed does nothing. All three refuse on a platform without
   launchd and as root. `crate schedule show --swipe-serve` and `crate schedule
   remove --swipe-serve` do what `--installed` and `--uninstall` do and work with
@@ -1965,8 +1968,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   track's file has no Trash the service can move it into (U1036), or when the plan
   refuses; the phone's History names the reason beside each waiting
   dislike and favourite, and the next batch tries again. Should one of those
-  happen in the seconds after rows have left, the run is kept as partly
-  applied, History says so, and the next run finishes the rest. It never starts or quits rekordbox. Each
+  other than the Trash happen in the seconds after rows have left, the run is kept as partly
+  applied, History says so, and the next run finishes the rest; a Trash that
+  refuses at the move itself leaves that file in place, named in the run's
+  report, as at a terminal. It never starts or quits rekordbox. Each
   applied answer records its run, who answered (`app`) and when: History
   says so, and `crate swipe verdicts --state applied` gives it as
   `applied_by`, beside `waits` on each waiting answer.
@@ -2001,7 +2006,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   copy, and answers its gate as the phone, bound to that digest. A plan changed
   since (new answers, another phone's Approve, a run of its own) is refused and
   the phone shows the new counts; rekordbox or its agent running, a stale
-  backup, the volume away or a failed rehearsal refuse and write nothing (one
+  backup, the volume away, a failed rehearsal or a Trash the service cannot
+  write refuse and write nothing (one
   that stops the run after rows have left is kept as partly applied, as for a
   sync, and the next apply finishes the rest), and
   the status line says what the answers wait on (`3 answers waiting until

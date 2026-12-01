@@ -232,8 +232,7 @@ def test_a_body_that_is_not_an_approval_is_refused(tree, db, fresh, tmp_path, of
     assert app.handle("POST", f"{API}/approval", {"Authorization": f"Bearer {token}"}).status == 405
 
 
-@pytest.mark.parametrize("name", ["rekordbox", "agent", "five days", "unknown age", "volume away",
-                                  "rehearsal fails", "plan refuses", "trash sealed"])
+@pytest.mark.parametrize("name", sorted(WAITS))
 def test_each_mac_rule_refuses_writes_nothing_and_the_reply_says_why(
     tree, db, fresh, tmp_path, offline, monkeypatch, name
 ):

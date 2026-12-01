@@ -129,8 +129,9 @@ prompt nobody saw).
   recorded". The swipe service's own process reaches the library
   volume's Trash only once the Python that runs Cratekit has Full Disk
   Access; without it an unattended removal refuses before any row leaves
-  (U1036), and `crate swipe serve --installed` names the fix and that
-  Python's path. Grant it and restart the service before a phone card's check.
+  (U1036), naming the fix and that Python's path, and `crate swipe serve
+  --installed` repeats it once the service has been refused. Grant it and
+  restart the service before a phone card's check.
 
 **2. Triage every open attended card by what it waits on.** For each card
 not runnable now, name the one thing it waits on, then decide whether this
