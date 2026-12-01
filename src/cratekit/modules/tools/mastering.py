@@ -316,7 +316,7 @@ def encoder_args(probe: SourceProbe) -> tuple[tuple[str, ...], str, str]:
     truncating without dither adds audible distortion on quiet passages.
 
     The conversion back to the source's rate and sample format is stated in the
-    filter chain, ending on ``aformat`` so nothing is left to negotiate (U983).
+    filter chain through ``aformat``, so nothing is left to negotiate (U983).
 
     The FLAC block size is stated twice (R-2167): ``asetnsamples`` cuts every
     frame the chain hands the encoder to the block size, without padding the

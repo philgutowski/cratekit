@@ -1031,7 +1031,9 @@ def test_a_real_master_hands_flac_no_frame_over_the_block_size(tmp_path, seconds
 
     report = mastering.master(source, archive=False, output_dir=tmp_path / "out", runner=runner)
     chain_frames = [int(n) for n in re.findall(r"nb_samples:(\d+)", seen["frames"])]
-    assert chain_frames and max(chain_frames) <= 4608
+    # Every frame but the last is exactly the block: a build that opens the
+    # encoder at the block and does not cut frames itself refuses a short one.
+    assert chain_frames and set(chain_frames[:-1]) <= {4608} and chain_frames[-1] <= 4608
     frames = _frame_sizes(report.output)
     assert frames and max(frames) == 4608
     assert sum(frames) == _samples(source)
