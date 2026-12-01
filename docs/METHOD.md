@@ -350,6 +350,11 @@ comment carrying the steps; a card labelled `attended` is never offered.
 `board.py cloud` off each card's comments over REST, which carry the skill's
 headings; a session writes no label and no status. Phillip's answer is any
 comment without the session footer after a question, or `Answer from Phillip`.
+An orchestrator or coordinator explaining a card, such as a changed Depends on
+line, posts under `Sequenced` (`Sequenced after #1171`), `Resequenced`,
+`Orchestrator note` or `Coordinator note` (`ORCHESTRATOR_NOTES`): the queue
+reads such a note as absent, never a hold and never a refresh of one, while
+any other heading it does not know is a hold (U1007).
 **Twenty lanes across the board, and each builder caps its own threads**,
 Phillip's decision of 2026-12-01 (U1015, `CLOUD_LANES`), raised from the ten
 of 2026-11-21 when a second cloud builder began working beside the building
