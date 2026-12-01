@@ -225,6 +225,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "mac_status",
         # U1020: the top bar below Safari's status area.
         "top_inset",
+        # U1028: the clip's waveform, its playhead and seeking.
+        "waveform_draws", "waveform_seeks", "waveform_playhead", "waveform_offline", "waveform_undecodable",
     }
 
 
@@ -255,3 +257,13 @@ def test_another_source_is_chosen_only_with_the_mac_in_reach() -> None:
     asked = choose.index("await api.playlists();")
     assert guard < asked < choose.index("queue.reset(id);")
 
+def test_the_waveform_reads_only_the_bytes_the_phone_holds() -> None:
+    """U1028: the peaks come from the clip in memory, so the strip draws offline;
+    the strip sits outside the card, so a touch on it never starts a swipe."""
+    wave = (WEB / "wave.js").read_text(encoding="utf-8")
+    assert not re.search(r"\b(fetch\s*\(|XMLHttpRequest|import\s*\()", wave)
+    assert "decodeAudioData" in wave
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    card = page[page.index('<article id="card" '):page.index("</article>", page.index('<article id="card" '))]
+    assert 'id="wave"' in page and 'id="wave"' not in card
+    assert "clipBlob: clip," in (WEB / "pack.js").read_text(encoding="utf-8")
