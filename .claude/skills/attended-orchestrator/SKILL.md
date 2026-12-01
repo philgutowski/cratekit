@@ -487,12 +487,14 @@ are the owner's to clear. A rename to the first drive's name mounts it beside
 the library under the same name with a number, so eject it the moment the
 fork ends.
 
-**`swipe unlist` reads the account whole on every run.** Until a card
-makes it resume (read the board for that card's state), it reads every synced playlist from scratch (about 2,300 calls at 743
-playlists, sitting 114) and keeps nothing from a run a ceiling or the hour
-stopped. Run it once, with `--calls 3000`, when the account's hour has its
-3,375 reads free (`crate doctor`'s `provider.budget` names when), and never
-after a pass has spent the hour.
+**`swipe unlist` reads only what changed** (U1037). It answers a synced
+playlist from the read `sync removed` or its own last run held, for up to a
+week while the account lists it unchanged, and a run the ceiling or the hour
+stops keeps what it read, so running it again reads only the rest. Its first
+run after a week without one still reads every synced playlist (about 2,300
+calls at 743 playlists, sitting 114), so run that one when the account's hour
+is free (`crate doctor`'s `provider.budget` names when), and report the
+`reads` figures its gate screen shows: held, read, and calls.
 
 **A rehearsal of an account write stops at its gate.** A disposable copy
 redirects the library and its state, never the streaming account, so a copy
