@@ -907,6 +907,77 @@ def test_parked_is_not_the_item_boundary(store, root, cfg):
     assert result.failed == 1
 
 
+# A resume's refusal reads every run its recorded verdict reads (R-2190)
+def _park_then(first: dict[str, str], then: dict[str, str]):
+    """One handler per drive: ``first`` before the park, ``then`` on the resume."""
+    plan = {"run": first}
+
+    def handle(_job, item):
+        act = plan["run"].get(item.item_id)
+        if act == "park":
+            raise jobs.Parked(_blocked())
+        if act == "transient":
+            raise _transient_outage()
+        if act == "permanent":
+            raise _permanent_lookup()
+        if act == "broken":
+            raise RuntimeError("this one is broken")
+        return None
+
+    def resume():
+        plan["run"] = then
+    return handle, resume
+
+
+def test_a_resume_over_an_earlier_retryable_failure_is_refused_as_retryable(store, root, cfg):
+    """The review's road: a 429 that never cleared, a park, then the rest broken.
+    The refusal and the record both say retryable, and the record names the resume."""
+    job = _job(store, cfg, "a", "b", "c")
+    handle, resume = _park_then({"a": "transient", "b": "park"}, {"b": "broken", "c": "broken"})
+    assert jobs.drive(store, job.job_id, handle, root=root).job.state is jobs.JobState.BLOCKED
+    resume()
+    refusal = _refused(lambda: jobs.drive(store, job.job_id, handle, root=root))
+    assert refusal.reason == "no-evidence"
+    assert refusal.retryable is True
+    assert refusal.remediation.steps == ()
+    assert refusal.detail["attempted"] == 3
+    assert "all 3 items failed" in refusal.message
+    recorded = jobs.get(store, job.job_id).cause
+    assert recorded is not None
+    assert recorded.retryable is True
+    assert recorded.remediation.remedy is Remedy.RESUME_JOB
+    assert (recorded.detail["failed"], recorded.detail["failed_earlier"]) == (3, 1)
+    assert "failed 3;" in recorded.message
+    assert "1 of them failed on an earlier run" in recorded.message
+    assert (recorded.detail["retryable_failed"], recorded.detail["permanent_failed"]) == (1, 2)
+
+
+def test_a_resume_over_only_permanent_failures_is_refused_as_permanent(store, root, cfg):
+    job = _job(store, cfg, "a", "b")
+    handle, resume = _park_then({"a": "permanent", "b": "park"}, {"b": "permanent"})
+    jobs.drive(store, job.job_id, handle, root=root)
+    resume()
+    refusal = _refused(lambda: jobs.drive(store, job.job_id, handle, root=root))
+    assert refusal.retryable is False
+    assert refusal.remediation.remedy is None
+    assert refusal.detail["attempted"] == 2
+    assert jobs.get(store, job.job_id).cause.detail["failed"] == 2
+
+
+def test_a_resume_after_an_earlier_run_landed_an_item_is_not_a_total_failure(store, root, cfg):
+    """A landed track is evidence of success, whichever run landed it."""
+    job = _job(store, cfg, "a", "b")
+    handle, resume = _park_then({"b": "park"}, {"b": "transient"})
+    jobs.drive(store, job.job_id, handle, root=root)
+    resume()
+    result = jobs.drive(store, job.job_id, handle, root=root)
+    assert (result.processed, result.failed) == (0, 1)
+    assert result.job.state is jobs.JobState.FAILED
+    assert result.job.cause is not None
+    assert result.job.cause.retryable is True
+    assert _states(store, job.job_id) == {"a": DONE, "b": FAILED}
+
+
 # Declining (U169): the item is settled as skipped, and the job can succeed
 def _lossy() -> Cause:
     return Cause(
