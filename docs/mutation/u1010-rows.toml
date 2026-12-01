@@ -189,13 +189,13 @@ old = ''' or self._one_apply.locked(),'''
 new = ''','''
 
 [[rows]]
-id = "M21_wait_said_setting_off"
-description = "status.reason: a rekordbox or backup wait is said only with the setting on"
-file = "src/cratekit/swipe/status.py"
+id = "M21_reason_names_the_backup"
+description = "status_code: a refused Approve's backup wait is said as needs a person"
+file = "src/cratekit/swipe/approve.py"
 surface = "user"
 tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
-old = '''    if last is not None and last[0] == WAITED and last[1] in _BY_RUN_REASON:'''
-new = '''    if False:'''
+old = ''', auto_apply.BACKUP: status.BACKUP_STALE}'''
+new = '''}'''
 
 [[rows]]
 id = "M22_counts_from_every_kind"
