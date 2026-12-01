@@ -211,3 +211,15 @@ def test_a_file_that_moved_since_the_plan_leaves_its_answer_waiting(acknowledged
     assert [one.arrival for one in done.applied] == [1]
     assert [one.arrival for one in done.unwritten] == [2]
     assert _genres(cfg, "10", "11") == [DEEP, MELODIC]
+
+
+def test_a_genre_answer_already_settled_is_never_planned_again(machine, silence):
+    cfg = machine
+    build(cfg, silence, Track("10", MELODIC, MELODIC))
+    applied = _answer(cfg, "10", DEEP, state=answers.State.APPLIED)
+
+    planned = _plan(cfg, applied)
+
+    # A genre a person changed by hand after the phone's was applied is not written back.
+    assert planned.answers == () and planned.sets == ()
+    assert genres.waiting([applied]) == () and genres.to_write([applied]) == ()
