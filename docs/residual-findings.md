@@ -3358,3 +3358,39 @@ together, or the person is told which jobs to queue again, with a test.
 **Measured cost.** Simulated by unmounting inside `_read`: exit 0, the export made under the absent slot. The eject inside the read window was not driven on a real drive. The reorder was a mutation and has no user cost today.
 
 **Closes when:** `_make_folders` asks too, and a test with the mount folder unwritable pins the guard ahead of the folder check. Ledger only.
+
+---
+
+## R-2184. A lost volume over a mirror a backup before the markers made refuses as another library's, with the wrong remedy
+
+**Found:** at the review of #1123, U984, 2026-11-30.
+
+**The mechanism.** `backup_owner._files_fact` reads the files fact from the state folder under the library root. On a root that is an emptied mount point that folder is gone, so a mirror written by a backup made before U977 (files, no marker) is read as one the record does not name, and `_plan_files` refuses `backup-destination-foreign` ("set backup.dest to an empty folder") before the walk that would refuse `library-root-unproven` ("mount the volume"). Mounted, the same mirror is claimed with no step.
+
+**Measured cost.** Driven by the reviewer with a real first backup from the build before U977: the plan, the run and the verb refuse `backup-destination-foreign`, exit 30, sending and archiving nothing. A person with a lost volume is told to point `backup.dest` at an empty folder, not to mount the volume. Nothing is lost. A Mac that reads its volume identity refuses `library-root-foreign` first, so the input reaches this check where the identity is not read; a stray state file at the mount point was written by hand, and none of three candidate drivers produced it. Moving the root proof ahead of the ownership refusal returns the input to `library-root-unproven` and fails 1 of 166 tests, the new order test.
+
+**Closes when:** the order, or the remedy text for an unreadable record on a root that proves nothing, is decided and pinned. Ledger only: the cost is the wrong sentence on a refusal that sends nothing.
+
+---
+
+## R-2185. The test of a completed backup on record with an empty root passes only because its own first backup marks the destinations
+
+**Found:** at the review of #1123, U984, 2026-11-30.
+
+**The mechanism.** `test_an_empty_root_with_a_completed_backup_on_record_refuses_and_moves_nothing` asserts `library-root-unproven`, and it passes because the first backup it makes also marks both destinations. A completed backup from before the markers, whose mirror is unmarked, gets `backup-destination-foreign` instead (the residual filed beside this one).
+
+**Measured cost.** None directly: the case costing a person something has no pin of its own. The new test of U984 is the only test that holds the order of the ownership check ahead of the root proof, and none of U977's 35 tests does.
+
+**Closes when:** the unmarked completed backup case is pinned with whichever order the other residual decides. Ledger only, a test that overclaims.
+
+---
+
+## R-2186. A files portion refused as an unproven root ran two destination listings and its outcome names none
+
+**Found:** at the review of #1123, U984, 2026-11-30.
+
+**The mechanism.** `_plan_files` lists the mirror and the archive root through `reading` before the root is proved, but a refusal by `_unproven` returns a plan with `destinations=()` and `read=()`, so the outcome carries `commands=()`. The comment at the listing says the outcome names every command rclone ran.
+
+**Measured cost.** Driven with a counting runner: `list-destination` ran twice and the outcome of a `library-root-unproven` refusal reports no command. A job's outcome omits two read only listings; nothing is sent or changed.
+
+**Closes when:** the refusal carries what was read, or the comment is narrowed. Ledger only.
