@@ -1420,15 +1420,16 @@ crate swipe unlist
   each answer naming its `phone`, an `id` the phone made, the row it was shown
   (`content_id`, `artist`, `title`, `location`), its `kind` and the
   `phone_time` with its offset. Kinds are `like`, `dislike`, `skip`,
-  `favorite`, `undo`, `vocals` with a `value` of `yes` or `no`, and `genre`
-  with `verified` or a genre the active taxonomy declares.
+  `favorite`, `undo`, `vocals` with a `value` of `yes` or `no`, `genre`
+  with `verified` or a genre the active taxonomy declares, and `energy` with
+  `low`, `medium` or `high`.
 - **Whole or not at all.** One malformed answer, an unknown kind, an unknown
   genre or an answer with no phone refuses the whole batch and records
   nothing. A batch sent twice is recorded once.
 - **Which answer stands.** For the four swipes, the latest by the phone's own
   time wins on a row across every phone, a tie going to the one that arrived
-  later. Vocals and genre each keep their own latest. Every answer stays in
-  the history.
+  later. Vocals, genre and energy each keep their own latest. Every answer
+  stays in the history.
 - **Undo.** Retracts that phone's last swipe on the row made at or before it, while
   it waits; one already applied is not undone, and the reply says so. A batch
   is taken in the phones' time order, and a swipe that arrives after the undo
@@ -1607,7 +1608,9 @@ crate swipe deal phone-a --count 20 --playlist 1234
   closed.
 - **Dealing.** A phone's next tracks, from the whole library or one playlist
   by its id, each with its row id, artist, title, genre, file location, the
-  model's vocals answer, any hand answer from a phone, and whether it is Pink.
+  model's vocals answer, the energy band the file's level files it in and
+  whether its genre folder splits by energy at all, any hand answer from a
+  phone, and whether it is Pink.
   Tracks this phone never swiped come first, shuffled; then those whose wait
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
   `--seed` repeats a shuffle.
@@ -1759,6 +1762,13 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens the active taxonomy's genres to choose
   another. Neither moves the card on.
+- **Energy.** Three buttons, Low, Med and High, sit under Vocals: the band
+  the model's energy level files the track in within its genre folder is
+  marked, and a tap records your band, held offline and undoable like a
+  vocals answer, without moving the card on. A genre folder with no energy
+  split shows them greyed, marked "no split". The Mac keeps the answer, the
+  latest standing per track, and `crate swipe verdicts` lists it waiting:
+  nothing is written to the library from it yet (U1024 will).
 - **Always a track ready.** At least three tracks wait with their clips and
   covers already loaded, so the next card is there the moment you swipe. When
   the network is slow you keep swiping through those; when they run out the

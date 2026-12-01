@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from datetime import datetime, timezone
 
 import pytest
 
@@ -98,6 +99,15 @@ def test_energy_keeps_its_own_latest_beside_the_swipe_and_vocals(held):
     one = store.standing(held)["101"]
     assert (one.swipe.answer.answer_id, one.vocals.answer.answer_id,
             one.energy.answer.answer_id) == ("s1", "v1", "e1")
+
+
+def test_an_energy_answer_alone_starts_no_wait(held):
+    from cratekit.swipe import deck
+
+    _record(held, _raw("e1", value="high"))
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+    assert deck.order(["101"], store.history(held), store.dealt(held), phone="phone-a",
+                      now=now, waits=deck.Waits()) == ["101"]
 
 
 def test_an_undo_leaves_an_energy_answer_alone(held):

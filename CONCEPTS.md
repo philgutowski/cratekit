@@ -1393,10 +1393,11 @@ proved Cratekit's is a person's, and a label year playlist still counts as one
 
 ### Swipe answer
 What one paired phone said about one row (U985): a like, dislike, skip,
-favorite or undo, a vocals answer or a genre answer, with the phone's own time
+favorite or undo, a vocals answer, a genre answer or an energy answer (U1023,
+`low`, `medium` or `high`, kept and not yet applied), with the phone's own time
 and an id the phone made. For the four swipes the latest phone time stands per
-row across every phone, a tie to the later arrival; vocals and genre each keep
-their own latest. Its state is `waiting` until an applier settles it as
+row across every phone, a tie to the later arrival; vocals, genre and energy
+each keep their own latest. Its state is `waiting` until an applier settles it as
 `applied`, `kept` or `no effect`, or an undo from its phone takes it back to
 `no effect`; an undo itself is recorded settled, and so is a swipe that
 arrives after an undo its phone made later. History is never rewritten.
