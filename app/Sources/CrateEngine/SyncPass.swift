@@ -54,7 +54,7 @@ public enum SyncAvailability: Equatable, Sendable {
         case .value(.open):
             return .unavailable("Sync waits: rekordbox is open; quit it first")
         case .value(.unknown):
-            return .unavailable("Sync waits: whether rekordbox is open could not be told")
+            break
         case .value(.unrecognised(let word)):
             return .unavailable("Sync waits: rekordbox is said to be \(word)")
         case .unreadable(let message):
