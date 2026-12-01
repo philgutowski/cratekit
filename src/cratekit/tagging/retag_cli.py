@@ -87,7 +87,7 @@ def with_reload_step(error: CratekitError, folder: str) -> CratekitError:
 #: the rule :func:`cratekit.adopt.scan.categories` states.
 REASONS: tuple[str, ...] = (
     retag.NO_GENRE, retag.GENRE_SPECIFIC, retag.NO_ANSWER, retag.ANSWER_TOO_COARSE,
-    retag.DECLINED_IN_REVIEW,
+    retag.DECLINED_IN_REVIEW, retag.HAND_SET,
 )
 
 

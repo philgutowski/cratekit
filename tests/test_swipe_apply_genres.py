@@ -269,7 +269,8 @@ def test_a_genre_chosen_after_the_gate_refuses_the_pass_and_writes_nothing(home,
 
 def test_a_file_already_carrying_the_genre_is_not_counted_as_written(home, tmp_path, offline):
     cfg = home
-    assert tags.write_genre(_file(cfg, "1"), AFRO.display)
+    # CARRYING IT AS A GENRE A PERSON SET (U1025), so its file is not written.
+    assert tags.write_tags(_file(cfg, "1"), {"genre": AFRO.display, "genrehand": "2026-11-30"})
     _sized(cfg)
     _record(tmp_path, cfg, ("1", "genre", AFRO.display), ("2", "genre", TECH.display))
 

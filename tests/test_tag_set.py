@@ -10,6 +10,7 @@ is ``tests/test_tag_rows.py``'s. D1 applies.
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -95,6 +96,12 @@ def _genre_rows(cfg, name: str) -> list[tuple]:
     )
 
 
+def _mark(cfg, *content_ids: str) -> None:
+    """Mark each row's file as carrying a genre a person set (U1025)."""
+    for content_id in content_ids:
+        assert tags.write_tags(_file(cfg, content_id), {"genrehand": "2026-11-30"})
+
+
 def _tags_of(cfg, content_id: str) -> dict[str, str | None]:
     path = _file(cfg, content_id)
     return {name: tags.read_tag(path, name) for name in ("genre", "title", "artist", "album")}
@@ -162,9 +169,23 @@ def test_a_row_with_another_genre_is_planned_for_its_file_and_its_row(machine, s
 
 def test_only_the_surface_that_differs_is_planned(machine, silence):
     build(machine, silence, Track("10", DEEP, MELODIC), Track("11", MELODIC, DEEP))
+    _mark(machine, "11")
     first, second = _plan(machine, DEEP, ["10", "11"]).items
     assert (first.file_writes, first.row_writes) == (True, False)
     assert (second.file_writes, second.row_writes) == (False, True)
+
+
+def test_a_file_carrying_the_genre_with_no_hand_mark_is_written_for_the_mark(
+    machine, silence
+):
+    """U1025: naming the genre a track carries still marks it set by hand."""
+    build(machine, silence, Track("10", MELODIC, DEEP), Track("11", DEEP, DEEP))
+    first, second = _plan(machine, DEEP, ["10", "11"]).items
+    assert (first.action, first.file_writes, first.row_writes) == (gs.WRITE, True, True)
+    assert (second.action, second.file_writes, second.row_writes) == (gs.WRITE, True, False)
+    _mark(machine, "11")
+    (again,) = _plan(machine, DEEP, ["11"]).items
+    assert (again.action, again.reason) == (gs.LEAVE, gs.ALREADY)
 
 
 def test_every_named_row_is_one_item_in_the_order_named_and_counted_once(machine, silence):
@@ -173,6 +194,7 @@ def test_every_named_row_is_one_item_in_the_order_named_and_counted_once(machine
         Track("12", MELODIC, ABSENT), Track("13", MELODIC, UNREADABLE),
         Track("14", MELODIC, MELODIC, deleted=True), Track("15", "", ""),
     )
+    _mark(machine, "11")
     plan = _plan(machine, DEEP, ["15", "14", "13", "12", "11", "10", "404", "10"])
     assert [(item.content_id, item.reason) for item in plan.items] == [
         ("15", ""), ("14", gs.ROW_GONE), ("13", rows.FILE_UNREADABLE),
@@ -351,13 +373,18 @@ def test_the_session_record_keeps_each_written_files_old_genre(acknowledged, sil
           Track("12", MELODIC, DEEP))
     _plan_, written = _apply(cfg, DEEP, ["10", "11", "12"])
     record = session.read_record(written.session_id, cfg)
+    # EVERY WRITTEN FILE'S MARK IS KEPT TOO (U1025), and the file of row 12,
+    # carrying the genre unmarked, is written for its mark alone.
     assert record.detail[restore_tags.GENRE_RECORD_KEY] == [
-        {"content_id": "10", "path": str(_file(cfg, "10")), "genre": MELODIC},
-        {"content_id": "11", "path": str(_file(cfg, "11")), "genre": ""},
+        {"content_id": "10", "path": str(_file(cfg, "10")), "genre": MELODIC, "genrehand": ""},
+        {"content_id": "11", "path": str(_file(cfg, "11")), "genre": "", "genrehand": ""},
+        {"content_id": "12", "path": str(_file(cfg, "12")), "genre": DEEP, "genrehand": ""},
     ]
     kept = restore_tags.kept_by(record)
-    assert [(f.path.name, f.kept, f.genre) for f in kept] == [
-        ("track-10.flac", ("genre",), MELODIC), ("track-11.flac", ("genre",), "")
+    assert [(f.path.name, f.kept, f.genre, f.genrehand) for f in kept] == [
+        ("track-10.flac", ("genre", "genrehand"), MELODIC, ""),
+        ("track-11.flac", ("genre", "genrehand"), "", ""),
+        ("track-12.flac", ("genre", "genrehand"), DEEP, ""),
     ]
     assert record.sources == {gs.CHANGE_KEY: "committed"}
 
@@ -474,6 +501,7 @@ def test_with_no_acknowledgment_the_verb_refuses_before_the_gate(machine, silenc
 def test_planned_written_and_read_back_through_the_two_acts(acknowledged, silence):
     cfg = acknowledged
     build(cfg, silence, Track("10", MELODIC, MELODIC), Track("11", DEEP, DEEP))
+    _mark(cfg, "11")
     _seed_picks(cfg, "11", "10")
 
     code, acted, refused = acts(_verb(DEEP, "--playlist", PICKS), GATE)
@@ -581,9 +609,9 @@ def test_a_file_that_will_not_take_the_genre_refuses_after_the_rest_landed(
 ):
     cfg = acknowledged
     build(cfg, silence, Track("10", MELODIC, MELODIC), Track("11", MELODIC, MELODIC))
-    real = tags.write_genre
+    real = tags.write_tags
     monkeypatch.setattr(
-        tags, "write_genre", lambda path, genre: False if "11" in path.name else real(path, genre)
+        tags, "write_tags", lambda path, fields: False if "11" in path.name else real(path, fields)
     )
     code, acted, _refused = acts(_verb(DEEP, "--row", "10", "--row", "11"), GATE)
     assert code != int(ExitCode.OK)
@@ -618,6 +646,36 @@ def test_the_restore_puts_the_files_and_rows_back(acknowledged, silence):
     assert dict(genre_moves.read(cfg)) == {}
 
 
+def _mark_of(cfg, content_id: str) -> str | None:
+    return tags.read_tag(_file(cfg, content_id), "genrehand")
+
+
+def test_a_genre_set_is_marked_set_by_hand_and_both_read_back(acknowledged, silence):
+    """U1025: the genre and the day it was set by hand, in the one file write."""
+    cfg = acknowledged
+    build(cfg, silence, Track("10", MELODIC, MELODIC), Track("11", DEEP, DEEP))
+    code, acted, _refused = acts(_verb(DEEP, "--row", "10", "--row", "11"), GATE)
+    assert code == int(ExitCode.OK), acted
+    today = date.today().isoformat()
+    assert [_tags_of(cfg, cid)["genre"] for cid in ("10", "11")] == [DEEP, DEEP]
+    assert [_mark_of(cfg, cid) for cid in ("10", "11")] == [today, today]
+    assert acted["data"]["totals"]["written"] == 1
+
+
+def test_the_restore_clears_a_mark_the_file_lacked_and_keeps_one_it_had(acknowledged, silence):
+    cfg = acknowledged
+    build(cfg, silence, Track("10", MELODIC, MELODIC), Track("11", MELODIC, MELODIC))
+    _mark(cfg, "11")
+    code, acted, _refused = acts(_verb(DEEP, "--row", "10", "--row", "11"), GATE)
+    assert code == int(ExitCode.OK), acted
+    assert _mark_of(cfg, "11") == date.today().isoformat()
+
+    _restored(cfg)
+
+    assert [_tags_of(cfg, cid)["genre"] for cid in ("10", "11")] == [MELODIC, MELODIC]
+    assert (_mark_of(cfg, "10"), _mark_of(cfg, "11")) == (None, "2026-11-30")
+
+
 # 6. What the verb is
 
 
@@ -632,9 +690,9 @@ def test_the_record_key_is_the_one_the_restore_reads():
     assert gs.RECORD_KEY == restore_tags.GENRE_RECORD_KEY
 
 
-def test_the_engine_writes_no_tag_but_the_genre():
+def test_the_engine_writes_no_tag_but_the_genre_and_its_hand_mark():
     writers = {name for name in _called(gs) if name.startswith(("write", "clear"))}
-    assert writers == {"write_genre"}
+    assert writers == {"write_tags"}
 
 
 # 7. The genre row the library lacks, made on the commit that links it (R-1967)
@@ -702,7 +760,7 @@ def test_nothing_is_made_when_no_file_takes_the_genre(acknowledged, silence, mon
     cfg = acknowledged
     build(cfg, silence, Track("10", MELODIC, MELODIC), Track("11", MELODIC, MELODIC))
     asked = _noting_commits(monkeypatch)
-    monkeypatch.setattr(tags, "write_genre", lambda _path, _genre: False)
+    monkeypatch.setattr(tags, "write_tags", lambda _path, _fields: False)
 
     plan, written = _apply(cfg, AFRO, ["10", "11"])
 

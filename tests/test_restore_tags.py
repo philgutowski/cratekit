@@ -641,3 +641,25 @@ def test_the_title_tag_goes_back_to_the_file_s_own_value_not_the_row_s(
     _restore(_adopted(cfg).session_id)
 
     assert _surfaces(cfg, "Golf")[:3] == ("01A - 124 - Golf", "05A - 124 - Golf", None)
+
+
+# U1025: ``tag set`` keeps each file's genre hand mark beside its old genre.
+
+
+def test_a_genre_entry_keeps_its_hand_mark_and_one_written_before_the_mark_leaves_it():
+    marked = {"content_id": "1", "path": "/x/a.flac", "genre": "House", "genrehand": ""}
+    older = {"content_id": "2", "path": "/x/b.flac", "genre": "House"}
+    first, second = restore_tags.kept_by(
+        _record({restore_tags.GENRE_RECORD_KEY: [marked, older]})
+    )
+    assert (first.kept, first.genrehand) == (("genre", "genrehand"), "")
+    assert (second.kept, second.genrehand) == (("genre",), None)
+
+
+@pytest.mark.parametrize("mark", [None, 8, ["2026-12-01"]], ids=["null", "number", "list"])
+def test_a_genre_entry_whose_hand_mark_is_not_text_refuses(mark):
+    entry = {"content_id": "1", "path": "/x/a.flac", "genre": "House", "genrehand": mark}
+    with pytest.raises(CratekitError) as refused:
+        restore_tags.kept_by(_record({restore_tags.GENRE_RECORD_KEY: [entry]}))
+    assert refused.value.cause.reason == "restore-record-unusable"
+    assert "genrehand" in refused.value.cause.message

@@ -107,7 +107,7 @@ def counts(plan: remap.RemapPlan, **expected: int) -> None:
     """Every outcome's count, the unnamed ones held to zero."""
     wanted = dict.fromkeys(
         ("agree", "write", "changed-since", "word-declined", "ambiguous-record",
-         "file-missing", "file-unreadable", "outside-library"),
+         "set-by-hand", "file-missing", "file-unreadable", "outside-library"),
         0,
     )  # fmt: skip
     wanted.update({name.replace("_", "-"): count for name, count in expected.items()})
@@ -1130,4 +1130,31 @@ def test_one_file_under_two_names_is_one_file_by_its_inode(machine, silence):
     plan = planned(machine)
     counts(plan, ambiguous_record=1)
     assert [(item.action, item.reason) for item in plan.items] == [("leave", "ambiguous-record")]
+    assert genre_of(path) == OLD_POP
+
+
+# U1025: a genre a person set is left, even one carrying the word a record wrote.
+
+
+def test_a_file_marked_set_by_hand_is_left_though_it_carries_the_recorded_word(
+    machine, silence
+):
+    marked = tagged(machine, silence, "marked", OLD_POP, "Pop")
+    assert tags.write_tags(marked, {"genrehand": "2026-11-30"})
+    plain = tagged(machine, silence, "plain", OLD_POP, "Pop")
+    plan = planned(machine)
+    counts(plan, write=1, set_by_hand=1)
+    assert [(Path(item.path).stem, item.action, item.reason) for item in plan.items] == [
+        ("marked", remap.LEAVE, remap.HAND_SET), ("plain", remap.WRITE, ""),
+    ]
+    assert did(remap.apply(machine, plan)) == remap.Written(written=1, read_back=1)
+    assert (genre_of(marked), genre_of(plain)) == (OLD_POP, NEW_POP)
+
+
+def test_a_file_marked_after_the_plan_is_named_moved_and_not_written(machine, silence):
+    path = tagged(machine, silence, "a pop record", OLD_POP, "Pop")
+    plan = planned(machine)
+    assert [item.action for item in plan.items] == [remap.WRITE]
+    assert tags.write_tags(path, {"genrehand": "2026-11-30"})
+    assert did(remap.apply(machine, plan)) == remap.Written(0, 0, moved=(str(path),))
     assert genre_of(path) == OLD_POP

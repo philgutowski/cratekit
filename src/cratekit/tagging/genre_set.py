@@ -11,8 +11,9 @@ from the collection, its file not readable, its file holding several genres, or
 already carrying the genre on the file and the row. Nothing is counted and not
 shown, since the person named each row.
 
-WHAT IT WRITES IS THE GENRE AND NOTHING ELSE: the file's genre tag through
-:func:`cratekit.core.tags.write_genre`, and the row's ``GenreID`` through
+WHAT IT WRITES IS THE GENRE AND ITS HAND MARK AND NOTHING ELSE: the file's
+genre tag and the mark that a person set it (U1025,
+:mod:`cratekit.write.hand_marks`) in one write, and the row's ``GenreID`` through
 :func:`cratekit.write.metadata.plan_genre_retag` under ``RETAG_GENRE``. A WORD
 WITH NO ACTIVE LOOKUP ROW IS MINTED ON THE COMMIT THAT LINKS IT (R-1967), by
 hand as the native landing mints one, and only when a row is written: the core
@@ -30,6 +31,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -51,7 +53,7 @@ from cratekit.core import (
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.tagging import rows, suggest
-from cratekit.write import metadata, row_defaults, trees
+from cratekit.write import hand_marks, metadata, row_defaults, trees
 
 _ORIGIN = ("tagging", "genre_set")
 
@@ -66,6 +68,10 @@ CHANGE_KEY = rows.CHANGE_KEY
 #: ``cratekit.core.restore_tags.GENRE_RECORD_KEY`` is the same name, spelled
 #: there and here since this layer does not reach that module.
 RECORD_KEY = "genre_set_before"
+
+#: Where each entry of that record keeps the file's hand mark (U1025);
+#: ``cratekit.core.restore_tags`` reads the same name.
+MARK_KEY = "genrehand"
 
 #: What a plan shows for a genre the library has no active lookup row for and
 #: no row of the plan links.
@@ -137,9 +143,12 @@ class Item:
         """The item as the gate shows it, with its file and title."""
         return {**self.digested(), "path": self.path, "title": self.title}
 
-    def before(self) -> dict[str, str]:
-        """The file's genre as it stood, for the session record."""
-        return {"content_id": self.content_id, "path": self.path, "genre": self.file}
+    def before(self, mark: str = "") -> dict[str, str]:
+        """The file's genre and its hand mark as they stood, for the session record."""
+        return {
+            "content_id": self.content_id, "path": self.path, "genre": self.file,
+            MARK_KEY: mark,
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -389,7 +398,11 @@ def plan_set(
             reason, file_word = FILE_MULTI_VALUED, "; ".join(rows._file_words(Path(path)))
         elif content_id in held_out:
             reason = HELD_OUT
-        elif file_word == genre and row_word == genre:
+        elif file_word == genre and row_word == genre and hand_marks.is_hand_set(
+            Path(path), "genre"
+        ):
+            # ALREADY ONLY WITH THE MARK (U1025): a person naming the genre a row
+            # carries still marks it set by hand, on its file alone.
             reason = ALREADY
         if reason:
             counts[reason] += 1
@@ -399,7 +412,8 @@ def plan_set(
         items.append(
             Item(
                 content_id, path, title, row_word, file_word, WRITE,
-                file_writes=file_word != genre, row_writes=row_word != genre,
+                file_writes=file_word != genre or not hand_marks.is_hand_set(Path(path), "genre"),
+                row_writes=row_word != genre,
                 leaves=_leaves(declared, genre, row_word, content_id, held),
             )
         )
@@ -486,10 +500,11 @@ class Written(row_defaults.RowsWritten):
     minted: str = ""
 
 
-def write_files(genre: str, items: Sequence[Item]) -> FilesWritten:
-    """Write the genre onto each item's file where it differs, then read it back.
-    EACH FILE IS READ AGAIN FIRST, and one no longer carrying the word the plan
-    read is named and left. Nothing raises for one file."""
+def write_files(genre: str, items: Sequence[Item], *, on: date) -> FilesWritten:
+    """Write the genre and its hand mark for ``on`` onto each item's file where
+    the plan writes it, then read both back. EACH FILE IS READ AGAIN FIRST, and
+    one no longer carrying the word the plan read is named and left. Nothing
+    raises for one file."""
     read_back: list[str] = []
     moved: list[str] = []
     failed: list[str] = []
@@ -500,10 +515,14 @@ def write_files(genre: str, items: Sequence[Item]) -> FilesWritten:
         if word != item.file or outcome == rows.FILE_UNREADABLE:
             moved.append(item.content_id)
             continue
-        if item.file_writes and not tags.write_genre(path, genre):
+        if item.file_writes and not tags.write_tags(
+            path, {"genre": genre, hand_marks.mark_of("genre"): hand_marks.stamp(on)}
+        ):
             failed.append(item.content_id)
             continue
-        if rows._file_word(path)[0] != genre:
+        if rows._file_word(path)[0] != genre or (
+            item.file_writes and hand_marks.read_mark(path, "genre") != hand_marks.stamp(on)
+        ):
             wrong.append(item.content_id)
             continue
         read_back.append(item.content_id)
@@ -592,9 +611,11 @@ def apply_set(
     ):
         # BEFORE THE CAPTURE IS ATTACHED, WHICH PERSISTS THE RECORD: every file's
         # old genre is on disk before the first file is written.
-        gates.record.detail[RECORD_KEY] = [item.before() for item in writes if item.file_writes]
+        gates.record.detail[RECORD_KEY] = [
+            item.before(_mark_before(item)) for item in writes if item.file_writes
+        ]
         record, _capture = trees.attached_capture(gates, cfg, db)
-        files = write_files(plan.genre, writes)
+        files = write_files(plan.genre, writes, on=date.today())
         landed = frozenset(files.read_back)
         rowed = [item for item in writes if item.content_id in landed and item.row_writes]
         ids = [item.content_id for item in rowed]
@@ -629,6 +650,12 @@ def apply_set(
         files=files,
         minted=str(done["minted"]),
     )
+
+
+def _mark_before(item: Item) -> str:
+    """The file's hand mark as it stands, for the record; a mark that cannot be
+    read is kept as none, so a restore clears the mark this write made."""
+    return hand_marks.read_mark(Path(item.path), "genre") or ""
 
 
 def _write_rows(

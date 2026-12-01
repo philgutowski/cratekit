@@ -130,6 +130,11 @@ FIELDS: dict[str, TagSpec] = {
     "analyzed": TagSpec(
         "cratekitanalyzed", "TXXX:CratekitAnalyzed", "----:com.apple.iTunes:CratekitAnalyzed"
     ),
+    # U1025, the mark that the file's genre was set by a person, its value the
+    # day it was set; ``cratekit.write.hand_marks`` reads it. A mark, never a tempo.
+    "genrehand": TagSpec(
+        "cratekitgenrehand", "TXXX:CratekitGenreHand", "----:com.apple.iTunes:CratekitGenreHand"
+    ),
 }
 
 FLAC_SUFFIXES = (".flac",)
