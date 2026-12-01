@@ -1824,7 +1824,9 @@ crate swipe unheart
   back by a person. A version is settled, and never planned again, once a
   pass read whole every synced playlist the account still lists and its
   removals landed; one it no longer lists, a retired one among them, is
-  named but holds nothing and stops no settle, as in `sync removed` (U1038). It writes
+  named but holds nothing and stops no settle (U1038). Unlike `sync removed`,
+  which opens such an id and reads it, unlist does not open it, so a playlist
+  the listing leaves out while it still holds the version is settled past. It writes
   the account, so a cloud session never runs it; it is a step of the
   attended sync pass.
 - **Taking a disliked favourite's heart off the account.** `crate swipe

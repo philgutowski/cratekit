@@ -492,3 +492,17 @@ def test_the_verb_leaves_a_listing_short_past_the_margin_and_settles_nothing(sce
     code, out = drive(VERB)
     assert code == int(ExitCode.OK), out
     assert scene.account.removed == [] and out["data"]["totals"]["settles"] == 0
+
+
+def test_the_verb_finds_a_headed_favourite_by_its_landed_id_or_its_title_head_off(scene, monkeypatch):
+    from cratekit.organize import account_mirror  # noqa: PLC0415
+
+    monkeypatch.setattr(account_mirror, "landed_tracks", lambda cfg: {"11": "t1"})
+    scene.hearts(Hearted("t1", "Metronome Click"), Hearted("t2", "Basic Beat"), Hearted("t3", "Dawn"))
+    scene.disliked("03A - 120 - Metronome Click Two")
+    scene.disliked("04A - 121 - Basic Beat", arrival_of="12")
+    code, out = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    code, out = _decide(out, "apply")
+    assert code == int(ExitCode.OK), out
+    assert sorted(scene.account.removed) == ["t1", "t2"] and scene.account.hearts == {"t3"}

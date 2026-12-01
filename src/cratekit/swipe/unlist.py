@@ -14,9 +14,10 @@ that cannot be read, is short of the count it declares, reads empty while the
 account's listing says it holds tracks, or is no longer listed, is left and
 named, and while any but an unlisted one is left no version is settled, so the
 next pass reads it again. ONE THE ACCOUNT NO LONGER LISTS HOLDS NOTHING AND
-BLOCKS NO SETTLE (U1038), as ``sync removed`` reads a retired one: nothing can
-be taken off a playlist the account does not list, and a playlist is retired
-only once the listing omits it, so the retired ones are among these.
+BLOCKS NO SETTLE (U1038), the card's call: a playlist is retired only once the
+listing omits it, so the retired ones are among these. Unlike ``sync removed``,
+its id is not opened, so a live playlist the listing left out is settled past
+(a residual of U1038).
 
 EACH READ WHOLE IS HELD, in ``sync removed``'s own store (U1037,
 :mod:`cratekit.sync.removed_kept`), and a playlist the account lists with the

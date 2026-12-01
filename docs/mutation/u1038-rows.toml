@@ -85,3 +85,12 @@ old = '''    if any(one.blocks for one in planned.left):
         said_out["settles"]'''
 new = '''    if planned.left:
         said_out["settles"]'''
+
+[[rows]]
+id = "M10_unheart_plain_versions"
+description = "swipe unheart: back to unlist.versions with no landed id and no head read off"
+file = "src/cratekit/swipe/unheart_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_swipe_unheart.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py"]
+old = '''        unlist_cli.identities(cfg, waiting, found),'''
+new = '''        __import__("cratekit.swipe.unlist", fromlist=["x"]).versions(waiting, found),'''

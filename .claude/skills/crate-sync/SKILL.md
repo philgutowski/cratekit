@@ -293,7 +293,7 @@ session once its plan is read,
 and report what it took off and what it left, by name, and the gate
 screen's `reads` figures (held, read, calls). A playlist left keeps every
 version waiting for the next pass, except one the account no longer lists,
-which is named and holds nothing (U1038). A run the call ceiling or the hour parks
+which is named, holds nothing, and is not opened (U1038). A run the call ceiling or the hour parks
 keeps every playlist it read whole and could hold (U1037), so run it again,
 once the hour allows, and it reads only the rest, less a playlist changed in
 the last half hour, which it reads again.
