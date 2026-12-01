@@ -1442,7 +1442,7 @@ crate swipe apply
   and otherwise `offered` for removal. A playlist counts as Cratekit's, and
   protects nothing, when it is in the intake tree or the routing tree (genre
   Favorites included, and anything under either root), is a recorded twin,
-  or is All Favorites or a playlist beside it named by date (a month,
+  is Liked or Disliked (U1003), or is All Favorites or a playlist beside it named by date (a month,
   `Undated`, a quarter) that a favourites placement recorded making; so a
   favourite can be offered, and a playlist of your own made under one of
   those trees does not protect a track. A dated playlist beside All Favorites
@@ -1486,7 +1486,26 @@ crate swipe apply
   names the row and the session whose restore brings it back, and does
   nothing more to it. An undo that lands while a pass runs is told the same
   way. With nothing offered, nothing to finish, no favorite and no vocals
-  answer to apply it writes nothing, the answers included.
+  answer to apply, no dislike to mark and nothing for Liked or Disliked, it
+  writes nothing, the answers included.
+- **What a like and a dislike do** (U1003). Each answer is decided when the
+  pass plans, from `swipe.like`, `swipe.dislike` and the cap of the phone that
+  sent it, the weaker of the setting and the cap deciding a dislike: with the
+  shipped `keep` and `remove` and a phone capped `remove`, nothing differs
+  from the above. A dislike that only marks is shown `marked`, removes
+  nothing, puts the track in Disliked and reads `kept` with the marked reason;
+  with `swipe.like` at `playlist`, a like puts the track in Liked. Each
+  playlist mirrors the standing answers: when a row's latest swipe changes,
+  it leaves, so a like after a marked dislike moves it from Disliked to
+  Liked, and a later skip takes it out of Liked. Cratekit makes each at the
+  playlist root the first time it has a track for it and finds it by its row
+  ever after, never by name, so either may be renamed; one recorded and gone,
+  with tracks to hold, refuses the pass by name (`swipe-playlist-missing`),
+  and two recorded for one role refuse it (`swipe-playlist-doubled`). The
+  memberships are planned in the same plan and digest, rehearsed, behind the
+  same gate, the additions in one commit and the departures in a second.
+  Neither playlist protects a track: one in Liked and in no playlist of yours
+  is still offered when a later dislike removes.
 - **Applying the favorites.** In the same pass, in the same plan and digest
   and behind the same gate (U992), each row's standing favorite is made a
   favourite exactly as `crate favorites add` makes one: All Favorites, the
@@ -1542,7 +1561,7 @@ crate swipe deal phone-a --count 20 --playlist 1234
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
   `--seed` repeats a shuffle.
 - **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
-  was kept 365, counted from the phone's own time of the swipe; a vocals or
+  was kept or marked 365, counted from the phone's own time of the swipe; a vocals or
   genre answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
@@ -1575,8 +1594,9 @@ crate swipe clips --all --prune
 
 ```bash
 crate swipe serve
-crate swipe pair
+crate swipe pair --cap mark
 crate swipe phones
+crate swipe phones --cap phone-1a2b3c4d5e6f remove
 crate swipe phones --revoke phone-1a2b3c4d5e6f
 ```
 
@@ -1590,15 +1610,23 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   While rekordbox or its background agent runs, a deal and the playlist tree
   are refused and the phone shows why; quit rekordbox and the next deal
   answers. Answers, clips and the history are served either way.
-- **Pairing.** `swipe pair` shows a code of eight digits that lives five
-  minutes. The phone sends it once, with a label of its own, and gets its id
+- **Pairing.** `swipe pair --cap remove` or `--cap mark` shows a code of
+  eight digits that lives five minutes, and the phone it pairs gets that cap
+  (U1003). The cap is required and has no default, so no phone may remove a
+  track without someone saying so: a phone capped `mark` never removes, its
+  dislikes only marking, whatever `swipe.dislike` says, and one capped
+  `remove` removes only when `swipe.dislike` says `remove` too. A phone paired
+  before caps existed reads as `mark`. The deal tells the phone what its like
+  and dislike do now, and no route of the service changes a cap or a
+  setting. The phone sends it once, with a label of its own, and gets its id
   and a token; the code is spent, a newer code ends an older one, and five
   wrong codes spend a live one. Ten wrong codes in ten minutes and the service
   refuses every pairing until the ten minutes pass. Only a digest of each
   token is kept, beside the answers, so a restore leaves the paired phones as
   they are and a fork pairs its own. `swipe phones` lists every phone paired
-  by its id, its label and when it was paired or revoked, never a token;
-  `--revoke` refuses that phone on every route from then on, and pairing again
+  by its id, its label, its cap and when it was paired or revoked, never a
+  token; `--cap PHONE remove|mark` changes a cap, which governs every answer
+  applied after, those still waiting included; `--revoke` refuses that phone on every route from then on, and pairing again
   gives it a new id. Every route but pairing and the app's own files needs the
   token. A batch naming any phone but the one sending it is refused whole and
   nothing in it is recorded; the phone then sends each answer alone, so an
@@ -2820,8 +2848,12 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.favorite_days` | 365 |
 | `swipe.dislike_kept_days` | 365 |
 | `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
+| `swipe.like` | "keep" (a like records only; "playlist" also puts the track in Liked) |
+| `swipe.dislike` | "remove" (a dislike removes as `swipe apply` does; "mark" removes nothing and puts the track in Disliked) |
 
-Each `swipe` wait is a whole number of days from 1 to 3650.
+Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
+`keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap
+can only weaken the dislike (see Pairing).
 
 An ISRC answer is shared by every verb, so a rehearsal and the live run pay
 for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point

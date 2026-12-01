@@ -1380,7 +1380,7 @@ acknowledgment only by the ages rule a session's answer takes.
 A live playlist membership that keeps a row from removal because Cratekit
 cannot show it made the playlist. For `swipe plan` (U990) it is any playlist
 outside the intake tree, the routing tree with everything under it, every
-recorded twin of an account playlist, and the playlist All Favorites with the
+recorded twin of an account playlist, Liked and Disliked (U1003), and the playlist All Favorites with the
 playlists beside it whose names file by date (a month, `Undated`, a quarter),
 so a playlist made by hand under one of those trees, or named like a month
 beside All Favorites, counts as Cratekit's. For `sync removed` it is narrower
@@ -1407,10 +1407,20 @@ goes to its volume's Trash through `delete review`'s own checks, its version is
 tombstoned, and its answer reads `applied` beside a record that the version is
 to come off the account's playlists. Rehearsed on a copy first. A row a
 stopped pass removed is shown as `finish` and completed by the next, unless
-its dislike was undone since; that row is named with the session to restore.
+its dislike was undone since; that row is named with the session to restore. A dislike its settings or its phone's cap only
+let mark removes nothing (U1003, see Phone cap).
 In the same plan, digest and gate (U992), each row's standing favorite is
 placed as `favorites add` places one, dated by the month of its swipe, before
 any row is removed; a favourite that cannot be placed refuses the whole pass.
+
+### Phone cap
+What one paired phone's dislikes may do (U1003): `remove` or `mark`, set on the
+Mac by `swipe pair --cap` and changed by `swipe phones --cap`, never by the
+phone. A dislike removes only when both `swipe.dislike` and its phone's cap say
+`remove`; the weaker decides, read when the pass plans. A marked dislike
+removes nothing, puts the track in Disliked and reads `kept`. Liked and
+Disliked are Cratekit's own playlists, found by recorded row, mirroring the
+standing answers, and protect nothing.
 
 ### Hand vocals answer
 A phone's Vocals or No vocals for a row (U999), the latest standing across
