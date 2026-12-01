@@ -357,8 +357,8 @@ def test_a_rule_onto_a_link_to_the_root_is_inside(tmp_path):
     link = tmp_path / "link"
     link.symlink_to(root)
     cfg = SimpleNamespace(library=SimpleNamespace(root=root))
-    rules = locations.prefix_rules([("/Volumes/OLD", str(link))])
+    rules = locations.prefix_rules([("/Old/Drive", str(link))])
 
-    found = ha._resolved(cfg, SimpleNamespace(FolderPath="/Volumes/OLD/a.flac"), rules)
+    found = ha._resolved(cfg, SimpleNamespace(FolderPath="/Old/Drive/a.flac"), rules)
 
     assert found == (link / "a.flac", "")
