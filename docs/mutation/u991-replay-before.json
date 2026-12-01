@@ -1,0 +1,1463 @@
+{
+  "name": "u991-replay-before",
+  "pass_kind": "replay",
+  "branch": "cloud/1155-replay-before",
+  "head": "7160bc90",
+  "when": "2026-12-01 08:12 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 24505,
+  "baseline_exit": 1,
+  "pytest_runs": 44,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 248,
+  "known_source": "docs/mutation/u991-replay-known-failures.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "measured",
+  "baseline_note": "the battery's verdict was not read: no battery verdict at `.cloud-battery/verdict.json`",
+  "subset_baselines": 4,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/sync/removed.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/sync/removed.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "d3642e43d8993900",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 24505,
+    "baseline_collected": 24505,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "r1716.K22_store_never_read",
+      "description": "read_account: the held read is never used, so every run reads every playlist again (R-1716 itself)",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9d4de512b976843e",
+      "subset": [
+        "tests/test_sync_removed_kept.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 13,
+      "collected": 141,
+      "baseline_collected": 141,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed_kept.py::test_a_continuation_after_a_write_reads_the_changed_playlist_again_and_only_it",
+        "tests/test_sync_removed_kept.py::test_a_large_account_finishes_in_the_hours_its_calls_need_reading_each_playlist_once[600-2-2]",
+        "tests/test_sync_removed_kept.py::test_a_large_account_finishes_in_the_hours_its_calls_need_reading_each_playlist_once[717-3-3]",
+        "tests/test_sync_removed_kept.py::test_a_plan_from_kept_reads_is_the_plan_from_fresh_reads",
+        "tests/test_sync_removed_kept.py::test_a_playlist_whose_stamp_or_count_moved_is_read_again[count]",
+        "tests/test_sync_removed_kept.py::test_a_playlist_whose_stamp_or_count_moved_is_read_again[stamp]",
+        "tests/test_sync_removed_kept.py::test_a_playlist_written_lately_is_read_on_every_run_until_its_stamp_settles",
+        "tests/test_sync_removed_kept.py::test_a_read_past_its_hours_or_of_a_playlist_with_no_stamp_is_read_again",
+        "tests/test_sync_removed_kept.py::test_a_run_stopped_at_its_ceiling_and_continued_reads_no_playlist_twice",
+        "tests/test_sync_removed_kept.py::test_a_stop_on_a_moving_clock_counts_the_reads_of_the_run_that_stopped",
+        "tests/test_sync_removed_kept.py::test_retire_reads_through_the_same_store",
+        "tests/test_sync_removed_kept.py::test_the_gate_line_counts_the_synced_playlists_and_the_held_ones_apart",
+        "tests/test_sync_removed_kept.py::test_the_gate_says_the_plan_took_playlists_from_held_reads"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        held = kept.get(account, shown) if kept is not None else None",
+      "new": "        held = None",
+      "source": {
+        "table": "r1716.json",
+        "id": "K22_store_never_read"
+      }
+    },
+    {
+      "id": "r1830.M18_plan_counts_nothing",
+      "description": "plan_removed: count no renumbering, so the screen shows none",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "55b41333e2acf13a",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_renumbering_that_moved_between_the_gate_and_the_write_refuses_as_stale",
+        "tests/test_sync_removed.py::test_a_track_only_marked_out_of_a_playlist_renumbers_none_of_its_live_members",
+        "tests/test_sync_removed.py::test_apply_takes_out_exactly_the_offered_rows_and_every_row_naming_them"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        renumbered=len(rb_writer.CollectionRemoval.renumbering(db, offered)) if offered else 0,",
+      "new": "        renumbered=0,",
+      "source": {
+        "table": "r1830.json",
+        "id": "M18_plan_counts_nothing"
+      }
+    },
+    {
+      "id": "r1830.M19_digest_omits_the_count",
+      "description": "identity: leave the renumbering count out of the digest",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "67668a958acf5d51",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_renumbering_that_moved_between_the_gate_and_the_write_refuses_as_stale"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        \"renumbered\": plan.renumbered,\n    }",
+      "new": "    }",
+      "source": {
+        "table": "r1830.json",
+        "id": "M19_digest_omits_the_count"
+      }
+    },
+    {
+      "id": "r1830.M22_applied_message_counts_nothing",
+      "description": "apply_removed: the result counts no renumbered membership, so the applied message says none",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9be6d1e60f6fd87d",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_apply_takes_out_exactly_the_offered_rows_and_every_row_naming_them"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        renumbered=len(removal.renumbered),",
+      "new": "        renumbered=0,",
+      "source": {
+        "table": "r1830.json",
+        "id": "M22_applied_message_counts_nothing"
+      }
+    },
+    {
+      "id": "u287-m11.M11_gone_offers_nothing",
+      "description": "removals: read a playlist not read whole as removing every track, measured again after the zero of the first table was given a test",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "47563f24eed64f0d",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[empty]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[short]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[unreadable]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if one.account in reads and reads[one.account].state == READ",
+      "new": "        if one.account in reads",
+      "source": {
+        "table": "u287-m11.json",
+        "id": "M11_gone_offers_nothing"
+      }
+    },
+    {
+      "id": "u287.M10_gone_on_one_read",
+      "description": "read_one: read a playlist the account's list omits as gone without opening it by its id",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "16465201b8a287e9",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 5,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_damaged_job_of_another_playlist_never_refuses_the_verb[False]",
+        "tests/test_sync_removed.py::test_a_gone_downloaded_playlist_holds_what_its_pass_recorded",
+        "tests/test_sync_removed.py::test_a_gone_playlist_a_pass_swept_and_never_landed_holds_what_it_recorded",
+        "tests/test_sync_removed.py::test_a_playlist_the_account_list_omits_and_its_id_opens_is_read_and_keeps_its_tracks",
+        "tests/test_sync_removed.py::test_a_synced_playlist_nothing_records_that_neither_read_finds_offers_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    name = (\n        shown.name\n        if shown is not None\n        else (names or {}).get(account) or (prior.name if prior is not None else \"\")\n    )\n",
+      "new": "    name = (\n        shown.name\n        if shown is not None\n        else (names or {}).get(account) or (prior.name if prior is not None else \"\")\n    )\n    if shown is None:\n        return Listing(account=account, name=name, state=GONE, why=\"\")\n",
+      "source": {
+        "table": "u287.json",
+        "id": "M10_gone_on_one_read"
+      },
+      "moved": "the same assignment of the playlist's name in read_one, rewritten in place since U287 measured it to fall back to the name Cratekit or the not found record gives an unlisted playlist (U320); the row reverts the same guard on the text as it reads now"
+    },
+    {
+      "id": "u287.M13_folder_separator",
+      "description": "_under: compare the folder as a bare prefix, so a sibling folder sharing its name's start reads as the pass's",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "cd5481f719959c40",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_path_is_under_a_folder_only_past_a_separator_and_in_one_unicode_form"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if root and (held.startswith(root + \"/\") or held.startswith(root + \"\\\\\")):",
+      "new": "        if root and held.startswith(root):",
+      "source": {
+        "table": "u287.json",
+        "id": "M13_folder_separator"
+      }
+    },
+    {
+      "id": "u287.M14_twin_is_own_filing",
+      "description": "plan_removed: leave the recorded twins out of the pass's own filing, so the landing's own twin keeps a track",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6ab6d6606511c6b0",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 32,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_commit_that_lands_and_then_raises_still_records_every_row",
+        "tests/test_sync_removed.py::test_a_damaged_job_of_another_playlist_never_refuses_the_verb[False]",
+        "tests/test_sync_removed.py::test_a_damaged_job_of_another_playlist_never_refuses_the_verb[True]",
+        "tests/test_sync_removed.py::test_a_genre_playlist_of_a_native_routing_tree_keeps_nothing",
+        "tests/test_sync_removed.py::test_a_gone_downloaded_playlist_holds_what_its_pass_recorded",
+        "tests/test_sync_removed.py::test_a_gone_playlist_a_pass_swept_and_never_landed_holds_what_it_recorded",
+        "tests/test_sync_removed.py::test_a_new_track_taken_off_is_offered_and_an_owned_one_is_kept_as_held_before",
+        "tests/test_sync_removed.py::test_a_plan_that_moved_before_the_write_refuses_with_nothing_written",
+        "tests/test_sync_removed.py::test_a_playlist_the_account_list_omits_and_its_id_opens_is_read_and_keeps_its_tracks",
+        "tests/test_sync_removed.py::test_a_playlist_the_account_says_holds_none_is_read_empty_and_every_new_track_offered",
+        "tests/test_sync_removed.py::test_a_position_the_pass_holds_is_kept_and_the_collection_not_walked",
+        "tests/test_sync_removed.py::test_a_read_back_that_disagrees_refuses_as_unverified",
+        "tests/test_sync_removed.py::test_a_refused_removal_gives_the_deletion_pass_no_position",
+        "tests/test_sync_removed.py::test_a_removed_row_the_database_holds_again_is_not_offered_by_delete_review",
+        "tests/test_sync_removed.py::test_a_renumbering_that_moved_between_the_gate_and_the_write_refuses_as_stale",
+        "tests/test_sync_removed.py::test_a_row_a_my_tag_names_is_kept_and_never_offered_and_the_rest_is_removed",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[empty]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[short]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[unreadable]",
+        "tests/test_sync_removed.py::test_a_track_hearted_on_the_account_is_kept_by_the_hearts",
+        "tests/test_sync_removed.py::test_a_track_in_a_playlist_of_yours_is_kept_and_its_own_filing_keeps_nothing",
+        "tests/test_sync_removed.py::test_a_track_only_marked_out_of_a_playlist_renumbers_none_of_its_live_members",
+        "tests/test_sync_removed.py::test_a_track_still_on_another_synced_playlist_is_kept_by_id_isrc_and_recording",
+        "tests/test_sync_removed.py::test_abort_writes_nothing",
+        "tests/test_sync_removed.py::test_apply_takes_out_exactly_the_offered_rows_and_every_row_naming_them",
+        "tests/test_sync_removed.py::test_delete_review_after_the_apply_offers_the_removed_file_and_none_other",
+        "tests/test_sync_removed.py::test_one_row_taken_off_two_downloaded_playlists_is_one_offer_naming_both",
+        "tests/test_sync_removed.py::test_rekordbox_running_at_the_write_refuses_before_any_session_opens",
+        "tests/test_sync_removed.py::test_the_acknowledgment_is_read_before_the_gate_is_asked",
+        "tests/test_sync_removed.py::test_the_landings_own_playlists_keep_nothing",
+        "tests/test_sync_removed.py::test_the_removal_writes_no_beat_grid_and_no_tempo",
+        "tests/test_sync_removed.py::test_the_session_record_names_every_row_removed_and_restore_list_reads_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            own = own_nodes.union(\n                *(made.get(account, frozenset()) for account in held.accounts),\n            )",
+      "new": "            own = own_nodes",
+      "source": {
+        "table": "u287.json",
+        "id": "M14_twin_is_own_filing"
+      }
+    },
+    {
+      "id": "u287.M16_gone_holds_what_was_recorded",
+      "description": "Listing.holds: a gone playlist holds nothing, so a track its pass recorded on it can be offered",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2f0e68eeca2c9b71",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_gone_downloaded_playlist_holds_what_its_pass_recorded",
+        "tests/test_sync_removed.py::test_a_gone_playlist_a_pass_swept_and_never_landed_holds_what_it_recorded",
+        "tests/test_sync_removed.py::test_a_listing_holds_a_track_by_any_of_three_tests_and_only_a_read_or_gone_one_holds"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if self.state not in HOLDING:",
+      "new": "        if self.state not in HOLDING - {GONE}:",
+      "source": {
+        "table": "u287.json",
+        "id": "M16_gone_holds_what_was_recorded"
+      },
+      "moved": "the same guard in Listing.holds, rewritten in place since U287 measured it as the set HOLDING when U320 added WITHHELD beside READ and GONE; the row takes GONE out of the set as it did then"
+    },
+    {
+      "id": "u287.M17_gone_with_no_record_is_not_whole",
+      "description": "read_one: read a playlist neither read finds and nothing records as gone, holding nothing, rather than not read whole",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f8bc7f45571d8951",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_damaged_job_of_another_playlist_never_refuses_the_verb[False]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_nothing_records_that_neither_read_finds_offers_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            if not known:\n                return Listing(",
+      "new": "            if False:\n                return Listing(",
+      "source": {
+        "table": "u287.json",
+        "id": "M17_gone_with_no_record_is_not_whole"
+      }
+    },
+    {
+      "id": "u287.M18_set_aside_rows_count",
+      "description": "read_one: leave the reader's set aside rows out of the identity sets",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "60bec846562c6050",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_row_the_reader_set_aside_keeps_a_track_by_its_isrc"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        for one in readable.unread.values()\n    )",
+      "new": "        for one in ()\n    )",
+      "source": {
+        "table": "u287.json",
+        "id": "M18_set_aside_rows_count"
+      }
+    },
+    {
+      "id": "u287.M19_old_prefix_is_synced",
+      "description": "synced: leave a playlist still titled with the retired swept prefix out of the synced set",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "453792325b08710b",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_playlist_still_titled_with_the_old_prefix_is_synced"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                    if playlists.is_swept_name(one.name)",
+      "new": "                    if False",
+      "source": {
+        "table": "u287.json",
+        "id": "M19_old_prefix_is_synced"
+      }
+    },
+    {
+      "id": "u287.M1_partial_read_stops_offers",
+      "description": "plan_removed: never read a synced listing as partial, so an unreadable, short or empty playlist or hearts no longer stops any offer",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "8bf79670fa93e00d",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 8,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_damaged_job_of_another_playlist_never_refuses_the_verb[False]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[empty]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[short]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[unreadable]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_nothing_records_that_neither_read_finds_offers_nothing",
+        "tests/test_sync_removed.py::test_hearts_not_read_whole_offer_nothing[empty]",
+        "tests/test_sync_removed.py::test_hearts_not_read_whole_offer_nothing[short]",
+        "tests/test_sync_removed.py::test_hearts_not_read_whole_offer_nothing[unreadable]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    partial = any(one.state in NOT_WHOLE for one in listings)",
+      "new": "    partial = False",
+      "source": {
+        "table": "u287.json",
+        "id": "M1_partial_read_stops_offers"
+      }
+    },
+    {
+      "id": "u287.M20_unreadable_record_is_not_whole",
+      "description": "recorded_contents: read a gone playlist whose job reports cannot be read as holding nothing recorded, refusing the verb",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "c6412194e2c381a4",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_damaged_job_of_another_playlist_never_refuses_the_verb[False]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        except CratekitError:\n            return None\n        return tuple(found) or None",
+      "new": "        except ZeroDivisionError:\n            return None\n        return tuple(found) or None",
+      "source": {
+        "table": "u287.json",
+        "id": "M20_unreadable_record_is_not_whole"
+      }
+    },
+    {
+      "id": "u287.M2_held_by_isrc",
+      "description": "Listing.holds: drop the ISRC test, so a track relisted under another id with its ISRC reads as removed",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "cf0a51a068e155be",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_listing_holds_a_track_by_any_of_three_tests_and_only_a_read_or_gone_one_holds",
+        "tests/test_sync_removed.py::test_a_row_the_reader_set_aside_keeps_a_track_by_its_isrc",
+        "tests/test_sync_removed.py::test_a_track_still_on_another_synced_playlist_is_kept_by_id_isrc_and_recording"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if wanted.isrc and wanted.isrc.strip().upper() in self.isrcs:",
+      "new": "        if False and wanted.isrc and wanted.isrc.strip().upper() in self.isrcs:",
+      "source": {
+        "table": "u287.json",
+        "id": "M2_held_by_isrc"
+      }
+    },
+    {
+      "id": "u287.M3_held_by_recording",
+      "description": "Listing.holds: drop the folded recording test, so a relinked track with its artist and title reads as removed",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "fc73c55125f24268",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_listing_holds_a_track_by_any_of_three_tests_and_only_a_read_or_gone_one_holds",
+        "tests/test_sync_removed.py::test_a_track_still_on_another_synced_playlist_is_kept_by_id_isrc_and_recording"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        return recording(wanted) in self.recordings",
+      "new": "        return False",
+      "source": {
+        "table": "u287.json",
+        "id": "M3_held_by_recording"
+      }
+    },
+    {
+      "id": "u287.M4_held_before_the_pass",
+      "description": "_answer: drop the held before the pass keep, so a track the library owned when the job ran can be offered",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9514e468b4f25114",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_new_track_taken_off_is_offered_and_an_owned_one_is_kept_as_held_before",
+        "tests/test_sync_removed.py::test_a_playlist_the_account_says_holds_none_is_read_empty_and_every_new_track_offered"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if not held.carried:\n        return replace(shown, why=HELD_BEFORE)",
+      "new": "    if False:\n        return replace(shown, why=HELD_BEFORE)",
+      "source": {
+        "table": "u287.json",
+        "id": "M4_held_before_the_pass"
+      }
+    },
+    {
+      "id": "u287.M5_not_this_pass_file",
+      "description": "_answer: drop the filed folder keep, so a hand brought file the match found can be offered",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7665fc48c7dfbf1f",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_file_another_pass_filed_is_not_this_pass_s_file",
+        "tests/test_sync_removed.py::test_a_match_on_a_file_the_pass_did_not_file_is_kept"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if not held.brought:\n        return replace(shown, why=NOT_THIS_PASS)",
+      "new": "    if False:\n        return replace(shown, why=NOT_THIS_PASS)",
+      "source": {
+        "table": "u287.json",
+        "id": "M5_not_this_pass_file"
+      }
+    },
+    {
+      "id": "u287.M6_on_another_synced",
+      "description": "_answer: drop the still on another synced playlist keep",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b244061436d3151d",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 8,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_gone_downloaded_playlist_holds_what_its_pass_recorded",
+        "tests/test_sync_removed.py::test_a_gone_playlist_a_pass_swept_and_never_landed_holds_what_it_recorded",
+        "tests/test_sync_removed.py::test_a_playlist_a_later_pass_swept_and_never_landed_still_keeps_its_tracks",
+        "tests/test_sync_removed.py::test_a_playlist_still_titled_with_the_old_prefix_is_synced",
+        "tests/test_sync_removed.py::test_a_playlist_the_account_list_omits_and_its_id_opens_is_read_and_keeps_its_tracks",
+        "tests/test_sync_removed.py::test_a_row_the_reader_set_aside_keeps_a_track_by_its_isrc",
+        "tests/test_sync_removed.py::test_a_track_hearted_on_the_account_is_kept_by_the_hearts",
+        "tests/test_sync_removed.py::test_a_track_still_on_another_synced_playlist_is_kept_by_id_isrc_and_recording"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if still:\n        return replace(shown, why=ON_ANOTHER, kept_by=still)",
+      "new": "    if False:\n        return replace(shown, why=ON_ANOTHER, kept_by=still)",
+      "source": {
+        "table": "u287.json",
+        "id": "M6_on_another_synced"
+      }
+    },
+    {
+      "id": "u287.M7_in_a_playlist_of_yours",
+      "description": "_answer: drop the playlist of yours keep, so a track in a hand made playlist or All Favorites can be offered",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9214f555013f246a",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_genre_playlist_of_a_native_routing_tree_keeps_nothing",
+        "tests/test_sync_removed.py::test_a_plan_that_moved_before_the_write_refuses_with_nothing_written",
+        "tests/test_sync_removed.py::test_a_track_in_a_playlist_of_yours_is_kept_and_its_own_filing_keeps_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if yours:\n        return replace(shown, why=IN_YOURS, kept_by=yours)",
+      "new": "    if False:\n        return replace(shown, why=IN_YOURS, kept_by=yours)",
+      "source": {
+        "table": "u287.json",
+        "id": "M7_in_a_playlist_of_yours"
+      }
+    },
+    {
+      "id": "u287.M8_empty_read_untrusted",
+      "description": "read_one: trust an empty read with an unknown count, so a provider fault reads every track removed",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9a188c05dd8507a9",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[empty]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if not readable.order and (shown is None or shown.tracks != 0):",
+      "new": "    if False:",
+      "source": {
+        "table": "u287.json",
+        "id": "M8_empty_read_untrusted"
+      }
+    },
+    {
+      "id": "u287.M9_short_read_untrusted",
+      "description": "read_one: trust a listing short of its declared count",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7d4d2906688e2eb2",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[short]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if readable.short is not None:\n        block = readable.short.block()",
+      "new": "    if False:\n        block = readable.short.block()",
+      "source": {
+        "table": "u287.json",
+        "id": "M9_short_read_untrusted"
+      }
+    },
+    {
+      "id": "u288.M16_stale_digest",
+      "description": "apply_removed: never refuse a plan that moved between the gate and the write",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "4213975492598163",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_plan_that_moved_before_the_write_refuses_with_nothing_written",
+        "tests/test_sync_removed.py::test_a_renumbering_that_moved_between_the_gate_and_the_write_refuses_as_stale"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if again.digest != plan.digest:",
+      "new": "    if False:",
+      "source": {
+        "table": "u288.json",
+        "id": "M16_stale_digest"
+      }
+    },
+    {
+      "id": "u288.M17_only_the_offered",
+      "description": "apply_removed: take out every answered row that has one, kept rows included, not only the offered",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e0d33a521dc1dbdc",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 8,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_commit_that_lands_and_then_raises_still_records_every_row",
+        "tests/test_sync_removed.py::test_a_removed_row_the_database_holds_again_is_not_offered_by_delete_review",
+        "tests/test_sync_removed.py::test_a_row_a_my_tag_names_is_kept_and_never_offered_and_the_rest_is_removed",
+        "tests/test_sync_removed.py::test_a_track_only_marked_out_of_a_playlist_renumbers_none_of_its_live_members",
+        "tests/test_sync_removed.py::test_apply_takes_out_exactly_the_offered_rows_and_every_row_naming_them",
+        "tests/test_sync_removed.py::test_delete_review_after_the_apply_offers_the_removed_file_and_none_other",
+        "tests/test_sync_removed.py::test_the_removal_writes_no_beat_grid_and_no_tempo",
+        "tests/test_sync_removed.py::test_the_session_record_names_every_row_removed_and_restore_list_reads_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    offered = plan.offered\n    if not offered:",
+      "new": "    offered = tuple(one for one in plan.answers if one.content_id)\n    if not offered:",
+      "source": {
+        "table": "u288.json",
+        "id": "M17_only_the_offered"
+      }
+    },
+    {
+      "id": "u288.M18_unmeasured_kept",
+      "description": "_answer: drop the keep of a row an unmeasured table names, so a vox tagged track is offered and then refuses the apply",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "e3d30091515632e2",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_row_a_my_tag_names_is_kept_and_never_offered_and_the_rest_is_removed"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if unmeasured:\n        return replace(shown, why=UNMEASURED, kept_by=tuple(sorted(unmeasured)))",
+      "new": "    if False:\n        return replace(shown, why=UNMEASURED, kept_by=tuple(sorted(unmeasured)))",
+      "source": {
+        "table": "u288.json",
+        "id": "M18_unmeasured_kept"
+      }
+    },
+    {
+      "id": "u288.M19_first_position",
+      "description": "apply_removed: give the deletion pass no first position, so a first delete review accepts the removal as history",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f1e61b189cdcc7a2",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_delete_review_after_the_apply_offers_the_removed_file_and_none_other"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        first = _first_deletion_position(cfg, db)",
+      "new": "        first = None",
+      "source": {
+        "table": "u288.json",
+        "id": "M19_first_position"
+      }
+    },
+    {
+      "id": "u288.M20_read_back_refusal",
+      "description": "apply_removed: report a read back that disagrees as success",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d0b63e6a9b806f77",
+      "subset": [
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 84,
+      "baseline_collected": 84,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_read_back_that_disagrees_refuses_as_unverified"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        violations = removal.read_back()\n        if violations:",
+      "new": "        violations = removal.read_back()\n        if False:",
+      "source": {
+        "table": "u288.json",
+        "id": "M20_read_back_refusal"
+      }
+    },
+    {
+      "id": "u320-m5.M5_retired_holds",
+      "description": "Listing.holds: count a retired playlist among the holding states",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "da86b5038c708902",
+      "subset": [
+        "tests/test_sync_removed_gone.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 133,
+      "baseline_collected": 133,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed_gone.py::test_a_retired_listing_holds_nothing_whatever_it_carries"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "HOLDING = frozenset({READ, GONE, WITHHELD})",
+      "new": "HOLDING = frozenset({READ, GONE, WITHHELD, RETIRED})",
+      "source": {
+        "table": "u320-m5.json",
+        "id": "M5_retired_holds"
+      }
+    },
+    {
+      "id": "u320.M10_reopened_keeps_its_retirement",
+      "description": "read_one: a playlist that opens again keeps its entry, so its retirement survives",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "203f03b675f43108",
+      "subset": [
+        "tests/test_sync_removed_gone.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 133,
+      "baseline_collected": 133,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed_gone.py::test_a_retired_playlist_that_opens_again_is_read_again_and_the_retirement_cleared",
+        "tests/test_sync_removed_gone.py::test_retire_writes_every_reads_answer_with_the_retirement"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        state=READ,\n        refs=frozenset(str(one) for one in readable.order),",
+      "new": "        state=READ,\n        noted=prior,\n        refs=frozenset(str(one) for one in readable.order),",
+      "source": {
+        "table": "u320.json",
+        "id": "M10_reopened_keeps_its_retirement"
+      }
+    },
+    {
+      "id": "u320.M13_withheld_bound_widened",
+      "description": "WITHHELD_AT_MOST: read the hearts whole when short by up to half their count, so a dropped window reads as withheld",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6dcf2507648ad420",
+      "subset": [
+        "tests/test_sync_removed_gone.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 133,
+      "baseline_collected": 133,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed_gone.py::test_hearts_short_by_more_than_a_tenth_of_their_count_stay_partial[over-a-tenth]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "WITHHELD_AT_MOST = 0.10",
+      "new": "WITHHELD_AT_MOST = 0.5",
+      "source": {
+        "table": "u320.json",
+        "id": "M13_withheld_bound_widened"
+      }
+    },
+    {
+      "id": "u320.M18_opened_and_refused_is_unopened",
+      "description": "read_one: read a playlist that opened and whose rows the reader refused as unlisted and unopened, so it keeps its retirement",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ca50bed4bdee67ca",
+      "subset": [
+        "tests/test_sync_removed_gone.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 133,
+      "baseline_collected": 133,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed_gone.py::test_a_retired_playlist_whose_id_opens_and_whose_rows_are_refused_is_cleared"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if shown is None and exc.cause.reason != SERVED_UNREADABLE:",
+      "new": "        if shown is None:",
+      "source": {
+        "table": "u320.json",
+        "id": "M18_opened_and_refused_is_unopened"
+      }
+    },
+    {
+      "id": "u320.M4_withheld_hearts_hold_nothing",
+      "description": "Listing.holds: leave the withheld hearts out of the holding states, so a hearted track they served is offered",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "c0306d34937d0416",
+      "subset": [
+        "tests/test_sync_removed_gone.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 133,
+      "baseline_collected": 133,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed_gone.py::test_hearts_short_by_the_withheld_count_hold_every_heart_served",
+        "tests/test_sync_removed_gone.py::test_hearts_short_only_by_what_the_provider_withholds_read_whole_and_still_keep_a_heart"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "HOLDING = frozenset({READ, GONE, WITHHELD})",
+      "new": "HOLDING = frozenset({READ, GONE})",
+      "source": {
+        "table": "u320.json",
+        "id": "M4_withheld_hearts_hold_nothing"
+      }
+    },
+    {
+      "id": "u320.M6_any_failure_is_a_sighting",
+      "description": "read_one: record a sighting for any failure of an unlisted playlist, an outage included",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2f7d00547493081b",
+      "subset": [
+        "tests/test_sync_removed_gone.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 4,
+      "collected": 133,
+      "baseline_collected": 133,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed.py::test_a_downloaded_playlist_gone_from_the_account_is_named_and_offers_nothing",
+        "tests/test_sync_removed_gone.py::test_a_playlist_that_failed_any_other_way_twice_a_day_apart_is_never_retired",
+        "tests/test_sync_removed_gone.py::test_pythons_own_not_found_classes_are_no_sighting_and_never_retire[file-not-found]",
+        "tests/test_sync_removed_gone.py::test_pythons_own_not_found_classes_are_no_sighting_and_never_retire[module-not-found]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                if said_none\n                else prior",
+      "new": "                if True\n                else prior",
+      "source": {
+        "table": "u320.json",
+        "id": "M6_any_failure_is_a_sighting"
+      }
+    },
+    {
+      "id": "u320.M7_outage_forgets_the_record",
+      "description": "read_one: an unlisted playlist whose id failed some other way drops its entry, a retirement included",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "93ee163352d2a8ab",
+      "subset": [
+        "tests/test_sync_removed_gone.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 133,
+      "baseline_collected": 133,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed_gone.py::test_a_retired_playlist_whose_id_now_fails_another_way_stops_offers_this_run_and_stays_retired"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                if said_none\n                else prior",
+      "new": "                if said_none\n                else None",
+      "source": {
+        "table": "u320.json",
+        "id": "M7_outage_forgets_the_record"
+      }
+    },
+    {
+      "id": "u320.M8_retirement_never_applies",
+      "description": "read_one: never read a retired entry as retired",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d4caab494815801e",
+      "subset": [
+        "tests/test_sync_removed_gone.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 5,
+      "collected": 133,
+      "baseline_collected": 133,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed_gone.py::test_a179s_shape_offers_the_track_once_the_gone_playlist_answers_not_found_a_day_apart",
+        "tests/test_sync_removed_gone.py::test_a_retired_downloaded_playlist_offers_none_of_its_tracks_and_holds_none_of_them",
+        "tests/test_sync_removed_gone.py::test_a_retired_playlist_whose_id_now_fails_another_way_stops_offers_this_run_and_stays_retired",
+        "tests/test_sync_removed_gone.py::test_retire_answered_retire_records_the_playlist_and_the_next_run_offers_past_it",
+        "tests/test_sync_removed_gone.py::test_the_control_taken_off_one_of_two_synced_playlists_is_kept_naming_the_other"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            if said_none and noted is not None and noted.is_retired:",
+      "new": "            if False:",
+      "source": {
+        "table": "u320.json",
+        "id": "M8_retirement_never_applies"
+      }
+    },
+    {
+      "id": "u320.M9_relisted_keeps_its_retirement",
+      "description": "read_one: a playlist the account lists again keeps its entry, so its retirement survives",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "2a0a7823128235d7",
+      "subset": [
+        "tests/test_sync_removed_gone.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 133,
+      "baseline_collected": 133,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_sync_removed_gone.py::test_a_retired_playlist_the_account_lists_again_stops_every_offer_again",
+        "tests/test_sync_removed_gone.py::test_a_retired_playlist_whose_id_opens_and_whose_rows_are_refused_is_cleared"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        return Listing(account=account, name=name, state=UNREADABLE, why=exc.cause.message)",
+      "new": "        return Listing(account=account, name=name, state=UNREADABLE, why=exc.cause.message, noted=prior)",
+      "source": {
+        "table": "u320.json",
+        "id": "M9_relisted_keeps_its_retirement"
+      }
+    },
+    {
+      "id": "u990-composite.C1_bridge_names_nothing",
+      "description": "tree_nodes: composite of M9, the bridge check gone and the root found by the tree's display name rather than the anchored record, so a tree on the bridge names its nodes as Cratekit's",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "92ae1b168772d44f",
+      "subset": [
+        "tests/test_swipe_plan.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 4,
+      "collected": 116,
+      "baseline_collected": 116,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_plan.py::test_a_routing_root_that_is_gone_keeps_the_row",
+        "tests/test_swipe_plan.py::test_a_routing_tree_on_the_bridge_keeps_the_row",
+        "tests/test_swipe_plan.py::test_a_row_only_under_a_native_intake_root_is_offered",
+        "tests/test_sync_removed.py::test_a_genre_playlist_of_a_native_routing_tree_keeps_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if not registry.is_database_native(tree_id):\n        return frozenset()\n    try:\n        root = tree_registry.anchored_root(\n            tree_id, registry, root_exists=lambda root_id: db.get_playlist(ID=root_id) is not None\n        )\n    except CratekitError:\n        return frozenset()",
+      "new": "    found = [row for row in db.get_playlist() if str(getattr(row, \"Name\", \"\")) in (\"BY GENRE + ENERGY\", tree_id)]\n    if not found:\n        return frozenset()\n    root = str(found[0].ID)",
+      "source": {
+        "table": "u990-composite.json",
+        "id": "C1_bridge_names_nothing"
+      }
+    },
+    {
+      "id": "u990.M5_in_yours_keeps",
+      "description": "in_yours: a membership in Cratekit's own nodes is a person's too",
+      "file": "src/cratekit/sync/removed.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "3afe54dbb8794d29",
+      "subset": [
+        "tests/test_swipe_plan.py",
+        "tests/test_sync_removed.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 50,
+      "collected": 116,
+      "baseline_collected": 116,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_swipe_plan.py::test_a_favourite_also_in_a_hand_made_playlist_is_kept",
+        "tests/test_swipe_plan.py::test_a_favourite_in_all_favorites_its_month_and_genre_favorites_only_is_offered",
+        "tests/test_swipe_plan.py::test_a_favourites_home_that_cannot_be_resolved_names_nothing",
+        "tests/test_swipe_plan.py::test_a_playlist_beside_all_favorites_that_is_not_dated_is_a_persons",
+        "tests/test_swipe_plan.py::test_a_playlist_marked_removed_keeps_nothing_and_a_missing_playlist_row_keeps",
+        "tests/test_swipe_plan.py::test_a_removed_membership_naming_no_row_is_counted_and_refuses_nothing",
+        "tests/test_swipe_plan.py::test_a_routing_root_that_is_gone_keeps_the_row",
+        "tests/test_swipe_plan.py::test_a_routing_tree_on_the_bridge_keeps_the_row",
+        "tests/test_swipe_plan.py::test_a_row_a_table_the_removal_never_measured_names_is_kept",
+        "tests/test_swipe_plan.py::test_a_row_also_in_a_hand_made_playlist_is_kept_and_the_playlist_named",
+        "tests/test_swipe_plan.py::test_a_row_in_a_label_year_playlist_is_kept",
+        "tests/test_swipe_plan.py::test_a_row_in_a_recorded_twin_only_is_offered_and_an_unrecorded_copy_keeps",
+        "tests/test_swipe_plan.py::test_a_row_only_in_its_genre_folder_is_offered",
+        "tests/test_swipe_plan.py::test_a_row_only_under_a_native_intake_root_is_offered",
+        "tests/test_swipe_plan.py::test_the_digest_is_stable_and_moves_when_a_membership_moves",
+        "tests/test_swipe_plan.py::test_the_plan_counts_the_memberships_a_removal_would_renumber",
+        "tests/test_swipe_plan.py::test_the_shared_kept_reason_reads_the_same_for_both_planners",
+        "tests/test_swipe_plan.py::test_the_verb_answers_each_waiting_dislike_and_writes_nothing",
+        "tests/test_sync_removed.py::test_a_commit_that_lands_and_then_raises_still_records_every_row",
+        "tests/test_sync_removed.py::test_a_damaged_job_of_another_playlist_never_refuses_the_verb[False]",
+        "tests/test_sync_removed.py::test_a_damaged_job_of_another_playlist_never_refuses_the_verb[True]",
+        "tests/test_sync_removed.py::test_a_genre_playlist_of_a_native_routing_tree_keeps_nothing",
+        "tests/test_sync_removed.py::test_a_gone_downloaded_playlist_holds_what_its_pass_recorded",
+        "tests/test_sync_removed.py::test_a_gone_playlist_a_pass_swept_and_never_landed_holds_what_it_recorded",
+        "tests/test_sync_removed.py::test_a_new_track_taken_off_is_offered_and_an_owned_one_is_kept_as_held_before",
+        "tests/test_sync_removed.py::test_a_plan_that_moved_before_the_write_refuses_with_nothing_written",
+        "tests/test_sync_removed.py::test_a_playlist_the_account_list_omits_and_its_id_opens_is_read_and_keeps_its_tracks",
+        "tests/test_sync_removed.py::test_a_playlist_the_account_says_holds_none_is_read_empty_and_every_new_track_offered",
+        "tests/test_sync_removed.py::test_a_position_the_pass_holds_is_kept_and_the_collection_not_walked",
+        "tests/test_sync_removed.py::test_a_read_back_that_disagrees_refuses_as_unverified",
+        "tests/test_sync_removed.py::test_a_refused_removal_gives_the_deletion_pass_no_position",
+        "tests/test_sync_removed.py::test_a_removed_row_the_database_holds_again_is_not_offered_by_delete_review",
+        "tests/test_sync_removed.py::test_a_renumbering_that_moved_between_the_gate_and_the_write_refuses_as_stale",
+        "tests/test_sync_removed.py::test_a_row_a_my_tag_names_is_kept_and_never_offered_and_the_rest_is_removed",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[empty]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[short]",
+        "tests/test_sync_removed.py::test_a_synced_playlist_not_read_whole_offers_nothing_from_any_playlist[unreadable]",
+        "tests/test_sync_removed.py::test_a_track_hearted_on_the_account_is_kept_by_the_hearts",
+        "tests/test_sync_removed.py::test_a_track_in_a_playlist_of_yours_is_kept_and_its_own_filing_keeps_nothing",
+        "tests/test_sync_removed.py::test_a_track_only_marked_out_of_a_playlist_renumbers_none_of_its_live_members",
+        "tests/test_sync_removed.py::test_a_track_still_on_another_synced_playlist_is_kept_by_id_isrc_and_recording",
+        "tests/test_sync_removed.py::test_abort_writes_nothing",
+        "tests/test_sync_removed.py::test_apply_takes_out_exactly_the_offered_rows_and_every_row_naming_them",
+        "tests/test_sync_removed.py::test_delete_review_after_the_apply_offers_the_removed_file_and_none_other",
+        "tests/test_sync_removed.py::test_one_row_taken_off_two_downloaded_playlists_is_one_offer_naming_both",
+        "tests/test_sync_removed.py::test_rekordbox_running_at_the_write_refuses_before_any_session_opens",
+        "tests/test_sync_removed.py::test_the_acknowledgment_is_read_before_the_gate_is_asked",
+        "tests/test_sync_removed.py::test_the_landings_own_playlists_keep_nothing",
+        "tests/test_sync_removed.py::test_the_removal_writes_no_beat_grid_and_no_tempo",
+        "tests/test_sync_removed.py::test_the_session_record_names_every_row_removed_and_restore_list_reads_it"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return tuple(dict.fromkeys(name or playlist_id for playlist_id, name in held_by if playlist_id not in own))",
+      "new": "    return tuple(dict.fromkeys(name or playlist_id for playlist_id, name in held_by if playlist_id in own))",
+      "source": {
+        "table": "u990.json",
+        "id": "M5_in_yours_keeps"
+      }
+    }
+  ],
+  "dropped": [],
+  "mapped": []
+}

@@ -988,6 +988,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U986. Both read a copy of the database; with none there they refuse from the vocabulary.
         "swipe.playlists": [], "swipe.deal": ["phone-a"],
         "swipe.plan": [],  # U990. An empty store plans nothing and opens no database: OK.
+        "swipe.apply": [],  # U991. An empty store applies nothing and opens no database: OK.
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
         "match.run": [no_list],  # U16. An absent path, refused from the vocabulary.
         # U42. Download freezes an absent list unread and audit reads an empty music folder: OK.
@@ -1538,6 +1539,11 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "asked only by a plan offering a row, which needs a pass swept, landed native and a "
             "track taken off on the account; the fixture downloaded nothing, so NO_OP with no gate "
             "(U288). Driven in tests/test_sync_removed.py."
+        ),
+        "swipe.apply.confirm": (
+            "asked only when a waiting dislike is offered or a stopped pass left a row to "
+            "finish; the sample's answers store is empty, so NO_OP with no database opened "
+            "(U991). Driven in tests/test_swipe_apply.py."
         ),
         "sync.removed.retire": (
             "asked only by --retire over a synced playlist whose id answered not found; the "
@@ -2265,7 +2271,7 @@ EXPECTED_UNREACHABLE_GATES = frozenset({
     "favorites.split.approve", "favorites.order.approve", "favorites.add.approve",
     "intake.shelve.native",
     "label.playlists.crawl", "sync.twins.approve", "rebuild.accept", "sync.removed.confirm",
-    "sync.removed.retire",
+    "sync.removed.retire", "swipe.apply.confirm",
 })
 
 

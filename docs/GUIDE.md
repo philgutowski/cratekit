@@ -1401,14 +1401,15 @@ set by hand is never overwritten. Nothing un-hearts or un-colours.
 The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
 recorded, and listed by where each stands, and a phone is dealt its next
-tracks. Nothing yet applies an answer, so recording one changes nothing in
-rekordbox. The module is on in
+tracks. Recording an answer changes nothing in rekordbox; only `crate swipe
+apply`, behind its gate, acts on a dislike. The module is on in
 the `full` profile, or set `modules.swipe = true` in the configuration.
 
 ```bash
 crate swipe record batch.json
 crate swipe verdicts --state waiting
 crate swipe plan
+crate swipe apply
 ```
 
 - **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
@@ -1450,6 +1451,38 @@ crate swipe plan
   `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be
   shown whole. No service is called, and like the other two verbs it makes
   the answers store when there is none.
+- **Applying the dislikes.** `crate swipe apply` (U991) takes what `swipe
+  plan` offers and, behind the explicit gate `swipe.apply.confirm`, takes each
+  offered row out of the collection exactly as `sync removed` does, moves its
+  file into its own volume's Trash under every check `delete review` makes,
+  and tombstones that version so no sync acquires it again. Nothing is ever
+  deleted. Before the gate it asks for the volume and a valid backup
+  acknowledgment, refuses while rekordbox or its agent runs, and REHEARSES:
+  the removal is applied first to a copy of the database with the library
+  state redirected, and unless the plan made there is the live plan, and the
+  copy reads back sound, it stops with nothing written. The screen lists every
+  offered, kept and left row with its reason; the menu bar app answers only
+  over the digest it was shown. Before the gate, and again before a row
+  leaves, it also refuses what would first stop `delete review`'s own plan:
+  an active row whose path cannot be resolved, a volume away, or an
+  unreadable store of declines or tombstones.
+  On `apply` the plan is made again on the database opened to write, over the
+  phones' answers read again, and refuses `decision-stale` if anything moved.
+  Then each applied answer reads `applied`, beside a record that its version
+  is to come off the account's playlists (read by a later step of the sync
+  pass), and each kept or `no effect` answer reads its reason; a `left` one
+  stays waiting. A file the Trash refuses stays where it is, is named in the
+  report, and `crate delete review` offers it later. A file the deletion pass
+  will not call the row's (its size differs, another row points at it, its
+  version is ambiguous) also stays, and the report names it and says that
+  `delete review` does not offer it while that holds. A pass stopped after its
+  removal says so, and the next run shows those rows as `finish` and completes
+  them, whatever answer another phone has given the row since, unless the
+  dislike itself was undone on the phone: then the run, and every run after,
+  names the row and the session whose restore brings it back, and does
+  nothing more to it. An undo that lands while a pass runs is told the same
+  way. With nothing offered and nothing to finish it writes
+  nothing, the answers included.
 
 ```bash
 crate swipe playlists
@@ -1928,8 +1961,8 @@ the `library.location_prefix_map` rule that would resolve it; rows that are no
 local file, rekordbox's streaming rows and `soundcloud:` locations among them,
 are left out and counted on the gate. A row rekordbox deletes outright on
 Remove from Collection leaves no mark for it to read, so its file is offered
-when a Cratekit record names the row: `crate sync removed` took it out and
-recorded it, or a native landing made it, since every landing names the rows
+when a Cratekit record names the row: `crate sync removed` or `crate swipe
+apply` took it out and recorded it, or a native landing made it, since every landing names the rows
 it makes on its session record. Such a removal is numbered the first time a
 review sees the row gone, so it is offered once, and the review that takes a
 library's first position takes the ones already gone as history. A track no
@@ -2419,6 +2452,7 @@ without one; the menu bar app answers as `app`.
 | `inbox.refill.approve` | apply | `inbox refill` |
 | `sync.removed.confirm` | apply | `sync removed` |
 | `sync.removed.retire` | retire | `sync removed --retire` |
+| `swipe.apply.confirm` | apply | `swipe apply` |
 | `inbox.analyzed.approve` | apply | `inbox analyzed` |
 | `favorites.backfill.approve` | approve | `favorites backfill` |
 | `favorites.add.approve` | approve | `favorites add` |
@@ -2529,7 +2563,8 @@ answered, `session`, `app` or the name given.
   ANLZ grid, in any container. rekordbox does its own analysis.
 - **The live database** is written only through the guarded write (see [How it
   works](#how-it-works)). Verbs that only read take a copy.
-- **Files** are trashed only by `delete review`, to the system Trash.
+- **Files** are trashed only by `delete review` and `swipe apply`, to the
+  system Trash, never deleted.
   Renames go through `name apply` and `repair paths --apply`, behind gates;
   `analyze run` renames nothing since U343.
 - **The account** is written behind explicit gates. Exports and label
