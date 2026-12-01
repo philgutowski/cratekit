@@ -374,3 +374,159 @@ gates away.
 **Measured cost.** On 2026-12-01 the queue offered both paused cards to new threads; the review replayed their real comments on base and branch alike. Whether a pause meant "do not take" was not asked.
 
 **Closes when:** a pause is carried by the `on-hold` label U1015 added, which the queue already honours, or the skill's heading table names `Paused` with its meaning and the reader honours it, or building sessions stop posting it. Ledger only: it needs a decision on what a pause means before it is a card.
+
+---
+
+## R-2302. A swipe apply stopped between making Liked or Disliked and recording its id leaves a playlist that reads as a person's
+
+**Found:** at the build of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `marks._add` makes the playlist inside the additions
+commit, and its id reaches the answers store only once that commit has landed
+(the witness calls `made` even when the commit then raises). A process killed
+between the two leaves a live playlist named Liked or Disliked that the store
+does not record: the next pass makes another, and the first, being nobody's
+record, counts as a playlist of yours, so it keeps its rows from removal.
+
+**Measured cost.** The review of round one forced the store's write to fail
+after the commit (by patching it, so the producer is not driven): the pass
+ends in an internal error, the Liked it made is never recorded, and a later
+dislike of that row is kept with `kept_by` naming Liked, against the brief's
+rule that neither playlist protects a track; the next pass makes another.
+A process dying in the same window does the same. The cost leans safe, a row
+kept rather than removed, and a duplicate playlist a person can delete.
+
+**Closes when:** the playlist's id is recorded before its commit (an id chosen
+first) or a pass adopts an unrecorded Cratekit playlist from its session
+record. Ledger only.
+
+---
+
+## R-2303. Once Liked or Disliked is recorded, a swipe apply with nothing to do opens a copy and refuses while rekordbox runs
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `apply.waiting_work` says there is work whenever a Liked or
+Disliked is recorded, since a setting changed back may owe it removals, so the
+pass opens a read only copy of the database to plan. With nothing waiting on
+`main` before this card it opened none.
+
+**Measured cost.** Driven at review: after a marked pass, a second run is a no
+op; with rekordbox running the same run exits `rekordbox-running` instead.
+Nothing would have been written either way.
+
+**Closes when:** the no op is decided from the store alone where it can be, or
+the refusal reads as a no op when the plan would write nothing. Ledger only.
+
+---
+
+## R-2304. Liked and Disliked drop a track whose title, artist or file path changes after its answer
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `marks._live` admits a row only while it is still the track
+the phone was shown (`plan._shown`), as every other swipe answer is judged, so
+a title edited in rekordbox takes the row out of Liked or Disliked at the next
+pass, said on the gate as taken out.
+
+**Measured cost.** Driven at review with a title changed by hand. No Cratekit
+verb writes a title, artist or path after landing, so the producer is
+rekordbox, not driven.
+
+**Closes when:** a membership is kept for a row whose identity holds by row id
+and the change is a tag edit, or the gate says why. Ledger only.
+
+---
+
+## R-2305. sync removed counts Liked and Disliked as playlists of yours, so a marked track in Disliked is kept from it
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `swipe plan` counts the recorded Liked and Disliked as
+Cratekit's own, but `sync removed` has its own set, the intake and routing
+trees with the twin, and does not read the answers store, so either playlist
+keeps a track from `sync removed` as a playlist of yours.
+
+**Measured cost.** Read from `sync/removed.py`, not driven. It errs safe: a
+track kept, not removed.
+
+**Closes when:** `sync removed` reads the recorded playlists too, or the
+difference is a decision. Ledger only.
+
+---
+
+## R-2306. The gate's memberships renumbered is too low when Liked gains a row after one the same pass removes
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** The plan counts the memberships the removal renumbers before
+anything is written, and the Liked and Disliked commit lands before the
+removal, so a row Liked gains after a member the removal takes is renumbered
+too and was not counted.
+
+**Measured cost.** Driven at review: rows 1 and 2 liked, then row 1 disliked
+and row 3 liked; the plan says 3 renumbered, the rehearsal and the live pass
+renumber 4. The rehearsal's true figure is on the same gate.
+
+**Closes when:** the plan counts the renumbering over the memberships as the
+marks will leave them. Ledger only.
+
+---
+
+## R-2307. The phone app does not yet show what its like and dislike do, though the deal now says
+
+**Found:** at the build of #1168, U1003, 2026-12-01.
+
+**The mechanism.** The deal reply carries `swipes`, what this phone's like and
+dislike do now under the weaker of the library's setting and its cap, so the
+app can say on the card whether a dislike removes. `src/cratekit/swipe/web/`
+does not read it yet, so a phone capped `mark` still looks the same as one
+that removes.
+
+**Measured cost.** A person swiping left on a phone capped `mark` is not told
+on the card that nothing will be removed; the History shows `kept` with the
+marked reason once the pass runs.
+
+**Closes when:** the app reads `swipes` and words the card and the left swipe
+from it, with a browser scenario. Ledger only.
+
+---
+
+## R-2308. Three calls U1003 made without Phillip, a phone paired before caps marks, an unpaired phone id is uncapped, Liked and Disliked sit at the root
+
+**Found:** at the build of #1168, U1003, 2026-12-01.
+
+**The mechanism.** The brief left three things open, and the conservative call
+was taken for each. A phone paired before this card carries no cap, and
+`store.read_context` reads it as `mark`, so its dislikes stop removing until
+`crate swipe phones --cap PHONE remove` says otherwise; the other way would
+let a phone remove without anyone saying so. An answer from a phone id that no
+pairing holds can only come from `crate swipe record` on the Mac, run by the
+library's owner, so no cap weakens it and the library's setting alone decides;
+this is also what keeps every existing swipe test unchanged, as the brief
+requires. Liked and Disliked are made at the playlist root, outside every tree
+Cratekit owns, so no tree's convergence reads them.
+
+**Measured cost.** None driven: each is the behaviour the tests in
+`tests/test_swipe_settings.py` hold. A DJ who paired a phone before this card
+sees its dislikes mark instead of remove until the cap is set.
+
+**Closes when:** Phillip confirms or reverses any of the three. Ledger only.
+
+---
+
+## R-2309. A marked dislike is known only by its reason text, and the no route test reads the contract rather than the service's routes
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `marks.marked_before` knows a dislike was marked by its
+settled reason equalling `plan.MARKED_WHY` exactly, so rewording that sentence
+would take every earlier marked track out of Disliked. And
+`test_no_route_changes_a_cap_or_a_setting_and_the_deal_says_what_swipes_do`
+walks the routes in `web/contract.json`, a list kept by hand, rather than the
+service's own route table; all eight served routes are in it today.
+
+**Measured cost.** Maintainer facing, not driven.
+
+**Closes when:** the marked state has its own column or state, and the route
+walk reads the service's table. Ledger only.

@@ -2,10 +2,12 @@
 
 The rules are :mod:`cratekit.swipe.apply`'s; this is the order a person meets them in:
 
-* the waiting dislikes are read from the answers store; none is a no op that
-  opens no database;
-* the plan is made on a read only copy of the database; with no row to remove
-  and no removed row to finish, nothing is written, the answers included;
+* the waiting answers are read from the answers store, with the settings and
+  the phones' caps; nothing waiting, no Liked or Disliked recorded and no
+  standing answer to put a row in one is a no op that opens no database;
+* the plan is made on a read only copy of the database; with nothing to remove,
+  finish, favourite, tag, mark or mirror, nothing is written, the answers
+  included;
 * rekordbox and its agent gone (the copy refuses them), the volume under its
   identity and the backup acknowledgment, each asked before the gate;
 * the REHEARSAL: the removal applied to a scratch area's copy, the plan made
@@ -34,7 +36,7 @@ from typing import Any
 from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome
-from cratekit.swipe import answers, favourites, genres, plan, store, vocals
+from cratekit.swipe import answers, favourites, genres, marks, plan, store, vocals
 from cratekit.swipe import apply as engine
 
 #: The explicit gate a disliked row's removal and its file's move are asked behind.
@@ -66,10 +68,16 @@ def build_apply(parser: argparse.ArgumentParser, entry: Any) -> None:
     """Declare ``swipe apply``."""
     del entry
     parser.add_argument(
+        marks.REMAKE_FLAG, dest="remake", action="store_true", default=False,
+        help="make Liked or Disliked again when the one Cratekit made is gone (deleted, or "
+        "taken back by a restore), with the tracks the answers now give it",
+    )
+    parser.add_argument(
         "--unattended", action="store_true",
         help=(
             "plan the dislikes and the favourites only, as crate swipe serve runs it when "
-            "swipe.auto_apply is on; a vocals answer or a genre chosen waits for a run without it"
+            "swipe.auto_apply is on; a vocals answer or a genre chosen waits for a run without "
+            "it, and so do Liked and Disliked, though a dislike that only marks is settled"
         ),
     )
     parser.set_defaults(_handler=swipe_apply)
@@ -107,10 +115,16 @@ def payload(planned: engine.ApplyPlan) -> dict[str, Any]:
                 kind: sum(1 for item in items if item["action"] == kind)
                 for kind in (
                     plan.OFFERED, engine.FINISH, favourites.FAVOURITE, vocals.VOCALS, genres.GENRE,
+                    plan.MARKED,
                     plan.KEPT, plan.LEFT, plan.NO_EFFECT,
                 )
             },
             "memberships renumbered": planned.swiped.renumbered,
+            **{
+                f"{marks.NAMES[one.role]} {doing}": len(rows)
+                for one in planned.marked.mirrors
+                for doing, rows in (("added", one.adds), ("removed", one.removes))
+            },
         },
         "chunk": None,
     }
@@ -146,6 +160,14 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             f"{shown(one)} ({one.answer}, {one.why})"
             for one in planned.answers
             if one.answer in (plan.NO_EFFECT, plan.LEFT) and one.arrival not in planned.sessions
+        ],
+        "marked": [f"{shown(one)} ({one.why})" for one in planned.marking],
+        "liked and disliked": [
+            f"{marks.NAMES[one.role]}"
+            + (f" (row {one.playlist_id})" if one.playlist_id else ", made on this pass")
+            + f": {len(one.adds)} added, {len(one.removes)} taken out"
+            for one in planned.marked.mirrors
+            if one.adds or one.removes
         ],
         "vocals": [
             f"{shown(one)} ({one.dealt.value}: "
@@ -192,7 +214,9 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "Then, still before any row leaves, each genre chosen on the phone written as crate "
             "tag set writes it: the file's genre tag, then the row's genre once the file reads "
             "back, and the genre folder it leaves recorded for crate adopt move; a file that "
-            "does not take leaves its answer waiting"
+            "does not take leaves its answer waiting. And each liked or marked track put in "
+            "Liked or Disliked, at the playlist root, made the first time it is needed, and "
+            "each whose answer changed taken out. A marked dislike removes nothing and reads kept"
         ),
     }
 
@@ -217,23 +241,27 @@ def swipe_apply(ctx) -> Envelope:
     only_swipes = bool(getattr(ctx.args, "unattended", False))
     with store.open_store(cfg) as held:
         history = store.history(held)
+        context = store.read_context(held, cfg)
     if only_swipes:
         # The same filtered answers plan here, in the rehearsal and on the write
         # handle, so the three plans compare (U994).
         history = engine.unattended(history)
     records, unreadable = session.scan_log(cfg)
     warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
-    if not engine.waiting_work(history, records):
+    if not engine.waiting_work(history, records, context):
         return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
     asked = {
         "declared": active_taxonomy.load(cfg),
         "registry": tree_registry.read(cfg),
         "records": records,
+        "remake": bool(getattr(ctx.args, "remake", False)),
+        # U1003. An unattended pass writes no Liked or Disliked (CLAUDE.md).
+        "mirror": not only_swipes,
     }
     from cratekit.deletion import run as deletion_run
 
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
-        planned = engine.plan_apply(cfg, copy, history=history, **asked)
+        planned = engine.plan_apply(cfg, copy, history=history, context=context, **asked)
         if planned.offered or planned.finishing:
             # BEFORE THE GATE, what would stop the files once the rows are gone; a pass
             # that only makes favourites or tags moves no file (U992).
@@ -245,7 +273,8 @@ def swipe_apply(ctx) -> Envelope:
     _preconditions(cfg)
     roots = analysis_store.watch_roots(cfg)
     rehearsed = engine.rehearse(
-        cfg, ctx.run.run_id, planned, analysis_roots=roots, history=history, **asked
+        cfg, ctx.run.run_id, planned, analysis_roots=roots, history=history, context=context,
+        **asked,
     )
     if ctx.gate.require(_gate(ctx.entry), plan=data, context=facts(planned, rehearsed)) != "apply":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
@@ -356,7 +385,9 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"{len(done.settled)} answer(s) kept or of "
                 f"no effect, each with its reason; {len(done.voiced)} vocals answer(s) applied, "
                 f"{done.tagged.get('written', 0)} vocal My Tag(s) added and "
-                f"{done.tagged.get('removed', 0)} taken off"
+                f"{done.tagged.get('removed', 0)} taken off; {len(done.marking)} "
+                f"dislike(s) marked, {done.mirrored.added} membership(s) added to Liked or "
+                f"Disliked and {done.mirrored.removed} taken out"
                 + (
                     f". A restore of session {done.placed.session_id} takes the favourites' "
                     f"memberships and colours back out"

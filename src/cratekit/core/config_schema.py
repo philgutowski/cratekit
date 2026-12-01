@@ -508,6 +508,7 @@ class SwipeConfig:
     Days, per phone, decision 7 of idea #1148: a skip a week, a like six months,
     a favourite and a kept dislike a year. ``unanswered_days`` is how long a
     track dealt to a phone and never swiped there waits before it is dealt again.
+    ``like`` and ``dislike`` say what those two swipes do (U1003).
     """
 
     skip_days: int = 7
@@ -515,6 +516,10 @@ class SwipeConfig:
     favorite_days: int = 365
     dislike_kept_days: int = 365
     unanswered_days: int = 14
+    #: What a like and a dislike do (U1003): ``keep`` or ``playlist``, and
+    #: ``remove`` or ``mark``. A phone's cap can only weaken the dislike.
+    like: str = "keep"
+    dislike: str = "remove"
     #: U994. Whether ``crate swipe serve`` applies a phone's answers on its own,
     #: with nobody at the gate, after each batch it records. Off as shipped: the
     #: answers then wait for a person to run ``crate swipe apply``.
