@@ -34,8 +34,8 @@ description = "ORCHESTRATOR_NOTES: drop Orchestrator note from the named set"
 file = "scripts/board.py"
 surface = "session"
 tests = ["tests/test_board_cloud.py", "tests/test_board_status.py"]
-old = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "orchestrator note")'''
-new = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced")'''
+old = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "orchestrator note", "coordinator note")'''
+new = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "coordinator note")'''
 
 [[rows]]
 id = "M5_resequenced"
@@ -43,5 +43,5 @@ description = "ORCHESTRATOR_NOTES: drop Resequenced, the heading the orchestrato
 file = "scripts/board.py"
 surface = "session"
 tests = ["tests/test_board_cloud.py", "tests/test_board_status.py"]
-old = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "orchestrator note")'''
-new = '''ORCHESTRATOR_NOTES = ("sequenced", "orchestrator note")'''
+old = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "orchestrator note", "coordinator note")'''
+new = '''ORCHESTRATOR_NOTES = ("sequenced", "orchestrator note", "coordinator note")'''

@@ -105,7 +105,8 @@ _DIFFERENT = (
 )
 _NOTES = (
     "Sequenced after #1171", "**Sequenced.** After #1171", "## Orchestrator note: order",
-    "Orchestrator note on order", "Resequenced by the orchestrator so a lane does not sit idle",
+    "Orchestrator note on order", "**Coordinator note.** Order",
+    "Resequenced by the orchestrator so a lane does not sit idle",
 )
 
 # Each case is a state and its card's comments: `first line@hours ago` each, `;`
