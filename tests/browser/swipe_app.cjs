@@ -404,10 +404,21 @@ const scenarios = {
     assert.ok(at < duration * 0.06, `a drag past the start seeks to the start, not ${at}`);
     assert.equal(await shownId(page), first, "a drag on the strip never answers the card");
     assert.deepEqual(await outbox(page), [], "nothing is answered");
-    await page.focus("#wave");
+    // A tap gives the strip the focus, so the arrows step five seconds after it.
+    await page.mouse.click(box.x + 2, box.y + box.height / 2);
     await page.keyboard.press("ArrowRight");
     at = await page.$eval("#clip", (a) => a.currentTime);
     assert.ok(at >= 4.5 && at <= 5.6, `the right arrow steps five seconds, not ${at}`);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(at >= 4.5 && at <= 5.6, `the left arrow steps back five seconds, not ${at}`);
+    await page.$eval("#clip", (a) => a.pause());
+    await page.$eval("#clip", (a) => { a.currentTime = 9; });
+    await page.waitForFunction(() => document.querySelector(".wave-elapsed").textContent === "0:09");
+    assert.equal(await page.$eval(".wave-left", (el) => el.textContent), "-0:03", "the time left reads on the right");
+    assert.equal(await page.$eval("#wave", (el) => el.getAttribute("aria-valuenow")), "9");
+    assert.equal(await page.$eval("#wave", (el) => getComputedStyle(el).touchAction), "none", "a drag on a phone seeks, never scrolls");
     assert.equal(await page.$eval("#wave", (el) => el.getAttribute("aria-valuemax")), String(Math.round(duration)));
     assert.deepEqual(page.errors, []);
     return page;

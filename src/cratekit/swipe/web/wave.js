@@ -14,6 +14,8 @@ const FLAT = 0.12;
 const REST_LINE = 0.68;
 /** How strongly the reflection shows. */
 const REFLECTION = 0.32;
+/** How many clips' peaks are kept, so a card undone back draws at once. */
+const KEPT = 16;
 
 /** The clip's peaks, `count` values from 0 to 1, or null when it cannot be decoded. */
 export async function peaks(blob, count = BARS) {
@@ -69,6 +71,8 @@ export class Wave {
     this.frame = 0;
     this.scrub = null;
     this.said = "";
+    // Peaks by content id: a track undone back to the deck is a new object.
+    this.kept = new Map();
     audio.addEventListener("play", () => this.run());
     for (const name of ["pause", "seeked", "durationchange", "loadedmetadata", "emptied"]) {
       audio.addEventListener(name, () => this.draw());
@@ -81,17 +85,20 @@ export class Wave {
     if (globalThis.ResizeObserver) new ResizeObserver(() => this.draw()).observe(strip);
   }
 
-  /** Draw this track's clip, reading its peaks once and keeping them on the track. */
+  /** Draw this track's clip, reading its peaks once and keeping them by content id. */
   show(track) {
     if (track === this.track) return;
     this.track = track;
     this.scrub = null;
-    this.bars = track && track.peaks ? track.peaks : null;
-    this.strip.dataset.state = !track ? "none" : track.peaks ? "ready" : track.peaks === null ? "flat" : "loading";
+    const known = track ? this.kept.get(track.content_id) : undefined;
+    this.bars = known || null;
+    this.strip.dataset.state = !track ? "none" : known ? "ready" : known === null ? "flat" : "loading";
     this.draw();
-    if (!track || track.peaks !== undefined) return;
+    if (!track || known !== undefined) return;
     peaks(track.clipBlob).then((found) => {
-      track.peaks = found;
+      this.kept.delete(track.content_id);
+      this.kept.set(track.content_id, found);
+      if (this.kept.size > KEPT) this.kept.delete(this.kept.keys().next().value);
       if (this.track !== track) return;
       this.bars = found;
       this.strip.dataset.state = found ? "ready" : "flat";
@@ -124,6 +131,8 @@ export class Wave {
   down(event) {
     if (!this.track || event.button > 0) return;
     event.preventDefault();
+    // preventDefault keeps the focus where it was, so the strip takes it itself.
+    this.strip.focus({ preventScroll: true });
     this.strip.setPointerCapture?.(event.pointerId);
     this.scrub = Math.min(1, Math.max(0, this.shareOf(event)));
     this.draw();

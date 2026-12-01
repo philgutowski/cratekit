@@ -1843,10 +1843,11 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
 - **The waveform.** Under the card the clip playing is drawn as a row of
   bars, its peaks, with the part played in the accent colour, a playhead
   that moves as it plays, the time gone on the left and the time left on the
-  right. Tap the strip to jump there, or drag along it and let go; the arrow
-  keys step five seconds. The peaks are read on the phone from the clip it
-  already holds, so the strip draws offline too; a clip the phone cannot
-  read gets flat bars and still seeks. It shows the clip only, never a beat
+  right. Tap the strip to jump there, or drag along it and let go; with a
+  keyboard, the arrow keys then step five seconds. The peaks are read on the
+  phone from the clip it already holds, so the strip draws offline too; a
+  clip the phone cannot read, or a silent one, gets flat bars and still
+  seeks. It shows the clip only, never a beat
   grid or the whole track.
 - **Always a track ready.** At least three tracks wait with their clips and
   covers already loaded, so the next card is there the moment you swipe. When
