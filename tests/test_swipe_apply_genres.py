@@ -265,3 +265,19 @@ def test_a_genre_chosen_after_the_gate_refuses_the_pass_and_writes_nothing(home,
     assert code != int(ExitCode.OK) and out["cause"]["reason"] == "decision-stale", out
     assert (_database(cfg), _file(cfg, "1").read_bytes(), _file(cfg, "2").read_bytes()) == before
     assert _genre_states(cfg) == {"1": (WAITING, ""), "2": (WAITING, "")}
+
+
+def test_a_file_already_carrying_the_genre_is_not_counted_as_written(home, tmp_path, offline):
+    cfg = home
+    assert tags.write_genre(_file(cfg, "1"), AFRO.display)
+    _sized(cfg)
+    _record(tmp_path, cfg, ("1", "genre", AFRO.display), ("2", "genre", TECH.display))
+
+    code, out = _answer(_gated())
+
+    assert code == int(ExitCode.OK), out
+    assert (_row_genre(cfg, "1"), _row_genre(cfg, "2")) == (AFRO.display, TECH.display)
+    assert any(
+        "2 genre(s) chosen applied, 1 file(s) and 2 row(s) written" in one["message"]
+        for one in out["warnings"]
+    ), out

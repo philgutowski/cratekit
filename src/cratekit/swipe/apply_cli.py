@@ -322,8 +322,8 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                     else ""
                 )
                 + "".join(
-                    f". A restore of session {one.session_id} puts back the genre the "
-                    f"files and the {one.written} row(s) it wrote carried"
+                    f". A restore of session {one.session_id} puts back the genre its "
+                    f"{one.written} row(s), and any file it wrote, carried"
                     for one in done.genred.written
                 )
                 + (
