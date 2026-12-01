@@ -675,3 +675,33 @@ def test_a_stopped_pass_whose_dislike_was_undone_is_said_on_every_run(
         (undone,) = [w for w in out["warnings"] if w["code"] == apply_cli.UNDONE]
         assert removal.session_id in undone["message"]
     assert "1" not in _rows(cfg) and _file(cfg, "1").exists()
+
+
+def _pink(cfg, row: str) -> None:
+    """Colour one row Pink, as rekordbox names the colour ``sync favorites`` reads."""
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        if not conn.execute("SELECT 1 FROM djmdColor WHERE Commnt = 'Pink'").fetchone():
+            conn.execute(
+                "INSERT INTO djmdColor (ID, ColorCode, SortKey, Commnt, rb_local_deleted) "
+                "VALUES ('91', 1, 1, 'Pink', 0)"
+            )
+        pink = conn.execute("SELECT ID FROM djmdColor WHERE Commnt = 'Pink'").fetchone()[0]
+        conn.execute("UPDATE djmdContent SET ColorID = ? WHERE ID = ?", (pink, row))
+        conn.commit()
+
+
+def test_a_favourite_removed_is_recorded_as_one_so_its_heart_comes_off(tree, db, on, tmp_path, offline):
+    """U1002. A removed row that was Pink, or in All Favorites, is recorded a favourite; one
+    that was neither is not."""
+    cfg = on
+    tree.playlist(DEEP, "Med", "1", "2", "3")
+    tree.source("2")
+    _closed(db)
+    _sized(cfg)
+    _pink(cfg, "1")
+    _record(tmp_path, cfg, ("1", "dislike"), ("2", "dislike"), ("3", "dislike"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    with store.open_store(cfg) as held:
+        recorded = {one.content_id: one.favourite for one in store.off_account(held)}
+    assert recorded == {"1": True, "2": True, "3": False}

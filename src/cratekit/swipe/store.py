@@ -105,6 +105,14 @@ _SCHEMA = (
         recorded_at TEXT NOT NULL
     )
     """,
+    # U1002. Each of those versions that was a favourite when it left, whose
+    # heart comes off the account too. Additive: a version recorded before it
+    # has no row here, so it reads as no favourite and its heart stays.
+    """
+    CREATE TABLE IF NOT EXISTS off_account_favourite (
+        arrival INTEGER PRIMARY KEY REFERENCES off_account (arrival)
+    )
+    """,
 )
 
 #: What a reply says of each answer in a batch.
@@ -416,6 +424,9 @@ class OffAccount:
     title: str
     location: str
     session_id: str
+    #: U1002. Whether the row was a favourite when it left, read as ``sync favorites``
+    #: reads one, so ``swipe unheart`` takes its heart off the account.
+    favourite: bool = False
 
 
 def settle_pass(
@@ -453,19 +464,25 @@ def settle_pass(
                 for one in applied
             ],
         )
+        conn.executemany(
+            "INSERT INTO off_account_favourite (arrival) VALUES (?)",
+            [(one.arrival,) for one in applied if one.favourite],
+        )
     return moved
 
 
 def off_account(store: AnswerStore) -> tuple[OffAccount, ...]:
     """Every version a dislike took out of the collection, in arrival order."""
     rows = store.conn.execute(
-        "SELECT arrival, content_id, artist, title, location, session_id FROM off_account "
-        "ORDER BY arrival"
+        "SELECT o.arrival, o.content_id, o.artist, o.title, o.location, o.session_id, "
+        "f.arrival IS NOT NULL AS favourite FROM off_account o "
+        "LEFT JOIN off_account_favourite f ON f.arrival = o.arrival ORDER BY o.arrival"
     )
     return tuple(
         OffAccount(
             arrival=int(row["arrival"]), content_id=row["content_id"], artist=row["artist"],
             title=row["title"], location=row["location"], session_id=row["session_id"],
+            favourite=bool(row["favourite"]),
         )
         for row in rows
     )

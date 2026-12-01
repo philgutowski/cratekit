@@ -1062,6 +1062,26 @@ LATER_VERBS: tuple[Entry, ...] = (
         ),
     ),
     Entry(
+        name="swipe.unheart",
+        summary=(
+            "take the heart off each favourite a dislike removed, on the account, behind a "
+            "gate, at an attended sync"
+        ),
+        module="cratekit.swipe.unheart_cli", builder="build_unheart", handler_key="swipe.unheart",
+        module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
+        #: U1002. The account only: ``remove_heart`` on a heart the dislike's
+        #: reservation in the outbound ledger names. Never a playlist.
+        writes=frozenset({"remote"}), destructive=True, doctor_checks=("credential.provider",),
+        gates=(
+            GateSpec(
+                name="swipe.unheart.confirm", options=("apply", "abort"),
+                prompt="Take the hearts off these disliked favourites on the account?",
+                #: Explicit, as every account write is (R34).
+                explicit=True, digest_source="plan",
+            ),
+        ),
+    ),
+    Entry(
         name="swipe.playlists",
         summary="list the library's playlist tree with live track counts, from a copy",
         module="cratekit.swipe.deal_cli", builder="build_playlists",

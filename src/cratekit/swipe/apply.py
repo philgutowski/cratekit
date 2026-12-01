@@ -102,6 +102,9 @@ class ApplyPlan:
     genred: genres.GenrePlan = field(default_factory=genres.GenrePlan)
     #: The removal session that took each finishing row, by arrival.
     sessions: Mapping[int, str] = field(default_factory=dict)
+    #: U1002. Each row leaving that is a favourite as ``sync favorites`` reads one,
+    #: recorded with its version so ``swipe unheart`` takes its heart off the account.
+    leaving_favourites: frozenset[str] = frozenset()
     digest: str = ""
 
     @property
@@ -158,6 +161,7 @@ def identity(planned: ApplyPlan) -> dict[str, Any]:
         "favourites": favourites.identity(planned.favoured),
         "vocals": vocals.identity(planned.voiced),
         "genres": genres.identity(planned.genred),
+        "leaving_favourites": sorted(planned.leaving_favourites),
     }
 
 
@@ -182,6 +186,30 @@ def _gone(db: Any, content_id: str) -> bool:
     """Whether the row is out of the collection, as ``swipe plan`` reads it."""
     row = db.get_content(ID=content_id)
     return row is None or bool(trees.soft_delete_marker(row))
+
+
+def favourites_among(db: Any, declared: taxonomy.Taxonomy, content_ids: Iterable[str]) -> frozenset[str]:
+    """The rows among these that are favourites as ``sync favorites`` reads one: Pink, or a
+    member of All Favorites (U1002). A colour or a home that cannot be read names none, so a
+    doubt keeps the heart on the account."""
+    wanted = {str(one) for one in content_ids}
+    if not wanted:
+        return frozenset()
+    from cratekit.favorites import colour  # noqa: PLC0415 - read only when a row leaves
+
+    try:
+        pink = set(colour.pink_content_ids(db))
+    except CratekitError:
+        pink = set()
+    try:
+        home = placement.resolve_home(db, placement.source_name(declared)).source_id
+    except CratekitError:
+        home = ""
+    held = plan.held_memberships(db, wanted) if home else {}
+    return frozenset(
+        one for one in wanted
+        if one in pink or any(playlist == home for playlist, _name in held.get(one, ()))
+    )
 
 
 def plan_apply(
@@ -228,6 +256,7 @@ def plan_apply(
         voiced=voiced,
         genred=genred,
         sessions={one.arrival: named[one.arrival][1] for one in finishing},
+        leaving_favourites=favourites_among(db, declared, leaving),
     )
     return replace(unsigned, digest=digest_of(identity(unsigned)))
 
@@ -427,6 +456,7 @@ def apply(
                 title=one.dealt.title,
                 location=one.dealt.location,
                 session_id=sessions[one.arrival],
+                favourite=one.content_id in again.leaving_favourites,
             )
             for one in done
         ],
