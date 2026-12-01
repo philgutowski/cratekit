@@ -458,8 +458,8 @@ LITERAL_HOLDERS = {
     ],
 }
 
+# 2026-12-01, U1004: cli/doctor.py left the set when crate status moved out of it.
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
-    'cli/doctor.py',
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
     'cli/fork.py',  # 2026-11-30, U981: a volume name's length limits.
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.

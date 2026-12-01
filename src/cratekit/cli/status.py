@@ -3,8 +3,9 @@
 Split out of ``cli.doctor`` by U1004. The menu bar app reads this verb again and
 again, so it imports only what it reports from: the run records, the session
 log, the watermarks, the tree registry and the glance, never the doctor's
-checks, the write package or the catalogue clients. ``tests/test_cli_lazy.py``
-holds that by counting the modules it loads.
+checks. ``tests/test_cli_lazy.py`` holds that by counting the modules it loads.
+One state still loads the write and catalogue packages: a night pass waiting at
+its gate, whose glance asks ``intake.native`` whether the pass has landed.
 """
 
 from __future__ import annotations

@@ -170,6 +170,25 @@ def test_status_and_the_top_level_help_load_none_of_the_doctor_write_or_catalogu
     assert _heavy(result["loaded"]) == [], f"crate {' '.join(argv)} loaded {_heavy(result['loaded'])}"
 
 
+def test_status_help_loads_none_of_what_the_glance_reads():
+    """``status.py`` imports the glance and the watermarks inside the verb, not at module scope."""
+    loaded = _loaded(["status", "--help"])["loaded"]
+    for name in ("cratekit.cli.status_glance", "cratekit.sync.watermarks"):
+        assert name not in loaded, f"crate status --help loaded {name}"
+
+
+def test_the_reports_load_no_doctor_module():
+    """``cli.reports`` takes the finding types from ``cli.findings``, never from the doctor."""
+    loaded = _import_probe.run_probe(
+        """
+        import importlib, json, sys
+        importlib.import_module("cratekit.cli.reports")
+        print(json.dumps({"loaded": sorted(n for n in sys.modules if n.startswith("cratekit"))}))
+        """
+    )["loaded"]
+    assert _heavy(loaded) == [], _heavy(loaded)
+
+
 def test_the_heavy_names_are_real_modules_the_doctor_still_loads():
     """Each prefix names modules ``crate doctor`` loads, so the guard above can fail."""
     loaded = _loaded(["doctor", "--help"])["loaded"]
