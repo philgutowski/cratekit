@@ -1402,7 +1402,7 @@ The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
 recorded, and listed by where each stands, and a phone is dealt its next
 tracks. Recording an answer changes nothing in rekordbox; only `crate swipe
-apply`, behind its gate, acts on a dislike. The module is on in
+apply`, behind its gate, acts on a dislike or a favorite. The module is on in
 the `full` profile, or set `modules.swipe = true` in the configuration.
 
 ```bash
@@ -1481,8 +1481,27 @@ crate swipe apply
   dislike itself was undone on the phone: then the run, and every run after,
   names the row and the session whose restore brings it back, and does
   nothing more to it. An undo that lands while a pass runs is told the same
-  way. With nothing offered and nothing to finish it writes
-  nothing, the answers included.
+  way. With nothing offered, nothing to finish and no favorite to apply it
+  writes nothing, the answers included.
+- **Applying the favorites.** In the same pass, in the same plan and digest
+  and behind the same gate (U992), each row's standing favorite is made a
+  favourite exactly as `crate favorites add` makes one: All Favorites, the
+  playlist of the month the phone swiped it (in UTC, not the day of the
+  apply), Pink where the row has no colour, and, once the pass is done, its
+  genre folder's Favorites; so the next `crate sync favorites` offers its
+  heart. It only adds. A favorite whose row is already gone is `no effect`,
+  and one whose row is no longer the track the phone was shown is `left` and
+  waits. A row's latest swipe decides: a favorite then a later dislike
+  removes it and favourites nothing, a dislike then a later favorite
+  favourites it and removes nothing. If All Favorites is missing or there
+  are two, the whole pass refuses by name before the gate, the removals
+  included, so one gate never half applies. The favourites are placed
+  first, then the rows removed, and the rehearsal does both on its copy; a
+  pass stopped between the two finds the favourites already placed on its
+  next run and applies their answers. A row already placed still has its
+  answer applied. The genre Favorites are added as `favorites add` adds
+  them: a skip is said, the placement stands, and `crate favorites refresh`
+  adds what is owed.
 
 ```bash
 crate swipe playlists
