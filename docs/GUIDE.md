@@ -1256,6 +1256,9 @@ not been measured.
   next hour, and the one after, with nothing read twice, as long as the whole
   read and your answer at the gate come within the six hours. The plan, and
   the gate when it asks, say how many playlists were taken from held reads.
+  `crate swipe unlist` reads and holds the same reads, each held with its
+  tracks, and uses one for a week while the account lists the playlist with
+  the same count and stamp (U1037); the file keeps a read that long.
   Deleting the file is safe; it only costs calls.
 
 ### Follow record labels
@@ -1798,7 +1801,16 @@ crate swipe unheart
   and asks nothing. Each playlist is read whole through `sync removed`'s own
   reader, or left and named: one the account no longer lists, cannot be
   read, is short of the count it declares, or reads empty while the account
-  says it holds tracks. A version is found on a playlist by its provider id,
+  says it holds tracks. A playlist `sync removed` or an earlier run read
+  whole is not read again while the account lists it with the count and
+  last updated stamp it listed then, for up to a week (U1037); one written
+  since is read again. The playlists a waiting version was downloaded from
+  are read first, and a run the call ceiling or the account's hour stops
+  keeps every playlist it read whole and could hold, so running it again
+  reads only the rest; as for `sync removed`, a playlist changed in the last
+  half hour, or listed with a count its read does not match, is read again. The gate's screen and the plan's totals say, under `reads`, how many
+  playlists came from held reads, how many were read, and the calls the
+  command spent. A version is found on a playlist by its provider id,
   then by an ISRC exactly one listed track carries, then by its artist and
   full title, the version included, exactly one listed track carries; two
   candidates are a doubt, and the track stays. The hearts are never read or

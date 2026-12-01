@@ -15,6 +15,14 @@ account's listing says it holds tracks, or is no longer listed, is left and
 named, and while any is left no version is settled, so the next pass reads it
 again.
 
+EACH READ WHOLE IS HELD, in ``sync removed``'s own store (U1037,
+:mod:`cratekit.sync.removed_kept`), and a playlist the account lists with the
+count and the last updated stamp it listed when that verb or this one read it
+whole is answered from that read for no call, for up to
+:data:`~cratekit.sync.removed_kept.MARKED_FOR`. One written since is read
+again. A run the call ceiling or the hour stops keeps what it read, and the
+playlists the waiting versions were downloaded from are read first.
+
 WHICH TRACK, by ``sync removed``'s three tests in order, each one able to say
 only "this is it" or "not sure":
 
@@ -54,7 +62,7 @@ from cratekit.intake import cli as intake_cli
 from cratekit.modules.outbound import ledger
 from cratekit.modules.outbound.service import RemoteAccount
 from cratekit.swipe import store
-from cratekit.sync import playlists, removed
+from cratekit.sync import playlists, removed, removed_kept
 
 _ORIGIN = ("swipe", "unlist")
 
@@ -96,6 +104,8 @@ class Read:
     why: str = ""
     #: Every listed track by its provider id, as the matcher reads it.
     tracks: Mapping[str, match.Wanted] = field(default_factory=dict)
+    #: Whether a held read answered it, for no call (U1037); never digested.
+    held: bool = False
 
     @property
     def whole(self) -> bool:
@@ -200,40 +210,74 @@ def read(
     playlist_id: str,
     listed: Mapping[str, Any],
     names: Mapping[str, str] | None = None,
+    kept: removed_kept.SyncedReads | None = None,
 ) -> Read:
-    """One synced playlist through ``sync removed``'s reader, or why it is left."""
+    """One synced playlist from a held read, else through ``sync removed``'s reader, or why it is left.
+
+    ``kept`` answers a playlist listed unchanged since it was read whole, and
+    holds each read made now, dropping a held one this read finds not whole.
+    """
     shown = listed.get(playlist_id)
     name = shown.name if shown is not None else (names or {}).get(playlist_id, "")
+    held = kept.tracks(playlist_id, shown) if kept is not None else None
+    if held is not None:
+        return Read(playlist_id, name, READ, tracks=held, held=True)
+    made = _read(found, playlist_id, shown, name)
+    if kept is not None:
+        kept.keep(playlist_id, shown, made[1])
+    return made[0]
+
+
+def _read(found: Any, playlist_id: str, shown: Any, name: str) -> tuple[Read, removed.Listing]:
+    """The read, and the listing the store holds it by."""
     if shown is None:
-        return Read(
+        return _left(Read(
             playlist_id, name, UNLISTED,
             "the account no longer lists it, so nothing is taken off it",
-        )
+        ))
     try:
         readable = intake_cli.list_playlist_readable(found, playlist_id)
     except CratekitError as exc:
         if exc.cause.reason not in playlists.PER_PLAYLIST_REASONS:
             raise
-        return Read(playlist_id, name, UNREADABLE, exc.cause.message)
+        return _left(Read(playlist_id, name, UNREADABLE, exc.cause.message))
     if readable.short is not None:
         block = readable.short.block()
-        return Read(
+        return _left(Read(
             playlist_id, name, SHORT,
             f"listed {block.get('listed')} of the {block.get('declared')} tracks it declares",
-        )
+        ))
     if not readable.order and shown.tracks != 0:
-        return Read(
+        return _left(Read(
             playlist_id, name, EMPTY, "read with no tracks and nothing says it holds none"
+        ))
+    listing = removed.whole_listing(playlist_id, name, readable)
+    return Read(playlist_id, name, READ, tracks=listing.tracks), listing
+
+
+def _left(one: Read) -> tuple[Read, removed.Listing]:
+    """A read not whole, with the listing that drops any held read of it."""
+    return one, removed.Listing(account=one.playlist, name=one.name, state=removed.UNREADABLE)
+
+
+def ordered(
+    waiting: Sequence[store.OffAccount],
+    found: Sequence[removed.Downloaded],
+    synced: Sequence[str],
+) -> tuple[str, ...]:
+    """The synced playlists, those a waiting version was downloaded from first (U1037)."""
+    files = {locations.norm_for_compare(one.location.strip()) for one in waiting}
+    first = [
+        one.account
+        for one in found
+        if any(
+            locations.norm_for_compare(str(path)) in files
+            for row in one.rows
+            for path in row.paths
         )
-    tracks: dict[str, match.Wanted] = {
-        str(ref): intake_cli.thawed(one) for ref, one in readable.tracks.items()
-    }
-    for ref, one in readable.unread.items():
-        tracks.setdefault(
-            str(ref),
-            match.Wanted(artist=one.artist, title=one.title, isrc=one.isrc or None, ref=one.ref),
-        )
-    return Read(playlist_id, name, READ, tracks=tracks)
+    ]
+    among = set(synced)
+    return tuple(dict.fromkeys([*(one for one in first if one in among), *synced]))
 
 
 def _code(wanted: match.Wanted) -> str:
@@ -405,6 +449,6 @@ def shown(planned: Plan) -> dict[str, Any]:
 __all__ = [
     "EMPTY", "LEFT", "PUT_BACK", "Plan", "READ", "Read", "SHORT", "Step", "TAKE", "Taking",
     "UNLISTED",
-    "UNREADABLE", "Unlisted", "Version", "apply", "matched", "payload", "plan", "queued",
+    "UNREADABLE", "Unlisted", "Version", "apply", "matched", "ordered", "payload", "plan", "queued",
     "read", "shown", "versions",
 ]

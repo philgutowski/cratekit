@@ -46,6 +46,8 @@ NOW = datetime(2026, 11, 23, 20, 0, tzinfo=timezone.utc)
 STAMP = "2026-11-20T09:15:00+00:00"
 #: A write an hour before the run, long settled.
 SETTLED_WRITE = "2026-11-23T19:00:00+00:00"
+#: A stamp settled before any read the tests make, a week back included.
+LONG_AGO = "2026-11-01T00:00:00+00:00"
 #: A write ten minutes before the run, which the provider may not serve yet.
 FRESH_WRITE = "2026-11-23T19:50:00+00:00"
 #: The calls one read of a playlist makes live: the open and one page (R-1716).
@@ -609,8 +611,10 @@ def test_the_store_is_written_every_fifty_new_reads_and_drops_reads_past_their_h
     library_cfg, pinned
 ):
     cfg = library_cfg
-    pinned.moment = NOW - removed_kept.HELD_FOR
-    _flushed(cfg, pinned.moment, "acc-old")
+    pinned.moment = NOW - removed_kept.MARKED_FOR
+    old = removed_kept.SyncedReads(cfg, pinned.moment)
+    old.keep("acc-old", _shown("acc-old", updated=LONG_AGO), _listing("acc-old"))
+    old.flush()
     pinned.moment = NOW
     store = removed_kept.SyncedReads(cfg, NOW)
     _keep(store, *(f"acc-{n}" for n in range(removed_kept.FLUSH_EVERY - 1)))
