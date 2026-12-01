@@ -651,11 +651,18 @@ from cratekit.modules.outbound.ledger_dislikes import (  # noqa: E402, F401
     dislike_removed,
     dislike_reserved,
     dislikes_document,
+    heart_removed,
+    heart_reserved,
     record_dislike_removal,
+    record_heart_removal,
     release_dislike_reservations,
+    release_heart_reservations,
     reserve_dislike_removal,
+    reserve_heart_removal,
     settle_dislikes,
+    settle_hearts,
     settled_dislikes,
+    settled_hearts,
 )
 from cratekit.modules.outbound.ledger_reserve import (  # noqa: E402, F401
     GROWN_DENOMINATOR,
