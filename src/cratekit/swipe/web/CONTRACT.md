@@ -46,7 +46,10 @@ back only an answer not yet sent, so it is never sent as an `undo` kind.
 
 Offline (U996): nothing is sent while the browser says it is offline, so an
 answer given then stays unsent and undoable. The phone carries a pack of
-dealt tracks with their clip and cover bytes, and deletes a track's only when
+dealt tracks with their clip and cover bytes, 100 unless the phone's setting
+says 300, 600 or 1000 (U1022), filled on demand by deals of up to the
+contract's 50, keeps the last `genres` reply for a time it cannot reach the
+Mac, sends its answers at most 200 to a batch, well under the body limit, and deletes a track's only when
 an `answers` reply names that track's swipe `recorded` or `already recorded`.
 `sw.js`, the service worker, keeps the app's own files and never answers or
 keeps a route under `/api/`. The app's files, `sw.js` among them, are served

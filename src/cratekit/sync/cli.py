@@ -691,24 +691,6 @@ def compose(ctx) -> tuple[dict[str, Any], Outcome, tuple[dict[str, str], ...]]:
         for cause in (p.refused, p.inbound.refused if p.inbound else None)
         if cause is not None
     ]
-    if not queued_any and refused:
-        # NOTHING QUEUED AND A SOURCE REFUSED. Not a no-op: the first source's
-        # remedy is raised, with the whole pass in the detail.
-        first = refused[0]
-        # THE GUIDED LINE RIDES THE REFUSAL AS A LAST STEP (U109), since a
-        # refusal carries no check rows; last, so the first step stays the fix.
-        remediation = dataclasses.replace(
-            first.remediation,
-            steps=(*first.remediation.steps, *(_guided_step(spec) for spec in guided)),
-        )
-        raise CratekitError(
-            dataclasses.replace(
-                first,
-                remediation=remediation,
-                detail={**dict(first.detail or {}), "sources": data},
-            )
-        )
-
     warnings: list[dict[str, str]] = []
     for plan in plans:
         if plan.filed or plan.not_queued == NOTHING_NEW:
@@ -729,6 +711,31 @@ def compose(ctx) -> tuple[dict[str, Any], Outcome, tuple[dict[str, str], ...]]:
                     ),
                 }
             )
+    if not queued_any and refused:
+        # NOTHING QUEUED AND A SOURCE REFUSED. Not a no-op: the first source's
+        # remedy is raised, with the whole pass in the detail.
+        first = refused[0]
+        # THE GUIDED LINE RIDES THE REFUSAL AS A LAST STEP (U109), since a
+        # refusal carries no check rows; last, so the first step stays the fix.
+        remediation = dataclasses.replace(
+            first.remediation,
+            steps=(*first.remediation.steps, *(_guided_step(spec) for spec in guided)),
+        )
+        raise CratekitError(
+            dataclasses.replace(
+                first,
+                remediation=remediation,
+                # EVERY REFUSAL AND WARNING RIDES THE DETAIL (U1014), so a chain
+                # that reads one refusal as its own choice decides from the rest.
+                detail={
+                    **dict(first.detail or {}),
+                    "sources": data,
+                    "refusals": [cause.to_json() for cause in refused],
+                    "warnings": list(warnings),
+                },
+            )
+        )
+
     # THE HONEST ZERO. Nothing refused and nothing queued is a no-op, not an ok.
     outcome = Outcome.OK if queued_any else Outcome.NO_OP
     return data, outcome, tuple(warnings)

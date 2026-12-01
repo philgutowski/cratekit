@@ -314,6 +314,33 @@ unreadable while the library root is absent, or is not on the volume recorded
 for it, since their record is on that volume. It only reads, and
 `tests/schemas/status_glance.v1.json` is its shape.
 
+### The menu bar app
+
+The menu bar app under `app/` shows that glance, and nothing it does not say
+(U966). It is not yet ready to install; until it is, `crate status` is the
+same reading. Its icon is one shape per `attention` word: a check for `ok`, a
+raised hand for `gate`, circling arrows for `running`, a drive with an
+exclamation mark for `backup-due`, a phone for `swipes-waiting` and a
+crossed octagon for `fail`, so it
+reads without colour, and three dots before its first reading; a word the
+app does not know, from a newer `crate`, is shown as `fail` with the word
+named. Its menu lists both backup ages in whole
+days (or never recorded, or recorded ahead of now), whether rekordbox is
+closed, open or unknown, each running job, each run waiting at a gate with its
+verb, gate, how long it has waited, whether it writes the database and `old`
+when `crate run retire` would retire it, the night pass's line, and each
+phone's answers waiting, why they wait and the last apply; a source
+the glance could not read shows its message in its place, and a current
+reading ends with the time it was read.
+
+It runs `crate --output json status` and no other verb, by the path in its
+settings, every minute and when the menu opens, never two calls at once. A
+call that fails (no `crate` at the path, a refusal, a non zero exit, output
+that is not an envelope, or no answer within 30 seconds) turns the icon to
+`fail` and leads the menu with what went wrong, the time it failed, and the
+last good reading under the time it was read, never as the current one. Each
+call keeps a run record, as every verb does.
+
 Which workflows have run on a real library, and with what result, is recorded
 per workflow in [`cutover.md`](cutover.md). For a workflow not recorded there,
 run a small batch first, with a current backup, and check `crate restore list`
@@ -1881,6 +1908,15 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens the active taxonomy's genres to choose
   another. Neither moves the card on.
+- **The waveform.** Under the card the clip playing is drawn as a row of
+  bars, its peaks, with the part played in the accent colour, a playhead
+  that moves as it plays, the time gone on the left and the time left on the
+  right. Tap the strip to jump there, or drag along it and let go; with a
+  keyboard, the arrow keys then step five seconds. The peaks are read on the
+  phone from the clip it already holds, so the strip draws offline too; a
+  clip the phone cannot read, or a silent one, gets flat bars and still
+  seeks. It shows the clip only, never a beat
+  grid or the whole track.
 - **Always a track ready.** At least three tracks wait with their clips and
   covers already loaded, so the next card is there the moment you swipe. When
   the network is slow you keep swiping through those; when they run out the
@@ -1888,9 +1924,10 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
 - **A pack, offline.** Airplane mode leaves Wi-Fi on when it was on before,
   so to swipe offline turn Wi-Fi off as well. Added to the Home Screen (Share, Add to Home Screen),
   the app opens with no connection: its own files are kept by a service
-  worker, and the phone carries a pack of 100 tracks with their clips and
-  covers in the browser's own storage, topped up in deals of six whenever it
-  reaches the Mac. Answers given offline wait on the phone, each undoable,
+  worker, and the phone carries a pack of tracks with their clips and covers
+  in the browser's own storage, 100 unless History's Tracks to carry offline
+  says 300, 600 or 1000 (about 450 MB, several hours of swiping), topped up in
+  deals of six whenever it reaches the Mac. Answers given offline wait on the phone, each undoable,
   and are sent when it is back online. A track's clip and cover leave the
   phone only when the Mac's reply names its answer as recorded, never at the
   send, so a reply lost on the way keeps the clip and the answer is sent
@@ -1899,8 +1936,30 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   filled again with other tracks, since the Mac holds back what it dealt for
   fourteen days, and the answers, kept apart, are not lost with it. When the browser refuses more
   space the pack holds what it has. Choosing another source lets go of the
-  tracks dealt from the old one and not yet answered. Each phone has its own
-  pack.
+  tracks dealt from the old one and not yet answered, so it is allowed only
+  while the Mac answers, asked again at the moment of the choice: the source sheet opens with the source the phone
+  carries and how many of its tracks are ready (`On this phone: Warm up, 600
+  tracks ready offline`), marks that row with its count and the others as not
+  loaded, and with the Mac out of reach keeps every other source greyed and
+  the pack as it is. Each phone has its own pack.
+- **Packing for a trip.** Before a flight, on a network that reaches the Mac
+  and with rekordbox quit, choose the size in History and press Fill now: it
+  deals in fifties and shows `Packing 240 of 1000`, then ends on `Ready
+  offline: 1000 tracks, 450.0 MB, kept by the browser.`, the size counted
+  from the clips and covers stored. When it stopped short it says why: first
+  that the Mac has no more tracks for the source, could not be reached, or
+  refused (such as rekordbox running, in the Mac's own words), or last that
+  the browser refused more space. Keep the app open until Packing gives way
+  to Ready offline. Pressing it again asks the Mac again, so after `crate
+  swipe clips` cuts more, Fill now takes them. Fill
+  now also keeps the genre list, so the genre sheet works on the plane, from
+  the list the Mac last gave; the Mac still checks each genre when the answer
+  arrives. A phone is dealt only tracks with a clip, so run `crate swipe
+  clips` over enough of the library first. After landing, open the app once
+  where it reaches the Mac and leave it open until History shows nothing
+  waiting; the answers go in sends of 200, one after another. The clips are
+  kept apart from the tracks' facts in the browser's storage, so a pack of a
+  thousand is never read whole into memory.
 - **HTTPS with a trusted certificate.** A browser keeps an app's files for
   offline use, and installs it, only from a secure address: a plain `http`
   address on the home network opens the app but never offline. Tailscale's
@@ -2038,6 +2097,8 @@ crate converge                    # does each tree match the database
 crate rebuild --tree TREE_ID --actor YOUR_NAME
 crate audit coverage EXPORT
 crate audit duplicates EXPORT
+crate audit titles [--limit N]   # every title missing or disagreeing in its head
+crate audit vocals [--limit N]   # every track not vocal tagged right
 crate report library EXPORT
 crate report intake-aging EXPORT
 crate report genres
@@ -2091,6 +2152,24 @@ crate inbox rotate
   and `route resort` files it. Only `route inbox --export` and `route
   unplaced --export`, which read an export and no database, still file `with
   vox` by the vocal score, the rule a landing writes the tag by.
+- `audit titles` and `audit vocals` read the whole collection off a copy of
+  the database, and each file, and write nothing; both refuse while rekordbox
+  runs. `audit titles` sorts every row as `agrees`, `differs` (the head's key
+  or tempo is not rekordbox's), `no-head` (rekordbox has a key or a tempo for
+  it), `no-head-unanalysed`, `tag-differs` (the row's title and the file's
+  title tag disagree about the head), `tag-unread` (the title would agree or
+  be unchecked, but its file was not found or its tags could not be read) or
+  `unchecked` (a head with nothing to check it by), and notes a near head, one
+  the parser does not read as leading. `crate analyze adopt` corrects a
+  `differs` row, and stamps a `no-head` row rekordbox gave both a key and a
+  tempo, on the landed rows, or on every analysed row with `--library`. `audit
+  vocals` sorts every row by the tagger's own answer, as `agrees`,
+  `untagged-vocal`, `tagged-under-cut`, `no-level`, `hand-differs` (a phone
+  answer and the `vox` tag disagree), `file-unreadable` or `no-file`; `crate
+  metadata mytags-vocals --apply` tags an `untagged-vocal` row that never
+  carried the tag. Each lists the rows to act on, every line opening with the
+  track's artist and title, up to `--limit` (200), and ends with a line
+  counting every kind whatever the limit.
 - Audits and reports are read only. `audit duplicates` never deletes and
   remembers intentional alternates. `report genres` names genres with 50 or
   more tracks and no top level folder.

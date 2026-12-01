@@ -591,6 +591,14 @@ walk reads the service's table. Ledger only.
 
 **Closes when:** the fixture or the window search is read against the runner's ffmpeg and the difference named. Ledger only.
 
+**Closed 2026-12-01, U1016 (issue #1215).** The difference is rounding, not
+ffmpeg: the loud stretch's windows are equal in the audio, their summed levels
+differ only in the last bits, and that rounding differs by platform, so a plain
+argmax took a later window. `_loudest_start` now takes the first window within
+`LOUDEST_TIE_DB` of the loudest, and a guard with later windows nudged a few
+units in the last place kills a revert to argmax on Linux. The Mac's standing
+battery reads the test green at the next attended sitting.
+
 ---
 
 ## R-2315. On a GitHub macOS runner git's maintenance lock breaks the mutation driver's template copies
@@ -946,3 +954,309 @@ both; the phone sees only the recorded reason.
 **Closes when:** a wait lifts on its own (a run tried when rekordbox quits or
 a backup lands), or the reason is shown with the time it was recorded.
 Ledger only.
+
+---
+
+## R-2337. A sync pass with a failing row and no refusal behind it, beside the unasked write, still stops naming the export
+
+**Found:** at the second review round of #1209, U1014, 2026-12-01.
+
+**The mechanism.** When `sync all` queues nothing, the favourites write half refuses `outbound-export-required`, and another row fails with no refusal behind it (a hearts listing short against its count), `sync land` raises `sync all`'s refusal as it came, as before U1014, so the stop's first step is "export the collection from rekordbox", which the pass cannot take. The real failure is in the stop's detail.
+
+**Measured cost.** Driven with the real adapter over a client declaring 5 hearts and serving 0. Whether the live provider ever serves none against a positive count is unmeasured; the live shape on record, 12 of 197 withheld, queues the hearts job and never reaches this path.
+
+**Closes when:** the stop names the failing row, as a reason of its own. Ledger only, since the live input is unmeasured.
+
+---
+
+## R-2338. A sync pass stopped by another source beside the unasked write drops sync all's guided line
+
+**Found:** at the second review round of #1209, U1014, 2026-12-01.
+
+**The mechanism.** `sync all` appends "labels are not swept by sync all; take them with: crate label sync" to its first refusal only. When that refusal is the favourites write half's, `sync land` rebuilds the stop from the next refusal in `detail.refusals`, which carries its own steps alone, and an origin without `sync all`'s inner boundary.
+
+**Measured cost.** One hint line missing from a failed pass's steps; the failure itself is named rightly. Driven with the hearts listing down.
+
+**Closes when:** the guided steps ride every refusal `sync all` records, or `sync land` appends them. Ledger only.
+
+---
+
+## R-2339. Seven guards of sync land's read of sync all's refusal kill no test alone
+
+**Found:** at the review and mutation table of #1209, U1014, 2026-12-01.
+
+**The mechanism.** `_queued_nothing` in `cli/sync_land.py` checks the refusal's reason, that it carries a report, refusals and warnings, that a source is held and nothing queued, and puts the report on a stop named from another refusal. Rows M2 to M7 and M11 of `docs/mutation/u1014.md` remove each alone and no test fails: the guards cover one another, and the refusals and failing row reads after them decide every state `sync all` produces.
+
+**Measured cost.** None. Round two drove seven states and nine doctored details through it; every one ends as the stop naming the export or the right named stop, never a clean report. No composite was measured.
+
+**Closes when:** a test drives each guard alone, or the redundant ones are folded into one. Ledger only.
+
+---
+
+## R-2340. crate audit vocals ends with internal-error when the swipe answers store is not a database
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `vocals.mytags.hand_answers` opens the store with no guard for a file that is not SQLite, so garbage bytes there raise past both `metadata mytags-vocals` and the new `audit vocals`, exit 1, where a refusal naming the store belongs. A wrong schema version already refuses as `swipe-store-unusable`.
+
+**Measured cost.** Driven at review round one by writing garbage over a real store; no producer known.
+
+**Closes when:** `swipe.store.open_store` refuses an unreadable file under `swipe-store-unusable`, for every caller. Ledger only.
+
+---
+
+## R-2341. A whole library audit refused over a majority of unmapped rows still prints a counts line of zeros
+
+**Found:** at review round two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `modules/audit_listing.py`, `payload`, always closes the checks with a counts line, and both verbs build the payload before reading the refusal, so a refused run prints `titles.counts: agrees 0, differs 0, ...` under the `library-paths-majority-unresolved` cause over rows it never read.
+
+**Measured cost.** Driven at review round two over five rows under an unmapped prefix. The refusal above the line is plain, so no one is shown a clean report.
+
+**Closes when:** the refused payload carries no counts line, or one saying no row was read. Ledger only.
+
+---
+
+## R-2342. crate audit titles notes near-head on a plain title ending in a key and a number, and misses a head written with en dashes or a key only head
+
+**Found:** at review rounds one and two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `analysis/title_audit.py`, `near_head`, asks the naming engine's parser at every position of a title with a body after it. So `Boeing 747B-8` (read as `7B-8`) and `Catch 2B-22` carry the note, while a head written with en dashes in place of its hyphens and `08A - Alpha` do not. The note is only a hint on a listed `no-head` row; the row's kind is right either way.
+
+**Measured cost.** Driven over 26 titles at review round one and 11 at round two, on the head that merged; no live count.
+
+**Closes when:** the attended title sweep reports the note's live hits and misses, and the rule is narrowed to what it finds. Ledger only.
+
+---
+
+## R-2343. crate audit vocals sorts a file whose voxlevel tag is not a number as no-level, the reason a level that is absent gets
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `tags.read_vox_from_file` answers None for a present value that is not a whole number, as the tagger reads it, so a `voxlevel` of `loud` is sorted `no-level` with the detail that the file carries no vocal level. The audit keeps the tagger's read on purpose, so the two never parse a level apart.
+
+**Measured cost.** Driven at review round one with a written `loud`. No producer of such a tag is known; every Cratekit writer stamps an integer.
+
+**Closes when:** a reader of the level distinguishes a malformed value (`tags.read_energy_checked` is the pattern) and both the tagger and the audit name it. Ledger only.
+
+---
+
+## R-2344. crate audit vocals lists a row whose vox association rekordbox marked removed as untagged-vocal, and the tagger writes nothing for it
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `vocals/audit.py` reads the tag through `vox_tag.vox_tagged`, which skips an association whose `rb_local_deleted` is set, while `rb_writer.add_my_tag` counts that row as already tagged. A level 80 row with a removed association is listed `untagged-vocal`, the apply reports `written 0, already 1`, and the next audit lists it again. Its detail says the apply tags a row that never carried the tag, so the wording no longer claims it, but the row stays listed.
+
+**Measured cost.** Driven at review round one on a disposable database. Whether rekordbox leaves a removed My Tag as a soft deleted association is unmeasured (R-2063), so no live row is known.
+
+**Closes when:** R-2063 is measured; if rekordbox does keep such rows, the audit names them as removed in rekordbox, or R-2277 gives the tagger a way to settle them. Ledger only.
+
+---
+
+## R-2345. Several behaviours of crate audit titles and crate audit vocals are bound by no test
+
+**Found:** at review rounds one and two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** Round one's mutations of the new code left survivors in `tests/test_crate_audit.py`: the soft delete filter in `vocals/audit.py`, the `no_op` outcome of `audit vocals`, the `untagged-vocal` and `tagged-under-cut` wording, the kinds' listing order past the first two, the tag in the `tag-differs` detail, and `rekordbox.closed` among `audit.titles`' doctor checks. The fix round bound the unreadable file, the title soft delete filter and `no_op`, the negative limit, the fitted cut, the track name in the detail and the order within a kind. Round two's 22 mutations of the fix left eleven more: an `unchecked` row or a hand answered row with an unreadable file, the artist half of a listed line (no test row has an artist), the content id fallback of the name, the counts line's text, the `tag-unread` and vocal `file-unreadable` wording, the listing order of `tag-unread` and of the vocal kinds, and the old adopt claim in the `no-head` detail. `test_a_title_is_sorted_by_adopt_s_own_agreement` never calls adopt, though the reviewer drove 207,900 heads through both with no disagreement.
+
+**Measured cost.** None today: each behaviour is right at the merge, driven.
+
+**Closes when:** a later unit touching these verbs binds each. Ledger only.
+
+---
+
+## R-2346. Ready offline counts the pack but never reads whether the app's own files are kept, so it can say ready where the app cannot open
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** `readyLine` in `swipe/web/app.js` reads the pack and the browser's persistence, never whether the service worker installed and holds the shell. On a plain `http` origin, where no worker registers, a fill ends `Ready offline: 12 tracks` and the offline reload fails.
+
+**Measured cost.** Driven on `http://sift.test` in Chromium. The one producer checked, the service, binds loopback only, so a phone arrives by Tailscale's HTTPS front and the worker registers; a worker that failed to install on https was not driven.
+
+**Closes when:** the line also reads `navigator.serviceWorker.controller` and the shell cache, and says when the app itself would not open offline. Ledger only.
+
+---
+
+## R-2347. A deal or playlists call that never answers has no time limit, so Fill now stays on Packing and the source sheet shows no loaded line
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** `api.call` in `swipe/web/api.js` sets no timeout, and `showLoaded` in `app.js` runs only after the playlists call settles. A request the network holds open leaves Fill now disabled and the source sheet empty of its loaded line.
+
+**Measured cost.** Driven in Chromium with the fake holding the deal, and then playlists, open: Packing at 1, 10, 30 and 60 seconds; Loading playlists for 30 seconds. What iOS Safari's own timeout does on a captive plane network is unmeasured.
+
+**Closes when:** the phone's JSON calls carry a time limit that ends as no answer (status 0), and the loaded line is drawn before the tree is asked for. Ledger only.
+
+---
+
+## R-2348. A connection lost in the middle of a deal of fifty leaves up to 49 dealt tracks unstored and held back by the Mac for its wait
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** The Mac records a track as dealt when it answers the deal (`swipe.unanswered_days`, fourteen as shipped), and the phone stores it only once its clip is fetched. Fill now deals fifty at a time, so a connection lost mid deal strands up to 49, where a deal of six stranded at most five.
+
+**Measured cost.** Driven: the Mac dealt 112, the phone stored 72, 40 held back; the phone said so honestly (`The Mac could not be reached. Ready offline: 72 tracks`). The cost is those tracks coming round two weeks later, nothing lost.
+
+**Closes when:** a deal the phone could not store is released on the Mac, or the wait counts only tracks whose clip was fetched. Ledger only.
+
+---
+
+## R-2349. A pack upgrade the browser refuses for space leaves the deck loading for ever while History reads Ready offline with no tracks
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** Version 2 of the phone's pack (`swipe/web/pack.js`, `upgrade`) moves each clip into its own store inside the upgrade transaction, which needs room for a second copy while it runs. A refusal aborts the upgrade, every later open fails, and `usage` reads an empty pack as `Ready offline: 0 tracks, 0.0 MB` over rows it could not read; the deck asks for no deal.
+
+**Measured cost.** Driven by making `put` throw QuotaExceededError inside the upgrade over a version 1 pack of five. The browser's own refusal was not produced, so reachability is unmeasured; the candidate is a phone already at its space cap when the new version arrives.
+
+**Closes when:** a failed open says so on the deck and in History, and offers to clear the pack (the answers are kept apart and lose nothing). Ledger only.
+
+---
+
+## R-2350. Several guards of the flight pack are held by no browser scenario, so removing one passes the suite
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** Round two removed each guard of the fix alone and ran all 38 scenarios: the clip's delete beside its row in `Pack.update`, `take`'s missing clip guard, the upgrade's delete of a clipless row and its `bytes`, `if (choosing)`, the reset of `reachable` after a failed choice, the outbox's immediate follow on after a full send of 200, the genre list's lead line and the non zero status genres note each survived. Under the first, a read back leaves the clip held (11 rows, 12 clips).
+
+**Measured cost.** None at the head; a later change can drop any of them unseen. The browser's real quota refusal over two stores was also not produced (Chromium's quota override did not take), only the scripted one.
+
+**Closes when:** scenarios open the `media` store beside the rows and time the follow on sends. Ledger only.
+
+---
+
+## R-2351. The Sift waveform strip takes its height from the cover on small phones
+
+**Found:** at the review of #1254, U1028, 2026-12-01.
+
+**The mechanism.** The strip sits in the deck's column between the card and the vocals and genre buttons, and the card's cover is sized from what height is left, so the strip's 50px (30px under the short phone rule) and the column's gap come out of the cover.
+
+**Measured cost.** Cover width, main against the branch: 243 to 195px at 320 by 568, 297 to 249px at 375 by 667, unchanged at 338px at 390 by 844 (review round one). `layout_narrow`'s 150px and `top_inset`'s 120px floors hold, the latter after the short phone rule was given its 30px strip.
+
+**Closes when:** Phillip says the smaller cover on a small phone is fine, or the strip moves over the foot of the cover. Ledger only.
+
+---
+
+## R-2352. Six of the Sift waveform's guards are reached by no browser scenario
+
+**Found:** at the review of #1254, U1028, 2026-12-01.
+
+**The mechanism.** `src/cratekit/swipe/web/wave.js` guards a late decode drawing over the next card (`if (this.track !== track) return;` after the decode), a second frame loop (`if (this.frame) return;` in `run`), the playhead following a held drag (`this.scrub` in `at`), the loop stopping on pause, the end clamp `duration - 0.01`, and the `pointercancel` reset; `app.css` hides `.timeline` with no card. Review round one removed each and every scenario still passed; it drove the first four by probe and saw each change behaviour (card 2 wearing card 1's bars when card 1 decoded late, 819 draws a second, a playhead stuck at 0 under a drag, 63 draws a second while paused). Rows 1 to 15 of `docs/mutation/u1028.md` are killed; row 16, the late decode, survives.
+
+**Measured cost.** None at this head: every guard holds. A later change can break any of them under a green run.
+
+**Closes when:** a scenario holds each, for the late decode with a decode slowed by an init script so it lands after a swipe. Ledger only.
+
+---
+
+## R-2353. The menu bar app's minute refresh keeps a run record for every crate status call, and status slows as they grow
+
+**Found:** at the plan of #1085, U966, 2026-11-25.
+
+**The mechanism.** The brief asks the app to refresh every minute and when
+its menu opens, and the app runs `crate --output json status` to do it. The
+dispatcher saves a run record for every verb that finishes, `status`
+included (`cli/__init__.py`, `gates.save(state)` after the handler), and run
+records are never pruned (`cli/gates.py`). `crate status` then lists and
+loads every record twice, once for its own run lines and once for the glance
+(R-2084). So the app grows the directory it reads by one record a call, and
+each call reads all of them.
+
+**Measured cost.** Driven on this container with the real `crate` over a
+synthetic installation: three `crate --output json status` calls left three
+new run records of 259 bytes each. At one call a minute that is 1,440 records
+a day, about 370 KB of text and one file each. U960's review measured the
+verb at 0.40 to 0.69 seconds with 200 records and 1.39 to 1.54 seconds with
+20,000, which the minute refresh reaches in about two weeks. Past that the
+time is unmeasured; if it keeps growing in step, the app's 30 second timeout
+is reached in months, and from then on every refresh fails and the icon reads
+`fail` for a reason that is the app's own. `crate run show` and anything else
+that lists runs carries the same records. Not measured on a Mac.
+
+**Closes when:** a polling read keeps no run record (the dispatcher skips the
+save for a verb the registry declares as a read with no gate, or `status`
+takes a flag the app passes), and `crate status` loads the records once
+(R-2084). An engine card, outside the app's files. It earns an issue because
+the app as specified produces it, and a status that the app can no longer
+read in time is a workflow that cannot finish.
+
+---
+
+## R-2354. The menu bar app's minute tick and menu open refresh are reached by no test
+
+**Found:** at review round one of #1085, U966, 2026-11-25.
+
+**The mechanism.** `StatusModel` in `app/Sources/CratekitBar/CratekitBarApp.swift`
+starts the minute loop and observes `NSMenu.didBeginTrackingNotification` to
+refresh when the menu opens. `CratekitBar` is an executable target no test
+imports, so only the constants (`StatusRefresher.interval`, the call's
+timeout) and the refresher are tested; removing the loop or the observer
+fails nothing. The observer is registered for every menu (`object: nil`), so a
+later card that adds another menu also starts a status call when it opens.
+Whether a menu style `MenuBarExtra` redraws a menu that is already open when
+the refresh lands is unmeasured; the menu's last line says when its reading
+was taken, so an old one is seen as old.
+
+**Measured cost.** Not driven: no Swift runs on this container, and the
+runner has no menu bar to open. A person would see a status that stops
+refreshing only by reading the time on the menu's last line.
+
+**Closes when:** the install card (#1088) reads the refresh on the Mac (the
+time on the last line moves each minute and on opening), or the wiring moves
+into a tested type in `CrateEngine`. Ledger only: nothing is lost or
+misreported, and the time is shown.
+
+---
+
+## R-2355. The menu bar app reads only one of the glance's two unreadable shapes under a key it does not know, and some failure paths have no test
+
+**Found:** at review round two of #1085, U966, 2026-11-25.
+
+**The mechanism.** `Glance.otherUnreadable` (`app/Sources/CrateEngine/Glance.swift`)
+says a key this app does not know when its value is `{"unreadable": ...}`,
+but not when it is a list holding such an item, the other shape
+`status_glance._anything_unreadable` counts; such a glance reads `fail` with
+no line naming the source. An unknown key whose `unreadable` member is not a
+string fails the whole reading rather than being passed over. The `signalled`
+case's standard error clause and the sort of the unknown keys are reached by
+no test, and a failure line that carries a long standard error can be about
+540 characters wide in a menu row that does not wrap.
+
+**Measured cost.** Driven by review round two through a Python port of the
+Swift (no Swift runs here) on glances written by hand: a newer engine adding
+a list key at version 1 would give a `fail` icon and heading with no line
+naming what failed. The producer, a newer engine, does not exist; the
+current `status_glance.glance` builds a fixed key set, so the one candidate
+driven does not produce it. The menu row's width was not measured on a Mac.
+
+**Closes when:** the decoder reads both unreadable shapes under an unknown
+key and passes over a malformed one, a test drives a signalled call with
+standard error and two unknown keys, and the install card (#1088) reads a
+long failure line on the Mac. Ledger only: maintainer facing until a newer
+engine adds a key at the same version.
+
+---
+
+## R-2356. The swipe reason is worded as what the last apply found, and none promises a sync that a genre or vocals answer does not get
+
+**Found:** at review round three of #1085, U966, 2026-12-01.
+
+**The mechanism.** `cratekit.swipe.status.reason` reads the latest
+unattended run (`unattended_runs`), not the latest apply (`applied_by`).
+`docs/GUIDE.md`'s status section and `CONCEPTS.md`'s glance entry say
+`swipes-waiting` means the last unattended *apply* found rekordbox open or a
+backup stale, so beside the glance's `last_apply`, an apply that succeeded,
+the wording pins the hold on the wrong run. And `reason` answers `none` when
+any waiting kind is one an unattended run applies, so a dislike and a genre
+waiting together read `none`, which its docstring calls "the next sync
+applies them", although the genre answer waits for a person.
+
+**Driven.** `status.reason(['dislike', 'genre'], None, on=True)` returns
+`none`. The `status_swipes_waiting` fixture holds an apply on 2025-12-31 and a
+later run that waited on rekordbox.
+
+**What this card did.** The menu bar app says "the last unattended run
+found", and for `none` "Nothing recorded holds them", promising no sync. The
+engine's wording and the `none` code are U1009's, left for its module.
+
+**Cost.** Wording only: nothing is applied or held differently.
