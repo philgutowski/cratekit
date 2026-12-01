@@ -262,6 +262,11 @@ KEBAB_LITERALS = {
         'staging-held',  # 2026-11-21, U293
         'swipe-batch-invalid',  # 2026-12-01, U985
         'swipe-cap-invalid',  # 2026-12-01, U1003
+        'swipe-login-item-crate-unresolved',  # 2026-12-01, U1008
+        'swipe-login-item-launchctl-failed',  # 2026-12-01, U1008
+        'swipe-login-item-port-unfixed',  # 2026-12-01, U1008
+        'swipe-login-item-unsupported',  # 2026-12-01, U1008
+        'swipe-login-item-unwritten',  # 2026-12-01, U1008
         'swipe-phone-unknown',  # 2026-12-01, U993
         'swipe-plan-incomplete',  # 2026-12-01, U990
         'swipe-playlist-doubled',  # 2026-12-01, U1003
