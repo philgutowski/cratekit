@@ -66,9 +66,10 @@ LOUDEST_TO = 0.70
 #: rise above an earlier one to be the loudest. Windows equal in the audio sum
 #: to bits that differ by platform, since the convolution rounds differently on
 #: each, so an exact maximum let a later window win on one platform and not on
-#: another (U1016). Rounding sits near 1e-11 here and the smallest step between
-#: real windows is whole decibel frames, so this is far above the one and far
-#: below anything a listener hears.
+#: another (U1016). Rounding sits near 1e-11 here, far under this. Real
+#: windows can sit closer than this too, and the earlier one then wins, but a
+#: thousandth of a decibel frame over a sixty frame window is far below
+#: anything a listener hears.
 LOUDEST_TIE_DB = 1e-3
 
 #: The rules an answer names, so a listener can judge the detector by rule.
