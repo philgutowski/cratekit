@@ -1,0 +1,12 @@
+name = "u1003-b"
+pass_kind = "full"
+
+[[rows]]
+id = "M19_read_back_skipped"
+description = "marks.apply_marks: the read back never refuses"
+file = "src/cratekit/swipe/marks.py"
+surface = "user"
+tests = ["tests/test_swipe_settings.py", "tests/test_swipe_apply.py", "tests/test_swipe_plan.py", "tests/test_swipe_service.py"]
+old = '''        if held & set(mirror.removes) or set(mirror.target) - held:'''
+new = '''        if False:'''
+

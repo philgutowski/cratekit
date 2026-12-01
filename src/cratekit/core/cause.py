@@ -723,6 +723,12 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "swipe-phone-unknown": ExitCode.PRECONDITION,
         # U993. The loopback port could not be listened on.
         "swipe-serve-unavailable": ExitCode.PRECONDITION,
+        # U1003. A playlist Cratekit made to mirror the answers is gone while it
+        # has rows to hold, or two are recorded for one role.
+        "swipe-playlist-missing": ExitCode.PRECONDITION,
+        "swipe-playlist-doubled": ExitCode.PRECONDITION,
+        # U1003. A phone's cap named neither remove nor mark.
+        "swipe-cap-invalid": ExitCode.PRECONDITION,
         # U1008: the login item that keeps crate swipe serve running.
         "swipe-login-item-unsupported": ExitCode.PRECONDITION,
         "swipe-login-item-port-unfixed": ExitCode.PRECONDITION,
