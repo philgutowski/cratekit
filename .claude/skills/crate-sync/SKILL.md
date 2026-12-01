@@ -85,8 +85,9 @@ and branch on `data.summary.night.outcome`:
 
 One verb runs the whole pass: `sync all`, the intake jobs it queued, the
 missing list, the download, then the tail of `tag folder`, `tag guess`,
-`analyze run`, `analyze restamp` and `name apply` over the staging folder, and
-the landing planned and stopped at its gate. `analyze run` measures no key and
+`analyze run`, `analyze restamp` and `name apply` over the staging folder, the
+landing rehearsed on a disposable copy of its own (U964), and the live landing
+planned and stopped at its gate. `analyze run` measures no key and
 writes no head (U343), so every title lands bare and the visit's `crate
 analyze adopt` gives each a head built from rekordbox's key and tempo, naming
 any it leaves. Read `data.summary.stopped_at` and the exit
@@ -147,30 +148,36 @@ report.
 ## 3. The landing, rehearsed, then answered as the session
 
 The landing writes the database, so its gate is answered by CLAUDE.md's
-rehearsal rule. Rehearse the same landing on a scratch copy of its own:
+rehearsal rule. `crate sync land` rehearsed the landing on a disposable copy
+of its own, with the landing's own arguments, before it planned the live
+landing (U964), so nothing more is run to rehearse it. The gate's verdict on
+that rehearsal is `data.summary.rehearsal.verdict`, beside
+`data.summary.rehearsal.rehearsal_digest` and
+`data.summary.rehearsal.plan_digest` (a night's pass keeps it as
+`data.summary.night.rehearsal_verdict`). `GATE_RUN` is
+`data.summary.gate_run` from step 2. Branch on the verdict:
 
-    crate --output json intake land STAGING --pass PASS --rehearse
-
-with `STAGING` the folder in `data.summary.staging` and `PASS` the name in
-`data.summary.land_name`. It writes nothing live and reports the rehearsal's
-digest. Then plan the live landing again on its own run, which now names the
-rehearsal on its gate screen:
-
-    crate --output json --run GATE_RUN intake land STAGING --pass PASS
-
-`GATE_RUN` is `data.summary.gate_run` from step 2. It stops at the same gate.
-Read `cause.detail.shown.rehearsal`:
-
-- **It ends "equal to this plan's".** Answer and apply in one command:
+- **`equal`.** Answer and apply in one command:
 
       crate run decide GATE_RUN intake.land.native apply --actor session --continue
 
-- **It names a digest that differs.** Read the lines under
-  `cause.detail.shown["differs from the rehearsal"]`. A difference in a path,
-  a run or the database's location is approved as above and recorded in the
-  report. A difference in what is written (a row, a playlist, a file that is
-  in one plan and not the other), or a rehearsal that failed, stops the pass:
-  report both and answer nothing.
+- **`differs-in-paths`.** The plans differ only in a path the rehearsal's
+  scratch area stands for, a field of the landing's named path set. Approve
+  as above and record the fields in the report.
+- **`differs-in-writes`, `none` or `failed`.** A difference in what is
+  written (a row, a playlist, a file that is in one plan and not the other),
+  no rehearsal covering the plan (the pass's owned hearts alone, or an intake
+  tree on the xml bridge, as the `sync.land.rehearse` check says), or a
+  rehearsal that failed (its cause in `data.summary.rehearsal.cause`) stops
+  the pass: report the verdict, both digests and the differing lines, and
+  answer nothing. The lines are on the gate's screen, planned again on its
+  run, which answers nothing:
+
+      crate --output json --run GATE_RUN intake land STAGING --pass PASS
+
+  with `STAGING` the folder in `data.summary.staging` and `PASS` the name in
+  `data.summary.land_name`; read `cause.detail.shown.rehearsal_verdict.lines`
+  and `cause.detail.shown.rehearsal_verdict.fields`.
 
 Read the applied envelope for the report: the rows added, the batch folder on
 the volume, the playlists the batch joined, the rows that got the `vox` My
