@@ -178,6 +178,13 @@ STATE_VERBS: tuple[Entry, ...] = (
         output_schema="diagnostic/1", doctor_checks=("keychain.reachable",),
     ),
     Entry(
+        name="keychain.allow",
+        summary="raise every keychain prompt this program would meet, at once, so Always Allow is answered at the start of a sitting",
+        module="cratekit.cli.verbs.keychain", builder="build", handler_key="keychain.allow",
+        feature_rows=(27,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        doctor_checks=("keychain.reachable",),
+    ),
+    Entry(
         name="account.rebind",
         summary="release this library from its streaming account, at a terminal, when it holds no account state or only state its binding adopted, and no open job that may open the account",
         module="cratekit.cli.verbs.account", builder="build_rebind", handler_key="account.rebind",

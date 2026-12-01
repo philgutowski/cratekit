@@ -394,7 +394,7 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
         "interpreter.version", "config.present", "library.mounted", "library.identity",
         "library.db_containment", "library.trash", "taxonomy.active", "taxonomy.schema",
         "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
-        "library.playlist_numbers", "keychain.reachable",
+        "library.playlist_numbers", "keychain.reachable", "keychain.approval",
         "credential.bandcamp", "credential.catalogue", "credential.cyanite", "credential.discogs",
         "credential.provider", "credential.recognition", "account.binding",
         *(f"binary.{name}" for name in doctor.BINARY_NAMES), "adapter.contract",

@@ -10,6 +10,10 @@ and no caller parses a message to choose advice (KTD25):
   re-authenticate.
 * ``CredentialIndexUnusable``: this installation's presence sidecar could not
   be locked; repair it here.
+* ``KeychainApprovalNeeded``: macOS would ask a person before this program
+  reads the item, and nobody is here to answer (U1013). A ``CratekitError``
+  with its own reason, ``keychain-approval-needed``, so no caller's credential
+  handler turns it into a missing credential.
 
 Failing to read that sidecar is instead a structured refusal,
 ``credential-index-unreadable``; see :func:`_index_read`.
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from collections.abc import Iterable
 from contextlib import contextmanager
 from enum import StrEnum
@@ -32,8 +37,8 @@ from pathlib import Path
 import keyring
 import keyring.errors
 
-from cratekit.core import config
-from cratekit.core.cause import CratekitError, refuse
+from cratekit.core import config, keychain_mac
+from cratekit.core.cause import Cause, CratekitError, Remediation, Scope, refuse
 
 #: The product-wide remediation vocabulary (U5), aliased apart from the local
 #: ``Remedy`` that this module's exception types carry.
@@ -130,6 +135,154 @@ class CredentialRejected(CredentialError):
     remedy = Remedy.REAUTHENTICATE
 
 
+#: The reason a keychain read or save stopped rather than wait on a prompt
+#: nobody can answer (U1013).
+APPROVAL_NEEDED = "keychain-approval-needed"
+
+
+class KeychainApprovalNeeded(CratekitError):
+    """macOS would ask a person before this program touches the item, and none is here.
+
+    Raised at once instead of waiting on the prompt, which an unattended run
+    would sit on for hours. A ``CratekitError`` and not a ``CredentialError``,
+    so the handlers that turn a credential failure into "authenticate again"
+    pass it through with its own reason and remedy.
+    """
+
+
+class Access(StrEnum):
+    """What one recorded item answers a read of it, never its value (U1013)."""
+
+    READABLE = "readable"
+    NEEDS_APPROVAL = "needs-approval"
+    DENIED = "denied"
+    ABSENT = "absent"
+    UNREADABLE = "unreadable"
+
+
+_ACCESS_BY_STATUS = {
+    keychain_mac.OK: Access.READABLE,
+    keychain_mac.INTERACTION_NOT_ALLOWED: Access.NEEDS_APPROVAL,
+    keychain_mac.USER_CANCELED: Access.DENIED,
+    keychain_mac.ITEM_NOT_FOUND: Access.ABSENT,
+}
+
+
+def interpreter() -> str:
+    """The program macOS lists on an item's access list for this run."""
+    return os.path.realpath(sys.executable)
+
+
+def allow_command() -> str:
+    """The command that raises this interpreter's prompts, as a person types it.
+
+    The ``crate`` beside this interpreter, since another install's ``crate``
+    would ask for a different program.
+    """
+    return f"{os.path.join(os.path.dirname(sys.executable), 'crate')} keychain allow"
+
+
+def _security() -> keychain_mac.Security | None:
+    """The macOS Security calls, when the resolved backend is keyring's macOS one.
+
+    None on every other backend, which keeps keyring's own calls as before.
+    """
+    try:
+        from keyring.backends import macOS  # noqa: PLC0415 - imports on any platform
+
+        if not isinstance(keyring.get_keyring(), macOS.Keyring):
+            return None
+        return keychain_mac.MacSecurity()
+    except Exception:  # noqa: BLE001 - no Security framework is keyring's path, as before
+        return None
+
+
+def attended() -> bool:
+    """Whether a person can answer a prompt: the gates' controlling terminal test.
+
+    A job is spawned in a new session and the night by launchd, so neither
+    has one.
+    """
+    from cratekit.core import session_ack  # noqa: PLC0415 - session_ack imports widely
+
+    return session_ack.has_controlling_terminal()
+
+
+def _approval_needed(name: str, action: str) -> KeychainApprovalNeeded:
+    """The refusal for a read or save that would have prompted with nobody here."""
+    program = interpreter()
+    return KeychainApprovalNeeded(
+        Cause(
+            reason=APPROVAL_NEEDED,
+            message=(
+                f"macOS would ask before {program} may {action} the keychain item "
+                f"{name!r}, and this run has no person to answer, so it stopped at once "
+                f"rather than wait on the prompt. Nothing was read or changed"
+            ),
+            remediation=Remediation(
+                remedy=ProductRemedy.ALLOW_KEYCHAIN_ACCESS,
+                steps=(
+                    f"at the Mac, run {allow_command()} and answer Always Allow "
+                    f"for each item it asks about",
+                ),
+            ),
+            scope=Scope.RUN,
+            origin=("core", "secrets"),
+            detail={"credential": name, "interpreter": program, "action": action},
+        )
+    )
+
+
+def _mac_read(security: keychain_mac.Security, name: str, interaction: bool) -> str | None:
+    """One read through the Security calls, None when the item is absent."""
+    status, value = security.read(SERVICE, name, interaction=interaction)
+    if status == keychain_mac.OK:
+        return value
+    if status == keychain_mac.ITEM_NOT_FOUND:
+        return None
+    if status == keychain_mac.INTERACTION_NOT_ALLOWED:
+        raise _approval_needed(name, "read")
+    raise _unavailable("read", name, keychain_mac.SecurityStatus(status))
+
+
+def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | None:
+    """Update the item in place, add it only when absent, and read it back.
+
+    Never a delete and an add, which drops every program allowed to read it.
+    """
+    interaction = attended()
+    status = security.update(SERVICE, name, value, interaction=interaction)
+    if status == keychain_mac.ITEM_NOT_FOUND:
+        status = security.add(SERVICE, name, value)
+    if status == keychain_mac.INTERACTION_NOT_ALLOWED:
+        raise _approval_needed(name, "save")
+    if status != keychain_mac.OK:
+        raise CredentialBackendUnavailable(
+            f"the keychain refused to save {name!r} in place (Security status "
+            f"{status}). It was not deleted and added again instead, since that "
+            f"drops every program allowed to read it; the item holds what it held",
+            name=name,
+        )
+    return _mac_read(security, name, interaction)
+
+
+def access(*, interaction: bool) -> dict[str, Access] | None:
+    """What each recorded item answers a read by this program. Names and outcomes only.
+
+    None when the backend is not the macOS one, which keeps no per program
+    list. ``interaction`` True raises each prompt this program would meet, so
+    a person answers them at once; False asks nobody.
+    """
+    security = _security()
+    if security is None:
+        return None
+    answers: dict[str, Access] = {}
+    for name in sorted(recorded()):
+        status, _value = security.read(SERVICE, name, interaction=interaction)
+        answers[name] = _ACCESS_BY_STATUS.get(status, Access.UNREADABLE)
+    return answers
+
+
 def backend_available() -> bool:
     """A DOCTOR-only probe: does this machine resolve a backend that can store?
 
@@ -193,10 +346,14 @@ def get(name: str) -> str:
     if override:
         return override
 
-    try:
-        value = keyring.get_password(SERVICE, str(name))
-    except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
-        raise _unavailable("read", str(name), exc) from exc
+    security = _security()
+    if security is not None:
+        value = _mac_read(security, str(name), attended())
+    else:
+        try:
+            value = keyring.get_password(SERVICE, str(name))
+        except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
+            raise _unavailable("read", str(name), exc) from exc
     if not value:
         raise CredentialMissing(
             f"no credential recorded for {name!r}. Record it before running a "
@@ -232,11 +389,15 @@ def set(name: str, value: str) -> None:
             name=str(name),
         )
     with _index_locked("record"):
-        try:
-            keyring.set_password(SERVICE, str(name), value)
-            stored = keyring.get_password(SERVICE, str(name))
-        except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
-            raise _unavailable("record", str(name), exc) from exc
+        security = _security()
+        if security is not None:
+            stored = _mac_save(security, str(name), value)
+        else:
+            try:
+                keyring.set_password(SERVICE, str(name), value)
+                stored = keyring.get_password(SERVICE, str(name))
+            except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
+                raise _unavailable("record", str(name), exc) from exc
         if stored != value:
             raise _unavailable(
                 "record",
@@ -493,6 +654,8 @@ def _forget_name(name: str) -> None:
 
 
 __all__ = [
+    "APPROVAL_NEEDED",
+    "Access",
     "ENV_ALLOW_ENV_CREDENTIALS",
     "ENV_CREDENTIAL_PREFIX",
     "SERVICE",
@@ -502,13 +665,18 @@ __all__ = [
     "CredentialIndexUnusable",
     "CredentialMissing",
     "CredentialRejected",
+    "KeychainApprovalNeeded",
     "Remedy",
+    "access",
+    "allow_command",
+    "attended",
     "backend_available",
     "delete",
     "environment_value",
     "exists",
     "get",
     "get_json",
+    "interpreter",
     "recorded",
     "set",
     "set_json",

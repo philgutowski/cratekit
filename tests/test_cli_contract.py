@@ -1027,6 +1027,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U27. The wizard answers everything from the recorded file and reaches no prompt.
         "setup": [], "doctor": [], "status": [],
         "login": ["provider-session"],  # A credential is never an argument: the refusal.
+        "keychain.allow": [],  # U1013. Off the macOS keychain: nothing to allow.
         # U37. Identify refuses a missing recording before any paid call; set (U129) is lazy.
         "intake.set": _intake_set_reaching_account_gate,
         "intake.identify": [str(library / "no-such-set.mp3")],

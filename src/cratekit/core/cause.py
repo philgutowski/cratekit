@@ -676,6 +676,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # The ``core.secrets`` presence sidecar is unreadable: no answer, unlike
         # ``credential-missing`` (R-116). An OS refusal reclassifies it.
         "credential-index-unreadable": ExitCode.PRECONDITION,
+        # U1013. macOS would ask a person before this program reads or saves a
+        # keychain item, and none is here, so the run stopped instead of waiting.
+        "keychain-approval-needed": ExitCode.PRECONDITION,
         # U10. A job not in the queue, or a queue from another build. Not USAGE,
         # which is argparse's; steps, since neither fix is a command.
         "job-unknown": ExitCode.PRECONDITION,

@@ -64,6 +64,65 @@ def _check_keychain(inputs: _Inputs) -> Finding:
     )
 
 
+#: The key of the per program keychain check (U1013).
+APPROVAL_CHECK = "keychain.approval"
+
+#: Each answer in words, in the order a finding lists them.
+_ACCESS_WORDS: Mapping[secrets.Access, str] = MappingProxyType(
+    {
+        secrets.Access.NEEDS_APPROVAL: "needs approval for this program",
+        secrets.Access.DENIED: "denied to this program",
+        secrets.Access.UNREADABLE: "could not be read",
+        secrets.Access.ABSENT: "recorded here and absent from the keychain",
+        secrets.Access.READABLE: "readable",
+    }
+)
+
+
+def _check_keychain_approval(inputs: _Inputs) -> Finding:
+    """Whether this program reads each recorded item with no prompt (U1013).
+
+    Each item is read with interaction not allowed, so the check never raises
+    a prompt and never shows a value. An item macOS would ask about fails,
+    since an unattended run stops on it; the remedy is the allow command.
+    """
+    key, title = APPROVAL_CHECK, "keychain items this program may read"
+    answers = inputs.probes.keychain_access()
+    if answers is None:
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=(
+                "not asserted: this keychain backend keeps no list of the programs "
+                "allowed to read an item, so no read here waits on a prompt"
+            ),
+        )
+    program = secrets.interpreter()
+    if not answers:
+        return Finding(
+            key=key, title=title, status=Status.OK,
+            detail=f"no credential is recorded, so {program} has nothing to be allowed",
+        )
+    parts = []
+    for access, words in _ACCESS_WORDS.items():
+        names = sorted(name for name, answer in answers.items() if answer is access)
+        if names:
+            parts.append(f"{words}: {', '.join(names)}")
+    detail = f"read by {program} with no prompt allowed; " + "; ".join(parts)
+    waiting = (secrets.Access.NEEDS_APPROVAL, secrets.Access.DENIED)
+    if any(answer in waiting for answer in answers.values()):
+        return Finding(
+            key=key, title=title, status=Status.FAIL,
+            detail=(
+                f"{detail}. An unattended run stops on such an item; at the Mac, "
+                f"run {secrets.allow_command()} and answer Always Allow"
+            ),
+            remedy=Remedy.ALLOW_KEYCHAIN_ACCESS,
+        )
+    if all(answer is secrets.Access.READABLE for answer in answers.values()):
+        return Finding(key=key, title=title, status=Status.OK, detail=detail)
+    return Finding(key=key, title=title, status=Status.INFO, detail=detail)
+
+
 #: Which stored credentials each check key asks about, declared because the
 #: grouping is a decision (recognition needs both values). A test asserts every
 #: ``secrets.Credential`` appears exactly once, so none goes unchecked (P3, P4).
