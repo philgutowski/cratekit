@@ -5,14 +5,20 @@ recorded ``swipe apply`` removal took out FOR THAT VERY ANSWER is to FINISH,
 since a run that stopped after its removal committed owes the rest. One digest
 covers both, and the gate binds it.
 
-THE STANDING VOCALS ANSWERS (U999) are planned by :mod:`cratekit.swipe.vocals`
-into the same plan and the same digest, behind the same gate.
+THE SWIPED UP ROWS (U992) are planned by :mod:`cratekit.swipe.favourites`, and
+THE STANDING VOCALS ANSWERS (U999) by :mod:`cratekit.swipe.vocals`, into the
+same plan and the same digest, behind the same gate: no second gate and no
+second writer.
 
 THE ORDER, each step one the next run can tell it reached:
 
 0. the vocal My Tags each applied vocals answer adds, through the write
    layer's guarded commit, and read back; a row this pass removes gets none,
-   and a run that stops after it plans those rows as already tagged;
+   and a run that stops after it plans those rows as already tagged; then the
+   favourites placed through the backfill's writer on this handle, read back,
+   before any row leaves, so the removal's renumbering cannot move the
+   placement's own digest; a run that stops after it plans those rows as
+   already placed and settles them;
 1. the offered rows leave the collection through ``sync removed``'s guarded
    commit (:func:`cratekit.sync.removed.commit_removal`), its session record
    naming each row with the answer that removed it;
@@ -21,14 +27,18 @@ THE ORDER, each step one the next run can tell it reached:
    (:func:`cratekit.deletion.run.finish_removed`); a file the move refuses stays
    where it is and is said, and ``delete review`` offers it as any removed row's;
 3. the answers are settled in one transaction: each applied one with the record
-   of its version to come off the account's playlists, each vocals answer
-   ``applied``, each kept or no effect one with its reason. A ``left`` answer
-   stays waiting.
+   of its version to come off the account's playlists, each placed favourite
+   and each vocals answer ``applied``, each kept or no effect one with its
+   reason. A ``left`` answer stays waiting.
+
+The genre folders' Favorites are added by :func:`genre_half` after the write
+handle closes, as ``crate favorites add`` adds them: a skip is said, never a
+failure, and ``crate favorites refresh`` adds what is owed.
 
 A run that stops after step 1 or 2 plans again, finds those rows gone and
 named, and finishes them. NOTHING IS UNLINKED, by any path here.
 
-THE REHEARSAL (:func:`rehearse`) applies the tags and the removal to a scratch area's copy of
+THE REHEARSAL (:func:`rehearse`) applies the tags, the placement and the removal to a scratch area's copy of
 the database first, the library state redirected, and refuses unless the plan
 made there equals the live one; the live database is witnessed untouched before
 and after.
@@ -47,10 +57,11 @@ from typing import Any
 from cratekit.cli.output import digest_of, timestamp
 from cratekit.core import config, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
+from cratekit.favorites import add, backfill, placement
 from cratekit.intake import rehearsal
-from cratekit.swipe import answers, plan, store, vocals
+from cratekit.swipe import answers, favourites, plan, store, vocals
 from cratekit.sync import removed
-from cratekit.write import trees
+from cratekit.write import genre_favorites, trees
 
 _ORIGIN = ("swipe", "apply")
 
@@ -72,9 +83,11 @@ RECORDED_REMOVALS_KEY = "collection_removed"
 
 @dataclass(frozen=True, slots=True)
 class ApplyPlan:
-    """The swipe plan, the rows a stopped run left to finish, and one digest over both."""
+    """The swipe plan, the rows a stopped run left to finish, the favourites, and one digest over all."""
 
     swiped: plan.SwipePlan = field(default_factory=plan.SwipePlan)
+    #: Each standing favorite and its placement (U992).
+    favoured: favourites.FavouritePlan = field(default_factory=favourites.FavouritePlan)
     finishing: tuple[plan.Planned, ...] = ()
     #: Each standing vocals answer and the tags it adds (U999).
     voiced: vocals.VocalPlan = field(default_factory=vocals.VocalPlan)
@@ -98,9 +111,10 @@ class ApplyPlan:
 
     @property
     def anything(self) -> bool:
-        """Whether a row leaves the collection, a removed one is finished or a vocals answer is
-        applied: all a pass writes for. A vocals answer that adds no tag is still applied."""
-        return bool(self.offered or self.finishing or self.voiced.applied)
+        """Whether a row leaves the collection, a removed one is finished, or a favourite or a
+        vocals answer is applied: all a pass writes for. A favourite already placed, or a vocals
+        answer that adds no tag, is still applied."""
+        return bool(self.offered or self.finishing or self.favoured.placed or self.voiced.applied)
 
     @property
     def answers(self) -> tuple[plan.Planned, ...]:
@@ -109,6 +123,7 @@ class ApplyPlan:
         return (
             self.swiped.answers
             + tuple(one for one in self.finishing if one.arrival not in held)
+            + self.favoured.answers
             + self.voiced.answers
             + self.voiced.replaced
         )
@@ -127,6 +142,7 @@ def identity(planned: ApplyPlan) -> dict[str, Any]:
             {"arrival": one.arrival, "content_id": one.content_id, "session": planned.sessions[one.arrival]}
             for one in planned.finishing
         ],
+        "favourites": favourites.identity(planned.favoured),
         "vocals": vocals.identity(planned.voiced),
     }
 
@@ -183,12 +199,16 @@ def plan_apply(
         and named.get(one.arrival, ("",))[0] == one.answer.content_id
         and _gone(db, one.answer.content_id)
     )
+    favoured = favourites.plan_favourites(
+        cfg, db, declared=declared, favourites=favourites.waiting(history)
+    )
     voiced = vocals.plan_vocals(
         cfg, db, history=history,
         removing=[one.content_id for one in (*swiped.offered, *finishing)],
     )
     unsigned = ApplyPlan(
         swiped=swiped,
+        favoured=favoured,
         finishing=finishing,
         voiced=voiced,
         sessions={one.arrival: named[one.arrival][1] for one in finishing},
@@ -212,10 +232,12 @@ def undone_after_removal(
 
 
 def waiting_work(history: Sequence[answers.Recorded], records: Sequence[session.SessionRecord]) -> bool:
-    """Whether a standing dislike or vocals answer waits, or an answer a stopped pass's removal
-    names still waits."""
+    """Whether a standing dislike, favorite or vocals answer waits, or an answer a stopped pass's
+    removal names still waits."""
     named = removed_by_swipe(records)
-    return bool(plan.waiting_dislikes(history) or vocals.standing(history)) or any(
+    return bool(
+        plan.waiting_dislikes(history) or favourites.waiting(history) or vocals.standing(history)
+    ) or any(
         one.state is answers.State.WAITING and one.arrival in named for one in history
     )
 
@@ -253,6 +275,29 @@ def _remove(
     )
 
 
+def _place(
+    cfg: config.Config,
+    db: Any,
+    planned: ApplyPlan,
+    *,
+    declared: taxonomy.Taxonomy,
+    analysis_roots: Iterable[Path | str],
+) -> backfill.Backfilled | None:
+    """Step 0: the favourites placed through the backfill's writer on this handle, and read back.
+
+    The backfill plans again on this handle and refuses a digest that moved.
+    A placement that writes nothing, every row already placed, writes nothing here.
+    """
+    if not planned.favoured.writes:
+        return None
+    done = backfill.apply(
+        cfg, db, planned.favoured.added.placed, source=placement.source_name(declared),
+        analysis_roots=analysis_roots,
+    )
+    backfill.assert_read_back(done)
+    return done
+
+
 @dataclass(frozen=True, slots=True)
 class Applied:
     """What one pass did: the removal, the files, and the answers it settled."""
@@ -266,6 +311,13 @@ class Applied:
     finished: tuple[plan.Planned, ...] = ()
     #: Each removed row whose answer an undo settled while the pass ran, with its session.
     undone: tuple[tuple[answers.Answer, str], ...] = ()
+    #: The favourites applied, and the placement's write, None when nothing was written (U992).
+    favoured: tuple[plan.Planned, ...] = ()
+    placed: backfill.Backfilled | None = None
+    #: The favourites plan, whose genre adds :func:`genre_half` makes.
+    added: add.AddPlan | None = None
+    #: The favourites placed whose answer an undo settled while the pass ran.
+    unfavoured: tuple[plan.Planned, ...] = ()
     #: The vocals answers applied, and the tags written and already carried (U999).
     voiced: tuple[plan.Planned, ...] = ()
     tagged: Mapping[str, int] = field(default_factory=dict)
@@ -315,11 +367,17 @@ def apply(
     if done:
         deletion_run.assert_files_answerable(cfg, db)
     tagged = vocals.apply_tags(cfg, db, again.voiced)
-    removal = (
-        _remove(cfg, db, again, declared=declared, registry=registry, analysis_roots=analysis_roots)
-        if again.offered
-        else None
-    )
+    placed = _place(cfg, db, again, declared=declared, analysis_roots=analysis_roots)
+    try:
+        removal = (
+            _remove(cfg, db, again, declared=declared, registry=registry, analysis_roots=analysis_roots)
+            if again.offered
+            else None
+        )
+    except CratekitError as exc:
+        if placed is None:
+            raise
+        raise _placed_then(exc.cause, placed, len(again.favoured.placed)) from exc
     files = None
     if done:
         try:
@@ -349,6 +407,8 @@ def apply(
         ],
         settled=[
             *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.settled),
+            *((one.arrival, answers.State.APPLIED, "") for one in again.favoured.placed),
+            *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.favoured.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in again.voiced.applied),
             *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.voiced.settled),
         ],
@@ -356,9 +416,47 @@ def apply(
     )
     return Applied(
         removal=removal, files=files, applied=done,
-        settled=again.settled + again.voiced.settled, finished=again.finishing,
+        settled=again.settled + again.favoured.settled + again.voiced.settled,
+        finished=again.finishing,
         undone=tuple((one.dealt, sessions[one.arrival]) for one in done if one.arrival in moved),
+        favoured=again.favoured.placed, placed=placed, added=again.favoured.added,
+        unfavoured=tuple(one for one in again.favoured.placed if one.arrival in moved),
         voiced=again.voiced.applied, tagged=tagged,
+    )
+
+
+def genre_half(
+    cfg: config.Config,
+    done: Applied,
+    *,
+    declared: taxonomy.Taxonomy,
+    analysis_roots: Iterable[Path | str],
+) -> genre_favorites.AdditiveOutcome | None:
+    """The genre folders' Favorites for the favourites placed, through a write handle of their
+    own, ONCE THE PASS'S HANDLE IS CLOSED, as ``crate favorites add`` adds them, and read back.
+
+    None when no favourite was applied or the plan said the genre half adds nothing.
+    """
+    if not done.favoured or done.added is None or not done.added.genre_runs:
+        return None
+    outcome = genre_favorites.refresh_additive(cfg, declared, analysis_roots=analysis_roots)
+    if outcome.refreshed is not None:
+        genre_favorites.assert_read_back(outcome.refreshed)
+    return outcome
+
+
+def _placed_then(inner: Any, placed: backfill.Backfilled, count: int) -> CratekitError:
+    """A refusal met after the favourites were placed, said with the placement it followed."""
+    return refuse(
+        inner.reason,
+        f"{count} swiped up track(s) placed as favourites (session {placed.session_id}), and "
+        f"then the disliked rows could not be removed: {inner.message}; every answer still "
+        f"waits, so running crate swipe apply again finishes them",
+        remedy=inner.remediation.remedy,
+        steps=inner.remediation.steps,
+        origin=_ORIGIN,
+        detail={**dict(inner.detail), "favourites_session": placed.session_id},
+        inner=inner,
     )
 
 
@@ -413,6 +511,7 @@ def _rehearse_in(
             )
         with rehearsal.redirected(area):
             tagged = vocals.apply_tags(area.cfg, db, there.voiced)
+            placed = _place(area.cfg, db, there, declared=declared, analysis_roots=analysis_roots)
             done = (
                 _remove(
                     area.cfg, db, there, declared=declared, registry=registry,
@@ -437,19 +536,25 @@ def _rehearse_in(
         "removed": len(there.offered),
         "rows deleted": sum(done.deleted.values()) if done is not None else 0,
         "memberships renumbered": done.renumbered if done is not None else 0,
+        "favourites placed": len(there.favoured.added.placed.hearts) if placed is not None else 0,
         "vocal tags added": tagged["written"],
         "integrity": "ok",
     }
 
 
 def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -> dict[str, Any]:
-    """Apply the live plan's removal to a scratch area's copy first; any failure or difference refuses.
+    """Apply the live plan's placement and removal to a scratch area's copy first; any failure or
+    difference refuses.
 
     NOTHING LIVE IS WRITTEN, witnessed before and after. A pass that removes no
-    row has nothing to rehearse and says so. A failure keeps the area and names it.
+    row, places no favourite and adds no tag has nothing to rehearse and says so. A failure
+    keeps the area and names it.
     """
-    if not live.offered and not live.voiced.writes:
-        return {"rehearsed": False, "why": "no row leaves the collection and no tag is added on this pass"}
+    if not (live.offered or live.favoured.writes or live.voiced.writes):
+        return {
+            "rehearsed": False,
+            "why": "no row leaves the collection, no favourite is written and no tag is added on this pass",
+        }
     before = rehearsal.witness(cfg, ())
     area = rehearsal.open_area(cfg, run_id)
     kept = [str(path) for path in area.paths]
@@ -483,6 +588,6 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 
 __all__ = [
-    "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "identity",
-    "plan_apply", "rehearse", "removed_by_swipe", "undone_after_removal", "waiting_work",
+    "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "genre_half",
+    "identity", "plan_apply", "rehearse", "removed_by_swipe", "undone_after_removal", "waiting_work",
 ]

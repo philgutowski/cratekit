@@ -90,9 +90,16 @@ def row_ids(row: str | None, rows_file: str | None) -> tuple[str, ...]:
 
 def named_hearts(db: Any, ids: Sequence[str], when: datetime) -> tuple[backfill.OwnedHeart, ...]:
     """Each named row as a heart dated ``when``, or the refusal naming every row not live."""
+    return dated_hearts(db, [(content_id, when) for content_id in ids])
+
+
+def dated_hearts(
+    db: Any, dated: Sequence[tuple[str, datetime]]
+) -> tuple[backfill.OwnedHeart, ...]:
+    """Each named row as a heart dated by its own moment (U992), or the refusal naming every row not live."""
     hearts: list[backfill.OwnedHeart] = []
     unknown: list[str] = []
-    for content_id in ids:
+    for content_id, when in dated:
         row = db.get_content(ID=str(content_id))
         if row is None or trees.soft_delete_marker(row):
             unknown.append(str(content_id))
@@ -212,8 +219,27 @@ def plan(
     A ROW ALREADY IN ALL FAVORITES AND A DATED PLAYLIST BESIDE IT is the
     backfill's already placed: it takes no membership and only Pink.
     """
+    return plan_dated(
+        cfg, db, source=source, declared=declared, dated=[(one, when) for one in ids],
+        when=when.date().isoformat(),
+    )
+
+
+def plan_dated(
+    cfg: config.Config,
+    db: Any,
+    *,
+    source: str,
+    declared: Any,
+    dated: Sequence[tuple[str, datetime]],
+    when: str,
+) -> AddPlan:
+    """:func:`plan` with each row dated by its own moment, as a swipe up is (U992).
+
+    ``when`` is the day or days the screen names; the months are each row's own.
+    """
     home = placement.resolve_home(db, source)
-    hearts = named_hearts(db, ids, when)
+    hearts = dated_hearts(db, dated)
     in_source = placement.members(db, home.source_id)
     filed = placement.filed(db, home)
     done = frozenset(in_source & filed)
@@ -231,7 +257,7 @@ def plan(
         genre_others=others,
         genre_unread=unread,
         genre_declared=genre_favorites.favorites_class(declared) is not None,
-        when=when.date().isoformat(),
+        when=when,
     )
     if shaped.writes and shaped.genre_runs:
         # THE CHECK THE GENRE WRITE ASKS, asked before the gate whenever the genre
@@ -368,11 +394,13 @@ __all__ = [
     "ROW_UNKNOWN",
     "apply",
     "assert_read_back",
+    "dated_hearts",
     "day",
     "facts",
     "named_hearts",
     "payload",
     "plan",
+    "plan_dated",
     "predict_genre",
     "row_ids",
 ]

@@ -4943,3 +4943,51 @@ Ledger only.
 **Measured cost.** Driven in `tests/test_swipe_vocals.py`: a No on a row tagged `vox` and `male vox` writes nothing, the database byte identical, the answer waiting. A DJ's No vocals on a track the model called vocal does not move it out of `with vox` until the tag is taken off by hand in rekordbox. A workflow the card promised cannot finish, board bar (c).
 
 **Closes when:** Phillip answers the question on #1163 and a card builds the chosen way: a guard widened by exactly the My Tag link table for this one removal, rehearsed and checked at an attended sitting; or an additive `no vox` value routing reads over `vox`; or the limit is accepted and documented. The waiting answers are applied by that card.
+
+---
+
+## R-2278. No test fails when a stopped pass's finishing rows are dropped from swipe apply's file check
+
+**Found:** at review round two of #1156, U992, 2026-12-01.
+
+**The mechanism.** `swipe/apply_cli.py: swipe_apply` asks the deletion pass's check before the gate when a row is offered or a stopped one finishes, and `swipe/apply.py: apply` asks it again on the write handle when either holds. Dropping `finishing` from either condition breaks no test: a pass that only finishes stopped rows would then meet the check after the gate, or not before the files move. The gap was on `main` too, where the guard was `anything`, which then meant offered or finishing.
+
+**Measured cost.** Not driven to a failure: `finish_removed` runs the deletion pass's own checks, so a file it cannot answer still stays and is said. The cost is a refusal later than the gate says.
+
+**Closes when:** a test drives a finishing only pass with a file the check refuses. Ledger only.
+
+---
+
+## R-2279. The swipe apply rehearsal places the favourites and removes the rows, but never adds the genre Favorites
+
+**Found:** at the build of #1156, U992, 2026-12-01.
+
+**The mechanism.** `swipe/apply.py: _rehearse_in` applies the favourites' placement (`backfill.apply`) and the removal to the scratch area's copy. The genre half, `genre_favorites.refresh_additive`, runs only on the live library, after the pass's write handle closes (`swipe/apply.py: genre_half`), through a write handle of its own, as `crate favorites add` and an adoption run it. Its adds are predicted on the read handle and digested (`favorites/add.py: predict_genre`), so the gate shows them, but they are not rehearsed.
+
+**Measured cost.** Not driven to a failure. The genre half adds only, and a refusal there is a skip said with its reason (`swipe-apply-genre-skipped`), the placement standing, so `crate favorites refresh` adds what is owed. The conservative call was to run it as the two existing callers run it rather than open a second handle inside the rehearsal.
+
+**Closes when:** the rehearsal runs the genre half on the area's copy too, or the genre adds move into the pass's own handle. Ledger only.
+
+---
+
+## R-2280. A swiped up favourite joins the month of its swipe in UTC, not in the phone's own zone
+
+**Found:** at the build of #1156, U992, 2026-12-01.
+
+**The mechanism.** `swipe/favourites.py: swiped_at` reads the answer's `phone_time`, which `swipe/answers.py: phone_instant` stores as a UTC instant, and the placement files the row under that instant's month (`favorites/placeholders.py: month_label`). The phone's own offset is not kept, so a swipe late on the last evening of a month west of UTC, or early on the first morning east of it, lands in the neighbouring month. `crate favorites add --date` reads a day as UTC noon, the same rule.
+
+**Measured cost.** Not driven on a real phone. One row in the neighbouring month playlist, near a month's edge only.
+
+**Closes when:** the batch keeps the phone's offset and the month is read in it, or Phillip says UTC is the rule. Ledger only.
+
+---
+
+## R-2281. A favourite undone on the phone after a swipe apply stopped past its placement is not named
+
+**Found:** at review round one of #1156, U992, 2026-12-01.
+
+**The mechanism.** `crate swipe apply` places the favourites first (`swipe/apply.py: _place`), then removes. When the removal refuses after the placement committed, the refusal names the placement's session (`_placed_then`) and says every answer still waits. If the favorite is then undone on the phone, the next run no longer plans it (the undo retracts it), so the track stays in All Favorites, its month and its genre Favorites, and no run names it or the session whose restore takes it out. A favourite undone while a pass runs is named (`Applied.unfavoured`); this is the stopped pass variant, the analogue of `undone_after_removal` for a placement.
+
+**Measured cost.** Driven only with an injected refusal of the removal (round one's probe). The next `crate sync favorites` hearts a track the person undid, and nothing says so.
+
+**Closes when:** the plan reads the swipe placement's session records, as `removed_by_swipe` reads a removal's, and names each placed row whose favorite is no longer waiting. Ledger only.

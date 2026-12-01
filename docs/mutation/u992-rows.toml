@@ -1,0 +1,237 @@
+name = "u992"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_only_a_favorite_is_placed"
+description = "waiting: read a standing like as the favorite to place"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''                if one is not None and one.answer.kind is answers.Kind.FAVORITE'''
+new = '''                if one is not None and one.answer.kind is answers.Kind.LIKE'''
+
+[[rows]]
+id = "M2_only_a_waiting_favorite"
+description = "waiting: plan a favorite already settled again"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''                and one.state is answers.State.WAITING
+            ),
+            key'''
+new = '''                and True
+            ),
+            key'''
+
+[[rows]]
+id = "M3_the_month_is_the_swipes"
+description = "swiped_at: date the favourite by the moment of the apply"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''    return datetime.fromisoformat(answer.phone_time.replace("Z", "+00:00")).astimezone(timezone.utc)'''
+new = '''    return datetime.now(timezone.utc)'''
+
+[[rows]]
+id = "M4_a_row_marked_removed_is_no_effect"
+description = "plan_favourites: place a row rekordbox marked removed"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        if row is None or trees.soft_delete_marker(row):'''
+new = '''        if row is None:'''
+
+[[rows]]
+id = "M5_a_row_not_shown_is_left"
+description = "plan_favourites: place a row that is no longer the track the phone was shown"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        elif not plan._shown(one.dealt, row):'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "M6_no_effect_favourites_settle"
+description = "FavouritePlan.settled: settle no favourite with its reason"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        return tuple(one for one in self.answers if one.answer == plan.NO_EFFECT)'''
+new = '''        return ()'''
+
+[[rows]]
+id = "M7_writes_only_when_the_placement_writes"
+description = "FavouritePlan.writes: call an already placed favourite a write"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        return self.added is not None and self.added.placed.writes'''
+new = '''        return self.added is not None'''
+
+[[rows]]
+id = "M8_the_placement_in_the_identity"
+description = "identity: leave the placement out of the favourites' identity"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        "added": planned.added.identity() if planned.added is not None else None,'''
+new = '''        "added": None,'''
+
+[[rows]]
+id = "M9_the_answers_in_the_identity"
+description = "identity: leave the favourite answers out of the favourites' identity"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        "answers": [one.identity() for one in planned.answers],'''
+new = '''        "answers": [],'''
+
+[[rows]]
+id = "M10_the_refusal_names_the_favourites"
+description = "plan_favourites: let the placement's refusal through unnamed"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        raise _unplaceable(exc.cause, len(dated)) from exc'''
+new = '''        raise'''
+
+[[rows]]
+id = "M11_the_favourites_in_the_digest"
+description = "identity: leave the favourites out of the swipe apply digest"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        "favourites": favourites.identity(planned.favoured),
+'''
+new = ''''''
+
+[[rows]]
+id = "M12_a_favourite_is_work"
+description = "ApplyPlan.anything: a pass with only favourites writes nothing"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        return bool(self.offered or self.finishing or self.favoured.placed)'''
+new = '''        return bool(self.offered or self.finishing)'''
+
+[[rows]]
+id = "M13_a_waiting_favorite_is_waiting_work"
+description = "waiting_work: a waiting favorite alone is a no op that opens no database"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''    return bool(plan.waiting_dislikes(history) or favourites.waiting(history)) or any('''
+new = '''    return bool(plan.waiting_dislikes(history)) or any('''
+
+[[rows]]
+id = "M14_the_placement_runs"
+description = "_place: place nothing"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''    if not planned.favoured.writes:
+        return None'''
+new = '''    if True:
+        return None'''
+
+[[rows]]
+id = "M15_the_placement_read_back"
+description = "_place: ask no read back of the placement before the removal"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''    backfill.assert_read_back(done)
+    return done'''
+new = '''    return done'''
+
+[[rows]]
+id = "M16_a_refusal_after_the_placement_names_it"
+description = "apply: a removal refused after the placement says nothing of it"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        raise _placed_then(exc.cause, placed, len(again.favoured.placed)) from exc'''
+new = '''        raise'''
+
+[[rows]]
+id = "M17_a_placed_favourite_is_applied"
+description = "apply: leave each placed favourite waiting"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''            *((one.arrival, answers.State.APPLIED, "") for one in again.favoured.placed),
+'''
+new = ''''''
+
+[[rows]]
+id = "M18_a_no_effect_favourite_is_settled"
+description = "apply: leave each no effect favourite waiting"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''            *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.favoured.settled),
+'''
+new = ''''''
+
+[[rows]]
+id = "M19_an_undone_favourite_is_said"
+description = "apply: say nothing of a favourite undone while the pass ran"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        unfavoured=tuple(one for one in again.favoured.placed if one.arrival in moved),'''
+new = '''        unfavoured=(),'''
+
+[[rows]]
+id = "M20_the_genre_half_runs"
+description = "genre_half: add no genre Favorites"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''    if not done.favoured or done.added is None or not done.added.genre_runs:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "M21_the_rehearsal_places"
+description = "_rehearse_in: rehearse no placement"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''            placed = _place(area.cfg, db, there, declared=declared, analysis_roots=analysis_roots)'''
+new = '''            placed = None'''
+
+[[rows]]
+id = "M22_a_favourites_pass_is_rehearsed"
+description = "rehearse: a pass that places favourites and removes nothing is not rehearsed"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''    if not (live.offered or live.favoured.writes):'''
+new = '''    if not live.offered:'''
+
+[[rows]]
+id = "M23_the_file_check_only_for_files"
+description = "swipe_apply: ask the deletion pass's check of a pass that moves no file"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        if planned.offered or planned.finishing:'''
+new = '''        if planned.anything:'''
+
+[[rows]]
+id = "M24_the_gate_shows_the_favourites"
+description = "facts: show no favourite at the gate"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''        "favourites": [f"{shown(one)} (into {into(one)})" for one in planned.favoured.placed],'''
+new = '''        "favourites": [],'''
+
+[[rows]]
+id = "M25_the_verb_runs_the_genre_half"
+description = "swipe_apply: run no genre half after the pass"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_favourites.py", "tests/test_swipe_apply.py"]
+old = '''    genre = engine.genre_half(cfg, done, declared=asked["declared"], analysis_roots=roots)'''
+new = '''    genre = None'''
