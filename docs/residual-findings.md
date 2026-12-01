@@ -4229,3 +4229,68 @@ refuses, and each zero guard has a test. Ledger only.
 **Measured cost.** Driven by the round two review with a stand in encoder failing on "No space left on device" after the modification time moved: the row's clip and cover were removed and the run listed the row failed, saying so. The next successful run cuts it again; no source is touched. A real full disk was not driven.
 
 **Closes when:** a failure that is not the file's keeps the earlier clip, for example by telling a decode failure from an encode or system failure. Ledger only.
+
+---
+
+## R-2233. A job's total failure refusal says retry later while the job's record says crate job resume
+
+**Found:** at the build of R-2190, #1170, 2026-12-01.
+
+**The mechanism.** `jobs.evidence_or_raise` gives a retryable total failure the
+`retry-later` remedy, while `jobs_drive._failure_verdict` records the same
+job's verdict with `resume-job`. `jobs_drive.drive` raises the first after
+recording the second, fresh job or resumed. #1170's scenario asked that the
+refusal name `crate job resume` as the record does; that clause is not met,
+since `tests/test_jobs.py::test_an_all_failed_job_that_includes_a_retryable_cause_stays_retryable`
+has pinned `retry-later` since U10 and changing it for a resume alone would
+make a fresh refusal and a resumed one disagree.
+
+**Measured cost.** Driven at the review of R-2190 through `acquire download`:
+a total failure of two 429s prints "no-evidence ... fix: the provider is
+unavailable; retry later", exit 1, while the record, and asking the same verb
+again, says "fix: crate job resume <id>", exit 41. When the last item failed
+for a broken adapter the text still blames the provider. Not false, since a
+later resume works, but two answers for one job disagree on what to type.
+
+**Closes when:** a total failure from the job engine names the resume its
+record names, fresh and resumed alike, with the U10 pin re-pinned. Ledger
+only: "retry later" is a weaker instruction, not a false one, so it misses the
+board bar; the review leaned the other way.
+
+---
+
+## R-2234. Three docstrings outside the job engine say every attempted item failing always raises
+
+**Found:** at the review of R-2190, #1170, 2026-12-01.
+
+**The mechanism.** Since R-2190 a run that fails every item it claims, after
+an earlier run of the same job landed one, returns the job failed rather than
+raising `no-evidence`. `cli/handlers.py` (`run_job`), `cli/__init__.py`
+(`Context.run_job`) and a comment in `label/cli.py` still say the engine
+raises whenever every attempted item failed. `jobs_drive.drive`'s own
+docstring was corrected; these three are outside that unit's files.
+
+**Measured cost.** None at the command line: every caller of `run_job` calls
+`raise_for_state` after the drive, so no verb exits OK. A reader of the code
+is told something the engine no longer always does.
+
+**Closes when:** the three say a total failure reads every run of the job.
+Ledger only.
+
+---
+
+## R-2235. Two terms of a resume's total failure refusal can never change its outcome
+
+**Found:** at the review of R-2190, #1170, 2026-12-01.
+
+**The mechanism.** In `jobs_drive.drive` the refusal's `attempted` adds
+`landed_earlier`, which matters only when it is above zero, and then
+`succeeded` is too and `evidence_or_raise` returns before reading `attempted`.
+The guard `verdict is not None` can never be false there, since the FAILED
+transition always records a cause. Both are equivalent mutants, kept for the
+count's honesty and the type checker.
+
+**Measured cost.** None: listed so a later mutation table does not read them
+as gaps in the tests.
+
+**Closes when:** either is removed, or is read as equivalent. Ledger only.
