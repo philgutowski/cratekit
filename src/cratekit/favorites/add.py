@@ -176,7 +176,8 @@ def predict_genre(
     cannot be planned until the placement fills it, which is said. ANY OTHER
     REFUSAL, A TREE ON THE BRIDGE AMONG THEM, IS THE VERB'S, before the gate.
     """
-    if genre_favorites.favorites_class(declared) is None:
+    sub = genre_favorites.favorites_class(declared)
+    if sub is None:
         return (), 0, ""
     registry = tree_registry.read(cfg)
     try:
@@ -185,10 +186,7 @@ def predict_genre(
         if exc.cause.reason != genre_favorites.SOURCE_MISSING:
             raise
         # NOT THE REFUSAL'S SENTENCE: the source is empty until the placement fills it.
-        return (), 0, "All Favorites holds no live track until this placement fills it"
-    # THE CHECK THE GENRE WRITE ASKS, asked before the gate, so an unconverged
-    # tree refuses the verb rather than skip the genre half after the placement.
-    convergence.assert_tree_writable(cfg, db, plan.tree_id, registry)
+        return (), 0, f"{sub.signal_playlist!r} holds no live track until this placement fills it"
     wanted = frozenset(named)
     after = frozenset(favourites) | wanted
     adds: list[GenreAdd] = []
@@ -235,6 +233,12 @@ def plan(
         genre_declared=genre_favorites.favorites_class(declared) is not None,
         when=when.date().isoformat(),
     )
+    if shaped.writes and shaped.genre_runs:
+        # THE CHECK THE GENRE WRITE ASKS, asked before the gate whenever the genre
+        # half will run, an empty source included, so an unconverged tree refuses
+        # the verb rather than skip the genre half after the placement. A plan
+        # that writes nothing, or whose genre half adds nothing, is not refused.
+        convergence.assert_tree_writable(cfg, db, declared.tree.id, tree_registry.read(cfg))
     return spine.digested(shaped)
 
 

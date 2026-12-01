@@ -221,12 +221,12 @@ new = '''    if False:
 
 [[rows]]
 id = "M24_unconverged_after_the_gate"
-description = "predict_genre: drop the tree writable check, so an unconverged tree passes the gate and the genre half is skipped after the placement"
+description = "plan: drop the tree writable check, so an unconverged tree passes the gate and the genre half is skipped after the placement"
 file = "src/cratekit/favorites/add.py"
 surface = "user"
 tests = ["tests/test_favorites_add.py"]
-old = '''    convergence.assert_tree_writable(cfg, db, plan.tree_id, registry)'''
-new = '''    pass'''
+old = '''        convergence.assert_tree_writable(cfg, db, declared.tree.id, tree_registry.read(cfg))'''
+new = '''        pass'''
 
 [[rows]]
 id = "M25_pink_missing_unsaid"

@@ -53,7 +53,7 @@ def _idle(planned: add.AddPlan, source: str) -> str:
         else "each is Pink or carries a colour a person chose"
     )
     return (
-        f"{len(planned.asked)} row(s) asked for: each is in {source!r} and a month "
+        f"{len(planned.asked)} row(s) asked for: each is in {source!r} and a dated "
         f"playlist beside it, {colour}, and no genre Favorites would take it; "
         f"nothing was written"
     )

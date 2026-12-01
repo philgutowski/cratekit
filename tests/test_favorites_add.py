@@ -355,6 +355,47 @@ def test_an_unconverged_tree_refuses_before_the_gate(home, cfg, db):
     assert _memberships(cfg) == before
 
 
+def test_an_unconverged_tree_with_all_favorites_empty_refuses_before_the_gate(home, cfg, db):
+    """Round two's driven case: the genre half runs after an empty source fills, so it is asked."""
+    from cratekit.core import convergence
+    from tests.test_genre_favorites import TREE
+    _folder_id, source_id = home
+    rb_writer.remove_memberships(db, db.get_playlist(ID=source_id), ["2"])
+    db.session.commit()
+    convergence.mark_unconverged(cfg, [TREE], reason="test")
+    _closed(db)
+    before = _memberships(cfg)
+    code, refused = drive([*VERB, "1", "--date", NOV])
+    assert code != int(ExitCode.DECISION_REQUIRED), refused
+    assert "gate" not in refused["cause"]["detail"]
+    assert _memberships(cfg) == before
+
+
+def test_an_unconverged_tree_does_not_refuse_a_row_that_takes_nothing(home, tree, cfg, db):
+    from cratekit.core import convergence
+    from tests.test_genre_favorites import TREE
+    folder_id, source_id = home
+    _colour(db, "2", PINK_ID)
+    tree.playlist(DEEP, "2026-10", "2", parent=db.get_playlist(ID=folder_id))
+    db.add_to_playlist(db.get_playlist(ID=source_id), "3")
+    db.session.commit()
+    convergence.mark_unconverged(cfg, [TREE], reason="test")
+    _closed(db)
+    code, acted = drive([*VERB, "2", "--date", NOV])
+    assert code == int(ExitCode.OK) and acted["outcome"] == "no_op", acted
+
+
+def test_a_row_filed_in_undated_is_said_to_be_in_a_dated_playlist(home, tree, cfg, db):
+    folder_id, _source_id = home
+    _colour(db, "2", PINK_ID)
+    tree.playlist(DEEP, "Undated", "2", parent=db.get_playlist(ID=folder_id))
+    _closed(db)
+    code, acted = drive([*VERB, "2", "--date", NOV])
+    assert code == int(ExitCode.OK) and acted["outcome"] == "no_op", acted
+    said = acted["warnings"][0]["message"]
+    assert "a dated playlist beside it" in said and "month" not in said
+
+
 def test_a_row_rekordbox_removed_names_no_live_track(home, cfg, db):
     db.get_content(ID="3").rb_local_deleted = 1
     db.session.commit()
