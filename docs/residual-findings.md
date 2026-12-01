@@ -234,3 +234,83 @@ while a record is unreadable. Ledger only.
 **Measured cost.** Driven only by a monkeypatch that runs the revoke inside `settle_pass`; two real processes were not raced. A person pays a false verdict and warning, and the track stays on the account's playlists. A revoke between the gate and the approval, or during the rehearsal, was driven and is safe (no op, or a stale decision with nothing written).
 
 **Closes when:** `settle_pass` treats an answer kept with `REVOKED` after its removal as applied, or the revoke and the apply pass share a store lock, with a test of the interleaving. Ledger only: no row or file is lost, the removal itself was approved at the gate.
+
+---
+
+## R-2293. The unattended apply is one run at a time within one service process, not across processes
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `swipe/auto_apply.py`'s `Runner` holds its one run at a
+time with an in process lock. A second `crate swipe serve` on another port, or
+a person running `crate swipe apply` at a terminal while the app's run is
+under way, is not held back by it, and the app does not read the sibling run
+warning that approving both would race two writes.
+
+**Measured cost.** Not driven with two processes. The write handle replans and
+refuses a moved digest (`decision-stale`), and the destructive session's own
+lock stands between two writers, so the second is refused rather than racing;
+the cost expected is a wait said as plan refused.
+
+**Closes when:** a library scoped file lock is held around `run_once`, or a
+test with two processes shows the second refused with nothing written. Ledger
+only.
+
+---
+
+## R-2294. The unattended run's rehearsal redirects the process environment while the service's routes keep answering
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `crate swipe serve` now dispatches `swipe apply` in its own
+process, on the runner's thread. The rehearsal (`intake/rehearsal.py`,
+`redirected`) sets the configuration and state directories in `os.environ` and
+resets the configuration cache for the whole process, while the HTTP threads
+keep answering phones.
+
+**Measured cost.** None found: the routes read the clip folder, the answers
+store and the taxonomy from paths fixed when the service started. Not driven
+with a request landing inside a rehearsal.
+
+**Closes when:** the run is dispatched in a child process, or the routes pause
+while a run rehearses, or a test lands a request inside a rehearsal and reads
+the right store. Ledger only.
+
+---
+
+## R-2295. A swipe serve killed by SIGTERM or SIGHUP stops an unattended run wherever it is
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `swipe/serve_cli.py` joins the runner when the service
+stops on Ctrl-C, and the runner's thread is not a daemon, so a normal stop
+lets a run under way finish. A SIGTERM or SIGHUP (a terminal window closed, a
+launch agent stopped) has no handler and ends the process mid run.
+
+**Measured cost.** Not driven. A run cut after rows left the collection is
+finished by the next run, as a stopped `swipe apply` is (U991's finishing
+path); a run cut inside the database write is the write handle's own
+transaction.
+
+**Closes when:** `swipe serve` turns SIGTERM and SIGHUP into the same stop as
+Ctrl-C, or a test kills a run mid pass and the next run finishes it. Ledger
+only.
+
+---
+
+## R-2296. An unattended run that waits at its gate leaves its run record open
+
+**Found:** building #1158, U994, 2026-12-01.
+
+**The mechanism.** Every unattended run asks `swipe apply --unattended`,
+which records a run at its gate; when the answer as `app` is then refused (the
+plan moved, rekordbox opened), the run keeps its recorded answer and is never
+continued. The next batch starts a new run, so these accumulate under the
+runs directory.
+
+**Measured cost.** Not driven over time. Each is a small file; an answer bound
+to its digest cannot apply a moved plan, and `crate run retire` takes old
+gates away.
+
+**Closes when:** the service retires the runs it leaves, or a sitting's
+`crate run retire` is shown to take them. Ledger only.
