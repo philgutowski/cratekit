@@ -1002,7 +1002,7 @@ LATER_VERBS: tuple[Entry, ...] = (
     ),
     Entry(
         name="swipe.plan",
-        summary="say what each waiting dislike would do: offered for removal, kept and by what, or left",
+        summary="say what each row's standing dislike would do: offered for removal, kept and by what, or left",
         module="cratekit.swipe.cli", builder="build_plan", handler_key="swipe.plan",
         # U990. A plan only: a read only copy of the database, nothing written,
         # no gate; ``swipe apply`` (U991) removes what it offers.

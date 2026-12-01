@@ -1374,12 +1374,17 @@ that digest for the gate now (U962). The menu bar app answers as the actor
 acknowledgment only by the ages rule a session's answer takes.
 
 ### Playlist of yours
-A live playlist membership outside every tree Cratekit made (U990): not the
-intake tree, not the routing tree with its genre folders and their Favorites,
-not a recorded twin of an account playlist, and not All Favorites with the
-dated playlists beside it. It keeps a row from removal in `sync removed` and
-`swipe plan`. A playlist that cannot be proved Cratekit's is a person's, and a
-label year playlist still counts as one (R-1823).
+A live playlist membership that keeps a row from removal because Cratekit
+cannot show it made the playlist. For `swipe plan` (U990) it is any playlist
+outside the intake tree, the routing tree with everything under it, every
+recorded twin of an account playlist, and the playlist All Favorites with the
+playlists beside it whose names file by date (a month, `Undated`, a quarter),
+so a playlist made by hand under one of those trees, or named like a month
+beside All Favorites, counts as Cratekit's. For `sync removed` it is narrower
+by one: only the twin of the playlist the track was taken off is excluded, and
+All Favorites is a playlist of yours. Either way a playlist that cannot be
+proved Cratekit's is a person's, and a label year playlist still counts as one
+(R-1823).
 
 ### Swipe answer
 What one paired phone said about one row (U985): a like, dislike, skip,

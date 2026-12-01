@@ -1414,19 +1414,25 @@ crate swipe plan
 - **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
   its reason. The answers live in `.cratekit/local/swipe/`, a restore
   leaves them as they are, and a fork starts without them.
-- **What a dislike would do.** `crate swipe plan` answers every waiting
-  dislike against a read only copy of the database and writes nothing: `no
-  effect` when the row is already gone, `left` when the row is no longer the
-  track the phone was shown or two rows claim its file, `kept` when a playlist
-  of yours holds it (each named) or a table rekordbox's removal was never
-  measured on names it, and otherwise `offered` for removal. Only a playlist
-  made by hand protects a track: the intake tree, the routing tree with its
-  genre Favorites, a recorded twin, All Favorites and its month playlists keep
-  nothing, so a favourite can be offered. A playlist Cratekit cannot prove its
-  own keeps the row, and a label year playlist still does. The plan carries a
+- **What a dislike would do.** `crate swipe plan` answers each row's
+  standing dislike, the one the latest rule picks, against a read only copy
+  of the database and writes nothing to it: `no effect` when the row is
+  already gone, `left` when the row is no longer the track the phone was
+  shown, two rows claim its file, or its file resolves to no row of its own
+  (a file outside the library, say), `kept` when a playlist of yours holds it
+  (each named) or a table rekordbox's removal was never measured on names it,
+  and otherwise `offered` for removal. A playlist counts as Cratekit's, and
+  protects nothing, when it is in the intake tree or the routing tree (genre
+  Favorites included, and anything under either root), is a recorded twin,
+  or is All Favorites or a playlist beside it named by date (a month,
+  `Undated`, a quarter); so a favourite can be offered, and a playlist of your
+  own made under one of those trees or named like a month beside All
+  Favorites does not protect a track. A playlist Cratekit cannot prove its own
+  keeps the row, and a label year playlist still does. The plan carries a
   digest and the count of memberships a removal would renumber; it refuses,
   `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be
-  shown whole. No service is called.
+  shown whole. No service is called, and like the other two verbs it makes
+  the answers store when there is none.
 
 ### Organize
 

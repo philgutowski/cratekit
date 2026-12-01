@@ -230,8 +230,39 @@ def test_a_drifted_row_is_left(tree, cfg):
 def test_a_removed_or_missing_row_is_no_effect(tree, cfg):
     _sql(cfg, "UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '1'")
     shown = _plan(tree, _dislike(cfg, "1"), _dislike(cfg, "77", arrival=2)).answers
-    assert [(one.answer, one.why) for one in shown] == [(plan.NO_EFFECT, plan.ALREADY_REMOVED)] * 2
-    assert plan.NO_EFFECT == str(answers.State.NO_EFFECT)
+    assert [(one.answer, one.why) for one in shown] == [("no effect", plan.ALREADY_REMOVED)] * 2
+
+
+def test_a_row_whose_artist_moved_is_left_and_edge_whitespace_is_not_a_move(tree, db, cfg):
+    dealt = _dislike(cfg, "1")
+    moved = dataclasses.replace(dealt, answer=dataclasses.replace(dealt.answer, artist="Someone"))
+    (answered,) = _plan(tree, moved).answers
+    assert (answered.answer, answered.why) == (plan.LEFT, plan.NOT_SHOWN)
+    db.get_content(ID="1").Title = "track 1 "
+    db.session.commit()
+    assert _one(tree).answer == plan.OFFERED
+
+
+def test_a_row_whose_file_is_outside_the_library_is_left(tree, cfg):
+    _sql(cfg, "UPDATE djmdContent SET FolderPath = '/elsewhere/track 1.flac' WHERE ID = '1'")
+    dealt = _dislike(cfg, "1")
+    outside = dataclasses.replace(dealt, answer=dataclasses.replace(dealt.answer, location="/elsewhere/track 1.flac"))
+    (answered,) = _plan(tree, outside).answers
+    assert (answered.answer, answered.why) == (plan.LEFT, plan.NOT_ITS_FILE)
+
+
+def test_a_row_only_under_a_native_intake_root_is_offered(tree, db, cfg):
+    intake = rb_writer.ensure_folder(db, DECLARED.intake.display)
+    db.session.commit()
+    _hand_made(db, "Batch", "1", parent=intake)
+    both = tree_registry.Registry((
+        tree.registry.record(TREE),
+        tree_registry.TreeRecord(
+            tree_id=DECLARED.intake.id, mode=tree_registry.Mode.DATABASE, cutover_on=date(2026, 10, 9),
+            root_id=str(intake.ID), source=tree_registry.DerivationSource.TAXONOMY),
+    ))
+    assert _one(tree, registry=both).answer == plan.OFFERED
+    assert _one(tree).answer == plan.KEPT
 
 
 def test_a_row_whose_file_a_second_row_claims_is_left(tree, cfg):
@@ -291,6 +322,7 @@ class _Nameless:
 
     ContentID = None
     PlaylistID = "1"
+    rb_local_deleted = 0
 
 
 @pytest.mark.parametrize("shape", ["long", "uncounted", "broken", "no row"])
@@ -310,6 +342,29 @@ def test_a_walk_that_cannot_be_proved_whole_refuses(tree, db, monkeypatch, shape
 
 
 # The digest and the renumbering
+
+
+def test_a_removed_membership_naming_no_row_is_counted_and_refuses_nothing(tree, cfg):
+    tree.playlist(DEEP, "Med", "1")
+    _sql(cfg, "INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, rb_local_deleted) "
+              "VALUES ('husk', '424242', NULL, 1, 1)")
+    assert _one(tree).answer == plan.OFFERED
+
+
+def test_the_digest_reads_the_memberships_not_the_order_they_were_walked(tree, db):
+    first = tree.playlist(DEEP, "Med", "1")
+    tree.playlist(DEEP, "High", "1")
+    before = _plan(tree, _dislike(tree.cfg, "1")).digest
+    (held,) = [row for row in db.get_playlist_songs(PlaylistID=str(first.ID))]
+    db.session.delete(held)
+    db.session.commit()
+    db.add_to_playlist(first, "1")
+    db.session.commit()
+    assert _plan(tree, _dislike(tree.cfg, "1")).digest == before
+
+
+def test_the_digest_covers_the_renumbering():
+    assert plan.digested(plan.SwipePlan(renumbered=1)).digest != plan.digested(plan.SwipePlan()).digest
 
 
 def test_the_digest_is_stable_and_moves_when_a_membership_moves(tree, db):

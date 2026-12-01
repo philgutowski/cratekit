@@ -3,8 +3,10 @@
 ``record`` reads a versioned batch file, the seam the phone service and the
 tests both use, and records it whole or refuses it whole. ``verdicts`` lists the
 answers by state. Neither opens a rekordbox database nor writes anything
-outside the module's own store. ``plan`` (U990) answers each waiting dislike on
-a read only copy of the database and writes nothing at all.
+outside the module's own store. ``plan`` (U990) answers each row's standing
+dislike on a read only copy of the database and writes nothing to it; like
+the other two it makes the answers store when there is none. ``plan`` is
+imported where the verb runs, so the other two load nothing of rekordbox's.
 
 Layer note: MODULES. It imports ``cratekit.cli.output`` (FOUNDATION by KTD25)
 and nothing else of the command line layer.
@@ -19,7 +21,7 @@ from typing import Any
 from cratekit.cli.output import Envelope, timestamp
 from cratekit.core import active_taxonomy, config
 from cratekit.core.cause import Outcome, refuse
-from cratekit.swipe import answers, plan, store
+from cratekit.swipe import answers, store
 
 _ORIGIN = ("swipe", "cli")
 
@@ -110,8 +112,10 @@ def build_plan(parser: argparse.ArgumentParser, entry: Any) -> None:
     parser.set_defaults(_handler=plan_verb)
 
 
-def payload(planned: plan.SwipePlan) -> dict[str, Any]:
-    """The plan as the envelope carries it: one item per waiting dislike, its answer the action."""
+def payload(planned: Any) -> dict[str, Any]:
+    """The plan as the envelope carries it: one item per standing dislike, its answer the action."""
+    from cratekit.swipe import plan
+
     return {
         "digest": planned.digest,
         "items": [{"action": one.answer, **one.identity()} for one in planned.answers],
@@ -127,6 +131,7 @@ def payload(planned: plan.SwipePlan) -> dict[str, Any]:
 def plan_verb(ctx: Any) -> Envelope:
     """Answer each waiting dislike on a read only copy of the database. Writes nothing."""
     from cratekit.core import rb_writer, session, tree_registry
+    from cratekit.swipe import plan
 
     cfg = config.load()
     with store.open_store(cfg) as held:

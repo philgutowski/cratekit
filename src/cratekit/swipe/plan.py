@@ -1,4 +1,4 @@
-"""What ``crate swipe apply`` would do with each waiting dislike, and why (U990).
+"""What ``crate swipe apply`` would do with each row's standing dislike, and why (U990).
 
 A dislike a phone sent is answered against a read only copy of the library,
 the first answer that holds:
@@ -183,8 +183,10 @@ def held_memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tup
     """Each row's live memberships in playlists not marked removed, as (playlist id, name), PROVED COMPLETE.
 
     The whole membership table is walked and must reach the count the database
-    declares. A membership naming no row refuses, and one whose playlist row is
-    missing is kept as a playlist named by its id.
+    declares. A live membership naming no row refuses, as ``deletion.library``
+    refuses one; one marked removed is counted and holds nothing. One whose
+    playlist row is missing is kept as a playlist named by its id. Each row's
+    playlists come in id order, so the digest reads the set, not the walk's order.
     """
     wanted = {str(one) for one in content_ids}
     rows = db.get_playlist_songs()
@@ -194,6 +196,8 @@ def held_memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tup
     try:
         for row in rows:
             walked += 1
+            if rb_writer.membership_removed(row):
+                continue
             content_id = str(getattr(row, "ContentID", "") or "")
             if not content_id:
                 raise _incomplete(
@@ -201,7 +205,7 @@ def held_memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tup
                     "holds cannot be read; no dislike is planned over a membership nobody can address",
                     {"walked": walked},
                 )
-            if content_id in wanted and not rb_writer.membership_removed(row):
+            if content_id in wanted:
                 found.setdefault(content_id, []).append(str(row.PlaylistID))
     except CratekitError:
         raise
@@ -222,7 +226,7 @@ def held_memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tup
     held: dict[str, tuple[tuple[str, str], ...]] = {}
     for content_id, ids in found.items():
         live: list[tuple[str, str]] = []
-        for playlist_id in dict.fromkeys(ids):
+        for playlist_id in sorted(set(ids)):
             row = playlists.get(playlist_id)
             if row is None:
                 live.append((playlist_id, ""))
@@ -233,7 +237,9 @@ def held_memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tup
 
 
 def _same_text(shown: str, now: Any) -> bool:
-    return unicodedata.normalize("NFC", shown) == unicodedata.normalize("NFC", str(now or ""))
+    """One field as the phone was shown it and as the row holds it, in one Unicode form, edges
+    trimmed, since a batch's fields are trimmed when recorded."""
+    return unicodedata.normalize("NFC", shown.strip()) == unicodedata.normalize("NFC", str(now or "").strip())
 
 
 def _shown(answer: answers.Answer, row: Any) -> bool:
@@ -241,8 +247,8 @@ def _shown(answer: answers.Answer, row: Any) -> bool:
     return (
         _same_text(answer.artist, getattr(row, "ArtistName", ""))
         and _same_text(answer.title, getattr(row, "Title", ""))
-        and locations.norm_for_compare(answer.location)
-        == locations.norm_for_compare(str(getattr(row, "FolderPath", "") or ""))
+        and locations.norm_for_compare(answer.location.strip())
+        == locations.norm_for_compare(str(getattr(row, "FolderPath", "") or "").strip())
     )
 
 
