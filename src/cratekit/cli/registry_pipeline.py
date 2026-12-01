@@ -424,7 +424,16 @@ PIPELINE_VERBS: tuple[Entry, ...] = (
             # The ratio the verb refuses on, unmapped rows tag nothing (R-372).
             "library.paths_resolved",
         ),
-        gates=(CLOUD_SYNC_UNREADABLE_GATE,),
+        gates=(
+            GateSpec(
+                name="metadata.mytags-vocals.confirm", options=("apply", "abort"),
+                prompt="Add these vocal My Tags to the library?",
+                #: Explicit (R34): a write to rows of a live library, bound to the
+                #: plan's digest so a rehearsal on a copy can be compared (U1030).
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
         #: My Tags, not content columns, so U21's per field policy does not apply.
     ),
 )
