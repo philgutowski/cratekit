@@ -1939,3 +1939,51 @@ driven; no verb writes a list as a verb, so reachability is unmeasured.
 **Measured cost.** Not driven on iOS. Emulated in Chromium by `frame_standalone`.
 
 **Closes when:** the Home Screen app on Phillip's iPhone shows the four buttons just above the home indicator. Ledger only.
+
+---
+
+## R-2408. A mytags-vocals apply answer is never spent, so the same run writes again with no new answer
+
+**Found:** at the review of #1268, U1030, 2026-12-01.
+
+**The mechanism.** The confirm gate's digest covers the cut and the planned items, never what the library already holds, so it is equal before and after its own apply. Continuing the same run again after the tags were taken off writes them back with no new answer, and a second session record. `gates.record` lets a later answer replace a recorded `abort` on any gate, this one included.
+
+**Measured cost.** Driven with a SQL delete standing in for a hand in rekordbox, then the same run continued: exit 0, 2 written. Replaying an old run is a deliberate act, and a fresh run would show the same screen and write the same rows, so the reachability through a person is unmeasured.
+
+**Closes when:** an applied gate is spent, so a later continue of the same run asks again. Ledger only.
+
+---
+
+## R-2409. A mytags-vocals run whose plan empties after its gate keeps reading as waiting at that gate
+
+**Found:** at the review of #1268, U1030, 2026-12-01.
+
+**The mechanism.** `metadata mytags-vocals --apply` returns before the gate when the plan adds no value. A run stopped at the gate whose plan then empties (a vocal reading lowered) continues OK with nothing to write, but the run record keeps `open_gate` and its kept screen, and an answered `apply` stays recorded and binds a later equal plan. Since the fix round, a plan that a hand No empties after its `apply` answer also returns OK with nothing written, where round one's head refused it `decision-stale`: the early return sits before `ctx.gate.require`, so the digest is never compared.
+
+**Measured cost.** `run show` and the sibling warning name a gate the verb no longer asks. No write is wrong. Driven at the review.
+
+**Closes when:** the verb settles the open gate when it returns early over an empty plan. Ledger only.
+
+---
+
+## R-2410. A mytags-vocals abort cannot settle while rekordbox runs, and an apply reads every file's vocal tags three times
+
+**Found:** at the review of #1268, U1030, 2026-12-01.
+
+**The mechanism.** The plan before the gate is read through a write intent open, so a running rekordbox or an unreadable cloud sync state stops `--apply` where it did before U1030. The cost is that a recorded `abort` continued while rekordbox runs refuses `rekordbox-running` rather than ending `no_op`, and since the fix round read the backup acknowledgment before the plan, an `abort` continued after the acknowledgment lapsed refuses `backup-acknowledgment-missing` (exit 32) too; `analyze adopt` has the same shape. And an apply walks the tags three times: once at the gate stop, and twice on the continue (the plan before the gate, then the plan again on the write handle), where main walked once.
+
+**Measured cost.** Driven on a one row fixture: three reads of `voxlevel` per apply. Time on the real library is unmeasured. The abort refusal writes nothing.
+
+**Closes when:** the continue skips the first walk when its answer is `abort`, or the time on the real library is measured and found small. Ledger only.
+
+---
+
+## R-2411. The write.cloudsync.unreadable gate takes an answer that no verb opening the library reads
+
+**Found:** at the review of #1268, U1030, 2026-12-01; present on main before it.
+
+**The mechanism.** `crate run decide RUN write.cloudsync.unreadable proceed` is accepted with exit 0, but the continue refuses `cloud-sync-unreadable` again: the open's canary (`rb_writer.assert_cloud_sync_readable`) is reached with `force_cloud_canary` false, and no caller outside `rb_writer.py` passes it from the recorded answer. Driven on `metadata mytags-vocals --apply`; `_open` there is unchanged by U1030, so the shape is main's, and other verbs declaring the gate were not driven.
+
+**Measured cost.** A person who answers `proceed` is refused again and cannot finish the write until the settings file reads. The refusal is honest and writes nothing; the cost is a declared answer that does nothing.
+
+**Closes when:** a verb declaring the gate reads its recorded `proceed` into the open, or the gate is dropped from the entries whose open cannot take it. Ledger only, since the write it would allow is the risky one.
