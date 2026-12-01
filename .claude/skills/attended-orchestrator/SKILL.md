@@ -1,6 +1,6 @@
 ---
 name: attended-orchestrator
-description: Run a whole attended sitting on Phillip's Mac from one session. Reads the board for every open attended card, runs the standing macOS battery once, groups the cards into the sweeps on copies, the rekordbox settlements, one sync pass and its visit, drives rekordbox and app dialogs with desktop control, launches its own headless worker sessions for everything else through files in the ignored state folder, records and closes each card, and asks Phillip nothing. Use when Phillip says /attended-orchestrator, run the attended work, work the attended cards, or start an attended sitting.
+description: Run a whole attended sitting on Phillip's Mac from one session. Reads the board for every open attended card, runs the standing macOS battery once, groups the cards into the sweeps on copies, the rekordbox settlements, one sync pass and its visit, drives rekordbox and app dialogs with desktop control, launches its own headless worker sessions for everything else through files in the ignored state folder, records and closes each card, and asks Phillip only at the start, one setup step at a time, for what it needs to finish the most. Use when Phillip says /attended-orchestrator, run the attended work, work the attended cards, or start an attended sitting.
 ---
 
 # The attended sitting
@@ -16,20 +16,24 @@ worker sessions, so the long and noisy work happens outside its own context.
 nothing else (CLAUDE.md, the standing constraints). A cloud session, a job
 and a test never run this skill.
 
-**Ask nothing.** Phillip's standing instruction, given 2026-11-21: "Don't
-ask me any more questions just follow your recommendations until I say
-otherwise." Unless he has since withdrawn it (check project memory or the
-latest sitting record, and assume it holds), wherever a card, a skill or
-METHOD would put a question to him, take the recommended option, or the
-most conservative one when none is named, write the decision and why into
-the sitting record, STATE.md and a Progress comment on the card, and carry
-on. Leave for him only the steps that physically need him (hardware he must
-plug in or carry) or that the permission system refuses; those go in the
-closing report, never as a wait. Here the skill departs from CLAUDE.md's
-stop, which takes the conservative call: in a sitting the recommendation
-wins, by that instruction, and the record says which was taken. Only the
-orchestrator takes the recommendation; a worker still takes the
-conservative reading, as `WORKER.md` says.
+**Ask at the start, then nothing.** Phillip set the shape on 2026-12-01:
+every sitting opens with readiness, section 1a, where the session lays out
+what the sitting needs from him and asks for each missing piece, one step at
+a time, until all are in place or he says to begin with what it has. After
+that his standing instruction of 2026-11-21 governs: "Don't ask me any more
+questions just follow your recommendations until I say otherwise." Unless he
+has since withdrawn it (check project memory or the latest sitting record,
+and assume it holds), wherever a card, a skill or METHOD would put a
+question to him once the sitting has begun, take the recommended option, or
+the most conservative one when none is named, write the decision and why
+into the sitting record, STATE.md and a Progress comment on the card, and
+carry on. A need for his hand found later (a keychain prompt, the drive
+gone) is one short notification naming the one step, and the work that does
+not need it goes on meanwhile. Here the skill departs from CLAUDE.md's stop,
+which takes the conservative call: in a sitting the recommendation wins, by
+that instruction, and the record says which was taken. Only the orchestrator
+takes the recommendation; a worker still takes the conservative reading, as
+`WORKER.md` says.
 
 ## 1. Orientation, before anything else
 
@@ -75,31 +79,87 @@ conservative reading, as `WORKER.md` says.
    next one. Every record goes under one sitting heading, append only, in the
    house form of the sitting before it, and the heading says this skill drove
    the sitting.
-6. **The machine, before any live work** (learned at sitting 111). Phillip
-   is at the Mac at the start, and may not be later, so everything that needs
-   his hand is raised now, in one notification, never found mid run.
-   - **The library drive.** `ls /Volumes` and `diskutil list external`. If
-     the drive is away, notify him at once, take first any card step that
-     needs the drive away (a night refusing an ejected drive is one), and wait for the
-     mount with a background loop on the mount folder, not by asking again.
-   - **The keychain.** Three interpreters read the same Cratekit credentials:
-     the installed copy (the pipx venv), the checkout's `.venv`, and the
-     night's own (the `crate` named in
-     `~/Library/LaunchAgents/cratekit.sync-night.plist`). macOS approves each
-     program per item, and until a save that keeps approvals lands, every token refresh
-     rewrites the provider session so that only the interpreter that
-     refreshed it is approved. Notify Phillip that prompts are coming, then
-     run this skill's `keychain_touch.py` from the temporary folder with each
-     interpreter this sitting will use; he answers Always Allow on each. It
-     prints names only.
-   - **The night.** `crate sync night --last`: a `started` and `ended` hours
-     apart with few calls is a night that sat on a prompt (the night of
-     2026-11-30 waited five hours for one).
-   - **A silent account command is a prompt until shown otherwise.** If a
-     command that reads a credential or the account prints nothing for two
-     minutes, run `pgrep -l SecurityAgent`; if it is up, notify Phillip at
-     once naming the interpreter, and never wait on it in silence (sitting
-     111 lost an hour that way).
+6. Then readiness, section 1a, before any live work and before any worker
+   is launched.
+
+## 1a. Readiness, with Phillip, at the start of every sitting
+
+Every time this skill starts, a new sitting or a resumed one, it sets up
+for the most it can finish before doing any of it. Phillip is at the Mac at
+the start and may not be later, so everything that needs his hand is found
+now, never mid run (sitting 111 lost an hour and a night to a keychain
+prompt nobody saw).
+
+**1. Check the machine yourself first.** Ask him for nothing you can read:
+
+- **Desktop control.** The desktop control tools are present in this session
+  (the project's computer use server is off until enabled through `/mcp`),
+  and `request_access` for rekordbox, and the streaming app when a card
+  needs it, has been granted with the system key combinations rekordbox's
+  quit needs.
+- **The library drive.** `ls /Volumes` and `diskutil list external`.
+- **Power.** `pmset -g batt`: on battery the Mac sleeps and unmounts the
+  drive under a long job or the night.
+- **The keychain.** Three interpreters read the same Cratekit credentials:
+  the installed copy (the pipx venv), the checkout's `.venv`, and the
+  night's own (the `crate` named in
+  `~/Library/LaunchAgents/cratekit.sync-night.plist`). macOS approves each
+  program per item, and until a save that keeps approvals lands, every token
+  refresh rewrites the provider session so that only the interpreter that
+  refreshed it is approved. Run this skill's `keychain_touch.py` from the
+  temporary folder with each interpreter, in the background; a run that
+  prints nothing for twenty seconds while `pgrep -l SecurityAgent` shows a
+  process is waiting on a prompt. It prints names only.
+- **The night.** `crate sync night --last`: a `started` and `ended` hours
+  apart with few calls is a night that sat on a prompt.
+- **rekordbox closed, no job running, both backup ages under five days**, as
+  `crate doctor` reads them.
+
+**2. Triage every open attended card by what it waits on.** For each card
+not runnable now, name the one thing it waits on, then decide whether this
+sitting can supply it itself:
+
+- **Supply it.** A stand in the card's brief and CLAUDE.md allow: a
+  throwaway AIFF, silent or a click track, for what rekordbox writes; a
+  synthetic file through a verb on a disposable copy; a change on Phillip's
+  account of the kind section 4 allows (on nothing of his own, undone after
+  and read back); an earlier sitting's rows read again; a waiting cloud card
+  that is in fact landed. Say exactly what the stand in proves, and count it
+  toward a card's Done when only where that Done when accepts it. A card
+  that names a real track, a real removal, a real night or his ears is not
+  met by a stand in, though a stand in may still settle a step of it, and
+  the record says which.
+- **Needs Phillip.** Hardware he must connect or carry, a choice that is his
+  (which real track he will lose, his ear on a vocal, his word on a
+  cutover), something he must do in an app the permission system keeps from
+  this session, or new music he chooses.
+- **Needs the world.** A cloud unit not landed, a rekordbox update, a
+  release: name it and leave it; nothing here supplies it.
+
+**3. Lay out the plan in one message.** What is in place; what this
+sitting will supply itself and how; what it needs from him, in the order it
+will ask; and what waits on the world. Short lines, no card numbers without
+their name.
+
+**4. Ask for each missing piece, one step at a time.** Each message carries
+one step: what to do, in one or two short sentences, where to do it, and
+what to reply when done. Post a macOS notification with the same step.
+Wait for his reply before the next step, and check the step took (read the
+drive, run the keychain touch again, list the granted apps) before calling
+it done. Order the steps so the ones that unblock the most come first:
+desktop control, then the drive and power, then the keychain prompts (say
+before running each touch that prompts are coming and to answer Always
+Allow), then choices only he can make. **"Begin", "go", "start with what you
+have" or anything like it ends readiness at once**: record what was not in
+place in STATE.md, plan around it, and ask nothing more for the rest of the
+sitting. When every step is satisfied, say so in one line and begin.
+
+**5. Through the sitting.** A command that reads a credential or the account
+and prints nothing for two minutes is a keychain prompt until shown
+otherwise: run `pgrep -l SecurityAgent`, and if it is up, notify Phillip
+naming the interpreter. If the drive goes away, notify him once, take first
+any step that needs it away, and wait for the mount with a background loop
+on the mount folder, not by asking again.
 
 ## 2. The shared state, and the workers this session launches
 
