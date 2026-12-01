@@ -86,7 +86,7 @@ def local_root() -> Path:
 
 def clone(source: Path, destination: Path) -> None:
     """A clone of ``source`` where the volume clones, else its bytes, NEVER A HARD LINK."""
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(destination.parent)
     if sys.platform == "darwin":
         done = subprocess.run(
             ["/bin/cp", "-c", "-p", str(source), str(destination)],
@@ -129,7 +129,7 @@ def open_area(
     made: list[Path] = []
     try:
         for path in (volume, local):
-            path.mkdir(parents=True)
+            config.mkdir_mounted(path, exist_ok=False)
             made.append(path)
         (volume / "db").mkdir()
         database = rb_writer.copy_file_set(live, volume / "db")
@@ -180,7 +180,7 @@ def _copy_library_state(cfg: config.Config, redirected: config.Config) -> None:
             if found.is_dir():
                 shutil.copytree(found, target)
         elif found.is_file():
-            target.parent.mkdir(parents=True, exist_ok=True)
+            config.mkdir_mounted(target.parent)
             shutil.copy2(found, target)
 
 
@@ -320,7 +320,7 @@ def record(
 ) -> Path:
     """Keep what a live run of the same verb over the same input compares against."""
     root = local_root()
-    root.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(root)
     path = root / f"{slug(run_id)}.json"
     body = {
         "run_id": run_id,

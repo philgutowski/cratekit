@@ -538,7 +538,7 @@ def _install(crate: Path, at: tuple[int, int]) -> tuple[Path, Path, dict[str, st
     payload = plistlib.dumps(agent(crate, at, log, env), sort_keys=True)
     try:
         config.mkdir_private(log.parent)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        config.mkdir_mounted(target.parent)
         config.atomic_write_bytes(payload, target, mode=PLIST_MODE)
     except OSError as exc:
         # Say that the earlier agent is booted out by now, its plist unchanged.

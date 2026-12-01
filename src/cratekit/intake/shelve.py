@@ -501,7 +501,7 @@ def apply(
             for one in plan.batches:
                 _assert_still_as_planned(db, one)
             for one in plan.batches:
-                one.target.parent.mkdir(parents=True, exist_ok=True)
+                config.mkdir_mounted(one.target.parent)
                 os.rename(one.source, one.target)
                 moved.append((one.source, one.target))
             for one in plan.batches:

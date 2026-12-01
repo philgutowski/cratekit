@@ -1,0 +1,92 @@
+name = "r2150"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_mounted_helper_never_asks"
+description = "mkdir_mounted: drop the drive question, so a folder under an absent slot is made on the boot disk"
+file = "src/cratekit/core/config.py"
+surface = "user"
+tests = ["tests/test_config.py", "tests/test_skills_install.py"]
+old = '''    if not path.is_dir():
+        refuse_unless_mounted(path, what=what, origin=origin)
+    path.mkdir(parents=True, exist_ok=exist_ok)'''
+new = '''    path.mkdir(parents=True, exist_ok=exist_ok)'''
+
+[[rows]]
+id = "M2_mounted_helper_asks_an_existing_folder"
+description = "mkdir_mounted: ask the drive question of a folder already there"
+file = "src/cratekit/core/config.py"
+tests = ["tests/test_config.py"]
+old = '''    if not path.is_dir():
+        refuse_unless_mounted(path, what=what, origin=origin)'''
+new = '''    if True:
+        refuse_unless_mounted(path, what=what, origin=origin)'''
+
+[[rows]]
+id = "M3_mounted_helper_drops_exist_ok"
+description = "mkdir_mounted: always pass exist_ok=True, so a caller that needs a fresh folder reuses one"
+file = "src/cratekit/core/config.py"
+tests = ["tests/test_config.py"]
+old = '''    path.mkdir(parents=True, exist_ok=exist_ok)'''
+new = '''    path.mkdir(parents=True, exist_ok=True)'''
+
+[[rows]]
+id = "M4_mounted_helper_drops_what"
+description = "mkdir_mounted: name every folder as the folder, so the caller's wording is lost"
+file = "src/cratekit/core/config.py"
+tests = ["tests/test_config.py"]
+old = '''        refuse_unless_mounted(path, what=what, origin=origin)
+    path.mkdir(parents=True, exist_ok=exist_ok)'''
+new = '''        refuse_unless_mounted(path, what="the folder", origin=origin)
+    path.mkdir(parents=True, exist_ok=exist_ok)'''
+
+[[rows]]
+id = "V1_vendored_destination_unasked"
+description = "acquire.vendored: hand a destination on a drive that is away to the downloader"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_adapter_contract.py"]
+old = '''        config.refuse_unless_mounted(
+            destination, what="the fetch destination", origin=("acquire.vendored",)
+        )
+'''
+new = ''
+
+[[rows]]
+id = "S1_skills_raw_mkdir"
+description = "skills install: make the target with a raw recursive mkdir again"
+file = "src/cratekit/skills/cli.py"
+surface = "user"
+tests = ["tests/test_skills_install.py", "tests/test_config.py"]
+old = '''        config.mkdir_mounted(into)'''
+new = '''        into.mkdir(parents=True, exist_ok=True)'''
+
+[[rows]]
+id = "S2_backup_raw_mkdir"
+description = "backup: make the database target's folder with a raw recursive mkdir again"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_config.py"]
+old = '''        config.mkdir_mounted(plan.database_target.parent)'''
+new = '''        plan.database_target.parent.mkdir(parents=True, exist_ok=True)'''
+
+[[rows]]
+id = "S3_mastering_raw_makedirs"
+description = "mastering: make the archive folder with os.makedirs, a spelling the lint must also find"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_config.py"]
+old = '''    config.mkdir_mounted(archive_dir)'''
+new = '''    __import__("os").makedirs(archive_dir, exist_ok=True)'''
+
+[[rows]]
+id = "E1_export_folder_unasked"
+description = "export collection: make the export's folders without asking whether the drive is away"
+file = "src/cratekit/cli/export_collection.py"
+surface = "user"
+tests = ["tests/test_export_collection.py"]
+old = '''    config.refuse_unless_mounted(
+        destination.parent, what="the export's folder", origin=("cli.export_collection",)
+    )
+'''
+new = ''

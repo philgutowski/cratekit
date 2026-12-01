@@ -45,6 +45,7 @@ from cratekit.acquire.adapter import (
     verify_applied,
 )
 from cratekit.core import binaries, config, secrets
+from cratekit.core.cause import CratekitError
 from tests._containers import synth_container
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -1875,3 +1876,24 @@ def test_the_vendored_source_reads_a_defect_naming_a_token_as_a_defect(settings,
         source.offer(TrackRequest(key="x"))
     assert not isinstance(caught.value, AdapterAuthFailed)
     assert caught.value.remedy is Remedy.REPORT_DEFECT
+
+
+def test_a_fetch_into_a_drive_that_is_away_refuses_before_the_downloader_is_made(
+    settings, tmp_path, monkeypatch
+):
+    """The vendored tool makes its folders with a raw ``os.makedirs``, so its caller asks (R-2150)."""
+    from cratekit.core import preflight
+
+    volumes = (tmp_path / "Volumes").resolve()
+    volumes.mkdir()
+    monkeypatch.setattr(preflight, "volume_mount_locations", lambda: ((volumes, 1),))
+    monkeypatch.setattr(preflight, "is_mount_point", lambda path: False)
+    source, fake = _fetch_with_fake(settings, tmp_path)
+    fake.seen = {}
+
+    with pytest.raises(CratekitError) as caught:
+        source.fetch(TrackRequest(key="1234"), volumes / "EXT" / "staging")
+
+    assert caught.value.cause.reason == config.VOLUME_NOT_MOUNTED
+    assert fake.seen == {}, "the downloader was made for a drive that is away"
+    assert list(volumes.iterdir()) == []

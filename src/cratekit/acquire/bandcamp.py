@@ -28,6 +28,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 from urllib.parse import urlsplit, urlunsplit
 
+from cratekit.core import config
+
 #: The account's home. Every request but a download goes here.
 BASE = "https://bandcamp.com"
 SUMMARY_PATH = "/api/fan/2/collection_summary"
@@ -392,14 +394,14 @@ def fetch(transport: Transport, cookie: str, link: str, holding: Path) -> Path:
     """Stream one release into ``holding``; an untrusted link is never requested."""
     if not trusted(link):
         raise BandcampUnavailable("the release's link does not lead to Bandcamp over https")
-    holding.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(holding)
     return transport.download(_prepared(transport, cookie, link), holding, cookie=cookie)
 
 
 def unpack(landed: Path, into: Path) -> tuple[Path, ...]:
     """The audio files of one release, flat in ``into``. A member keeps only its base
     name, so none lands outside; a name twice in one archive is refused as a guess."""
-    into.mkdir(parents=True, exist_ok=True)
+    config.mkdir_mounted(into)
     if not zipfile.is_zipfile(landed):
         if landed.suffix.lower() not in AUDIO_SUFFIXES:
             raise BandcampUnavailable(
