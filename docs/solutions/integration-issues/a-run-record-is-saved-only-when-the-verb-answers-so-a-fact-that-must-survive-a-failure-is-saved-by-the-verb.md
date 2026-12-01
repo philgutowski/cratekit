@@ -30,9 +30,11 @@ record.
 
 ## What was learned
 
-`_dispatched` in `src/cratekit/cli/__init__.py` calls `gates.save(state)` in two
-places only: after the handler returns an envelope, and when a refusal's code is
-a gate code. A refusal of any other kind (a failed step, an internal error) and
+`_dispatched_in_scope` in `src/cratekit/cli/__init__.py` calls `gates.save(state)`
+in two places only: after the handler returns an envelope, and on a refusal that
+can be continued (a gate code, or a kept refusal of U211, and never a parked
+job). Since R-2353 the first is skipped for a verb whose registry entry
+says `records_run=False`, a plain read an app polls (`crate status`). A refusal of any other kind (a failed step, an internal error) and
 an interrupt write nothing, so a field set on `ctx.run` before such an ending is
 lost, and the run's id continues nothing. That is exactly the run a person most
 needs to continue.
@@ -46,5 +48,6 @@ checks only the schema version, so a record that is not an object, or holds a
 list where a mapping goes, raises `AttributeError` past every reader that
 catches the gates module's refusals. `gates.load` now refuses a non object; a
 reader that scans every record (the sync land resolver) also catches
-`AttributeError`, and the doctor's run scan and `run retire` still do not,
+`AttributeError`, and `crate status`'s run lines report any record that will
+not load as a line of their own since R-2353; `run retire` still does not,
 recorded as a residual.

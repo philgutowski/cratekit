@@ -200,23 +200,54 @@ def _gate_item(
     }
 
 
+#: One run record as :func:`read_runs` loaded it: its path, and its state or
+#: the exception its load raised.
+LoadedRun = tuple[Path, "gates.RunState | Exception"]
+
+
+def read_runs() -> list[LoadedRun]:
+    """Every run record, listed once and each loaded once (R-2084).
+
+    ``crate status`` hands the one list to its run lines and to the glance, so
+    a call reads the directory once, not twice. A load that fails is kept as
+    its exception, for each reader to say in its own way; a directory that
+    cannot be listed raises.
+    """
+    loaded: list[LoadedRun] = []
+    for path in _run_records():
+        try:
+            loaded.append((path, gates.load(path.stem)))
+        except Exception as exc:  # noqa: BLE001 - kept for the reader to say
+            loaded.append((path, exc))
+    return loaded
+
+
 def gate_runs(
-    *, older_than: timedelta, now: datetime
+    *,
+    older_than: timedelta,
+    now: datetime,
+    runs: list[LoadedRun] | Exception | None = None,
 ) -> list[dict[str, Any]] | dict[str, str]:
     """Every run waiting at a gate, old ones listed, never folded.
 
     A record that cannot be read is an item ``{run_id, unreadable}``, so one
     damaged record neither hides the others nor reads as no gate; a run
-    directory that cannot be listed makes the whole key unreadable.
+    directory that cannot be listed makes the whole key unreadable. ``runs``
+    is what :func:`read_runs` answered, or the exception it raised; None reads
+    them here.
     """
-    try:
-        paths = _run_records()
-    except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
-        return _unreadable(exc)
-    found: list[dict[str, Any]] = []
-    for path in paths:
+    if runs is None:
         try:
-            state = gates.load(path.stem)
+            runs = read_runs()
+        except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
+            runs = exc
+    if isinstance(runs, Exception):
+        return _unreadable(runs)
+    found: list[dict[str, Any]] = []
+    for path, state in runs:
+        try:
+            if isinstance(state, Exception):
+                raise state
             if state.open_gate is None:
                 continue
             found.append(_gate_item(state, path, older_than=older_than, now=now))
@@ -317,8 +348,12 @@ def glance(
     *,
     now: datetime | None = None,
     lister: processes.ProcessLister | None = None,
+    runs: list[LoadedRun] | Exception | None = None,
 ) -> dict[str, Any]:
-    """The whole glance, every key present, ``attention`` read off the rest."""
+    """The whole glance, every key present, ``attention`` read off the rest.
+
+    ``runs`` is :func:`read_runs`'s answer when the caller already read them.
+    """
     moment = now or datetime.now(timezone.utc)
     older_than = timedelta(days=cfg.reports.open_gate_stale_days)
     found: dict[str, Any] = {
@@ -326,7 +361,7 @@ def glance(
         "backup": backup(cfg, moment),
         REKORDBOX_KEY: rekordbox_state(lister),
         "jobs_running": jobs_running(cfg),
-        "gates": gate_runs(older_than=older_than, now=moment),
+        "gates": gate_runs(older_than=older_than, now=moment, runs=runs),
         "night": night(cfg),
         "swipe": swipe(cfg),
     }
@@ -352,6 +387,7 @@ __all__ = [
     "UNKNOWN",
     "UNREADABLE",
     "VERSION",
+    "LoadedRun",
     "attention",
     "backup",
     "gate_runs",
@@ -359,6 +395,7 @@ __all__ = [
     "is_unreadable",
     "jobs_running",
     "night",
+    "read_runs",
     "rekordbox_state",
     "swipe",
 ]

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cratekit.cli import gates, registry
@@ -43,36 +44,53 @@ def _run_findings(
     return _run_report(older_than, now)[0]
 
 
-def _run_report(
-    older_than: timedelta | None = None, now: datetime | None = None
-) -> tuple[list[Finding], int]:
-    """Runs that stopped at a gate or are waiting on a person, and how many were folded away.
-
-    Read from the dispatcher's run records, the same state ``crate run show``
-    addresses. Open gates idle past ``older_than`` that ``crate run retire``
-    would retire, by :func:`gates.old_gate`, fold into one line (U170); every
-    other run is listed. ``older_than`` None folds nothing.
-    """
-    found: list[Finding] = []
-    old: list[gates.OldGate] = []
-    moment = now or datetime.now(timezone.utc)
+def _globbed_runs() -> list[tuple[Path, gates.RunState | Exception]]:
+    """The run records, each loaded once, for a caller that did not read them."""
     try:
         records = sorted(gates.run_dir().glob("*.json"))
     except OSError:
         # A walk that refuses costs the report its run records, not the verb.
         # ``Path.glob`` swallows these errors today, but that is not a promise,
         # so the handler stays and ``tests/test_doctor.py`` exercises it.
-        records = []
+        return []
+    loaded: list[tuple[Path, gates.RunState | Exception]] = []
     for path in records:
         try:
-            state = gates.load(path.stem)
+            loaded.append((path, gates.load(path.stem)))
         except CratekitError as exc:
+            loaded.append((path, exc))
+    return loaded
+
+
+def _run_report(
+    older_than: timedelta | None = None,
+    now: datetime | None = None,
+    runs: Sequence[tuple[Path, gates.RunState | Exception]] | None = None,
+) -> tuple[list[Finding], int]:
+    """Runs that stopped at a gate or are waiting on a person, and how many were folded away.
+
+    Read from the dispatcher's run records, the same state ``crate run show``
+    addresses. Open gates idle past ``older_than`` that ``crate run retire``
+    would retire, by :func:`gates.old_gate`, fold into one line (U170); every
+    other run is listed. ``older_than`` None folds nothing. ``runs`` is the
+    records already loaded (R-2084), None to read them here.
+    """
+    found: list[Finding] = []
+    old: list[gates.OldGate] = []
+    moment = now or datetime.now(timezone.utc)
+    for path, state in _globbed_runs() if runs is None else runs:
+        if isinstance(state, Exception):
+            # Any record that will not load is a line of its own, as the glance
+            # reads it, never a crash that hides the runs beside it.
             found.append(
                 Finding(
                     key=f"run.{path.stem}",
                     title="run record",
                     status=Status.FAIL,
-                    detail=exc.cause.message,
+                    detail=state.cause.message
+                    if isinstance(state, CratekitError)
+                    else f"the run record for {path.stem!r} could not be read: "
+                    f"{type(state).__name__}: {state}",
                     remedy=Remedy.REPORT_DEFECT,
                 )
             )
@@ -235,7 +253,16 @@ def status(ctx: "Context") -> Envelope:
     from cratekit.cli import status_glance  # noqa: PLC0415 - status's own assembly
 
     cfg = config.load()
-    runs, folded = _run_report(timedelta(days=cfg.reports.open_gate_stale_days))
+    # Listed and loaded once, for the run lines and the glance both (R-2084).
+    records: list[status_glance.LoadedRun] | Exception
+    try:
+        records = status_glance.read_runs()
+    except Exception as exc:  # noqa: BLE001 - the glance says it, the run lines read none
+        records = exc
+    runs, folded = _run_report(
+        timedelta(days=cfg.reports.open_gate_stale_days),
+        runs=[] if isinstance(records, Exception) else records,
+    )
     findings = runs + _source_findings(cfg) + _tree_findings(cfg)
     data = {
         "checks": [finding.to_json() for finding in findings],
@@ -247,7 +274,7 @@ def status(ctx: "Context") -> Envelope:
             "trees": sum(1 for f in findings if f.key.startswith("tree.")),
             "library": str(cfg.library.root),
             # One machine readable object an app shows (U960).
-            "glance": status_glance.glance(cfg),
+            "glance": status_glance.glance(cfg, runs=records),
         },
     }
     return ctx.envelope(data=data, outcome=Outcome.OK if findings else Outcome.NO_OP)
