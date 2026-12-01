@@ -985,6 +985,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "tombstone.list": [],  # U24. An empty store is not a failure.
         # U985. An empty store lists nothing; an absent batch refuses from the vocabulary.
         "swipe.verdicts": [], "swipe.record": [str(library / "no-such-batch.json")],
+        # U986. Both read a copy of the database; with none there they refuse from the vocabulary.
+        "swipe.playlists": [], "swipe.deal": ["phone-a"],
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
         "match.run": [no_list],  # U16. An absent path, refused from the vocabulary.
         # U42. Download freezes an absent list unread and audit reads an empty music folder: OK.

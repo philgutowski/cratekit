@@ -19,11 +19,13 @@ import os
 import sqlite3
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 from cratekit.core import config
 from cratekit.core.cause import refuse
 from cratekit.core.review import ReviewStore
+from cratekit.swipe import deck
 from cratekit.swipe.answers import SWIPES, Answer, Kind, Latest, Recorded, State, latest
 
 #: The store's schema. A cross version read refuses rather than guessing.
@@ -58,6 +60,17 @@ _SCHEMA = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS answers_by_row ON answers (content_id)",
+    # U986. What was last dealt to each phone, beside the answers. Additive, so a
+    # store U985 made gains it on open and keeps schema 1.
+    """
+    CREATE TABLE IF NOT EXISTS dealt (
+        phone TEXT NOT NULL,
+        content_id TEXT NOT NULL,
+        dealt_at TEXT NOT NULL,
+        after_arrival INTEGER NOT NULL,
+        PRIMARY KEY (phone, content_id)
+    )
+    """,
 )
 
 #: What a reply says of each answer in a batch.
@@ -347,8 +360,46 @@ def settle(store: AnswerStore, arrivals: Iterable[int], state: State, reason: st
         _move(conn, arrivals, State(state), reason)
 
 
+def _dealt(conn: sqlite3.Connection) -> tuple[deck.Dealt, ...]:
+    return tuple(
+        deck.Dealt(phone=row["phone"], content_id=row["content_id"],
+                   dealt_at=row["dealt_at"], after_arrival=int(row["after_arrival"]))
+        for row in conn.execute("SELECT * FROM dealt ORDER BY phone, content_id")
+    )
+
+
+def dealt(store: AnswerStore) -> tuple[deck.Dealt, ...]:
+    """What was last dealt to each phone, one entry per phone and row."""
+    return _dealt(store.conn)
+
+
+def deal(
+    store: AnswerStore, *, phone: str, rows: Iterable[str], now: datetime,
+    waits: deck.Waits, count: int, seed: int,
+) -> tuple[list[str], int, dict[str, Latest]]:
+    """Deal ``count`` rows to one phone and record them dealt, in one transaction.
+
+    Returns the rows dealt in order, how many more the phone could be dealt now,
+    and the answers standing per row. Read and record under one write lock, so
+    two deals to one phone at once never deal a row twice.
+    """
+    with store.immediate() as conn:
+        held = tuple(_recorded(r) for r in conn.execute("SELECT * FROM answers ORDER BY arrival"))
+        ordered = deck.order(rows, held, _dealt(conn), phone=phone, now=now, waits=waits,
+                             seed=seed)
+        chosen = ordered[:count]
+        after = max((r.arrival for r in held), default=0)
+        stamp = now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        conn.executemany(
+            "INSERT OR REPLACE INTO dealt (phone, content_id, dealt_at, after_arrival) "
+            "VALUES (?, ?, ?, ?)",
+            [(phone, content_id, stamp, after) for content_id in chosen],
+        )
+    return chosen, len(ordered) - len(chosen), latest(held)
+
+
 __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "SCHEMA_VERSION",
-    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply", "history",
+    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply", "deal", "dealt", "history",
     "open_store", "record", "settle", "standing", "store_path",
 ]
