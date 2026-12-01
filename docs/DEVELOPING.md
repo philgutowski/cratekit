@@ -396,7 +396,8 @@ LLM connection.
 | `CrateEngine`, status (U966) | `Glance.swift` decodes `crate status`'s `data.summary.glance` against `tests/schemas/status_glance.v1.json` (a key absent is malformed, a glance of another version refused by name, an `attention` word it does not know kept as unknown); `StatusReading.swift` turns a status call into a reading or a failure with its message, picks the icon per `attention`, and projects the menu as lines; `StatusRefresher.swift` runs at most one `crate status` at a time and keeps the last good reading with its time |
 | `CrateEngine`, swipe (U1011) | `SwipeVerbs.swift` names the swipe menu's calls and turns a result into data or one line naming the verb and a refusal's reason, message and first step; `SwipeService.swift`, `Phones.swift` and `Pairing.swift` decode `crate swipe serve --installed`, `crate swipe phones` (revoked phones left out) and `crate swipe pair`, and draw the code as a QR code with CoreImage; `SwipePanel.swift` runs them and keeps what each said, a phones list from a call started before a revoke never kept over it, and installs on the last login item's port |
 | `CrateEngine`, sync (U967) | `PassRunner.swift` runs a pass through `posix_spawn` in a process group of its own, with no timeout, handing standard error on a line at a time; `Progress.swift` decodes `progress/1` events against `tests/schemas/progress.v1.json` and keeps the step, the job's counts and the count of lines it could not read, stopping at `end`; `SyncPass.swift` says whether Sync may start from the glance, builds the call, maps the envelope's `data.summary.stopped_at` and exit code to an ending, and starts one pass at a time |
-| `CratekitBar` | the `MenuBarExtra` app, no Dock icon: the status icon and menu, refreshed every minute and when the menu opens, the Sync item, and the swipe menu, read at launch and when the menu opens, with its Pair a phone window |
+| `CrateEngine`, gates (U968) | `GateScreen.swift` reads any gate off `crate run show`'s `data.summary.gate` generically (its facts, the cut, a missing screen) and the landing's rehearsal verdict, and says which option is unavailable and which asks a confirmation; `GateSession.swift` answers only a screen it shows, as `app` over the digest shown with `--continue`, shows the current screen and sends nothing more when the plan moved, and reads `crate session ack --as app` and the pass it continues |
+| `CratekitBar` | the `MenuBarExtra` app, no Dock icon: the status icon and menu, refreshed every minute and when the menu opens, the Sync item, the gate window, and the swipe menu, read at launch and when the menu opens, with its Pair a phone window |
 | `CrateEngineTests` | XCTest over the envelope fixtures and fake `crate` scripts |
 
 The fixtures in `app/Tests/CrateEngineTests/Fixtures` are written from the real
@@ -405,10 +406,14 @@ longer emits its fixture; the `status_*` fixtures are `crate status` once per
 `attention` word, built as `tests/test_status_glance.py` builds each state and
 read at a held clock; the `sync_land_*` fixtures are `crate --progress json
 sync land` over the sync land suite's fakes, one per ending, and the progress
-stream to the gate as the lines it wrote; and the `swipe_*` fixtures are the
+stream to the gate as the lines it wrote; the `run_show_*`, `decide_*` and
+`ack_*` fixtures are the gate window's (U968), each digest, run id, instant and
+minted playlist row put in fixed form, and the four `run_show_landing_*` are a
+real native landing at each rehearsal verdict, written by
+`tests/test_app_gate_fixtures.py`; and the `swipe_*` fixtures are the
 swipe menu's three verbs with their secrets, clock, launchd and `tailscale`
 held. Regenerate with `REGEN=1 .venv/bin/python -m pytest
-tests/test_app_fixtures.py` and read the diff. On a Mac with a Swift toolchain,
+tests/test_app_fixtures.py tests/test_app_gate_fixtures.py` and read the diff. On a Mac with a Swift toolchain,
 from `app/`: `swift build`, `swift test`, and `scripts/bundle.sh`, which
 bundles the release build into `build/CratekitBar.app` with `LSUIElement` set,
 signs it ad hoc (no Apple account), and zips it. No container compiles Swift,

@@ -1593,6 +1593,13 @@ Node test the suite collects. Ledger only.
 
 **Closes when:** `tests/test_app_fixtures.py` records a gate fixture over a native intake tree with a rehearsal that ran. Ledger only; the gate view card (#1087) reads the same verdict.
 
+**Closed 2026-12-01, U968 (issue #1087).** `tests/test_app_gate_fixtures.py`
+records `crate run show` on a real native landing at each verdict, equal,
+differs in paths, differs in writes and none, each after a rehearsal that ran
+(none after none), and `GateTests` reads each from that recorded envelope.
+`sync land`'s own summary is still recorded only as `none` over the sync land
+suite's fakes; the gate window reads the verdict off `run show`, not off it.
+
 ---
 
 ## R-2382. A night pass that stopped and names a pass to continue is not continued by the menu bar app's Sync
