@@ -1491,7 +1491,8 @@ def test_a_copy_whose_row_or_file_moved_since_the_plan_is_named_and_not_written(
     plan = _planned(acknowledged)
     assert len(plan.copies) == 2
     _hand_edit(acknowledged, "10", PROGRESSIVE)
-    assert tags.write_tags(_file(acknowledged, "11"), {"genre": COARSE})
+    # The file's first genre the plan read, and a second beside it.
+    assert tags.write_tag_values(_file(acknowledged, "11"), "genre", [MELODIC, COARSE])
     with opened(acknowledged) as db:
         copied, missed = rows.copy_files(db, plan.copies, rows._genre_names(db), on=date.today())
     assert copied == ()

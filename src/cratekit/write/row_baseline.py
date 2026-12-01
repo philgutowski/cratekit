@@ -9,8 +9,8 @@ to explain it, was changed by hand. ``tag rows`` and ``metadata mytags-vocals``
 read it and record what they saw; EVERY WRITER OF A ROW'S GENRE OR VOCAL TAGS
 records what it wrote (``tag rows``, ``tag suggest``, ``tag set`` and the
 phone's genres, the account's mirror edits, ``mytags-vocals`` and ``swipe
-apply``'s vocals, the native landing), so a Cratekit change is never read as a
-hand one.
+apply``'s vocals, the native landing's genre and vocals), so a Cratekit change
+is never read as a hand one.
 
 A HAND CHANGE IS STICKY UNTIL IT IS SETTLED: a reader records only the rows it
 did not judge changed by hand, so a hand row keeps differing from its baseline

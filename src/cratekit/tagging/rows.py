@@ -501,7 +501,9 @@ def copy_files(
             missed.append(f"{item.content_id}: its row changed since the plan")
             continue
         word, outcome = _file_word(path)
-        if outcome == FILE_UNREADABLE or word != item.file:
+        # A SECOND GENRE ADDED SINCE THE PLAN would be lost, and its record
+        # keeps the first alone, so the file is named and left.
+        if outcome == FILE_UNREADABLE or word != item.file or _file_words(path):
             missed.append(f"{item.content_id}: its file changed since the plan")
             continue
         stamp = hand_marks.stamp(on)

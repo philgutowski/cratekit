@@ -150,7 +150,10 @@ def _by_hand(plan: rows.RowsPlan) -> list[dict[str, str]]:
             f"as set by hand, so no later pass changes it"
         )
     if count > copies:
-        message += f"; {count - copies} made blank by hand are left as they are"
+        message += (
+            f"; {count - copies} made blank by hand, or whose file holds several "
+            f"genres, are left as they are"
+        )
     return [warning(CHANGED_BY_HAND, message)]
 
 

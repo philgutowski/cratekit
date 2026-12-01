@@ -766,7 +766,7 @@ STATE_FILES: tuple[StateFile, ...] = (
     ),
     _library(
         "row_baseline", "row_baseline.json", SnapshotRole.COUPLED,
-        "Each row's genre and whether it carries vox as Cratekit last left or saw them (U1026), "
+        "Each row's genre and vocal My Tags as Cratekit last left or saw them (U1026), "
         "so a change made by hand in rekordbox is kept by tag rows and mytags-vocals. COUPLED: a "
         "restore puts back the rows it describes, and a surviving baseline would read them as "
         "changed by hand.",

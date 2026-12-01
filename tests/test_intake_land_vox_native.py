@@ -332,3 +332,13 @@ def test_a_landing_records_each_row_it_made_with_the_vocal_tags_it_gave(
     content_id = _content_id(cfg, "One.flac")
     recorded = row_baseline.read_recorded(cfg).values[row_baseline.VOCALS]
     assert recorded[content_id] == tuple(carried)
+
+
+def test_a_landing_records_the_genre_of_each_row_it_made(calibrated, silence):
+    from cratekit.write import row_baseline
+
+    cfg = calibrated
+    _scored(cfg, silence, "One.flac", 60)
+    land._lands()
+    content_id = _content_id(cfg, "One.flac")
+    assert content_id in row_baseline.read_recorded(cfg).values[row_baseline.GENRE]

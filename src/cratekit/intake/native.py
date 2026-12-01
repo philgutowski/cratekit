@@ -916,9 +916,11 @@ def apply_rows(
         if failed is not None:
             raise failed
         convergence.record_fingerprint(cfg, db)
-        # EVERY ROW MADE, with the vocal tags it was given, none or ``vox``, so
-        # a tag taken off by hand before the first vocal run is told (U1026).
-        metadata_cli.record_vocals(cfg, db, [content_id for _row, content_id in added_ids])
+        # EVERY ROW MADE, with the vocal tags it was given, none or ``vox``, and
+        # its genre, so a hand change before the first run that reads it is told (U1026).
+        made = [content_id for _row, content_id in added_ids]
+        metadata_cli.record_vocals(cfg, db, made)
+        row_baseline.record_genres(cfg, db, made)
         if set_written is not None and set_written.playlist_id:
             set_written = replace(
                 set_written, read_back=set_playlist.read_back(db, set_written.playlist_id)

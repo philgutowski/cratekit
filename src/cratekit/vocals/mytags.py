@@ -13,9 +13,10 @@ missing store is no answers, and is never created here.
 
 A CHANGE MADE BY HAND IN REKORDBOX IS AN ANSWER TOO (U1026): a row whose vocal
 My Tags differ from what Cratekit last left or saw on it
-(:mod:`cratekit.write.row_baseline`) was changed by hand, a hand ``yes`` when it
-carries ``vox`` and a hand ``no`` when it does not, and no value taken off by
-hand, a gender among them, is added back. It outranks a phone answer, since
+(:mod:`cratekit.write.row_baseline`) was changed by hand: ``vox`` put on is a
+hand ``yes`` and taken off a hand ``no``, a gender alone changed answers
+nothing, and no value taken off by hand, a gender among them, is added back,
+here or by ``swipe apply`` (:func:`cratekit.write.vox_tag.taken_off_by_hand`). It outranks a phone answer, since
 every Cratekit write of the tags, ``swipe apply``'s too, moves the baseline, so a
 difference from it is the latest act on the row. A library with no live Vocals
 category reads as every row carrying none, as the tagger reads it. The verb records the rows it did not judge changed by
@@ -72,11 +73,13 @@ def in_rekordbox(cfg: config.Config, db: Any) -> InRekordbox:
         carries = row_baseline.vocals(carriers.get(content_id, ()))
         verdict = baseline.judge(row_baseline.VOCALS, content_id, carries)
         if verdict is row_baseline.Verdict.HAND:
-            vox = metadata_cli.VALUE_VOX in carries
-            answers[content_id] = metadata_cli.HAND_YES if vox else metadata_cli.HAND_NO
-            withheld[content_id] = frozenset(baseline.values[row_baseline.VOCALS][content_id]) - set(
-                carries
-            )
+            was = frozenset(baseline.values[row_baseline.VOCALS][content_id])
+            # AN ANSWER ONLY WHEN ``vox`` ITSELF WAS PUT ON OR TAKEN OFF: a gender
+            # alone changed answers nothing, and is never written over.
+            vox = metadata_cli.VALUE_VOX
+            if (vox in carries) != (vox in was):
+                answers[content_id] = metadata_cli.HAND_YES if vox in carries else metadata_cli.HAND_NO
+            withheld[content_id] = was - set(carries)
             continue
         unjudged += verdict is row_baseline.Verdict.UNJUDGED
         seen[content_id] = carries

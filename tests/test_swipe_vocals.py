@@ -601,9 +601,8 @@ def test_a_gender_taken_off_by_hand_is_never_added_back(ready):
     assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
     _take_off_by_hand(db_path, "3", metadata_cli.VALUE_MALE)
     data = _plan(ExitCode.OK, "--apply")
-    assert data["items"] == [
-        {"content_id": "3", "values": ["vox"], "path": str(audio), "decided": YES}
-    ]
+    # A gender alone taken off answers nothing; it is only kept off.
+    assert data["items"] == [{"content_id": "3", "values": ["vox"], "path": str(audio)}]
     assert data["totals"]["written"] == 0
     assert _carried(db_path, "3") == {"vox"}
 
@@ -661,3 +660,49 @@ def test_an_unreadable_baseline_refuses_the_vocal_verb_before_any_write(ready):
     assert code != int(ExitCode.OK)
     assert out["cause"]["reason"] == row_baseline.UNREADABLE
     assert _carried(db_path, "3") == set()
+
+
+def test_a_gender_taken_off_by_hand_stays_off_over_two_runs(ready):
+    """The writer records only the rows it changed, so the hand change is still read the second time."""
+    cfg, audio, db_path = ready
+    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
+    _take_off_by_hand(db_path, "3", metadata_cli.VALUE_MALE)
+    for _ in range(2):
+        data = _plan(ExitCode.OK, "--apply")
+        assert data["items"][0]["values"] == ["vox"] and data["totals"]["written"] == 0
+    assert _carried(db_path, "3") == {"vox"}
+    assert _vocals_baseline(cfg)["3"] == ("male vox", "vox")
+
+
+def test_a_gender_alone_put_on_by_hand_answers_nothing_and_stays(ready):
+    cfg, audio, db_path = ready
+    assert tags.write_tags(audio, {"voxlevel": 1})
+    assert _plan()["items"] == []
+    db = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        _tag(db, "3", metadata_cli.VALUE_FEMALE)
+    finally:
+        rb_writer.close_db(db)
+    assert _decided() == {}
+    assert tags.write_tags(audio, {"voxlevel": 80})
+    _plan(ExitCode.OK, "--apply")
+    assert metadata_cli.VALUE_FEMALE in _carried(db_path, "3")
+
+
+def test_swipe_apply_never_adds_back_a_value_taken_off_by_hand(tree, db, on, tmp_path, offline):
+    cfg = on
+    _library(tree, db, cfg)
+    _record(tmp_path, cfg, ("2", "vocals", YES))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    carried_now = _carried(cfg.library.db_path, "2")
+    assert metadata_cli.VALUE_VOX in carried_now
+    gender = carried_now - {metadata_cli.VALUE_VOX}
+    _take_off_by_hand(cfg.library.db_path, "2", *(gender or {metadata_cli.VALUE_VOX}))
+    after_hand = _carried(cfg.library.db_path, "2")
+    _record(tmp_path, cfg, ("2", "vocals", YES))
+    code, out = drive(["swipe", "apply"])
+    if code == int(ExitCode.DECISION_REQUIRED):
+        code, out = _answer(out)
+    assert code == int(ExitCode.OK), out
+    assert _carried(cfg.library.db_path, "2") == after_hand

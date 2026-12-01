@@ -101,6 +101,25 @@ def vocal_carriers(db: Any) -> dict[str, frozenset[str]] | None:
     return {key: frozenset(value) for key, value in found.items()}
 
 
+def taken_off_by_hand(cfg: Any, db: Any) -> dict[str, frozenset[str]]:
+    """Each row's vocal values a person took off by hand in rekordbox since Cratekit
+    last left or saw it (U1026): in its baseline and no longer carried. No writer
+    adds one back, ``mytags-vocals`` and ``swipe apply`` alike. An unreadable
+    baseline refuses; a row with none, or a database gone backward, has none."""
+    from cratekit.write import row_baseline
+
+    baseline = row_baseline.read(cfg, db)
+    if baseline.went_backward:
+        return {}
+    carriers = vocal_carriers(db) or {}
+    found: dict[str, frozenset[str]] = {}
+    for content_id, was in baseline.values[row_baseline.VOCALS].items():
+        gone = frozenset(was) - carriers.get(content_id, frozenset())
+        if gone:
+            found[content_id] = gone
+    return found
+
+
 def vocal_values(db: Any, content_ids: Iterable[str]) -> dict[str, frozenset[str]]:
     """Which of the three vocal values, ``vox`` and the two genders, each named row carries (U999).
 
