@@ -76,3 +76,12 @@ tests = ["tests/test_swipe_web.py"]
 old = '''    if (this.cap && rows.length >= this.cap) return false;
 '''
 new = ''''''
+
+[[rows]]
+id = "M9_swiped_kept_out_at_once"
+description = "pack.take: drop the in-memory set of swiped tracks, so a take between the swipe and its mark's write deals the track again"
+file = "src/cratekit/swipe/web/pack.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''        && !this.gone.has(row.content_id))'''
+new = ''')'''

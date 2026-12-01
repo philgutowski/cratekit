@@ -1559,8 +1559,9 @@ it lands there is nothing to open the screen with. What it does, once served:
   phone only when the Mac's reply names its answer as recorded, never at the
   send, so a reply lost on the way keeps the clip and the answer is sent
   again, recorded once. History shows how much the phone holds and whether
-  the browser keeps it; storage the browser clears is dealt again, and the
-  answers, kept apart, are not lost with it. When the browser refuses more
+  the browser keeps it; when the browser clears that storage the pack is
+  filled again with other tracks, since the Mac holds back what it dealt for
+  fourteen days, and the answers, kept apart, are not lost with it. When the browser refuses more
   space the pack holds what it has. Choosing another source lets go of the
   tracks dealt from the old one and not yet answered. Each phone has its own
   pack.

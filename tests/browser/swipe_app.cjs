@@ -22,8 +22,7 @@ const SHOTS = process.env.SWIPE_SHOTS || "";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
   ".webmanifest": "application/manifest+json", ".png": "image/png" };
 
-function silentWav() {
-  const samples = 800;
+function silentWav(samples = 800) {
   const buffer = Buffer.alloc(44 + samples, 128);
   buffer.write("RIFF", 0); buffer.writeUInt32LE(36 + samples, 4); buffer.write("WAVE", 8);
   buffer.write("fmt ", 12); buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20);
@@ -44,8 +43,9 @@ const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
   constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false, failAnswers = [],
-    loseReplies = 0 } = {}) {
+    loseReplies = 0, clipBytes = 800 } = {}) {
     this.total = total;
+    this.clipBytes = clipBytes;
     this.loseReplies = loseReplies;
     this.offline = false;
     this.failAnswers = failAnswers;
@@ -101,7 +101,7 @@ class Fake {
     }
     let match = url.pathname.match(/^\/api\/v1\/clip\/(\d+)$/);
     if (match && this.clipFails) return refuse(500, "clip-unreadable");
-    if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav() });
+    if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav(this.clipBytes) });
     match = url.pathname.match(/^\/api\/v1\/cover\/(\d+)$/);
     if (match) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: cover(match[1]) });
     if (url.pathname === "/api/v1/genres") return json(200, { version: 1, taxonomy: "house", genres: GENRES });
@@ -383,6 +383,32 @@ const scenarios = {
     assert.equal(sent[0].id, sent[1].id, "sent again with the same id");
     assert.equal(fake.recorded.length, 1, "never a double record");
     assert.ok(!(await packRows(page)).some((r) => r.content_id === id), "the read back dropped the clip");
+    return page;
+  },
+
+  async rapid_swipes(browser) {
+    // Quick drags while the pack of 100 fills, with clips the size the Mac cuts:
+    // a track swiped never comes back to the deck while its mark is written.
+    const fake = new Fake({ total: 400, clipBytes: 360000 });
+    const page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    const shown = [];
+    for (let i = 0; i < 40; i += 1) {
+      const before = await shownId(page);
+      if (!before) { await page.waitForTimeout(50); continue; }
+      shown.push(before);
+      const box = await page.locator("#card").boundingBox();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      for (let k = 1; k <= 4; k += 1) await page.mouse.move(x + 60 * k, y);
+      await page.mouse.up();
+      await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, before);
+    }
+    const answered = (await outbox(page)).map((one) => one.answer.content_id);
+    assert.equal(new Set(answered).size, answered.length, `no track is answered twice: ${answered}`);
+    assert.equal(new Set(shown).size, shown.length, `no track is shown twice: ${shown}`);
     return page;
   },
 

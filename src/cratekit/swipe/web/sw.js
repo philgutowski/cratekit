@@ -5,6 +5,8 @@
 // the pack are the app's, held in its own storage.
 
 const CACHE = "sift-shell-1";
+// A Mac asleep or off the tailnet may never answer: the cache is used after this.
+const WAIT_MS = 3000;
 const SHELL = [
   "./", "index.html", "app.css", "app.js", "api.js", "gesture.js", "outbox.js",
   "pack.js", "queue.js", "manifest.webmanifest", "icon-180.png", "icon-512.png",
@@ -26,7 +28,8 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-  event.respondWith(fetch(request).then((response) => {
+  const waited = new Promise((resolve, reject) => setTimeout(() => reject(new Error("no answer")), WAIT_MS));
+  event.respondWith(Promise.race([fetch(request), waited]).then((response) => {
     if (response.ok) {
       const copy = response.clone();
       caches.open(CACHE).then((cache) => cache.put(request, copy));

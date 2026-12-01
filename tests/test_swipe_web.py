@@ -205,6 +205,6 @@ def test_the_scenarios_cover_the_brief() -> None:
         "refills_ahead", "refuses_other_addresses",
         # U996: the pack offline and the read back.
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
-        "cleared_pack", "two_phones",
+        "cleared_pack", "two_phones", "rapid_swipes",
     }
 

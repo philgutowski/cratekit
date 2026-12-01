@@ -41,6 +41,9 @@ export class Pack {
     this.run = null;
     this.exhausted = new Set();
     this.seq = Date.now();
+    // Tracks swiped whose mark is not yet written: kept out of the deck at once,
+    // since the write is a read and a put the deck may otherwise take between.
+    this.gone = new Set();
   }
 
   size() { return this.cap ? Math.min(this.cap, wantedSize()) : wantedSize(); }
@@ -95,7 +98,8 @@ export class Pack {
   /** Unanswered tracks of this source, oldest first, not in `held`, with their media in memory. */
   async take(source, held, limit) {
     const rows = (await this.rows())
-      .filter((row) => row.source === source && !row.answer && !held.has(row.content_id))
+      .filter((row) => row.source === source && !row.answer && !held.has(row.content_id)
+        && !this.gone.has(row.content_id))
       .sort((a, b) => a.seq - b.seq)
       .slice(0, limit);
     return rows.map((row) => ({
@@ -111,7 +115,10 @@ export class Pack {
 
   /** A swipe was given: the track leaves the deck, its clip stays until read back. */
   answered(contentId, answerId) {
-    return this.update((row) => row.content_id === contentId, (row) => ({ ...row, answer: answerId }));
+    const id = String(contentId);
+    this.gone.add(id);
+    return this.update((row) => row.content_id === id, (row) => ({ ...row, answer: answerId }))
+      .finally(() => this.gone.delete(id));
   }
 
   /** The answer was taken back on the phone: the track returns to the deck. */
