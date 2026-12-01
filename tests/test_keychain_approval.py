@@ -202,7 +202,30 @@ def test_an_unknown_read_status_is_the_keychain_unavailable(mac, monkeypatch):
     with pytest.raises(secrets.CredentialBackendUnavailable) as raised:
         secrets.get(SESSION)
 
-    assert "SecurityStatus" in str(raised.value)
+    assert "Security status -25291" in str(raised.value)
+    assert "Nothing was changed" in str(raised.value)
+
+
+def test_an_attended_read_the_person_denies_says_deny_not_install_a_backend(mac, monkeypatch):
+    monkeypatch.setattr(secrets, "attended", lambda: True)
+    mac.answer = "deny"
+    mac.hold(SESSION, CANARY, "installed")
+
+    with pytest.raises(secrets.CredentialMissing) as raised:
+        secrets.get(SESSION)
+
+    assert "answered Deny" in str(raised.value) and "canary" not in str(raised.value)
+
+
+def test_a_seam_that_raises_is_the_typed_keychain_refusal(mac, monkeypatch):
+    def _broken(*_a, **_k):
+        raise UnicodeDecodeError("utf-8", b"", 0, 1, "bad")
+
+    monkeypatch.setattr(mac, "read", _broken)
+    with pytest.raises(secrets.CredentialBackendUnavailable):
+        secrets.get(SESSION)
+    _index(SESSION)
+    assert secrets.access(interaction=False) == {SESSION: secrets.Access.UNREADABLE}
 
 
 def test_off_the_macos_backend_keyring_is_used_as_before(_isolate_keychain):
@@ -370,3 +393,177 @@ def test_allow_with_nobody_at_a_terminal_asks_nobody(mac):
     assert row["detail"] == "needs-approval"
     assert envelope["data"]["summary"]["asked"] is False
     assert mac.calls == [("read", SESSION, False)]
+
+
+# A job
+
+
+def test_a_download_job_parks_on_the_refusal_so_one_resume_after_allow_redoes_it(
+    mac, tmp_path, monkeypatch
+):
+    """Review round one: a per item worker failed every item for good on it."""
+    from cratekit.cli import registry
+    from cratekit.core import config, jobs
+    from tests.test_config import valid_data
+
+    root = tmp_path / "library"
+    (root / "Music").mkdir(parents=True)
+    (root / "db").mkdir(parents=True)
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(root))
+    cfg = config.from_dict(
+        valid_data(root, profile={"name": "slim"}, acquisition={"pacing_delay_s": 0.0})
+    )
+    config.save(cfg)
+    config.reset_cache()
+    mac.hold(SESSION, CANARY, "installed")
+    _index(SESSION)
+    key = registry.entry("acquire.download").handler_key
+    with jobs.open_store() as store:
+        job = jobs.enqueue(
+            store, handler_key=key, payload={"tracks": {}}, cfg=cfg, item_ids=("101", "102"),
+        )
+
+    code, envelope = drive(["acquire", "download", "--job", job.job_id])
+
+    assert envelope["cause"]["reason"] == secrets.APPROVAL_NEEDED, envelope
+    with jobs.open_store() as store:
+        assert jobs.get(store, job.job_id).state is jobs.JobState.BLOCKED
+        assert {item.state for item in jobs.items(store, job.job_id)} == {jobs.ItemState.PENDING}
+    assert mac.calls == [("read", SESSION, False)]
+    assert "canary" not in str(envelope)
+
+
+# The real calls, against a stand in for keyring's bindings
+
+
+class _Framework:
+    """The Security entry points ``MacSecurity`` calls, recording each, plus the legacy switch."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+        self.allowed = 1
+
+        outer = self
+
+        class _Fn:
+            def __init__(self, name):
+                self.name = name
+
+            def __call__(self, *args):
+                outer.calls.append((self.name, *args))
+                return 0
+
+        self.SecItemUpdate = _Fn("SecItemUpdate")
+
+        def _set(value):
+            outer.calls.append(("set-interaction", value.value))
+            outer.allowed = value.value
+
+        def _get(pointer):
+            outer.calls.append(("get-interaction",))
+
+        self.SecKeychainSetUserInteractionAllowed = _set
+        self.SecKeychainGetUserInteractionAllowed = _get
+
+
+@pytest.fixture
+def bindings(monkeypatch):
+    import sys
+    import types
+
+    framework = _Framework()
+    api = types.ModuleType("keyring.backends.macOS.api")
+    api._sec = framework
+    api.k_ = lambda name: name
+    api.create_query = lambda **fields: dict(fields)
+
+    def _copy(query, pointer):
+        framework.calls.append(("SecItemCopyMatching", query, framework.allowed))
+        return keychain_mac.ITEM_NOT_FOUND
+
+    def _add(query, result):
+        framework.calls.append(("SecItemAdd", query))
+        return 0
+
+    api.SecItemCopyMatching = _copy
+    api.SecItemAdd = _add
+    api.SecItemDelete = lambda query: framework.calls.append(("SecItemDelete", query))
+    monkeypatch.setitem(sys.modules, "keyring.backends.macOS.api", api)
+    import keyring.backends.macOS as package
+
+    monkeypatch.setattr(package, "api", api, raising=False)
+    return framework
+
+
+def test_an_unattended_read_asks_no_prompt_both_ways_and_restores_the_switch(bindings):
+    keychain_mac.MacSecurity().read("cratekit", SESSION, interaction=False)
+
+    (copy,) = [call for call in bindings.calls if call[0] == "SecItemCopyMatching"]
+    assert copy[1]["kSecUseAuthenticationUI"] == "kSecUseAuthenticationUIFail"
+    assert copy[2] == 0, "the legacy switch was not off during the read"
+    assert bindings.allowed == 1
+
+
+def test_an_attended_read_leaves_macos_free_to_ask(bindings):
+    keychain_mac.MacSecurity().read("cratekit", SESSION, interaction=True)
+
+    (copy,) = [call for call in bindings.calls if call[0] == "SecItemCopyMatching"]
+    assert "kSecUseAuthenticationUI" not in copy[1]
+    assert not any(call[0] == "set-interaction" for call in bindings.calls)
+
+
+def test_the_real_update_changes_the_value_in_place_and_never_deletes(bindings):
+    status = keychain_mac.MacSecurity().update("cratekit", SESSION, "new", interaction=False)
+
+    assert status == keychain_mac.OK
+    names = [call[0] for call in bindings.calls]
+    assert "SecItemUpdate" in names
+    assert "SecItemDelete" not in names and "SecItemAdd" not in names
+    (update,) = [call for call in bindings.calls if call[0] == "SecItemUpdate"]
+    assert update[1]["kSecAttrAccount"] == SESSION
+    assert update[1]["kSecUseAuthenticationUI"] == "kSecUseAuthenticationUIFail"
+    assert update[2] == {"kSecValueData": "new"}
+
+
+def test_the_real_add_adds(bindings):
+    keychain_mac.MacSecurity().add("cratekit", SESSION, "first")
+
+    assert [call[0] for call in bindings.calls] == ["SecItemAdd"]
+
+
+# The small pieces
+
+
+def test_attended_asks_the_controlling_terminal_test(monkeypatch):
+    from cratekit.core import terminal
+
+    real = secrets.__dict__["attended"]
+    monkeypatch.setattr(terminal, "has_controlling_terminal", lambda: False)
+    assert real() is False
+    monkeypatch.setattr(terminal, "has_controlling_terminal", lambda: True)
+    assert real() is True
+
+
+def test_the_allow_command_names_the_crate_beside_this_interpreter():
+    import os
+    import sys
+
+    expected = os.path.join(os.path.dirname(sys.executable), "crate")
+    assert secrets.allow_command() == f"{expected} keychain allow"
+
+
+def test_doctors_shipped_probe_reads_with_no_prompt_allowed(monkeypatch):
+    from cratekit.cli.doctor_model import Probes
+
+    seen = []
+    monkeypatch.setattr(secrets, "access", lambda *, interaction: seen.append(interaction))
+    Probes().keychain_access()
+    assert seen == [False]
+
+
+def test_doctor_fails_a_denied_item(mac):
+    _index(SESSION)
+
+    row = _approval_row(keychain_access=lambda: {SESSION: secrets.Access.DENIED})
+
+    assert row.status is doctor.Status.FAIL and f"denied to this program: {SESSION}" in row.detail

@@ -34,7 +34,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from cratekit.core import config
+from cratekit.core import config, secrets
 from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.core.exit_codes import Remedy
 
@@ -188,12 +188,14 @@ def _refused(reason: str, message: str, *, detail: dict[str, Any], **kwargs: Any
 
 
 def parks(exc: CratekitError) -> bool:
-    """Whether a refusal is this module's, a fact about the run a job parks on.
+    """Whether a refusal is a fact about the run a job parks on, this module's or the keychain's.
 
     The session is the wrong account, or the library's record cannot be used
-    yet; neither is the item's, and one resume after the fix redoes the rest.
+    yet, or the keychain would ask a person nobody is here to be (U1013);
+    none is the item's, and one resume after the fix redoes the rest.
     """
-    return tuple(exc.cause.origin) == ORIGIN
+    cause = exc.cause
+    return tuple(cause.origin) == ORIGIN or cause.reason == secrets.APPROVAL_NEEDED
 
 
 def _session_refused(exc: CratekitError) -> bool:

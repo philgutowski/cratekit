@@ -1,0 +1,58 @@
+---
+title: "keyring's macOS save deletes and adds the item, so each save drops every other program allowed to read it"
+date: 2026-12-01
+category: integration-issues
+module: "src/cratekit/core/secrets.py, src/cratekit/core/keychain_mac.py"
+problem_type: integration_issue
+component: credentials
+severity: high
+root_cause: third_party_behaviour
+tags: [keychain, keyring, macos, unattended, night]
+applies_when:
+  - "More than one Python interpreter reads the same macOS keychain items"
+  - "A credential is saved again, such as a provider session whose token refreshed"
+  - "A run with nobody at the Mac reads the keychain"
+symptoms:
+  - "An unattended run sits for hours, then finishes the moment a person approves a SecurityAgent prompt"
+  - "An item's modify date matches the minute the prompt was answered"
+related_components:
+  - "acquire"
+  - "sync"
+---
+
+# keyring's macOS save drops every allowed program
+
+## Problem
+
+On 2026-11-30 the scheduled night pass started at 03:17 local and sat on a
+SecurityAgent prompt until about six prompts were approved five hours later.
+macOS keeps an access list per keychain item, one entry per program, and
+Cratekit runs under three interpreters (the installed copy, the checkout, the
+night's own). keyring's macOS backend saves by deleting the item and adding it
+fresh (`keyring/backends/macOS/api.py`, `set_generic_password`), so each save
+leaves an item that trusts only the interpreter that wrote it. The provider
+session is saved whenever its token refreshes, so whichever interpreter
+refreshed last locked out the other two, and keyring's reads always let macOS
+ask, so a run nobody watched waited on the prompt indefinitely.
+
+## Solution
+
+U1013 makes the Security calls itself when keyring resolves its macOS backend
+(`core/keychain_mac.py`): a save is `SecItemUpdate`, which keeps the access
+list, and `SecItemAdd` only for an item that does not exist; a run with no
+controlling terminal reads with the authentication UI attribute set to fail
+and the legacy interaction switch off, so a read that would prompt answers
+`errSecInteractionNotAllowed` at once and becomes `keychain-approval-needed`.
+`crate keychain allow`, run by the interpreter that needs it, raises every
+prompt at once at the start of a sitting.
+
+## Prevention
+
+- Never save a keychain credential through `keyring.set_password` on macOS
+  where more than one program reads it; go through `core.secrets.set`.
+- A job that meets `keychain-approval-needed` must park, not fail its items:
+  `account_binding.parks` names the reason, so a resume after the allow
+  redoes them.
+- A test of a keychain path binds a double at the Security boundary; the
+  autouse keychain fixture switches the seam off, so no test reaches a real
+  Mac keychain.

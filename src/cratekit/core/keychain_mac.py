@@ -30,13 +30,6 @@ INTERACTION_NOT_ALLOWED = -25308
 USER_CANCELED = -128
 
 
-class SecurityStatus(Exception):
-    """A Security status the policy has no answer for, carrying only its number."""
-
-    def __init__(self, status: int) -> None:
-        super().__init__(f"Security status {status}")
-        self.status = status
-
 
 class Security(Protocol):
     """The three calls on one generic password item, each returning a status."""
@@ -130,5 +123,5 @@ class MacSecurity:
 
 __all__ = [
     "INTERACTION_NOT_ALLOWED", "ITEM_NOT_FOUND", "OK", "USER_CANCELED", "MacSecurity",
-    "Security", "SecurityStatus",
+    "Security",
 ]

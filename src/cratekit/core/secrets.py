@@ -235,14 +235,27 @@ def _mac_read(security: keychain_mac.Security, name: str, interaction: bool) -> 
     """One read through the Security calls, None when the item is absent."""
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
-    status, value = security.read(SERVICE, name, interaction=interaction)
+    try:
+        status, value = security.read(SERVICE, name, interaction=interaction)
+    except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
+        raise _unavailable("read", name, exc) from exc
     if status == keychain_mac.OK:
         return value
     if status == keychain_mac.ITEM_NOT_FOUND:
         return None
     if status == keychain_mac.INTERACTION_NOT_ALLOWED:
         raise _approval_needed(name, "read")
-    raise _unavailable("read", name, keychain_mac.SecurityStatus(status))
+    if status == keychain_mac.USER_CANCELED:
+        raise CredentialMissing(
+            f"the keychain item {name!r} was not read: the person at the prompt "
+            f"answered Deny for {interpreter()}. Run it again and answer Always Allow",
+            name=name,
+        )
+    raise CredentialBackendUnavailable(
+        f"the OS keychain could not read {name!r} (Security status {status}). "
+        f"Nothing was changed; the item holds what it held",
+        name=name,
+    )
 
 
 def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | None:
@@ -253,9 +266,12 @@ def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | N
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
     interaction = attended()
-    status = security.update(SERVICE, name, value, interaction=interaction)
-    if status == keychain_mac.ITEM_NOT_FOUND:
-        status = security.add(SERVICE, name, value)
+    try:
+        status = security.update(SERVICE, name, value, interaction=interaction)
+        if status == keychain_mac.ITEM_NOT_FOUND:
+            status = security.add(SERVICE, name, value)
+    except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
+        raise _unavailable("record", name, exc) from exc
     if status == keychain_mac.INTERACTION_NOT_ALLOWED:
         raise _approval_needed(name, "save")
     if status != keychain_mac.OK:
@@ -288,7 +304,10 @@ def access(*, interaction: bool) -> dict[str, Access] | None:
     }
     answers: dict[str, Access] = {}
     for name in sorted(recorded()):
-        status, _value = security.read(SERVICE, name, interaction=interaction)
+        try:
+            status, _value = security.read(SERVICE, name, interaction=interaction)
+        except Exception:  # noqa: BLE001 - an answer per item, never the value
+            status = None
         answers[name] = by_status.get(status, Access.UNREADABLE)
     return answers
 

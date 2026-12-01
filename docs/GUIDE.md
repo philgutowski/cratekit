@@ -72,10 +72,13 @@ crate login NAME --from-file PATH
 On macOS each keychain item keeps a list of the programs allowed to read it,
 and every Python that runs Cratekit (an installed copy, a checkout, the night's
 own) is a separate program. Saving a credential again updates the item in
-place, so every program you allowed stays allowed. A run with nobody at a
-terminal to answer (a job, the night pass) never waits on a keychain prompt:
-a read that would ask stops at once as `keychain-approval-needed`, naming the
-item and the Python, and `crate sync night --last` and doctor carry it. Doctor's
+place, so every program you allowed stays allowed. A run with no controlling
+terminal (a job's worker, which runs in a session of its own, or the night
+pass under launchd) never waits on a keychain prompt: a read that would ask
+stops at once as `keychain-approval-needed`, naming the item and the Python,
+and `crate sync night --last` and doctor carry it. A job that meets it blocks
+with its items queued, so `crate job resume` runs them once the Python is
+allowed. A command typed at a terminal may still ask, even under `nohup`. Doctor's
 `keychain.approval` row reads every recorded item without a prompt and says
 which need approval for the Python running it. To answer them all at once, at
 the start of a sitting, run the `crate` beside the Python that needs them:
@@ -85,7 +88,8 @@ crate keychain allow
 ```
 
 Answer Always Allow to each prompt it raises. It prints each recorded item's
-name with readable, denied or absent, and never a value.
+name with readable, needs-approval (nobody at a terminal was asked), denied,
+absent or unreadable, and never a value.
 
 A provider that rejects the stored session is reported as rejected, with the
 sign in step. A hearts sweep, an export or a label import job whose stored
