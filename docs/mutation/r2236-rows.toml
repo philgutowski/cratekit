@@ -1,0 +1,65 @@
+name = "r2236"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_every_rejection_is_the_items"
+description = "provider_failure: mark every rejected write the item's, so a 401 part way through fails the item rather than parking"
+file = "src/cratekit/modules/outbound/account.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_provider_rejection_bodies.py", "tests/test_provider_session_hold.py", "tests/test_outbound_tidal_account.py"]
+old = '''            refused=None if _session_dead(exc) else REFUSED_ITEM,
+'''
+new = '''            refused=REFUSED_ITEM,
+'''
+
+[[rows]]
+id = "M2_no_rejection_is_the_items"
+description = "provider_failure: mark no rejected write the item's, so a 403 about one heart parks every resume again"
+file = "src/cratekit/modules/outbound/account.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_provider_rejection_bodies.py", "tests/test_provider_session_hold.py", "tests/test_outbound_tidal_account.py"]
+old = '''            refused=None if _session_dead(exc) else REFUSED_ITEM,
+'''
+new = '''            refused=None,
+'''
+
+[[rows]]
+id = "M3_a_401_is_not_dead"
+description = "_session_dead: read no status as dead, so a 401 answer is marked the item's and fails it"
+file = "src/cratekit/modules/outbound/account.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_provider_rejection_bodies.py", "tests/test_provider_session_hold.py", "tests/test_outbound_tidal_account.py"]
+old = '''        if answered_status(link) == SESSION_DEAD_STATUS:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "M4_authentication_error_is_not_dead"
+description = "_session_dead: drop the client's authentication error, so a rejection it names is marked the item's"
+file = "src/cratekit/modules/outbound/account.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_provider_rejection_bodies.py", "tests/test_provider_session_hold.py", "tests/test_outbound_tidal_account.py"]
+old = '''        if declared and type(link).__name__ == "AuthenticationError":
+            return True
+    return False
+
+
+def _session_refused('''
+new = '''        if False:
+            return True
+    return False
+
+
+def _session_refused('''
+
+[[rows]]
+id = "M5_binding_ignores_the_mark"
+description = "_session_refused: park every credential-missing, mark or not, as R-2191 did"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_provider_rejection_bodies.py", "tests/test_provider_session_hold.py", "tests/test_outbound_tidal_account.py"]
+old = '''    return cause.reason == "credential-missing" and cause.detail.get("refused") != "item"
+'''
+new = '''    return cause.reason == "credential-missing"
+'''
