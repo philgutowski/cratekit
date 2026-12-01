@@ -7,7 +7,8 @@ The rules are :mod:`cratekit.swipe.unlist`'s; this is the order a person meets t
   from the account and asks no gate;
 * a reservation a stopped run left standing is released;
 * the session records name the download report of each version's file, for its
-  provider id and ISRC;
+  provider id and ISRC, else the landing's record names the provider id of its
+  row, else its title is read with its head off (U1038);
 * every playlist the library syncs is read once, through ``sync removed``'s
   reader, those the versions were downloaded from first, and one a held read
   answers is not read at all (U1037); the hearts are not read. What a run the
@@ -29,7 +30,7 @@ import dataclasses
 from typing import Any
 
 from cratekit.cli.output import Envelope, digest_of
-from cratekit.core import config, jobs, provider_gate, session
+from cratekit.core import config, jobs, naming, provider_gate, session
 from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.modules.outbound import ledger
 from cratekit.swipe import store
@@ -101,6 +102,19 @@ def _stopped(cause: Any, kept: removed_kept.SyncedReads, reads: list[engine.Read
     )
 
 
+def identities(cfg: config.Config, waiting: Any, found: Any) -> tuple[engine.Version, ...]:
+    """Each waiting version with the identity its download gave it (U1038), shared with
+    ``swipe unheart``: the report, the landing's provider ids, the declared head read off."""
+    from cratekit.modules.outbound import source  # noqa: PLC0415
+    from cratekit.organize import account_mirror  # noqa: PLC0415
+
+    template = source.name_template(cfg)
+    return engine.versions(
+        waiting, found, landed=account_mirror.landed_tracks(cfg),
+        bare=lambda title: naming.strip_heads(title, template=template),
+    )
+
+
 def cost(reads: list[engine.Read]) -> dict[str, int]:
     """What the reads cost (U1037): from held reads, read now, and the command's calls so far."""
     held = sum(one.held for one in reads)
@@ -128,7 +142,7 @@ def swipe_unlist(ctx) -> Envelope:
     found = removed.downloaded(cfg, records)
     reads, warnings = _reads(cfg, found, waiting)
     planned = engine.plan(
-        engine.versions(waiting, found),
+        identities(cfg, waiting, found),
         reads,
         removed_before=lambda arrival: ledger.dislike_removed(cfg, arrival),
     )
@@ -188,4 +202,4 @@ def _part_way(exc: CratekitError, done: engine.Unlisted) -> CratekitError:
     )
 
 
-__all__ = ["CONFIRM_GATE", "build_unlist", "cost", "gated_account", "swipe_unlist"]
+__all__ = ["CONFIRM_GATE", "build_unlist", "cost", "gated_account", "identities", "swipe_unlist"]

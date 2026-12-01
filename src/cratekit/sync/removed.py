@@ -555,6 +555,15 @@ HEARTS = "hearts"
 HEARTS_NAME = "the account's hearts"
 
 
+def withheld_only(short: Any) -> bool:
+    """Whether a heart listing is short only by what the provider withholds, so read whole (U320).
+
+    Shared with ``swipe unheart`` (U1038), so both read one listing by one rule.
+    NO HEART SERVED NEEDS NO TEST OF ITS OWN: the bound already refuses it.
+    """
+    return 0 < short.withheld <= min(short.declared * WITHHELD_AT_MOST, WITHHELD_AT_MOST_HEARTS)
+
+
 def read_hearts(found: catalogue.Catalogue) -> Listing:
     """The account's hearts as one more synced listing, through the favourites source's reader.
 
@@ -567,10 +576,7 @@ def read_hearts(found: catalogue.Catalogue) -> Listing:
         if exc.cause.reason not in playlists.PER_PLAYLIST_REASONS:
             raise
         return Listing(account=HEARTS, name=HEARTS_NAME, state=UNREADABLE, why=exc.cause.message)
-    # NO HEART SERVED NEEDS NO TEST OF ITS OWN: the bound already refuses it.
-    if short is not None and not (
-        0 < short.withheld <= min(short.declared * WITHHELD_AT_MOST, WITHHELD_AT_MOST_HEARTS)
-    ):
+    if short is not None and not withheld_only(short):
         # SHORT BY MORE THAN THE PROVIDER WITHHOLDS, or by nothing, which a
         # dropped window or a provider serving nothing looks like.
         return Listing(
@@ -1130,6 +1136,6 @@ __all__ = [
     "NOT_THIS_PASS", "OFFERED", "ON_ANOTHER", "PARTIAL_READ", "READ", "SHORT", "UNMEASURED",
     "UNREADABLE", "Answer", "Downloaded", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
     "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists",
-    "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording", "whole_listing",
+    "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording", "whole_listing", "withheld_only",
     "recorded_twins", "removals", "synced", "tree_nodes"
 ]

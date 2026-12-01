@@ -29,7 +29,7 @@ from cratekit.cli.output import Envelope, digest_of
 from cratekit.core import config, session
 from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.modules.outbound import ledger
-from cratekit.swipe import store, unlist, unlist_cli
+from cratekit.swipe import store, unlist_cli
 from cratekit.swipe import unheart as engine
 from cratekit.sync import removed
 
@@ -63,7 +63,7 @@ def swipe_unheart(ctx) -> Envelope:
     from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
 
     planned = engine.plan(
-        unlist.versions(waiting, found),
+        unlist_cli.identities(cfg, waiting, found),
         engine.read(catalogue.resolve(cfg)),
         removed_before=lambda arrival: ledger.heart_removed(cfg, arrival),
     )

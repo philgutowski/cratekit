@@ -12,8 +12,12 @@ never read and never written; a heart is the next card's.
 EACH PLAYLIST IS READ WHOLE OR LEFT. Through ``sync removed``'s own reader; one
 that cannot be read, is short of the count it declares, reads empty while the
 account's listing says it holds tracks, or is no longer listed, is left and
-named, and while any is left no version is settled, so the next pass reads it
-again.
+named, and while any but an unlisted one is left no version is settled, so the
+next pass reads it again. ONE THE ACCOUNT NO LONGER LISTS HOLDS NOTHING AND
+BLOCKS NO SETTLE (U1038), the card's call: a playlist is retired only once the
+listing omits it, so the retired ones are among these. Unlike ``sync removed``,
+its id is not opened, so a live playlist the listing left out is settled past
+(a residual of U1038).
 
 EACH READ WHOLE IS HELD, in ``sync removed``'s own store (U1037,
 :mod:`cratekit.sync.removed_kept`), and a playlist the account lists with the
@@ -36,6 +40,12 @@ only "this is it" or "not sure":
 Two candidates under a test is a doubt: the track stays on the playlist and the
 plan says so. A version with no provider id and no ISRC is matched by the
 third test alone.
+
+A VERSION'S IDENTITY (U1038) is its download report's, found by the file the
+report names; else, since the landing files it somewhere else, the provider id
+the landing's own record gave its collection row (U150); and only then its
+artist and title, the title's ``KEY - BPM`` head read off, since no listing
+carries the head a landing stamps.
 
 THE PLAN READS AND WRITES NOTHING. Its digest binds the explicit gate. The apply
 reserves each removal in the outbound ledger before the call, which is the one
@@ -111,6 +121,11 @@ class Read:
     def whole(self) -> bool:
         return self.state == READ
 
+    @property
+    def blocks(self) -> bool:
+        """Whether this read stops every settle: any not whole but an unlisted one (U1038)."""
+        return self.state not in (READ, UNLISTED)
+
 
 @dataclass(frozen=True, slots=True)
 class Step:
@@ -182,27 +197,53 @@ def queued(records: Sequence[store.OffAccount], settled: Iterable[int]) -> tuple
 
 
 def versions(
-    waiting: Sequence[store.OffAccount], found: Sequence[removed.Downloaded]
+    waiting: Sequence[store.OffAccount],
+    found: Sequence[removed.Downloaded],
+    *,
+    landed: Mapping[str, str] | None = None,
+    bare: Callable[[str], str] = str,
 ) -> tuple[Version, ...]:
-    """Each waiting version with the identity its download report gave its file.
+    """Each waiting version with the identity its download gave it (U1038).
 
-    A version whose file no report names is matched by its artist and title alone.
+    The report naming its file first; else ``landed``, the provider id the
+    landing's record gave its content row, with the reported row of that id when
+    one is found; else its artist and its title as ``bare`` reads it, head off.
     """
     reported: dict[str, match.Wanted] = {}
+    by_ref: dict[str, match.Wanted] = {}
     for one in found:
         for row in one.rows:
             for path in row.paths:
                 reported.setdefault(locations.norm_for_compare(str(path)), row.wanted)
+            if row.wanted.ref:
+                by_ref.setdefault(str(row.wanted.ref), row.wanted)
     return tuple(
         Version(
             arrival=one.arrival,
             artist=one.artist,
             title=one.title,
-            wanted=reported.get(locations.norm_for_compare(one.location.strip()))
-            or match.Wanted(artist=one.artist, title=one.title),
+            wanted=_identity(one, reported, by_ref, landed or {}, bare),
         )
         for one in waiting
     )
+
+
+def _identity(
+    one: store.OffAccount,
+    reported: Mapping[str, match.Wanted],
+    by_ref: Mapping[str, match.Wanted],
+    landed: Mapping[str, str],
+    bare: Callable[[str], str],
+) -> match.Wanted:
+    """One version's identity, by the first of the three sources that names it."""
+    held = reported.get(locations.norm_for_compare(one.location.strip()))
+    if held is not None:
+        return held
+    title = bare(one.title).strip() or one.title
+    ref = str(landed.get(str(one.content_id)) or "").strip()
+    if ref:
+        return by_ref.get(ref) or match.Wanted(artist=one.artist, title=title, ref=ref)
+    return match.Wanted(artist=one.artist, title=title)
 
 
 def read(
@@ -233,7 +274,7 @@ def _read(found: Any, playlist_id: str, shown: Any, name: str) -> tuple[Read, re
     if shown is None:
         return _left(Read(
             playlist_id, name, UNLISTED,
-            "the account no longer lists it, so nothing is taken off it",
+            "the account no longer lists it, so it holds nothing and blocks no settle",
         ))
     try:
         readable = intake_cli.list_playlist_readable(found, playlist_id)
@@ -334,7 +375,8 @@ def plan(
     """Each waiting version against each synced playlist read whole.
 
     ``removed_before`` is what the ledger records as taken off for an arrival,
-    by playlist. A version settles only when every synced playlist read whole.
+    by playlist. A version settles only when every synced playlist the account
+    lists read whole; one it no longer lists is named and blocks nothing (U1038).
     """
     steps: list[Step] = []
     for version in waiting:
@@ -353,7 +395,7 @@ def plan(
     return Plan(
         steps=tuple(steps),
         left=left,
-        settles=() if left else tuple(one.arrival for one in waiting),
+        settles=() if any(one.blocks for one in left) else tuple(one.arrival for one in waiting),
         queued=len(waiting),
     )
 
@@ -439,9 +481,10 @@ def shown(planned: Plan) -> dict[str, Any]:
         said_out["left alone"] = {
             one.name or one.playlist: one.why for one in planned.left
         }
+    if any(one.blocks for one in planned.left):
         said_out["settles"] = (
-            "nothing: while a synced playlist is left, every disliked version is asked "
-            "about again at the next pass"
+            "nothing: while a synced playlist the account lists is left, every disliked "
+            "version is asked about again at the next pass"
         )
     return said_out
 

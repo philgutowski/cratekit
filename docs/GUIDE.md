@@ -1815,7 +1815,11 @@ crate swipe unheart
   reads only the rest; as for `sync removed`, a playlist changed in the last
   half hour, or listed with a count its read does not match, is read again. The gate's screen and the plan's totals say, under `reads`, how many
   playlists came from held reads, how many were read, and the calls the
-  command spent. A version is found on a playlist by its provider id,
+  command spent. A version takes the identity its download gave it: the
+  report naming its file, else the provider id the landing's own record gave
+  its row, since the landing files it away from where the report names it,
+  else its artist and its title with the `KEY - BPM` head read off (U1038).
+  It is found on a playlist by its provider id,
   then by an ISRC exactly one listed track carries, then by its artist and
   full title, the version included, exactly one listed track carries; two
   candidates are a doubt, and the track stays. The hearts are never read or
@@ -1823,7 +1827,11 @@ crate swipe unheart
   account is asked and settled once it lands, and a track taken off a
   playlist once is never taken off it again, since one there later was put
   back by a person. A version is settled, and never planned again, once a
-  pass read every synced playlist whole and its removals landed. It writes
+  pass read whole every synced playlist the account still lists and its
+  removals landed; one it no longer lists, a retired one among them, is
+  named but holds nothing and stops no settle (U1038). Unlike `sync removed`,
+  which opens such an id and reads it, unlist does not open it, so a playlist
+  the listing leaves out while it still holds the version is settled past. It writes
   the account, so a cloud session never runs it; it is a step of the
   attended sync pass.
 - **Taking a disliked favourite's heart off the account.** `crate swipe
@@ -1832,7 +1840,9 @@ crate swipe unheart
   behind the explicit gate `swipe.unheart.confirm`. With nothing recorded and
   waiting it reads nothing and asks nothing. The account's hearts are read
   whole, or left and named when the provider will not list them or lists
-  fewer than it counts, and then nothing settles. A heart is found as
+  fewer than it counts by more than it withholds, and then nothing settles;
+  short only by what the provider withholds reads whole, by `sync removed`'s
+  own rule (U1038). A heart is found as
   `swipe unlist` finds a track; two candidates are a doubt, and the heart
   stays. Each removal is reserved in the outbound ledger just before the
   account is asked, the one record the client takes it on. At most one heart

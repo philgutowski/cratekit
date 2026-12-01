@@ -13,8 +13,11 @@ this unit marked favourites, plans nothing, and no other heart is ever planned:
 
 THE HEARTS ARE READ WHOLE OR LEFT, through ``intake``'s own reader of the
 account's favourites. A listing the provider would not serve, or one short of
-the count it declares, is left and named, and no version settles while it is,
-so the next pass reads it again.
+the count it declares by more than the provider withholds, is left and named,
+and no version settles while it is, so the next pass reads it again. One short
+only by what the provider withholds is read whole by ``sync removed``'s own
+rule (U1038, :func:`cratekit.sync.removed.withheld_only`), since a heart the
+provider will not serve is not one the account shows.
 
 WHICH HEART, by :func:`cratekit.swipe.unlist.matched`, the playlist removal's
 three tests in order: the provider id, a lone ISRC, a lone folded artist and
@@ -50,7 +53,7 @@ from cratekit.intake import cli as intake_cli
 from cratekit.modules.outbound import ledger
 from cratekit.modules.outbound.service import RemoteAccount
 from cratekit.swipe import store, unlist
-from cratekit.sync import playlists
+from cratekit.sync import playlists, removed
 
 _ORIGIN = ("swipe", "unheart")
 
@@ -126,14 +129,18 @@ def read(found: Any) -> unlist.Read:
         if exc.cause.reason not in playlists.PER_PLAYLIST_REASONS:
             raise
         return unlist.Read("", HEARTS, unlist.UNREADABLE, exc.cause.message)
-    if short is not None:
+    if short is not None and not removed.withheld_only(short):
         return unlist.Read(
             "", HEARTS, unlist.SHORT,
-            "the provider listed fewer hearts than it counts, so a heart past the cut "
-            "cannot be told from one the account does not hold",
+            f"the provider listed fewer hearts than it counts ({short.summary()}), and not "
+            f"only by hearts it withholds, so a heart past the cut cannot be told from one "
+            f"the account does not hold",
         )
     return unlist.Read(
-        "", HEARTS, unlist.READ,
+        "", HEARTS, unlist.READ, "" if short is None else (
+            f"{short.summary()}; read whole, since a heart the provider will not serve "
+            f"is not one the account shows"
+        ),
         tracks={str(ref): intake_cli.thawed(one) for ref, one in frozen.items()},
     )
 

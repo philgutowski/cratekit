@@ -638,3 +638,91 @@ def test_a_store_that_cannot_be_written_is_said_on_the_gate_screen(held):
     said = out["cause"]["detail"]["shown"]["reads not held"]
     assert any("could not be held" in one for one in said), said
     assert _planned(held)["cause"]["detail"]["shown"]["reads"]["held"] == 0
+
+
+# ── U1038: a removed version found by its download identity, past a retired playlist ──
+
+HEADED = "03A - 120 - 120 BPM Basic Drum Beat Metronome"
+
+
+def _bare(title: str) -> str:
+    from cratekit.core import naming  # noqa: PLC0415
+
+    return naming.strip_heads(title, template=naming.NameTemplate.lossy_if_marked(""))
+
+
+def _filed(title: str, *, content_id: str = "11") -> store.OffAccount:
+    """A version where the landing filed it, under the title the landing headed."""
+    return store.OffAccount(1, content_id, "Probe", title, f"Filed/{title}.flac", "s")
+
+
+def test_a_headed_version_the_report_names_in_the_download_folder_is_found_by_the_landed_id():
+    row = account_playlists.Row(
+        position=1, state="owned",
+        wanted=match.Wanted(artist="Probe", title="Metronome", ref="t1", isrc="ISRC1"),
+        paths=("Downloads/metronome.flac",),
+    )
+    found = [removed.Downloaded(account="pl-a", name="A", pass_name="p", job_id="j", rows=(row,))]
+    (by_row,) = engine.versions([_filed(HEADED)], found, landed={"11": "t1"}, bare=_bare)
+    assert (by_row.wanted.ref, by_row.wanted.isrc) == ("t1", "ISRC1")
+    (by_id,) = engine.versions([_filed(HEADED)], (), landed={"11": "t9"}, bare=_bare)
+    assert (by_id.wanted.ref, by_id.wanted.title) == ("t9", "120 BPM Basic Drum Beat Metronome")
+    planned = engine.plan([by_row], [whole("pl-a", ("t1", "Metronome Click", ""))])
+    assert [(one.playlist, one.take) for one in planned.takes] == [("pl-a", ("t1",))]
+    # ANOTHER ROW'S ID IS NEVER TAKEN for it.
+    (other,) = engine.versions([_filed(HEADED)], found, landed={"12": "t1"}, bare=_bare)
+    assert other.wanted.ref == "" and not engine.plan(
+        [other], [whole("pl-a", ("t1", "Metronome Click", ""))]
+    ).takes
+
+
+def test_a_headed_version_no_report_or_landing_names_is_matched_with_its_head_read_off():
+    (one,) = engine.versions([_filed(HEADED)], (), bare=_bare)
+    assert one.title == HEADED and one.wanted.title == "120 BPM Basic Drum Beat Metronome"
+    planned = engine.plan([one], [whole("pl-a", ("t1", "120 BPM Basic Drum Beat Metronome", ""))])
+    assert [one.take for one in planned.takes] == [("t1",)]
+    (kept,) = engine.versions([_filed(HEADED)], ())
+    assert kept.wanted.title == HEADED
+
+
+def test_an_unlisted_playlist_is_named_and_blocks_no_settle_and_an_unreadable_one_still_does():
+    gone = engine.Read("pl-gone", "Retired", engine.UNLISTED, "the account no longer lists it")
+    planned = engine.plan([version("Dusk", ref="t1")], [whole("pl-a", ("t1", "Dusk", "")), gone])
+    assert planned.left == (gone,) and planned.settles == (1,) and planned.writes
+    assert "settles" not in engine.shown(planned) and "Retired" in engine.shown(planned)["left alone"]
+    alone = engine.plan([version("Dusk", ref="t1")], [gone])
+    assert alone.settles == (1,) and alone.writes and not alone.takes
+    broken = engine.Read("pl-x", "Broken", engine.UNREADABLE, "could not read it")
+    for state in (engine.UNREADABLE, engine.SHORT, engine.EMPTY):
+        held = engine.plan([version("Dusk", ref="t1")], [gone, engine.Read("pl-x", "B", state)])
+        assert held.settles == (), state
+    assert "settles" in engine.shown(engine.plan([version("Dusk")], [gone, broken]))
+
+
+def test_the_verb_takes_a_headed_version_off_by_its_landed_id_past_a_retired_playlist(
+    scene, monkeypatch
+):
+    from cratekit.organize import account_mirror  # noqa: PLC0415
+
+    monkeypatch.setattr(account_mirror, "landed_tracks", lambda cfg: {"11": "t1"})
+    scene.lists("pl-a", Listed("t1", "Metronome Click"), Listed("t2", "Dawn"))
+    scene.synced("pl-a", "pl-retired")
+    scene.disliked(HEADED)
+    code, out = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    code, out = _decide(out, "apply")
+    assert code == int(ExitCode.OK), out
+    assert scene.account.playlists["pl-a"] == ["t2"]
+    assert out["data"]["totals"]["applied"] == {"taken": {"pl-a": ["t1"]}, "settled": [1]}
+
+
+def test_the_verb_matches_a_headed_version_nothing_names_by_its_title_head_off(scene):
+    scene.lists("pl-a", Listed("t1", "120 BPM Basic Drum Beat Metronome"), Listed("t2", "Dawn"))
+    scene.synced("pl-a")
+    scene.disliked(HEADED)
+    code, out = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    code, out = _decide(out, "apply")
+    assert code == int(ExitCode.OK), out
+    assert scene.account.playlists["pl-a"] == ["t2"]
+    assert out["data"]["totals"]["applied"]["settled"] == [1]
