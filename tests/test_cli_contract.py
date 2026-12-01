@@ -989,6 +989,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "swipe.playlists": [], "swipe.deal": ["phone-a"],
         # U993. A code and the phones list are the store alone; serve's sample is lazy.
         "swipe.pair": [], "swipe.phones": [], "swipe.serve": _swipe_serve_stopped_at_once,
+        "swipe.plan": [],  # U990. An empty store plans nothing and opens no database: OK.
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
         "match.run": [no_list],  # U16. An absent path, refused from the vocabulary.
         # U42. Download freezes an absent list unread and audit reads an empty music folder: OK.

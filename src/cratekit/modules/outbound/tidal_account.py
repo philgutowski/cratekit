@@ -24,7 +24,9 @@ provider makes no second write.
 **A PROVIDER FAILURE IS THE ITEM'S CAUSE, NOT A DEAD SESSION.** Every call is
 translated by ``account.provider_failure``, which asks the not found question
 FIRST (the ordering ``acquire.vendored.raise_if_session_dead`` argues) and
-raises at item scope, so the job engine fails that item and claims the next.
+raises at item scope, so the job engine fails that item and claims the next;
+a rejected session is the exception, which the hearts and export workers park
+the job on with the item queued (R-2191).
 
 **ONE RETRY ON A WRITE, NO MORE**, through ``listing.fetch_with_retry``: a
 ladder of five would hold a sweep for a minute per item against a provider that

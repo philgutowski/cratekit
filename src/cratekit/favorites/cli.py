@@ -450,10 +450,11 @@ def handle(job, item, cfg) -> jobs.Produced:
 
     payload = dict(job.payload or {})
     # Another account's, a rejected or no session parks the sweep, never fails
-    # each heart (R-2138, R-2163).
+    # each heart (R-2138, R-2163); so does a session rejected on this heart's
+    # write, which goes back to the queue for the renewed session (R-2191).
     with account_binding.parking():
         remote = account.resolve(cfg)
-    report = run_heart_item(payload, str(item.item_id), cfg, remote)
+        report = run_heart_item(payload, str(item.item_id), cfg, remote)
     return artifacts.produced(cfg, job, item, report)
 
 

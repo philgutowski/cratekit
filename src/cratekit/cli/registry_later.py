@@ -1001,6 +1001,15 @@ LATER_VERBS: tuple[Entry, ...] = (
         module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
     ),
     Entry(
+        name="swipe.plan",
+        summary="say what each row's standing dislike would do: offered for removal, kept and by what, or left",
+        module="cratekit.swipe.cli", builder="build_plan", handler_key="swipe.plan",
+        # U990. A plan only: a read only copy of the database, nothing written,
+        # no gate; ``swipe apply`` (U991) removes what it offers.
+        module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+    ),
+    Entry(
         name="swipe.playlists",
         summary="list the library's playlist tree with live track counts, from a copy",
         module="cratekit.swipe.deal_cli", builder="build_playlists",

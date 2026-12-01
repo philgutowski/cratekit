@@ -76,10 +76,21 @@ cannot read, or with no session stored, is blocked rather than failed, after
 at most one sign in: its items stay queued, and `crate job resume` runs them
 once the session is renewed with `crate login provider-session`, or the
 keychain repaired where the job's remedy says so. A session the provider
-rejects part way through fails the heart being written, or every track of an
-export's batch being added; the resume then runs the rest and ends failed,
-saying how many items an earlier run failed, so a job is never reported done
-over work it did not do.
+rejects part way through blocks the job the same way: the heart being written,
+or every track of an export's batch being added, goes back to the queue with
+the rest, and the resume on the renewed session writes them all. A track the
+provider refuses on its own still fails that track alone. Cratekit's app
+credentials rejected, or a keychain that cannot be read, on a heart or an add
+after the sign in, block the job the same way, resumed once they are fixed.
+A playlist the export created before its first add was rejected is filed on
+the resume, as its gate showed. A resume that ends
+with a failed item ends failed, saying how many items failed in all and how
+many of them on an earlier run, so a job is never reported done over work it
+did not do. A resume whose every
+item fails is refused as having no evidence of success, retryable when any
+run's failure was; when an earlier run landed an item it ends failed with the
+job's own cause instead, naming `crate job resume` when a failure was
+retryable.
 A provider that fails or cannot be reached is reported as an
 outage to wait out; the session is kept. A session the provider refreshed at
 sign in that the keychain cannot take is not stored, and the verb goes on: it
@@ -1392,6 +1403,7 @@ the `full` profile, or set `modules.swipe = true` in the configuration.
 ```bash
 crate swipe record batch.json
 crate swipe verdicts --state waiting
+crate swipe plan
 ```
 
 - **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
@@ -1414,6 +1426,25 @@ crate swipe verdicts --state waiting
 - **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
   its reason. The answers live in `.cratekit/local/swipe/`, a restore
   leaves them as they are, and a fork starts without them.
+- **What a dislike would do.** `crate swipe plan` answers each row's
+  standing dislike, the one the latest rule picks, against a read only copy
+  of the database and writes nothing to it: `no effect` when the row is
+  already gone, `left` when the row is no longer the track the phone was
+  shown, two rows claim its file, or its file resolves to no row of its own
+  (a file outside the library, say), `kept` when a playlist of yours holds it
+  (each named) or a table rekordbox's removal was never measured on names it,
+  and otherwise `offered` for removal. A playlist counts as Cratekit's, and
+  protects nothing, when it is in the intake tree or the routing tree (genre
+  Favorites included, and anything under either root), is a recorded twin,
+  or is All Favorites or a playlist beside it named by date (a month,
+  `Undated`, a quarter); so a favourite can be offered, and a playlist of your
+  own made under one of those trees or named like a month beside All
+  Favorites does not protect a track. A playlist Cratekit cannot prove its own
+  keeps the row, and a label year playlist still does. The plan carries a
+  digest and the count of memberships a removal would renumber; it refuses,
+  `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be
+  shown whole. No service is called, and like the other two verbs it makes
+  the answers store when there is none.
 
 ```bash
 crate swipe playlists
@@ -1490,9 +1521,9 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   by its id, its label and when it was paired or revoked, never a token;
   `--revoke` refuses that phone on every route from then on, and pairing again
   gives it a new id. Every route but pairing and the app's own files needs the
-  token. An answer naming any phone but the one sending it is never recorded,
-  and is answered `no effect`, so a phone paired again drops what it held
-  under its old id.
+  token. A batch naming any phone but the one sending it is refused whole and
+  nothing in it is recorded; the phone then sends each answer alone, so an
+  answer held under an old pairing stays in its History with the Mac's reason.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
@@ -1507,6 +1538,34 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   browser, type the code `swipe pair` shows, and the phone is paired. Never use
   `tailscale funnel`, which would put the service on the public internet.
   `tailscale serve reset` takes the front down.
+
+The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
+`crate swipe serve` hands it to a paired phone. What it does:
+
+- **The card.** One track at a time, the cover in the middle with the artist,
+  title and genre, its clip playing on a loop. The first screen asks for one
+  tap, which iOS needs before any audio. Drag right to like, left to dislike,
+  down to skip, up to favourite; the card names the answer before you let go,
+  and a short drag springs back and answers nothing. Four buttons give the
+  same answers.
+- **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
+  model's answer and any hand answer. The genre button verifies the genre with
+  a tap; the button beside it opens the active taxonomy's genres to choose
+  another. Neither moves the card on.
+- **Always a track ready.** At least three tracks wait with their clips and
+  covers already loaded, so the next card is there the moment you swipe. When
+  the network is slow you keep swiping through those; when they run out the
+  screen says it is loading, and an empty source says so with its own screen.
+- **Source, history, undo.** The bar at the top picks the whole library or one
+  playlist. History lists recent answers with where each stands. An answer
+  waits on the phone for ten seconds before it is sent, and until then Undo
+  takes it back; once sent it is the Mac's. An answer the Mac refuses stays
+  in History with the Mac's reason and a Remove button, and the others are
+  sent without it.
+- **Pairing.** The phone asks once for the pairing code the Mac shows. A wrong
+  or expired code is refused on the screen.
+
+The routes it calls are written down in `cratekit/swipe/web/CONTRACT.md`.
 
 ### Organize
 

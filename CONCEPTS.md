@@ -264,7 +264,8 @@ the account, its closed and resumable account jobs retired (R-2140). SURVIVES ro
   download, hearts sweep, export or label import job parks on it rather than
   failing its items (`account_binding.parks`, which the outbound and label
   workers ask through `account_binding.parking`, which also parks a session
-  the provider rejects at the open, or none stored, R-2163).
+  the provider rejects at the open, or none stored, R-2163, and one it rejects
+  on a heart or an add after the open, R-2191).
 - **Adopted**: the account state a library already held when it was bound,
   named in the record. Nothing proved it was that account's, so rebind may
   release an adopted binding over it, the way back from a wrong first login.
@@ -1372,6 +1373,19 @@ given `--expect-digest`, refused and nothing recorded unless the run offers
 that digest for the gate now (U962). The menu bar app answers as the actor
 `app`, always bound on a gate that shows a plan, and mints the backup
 acknowledgment only by the ages rule a session's answer takes.
+
+### Playlist of yours
+A live playlist membership that keeps a row from removal because Cratekit
+cannot show it made the playlist. For `swipe plan` (U990) it is any playlist
+outside the intake tree, the routing tree with everything under it, every
+recorded twin of an account playlist, and the playlist All Favorites with the
+playlists beside it whose names file by date (a month, `Undated`, a quarter),
+so a playlist made by hand under one of those trees, or named like a month
+beside All Favorites, counts as Cratekit's. For `sync removed` it is narrower
+by one: only the twin of the playlist the track was taken off is excluded, and
+All Favorites is a playlist of yours. Either way a playlist that cannot be
+proved Cratekit's is a person's, and a label year playlist still counts as one
+(R-1823).
 
 ### Swipe answer
 What one paired phone said about one row (U985): a like, dislike, skip,
