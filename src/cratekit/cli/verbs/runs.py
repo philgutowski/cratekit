@@ -209,14 +209,14 @@ def decide(ctx: "Context") -> Envelope:
         )
 
     actor, why = _actor(ctx.args.actor)
-    # The app never answers a plan blind (U962): its answer is bound.
+    # The app never answers a plan blind (U962), nor does a phone (U1010): bound.
     gates.record(
         state,
         spec,
         ctx.args.option,
         actor=actor,
         expect=ctx.args.expect_digest,
-        bound=actor == APP_ACTOR,
+        bound=actor == APP_ACTOR or session.is_phone_actor(actor),
     )
     gates.save(state)
     said = same_plan_answered(state, spec.name, ctx.args.option)

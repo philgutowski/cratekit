@@ -5,7 +5,8 @@ implemented exactly: the pairing exchange, the playlist tree, a deal of tracks
 that have a clip, a clip, a cover, the active taxonomy's genres, a batch of
 answers in, this phone's history and the Mac's status (U1009), read by
 :func:`cratekit.swipe.status.facts`, the function ``crate status``'s glance
-reads, and changing nothing. Every reply is JSON carrying the version,
+reads, and changing nothing; and since U1010 the counts of what waits at the
+apply gate and the phone's Approve of them, :mod:`cratekit.swipe.approve`. Every reply is JSON carrying the version,
 but a clip and a cover. The app's own files are served from the package.
 
 **Who may ask.** Every route under the prefix but the pairing exchange needs a
@@ -24,8 +25,8 @@ ten in ten minutes answer 429 to every exchange until the window passes.
 option to listen anywhere else, and Tailscale's own HTTPS front is what a phone
 reaches. **What it touches.** The answers store, the clip cache read only, and
 the database through a read only copy, by way of the deal verbs' engine. Its
-routes open no database for writing; only the unattended run does, through
-``swipe apply``'s own write handle. It starts or stops no rekordbox process,
+routes open no database for writing; only the unattended run and a phone's
+Approve do, through ``swipe apply``'s own write handle, one at a time. It starts or stops no rekordbox process,
 and calls no outside service. A clip or cover is the file the cache's
 index names, served only if it resolves to a file directly in the cache folder.
 
@@ -55,7 +56,7 @@ from urllib.parse import parse_qs, urlsplit
 from cratekit.cli.output import timestamp
 from cratekit.core import active_taxonomy, config
 from cratekit.core.cause import CratekitError
-from cratekit.swipe import answers, auto_apply, clips, phones, rules, status, store
+from cratekit.swipe import answers, approve, auto_apply, clips, phones, rules, status, store
 
 #: The routes' version and the prefix every route but the app's files is under.
 VERSION = 1
@@ -251,6 +252,9 @@ class App:
             auto_apply.Runner(cfg, partial(auto_apply.run_once, wiring=wiring))
             if cfg.swipe.auto_apply and wiring is not None else None
         )
+        #: What a phone's Approve drives (U1010), and the one lock every apply holds.
+        self.wiring = wiring
+        self._one_apply = self.runner.guard if self.runner is not None else threading.Lock()
 
     # ── the one entry point ──────────────────────────────────────────────────
 
@@ -298,6 +302,7 @@ class App:
             ("/playlists", "GET", self._playlists), ("/deal", "GET", self._deal),
             ("/genres", "GET", self._genres), ("/answers", "POST", self._answers),
             ("/history", "GET", self._history), ("/status", "GET", self._status),
+            ("/approval", "GET", self._approval), ("/approve", "POST", self._approve),
         ):
             if path == name:
                 if method != verb:
@@ -422,10 +427,38 @@ class App:
         return _reply(200, {
             "reason": found["reason"], "last_apply": found["last_apply"],
             "waiting": found["waiting"].get(phone, 0),
-            # A run the last batch started may still be under way: the phone
-            # says so and reads again, never showing the run before it as now.
-            "applying": self.runner is not None and self.runner.busy,
+            # A run the last batch started may still be under way, or a phone's
+            # Approve: the phone says so and reads again, never showing the run
+            # before it as now.
+            "applying": (self.runner is not None and self.runner.busy) or self._one_apply.locked(),
         })
+
+    def _approval(self, **_ignored: Any) -> Response:
+        """The counts of what waits at the apply gate and their digest (U1010); changes nothing."""
+        return _reply(200, approve.shown(self.cfg))
+
+    def _approve(self, *, phone: str, body: bytes, **_ignored: Any) -> Response:
+        """Apply the plan the phone was shown, as the phone, under the Mac's rules (U1010)."""
+        sent = self._json(body)
+        if not isinstance(sent, dict):
+            raise _bad("an approval is an object naming the digest it was shown")
+        if self.wiring is None:
+            return _error(503, SERVICE_FAILED, "this service cannot apply, so nothing was approved")
+        done = approve.approve(self.cfg, phone, sent.get("digest"), wiring=self.wiring,
+                               lock=self._one_apply)
+        if done.outcome == approve.REVOKED:
+            return _REFUSED
+        if done.outcome in approve.HTTP:
+            code, reason = approve.HTTP[done.outcome]
+            return _error(code, reason, done.message)
+        found = done.run
+        if done.outcome in (auto_apply.WAITED, auto_apply.PARTLY) and found is not None:
+            # The Mac's rules refused: the phone says why on its status line until it
+            # next reads the status, since with the setting off nothing lifts it here.
+            message = found.message or auto_apply.SAID.get(found.reason, "")
+            return _reply(409, {"error": {"code": approve.WAITS, "message": message},
+                                "reason": approve.status_code(found.reason)})
+        return _reply(200, {"outcome": done.outcome, "run_id": "" if found is None else found.run_id})
 
     def _reason(self, row: answers.Recorded, last: store.UnattendedRun | None,
                 by: Mapping[int, store.AppliedBy]) -> str:
