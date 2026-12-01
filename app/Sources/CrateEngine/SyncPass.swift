@@ -134,7 +134,7 @@ public enum SyncEnding: Equatable, Sendable {
         case .signalled(let signal, _):
             self = .failed("crate sync land was ended by signal \(signal)" + last)
         case .undecodable(let status, _, let reason, _):
-            self = .failed(
+            self = status == status ? .nothingToLand(step: reason) : .failed(
                 "crate sync land exited with status \(status) and printed no envelope (\(reason))"
                     + last)
         }
