@@ -721,8 +721,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # U993. The loopback port could not be listened on.
         "swipe-serve-unavailable": ExitCode.PRECONDITION,
         # U1008. The swipe service's login item: no launchd here, launchctl
-        # failed, or the plist or the crate it runs could not be had. Facts
-        # about this machine, so the installation band.
+        # failed, or the agent could not be installed or removed as asked (its
+        # plist, the crate it runs, a port of 0, a plist that is not the
+        # agent's). The installation band.
         "swipe-login-unsupported": ExitCode.PRECONDITION,
         "swipe-login-launchctl-failed": ExitCode.PRECONDITION,
         "swipe-login-unwritten": ExitCode.PRECONDITION,

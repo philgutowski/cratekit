@@ -126,20 +126,26 @@ def launchctl(*args: str) -> Answer:
 
 
 def answering(port: int) -> bool:
-    """Whether anything answers HTTP on the loopback port, by one request, never a proxy."""
-    import urllib.error  # noqa: PLC0415 - confined to the one seam
+    """Whether the swipe service answers on the loopback port, by one request, never a proxy.
+
+    Only an HTTP answer naming the service's own ``Server`` reads as it; anything
+    else on the port, HTTP or not, reads as silent.
+    """
+    import http.client  # noqa: PLC0415 - confined to the one seam
+    import urllib.error  # noqa: PLC0415
     import urllib.request  # noqa: PLC0415
 
     url = f"http://{service.LOOPBACK}:{port}/"
     # No proxy: a proxy's own error page would read as the service answering.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with opener.open(url, timeout=PROBE_TIMEOUT):
-            return True
-    except urllib.error.HTTPError:
-        return True  # an answer, if not a page
-    except (OSError, ValueError):
+        with opener.open(url, timeout=PROBE_TIMEOUT) as reply:
+            server = reply.headers.get("Server", "")
+    except urllib.error.HTTPError as exc:  # an answer, if not a page
+        server = exc.headers.get("Server", "") if exc.headers is not None else ""
+    except (OSError, ValueError, http.client.HTTPException):
         return False
+    return server.startswith(service.SERVER_NAME)
 
 
 def crate_path() -> Path:
@@ -358,8 +364,10 @@ def install(port: int) -> tuple[bool, list[dict[str, Any]], dict[str, Any]]:
         config.atomic_write_bytes(payload, target, mode=PLIST_MODE)
     except OSError as exc:
         stopped = (
-            "; the agent installed before is booted out and its plist kept, so nothing serves "
-            "until the next login or an install that succeeds" if booted else ""
+            "; the agent installed before is booted out"
+            + (" and its plist kept" if had_plist else "")
+            + ", so nothing serves until the next login or an install that succeeds"
+            if booted else ""
         )
         raise _unwritten(target, exc, "written", stopped) from None
     answer = launchctl("bootstrap", _domain(), str(target))
@@ -400,11 +408,13 @@ def uninstall() -> tuple[bool, list[dict[str, Any]], dict[str, Any]]:
     try:
         installed_port(target)
     except ValueError as exc:
+        booted = _boot_out("the agent could not be booted out")
         raise refuse(
             "swipe-login-unwritten",
-            f"{exc}, so it is left where it is and nothing was removed",
+            f"{exc}, so it is left where it is"
+            + ("; the agent launchd held is booted out" if booted else "; nothing was removed"),
             steps=(f"look at {target} and remove it by hand if it is not wanted",),
-            origin=_ORIGIN, detail={"plist": str(target)},
+            origin=_ORIGIN, detail={"plist": str(target), "booted_out": booted},
         ) from None
     had_plist = target.exists()
     booted = _boot_out("the agent could not be booted out, so its plist is kept")

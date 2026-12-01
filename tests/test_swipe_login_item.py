@@ -330,13 +330,16 @@ def test_the_suite_stands_launchd_in_for_every_test(_no_live_launchd):
 class _Answers:
     """A loopback HTTP server that answers every request with ``status``."""
 
-    def __init__(self, status: int) -> None:
+    def __init__(self, status: int, server: str = service.SERVER_NAME) -> None:
         import http.server
         import threading
 
         code = status
 
         class Handler(http.server.BaseHTTPRequestHandler):
+            server_version = server
+            sys_version = ""
+
             def do_GET(self):  # noqa: N802
                 self.send_response(code)
                 self.end_headers()
@@ -476,4 +479,69 @@ def test_uninstall_leaves_a_plist_that_is_not_the_agents(mac, agents):
     (agents / login_item.PLIST_NAME).write_bytes(plistlib.dumps({"Label": "someone.else"}))
     code, document = _run("--uninstall")
     assert code == int(ExitCode.PRECONDITION)
-    assert (agents / login_item.PLIST_NAME).exists() and mac.calls == []
+    assert (agents / login_item.PLIST_NAME).exists() and "bootout" not in mac.verbs()
+
+
+# ── review round two (U1008) ─────────────────────────────────────────────────
+
+
+def test_the_probe_reads_another_http_server_as_silent():
+    other = _Answers(200, server="SimpleHTTP/0.6")
+    try:
+        assert login_item.answering(other.port) is False
+    finally:
+        other.close()
+
+
+def test_the_probe_reads_a_listener_that_is_not_http_as_silent():
+    import socket
+    import threading
+
+    listener = socket.socket()
+    listener.bind((service.LOOPBACK, 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+
+    def banner():
+        connection, _address = listener.accept()
+        with connection:
+            connection.sendall(b"SSH-2.0-OpenSSH_9.6\r\n")
+
+    threading.Thread(target=banner, daemon=True).start()
+    try:
+        assert login_item.answering(port) is False
+    finally:
+        listener.close()
+
+
+def test_a_fresh_install_whose_write_fails_says_nothing_of_an_earlier_agent(mac, agents, monkeypatch):
+    def unwritable(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(config, "atomic_write_bytes", unwritable)
+    code, document = _run("--install")
+    assert code == int(ExitCode.PRECONDITION)
+    assert "booted out" not in document["cause"]["message"]
+
+
+def test_a_replace_with_no_plist_does_not_claim_one_was_kept(mac, agents, monkeypatch):
+    mac.loaded[login_item.LABEL] = {}
+
+    def unwritable(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(config, "atomic_write_bytes", unwritable)
+    code, document = _run("--install")
+    assert code == int(ExitCode.PRECONDITION)
+    message = document["cause"]["message"]
+    assert "booted out" in message and "plist kept" not in message
+
+
+def test_uninstall_stops_the_agent_even_when_its_plist_is_not_readable(mac, agents):
+    _run("--install")
+    (agents / login_item.PLIST_NAME).write_bytes(b"<plist")
+    code, document = _run("--uninstall")
+    assert code == int(ExitCode.PRECONDITION)
+    assert login_item.LABEL not in mac.loaded
+    assert (agents / login_item.PLIST_NAME).exists()
+    assert "booted out" in document["cause"]["message"]

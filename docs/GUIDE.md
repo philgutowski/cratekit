@@ -1641,15 +1641,16 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   a launchd agent of your own, that starts `crate swipe serve` when you log in
   and again whenever it stops, so the phone finds the Mac after a restart or a
   crash with nobody keeping a terminal open. It serves the port `--port` names
-  at the install (8473 by default), and its output goes to `swipe/serve.log` in
+  at the install (8473 by default; install refuses 0), and its output goes to `swipe/serve.log` in
   the installation state, never into a folder you keep music or code in.
   Installing it again with nothing changed says so and touches nothing;
   installing it with another port replaces it. `--installed` says whether it
   is installed, loaded and answering, and writes nothing; `--uninstall` stops
   and removes it. Off macOS all three refuse with `swipe-login-unsupported`.
-  Like the night pass's schedule, the agent reads the library volume only once
-  the `crate` it runs has Full Disk Access, so a deal that fails with
-  `path-permission-denied` after the install wants that grant.
+  The agent runs under launchd, as the night pass does, so it reads the library
+  volume only when the Python interpreter behind that `crate` has Full Disk
+  Access; a deal that fails with `path-permission-denied` after the install
+  wants that grant.
   The menu bar app will show this service and take over its controls later.
 - **Pairing.** `swipe pair` shows a code of eight digits that lives five
   minutes. The phone sends it once, with a label of its own, and gets its id

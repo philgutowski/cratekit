@@ -53,6 +53,8 @@ PREFIX = "/api/v1"
 #: The only address the service listens on. Not a setting, and no flag moves it.
 LOOPBACK = "127.0.0.1"
 DEFAULT_PORT = 8473
+#: The ``Server`` every reply names, by which the login item knows it is this service (U1008).
+SERVER_NAME = "cratekit"
 
 #: The largest body a request may carry, and the bounds the contract puts on
 #: a deal's count and the history's length.
@@ -395,7 +397,7 @@ class App:
 class _Handler(BaseHTTPRequestHandler):
     """The thin adapter: read the request, hand it to the app, write the reply."""
 
-    server_version = "cratekit"
+    server_version = SERVER_NAME
     sys_version = ""
     #: Seconds a connection may sit idle before it is dropped, so a client that
     #: never finishes a request cannot hold a thread for ever.

@@ -1,0 +1,235 @@
+name = "u1008"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_keepalive"
+description = "agent: KeepAlive false, so a crashed service stays down"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''        "KeepAlive": True,'''
+new = '''        "KeepAlive": False,'''
+
+[[rows]]
+id = "M02_runatload"
+description = "agent: RunAtLoad false, so login starts nothing"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''        "RunAtLoad": True,'''
+new = '''        "RunAtLoad": False,'''
+
+[[rows]]
+id = "M03_platform"
+description = "_check_platform: launchd assumed on every platform"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if running != MACOS:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M04_root"
+description = "_check_platform: root allowed"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if uid() == 0:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M05_unknown_absent"
+description = "loaded: any print failure reads as not loaded"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if answer.code == NOT_LOADED_CODE:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "M06_bootout_skip"
+description = "_boot_out: trust a not loaded read without asking again"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if after != NOT_LOADED:
+        said'''
+new = '''    if False:
+        said'''
+
+[[rows]]
+id = "M07_bootout_return"
+description = "_boot_out: report nothing booted out"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    return state == LOADED or out.ok'''
+new = '''    return False'''
+
+[[rows]]
+id = "M08_crate_exec"
+description = "_resolved_crate: any path accepted as the crate"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if not (found.is_absolute() and found.is_file() and os.access(found, os.X_OK)):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M09_port_zero"
+description = "install: port 0 accepted"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if port == 0:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M10_idempotent"
+description = "install: an unchanged loaded agent is booted out and reloaded"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if same and loaded()[0] == LOADED:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M11_idempotent_loaded"
+description = "install: an unchanged plist launchd does not hold reads as installed"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if same and loaded()[0] == LOADED:'''
+new = '''    if same:'''
+
+[[rows]]
+id = "M12_log_dir"
+description = "install: the log folder is not made"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''        config.mkdir_private(log.parent)
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "M13_bootstrap_trusted"
+description = "install: bootstrap trusted without reading it loaded"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    state, check = loaded() if answer.ok else (UNKNOWN, answer)'''
+new = '''    state, check = (LOADED, answer) if answer.ok else (UNKNOWN, answer)'''
+
+[[rows]]
+id = "M14_failed_load_held"
+description = "install: a failed load launchd still holds removes the plist anyway"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''        if after != NOT_LOADED:
+            raise _launchctl_failed(
+                "the swipe'''
+new = '''        if False:
+            raise _launchctl_failed(
+                "the swipe'''
+
+[[rows]]
+id = "M15_state_env"
+description = "environment: the state directory not carried"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''        config.ENV_STATE_DIR: str(_absolute(config.installation_state_dir())),
+'''
+new = ''''''
+
+[[rows]]
+id = "M16_proxy"
+description = "answering: the probe asks through any proxy"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))'''
+new = '''    opener = urllib.request.build_opener()'''
+
+[[rows]]
+id = "M17_http_error"
+description = "answering: an HTTP error status reads as silent"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    except urllib.error.HTTPError as exc:  # an answer, if not a page
+        server = exc.headers.get("Server", "") if exc.headers is not None else ""'''
+new = '''    except urllib.error.HTTPError:
+        return False'''
+
+[[rows]]
+id = "M22_server_name"
+description = "answering: any HTTP server on the port reads as the service"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    return server.startswith(service.SERVER_NAME)'''
+new = '''    return True'''
+
+[[rows]]
+id = "M23_not_http"
+description = "answering: a listener that is not HTTP raises out of the probe"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    except (OSError, ValueError, http.client.HTTPException):'''
+new = '''    except (OSError, ValueError):'''
+
+[[rows]]
+id = "M24_uninstall_foreign_bootout"
+description = "uninstall: an unreadable plist leaves the agent loaded"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''        booted = _boot_out("the agent could not be booted out")'''
+new = '''        booted = False'''
+
+[[rows]]
+id = "M18_probe_gate"
+description = "installed: the probe never asked"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    replying = answering(port) if port is not None else False'''
+new = '''    replying = False'''
+
+[[rows]]
+id = "M19_not_ours"
+description = "installed_port: any plist read as the agent"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''        or document.get("Label") != LABEL
+'''
+new = '''
+'''
+
+[[rows]]
+id = "M20_uninstall_delete"
+description = "uninstall: the plist is left after bootout"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if had_plist:
+        try:
+            target.unlink'''
+new = '''    if False:
+        try:
+            target.unlink'''
+
+[[rows]]
+id = "M21_uninstall_noop"
+description = "uninstall: nothing there reads as removed"
+file = "src/cratekit/swipe/login_item.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    if not (booted or had_plist):'''
+new = '''    if False:'''

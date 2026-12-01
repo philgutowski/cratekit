@@ -57,7 +57,7 @@ def build_serve(parser: argparse.ArgumentParser, entry: Any) -> None:
     item = parser.add_mutually_exclusive_group()
     item.add_argument("--install", action="store_true",
                       help="install a login item that runs this at login and again whenever it "
-                      "exits, serving --port (macOS)")
+                      "exits, serving --port, which must not be 0 (macOS)")
     item.add_argument("--uninstall", action="store_true",
                       help="remove the login item (macOS)")
     item.add_argument("--installed", action="store_true",
