@@ -1650,9 +1650,11 @@ crate swipe unheart
   in All Favorites and no favourite the library keeps carries its artist and
   title (a row a stopped pass removed is marked as that pass read it), so
   `crate swipe unheart` takes its heart off too, and each kept or `no effect` answer reads its reason; a `left` one
-  stays waiting. A Trash this process cannot write refuses the whole run,
-  before the gate and again before the write, with nothing removed and the
-  fix named (`trash-unavailable`, U1036). A file the Trash refuses at the move
+  stays waiting. A Trash this process cannot write, for any file on disk of
+  a row leaving or a row a stopped pass left to finish (even one the deletion
+  pass would then leave in place), refuses the whole run, before the gate and
+  again before the write, with nothing removed and the fix named
+  (`trash-unavailable`, U1036). A file the Trash refuses at the move
   itself stays where it is, is named in the
   report, and `crate delete review` offers it later. A file the deletion pass
   will not call the row's (its size differs, another row points at it, its
@@ -1901,11 +1903,11 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   folder. `--installed` says, writing nothing, whether it is installed,
   whether launchd has it loaded (or that launchd could not be read),
   whether the port answers, and the Mac's address on the tailnet, read from
-  `tailscale status`, or why there is none, and whether the service's own
-  last run could reach the library volume's Trash (U1036), read off that run
-  rather than tried from your terminal, since macOS judges a Trash folder by
-  the process asking: not read yet before the service has run, or refused with
-  the fix. On a Mac, a process launchd starts reaches a volume's Trash only
+  `tailscale status`, or why there is none, and whether the service's runs
+  were refused by the library volume's Trash (U1036), read off the runs it
+  kept rather than tried from your terminal, since macOS judges a Trash folder
+  by the process asking: never refused, refused with the fix (a warning that
+  stands until a run applies after it), or refused and applied since. On a Mac, a process launchd starts reaches a volume's Trash only
   once the Python that runs Cratekit has Full Disk Access (System Settings,
   Privacy and Security, Full Disk Access; the refusal names that Python's
   path); grant it and restart the service with `--uninstall` then

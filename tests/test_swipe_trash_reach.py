@@ -14,7 +14,7 @@ from pathlib import Path
 from cratekit.cli import swipe_login
 from cratekit.core.exit_codes import ExitCode
 from cratekit.deletion import run as deletion_run
-from cratekit.deletion import trash
+from cratekit.deletion import stores, trash
 from cratekit.swipe import auto_apply, store
 from tests.cli_drive import drive
 from tests.test_swipe_apply import (
@@ -94,6 +94,44 @@ def test_a_trash_not_made_yet_under_an_unwritable_folder_is_not_reachable(tmp_pa
     assert not found.usable and "cannot be made" in found.problem, found
 
 
+def test_a_link_to_nothing_where_the_trash_goes_is_not_reachable(tmp_path, monkeypatch):
+    home, track = _linux(tmp_path)
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / "share"))
+    (home / "share" / "Trash").mkdir(parents=True)
+    (home / "share" / "Trash" / "files").symlink_to(tmp_path / "nowhere")
+    found = trash.reachable(track, home=home, platform="linux")
+    assert not found.usable and "link to nothing" in found.problem, found
+
+
+def test_a_trash_behind_a_folder_this_account_cannot_search_is_not_reachable_and_raises_nothing(
+    tmp_path, monkeypatch
+):
+    home, track = _linux(tmp_path)
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / "share"))
+    (home / "share" / "Trash" / "files").mkdir(parents=True)
+    (home / "share" / "Trash").chmod(0o000)
+    try:
+        found = trash.reachable(track, home=home, platform="linux")
+    finally:
+        (home / "share" / "Trash").chmod(0o700)
+    assert not found.usable and found.problem, found
+
+
+def test_a_trash_to_be_made_on_another_filesystem_is_not_reachable(tmp_path, monkeypatch):
+    home, track = _linux(tmp_path)
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / "share"))
+    device = os.stat(track).st_dev
+
+    class Moved:
+        st_dev = device + 1
+
+    def stat(path):
+        return Moved() if Path(path) == home else os.stat(path)
+
+    found = trash.reachable(track, home=home, platform="linux", stat=stat)
+    assert not found.usable and "different filesystem" in found.problem, found
+
+
 # swipe apply, at a terminal and by the service
 
 
@@ -129,6 +167,60 @@ def test_a_trash_sealed_after_the_gate_refuses_on_the_write_handle_with_nothing_
     _untouched(cfg, before)
 
 
+def test_the_write_handle_asks_the_trash_again_when_the_copy_said_yes(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    """The check on the write handle alone: the copy's check is let through, as a Trash
+    sealed in the seconds between the two would be."""
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    real = deletion_run.assert_files_answerable
+    refused = _gated()
+    before = _database(cfg)
+    seal_trash(cfg)
+    calls = []
+
+    def checked(config, handle, **kwargs):
+        calls.append(kwargs.get("content_ids"))
+        if len(calls) == 1:
+            return real(config, handle)  # the copy's check, without the Trash
+        return real(config, handle, **kwargs)
+
+    monkeypatch.setattr(deletion_run, "assert_files_answerable", checked)
+    code, out = _answer(refused)
+    assert len(calls) == 2, calls
+    assert code != int(ExitCode.OK), out
+    assert out["cause"]["reason"] == "trash-unavailable", out
+    _untouched(cfg, before)
+
+
+def test_a_row_a_stopped_pass_removed_is_not_finished_into_a_sealed_trash(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    """The review's row two: the finishing row is deleted outright, so only its recorded
+    removal names its file, and the check must still ask its Trash."""
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    real = deletion_run.finish_removed
+
+    def stopped(*_args, **_kwargs):
+        raise RuntimeError("stopped part way")
+
+    monkeypatch.setattr(deletion_run, "finish_removed", stopped)
+    _answer(_gated())
+    monkeypatch.setattr(deletion_run, "finish_removed", real)
+    assert _file(cfg, "1").exists()
+    seal_trash(cfg)
+    before = _database(cfg)
+    code, out = drive(VERB)
+    assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), out
+    assert out["cause"]["reason"] == "trash-unavailable", out
+    assert _database(cfg) == before and _file(cfg, "1").exists()
+    assert stores.list_tombstones(cfg) == () or all(
+        one.trashed_to == "" for one in stores.list_tombstones(cfg)
+    )
+
+
 def test_a_writable_trash_still_takes_the_file(tree, db, on, tmp_path, offline):
     cfg = on
     _ready(tree, db, tmp_path, cfg)
@@ -162,26 +254,43 @@ def _kept(cfg, run: store.UnattendedRun) -> None:
         store.record_run(held, run)
 
 
-def test_installed_says_not_read_yet_before_the_service_runs(on):
+def test_installed_says_no_refusal_before_the_service_is_refused(on):
+    _kept(on, store.UnattendedRun(run_id="r", outcome=auto_apply.APPLIED))
     row = swipe_login.trash_row()
-    assert row["status"] == "info" and "not read yet" in row["detail"], row
+    assert row["status"] == "info" and "no run of the service has been refused" in row["detail"], row
 
 
 def test_installed_warns_with_the_fix_after_the_service_was_refused(on):
-    _kept(on, store.UnattendedRun(
-        run_id="r", outcome=auto_apply.WAITED, reason=auto_apply.TRASH,
-        message="the Trash ... cannot be reached. To fix it, give Full Disk Access",
-    ))
+    _kept(on, _refused())
     row = swipe_login.trash_row()
     assert row["status"] == "warn" and "Full Disk Access" in row["detail"], row
 
 
-def test_installed_reads_a_run_with_no_trash_refusal_as_no_refusal(on):
-    _kept(on, store.UnattendedRun(run_id="r", outcome=auto_apply.APPLIED))
+def test_installed_keeps_warning_through_a_later_wait(on):
+    """The review's row three: rekordbox open at the next sync must not read as clean."""
+    _kept(on, _refused())
+    _kept(on, store.UnattendedRun(run_id="s", outcome=auto_apply.WAITED, reason=auto_apply.REKORDBOX))
+    _kept(on, store.UnattendedRun(run_id="t", outcome=auto_apply.OFF))
+    assert swipe_login.trash_row()["status"] == "warn"
+
+
+def test_installed_reads_a_refusal_followed_by_an_apply_as_past(on):
+    _kept(on, _refused())
+    _kept(on, store.UnattendedRun(run_id="s", outcome=auto_apply.APPLIED))
     row = swipe_login.trash_row()
-    assert row["status"] == "info" and "no Trash refusal" in row["detail"], row
+    assert row["status"] == "info" and "applied since" in row["detail"], row
 
 
-def test_installed_reads_another_wait_as_no_trash_refusal(on):
-    _kept(on, store.UnattendedRun(run_id="r", outcome=auto_apply.WAITED, reason=auto_apply.BACKUP))
-    assert swipe_login.trash_row()["status"] == "info"
+def test_installed_reads_the_latest_refusal(on):
+    _kept(on, _refused("old"))
+    _kept(on, store.UnattendedRun(run_id="s", outcome=auto_apply.APPLIED))
+    _kept(on, _refused("new"))
+    row = swipe_login.trash_row()
+    assert row["status"] == "warn" and "new" in row["detail"] and "old" not in row["detail"], row
+
+
+def _refused(word: str = "") -> store.UnattendedRun:
+    return store.UnattendedRun(
+        run_id="r", outcome=auto_apply.WAITED, reason=auto_apply.TRASH,
+        message=f"{word} the Trash cannot be reached. To fix it, give Full Disk Access",
+    )

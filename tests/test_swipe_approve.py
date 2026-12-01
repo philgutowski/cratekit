@@ -233,7 +233,7 @@ def test_a_body_that_is_not_an_approval_is_refused(tree, db, fresh, tmp_path, of
 
 
 @pytest.mark.parametrize("name", ["rekordbox", "agent", "five days", "unknown age", "volume away",
-                                  "rehearsal fails", "plan refuses"])
+                                  "rehearsal fails", "plan refuses", "trash sealed"])
 def test_each_mac_rule_refuses_writes_nothing_and_the_reply_says_why(
     tree, db, fresh, tmp_path, offline, monkeypatch, name
 ):

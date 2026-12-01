@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 from typing import Any
 
 from cratekit.core import config
@@ -55,6 +56,8 @@ _UNATTENDED: frozenset[str] = frozenset(str(kind) for kind in (*answers.SWIPES, 
 #: U994's outcomes and wait reasons, as ``auto_apply`` keeps them, spelled here
 #: for the same reason; a test pins each equal to its name there.
 WAITED, PARTLY, OFF = "waiting", "partly applied", "off"
+#: U1036: the outcome after which a Trash refusal is read as past.
+APPLIED = "applied"
 RUN_REKORDBOX, RUN_BACKUP = "rekordbox-running", "backup-not-fresh"
 
 #: What a run waited for, by U994's reason, where a code names it; any other
@@ -150,6 +153,16 @@ def read(cfg: config.Config) -> dict[str, Any]:
     path = store.store_path(cfg)
     if not path.exists():
         return quiet()
+    conn = _read_only(path)
+    try:
+        return facts(conn, on=cfg.swipe.auto_apply)
+    finally:
+        conn.close()
+
+
+def _read_only(path: Path) -> sqlite3.Connection:
+    """A connection to the answers store that cannot write, refused at a schema this
+    build does not read."""
     conn = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True, timeout=5.0)
     try:
         row = conn.execute("SELECT version FROM swipe_schema").fetchone()
@@ -158,31 +171,41 @@ def read(cfg: config.Config) -> dict[str, Any]:
                 f"the answers store is at schema {None if row is None else row[0]}, "
                 f"and this build reads {store.SCHEMA_VERSION}"
             )
-        return facts(conn, on=cfg.swipe.auto_apply)
-    finally:
+    except BaseException:
         conn.close()
+        raise
+    return conn
 
 
-def last_run(cfg: config.Config) -> tuple[str, str, str] | None:
-    """The latest unattended run's outcome, reason and message, read through a
-    connection that cannot write; None with no store or before the first run (U1036).
+def trash_refusal(cfg: config.Config, reason: str) -> tuple[str, str, bool] | None:
+    """The unattended runs' latest refusal for ``reason``: its message, when it ended,
+    and whether a run applied after it; None with no store or no such refusal (U1036).
 
-    A store this build cannot read raises, as :func:`read` does.
+    Read through a connection that cannot write; a store this build cannot read
+    raises, as :func:`read` does.
     """
     path = store.store_path(cfg)
     if not path.exists():
         return None
-    conn = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True, timeout=5.0)
+    conn = _read_only(path)
     try:
         row = conn.execute(
-            "SELECT outcome, reason, message FROM unattended_runs ORDER BY number DESC LIMIT 1"
+            "SELECT number, message, ended_at FROM unattended_runs WHERE reason = ? "
+            "ORDER BY number DESC LIMIT 1",
+            (reason,),
         ).fetchone()
-        return None if row is None else (str(row[0]), str(row[1]), str(row[2]))
+        if row is None:
+            return None
+        later = conn.execute(
+            "SELECT 1 FROM unattended_runs WHERE number > ? AND outcome = ? LIMIT 1",
+            (int(row[0]), APPLIED),
+        ).fetchone()
+        return str(row[1]), str(row[2]), later is not None
     finally:
         conn.close()
 
 
 __all__ = [
-    "BACKUP_STALE", "NEEDS_PERSON", "NONE", "REASONS", "REKORDBOX_OPEN", "facts", "last_run",
+    "BACKUP_STALE", "NEEDS_PERSON", "NONE", "REASONS", "REKORDBOX_OPEN", "facts", "trash_refusal",
     "quiet", "read", "reason",
 ]

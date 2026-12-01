@@ -226,16 +226,30 @@ def reachable(
     Access reads a volume's Trash folder as not writable, which is the case this
     exists to refuse before the database is written rather than after.
     """
-    status = probe(path, home=home, uid=uid, platform=platform, create=False, stat=stat)
-    if status.usable or not status.absent or status.layout is None:
-        return status
-    above = _nearest_existing(status.layout.files)
-    if above.is_dir() and os.access(above, os.W_OK | os.X_OK):
+    try:
+        status = probe(path, home=home, uid=uid, platform=platform, create=False, stat=stat)
+        if status.usable or not status.absent or status.layout is None:
+            return status
+        files = status.layout.files
+        if os.path.lexists(files):
+            # A link to nowhere reads as absent and is no Trash a move can use.
+            return TrashStatus(status.layout, False, f"{files} is a link to nothing")
+        above = _nearest_existing(files)
+        if not (above.is_dir() and os.access(above, os.W_OK | os.X_OK)):
+            return TrashStatus(
+                status.layout, False, f"{files} does not exist and {above} is not writable "
+                "by this account, so it cannot be made",
+            )
+        if stat(str(above)).st_dev != stat(str(volume_root(path))).st_dev:
+            return TrashStatus(
+                status.layout, False, f"{files} would be made on a different filesystem from "
+                f"{path}, so moving a file there would be a copy and a delete rather than a move",
+            )
         return TrashStatus(status.layout, True)
-    return TrashStatus(
-        status.layout, False, f"{status.layout.files} does not exist and {above} is not writable "
-        "by this account, so it cannot be made",
-    )
+    except OSError as exc:
+        # A folder on the way this account cannot search is a Trash it cannot use.
+        layout = layout_for(path, home=home, uid=uid, platform=platform)
+        return TrashStatus(layout, False, f"{layout.files} could not be inspected: {exc}")
 
 
 def _unavailable(message: str, scope: Scope, **detail: str) -> CratekitError:

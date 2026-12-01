@@ -765,8 +765,17 @@ def assert_files_answerable(
     stores.tombstone_predicate(cfg)
     wanted = {str(one) for one in content_ids}
     if wanted:
-        named = [row for row in (*seen.active, *seen.removed) if row.content_id in wanted]
-        _assert_trash_reachable(cfg, named, rules=rules, home=home, stat=stat)
+        rows = (*seen.active, *seen.removed)
+        held = {row.content_id for row in rows}
+        if wanted - held:
+            # A row a stopped pass removed was deleted outright, so only its
+            # recorded removal still names its file, as :func:`plan` reads it.
+            rows += library.recorded_removals(
+                _recorded_details(cfg), database_identity=library.database_identity(db),
+                present=held,
+            )
+        named = [row for row in rows if row.content_id in wanted]
+        _assert_trash_reachable(cfg, named, rules=rules, home=home)
 
 
 #: Where a Trash refused before the write is said to be fixed (U1036). A process
@@ -786,7 +795,6 @@ def _assert_trash_reachable(
     *,
     rules: Sequence[locations.PrefixRule],
     home: Path | None,
-    stat: candidate_rules.Stat,
 ) -> None:
     """Refuse, with nothing removed, when a file about to leave has no Trash this process
     can move it into (U1036). A row with no file on this machine moves nothing, and
@@ -796,11 +804,11 @@ def _assert_trash_reachable(
         resolved = locations.resolve_recorded_path(row.recorded, root=cfg.library.root, prefix_map=rules)
         if resolved.path is None or not os.path.lexists(resolved.path):
             continue
-        status = trash.reachable(resolved.path, home=home, stat=stat)
-        if status.layout is not None and status.layout.root in asked:
+        root = trash.layout_for(resolved.path, home=home).root
+        if root in asked:
             continue
-        if status.layout is not None:
-            asked.add(status.layout.root)
+        asked.add(root)
+        status = trash.reachable(resolved.path, home=home)
         if status.usable:
             continue
         python = os.path.realpath(sys.executable)
