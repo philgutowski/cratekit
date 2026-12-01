@@ -156,7 +156,11 @@ def test_both_prune_verbs_write_only_the_account_behind_an_explicit_gate():
         assert spec.digest_source == "plan"
     # The protocol's removals: R-836's tracks, U123's playlist, U143's two root removals.
     removals = {name for name in outbound_fakes.PROTOCOL_METHODS if "remove" in name}
-    assert removals == {"remove_tracks", "remove_playlist", "remove_root_playlist", "remove_legacy_folder"}
+    # U1002 added the one heart removal, a disliked favourite's, beside the playlist ones.
+    assert removals == {
+        "remove_tracks", "remove_playlist", "remove_root_playlist", "remove_legacy_folder",
+        "remove_heart",
+    }
     # The client library still offers the removal the adapter makes.
     import tidalapi.playlist
     assert callable(getattr(tidalapi.playlist.UserPlaylist, "remove_by_indices", None))

@@ -114,22 +114,31 @@ class Step:
     why: str = ""
 
 
+class Taking:
+    """What a plan of ``steps`` and ``settles`` takes and whether it writes, shared with
+    ``swipe unheart``'s plan (U1002)."""
+
+    __slots__ = ()
+    steps: tuple[Any, ...]
+    settles: tuple[int, ...]
+
+    @property
+    def takes(self) -> tuple[Any, ...]:
+        return tuple(one for one in self.steps if one.action == TAKE)
+
+    @property
+    def writes(self) -> bool:
+        return bool(self.takes or self.settles)
+
+
 @dataclass(frozen=True, slots=True)
-class Plan:
+class Plan(Taking):
     """Every step, every playlist left, and the versions an apply settles."""
 
     steps: tuple[Step, ...] = ()
     left: tuple[Read, ...] = ()
     settles: tuple[int, ...] = ()
     queued: int = 0
-
-    @property
-    def takes(self) -> tuple[Step, ...]:
-        return tuple(one for one in self.steps if one.action == TAKE)
-
-    @property
-    def writes(self) -> bool:
-        return bool(self.takes or self.settles)
 
     def identity(self) -> dict[str, Any]:
         """What the digest covers: every step, every playlist left, every settlement."""
@@ -394,7 +403,8 @@ def shown(planned: Plan) -> dict[str, Any]:
 
 
 __all__ = [
-    "EMPTY", "LEFT", "PUT_BACK", "Plan", "READ", "Read", "SHORT", "Step", "TAKE", "UNLISTED",
+    "EMPTY", "LEFT", "PUT_BACK", "Plan", "READ", "Read", "SHORT", "Step", "TAKE", "Taking",
+    "UNLISTED",
     "UNREADABLE", "Unlisted", "Version", "apply", "matched", "payload", "plan", "queued",
     "read", "shown", "versions",
 ]
