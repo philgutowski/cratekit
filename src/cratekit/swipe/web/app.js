@@ -13,6 +13,26 @@ const audio = $("#clip");
 const card = $("#card");
 const under = $("#card-next");
 const wave = new Wave($("#wave"), audio);
+
+// The Home Screen app on some iOS versions hands the page a viewport shorter
+// than its screen by the status bar it draws under, so a frame of 100dvh left a
+// band of empty paper below the four buttons (U1032). Only there, on an iPhone
+// with a notch or an island, in portrait and short by its own top inset, does
+// the frame take the screen's height. A Safari tab, an installed app on any
+// other system, an older iPhone's in call bar, a keyboard and every other
+// browser keep 100dvh.
+const INSET_SLACK = 8;
+function fitFrame() {
+  app.style.removeProperty("--frame-height");
+  const inset = parseFloat(getComputedStyle(app).paddingTop) || 0;
+  const short = screen.height - window.innerHeight;
+  const portrait = window.innerHeight > window.innerWidth;
+  if (navigator.standalone === true && portrait && inset >= 40 && Math.abs(short - inset) <= INSET_SLACK) {
+    app.style.setProperty("--frame-height", `${screen.height}px`);
+  }
+}
+fitFrame();
+window.addEventListener("resize", fitFrame);
 const SOURCE_KEY = "swipe.source";
 /** The genres the Mac last gave, kept so the genre sheet works with no connection. */
 const GENRES_KEY = "swipe.genres";
