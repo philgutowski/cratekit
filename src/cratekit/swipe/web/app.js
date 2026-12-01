@@ -302,10 +302,27 @@ $("#history-button").addEventListener("click", () => {
 let reachable = false;
 const KEEP_NOTE = "Loading another source needs the Mac. The tracks on this phone stay.";
 
-function choose(id, name) {
-  if (id !== source.id && (!reachable || navigator.onLine === false)) {
-    $("#tree-note").textContent = KEEP_NOTE;
-    return;
+let choosing = false;
+
+async function choose(id, name) {
+  if (id !== source.id) {
+    if (choosing) return;
+    if (!reachable || navigator.onLine === false) { $("#tree-note").textContent = KEEP_NOTE; return; }
+    // The tree may have answered minutes ago: ask the Mac again, since the pack of
+    // this source goes the moment another is chosen.
+    choosing = true;
+    $("#tree-note").textContent = "Asking the Mac";
+    try {
+      await api.playlists();
+    } catch (failure) {
+      reachable = false;
+      $("#tree-note").textContent = `${failure.message} ${KEEP_NOTE}`;
+      showLoaded(false);
+      return;
+    } finally {
+      choosing = false;
+    }
+    $("#tree-note").textContent = "";
   }
   source = { id, name };
   try { localStorage.setItem(SOURCE_KEY, JSON.stringify(source)); } catch { /* this page only */ }
@@ -400,7 +417,9 @@ async function loadGenres() {
     reply = keptGenres();
     if (!reply) { note.textContent = failure.message; return; }
     // The Mac still checks each genre when the answer reaches it.
-    note.textContent = "The Mac cannot be reached: these are the genres it gave last time.";
+    note.textContent = failure.status === 0
+      ? "The Mac cannot be reached: these are the genres it gave last time."
+      : `${failure.message} These are the genres the Mac gave last time.`;
   }
   const track = queue.current;
   const held = track ? (track.genreLocal || track.genre) : "";
@@ -543,11 +562,15 @@ async function loadHistory() {
 }
 
 /** What the phone carries, and whether the browser keeps it, under the pack controls. */
+// While Fill now runs, how far it has come, so nothing else writes Ready offline early.
+let packing = null;
+
 async function showStorage(lead = "") {
   const line = $("#storage-note");
   for (const button of document.querySelectorAll("#pack-sizes button")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.size) === wantedSize()));
   }
+  if (packing) { line.textContent = `Packing ${Math.min(packing.held, wantedSize())} of ${wantedSize()}`; return; }
   try {
     line.textContent = lead + readyLine(await pack.usage());
   } catch {
@@ -581,19 +604,21 @@ $("#pack-fill").addEventListener("click", async () => {
   const fill = $("#pack-fill");
   if (fill.disabled) return;
   fill.disabled = true;
-  const size = wantedSize();
-  const line = $("#storage-note");
-  line.textContent = "Packing";
+  packing = { held: 0 };
+  showStorage();
   // The genre sheet's list, kept for the flight even if the sheet is never opened.
-  keepGenres().catch(() => null);
+  const genres = keepGenres().then(() => true, () => false);
   try {
-    const done = await pack.fill(source.id, (held) => { line.textContent = `Packing ${Math.min(held, size)} of ${size}`; });
+    const done = await pack.fill(source.id, (held) => { packing = { held }; showStorage(); });
     let lead = STOPPED[done.stop] || "";
     if (done.stop === "error") {
       lead = done.error && done.error.status === 0 ? "The Mac could not be reached. " : `${(done.error && done.error.message) || "The fill stopped."} `;
     }
+    if (!(await genres) && !keptGenres()) lead += "The genre list could not be kept, so choosing a genre needs the Mac. ";
+    packing = null;
     await showStorage(lead);
   } finally {
+    packing = null;
     fill.disabled = false;
   }
 });

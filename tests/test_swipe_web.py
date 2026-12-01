@@ -220,6 +220,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         "cleared_pack", "two_phones", "rapid_swipes",
         # U1022: packing for a flight.
         "flight_pack", "fill_stops", "genres_offline", "source_kept_offline",
+        "long_flight_lands", "pack_upgrade",
     }
 
 

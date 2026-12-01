@@ -1778,7 +1778,7 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   fourteen days, and the answers, kept apart, are not lost with it. When the browser refuses more
   space the pack holds what it has. Choosing another source lets go of the
   tracks dealt from the old one and not yet answered, so it is allowed only
-  while the Mac answers: the source sheet opens with the source the phone
+  while the Mac answers, asked again at the moment of the choice: the source sheet opens with the source the phone
   carries and how many of its tracks are ready (`On this phone: Warm up, 600
   tracks ready offline`), marks that row with its count and the others as not
   loaded, and with the Mac out of reach keeps every other source greyed and
@@ -1786,16 +1786,21 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
 - **Packing for a trip.** Before a flight, on a network that reaches the Mac
   and with rekordbox quit, choose the size in History and press Fill now: it
   deals in fifties and shows `Packing 240 of 1000`, then ends on `Ready
-  offline: 1000 tracks, 450 MB, kept by the browser`, or says first why it
-  stopped (the Mac has no more tracks for the source, the browser refused
-  more space, the Mac could not be reached, or the Mac's own refusal, such as
-  rekordbox running). Keep the app open until it reads Ready offline. Fill
+  offline: 1000 tracks, 450.0 MB, kept by the browser.`, the size counted
+  from the clips and covers stored. When it stopped short it says why: first
+  that the Mac has no more tracks for the source, could not be reached, or
+  refused (such as rekordbox running, in the Mac's own words), or last that
+  the browser refused more space. Keep the app open until Packing gives way
+  to Ready offline. Pressing it again asks the Mac again, so after `crate
+  swipe clips` cuts more, Fill now takes them. Fill
   now also keeps the genre list, so the genre sheet works on the plane, from
   the list the Mac last gave; the Mac still checks each genre when the answer
   arrives. A phone is dealt only tracks with a clip, so run `crate swipe
   clips` over enough of the library first. After landing, open the app once
   where it reaches the Mac and leave it open until History shows nothing
-  waiting.
+  waiting; the answers go in sends of 200, one after another. The clips are
+  kept apart from the tracks' facts in the browser's storage, so a pack of a
+  thousand is never read whole into memory.
 - **HTTPS with a trusted certificate.** A browser keeps an app's files for
   offline use, and installs it, only from a secure address: a plain `http`
   address on the home network opens the app but never offline. Tailscale's

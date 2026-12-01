@@ -46,7 +46,7 @@ answer given then stays unsent and undoable. The phone carries a pack of
 dealt tracks with their clip and cover bytes, 100 unless the phone's setting
 says 300, 600 or 1000 (U1022), filled on demand by deals of up to the
 contract's 50, keeps the last `genres` reply for a time it cannot reach the
-Mac, and deletes a track's only when
+Mac, sends its answers at most 200 to a batch, well under the body limit, and deletes a track's only when
 an `answers` reply names that track's swipe `recorded` or `already recorded`.
 `sw.js`, the service worker, keeps the app's own files and never answers or
 keeps a route under `/api/`. The app's files, `sw.js` among them, are served
