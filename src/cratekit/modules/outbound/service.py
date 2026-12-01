@@ -14,9 +14,11 @@ removal members by name and nothing else.
 * ``remove_tracks`` (R-836) takes tracks out of one playlist, refused before any
   provider call unless the outbound ledger records it as the product's
   (``ledger.product_made``) or the author paired it with a rekordbox playlist
-  (U130, decided 2026-10-10: a removal on either side is applied on both). A
-  playlist the source system or a person made, a label year playlist adopted by
-  its name included, is never touched.
+  (U130, decided 2026-10-10: a removal on either side is applied on both), or,
+  for a removal alone, ``swipe unlist`` holds a dislike's removal reserved on it
+  in the ledger (U1001, decision 4 of the swipe app). Any other playlist the
+  source system or a person made, a label year playlist adopted by its name
+  included, is never touched.
 * ``remove_playlist`` (U123) removes one playlist on the ledger's rule;
   ``label heard`` is its one caller, for a label's dated playlist once its
   tracks sit in the year playlist.
@@ -225,6 +227,7 @@ class RemoteAccount(Protocol):
     def remove_tracks(self, playlist_id: str, remote_ids: tuple[str, ...]) -> tuple[str, ...]:
         """Take tracks off one playlist the product created or the author paired.
 
+        Or one a dislike's removal holds reserved in the ledger (U1001).
         REFUSED BEFORE ANY PROVIDER CALL for any other playlist (U130). Every
         occurrence of an asked track comes off; nothing else moves. Returns every
         asked identifier the playlist no longer holds, so a resume asking again

@@ -1402,14 +1402,16 @@ The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
 recorded, and listed by where each stands, and a phone is dealt its next
 tracks. Recording an answer changes nothing in rekordbox; only `crate swipe
-apply`, behind its gate, acts on a dislike or a favorite. The module is on in
-the `full` profile, or set `modules.swipe = true` in the configuration.
+apply`, behind its gate, acts on a dislike, a favorite or a genre chosen. The
+module is on in the `full` profile, or set `modules.swipe = true` in the
+configuration.
 
 ```bash
 crate swipe record batch.json
 crate swipe verdicts --state waiting
 crate swipe plan
 crate swipe apply
+crate swipe unlist
 ```
 
 - **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
@@ -1473,8 +1475,8 @@ crate swipe apply
   On `apply` the plan is made again on the database opened to write, over the
   phones' answers read again, and refuses `decision-stale` if anything moved.
   Then each applied answer reads `applied`, beside a record that its version
-  is to come off the account's playlists (read by a later step of the sync
-  pass), and each kept or `no effect` answer reads its reason; a `left` one
+  is to come off the account's playlists (read by `crate swipe unlist`, a
+  later step of the sync pass), and each kept or `no effect` answer reads its reason; a `left` one
   stays waiting. A file the Trash refuses stays where it is, is named in the
   report, and `crate delete review` offers it later. A file the deletion pass
   will not call the row's (its size differs, another row points at it, its
@@ -1485,8 +1487,9 @@ crate swipe apply
   dislike itself was undone on the phone: then the run, and every run after,
   names the row and the session whose restore brings it back, and does
   nothing more to it. An undo that lands while a pass runs is told the same
-  way. With nothing offered, nothing to finish, no favorite and no vocals
-  answer to apply it writes nothing, the answers included.
+  way. With nothing offered, nothing to finish, no favorite or vocals answer
+  to apply and no genre chosen to write it writes nothing, the answers
+  included.
 - **Applying the favorites.** In the same pass, in the same plan and digest
   and behind the same gate (U992), each row's standing favorite is made a
   favourite exactly as `crate favorites add` makes one: All Favorites, the
@@ -1514,7 +1517,8 @@ crate swipe apply
   with the gender the model's file tag names, whatever the score; No vocals
   adds none, and takes `vox`, `male vox` and `female vox` off a row that
   already carries them (R-2277), the gate saying `takes off` and naming each.
-  The tags are added or taken off first, through the same guarded commit
+  The tags are added or taken off first, before the favourites, the genres
+  and the removals, through the same guarded commit
   `metadata mytags-vocals` uses, rehearsed on the copy and read back, and the
   answer reads `applied`. A tag taken off is marked removed and its row kept
   (whether rekordbox marks one it takes off the same way is read at the
@@ -1527,6 +1531,46 @@ crate swipe apply
   answer before the score, so it never adds `vox` back over a No, and its
   plan marks each decided row with `decided`. Where the row files follows the
   tag through the verbs that already read it, `route resort` among them.
+- **Applying the genres chosen.** In the same pass, plan, digest and gate
+  (U1000), each row's latest genre answer that chose a genre is written as
+  `crate tag set` writes one, the rows grouped by the genre chosen: the
+  file's genre tag, then the row's genre once the file reads back, and the
+  genre folder the row leaves recorded so `crate adopt move` takes it out
+  and `crate adopt apply` files it under the new one. A refusal `tag set`
+  makes before it writes stands, and stops the pass before any disliked row
+  leaves. A file that does not take the write, which `tag set` itself
+  refuses over once the rest has landed, leaves its answer waiting here and
+  is named, and the pass goes on. A `verified` answer is a record only: it
+  writes nothing, never starts a pass of its own, and reads `no effect` once
+  a pass runs. A genre the active taxonomy no longer declares is `kept` with
+  that reason, and so is a file holding several genres. A row the pass takes
+  out of the collection gets the removal alone, its genre answer `no
+  effect`; a dislike kept by a playlist of yours, or left, does not hold the
+  genre back. A file that cannot be read leaves the genre `left` and waiting
+  while the rest of the pass goes on; with the library volume itself away,
+  every write of the pass still refuses at its session gate. The genres are
+  written after the favourites and the vocal tags and before the removals;
+  the rehearsal compares them on its copy but writes none there, since the
+  first write is the file itself.
+- **Taking a disliked track off the account.** `crate swipe unlist` (U1001)
+  reads the versions `swipe apply` recorded as taken out of the collection
+  and takes each one off the account's playlists the library syncs (the
+  downloaded, swept, taken and paired ones), behind the explicit gate
+  `swipe.unlist.confirm`. With nothing recorded and waiting it reads nothing
+  and asks nothing. Each playlist is read whole through `sync removed`'s own
+  reader, or left and named: one the account no longer lists, cannot be
+  read, is short of the count it declares, or reads empty while the account
+  says it holds tracks. A version is found on a playlist by its provider id,
+  then by an ISRC exactly one listed track carries, then by its artist and
+  full title, the version included, exactly one listed track carries; two
+  candidates are a doubt, and the track stays. The hearts are never read or
+  touched. Each removal is reserved in the outbound ledger just before the
+  account is asked and settled once it lands, and a track taken off a
+  playlist once is never taken off it again, since one there later was put
+  back by a person. A version is settled, and never planned again, once a
+  pass read every synced playlist whole and its removals landed. It writes
+  the account, so a cloud session never runs it; it is a step of the
+  attended sync pass.
 
 ```bash
 crate swipe playlists
