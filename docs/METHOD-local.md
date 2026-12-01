@@ -27,7 +27,10 @@ reads `board.py cloud` instead, which never offers an attended card.
 
 That refuses if the unit is blocked, if the working tree is dirty, or if you
 are not on `main`. Otherwise it branches, marks the issue In Progress, and
-prints the closing trailer to use.
+prints the closing trailer to use. Cloud builders share the board and read
+only a card's comments (METHOD's Sharing the board), so a local session that
+takes a card which is not attended first checks its comments carry no live
+`Started` from a cloud session, then posts `Started` on it itself.
 
 `board.py show 11` reads the brief; CLAUDE.md's board section has the rest.
 
