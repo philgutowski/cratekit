@@ -219,6 +219,9 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U996: the pack offline and the read back.
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
         "cleared_pack", "two_phones", "rapid_swipes",
+        # U1021: Keep and Delete, the quick undo, and pause.
+        "keep_delete_words", "quick_undo", "quick_undo_guards", "quick_undo_expires", "quick_undo_next_swipe",
+        "pause_holds", "hidden_pauses", "lock_screen_pause",
         # U1022: packing for a flight.
         "flight_pack", "fill_stops", "genres_offline", "source_kept_offline",
         "long_flight_lands", "pack_upgrade",
@@ -232,6 +235,35 @@ def test_the_scenarios_cover_the_brief() -> None:
         "energy_answer", "energy_hand_answer_shown", "energy_no_split", "energy_offline_undo",
         "energy_pack_before_update", "energy_no_split_shows_no_marks", "energy_undo_a_correction",
     }
+
+
+
+def test_the_quick_undo_shows_inside_the_hold() -> None:
+    """U1021: a Delete's quick Undo is gone before its answer may be sent."""
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    hold = int(re.search(r"export const HOLD_MS = (\d+);", outbox).group(1))
+    quick = int(re.search(r"export const QUICK_UNDO_MS = (\d+);", outbox).group(1))
+    assert quick == 5000
+    assert quick < hold
+
+
+def test_the_phone_says_keep_and_delete_and_stores_the_kinds_as_before() -> None:
+    """U1021: the words change on the phone only; the kinds it sends do not."""
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    assert '<span class="stamp" data-kind="like">Keep</span>' in page
+    assert '<span class="stamp" data-kind="dislike">Delete</span>' in page
+    assert 'data-kind="like" aria-label="Keep"' in page
+    assert 'data-kind="dislike" aria-label="Delete"' in page
+    assert "Dislike" not in page and "Like<" not in page
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    assert 'export const SWIPES = ["like", "dislike", "skip", "favorite"];' in outbox
+
+
+def test_the_cache_version_moved_for_u1021() -> None:
+    """The installed app takes the new files only when the worker's cache name changes."""
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 5
 
 
 def _pack_constant(name: str) -> str:
