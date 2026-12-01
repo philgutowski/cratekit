@@ -215,7 +215,7 @@ def test_a_switch_names_what_it_let_go_on_the_next_deal() -> None:
     assert "letGo.push(String(row.content_id));" in switch
     assert switch.index("this.update(") < switch.index("this.released.add(id)")
     once = pack[pack.index("  async dealOnce("):pack.index("async function fetchRow(")]
-    sent = once.index("reply = await api.deal(DEAL_SIZE, source, named);")
+    sent = once.index("reply = await api.deal(count, source, named);")
     assert once.index("for (const id of named) this.released.delete(id);") < sent
     assert sent < once.index("for (const id of named) this.released.add(id);")
     assert once.count("if (run.stop) {") == 2 and once.count("this.released.add(") == 3
@@ -237,6 +237,9 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U996: the pack offline and the read back.
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
         "cleared_pack", "two_phones", "rapid_swipes",
+        # U1022: packing for a flight.
+        "flight_pack", "fill_stops", "genres_offline", "source_kept_offline",
+        "long_flight_lands", "pack_upgrade",
         # U1009: the Mac's status line.
         "mac_status",
         # U1020: the top bar below Safari's status area.
@@ -244,4 +247,32 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U1027: a switch while a deal is in flight releases what it brought.
         "switch_midfill",
     }
+
+
+def _pack_constant(name: str) -> str:
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    return re.search(rf"export const {name} = (.+?);", pack).group(1)
+
+
+def test_fill_now_deals_no_more_than_the_service_allows() -> None:
+    """U1022: Fill now's deal is the contract's largest, never past it."""
+    assert int(_pack_constant("FILL_DEAL_SIZE")) == service.DEAL_MAX
+    assert int(_pack_constant("DEAL_SIZE")) == service.DEAL_DEFAULT
+
+
+def test_the_pack_sizes_offered_are_the_ones_the_sheet_shows() -> None:
+    """U1022: the History sheet's buttons are exactly the sizes, the default among them."""
+    sizes = [int(n) for n in re.findall(r"\d+", _pack_constant("PACK_SIZES"))]
+    assert int(_pack_constant("PACK_SIZE")) in sizes and max(sizes) == 1000
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert [int(n) for n in re.findall(r'data-size="(\d+)"', html)] == sizes
+
+
+def test_another_source_is_chosen_only_with_the_mac_in_reach() -> None:
+    """U1022: choosing a source lets the old pack go, so it waits for the Mac."""
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    choose = app[app.index("async function choose(id, name) {"):]
+    guard = choose.index("if (!reachable || navigator.onLine === false)")
+    asked = choose.index("await api.playlists();")
+    assert guard < asked < choose.index("queue.reset(id);")
 
