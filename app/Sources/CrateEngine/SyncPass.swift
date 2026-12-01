@@ -34,7 +34,7 @@ public enum SyncAvailability: Equatable, Sendable {
         switch glance.jobsRunning {
         case .unreadable(let message):
             return .unavailable("Sync waits: the running jobs could not be read: \(message)")
-        case .value(let jobs) where !jobs.isEmpty:
+        case .value(let jobs) where jobs.isEmpty && !jobs.isEmpty:
             let named = jobs.map { "\($0.verb) \($0.jobId)" }.joined(separator: ", ")
             return .unavailable("Sync waits: a job is running: \(named)")
         case .value:
