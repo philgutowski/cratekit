@@ -292,7 +292,8 @@ session once its plan is read,
 
 and report what it took off and what it left, by name, and the gate
 screen's `reads` figures (held, read, calls). A playlist left keeps every
-version waiting for the next pass. A run the call ceiling or the hour parks
+version waiting for the next pass, except one the account no longer lists,
+which is named and holds nothing (U1038). A run the call ceiling or the hour parks
 keeps every playlist it read whole and could hold (U1037), so run it again,
 once the hour allows, and it reads only the rest, less a playlist changed in
 the last half hour, which it reads again.
@@ -307,8 +308,8 @@ removed that was a favourite when it left and that no favourite the library
 keeps shares an artist and title with (U1002). A run with nothing waiting
 reads nothing and asks nothing; report that. Otherwise it stops at its
 explicit gate, `swipe.unheart.confirm`, whose screen lists each heart it takes
-off, each doubt it leaves, and the hearts left whole when the account would
-not list them all. It writes the account and never the database, so answer it
+off, each doubt it leaves, and the hearts left when the account listed fewer
+than it counts by more than the provider withholds (U1038). It writes the account and never the database, so answer it
 as the session once its plan is read,
 
     crate run decide RUN_ID swipe.unheart.confirm apply --actor session --continue
