@@ -2266,8 +2266,8 @@ stays, except that an unfile clears it. A genre you accept on a `tag retag`
 review question is not marked yet, and a `verified` tap on the phone marks nothing.
 
 **A genre or vox you change by hand in rekordbox stays changed (U1026).**
-Cratekit keeps a record of each row's genre and whether it carries `vox` as
-it last left or saw them. `tag rows` reads a row that now says another genre
+Cratekit keeps a record of each row's genre and vocal My Tags as it last
+left or saw them. `tag rows` reads a row that now says another genre
 than that record, and another than its file, as changed by hand
 (`changed-by-hand`): it never writes over the row, and copies its genre to the
 file with the hand mark, so no later pass changes it either; a genre made blank
@@ -2275,8 +2275,8 @@ by hand, or one whose file holds several genres, is only left. Every Cratekit
 writer of a row's genre or vocal tags moves the record, so its own change never
 reads as yours. `metadata mytags-vocals` reads a `vox` taken off by hand as a No
 vocals answer and one put on as a Vocals answer, over the score and over an
-older phone answer, and never adds back a value you took off, a gender among
-them. A row with no record yet, every row on the first
+older phone answer; neither it nor `swipe apply` ever adds back a value you
+took off, a gender among them. A row with no record yet, every row on the first
 run, is judged as before and counted as not judged (`unjudged`), and a
 database put back from an older copy by hand is judged the same way, since its
 rows would otherwise all read as changed. A restore of a Cratekit session puts

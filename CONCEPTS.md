@@ -1237,7 +1237,7 @@ mark that cannot be read counts as a mark.
 
 ### Row baseline
 `write.row_baseline`, the COUPLED state file `row_baseline.json` (U1026): each
-row's genre word and whether it carries `vox`, by content id, as Cratekit last
+row's genre word and the vocal My Tags it carries, by content id, as Cratekit last
 left or saw them, with rekordbox's local update count. A row that now differs
 from it, with no Cratekit write since, was changed by hand in rekordbox:
 `tag rows` keeps it (`changed-by-hand`) and `metadata mytags-vocals` reads it
@@ -1477,7 +1477,9 @@ for a Vocals answer, with the model's gender, and takes all three vocal values
 off for a No (R-2277), each association marked removed through the guard's one
 untagging admission. The score in the file stays the model's. A `vox` taken off
 or put on by hand in rekordbox since the Row baseline was recorded is a No or a
-Vocals answer too (U1026), outranking an older phone answer.
+Vocals answer too (U1026), outranking an older phone answer in `metadata
+mytags-vocals`, and no value taken off by hand is added back, by that verb or
+by `swipe apply`.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,

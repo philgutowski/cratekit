@@ -338,7 +338,10 @@ One message, in this order, and nothing before it except a stop:
    not decide. His answer to a word is one command, rehearsed on a copy and
    then approved at its explicit gate as the session, like any gate here:
    `crate taxonomy alias WORD GENRE` for an alias, then `crate tag rows` and
-   `crate route resort`; or `crate taxonomy folder WORD` for a folder of its
+   `crate route resort` (`tag rows` also writes files, the genre and hand mark
+   of a row changed by hand in rekordbox, U1026, and a copy's library root is
+   the live one, so its rehearsal stops at the gate and reads the plan's
+   `copy-to-file` items rather than applying them on the copy); or `crate taxonomy folder WORD` for a folder of its
    own, then `crate route resort`.
 7. **State.** The installed copy against the latest release (`crate doctor`'s
    `install.release`), whether the checkout that ran it is clean and current,
