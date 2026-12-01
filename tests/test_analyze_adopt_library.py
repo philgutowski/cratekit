@@ -126,14 +126,24 @@ def test_the_plan_counts_what_each_action_changes_before_the_gate(audited):
     assert (changes["key_changed"], changes["tempo_changed"]) == (3, 2)
     assert changes["left"][ha.NOT_ANALYSED] >= 1
     assert sum(changes["left"].values()) == sum(1 for item in plan.items if item.reason)
-    assert shown["scope"] == plan.scope.name
+    assert 0 not in changes["left"].values()
+    assert changes["file_only"] == 0
+    assert shown["scope"] == plan.scope.name == "every active row of the collection"
+    # THE ANSWER CARRIES THE SAME COUNTS where the guide names them.
+    code, acted, _again = _two_acts(LIBRARY)
+    assert code == int(ExitCode.OK), acted
+    assert acted["data"]["totals"]["changes"] == changes
 
 
-def test_library_with_pass_or_session_refuses():
+def test_library_with_pass_or_session_refuses(audited, capsys):
+    """On a configured machine, where the library alone reaches the gate (review round one)."""
+    code, alone = drive(LIBRARY)
+    assert code == int(ExitCode.DECISION_REQUIRED), alone
     for named in (["--pass", "p"], ["--session", "s"]):
         code, envelope = drive([*LIBRARY, *named])
-        assert code != int(ExitCode.OK), envelope
-        assert code != int(ExitCode.DECISION_REQUIRED), envelope
+        # ARGPARSE'S USAGE EXIT, before any config is read or any gate asked.
+        assert (code, envelope) == (2, {})
+        assert "not allowed with argument" in capsys.readouterr().err
 
 
 def test_the_apply_writes_titles_alone_and_a_restore_puts_every_one_back(audited):
@@ -173,6 +183,11 @@ def test_the_digest_is_bound_to_the_library_scope_and_stable(audited):
     cfg = audited
     with plan_handle(cfg, library=True) as one, plan_handle(cfg, library=True) as two:
         assert one.digest == two.digest
+    assert one.scope.kind == rc.SCOPE_LIBRARY == "library"
+    # THE COUNTS ARE OUT OF THE DIGEST, which the items already bind.
+    from dataclasses import replace
+
+    assert replace(one, changes={"stamped": 99}).digest == one.digest
     code, refused = drive(LIBRARY)
     assert refused["cause"]["detail"]["shown"]["digest"] == one.digest
 
@@ -230,6 +245,17 @@ def test_an_empty_library_scope_says_why():
     assert scope.passed_over == ("the collection holds no active row",)
 
 
+def test_rows_the_library_could_not_read_are_said_apart_from_an_empty_scope():
+    scope = rc.library_scope(_Db([_row("1"), _row(b"2")]))
+    plan = ha.AdoptPlan(
+        scope=scope, items=(ha.Item("1", ha.AGREE),), counts=dict.fromkeys(ha.OUTCOMES, 0),
+        notes=dict.fromkeys(ha.NOTES, 0),
+    )
+    (said,) = head_adopt_cli._unread(plan)
+    assert said["code"] == head_adopt_cli.ROWS_UNREAD
+    assert said["message"].endswith("so they are not in this plan")
+
+
 def test_a_row_whose_id_is_bytes_is_counted_as_passed_over():
     scope = rc.library_scope(_Db([_row("1"), _row(b"2")]))
     assert scope.content_ids == ("1",)
@@ -253,15 +279,41 @@ def test_the_empty_library_scope_is_said_on_the_answer():
         pytest.param("13A - 124 - Alpha", ha.HEAD_UNREAD, id="off-the-wheel"),
         pytest.param("06A - 124", ha.HEAD_UNREAD, id="a-head-alone"),
         pytest.param("[MP3] 8A - 125 - Alpha", ha.HEAD_UNREAD, id="behind-the-marker"),
-        pytest.param("Type-2B-10", ha.HEAD_AT_END, id="ends-like-a-head"),
-        pytest.param("Area 51 - 9B - 140", ha.HEAD_AT_END, id="spaced-end"),
         pytest.param("Sierra", "", id="plain"),
         pytest.param("124 - Victor", "", id="a-tempo-led-body"),
         pytest.param("1A - Uniform", "", id="a-key-led-body"),
+        # Only the spaced, upper case form the engine writes (review round one).
+        pytest.param("1b-52 - Romeo", "", id="unspaced-lower"),
+        pytest.param("8a - 125 - Alpha", "", id="lower-case-letter"),
+        pytest.param("2A - 3 - Alpha", "", id="a-one-digit-tempo"),
+        pytest.param("123A - 124 - Alpha", "", id="three-key-digits"),
+        pytest.param("8A - 1250 - Alpha", "", id="four-tempo-digits"),
     ],
 )
 def test_a_title_s_unread_head_is_named(title, reason):
     assert ha.unread_head(title, template=TEMPLATE) == reason
+
+
+@pytest.mark.parametrize(
+    ("title", "reason"),
+    [
+        pytest.param("Type-2B-10", ha.HEAD_AT_END, id="ends-like-a-head"),
+        pytest.param("Area 51 - 9B - 140", ha.HEAD_AT_END, id="spaced-end"),
+        pytest.param("Oscar Take-3a-12", ha.HEAD_AT_END, id="lower-case-end"),
+        pytest.param("[MP3]", ha.NO_HEAD, id="a-marker-alone"),
+        pytest.param("Track 9B", ha.NO_HEAD, id="a-key-alone"),
+    ],
+)
+def test_a_refused_stamp_is_named_by_its_cause(title, reason):
+    assert ha.refused_stamp(title, template=TEMPLATE) == reason
+
+
+def test_a_title_ending_like_a_head_that_the_stamp_takes_is_stamped():
+    """The trailing shape only names a refusal, never decides one: a key off the
+    wheel at the end is stamped as before the card."""
+    from cratekit.core.naming import stamp_head
+
+    assert stamp_head("Track - 13A - 124", key="06A", bpm=124, template=TEMPLATE)
 
 
 def test_a_file_a_prefix_rule_puts_outside_the_root_is_left(tmp_path):
@@ -279,3 +331,30 @@ def test_a_file_a_prefix_rule_puts_outside_the_root_is_left(tmp_path):
 
     assert out == (elsewhere / "a.flac", ha.OUTSIDE_ROOT)
     assert inside == (root / "b.flac", "")
+
+
+def test_a_path_that_climbs_out_of_the_root_is_left(tmp_path):
+    root = tmp_path / "library"
+    root.mkdir()
+    (tmp_path / "Sampler").mkdir()
+    (tmp_path / "Sampler" / "a.flac").write_bytes(b"x")
+    cfg = SimpleNamespace(library=SimpleNamespace(root=root))
+
+    found = ha._resolved(cfg, SimpleNamespace(FolderPath=f"{root}/../Sampler/a.flac"), ())
+
+    assert found[1] == ha.OUTSIDE_ROOT
+
+
+def test_a_rule_onto_a_link_to_the_root_is_inside(tmp_path):
+    """Adoption's own test reads a root reached by a link as the root (review round one)."""
+    root = tmp_path / "library"
+    root.mkdir()
+    (root / "a.flac").write_bytes(b"x")
+    link = tmp_path / "link"
+    link.symlink_to(root)
+    cfg = SimpleNamespace(library=SimpleNamespace(root=root))
+    rules = locations.prefix_rules([("/Volumes/OLD", str(link))])
+
+    found = ha._resolved(cfg, SimpleNamespace(FolderPath="/Volumes/OLD/a.flac"), rules)
+
+    assert found == (link / "a.flac", "")

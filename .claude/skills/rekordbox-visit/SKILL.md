@@ -429,8 +429,8 @@ nothing was planned: after a check whose scope read `analyze` that is a stop,
 so report it. The visit adopts over its landing only;
 `crate analyze adopt --library` (U1018) is the same verb over every analysed
 title in the collection, for a title audit of the whole library that Phillip asks for, never
-a step of this visit. An intake tree that cannot be read refuses before the gate with
-its own reason: stop and report it. An exit with `analyze-adopt-unwritten`
+a step of this visit. Over INBOX / Analyze, an intake tree that cannot be read
+refuses before the gate with its own reason: stop and report it. An exit with `analyze-adopt-unwritten`
 means the named files could not take their new title, their rows kept the old
 one, and the rest landed, with every row left still named in the warnings:
 report them and go on to the clear. **The clear's

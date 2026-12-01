@@ -63,6 +63,7 @@ KEBAB_LITERALS = {
         'adopt-nothing-to-write',
         'adopt-records-unread',
         'adopt-rows-left',
+        'adopt-rows-unread',  # 2026-12-01, U1018: library rows unread, beside rows planned.
         'adopt-scope-empty',
         'analyze-adopt-unwritten',
     ],

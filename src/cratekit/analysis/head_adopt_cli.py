@@ -13,7 +13,8 @@ active row of the collection as the scope (U1018), beside ``--pass`` and
 ``--session`` and never with either, and the screen counts what each action
 changes before the gate. Every path says how
 many rows were left and why, a partial apply's refusal included. An intake
-tree that cannot be read refuses before the gate with its own reason.
+tree that cannot be read refuses before the gate with its own reason, over
+INBOX / Analyze, the default scope; ``--library`` reads no intake tree.
 
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
@@ -49,6 +50,9 @@ HALF_READ = "adopt-answer-half-read"
 LEAVE_UNMATCHED = "adopt-leave-unmatched"
 SCOPE_EMPTY = "adopt-scope-empty"
 RECORDS_UNREAD = "adopt-records-unread"
+#: Rows the library scope could not read, said beside the rows it planned (U1018),
+#: never as the empty scope's warning, which a reader takes for nothing planned.
+ROWS_UNREAD = "adopt-rows-unread"
 
 #: The refusal over the files that did not take, after the rest landed.
 UNWRITTEN = "analyze-adopt-unwritten"
@@ -191,10 +195,11 @@ def _unread(plan: ha.AdoptPlan) -> list[dict[str, str]]:
     said = []
     passed = "; ".join(why for why in plan.scope.passed_over if why)
     if passed and plan.scope.kind == rc.SCOPE_LIBRARY:
-        # THE LIBRARY'S OWN WORDS: what it passed over, and whether anything was planned.
-        said.append(warning(
-            SCOPE_EMPTY, passed + ("" if plan.rows else ", so no row was planned")
-        ))
+        # THE LIBRARY'S OWN WORDS: the empty scope's code only when nothing was planned.
+        if plan.rows:
+            said.append(warning(ROWS_UNREAD, f"{passed}, so they are not in this plan"))
+        else:
+            said.append(warning(SCOPE_EMPTY, f"{passed}, so no row was planned"))
     elif passed:
         said.append(warning(
             SCOPE_EMPTY,
@@ -375,6 +380,6 @@ def analyze_adopt(ctx) -> Envelope:
 
 __all__ = [
     "CONFIRM_GATE", "HALF_READ", "HEADS_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
-    "RECORDS_UNREAD", "ROWS_LEFT", "SCOPE_EMPTY", "UNWRITTEN", "analyze_adopt", "apply_plan",
-    "build", "read_plan", "scope_and_plan",
+    "RECORDS_UNREAD", "ROWS_LEFT", "ROWS_UNREAD", "SCOPE_EMPTY", "UNWRITTEN", "analyze_adopt",
+    "apply_plan", "build", "read_plan", "scope_and_plan",
 ]

@@ -428,7 +428,6 @@ Quit rekordbox and confirm `rekordbox` and `rekordboxAgent` are gone. Then:
 ```bash
 crate analyze check        # exit 0 done, 12 rows still waiting, 27 suspect
 crate analyze adopt        # titles whose key or tempo differs, or with no head, take rekordbox's
-crate analyze adopt --library   # the same over every analysed title in the collection
 crate inbox analyzed       # take the analysed rows out of INBOX / Analyze
 ```
 
@@ -474,15 +473,18 @@ and tempo behind an explicit gate (`analyze.adopt.confirm`), and `--leave
 CONTENT_ID` holds a row out, given again on the run that applies. A row is
 left and named when it has left the collection, rekordbox has not analysed it,
 its title has no head and rekordbox did not give both a key and a tempo, its
-title has no head at the front but carries one at its end (`head-at-end`) or
-holds nothing after the lossy marker (`no-head`), its title has no head this
-engine reads but begins, after any marker, with a key and a tempo it cannot
-read as one, such as `13A - 124 - Alpha` or `[MP3] 8A - 125 - Alpha`
-(`head-unread`, never given a second head), its head could not be read back
+title has no head at the front but ends like one, so the stamp is refused
+(`head-at-end`), or holds nothing after the lossy marker (`no-head`), its title
+has no head this engine reads but begins, after any bracketed marker, with a
+key and a tempo spaced as the engine writes them, such as `13A - 124 - Alpha`,
+`06A - 124` or `[MP3] 8A - 125 - Alpha` (`head-unread`, rather than given a
+second head; a head in another spacing, such as `8A - 125 Kilo`, is not
+recognised and is still stamped), its head could not be read back
 once built, rekordbox gave neither a key nor a
 tempo, its file's path resolves to no file on this machine or the file is
-missing or unreadable, its file lies outside the library root through a prefix
-rule (`outside-root`, as adoption leaves it), the file's title tag says another title (for a title
+missing or unreadable, its file lies outside the library root, through a
+prefix rule or a path that climbs out of it (`outside-root`, by adoption's own
+test), the file's title tag says another title (for a title
 with no head, anything but that title or the stamped one), or `--leave` holds
 it; on a title with a head a missing key never stops the tempo, nor a missing
 tempo the key. The tempo compared is
@@ -490,8 +492,8 @@ rekordbox's rounded half up to a whole beat. A file that cannot take its new
 title keeps its row's old title, and the run ends refused under
 `analyze-adopt-unwritten` naming it, after the rest landed; run it again once
 the file can be written, and every row left is named on that answer as on any
-other. An intake tree that cannot be read, one still on the XML bridge, refuses
-before the gate with its own reason; an INBOX / Analyze that is absent or empty
+other. Over INBOX / Analyze, an intake tree that cannot be read, one still on
+the XML bridge, refuses before the gate with its own reason; an INBOX / Analyze that is absent or empty
 plans nothing and says why (`adopt-scope-empty`). The scope is
 the check's: INBOX / Analyze by default, `--pass` or `--session` for a landing
 already cleared from it, never the back catalogue unasked. `--library`
@@ -499,9 +501,12 @@ already cleared from it, never the back catalogue unasked. `--library`
 title audit of the whole library, so a track landed before heads were adopted,
 or added by hand, takes rekordbox's key and tempo too. It plans, gates, writes
 and records exactly as a pass does, any two of `--pass`, `--session` and
-`--library` refuse together, and before the gate the plan counts what it would
-change (`data.totals.changes`: stamped, key changed, tempo changed, and left by
-reason), so the size of the write is read first. Rows rekordbox has not
+`--library` refuse together, and the gate shows what the plan would change
+(`changes`: stamped, key changed, tempo changed, file only for a title already
+correct whose file is not, and left by reason), so the size of the write is
+read before it is approved; the answer carries the same counts in
+`data.totals.changes`. It reads no intake tree. A row whose ID is stored as
+bytes cannot be read and is said under `adopt-rows-unread`. Rows rekordbox has not
 analysed are left `not-analysed`, never guessed; run it after rekordbox has
 analysed the collection. The run's session record
 keeps each file's old title and key tag beside the database capture; a restore

@@ -33,11 +33,13 @@ back to every unanalysed row, so the back catalogue is never in scope unasked.
 ``--library`` asks for it (U1018): every active row of the collection, planned
 by the same rules.
 
-A TITLE WHOSE HEAD THIS ENGINE CANNOT READ IS NAMED, NEVER STAMPED AGAIN
-(U1018, R-1986, R-1989): a key and tempo at its front the parser does not read
-leaves it ``head-unread``, one at its end ``head-at-end``. A file a prefix rule
-puts outside the library root is left ``outside-root``, as adoption leaves it
-(U956).
+A TITLE WHOSE HEAD THIS ENGINE CANNOT READ IS NAMED (U1018, R-1986, R-1989): a
+key and tempo at its front, spaced as the engine writes them, that the parser
+does not read leaves it ``head-unread`` rather than stamped again, and a stamp
+refused for a head at its end is named ``head-at-end``. A head in another
+spacing or behind another marker is not recognised and is still stamped (R-1986
+holds for it). A file outside the library root, by a prefix rule or a path
+that climbs out of it, is left ``outside-root`` by adoption's own test (U956).
 
 Layer: modules. It opens no database of its own and names no verb.
 """
@@ -52,6 +54,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+from cratekit.adopt import scan as adopt_scan
 from cratekit.analysis import agreement
 from cratekit.cli.output import digest_of
 from cratekit.core import (
@@ -149,29 +152,33 @@ tempo_differs = rc.tempo_differs
 
 
 def _shapes(template: NameTemplate) -> tuple[re.Pattern[str], re.Pattern[str]]:
-    """A key and a tempo at a title's front, after any marker, and at its end, read
-    loosely: any one or two digit number before the letter, spaced or not."""
-    sep = re.escape(template.head_sep.strip() or template.head_sep)
-    pair = rf"\d{{1,2}}[ABab]\s*{sep}\s*\d{{1,3}}"
+    """A key and a tempo at a title's front, in the spaced form this engine writes,
+    after any bracketed marker; and one at its end, read loosely, spaced or not."""
+    sep = template.head_sep
+    loose = re.escape(sep.strip() or sep)
+    written = rf"\d{{1,2}}[AB]{re.escape(sep)}\d{{2,3}}"
     return (
-        re.compile(rf"^\s*(?:\[[^\]]*\]\s*)?{pair}(?:\s*{sep}|\s*$)"),
-        re.compile(rf"{sep}\s*{pair}\s*$"),
+        re.compile(rf"^(?:\[[^\]]*\]\s*)?{written}(?:{re.escape(sep)}|$)"),
+        re.compile(rf"{loose}\s*\d{{1,3}}[ABab]\s*{loose}\s*\d{{1,3}}\s*$"),
     )
 
 
 def unread_head(title: str, *, template: NameTemplate) -> str:
-    """Why a title with no head this engine reads still carries one, or empty.
-
-    ``head-unread`` for a key and tempo at its front the parser does not read,
-    off the wheel, alone, or behind the marker; ``head-at-end`` for one at its
-    end. Asked only of a title :func:`parse_head` reads no head in.
+    """``head-unread`` for a title :func:`parse_head` reads no head in that begins,
+    after any bracketed marker, with a key and a tempo spaced as this engine
+    writes them, off the wheel, alone, or behind the marker (R-1986); else empty.
+    Asked before stamping, so such a title is never given a second head this way.
     """
-    leading, trailing = _shapes(template)
-    if leading.match(title):
-        return HEAD_UNREAD
-    if trailing.search(title):
-        return HEAD_AT_END
-    return ""
+    leading, _trailing = _shapes(template)
+    return HEAD_UNREAD if leading.match(title) else ""
+
+
+def refused_stamp(title: str, *, template: NameTemplate) -> str:
+    """Why :func:`stamp_head` refused a title with no head: ``head-at-end`` for one
+    that ends like a head (R-1989), else ``no-head``. Names the refusal, never
+    decides it."""
+    _leading, trailing = _shapes(template)
+    return HEAD_AT_END if trailing.search(title) else NO_HEAD
 
 
 def reference_key(key_id: Any, scale_name: str | None) -> tuple[str | None, str]:
@@ -361,10 +368,11 @@ def resolve_scope(
 ) -> rc.Scope:
     """The check's scope, less its fall back: an empty INBOX / Analyze is an empty scope.
 
-    ``library`` is every active row of the collection (U1018), asked for by name.
+    ``library`` is every active row of the collection (U1018), asked for by name,
+    and reads no intake tree.
 
-    AN INTAKE TREE THAT CANNOT BE READ REFUSES with its own reason (review round
-    two): an empty plan over a playlist nobody read would read as nothing to
+    OVER INBOX / ANALYZE, AN INTAKE TREE THAT CANNOT BE READ REFUSES with its own
+    reason (review round two): an empty plan over a playlist nobody read would read as nothing to
     correct. An Analyze playlist that is absent or empty is read, and is empty.
     """
     if library:
@@ -399,12 +407,10 @@ def _resolved(cfg: config.Config, content: Any, rules: Sequence[Any]) -> tuple[P
     if resolved.path is None:
         return None, PATH_UNMAPPED
     path = Path(resolved.path)
-    if (
-        resolved.resolution is locations.Resolution.REMAPPED
-        and locations.resolve_recorded_path(str(path), root=root).resolution
-        is not locations.Resolution.UNDER_ROOT
-    ):
-        # A PREFIX RULE POINTING OUT OF THE ROOT: left as adoption leaves it (U956).
+    if not adopt_scan.within_root(str(path), root):
+        # OUTSIDE THE ROOT, by a prefix rule or by dots that climb out of it: left as
+        # adoption leaves it, by adoption's own test (U956), which reads a root
+        # reached by a link or another case as the root.
         return path, OUTSIDE_ROOT
     try:
         present = path.is_file()
@@ -470,7 +476,8 @@ def plan_row(
         action = ADOPT
         new_title = adopted(title, key=key, tempo=tempo, template=template)
     if new_title is None:
-        return Item(content_id, LEAVE_ACTION, reason=NO_HEAD, **common)
+        why = refused_stamp(title, template=template) if parsed is None else NO_HEAD
+        return Item(content_id, LEAVE_ACTION, reason=why, **common)
     if key is None and tempo is None:
         return Item(content_id, LEAVE_ACTION, reason=NO_REFERENCE, **common)
     common["new_title"] = new_title
@@ -818,6 +825,6 @@ __all__: Sequence[str] = (
     "OUTSIDE_ROOT", "PATH_UNMAPPED", "RECORD_KEY", "STAMPED", "TAG_DIFFERS", "TEMPO_TOLERANCE",
     "TEMPO_ZERO", "WORKFLOW", "WRITING", "AdoptPlan", "FilesWritten", "Item", "Written",
     "adopted", "apply_adopt", "assert_plan_unchanged", "assert_read_back", "changed", "judge",
-    "plan_adopt", "plan_row", "reference_key", "reference_tempo", "resolve_scope",
+    "plan_adopt", "plan_row", "reference_key", "reference_tempo", "refused_stamp", "resolve_scope",
     "row_changes", "tempo_differs", "unread_head", "write_files",
 )
