@@ -180,6 +180,7 @@ class _Firing:
             "line": line,
             "pass_run": None,
             "gate_run": None,
+            "rehearsal_verdict": None,
             "gate": None,
             "staging": None,
             "land_name": None,
@@ -452,9 +453,14 @@ def _cause_of(code: int, envelope: Mapping[str, Any]) -> Cause:
 
 def _pass_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
     downloaded = summary.get("downloaded")
+    # The landing's rehearsal verdict beside its gate (U964), ``failed`` included.
+    rehearsed = summary.get("rehearsal")
     return {
         "pass_run": summary.get("pass_run") or None,
         "gate_run": summary.get("gate_run") or None,
+        "rehearsal_verdict": (
+            rehearsed.get("verdict") or None if isinstance(rehearsed, Mapping) else None
+        ),
         "staging": summary.get("staging") or None,
         "land_name": summary.get("land_name") or None,
         "downloaded": downloaded if isinstance(downloaded, int) else None,
@@ -497,7 +503,8 @@ def _show_last(ctx: Context) -> Envelope:
     ]
     # Each field a landing needs is a row, so human output names it too.
     for name, title in (
-        ("outcome", "outcome"), ("gate_run", "gate run"), ("pass_run", "pass run"),
+        ("outcome", "outcome"), ("gate_run", "gate run"),
+        ("rehearsal_verdict", "rehearsal verdict"), ("pass_run", "pass run"),
         ("land_name", "pass name"), ("staging", "staging folder"), ("next", "next"),
     ):
         if record and record.get(name):

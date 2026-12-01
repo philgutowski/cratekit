@@ -716,7 +716,20 @@ def _land_native(
     archive_notes: list[dict[str, str]] = []
     applied: list[native.NativePlan] = []
 
+    def compared(rows: native.NativePlan) -> dict[str, Any]:
+        """This plan's digest and lines, as its rehearsal is compared against them."""
+        return {
+            "digest": payload_of(rows)["digest"],
+            "plan": plan_lines(planned, rows, target=_folder(rows), archived=archive_planned),
+        }
+
     def write(db, rows: native.NativePlan) -> landing.LandedNative:
+        # THE APP APPLIES ONLY OVER A REHEARSAL THAT MATCHES (U964), read off
+        # the recorded decision, so a decide recorded by any route meets it.
+        if ctx.gate.answered_by_app(spec.name):
+            assert_app_may_apply(
+                planned, spec.name, actor=approving_actor(ctx, spec), **compared(rows)
+            )
         applied.append(rows)
         # ONE LANDING PER BATCH NAME, HELD ACROSS THE WHOLE APPLY (R-432).
         with landing.batch_lock(planned.batch):
@@ -738,13 +751,7 @@ def _land_native(
         if archive_planned is not None:
             shown["account archive"] = archive_planned.shown
         # THE REHEARSAL THIS PLAN IS COMPARED AGAINST (U162).
-        shown.update(
-            rehearsal_facts(
-                planned,
-                digest=payload_of(rows)["digest"],
-                plan=plan_lines(planned, rows, target=_folder(rows), archived=archive_planned),
-            )
-        )
+        shown.update(rehearsal_facts(planned, **compared(rows)))
         return shown
 
     plan = planner(cfg, planned)
@@ -1051,27 +1058,119 @@ def _fields_of(differ: list[str]) -> list[str]:
     return list(dict.fromkeys(names))
 
 
-def rehearsal_facts(planned: landing.Plan, *, digest: str, plan: list[str]) -> dict[str, Any]:
-    """The gate screen's lines naming the rehearsal a live plan is compared against, or none.
+#: The fields a rehearsal's scratch paths are mapped back in (U964), as
+#: :func:`_fields_of` names them: the staging folder (``folder``,
+#: ``rows.from``), the batch folder (``target``, ``rows.to``) and its stored
+#: spelling (``rows.columns.FolderPath``), which :func:`_mapped_back` maps. A
+#: run id and the database's location are no field of the plan's lines (U161).
+#: ``vox.rows`` and ``dyn.rows`` hold a path beside a reading, so are writes.
+REHEARSAL_PATH_FIELDS: frozenset[str] = frozenset(
+    {"folder", "target", "rows.from", "rows.to", "rows.columns.FolderPath"}
+)
 
-    The newest rehearsal of the same folder and batch, and whether its digest
-    equals this plan's; when not, the lines that differ, so the session sees
-    what moved. No line when no rehearsal was kept.
+
+def _leaf(line: str) -> str:
+    return line[2:].split(" = ", 1)[0]
+
+
+def _paths_only(differ: list[str]) -> bool:
+    """Whether every differing line is a path: in a path field, the other side differing at its leaf.
+
+    A line only one side has, a new row's path included, is a write.
+    """
+    sides = {
+        mark: {_leaf(line) for line in differ if line.startswith(mark)} for mark in "-+"
+    }
+    for line in differ:
+        other = sides["+" if line.startswith("-") else "-"]
+        if _fields_of([line])[0] not in REHEARSAL_PATH_FIELDS or _leaf(line) not in other:
+            return False
+    return bool(differ)
+
+
+def rehearsal_verdict(planned: landing.Plan, *, digest: str, plan: list[str]) -> dict[str, Any]:
+    """This plan's verdict on its newest rehearsal of the same folder and batch (U964).
+
+    ``equal`` when the digests are, ``differs-in-paths`` when every differing
+    line is a path (:data:`REHEARSAL_PATH_FIELDS`), ``differs-in-writes`` for
+    any other difference, a differing digest with no differing line included,
+    and ``none`` when no rehearsal was kept. ``lines`` is every differing line.
     """
     found = rehearsal.latest(verb=REHEARSAL_VERB, key=rehearsal_key(planned))
     if found is None:
-        return {}
+        return land_native.no_rehearsal(digest)
     equal = found.get("digest") == digest
-    facts: dict[str, Any] = {
-        "rehearsal": (
-            f"run {found.get('run_id')} at {found.get('at')}: digest {found.get('digest')}, "
-            + ("equal to this plan's" if equal else f"differs from this plan's {digest}")
-        )
+    differ = [] if equal else rehearsal.differing(found["plan"], plan)
+    if equal:
+        verdict = land_native.VERDICT_EQUAL
+    elif _paths_only(differ):
+        verdict = land_native.VERDICT_PATHS
+    else:
+        verdict = land_native.VERDICT_WRITES
+    return {
+        "verdict": verdict, "rehearsal_run": found.get("run_id"),
+        "rehearsal_digest": found.get("digest"), "plan_digest": digest, "at": found.get("at"),
+        "lines": differ, "fields": _fields_of(differ),
     }
+
+
+def _shown_lines(lines: list[str]) -> list[str]:
+    shown = lines[:REHEARSAL_LINES_SHOWN]
+    if len(lines) > len(shown):
+        shown.append(f"and {len(lines) - len(shown)} more line(s)")
+    return shown
+
+
+def _cut(verdict: dict[str, Any]) -> dict[str, Any]:
+    """``verdict`` with its lines cut to the screen's and the rest counted in ``more_lines``.
+
+    Every entry of ``lines`` stays a differing line, so a reader never takes
+    the count for one.
+    """
+    lines = verdict["lines"]
+    return {
+        **verdict, "lines": lines[:REHEARSAL_LINES_SHOWN],
+        "more_lines": max(len(lines) - REHEARSAL_LINES_SHOWN, 0),
+    }
+
+
+def rehearsal_facts(planned: landing.Plan, *, digest: str, plan: list[str]) -> dict[str, Any]:
+    """The gate screen's verdict on the rehearsal a live plan is compared against, and its lines.
+
+    ``rehearsal_verdict`` always (U964), its lines cut to the screen's; with a
+    rehearsal kept, the sentence naming it and, when the digests differ, the
+    lines that differ, so the session sees what moved.
+    """
+    verdict = rehearsal_verdict(planned, digest=digest, plan=plan)
+    facts: dict[str, Any] = {
+        "rehearsal_verdict": _cut(verdict)
+    }
+    if verdict["verdict"] == land_native.VERDICT_NONE:
+        return facts
+    equal = verdict["verdict"] == land_native.VERDICT_EQUAL
+    facts["rehearsal"] = (
+        f"run {verdict['rehearsal_run']} at {verdict['at']}: digest "
+        f"{verdict['rehearsal_digest']}, "
+        + ("equal to this plan's" if equal else f"differs from this plan's {digest}")
+    )
     if not equal:
-        lines = rehearsal.differing(found["plan"], plan)
-        shown = lines[:REHEARSAL_LINES_SHOWN]
-        if len(lines) > len(shown):
-            shown.append(f"and {len(lines) - len(shown)} more line(s)")
-        facts["differs from the rehearsal"] = shown
+        facts["differs from the rehearsal"] = _shown_lines(verdict["lines"])
     return facts
+
+
+def assert_app_may_apply(
+    planned: landing.Plan, gate: str, *, actor: str, digest: str, plan: list[str]
+) -> None:
+    """Refuse an answer recorded as the app unless the verdict is equal or differs in paths (U964)."""
+    verdict = rehearsal_verdict(planned, digest=digest, plan=plan)
+    if verdict["verdict"] in land_native.APP_MAY_APPLY:
+        return
+    if verdict["verdict"] == land_native.VERDICT_NONE:
+        why = f"no rehearsal of {planned.batch} from {planned.folder} was kept"
+    else:
+        why = (
+            f"the rehearsal under run {verdict['rehearsal_run']} (digest "
+            f"{verdict['rehearsal_digest']}) differs from this plan (digest {digest}) in "
+            f"what is written, in {', '.join(verdict['fields']) or 'its digest alone'}"
+        )
+    raise land_native.refuse_app_apply(gate, _cut(verdict), why, actor=actor)

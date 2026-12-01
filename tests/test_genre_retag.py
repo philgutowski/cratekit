@@ -776,3 +776,46 @@ def test_an_accepted_verdict_a_file_will_not_take_is_unwritten_and_kept_for_the_
     landed = _retag(folder, store)
     assert [r.written for r in landed.results] == [SPECIFIC]
     assert tags.read_genre_from_file(path) == SPECIFIC
+
+
+# U1025: a genre a person set is never corrected, even one too coarse to be final.
+
+
+def test_a_catch_all_set_by_hand_is_passed_over_and_an_unmarked_one_still_retagged(
+    folder, silence, store
+):
+    marked = place(folder, silence, "marked", CATCH_ALL)
+    assert tags.write_tags(marked, {"title": "Marked", "genrehand": "2026-11-30"})
+    plain = place(folder, silence, "plain", CATCH_ALL)
+    assert tags.write_tags(plain, {"title": "Plain"})
+    selection = _select(folder)
+    assert [c.path for c in selection.candidates] == [plain]
+    assert (marked, retag.HAND_SET) in [(p.path, p.reason) for p in selection.passed]
+    searcher = answering({"Marked": SPECIFIC, "Plain": SPECIFIC})
+    outcome = _retag(folder, store, searcher=searcher)
+    assert [(r.path, r.written) for r in outcome.results] == [(plain, SPECIFIC)]
+    assert tags.read_genre_from_file(marked) == CATCH_ALL
+    assert searcher.asked == [("", "Plain")] and _unresolved(store) == 0
+
+
+def test_the_one_file_a_job_drives_is_left_when_it_was_marked_after_the_selection(
+    folder, silence, store
+):
+    """The performing path asks too: a job drives one file its plan selected."""
+    path = place(folder, silence, "track", CATCH_ALL)
+    assert tags.write_tags(path, {"title": "Track One"})
+    (candidate,) = _select(folder).candidates
+    assert tags.write_tags(path, {"genrehand": "2026-11-30"})
+    searcher = answering({"Track One": SPECIFIC})
+    result = retag.retag_one(
+        candidate, searcher=searcher, declared=TAXONOMY, decided={}, store=store
+    )
+    assert (result.written, result.reason) == (None, retag.HAND_SET)
+    assert tags.read_genre_from_file(path) == CATCH_ALL
+    assert searcher.asked == [] and _unresolved(store) == 0
+
+
+def test_the_reason_is_spelled_as_the_rule_spells_it():
+    from cratekit.write import hand_marks
+
+    assert retag.HAND_SET == hand_marks.SET_BY_HAND

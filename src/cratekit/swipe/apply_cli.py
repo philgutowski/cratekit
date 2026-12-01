@@ -235,10 +235,8 @@ def _preconditions(cfg: config.Config) -> None:
     session.assert_backup_acknowledged(cfg)
 
 
-def swipe_apply(ctx) -> Envelope:
-    """Plan, rehearse, ask, and only on ``apply`` remove, trash and settle."""
-    cfg = config.load()
-    only_swipes = bool(getattr(ctx.args, "unattended", False))
+def _waiting(cfg: config.Config, *, only_swipes: bool) -> tuple[Any, Any, Any, Any]:
+    """The answers, the rule's context and the session records a plan reads."""
     with store.open_store(cfg) as held:
         history = store.history(held)
         context = store.read_context(held, cfg)
@@ -247,25 +245,55 @@ def swipe_apply(ctx) -> Envelope:
         # handle, so the three plans compare (U994).
         history = engine.unattended(history)
     records, unreadable = session.scan_log(cfg)
-    warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
-    if not engine.waiting_work(history, records, context):
-        return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
-    asked = {
+    return history, context, records, unreadable
+
+
+def _asked(cfg: config.Config, records: Any, *, remake: bool, only_swipes: bool) -> dict[str, Any]:
+    return {
         "declared": active_taxonomy.load(cfg),
         "registry": tree_registry.read(cfg),
         "records": records,
-        "remake": bool(getattr(ctx.args, "remake", False)),
+        "remake": remake,
         # U1003. An unattended pass writes no Liked or Disliked (CLAUDE.md).
         "mirror": not only_swipes,
     }
+
+
+def _planned(cfg: config.Config, history: Any, context: Any, asked: dict[str, Any], *,
+             files: bool) -> engine.ApplyPlan:
+    """The plan, made on a read only copy, which refuses rekordbox and its agent."""
     from cratekit.deletion import run as deletion_run
 
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
         planned = engine.plan_apply(cfg, copy, history=history, context=context, **asked)
-        if planned.offered or planned.finishing:
+        if files and (planned.offered or planned.finishing):
             # BEFORE THE GATE, what would stop the files once the rows are gone; a pass
             # that only makes favourites or tags moves no file (U992).
             deletion_run.assert_files_answerable(cfg, copy)
+    return planned
+
+
+def waiting_plan(cfg: config.Config) -> engine.ApplyPlan:
+    """The plan ``crate swipe apply`` would offer now, read only and by the same code, so
+    a phone's counts carry the digest the verb's gate then offers (U1010); empty when
+    nothing waits. Rekordbox running refuses, as the verb's copy does."""
+    history, context, records, _unreadable_records = _waiting(cfg, only_swipes=False)
+    if not engine.waiting_work(history, records, context):
+        return engine.ApplyPlan()
+    asked = _asked(cfg, records, remake=False, only_swipes=False)
+    return _planned(cfg, history, context, asked, files=False)
+
+
+def swipe_apply(ctx) -> Envelope:
+    """Plan, rehearse, ask, and only on ``apply`` remove, trash and settle."""
+    cfg = config.load()
+    only_swipes = bool(getattr(ctx.args, "unattended", False))
+    history, context, records, unreadable = _waiting(cfg, only_swipes=only_swipes)
+    warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
+    if not engine.waiting_work(history, records, context):
+        return ctx.envelope(data=payload(engine.ApplyPlan()), outcome=Outcome.NO_OP, warnings=warnings)
+    asked = _asked(cfg, records, remake=bool(getattr(ctx.args, "remake", False)), only_swipes=only_swipes)
+    planned = _planned(cfg, history, context, asked, files=True)
     data = payload(planned)
     if not planned.anything:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
@@ -468,4 +496,4 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
     return found
 
 
-__all__ = ["APPLIED", "CONFIRM_GATE", "GENRE_SKIPPED", "GENRE_WAITS", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "warnings_of"]
+__all__ = ["APPLIED", "CONFIRM_GATE", "GENRE_SKIPPED", "GENRE_WAITS", "RECORDS_UNREADABLE", "STAYED", "UNDONE", "build_apply", "facts", "payload", "swipe_apply", "waiting_plan", "warnings_of"]

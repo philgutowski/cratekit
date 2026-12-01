@@ -130,6 +130,11 @@ FIELDS: dict[str, TagSpec] = {
     "analyzed": TagSpec(
         "cratekitanalyzed", "TXXX:CratekitAnalyzed", "----:com.apple.iTunes:CratekitAnalyzed"
     ),
+    # U1025, the mark that the file's genre was set by a person, its value the
+    # day it was set; ``cratekit.write.hand_marks`` reads it. A mark, never a tempo.
+    "genrehand": TagSpec(
+        "cratekitgenrehand", "TXXX:CratekitGenreHand", "----:com.apple.iTunes:CratekitGenreHand"
+    ),
 }
 
 FLAC_SUFFIXES = (".flac",)
@@ -335,7 +340,7 @@ def write_tags(path: Path, fields: dict[str, object]) -> bool:
 
 
 def write_genre(path: Path, genre: str) -> bool:
-    """Write just the genre field. The one genre writer."""
+    """Write just the genre field; ``write_tags`` writes it with its hand mark."""
     return write_tags(path, {"genre": genre})
 
 

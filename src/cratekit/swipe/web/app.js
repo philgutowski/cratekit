@@ -775,8 +775,8 @@ function statusLine(facts, now, fresh) {
   const mine = Number(facts.waiting) || 0;
   if (applyingMine(facts, fresh)) return "Applying your answers on the Mac";
   // The reason is the Mac's, over every phone's answers: said here only when
-  // this phone has answers of its own waiting.
-  let line = mine ? WAITS[facts.reason] || "" : "";
+  // this phone has answers of its own waiting, or its own Approve was refused (U1010).
+  let line = mine || facts.refused ? WAITS[facts.reason] || "" : "";
   const last = facts.last_apply;
   if (!line && last) {
     const at = Date.parse(last.at);
@@ -822,13 +822,74 @@ async function refreshStatus() {
     renderStatus(true);
     clearTimeout(refreshStatus.timer);
     if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+    refreshApproval(facts);
   } catch {
     renderStatus(false);
+    hideApproval();
     // A blip while a run is under way is read again, never left on the run before.
     clearTimeout(refreshStatus.timer);
     if (heldStatus && heldStatus.facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
   }
 }
+
+// Approve (U1010): while answers wait for a person, any paired phone shows the
+// counts of what the Mac's plan does and one Approve, bound to the digest the
+// counts were read from. Nothing else of the plan is shown, by Phillip's choice.
+
+let shownApproval = null;
+
+function countsLine(counts) {
+  const parts = [];
+  if (Number(counts.remove)) parts.push(`remove ${Number(counts.remove)}`);
+  if (Number(counts.favourite)) parts.push(`favourite ${Number(counts.favourite)}`);
+  if (Number(counts.genres)) parts.push(`${Number(counts.genres)} genres`);
+  if (Number(counts.vocals)) parts.push(`${Number(counts.vocals)} vocal tags`);
+  return parts.length ? `To apply: ${parts.join(", ")}` : "To apply";
+}
+
+function hideApproval() {
+  shownApproval = null;
+  $("#approval").hidden = true;
+}
+
+async function refreshApproval(facts) {
+  // Only when answers wait for something the next sync will not do on its own.
+  if (facts.reason === "none" || facts.applying) { hideApproval(); return; }
+  try {
+    const reply = await api.approval();
+    if (reply.waiting !== true || typeof reply.digest !== "string" || !reply.digest) { hideApproval(); return; }
+    shownApproval = { digest: reply.digest };
+    $("#approval-counts").textContent = countsLine(reply.counts || {});
+    $("#approve-button").disabled = false;
+    $("#approval").hidden = false;
+  } catch {
+    hideApproval();
+  }
+}
+
+$("#approve-button").addEventListener("click", async () => {
+  const shown = shownApproval;
+  if (!shown) return;
+  $("#approve-button").disabled = true;
+  try {
+    const reply = await api.approve(shown.digest);
+    toast(reply.outcome === "applied" ? "Applied on the Mac." : "Nothing to apply on the Mac.");
+  } catch (error) {
+    if (error.status !== 401) toast(error.message);
+    if (error.code === "approval-waits" && WAITS[error.reason] && heldStatus) {
+      // The Mac's rules refused: the status line says why until the next status
+      // read after the next sync, since with applying on its own off nothing on
+      // the Mac lifts that wait. The counts wait for that read too.
+      heldStatus = { facts: { ...heldStatus.facts, reason: error.reason, applying: false, refused: true }, readAt: Date.now() };
+      renderStatus(true);
+      hideApproval();
+      return;
+    }
+  }
+  // A plan changed since, or applied: the status and the counts are read again.
+  hideApproval();
+  refreshStatus();
+});
 
 // Offline: the app's files from the service worker, the deck from the pack.
 
