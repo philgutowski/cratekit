@@ -1410,6 +1410,9 @@ its dislike was undone since; that row is named with the session to restore.
 In the same plan, digest and gate (U992), each row's standing favorite is
 placed as `favorites add` places one, dated by the month of its swipe, before
 any row is removed; a favourite that cannot be placed refuses the whole pass.
+Each genre chosen on the phone (U1000) is written there too, by `tag set`'s own
+planner and writer, after the favourites and before any row leaves; a
+`verified` genre answer is a record only.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,

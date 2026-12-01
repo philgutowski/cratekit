@@ -1507,6 +1507,23 @@ crate swipe apply
   them: a skip is said, the placement stands, and `crate favorites refresh`
   adds what is owed. A favorite undone on the phone while the pass runs is
   named, with the session whose restore takes its placement back out.
+- **Applying the genres chosen.** In the same pass, plan, digest and gate
+  (U1000), each row's latest genre answer that chose a genre is written as
+  `crate tag set` writes one, the rows grouped by the genre chosen: the
+  file's genre tag, then the row's genre once the file reads back, and the
+  genre folder the row leaves recorded so `crate adopt move` takes it out
+  and `crate adopt apply` files it under the new one. Every refusal of `tag
+  set`'s stands, and one stops the pass before any disliked row leaves. A
+  `verified` answer is a record only: it writes nothing, never starts a pass
+  of its own, and reads `no effect` once a pass runs. A genre the active
+  taxonomy no longer declares is `kept` with that reason, and so is a file
+  holding several genres. A row whose latest swipe is a dislike gets the
+  removal alone, its genre answer `no effect`. A file that cannot be read
+  leaves the genre `left` and waiting while the rest of the pass goes on,
+  and so does a file that does not take the write; with the library volume
+  itself away, every write of the pass still refuses at its session gate. The genres are written after the favourites and before the
+  removals; the rehearsal compares them on its copy but writes none there,
+  since the first write is the file itself.
 
 ```bash
 crate swipe playlists
