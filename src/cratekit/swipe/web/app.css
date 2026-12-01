@@ -376,7 +376,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 .act.dislike { color: var(--dislike); }
 .act.skip { color: var(--skip); }
 .act.favorite { color: var(--favorite); }
-.act.like svg, .act.favorite svg { fill: currentColor; stroke-width: 1.5; }
+.act.favorite svg { fill: currentColor; stroke-width: 1.5; }
 
 /* Sheets. */
 
@@ -448,6 +448,20 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   background: var(--ink); color: var(--paper);
   font-size: 14px; font-weight: 600;
 }
+
+/* The quick Undo after a Delete: at the top of the card, clear of the answer
+   buttons, and under the sheets, which dismiss it anyway. */
+.quick-undo {
+  position: absolute; left: 50%; top: 8px;
+  translate: -50% 0; z-index: 5;
+  display: flex; align-items: center; gap: 14px;
+  padding: 6px 6px 6px 16px; border-radius: 14px;
+  background: var(--ink); color: var(--paper);
+  font-size: 14px; font-weight: 600;
+}
+.quick-undo button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--dislike); color: #fff; font-weight: 700; }
+
+#pause-button[data-paused="true"] .when-playing, #pause-button[data-paused="false"] .when-paused { display: none; }
 
 /* Short phones: tighter, so the card keeps most of the height. */
 @media (max-height: 640px) {
