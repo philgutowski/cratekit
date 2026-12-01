@@ -478,8 +478,8 @@ def test_a_stale_cursor_on_a_source_that_records_none_is_not_a_live_completion(c
 
 def test_doctor_prints_the_labels_row_it_is_given(cfg):
     """The consumer, driven, so the finding a person reads carries the fix."""
-    from cratekit.cli import doctor
-    found = {f.key: f for f in doctor._source_findings(cfg)}
+    from cratekit.cli import status as status_verb
+    found = {f.key: f for f in status_verb._source_findings(cfg)}
     labels = found["source.labels.watermark"]
     assert "no clean increment has completed" not in labels.detail
     assert "crate label sync" in labels.detail

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The battery on a Linux cloud container, where part of the suite cannot pass.
 
-About 170 tests fail on Linux for reasons bound to the machine, so the failures
+About 180 tests fail on Linux for reasons bound to the machine, so the failures
 on the base, measured on this machine, are the machine's, and anything failing
 on the branch that did not fail on the base is the branch's. Nothing is skipped.
 
