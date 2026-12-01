@@ -290,6 +290,25 @@ def apply_filter(settings: Settings, measured: Loudness) -> str:
     )
 
 
+#: FLAC level 8's block length, ms. libavcodec's FLAC encoder picks the largest
+#: block size in FLAC's table within this many milliseconds of the rate.
+FLAC_BLOCK_MS = 105
+#: The block sizes a FLAC frame header names by code. FLAC allows up to 65535.
+FLAC_BLOCK_SIZES: tuple[int, ...] = (
+    192, 256, 512, 576, 1024, 1152, 2048, 2304, 4096, 4608, 8192, 16384, 32768,
+)
+
+
+def flac_block_size(sample_rate: int) -> int:
+    """The block size FLAC level 8 uses at this rate, stated so no build picks it.
+
+    It is the size libavcodec's encoder chooses for itself (4608 at 44.1k and
+    48k, 8192 at 96k), so stating it leaves the samples of a master unchanged.
+    """
+    target = sample_rate * FLAC_BLOCK_MS // 1000
+    return max((size for size in FLAC_BLOCK_SIZES if size <= target), default=FLAC_BLOCK_SIZES[0])
+
+
 def encoder_args(probe: SourceProbe) -> tuple[tuple[str, ...], str, str]:
     """``(encoder argv fragment, conversion filter, human bit depth)`` for the source.
 
@@ -297,24 +316,28 @@ def encoder_args(probe: SourceProbe) -> tuple[tuple[str, ...], str, str]:
     truncating without dither adds audible distortion on quiet passages.
 
     The conversion back to the source's rate and sample format is stated in the
-    filter chain, ending on ``aformat`` so nothing is left to negotiate, rather
-    than left to the CLI's ``-ar`` and ``-sample_fmt``: how the ffmpeg CLI fits
-    those onto a filter graph has changed between releases. The encode stage
-    failed on ffmpeg 9.0.2 (U983); which option it refused was not measured, and
-    this removes the stage's dependence on that negotiation, the likeliest cause
-    the container could read on ffmpeg 6.1. The encoder fragment names the codec
-    and, for 24 bit, the raw sample width only.
+    filter chain, ending on ``aformat`` so nothing is left to negotiate (U983).
+
+    The FLAC block size is stated twice (R-2167): ``asetnsamples`` cuts every
+    frame the chain hands the encoder to the block size, without padding the
+    last, and ``-frame_size`` opens the encoder with it. loudnorm's linear mode
+    hands out a first frame of about two seconds, 88184 samples at 44.1k and
+    95984 at 48k, measured on ffmpeg 6.1; ffmpeg 9.0.2 refused to open the FLAC
+    encoder with exactly those sizes (``invalid block size``), FLAC's largest
+    being 65535. ffmpeg 6.1 cut the frames to the encoder's own size itself.
     """
-    flac = ("-c:a", "flac", "-compression_level", "8")
     rate = probe.sample_rate
+    block = flac_block_size(rate)
+    flac = ("-c:a", "flac", "-compression_level", "8", "-frame_size", str(block))
+    frames = f"asetnsamples=n={block}:p=0"
     if probe.is_16_bit:
         return flac, (
             f"aresample={rate}:out_sample_fmt=s16:dither_method=triangular_hp,"
-            f"aformat=sample_fmts=s16:sample_rates={rate}"
+            f"aformat=sample_fmts=s16:sample_rates={rate},{frames}"
         ), "16-bit, dithered"
     return (*flac, "-bits_per_raw_sample", "24"), (
         f"aresample={rate}:out_sample_fmt=s32,"
-        f"aformat=sample_fmts=s32:sample_rates={rate}"
+        f"aformat=sample_fmts=s32:sample_rates={rate},{frames}"
     ), "24-bit"
 
 
@@ -824,7 +847,7 @@ __all__ = [
     "OUTPUT_SUFFIX", "PAYLOAD_VERSION", "SOURCE_SUFFIXES", "Command", "CommandResult",
     "Loudness", "MasteringRefused", "Refusal", "Report", "Settings", "SourceProbe",
     "apply_filter", "archive_source", "as_payload", "concatenate", "digest", "drift_filter",
-    "encoder_args", "joined_name", "master", "master_parts", "measure_filter",
+    "encoder_args", "flac_block_size", "joined_name", "master", "master_parts", "measure_filter",
     "output_exists_detail", "output_path", "parse_loudness", "parse_output_loudness",
     "planned_output", "probe_source", "subprocess_runner",
 ]

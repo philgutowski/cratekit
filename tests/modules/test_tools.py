@@ -882,7 +882,8 @@ def test_the_encode_states_its_rate_and_format_in_the_chain_not_on_the_cli():
         encoder, conversion, _ = mastering.encoder_args(probe)
         assert not [arg for arg in encoder if arg.startswith(("-ar", "-sample_fmt"))]
         assert conversion.startswith(f"aresample=48000:out_sample_fmt={width}")
-        assert conversion.endswith(f"aformat=sample_fmts={width}:sample_rates=48000")
+        assert f",aformat=sample_fmts={width}:sample_rates=48000," in conversion
+        assert conversion.endswith(",asetnsamples=n=4608:p=0")
 
 
 def test_the_encode_command_carries_no_rate_or_format_option(tmp_path):
@@ -905,7 +906,8 @@ def test_the_encode_command_carries_no_rate_or_format_option(tmp_path):
     argv = seen["normalize-and-encode"]
     assert not [arg for arg in argv if arg.startswith(("-ar", "-sample_fmt"))]
     chain = argv[argv.index("-af") + 1]
-    assert chain.endswith("aformat=sample_fmts=s16:sample_rates=44100")
+    assert chain.endswith("aformat=sample_fmts=s16:sample_rates=44100,asetnsamples=n=4608:p=0")
+    assert argv[argv.index("-frame_size") + 1] == "4608"
     assert "linear=true" in chain
 
 
@@ -952,6 +954,87 @@ def test_a_real_master_keeps_the_source_rate_and_depth(tmp_path, codec, fmt, bit
     ).stdout
     assert f"sample_fmt={fmt}" in probe and "sample_rate=48000" in probe
     assert f"bits_per_raw_sample={bits}" in probe
+
+
+def test_the_flac_block_size_is_the_one_level_8_picks_for_itself():
+    """R-2167: the size libavcodec chooses, so stating it changes no sample."""
+    assert mastering.flac_block_size(44100) == 4608
+    assert mastering.flac_block_size(48000) == 4608
+    assert mastering.flac_block_size(88200) == 8192
+    assert mastering.flac_block_size(96000) == 8192
+    assert mastering.flac_block_size(192000) == 16384
+    assert mastering.flac_block_size(43886) == 4608  # exactly 105 ms of 4608
+    assert mastering.flac_block_size(43885) == 4096
+    assert mastering.flac_block_size(8000) == 576
+    assert mastering.flac_block_size(1000) == 192
+    assert all(size <= 65535 for size in mastering.FLAC_BLOCK_SIZES)
+
+
+@pytest.mark.parametrize("fmt", ["s16", "s32"])
+@pytest.mark.parametrize(("rate", "block"), [(44100, 4608), (48000, 4608), (96000, 8192)])
+def test_the_encode_states_the_flac_block_size_in_the_chain_and_the_encoder(fmt, rate, block):
+    """R-2167: ffmpeg 9 opened the encoder with the chain's first frame size."""
+    probe = mastering.SourceProbe(sample_rate=rate, sample_fmt=fmt, size_bytes=1)
+    encoder, conversion, _ = mastering.encoder_args(probe)
+    assert encoder[encoder.index("-frame_size") + 1] == str(block)
+    assert conversion.split(",")[-1] == f"asetnsamples=n={block}:p=0"
+
+
+def _frame_sizes(path: Path) -> list[int]:
+    """Every FLAC frame's length in samples, read off the file by ffprobe."""
+    proc = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "packet=duration",
+         "-of", "csv=p=0", str(path)], capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr[-400:]
+    return [int(line) for line in proc.stdout.split()]
+
+
+def _samples(path: Path) -> int:
+    proc = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=duration_ts", "-of", "csv=p=0",
+         str(path)], capture_output=True, text=True,
+    )
+    return int(proc.stdout.split()[0])
+
+
+@pytest.mark.parametrize(("seconds", "rate", "codec"), [
+    (2, 44100, "pcm_s16le"), (2, 44100, "pcm_s24le"), (2, 48000, "pcm_s16le"),
+    (2, 48000, "pcm_s24le"), (61, 44100, "pcm_s16le"),
+])
+def test_a_real_master_hands_flac_no_frame_over_the_block_size(tmp_path, seconds, rate, codec):
+    """R-2167: the chain the encoder is handed, run here, and the master's frames.
+
+    ffmpeg 6.1 cuts frames to the encoder's size itself, so the master alone
+    would read clean here without the fix; the chain is read frame by frame too.
+    """
+    _synth_wav(tmp_path, seconds=seconds)
+    source = tmp_path / f"set-{rate}-{codec}.wav"
+    proc = subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", str(tmp_path / "set.wav"), "-ar", str(rate),
+         "-c:a", codec, str(source)], capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr[-400:]
+    seen = {}
+
+    def runner(command):
+        result = mastering.subprocess_runner(command)
+        if command.label == "normalize-and-encode":
+            seen["argv"] = command.argv
+            intermediate = command.argv[command.argv.index("-i") + 1]
+            chain = command.argv[command.argv.index("-af") + 1]
+            seen["frames"] = subprocess.run(
+                ["ffmpeg", "-hide_banner", "-nostats", "-i", intermediate,
+                 "-af", f"{chain},ashowinfo", "-f", "null", "-"], capture_output=True, text=True,
+            ).stderr
+        return result
+
+    report = mastering.master(source, archive=False, output_dir=tmp_path / "out", runner=runner)
+    chain_frames = [int(n) for n in re.findall(r"nb_samples:(\d+)", seen["frames"])]
+    assert chain_frames and max(chain_frames) <= 4608
+    frames = _frame_sizes(report.output)
+    assert frames and max(frames) == 4608
+    assert sum(frames) == _samples(source)
 
 
 def test_a_long_failure_keeps_the_line_naming_its_cause():
