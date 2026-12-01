@@ -1688,7 +1688,8 @@ crate swipe deal phone-a --count 20 --playlist 1234
   genre answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
-  for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
+  for 14 days, then dealt again, unless the phone let it go when its source
+  changed, which deals it again at once. Each wait is a setting under `[swipe]`.
 
 ```bash
 crate swipe clips --playlist 1234
@@ -1868,7 +1869,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   phone reaches `crate swipe serve`. A self signed certificate would have to
   be installed and trusted on every phone first.
 - **Source, history, undo.** The bar at the top picks the whole library or one
-  playlist. History lists recent answers with where each stands. An answer
+  playlist. Switching lets go of the tracks loaded and not yet answered, and
+  the Mac may deal them again at once, under the new source or back under the
+  old one; a track answered keeps its wait. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo
   takes it back; once sent it is the Mac's. An answer the Mac refuses stays
   in History with the Mac's reason and a Remove button, and the others are
