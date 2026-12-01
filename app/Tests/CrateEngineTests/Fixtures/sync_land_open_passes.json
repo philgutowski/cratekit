@@ -1,0 +1,100 @@
+{
+  "cause": {
+    "code": 12,
+    "detail": {
+      "pending_id": "sync-land-run-fixture",
+      "verify_verb": "sync.land"
+    },
+    "inner": null,
+    "message": "2 earlier sync passes hold open intake jobs; choose which one to continue",
+    "origin": [
+      "cli"
+    ],
+    "reason": "awaiting-human-action",
+    "remediation": {
+      "doc": null,
+      "remedy": "complete-pending-action",
+      "steps": [
+        "continue one pass: crate sync land --pass-run run-fixture-one",
+        "continue one pass: crate sync land --pass-run run-fixture-two"
+      ]
+    },
+    "retryable": true,
+    "scope": "run"
+  },
+  "data": {
+    "checks": [
+      {
+        "detail": "rekordbox is closed and no backup is running",
+        "key": "sync.land.preflight",
+        "remedy": null,
+        "status": "ok",
+        "title": "preflight"
+      },
+      {
+        "detail": "the vocals module is off on this profile, so the pass does not ask whether the vocal model can score",
+        "key": "sync.land.vocal-model",
+        "remedy": null,
+        "status": "info",
+        "title": "vocal-model"
+      },
+      {
+        "detail": "sync all queued nothing new, and 2 earlier passes hold open intake jobs: run-fixture-one, run-fixture-two",
+        "key": "sync.land.sync",
+        "remedy": null,
+        "status": "info",
+        "title": "sync"
+      }
+    ],
+    "summary": {
+      "attended": [
+        "continue one pass: crate sync land --pass-run run-fixture-one",
+        "continue one pass: crate sync land --pass-run run-fixture-two"
+      ],
+      "commands": [
+        [
+          "crate",
+          "sync",
+          "all"
+        ]
+      ],
+      "download_refused": [],
+      "open_passes": [
+        "run-fixture-one",
+        "run-fixture-two"
+      ],
+      "pass_run": "id-fixture-1",
+      "replaced": [],
+      "steps": [
+        "preflight",
+        "sync"
+      ],
+      "stopped_at": "sync",
+      "sync_run": "id-fixture-1",
+      "vocal_scoring": "off"
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 12,
+  "outcome": "pending",
+  "pending_human_action": {
+    "artifact": null,
+    "blocks": [],
+    "expires": null,
+    "id": "sync-land-run-fixture",
+    "kind": "external_step",
+    "steps": [
+      "continue one pass: crate sync land --pass-run run-fixture-one",
+      "continue one pass: crate sync land --pass-run run-fixture-two"
+    ],
+    "summary": "2 earlier sync passes hold open intake jobs; choose which one to continue",
+    "verify_verb": "sync.land"
+  },
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "sync.land",
+  "warnings": []
+}

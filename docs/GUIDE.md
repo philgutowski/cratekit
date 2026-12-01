@@ -333,13 +333,35 @@ phone's answers waiting, why they wait and the last apply; a source
 the glance could not read shows its message in its place, and a current
 reading ends with the time it was read.
 
-It runs `crate --output json status` and no other verb, by the path in its
-settings, every minute and when the menu opens, never two calls at once. A
+It runs `crate --output json status`, by the path in its settings, every
+minute and when the menu opens, never two calls at once. A
 call that fails (no `crate` at the path, a refusal, a non zero exit, output
 that is not an envelope, or no answer within 30 seconds) turns the icon to
 `fail` and leads the menu with what went wrong, the time it failed, and the
 last good reading under the time it was read, never as the current one. Each
 call keeps a run record, as every verb does.
+
+Its **Sync** item runs a sync pass, the one verb a person would type: `crate
+--output json --progress json sync land`, with `--pass-run` and the pass to
+continue when the night record waits at the backup acknowledgment, or else
+when the app's own last pass stopped at the acknowledgment or at an earlier
+step's gate, or failed at a step whose steps say to continue it, so a pass
+already begun is continued (U967). While the pass runs the menu shows `step N
+of M, name` and the counts of the job the step drives; a line of progress it
+cannot read is counted, never shown as a step. The pass ends on its envelope:
+stopped at the landing gate with the run waiting there and the rehearsal's
+verdict when the pass names one, stopped at the backup acknowledgment or at
+another step's gate, each with the steps the pass names, nothing to land, several earlier passes open with each named, or refused or failed
+with the cause's message and its steps; a `crate` that exits without an
+envelope is a failure with its exit status and its last event, never a
+success. Status is read again when it ends, so the glance shows what waits.
+Sync is greyed out, with its reason under it, while the glance shows a
+running job, a waiting gate, rekordbox open or unknown, a backup five days
+old or more, or before status has been read; `crate`'s own refusals stay the
+authority. One pass runs at a time, in a process group of its own, so
+quitting the app leaves it running, and the next start reads it off the
+glance. The app answers no gate and mints no acknowledgment: run those as the
+pass's steps say, until the gate view lands.
 
 Which workflows have run on a real library, and with what result, is recorded
 per workflow in [`cutover.md`](cutover.md). For a workflow not recorded there,
