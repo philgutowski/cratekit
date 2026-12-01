@@ -1,0 +1,38 @@
+{
+  "cause": {
+    "code": 21,
+    "detail": {
+      "processes": "rekordbox"
+    },
+    "inner": null,
+    "message": "rekordbox is running, so crate sync land is refused; quit the application and let the background agent settle before retrying",
+    "origin": [
+      "cli"
+    ],
+    "reason": "rekordbox-running",
+    "remediation": {
+      "doc": null,
+      "remedy": "quit-rekordbox",
+      "steps": [
+        "then run it again: crate sync land"
+      ]
+    },
+    "retryable": false,
+    "scope": "session"
+  },
+  "data": {
+    "checks": [],
+    "summary": {}
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 21,
+  "outcome": "failed",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "sync.land",
+  "warnings": []
+}

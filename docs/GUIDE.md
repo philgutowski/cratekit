@@ -341,7 +341,29 @@ that is not an envelope, or no answer within 30 seconds) turns the icon to
 last good reading under the time it was read, never as the current one. Each
 call keeps a run record, as every verb does.
 
-Below the status, the swipe menu (U1011) shows the phone's side, read at
+Its **Sync** item runs a sync pass, the one verb a person would type: `crate
+--output json --progress json sync land`, with `--pass-run` and the pass to
+continue when the night record waits at the backup acknowledgment, or else
+when the app's own last pass stopped at the acknowledgment or at an earlier
+step's gate, or failed at a step whose steps say to continue it, so a pass
+already begun is continued (U967). While the pass runs the menu shows `step N
+of M, name` and the counts of the job the step drives; a line of progress it
+cannot read is counted, never shown as a step. The pass ends on its envelope:
+stopped at the landing gate with the run waiting there and the rehearsal's
+verdict when the pass names one, stopped at the backup acknowledgment or at
+another step's gate, each with the steps the pass names, nothing to land, several earlier passes open with each named, or refused or failed
+with the cause's message and its steps; a `crate` that exits without an
+envelope is a failure with its exit status and its last event, never a
+success. Status is read again when it ends, so the glance shows what waits.
+Sync is greyed out, with its reason under it, while the glance shows a
+running job, a waiting gate, rekordbox open or unknown, a backup five days
+old or more, or before status has been read; `crate`'s own refusals stay the
+authority. One pass runs at a time, in a process group of its own, so
+quitting the app leaves it running, and the next start reads it off the
+glance. The app answers no gate and mints no acknowledgment: run those as the
+pass's steps say, until the gate view lands.
+
+Below Sync, the swipe menu (U1011) shows the phone's side, read at
 launch and when the menu opens and never on the minute, each fact from a verb under
 `--output json`. The swipe row reads `crate swipe serve --installed`: the
 service answering on its port, installed and not answering, or no login item

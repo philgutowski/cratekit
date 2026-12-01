@@ -42,9 +42,7 @@ struct SwipeMenuView: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        ForEach(Array(ServiceMenu.lines(model.state.service).enumerated()), id: \.offset) { _, line in
-            MenuLineView(line: line)
-        }
+        MenuLinesView(lines: ServiceMenu.lines(model.state.service))
         ForEach(ServiceMenu.actions(model.state.service), id: \.self) { action in
             switch action {
             case .install:
@@ -85,22 +83,6 @@ struct SwipeMenuView: View {
             await model.pair(cap)
             openWindow(id: PairingView.windowId)
             NSApplication.shared.activate(ignoringOtherApps: true)
-        }
-    }
-}
-
-/// One status line as the menu shows it.
-struct MenuLineView: View {
-    let line: MenuLine
-
-    var body: some View {
-        switch line.kind {
-        case .heading:
-            Text(line.text).bold()
-        case .item:
-            Text(line.text)
-        case .problem:
-            Label(line.text, systemImage: "exclamationmark.triangle")
         }
     }
 }
