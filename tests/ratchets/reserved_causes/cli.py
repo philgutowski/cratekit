@@ -198,6 +198,15 @@ KEBAB_LITERALS = {
         'schedule-launchctl-failed',
         'schedule-platform-unsupported',
     ],
+    # 2026-12-01, U1008: the swipe service's login item joined.
+    'cli/swipe_login.py': [
+        'refused-by-policy',
+        'swipe-login-item-crate-unresolved',
+        'swipe-login-item-launchctl-failed',
+        'swipe-login-item-port-unfixed',
+        'swipe-login-item-unsupported',
+        'swipe-login-item-unwritten',
+    ],
     'cli/setup.py': [
         'config-unusable',
         'library-database-not-rekordbox',
@@ -432,6 +441,15 @@ LITERAL_HOLDERS = {
         'schedule-crate-unresolved',
         'schedule-launchctl-failed',
         'schedule-platform-unsupported',
+    ],
+    # 2026-12-01, U1008: the swipe service's login item joined.
+    'cli/swipe_login.py': [
+        'refused-by-policy',
+        'swipe-login-item-crate-unresolved',
+        'swipe-login-item-launchctl-failed',
+        'swipe-login-item-port-unfixed',
+        'swipe-login-item-unsupported',
+        'swipe-login-item-unwritten',
     ],
     'cli/setup.py': [
         'config-unusable',

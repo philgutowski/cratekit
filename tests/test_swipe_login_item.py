@@ -359,6 +359,11 @@ def test_the_probe_reads_a_closed_port_as_silent():
     assert swipe_login.probe(port) is False
 
 
+def test_the_login_item_names_the_service_port_and_address():
+    assert (swipe_login.DEFAULT_PORT, swipe_login.LOOPBACK) == (service.DEFAULT_PORT,
+                                                                service.LOOPBACK)
+
+
 def test_the_night_schedule_still_names_its_own_agent():
     assert schedule._service().endswith("/" + schedule.LABEL)
     assert schedule._service(swipe_login.LABEL).endswith("/cratekit.swipe-serve")

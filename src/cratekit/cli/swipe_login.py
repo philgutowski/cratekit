@@ -32,7 +32,12 @@ from cratekit.cli.output import Envelope
 from cratekit.core import config
 from cratekit.core.cause import Outcome, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.swipe import serve_cli, service
+
+#: The swipe service's port and address, as :mod:`cratekit.swipe.service` names
+#: them; the swipe module is imported only by the verb that serves, so the
+#: package's seam is crossed inside a function (tests pin the two equal).
+DEFAULT_PORT = 8473
+LOOPBACK = "127.0.0.1"
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle avoidance for typing only
     from cratekit.cli import Context
@@ -80,7 +85,7 @@ def log_path() -> Path:
 
 def probe(port: int) -> bool:
     """Whether the swipe service answers its page on the loopback ``port``."""
-    connection = http.client.HTTPConnection(service.LOOPBACK, port, timeout=PROBE_TIMEOUT)
+    connection = http.client.HTTPConnection(LOOPBACK, port, timeout=PROBE_TIMEOUT)
     try:
         connection.request("GET", "/")
         return connection.getresponse().status == 200
@@ -110,6 +115,8 @@ def agent(crate: Path, port: int, log: Path, env: dict[str, str]) -> dict[str, A
 
 def build_serve(parser: argparse.ArgumentParser, entry: Any) -> None:
     """Declare ``swipe serve`` and its login item flags, one at a time."""
+    from cratekit.swipe import serve_cli  # noqa: PLC0415 - the seam, crossed where it is used
+
     serve_cli.build_serve(parser, entry)
     chosen = parser.add_mutually_exclusive_group()
     chosen.add_argument(
@@ -136,6 +143,8 @@ def serve(ctx: Context) -> Envelope:
         return uninstall(ctx)
     if ctx.args.installed:
         return installed(ctx)
+    from cratekit.swipe import serve_cli  # noqa: PLC0415 - the seam, crossed where it is used
+
     return serve_cli.serve(ctx)
 
 
@@ -244,7 +253,7 @@ def install(ctx: Context) -> Envelope:
             "swipe-login-item-port-unfixed",
             "a login item needs a fixed port, so the phone's front finds it after every "
             "restart; --port 0 picks a new one each time",
-            steps=(f"leave --port out for {service.DEFAULT_PORT}, or name one from 1 to 65535",),
+            steps=(f"leave --port out for {DEFAULT_PORT}, or name one from 1 to 65535",),
             origin=_ORIGIN,
             detail={"port": port},
         )
@@ -379,7 +388,7 @@ def installed(ctx: Context) -> Envelope:
         status = "warn"
     rows.append(_row("swipe.loaded", "launchd", words, status))
     rows.append(_row("swipe.answering", "port",
-                     f"{ANSWERING if answering else SILENT} on {service.LOOPBACK}:{asked}",
+                     f"{ANSWERING if answering else SILENT} on {LOOPBACK}:{asked}",
                      "ok" if answering else ("warn" if data is not None else "info")))
     summary = {
         "label": LABEL, "plist": str(target), "installed": data is not None,
