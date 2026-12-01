@@ -2,13 +2,13 @@ name = "r2190"
 pass_kind = "light"
 
 [[rows]]
-id = "M1_attempts_this_run_only"
-description = "drive: the refusal counts this run's failures alone, as base did"
+id = "M1_declined_counts_landed"
+description = "drive: count an earlier declined row as landed, so a resume over a skipped item is never refused"
 file = "src/cratekit/core/jobs_drive.py"
 surface = "user"
 tests = ["tests/test_jobs.py", "tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py"]
-old = '''                attempted=result.failed + len(earlier) + landed_earlier,'''
-new = '''                attempted=result.failed + landed_earlier,'''
+old = '''        landed_earlier = sum(1 for item in prior if item.state is ItemState.DONE)'''
+new = '''        landed_earlier = sum(1 for item in prior if item.state in (ItemState.DONE, ItemState.SKIPPED))'''
 
 [[rows]]
 id = "M2_earlier_landed_ignored"

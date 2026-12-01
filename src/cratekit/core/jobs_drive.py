@@ -340,7 +340,10 @@ def drive(
     * the interrupt flag is checked BETWEEN items and BEFORE a commit, never
       inside one;
     * an item's artifact is made durable before its row flips to done;
-    * a total failure records the job as failed and then raises.
+    * a total failure records the job as failed and then raises; a total
+      failure reads every run of the job, so a run that fails each item it
+      claims after an earlier run landed one returns failed rather than
+      raising (R-2190).
 
     ``batch`` hands the items over up to its size at a time (U270) and
     ``handle`` is not called; each item is still settled by its own outcome. A

@@ -80,8 +80,10 @@ rejects part way through fails the heart being written, or every track of an
 export's batch being added; the resume then runs the rest and ends failed,
 saying how many items failed in all and how many of them on an earlier run,
 so a job is never reported done over work it did not do. A resume whose every
-item fails is refused as retryable when any run's failure was, and is not
-refused at all when an earlier run landed an item.
+item fails is refused as having no evidence of success, retryable when any
+run's failure was; when an earlier run landed an item it ends failed with the
+job's own cause instead, naming `crate job resume` when a failure was
+retryable.
 A provider that fails or cannot be reached is reported as an
 outage to wait out; the session is kept. A session the provider refreshed at
 sign in that the keychain cannot take is not stored, and the verb goes on: it

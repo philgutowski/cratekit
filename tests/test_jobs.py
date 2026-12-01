@@ -978,6 +978,24 @@ def test_a_resume_after_an_earlier_run_landed_an_item_is_not_a_total_failure(sto
     assert _states(store, job.job_id) == {"a": DONE, "b": FAILED}
 
 
+def test_a_resume_after_an_earlier_declined_item_is_still_a_total_failure(store, root, cfg):
+    """A declined item is skipped, never evidence of success (U169 beside R-2190)."""
+    job = _job(store, cfg, "a", "b")
+    plan = {"resumed": False}
+
+    def handle(_job, item):
+        if item.item_id == "a":
+            raise jobs.Declined(_lossy())
+        if not plan["resumed"]:
+            raise jobs.Parked(_blocked())
+        raise _transient_outage()
+    jobs.drive(store, job.job_id, handle, root=root)
+    plan["resumed"] = True
+    refusal = _refused(lambda: jobs.drive(store, job.job_id, handle, root=root))
+    assert refusal.reason == "no-evidence"
+    assert refusal.retryable is True
+
+
 # Declining (U169): the item is settled as skipped, and the job can succeed
 def _lossy() -> Cause:
     return Cause(
