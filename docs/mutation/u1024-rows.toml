@@ -1,0 +1,255 @@
+name = "u1024"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_leaving_gets_removal_alone"
+description = "energies.plan_energies: a row leaving on this pass is planned as a band move"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''        if one.content_id in leaving:
+            planned.append(replace(one, answer=plan.NO_EFFECT, why=genres.DISLIKED))'''
+new = '''        if False:
+            planned.append(replace(one, answer=plan.NO_EFFECT, why=genres.DISLIKED))'''
+
+[[rows]]
+id = "M02_not_shown_waits"
+description = "energies.plan_energies: an answer about another track than the one shown is applied"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''        elif not plan._shown(one.dealt, row):
+            planned.append(replace(one, answer=plan.LEFT, why=plan.NOT_SHOWN))'''
+new = '''        elif False:
+            planned.append(replace(one, answer=plan.LEFT, why=plan.NOT_SHOWN))'''
+
+[[rows]]
+id = "M03_genre_same_pass_waits"
+description = "energies.plan_energies: a row whose genre is written on the same pass is banded under its old genre"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''        elif one.content_id in genre_written:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "M04_unreadable_waits"
+description = "energies.plan_energies: a file whose tags cannot be read is planned as if unmarked"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''            if mark is None:
+                planned.append(replace(one, answer=plan.LEFT, why=UNREADABLE))
+                continue'''
+new = '''            if mark is None:
+                mark = ""'''
+
+[[rows]]
+id = "M05_no_genre_reason"
+description = "energies.plan_energies: a file with no genre is kept with the no split reason"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''            if not truth.genre:
+                planned.append(replace(one, answer=plan.KEPT, why=NO_GENRE))
+            elif place is None:'''
+new = '''            if place is None:'''
+
+[[rows]]
+id = "M06_no_split_kept"
+description = "energies.band_place: a bucket with no energy split is given a band"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''    if not split:
+        return None'''
+new = '''    if split is None:
+        return None'''
+
+[[rows]]
+id = "M07_in_band_needs_mark"
+description = "energies.plan_energies: a file in the band with no mark reads no effect, so it is never marked"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''            elif mark and deal_cli.energy_of('''
+new = '''            elif deal_cli.energy_of('''
+
+[[rows]]
+id = "M08_in_band_no_effect"
+description = "energies.plan_energies: a marked file already in the band is written again"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''[0] == one.dealt.value:
+                planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_BAND))'''
+new = '''[0] == "never":
+                planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_BAND))'''
+
+[[rows]]
+id = "M09_no_tree_waits"
+description = "energies.plan_energies: an unreadable vocal calibration or tree raises out of the plan"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''    except CratekitError:
+        return EnergyPlan('''
+new = '''    except ZeroDivisionError:
+        return EnergyPlan('''
+
+[[rows]]
+id = "M10_took_only_applied"
+description = "energies.apply_energies: an answer whose file did not take reads applied"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''        applied=tuple(one for one in planned.placed if one.content_id in took),'''
+new = '''        applied=tuple(one for one in planned.placed),'''
+
+[[rows]]
+id = "M11_replaced_settles"
+description = "energies.replaced: an earlier waiting answer is never settled once replaced"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''        and one.arrival not in stands
+    )'''
+new = '''        and one.arrival in stands
+        and False
+    )'''
+
+[[rows]]
+id = "M12_band_keeps_genre"
+description = "mirror_edits.plan_band_moves: a band move may write another genre word"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u340.py", "tests/test_organize_mirror_edits_vox.py", "tests/test_hand_marks.py"]
+old = '''        if target is None or target[0] != truth.genre:'''
+new = '''        if target is None:'''
+
+[[rows]]
+id = "M13_band_write_alone"
+description = "mirror_edits._write_tags: a band move rewrites the genre and second genre too"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u340.py", "tests/test_organize_mirror_edits_vox.py", "tests/test_hand_marks.py"]
+old = '''    if change.outcome == BAND:'''
+new = '''    if change.outcome == "never" and change.outcome == BAND:'''
+
+[[rows]]
+id = "M14_band_mark_read_back"
+description = "mirror_edits._write_tags: a band's mark that did not read back counts as taken"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u340.py", "tests/test_organize_mirror_edits_vox.py", "tests/test_hand_marks.py"]
+old = '''            and hand_marks.read_mark(path, "energylevel") == change.hand
+'''
+new = '''            and hand_marks.read_mark(path, "energylevel") is not None
+'''
+
+[[rows]]
+id = "M15_genre_row_skipped"
+description = "mirror_edits.write: a band move asks the row's genre to agree with the file's"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u340.py", "tests/test_organize_mirror_edits_vox.py", "tests/test_hand_marks.py"]
+old = '''if one.genre and one.genre_row}'''
+new = '''if one.genre}'''
+
+[[rows]]
+id = "M16_hand_digested"
+description = "mirror_edits.Change.identity: the hand mark is left out of the digest"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_organize_mirror_edits.py", "tests/test_organize_mirror_edits_u340.py", "tests/test_organize_mirror_edits_vox.py", "tests/test_hand_marks.py"]
+old = '''            *([["hand", self.genre_row]] if self.hand else []),'''
+new = '''            *([] if self.hand else []),'''
+
+[[rows]]
+id = "M17_energy_mark_table"
+description = "hand_marks.MARKS: the energy level has no hand mark"
+file = "src/cratekit/write/hand_marks.py"
+surface = "user"
+tests = ["tests/test_hand_marks.py", "tests/test_swipe_apply_energy.py", "tests/test_analysis_hand_energy.py", "tests/test_organize_mirror_edits.py"]
+old = '''{"genre": "genrehand", "energylevel": "energyhand"}'''
+new = '''{"genre": "genrehand", "energylevel": "genrehand"}'''
+
+[[rows]]
+id = "M18_landing_keeps_hand"
+description = "analysis._finalize: a landing writes the model's level over a hand level"
+file = "src/cratekit/analysis/cli.py"
+surface = "user"
+tests = ["tests/test_analysis_hand_energy.py", "tests/test_analysis_workers.py"]
+old = '''    if level is not None and hand_marks.is_hand_set(path, "energylevel"):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M19_restamp_keeps_hand"
+description = "analysis.handle_restamp: a hand banded file is measured and restamped"
+file = "src/cratekit/analysis/cli.py"
+surface = "user"
+tests = ["tests/test_analysis_hand_energy.py", "tests/test_analysis_workers.py"]
+old = '''    if mark:
+        return artifacts.produced('''
+new = '''    if False:
+        return artifacts.produced('''
+
+[[rows]]
+id = "M20_restamp_unreadable_fails"
+description = "analysis.handle_restamp: an unreadable file is reported set-by-hand and the job ends OK"
+file = "src/cratekit/analysis/cli.py"
+surface = "user"
+tests = ["tests/test_analysis_hand_energy.py", "tests/test_analysis_workers.py"]
+old = '''    if mark is None:
+        # A FILE WHOSE TAGS'''
+new = '''    if mark is None:
+        mark = "unread"
+    if False:
+        # A FILE WHOSE TAGS'''
+
+[[rows]]
+id = "M21_energy_in_digest"
+description = "apply.identity: the energy answers are left out of the one digest"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''        **({"energies": energies.identity(planned.energised)}'''
+new = '''        **({"energies": None}'''
+
+[[rows]]
+id = "M22_energy_is_work"
+description = "apply.ApplyPlan.anything: an energy band alone is no work, so the pass writes nothing"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''or self.energised.placed or self.marking'''
+new = '''or self.marking'''
+
+[[rows]]
+id = "M23_energy_settled_applied"
+description = "apply.apply: an applied energy answer is left waiting"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_genres.py"]
+old = '''            *((one.arrival, answers.State.APPLIED, "") for one in energised.applied),
+'''
+new = ''''''
+
+[[rows]]
+id = "M24_unattended_waits"
+description = "auto_apply.APPLIED_KINDS: an energy answer is said to wait for nothing"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_energy.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_auto_apply.py"]
+old = '''        answers.Kind.ENERGY,
+'''
+new = ''''''
+
+[[rows]]
+id = "M25_approve_counts_energy"
+description = "approve.counts: a phone's Approve is not shown the energy bands it writes"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_approve.py"]
+old = '''        "energy": totals[energies.ENERGY],'''
+new = '''        "energy": 0,'''
