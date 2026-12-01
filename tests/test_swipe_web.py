@@ -20,7 +20,7 @@ import struct
 import tomllib
 from pathlib import Path
 
-from cratekit.swipe import answers, store
+from cratekit.swipe import answers, service, store
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "cratekit" / "swipe" / "web"
@@ -144,6 +144,18 @@ def test_the_worker_keeps_every_file_the_app_loads() -> None:
     """Offline, a file missing from the worker's list would leave the app broken."""
     loaded = {p.name for p in _web_files()} - {"sw.js", "CONTRACT.md", "contract.json"}
     assert _shell() == loaded | {"./"}
+
+
+def test_the_service_serves_every_file_the_worker_keeps() -> None:
+    """U996: each shell file is a flat name the swipe service serves, with its
+    type; every reply carries no-store (tests/test_swipe_service.py holds it), so
+    a new worker or shell reaches the phone the next time it is online."""
+    for name in _shell() - {"./"}:
+        assert service._WEB_NAME.fullmatch(name), name
+        assert Path(name).suffix in service._WEB_TYPES, name
+    assert service._WEB_TYPES[".webmanifest"] == "application/manifest+json"
+    assert service._WEB_TYPES[".png"] == "image/png"
+    assert service._WEB_TYPES[".js"].startswith("text/javascript")
 
 
 def test_the_worker_leaves_the_routes_alone() -> None:

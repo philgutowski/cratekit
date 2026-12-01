@@ -1617,7 +1617,7 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   address on the home network opens the app but never offline. Tailscale's
   HTTPS front (`tailscale serve`) gives the Mac a private `https://` name on
   the tailnet with a certificate the iPhone already trusts, which is how the
-  phone reaches the Mac's swipe service. A self signed certificate would have to
+  phone reaches `crate swipe serve`. A self signed certificate would have to
   be installed and trusted on every phone first.
 - **Source, history, undo.** The bar at the top picks the whole library or one
   playlist. History lists recent answers with where each stands. An answer
