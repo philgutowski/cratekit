@@ -346,7 +346,8 @@ def cut_all(
         try:
             made = cut(source.path, folder, stem(source.row), ffmpeg=ffmpeg)
         except ClipFailed as exc:
-            report.failed.append((source.row, str(exc)))
+            dropped = " Its earlier clip, of the file as it was, is removed." if entry else ""
+            report.failed.append((source.row, f"{exc}{dropped}"))
             if entry is not None:
                 # A CLIP OF THE FILE THAT WAS THERE BEFORE is not this file's:
                 # the row loses it rather than keep playing the old audio.

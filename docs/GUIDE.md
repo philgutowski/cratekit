@@ -1924,7 +1924,8 @@ second run cuts nothing. A file that will not decode is listed and passed
 over. The DJ volume away refuses before anything is made, and ffmpeg missing
 refuses with doctor's remedy. `status` counts the clips and covers and their
 sizes, and reads only the cache. `--prune` removes the clips of rows no longer
-in the library; nothing else ever removes one.
+in the library; otherwise a clip goes only when its file changed and then
+would not cut, since it is the old file's.
 
 ### Build a set, master a recording
 

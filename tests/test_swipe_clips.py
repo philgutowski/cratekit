@@ -175,6 +175,7 @@ def test_a_replaced_source_that_will_not_decode_loses_its_old_clip(tmp_path, thr
     three[0].path.write_bytes(b"fLaC" + b"\x00" * 4000)
     report = clips.cut_all(three, folder, ffmpeg=ffmpeg)
     assert [row for row, _ in report.failed] == ["11"]
+    assert "earlier clip" in report.failed[0][1]
     assert "11" not in clips.read_index(folder)
     assert not (folder / "11.m4a").exists() and not (folder / "11.jpg").exists()
     assert clips.status(folder)["clips"] == 2
@@ -389,9 +390,13 @@ def test_the_run_counts_only_its_own_rows_with_no_cover(machine, ffmpeg):
     assert summary["held_no_cover"] == 2
 
 
-@pytest.mark.parametrize(("node", "attribute", "named"), [
-    ("801", 1, "a folder"), ("802", 4, "a smart playlist"), ("999", None, "nothing live")])
-def test_an_identifier_that_is_no_plain_playlist_is_named(machine, ffmpeg, node, attribute, named):
+@pytest.mark.parametrize(("node", "attribute", "named", "deleted"), [
+    ("801", 1, "a folder", 0), ("802", 4, "a smart playlist", 0),
+    ("999", None, "nothing live", 0), ("803", 0, "nothing live", 1),
+    ("804", 0, "a plain playlist holding no live row", 0)])
+def test_an_identifier_that_is_no_plain_playlist_is_named(
+    machine, ffmpeg, node, attribute, named, deleted
+):
     from pyrekordbox.db6 import tables
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
@@ -400,7 +405,7 @@ def test_an_identifier_that_is_no_plain_playlist_is_named(machine, ffmpeg, node,
         engine = create_engine(f"sqlite:///{machine.library.db_path}")
         with Session(engine) as db_session:
             db_session.add(_row(tables.DjmdPlaylist, ID=node, Seq=2, Name="Other",
-                                Attribute=attribute, ParentID="root", rb_local_deleted=0))
+                                Attribute=attribute, ParentID="root", rb_local_deleted=deleted))
             db_session.commit()
         engine.dispose()
     code, document = drive(["swipe", "clips", "--playlist", node])

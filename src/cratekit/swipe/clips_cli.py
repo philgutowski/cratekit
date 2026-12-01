@@ -2,7 +2,8 @@
 
 ``--playlist ID`` cuts the rows of one playlist, ``--all`` every live row, and
 ``status`` reads what the cache holds. ``--prune`` removes the clips of rows
-no longer in the library, and nothing else removes one.
+no longer in the library. The only other removal is a row whose file changed
+and then failed to cut, which loses the clip of the file that was there before.
 
 The order is the guarantee that nothing is made with the DJ volume away: the
 volume's identity is asserted first, through the gate every destructive
@@ -51,7 +52,7 @@ def build(parser, entry) -> None:
     parser.add_argument(
         "--prune", action="store_true",
         help="remove the clips and covers of rows no longer in the library; "
-        "without it no clip is ever removed",
+        "without it no clip of such a row is removed",
     )
     parser.set_defaults(_handler=swipe_clips)
 
