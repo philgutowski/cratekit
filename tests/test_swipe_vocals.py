@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.core import locations, rb_writer, tags
+from cratekit.core import locations, rb_writer, session, tags
 from cratekit.core.exit_codes import ExitCode
 from cratekit.swipe import answers, apply_cli, store, vocals
 from cratekit.swipe import apply as engine
@@ -278,6 +278,10 @@ def test_a_hand_no_on_a_tagged_row_takes_every_vocal_tag_off_behind_the_one_gate
     assert _links(cfg.library.db_path, "2") == [("male vox", 1), ("vox", 1)]
     assert _states(cfg) == {"2": ("applied", "")}
     assert _sha(_file(cfg, "2")) == before and _rows(cfg) == rows
+    # The removal alone is a commit its session record carries, so its restore is offered.
+    (record,) = [one for one in session.records(cfg) if one.workflow == vocals.WORKFLOW]
+    assert record.committed_sources() == (metadata_cli.CHANGE_KEY,)
+    assert [(one.created, one.updated) for one in record.change.trees] == [(0, 2)]
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
         assert vox_tag.vox_tagged(copy) == frozenset()
     # Nothing waits, and mytags-vocals after it changes nothing.
