@@ -1,0 +1,101 @@
+name = "r2163"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_session_not_parked"
+description = "parking: drop the session refusal from the park, so a rejected or missing session fails each item again"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''        if parks(exc) or _session_refused(exc):'''
+new = '''        if parks(exc):'''
+
+[[rows]]
+id = "M2_session_any_scope"
+description = "_session_refused: ignore the scope, so an item scoped rejection from a later account call blocks the whole job"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    return exc.cause.reason == "credential-missing" and exc.cause.scope is Scope.RUN'''
+new = '''    return exc.cause.reason == "credential-missing"'''
+
+[[rows]]
+id = "M3_session_any_reason"
+description = "_session_refused: ignore the reason, so any run scoped refusal at the open, an outage included, parks"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    return exc.cause.reason == "credential-missing" and exc.cause.scope is Scope.RUN'''
+new = '''    return exc.cause.scope is Scope.RUN'''
+
+[[rows]]
+id = "M4_session_item_scope"
+description = "_session_refused: ask for item scope, so the open's run scoped refusal fails each item and an item's rejection parks"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    return exc.cause.reason == "credential-missing" and exc.cause.scope is Scope.RUN'''
+new = '''    return exc.cause.reason == "credential-missing" and exc.cause.scope is Scope.ITEM'''
+
+[[rows]]
+id = "M5_both_needed"
+description = "parking: park only a refusal that is both the binding's and the session's, so neither road parks"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''        if parks(exc) or _session_refused(exc):'''
+new = '''        if parks(exc) and _session_refused(exc):'''
+
+[[rows]]
+id = "M6_hearts_unparked"
+description = "favorites handle (sample of R-2138's guards): resolve the account outside parking, so a rejected session fails each heart"
+file = "src/cratekit/favorites/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    with account_binding.parking():
+        remote = account.resolve(cfg)
+    report = run_heart_item'''
+new = '''    remote = account.resolve(cfg)
+    report = run_heart_item'''
+
+[[rows]]
+id = "M7_export_item_unparked"
+description = "export handle (sample): resolve the account outside parking in the single item worker"
+file = "src/cratekit/export/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''    with account_binding.parking():
+        remote = account.resolve(cfg)
+    report = run_export_item'''
+new = '''    remote = account.resolve(cfg)
+    report = run_export_item'''
+
+[[rows]]
+id = "M8_label_unparked"
+description = "label handle (sample): resolve the catalogue outside parking, so a label import on a rejected session fails each label"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_account_binding.py"]
+old = '''        with account_binding.parking():
+            found = catalogue.resolve(cfg)'''
+new = '''        found = catalogue.resolve(cfg)'''
+
+[[rows]]
+id = "M9_verdict_ignores_earlier"
+description = "drive: succeed on this run's failures alone, so a resume after a mid run rejection reports a clean success over a failed row"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_jobs.py", "tests/test_job_resume.py", "tests/test_job_outcome.py"]
+old = '''        if not result.failed and not earlier:'''
+new = '''        if not result.failed:'''
+
+[[rows]]
+id = "M10_earlier_unread"
+description = "drive: read no earlier failed rows, so the verdict and its message forget what an earlier run failed"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_jobs.py", "tests/test_job_resume.py", "tests/test_job_outcome.py"]
+old = '''            item.cause for item in _jobs.items(store, job_id) if item.state is ItemState.FAILED
+        ]'''
+new = '''            item.cause for item in _jobs.items(store, job_id) if item.state is ItemState.FAILED
+        ][:0]'''

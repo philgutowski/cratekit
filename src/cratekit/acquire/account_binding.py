@@ -195,14 +195,26 @@ def parks(exc: CratekitError) -> bool:
     return tuple(exc.cause.origin) == ORIGIN
 
 
+def _session_refused(exc: CratekitError) -> bool:
+    """Whether the open was refused for the session itself: rejected, unreadable or none stored.
+
+    The account and the catalogue open raise ``credential-missing`` with run
+    scope for each (R-2163); the rejection a write meets after the open
+    (``account.provider_failure``) is item scoped and stays the item's failure.
+    """
+    return exc.cause.reason == "credential-missing" and exc.cause.scope is Scope.RUN
+
+
 @contextmanager
 def parking() -> Iterator[None]:
-    """A job item's account open, parking the job on this module's refusal (R-2138).
+    """A job item's account open, parking the job on a refusal of the run (R-2138, R-2163).
 
     For a worker that opens the account or the catalogue per item: a refusal
-    of :func:`parks` becomes the job engine's ``Parked``, so the job blocks
-    with the rest queued and one resume under the right login runs them,
-    where failing the item would fail every item alike, one login each.
+    of :func:`parks`, or a session the provider rejects at the open or none
+    stored, becomes the job engine's ``Parked``, so the job blocks with the
+    rest queued and one resume after the fix runs them, where failing the item
+    would fail every item alike, one login each, as ``_acquire`` parks an
+    adapter's rejected login.
     """
     from cratekit.core.jobs import Parked  # noqa: PLC0415 - every opener loads this module, few run jobs
 
@@ -211,7 +223,7 @@ def parking() -> Iterator[None]:
     except Parked:
         raise
     except CratekitError as exc:
-        if parks(exc):
+        if parks(exc) or _session_refused(exc):
             raise Parked(exc.cause) from exc
         raise
 

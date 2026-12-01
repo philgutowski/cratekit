@@ -14,7 +14,7 @@ import pytest
 
 from cratekit import cli
 from cratekit.cli import handlers, registry
-from cratekit.core import config, jobs, locations, private_store, tags
+from cratekit.core import config, jobs, locations, private_store, secrets, tags
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.export import cli as export_cli
@@ -744,7 +744,10 @@ def test_the_queued_envelope_warns_only_when_no_provider_adapter_is_bound(
     assert ("outbound-account-unbound" in codes) is not adapter_imports
 
 
-def test_a_job_driven_with_no_adapter_fails_rather_than_reporting_success(queue):
+def test_a_job_driven_with_no_adapter_fails_rather_than_reporting_success(queue, monkeypatch):
+    """A build that cannot open the account is this build's gap, so each item fails."""
+    secrets.set_json(secrets.Credential.PROVIDER_SESSION, {"access_token": "FAKE-value"})
+    unimportable_adapter(monkeypatch)
     job_id = queue()
     code, resumed = _resume(job_id)
     assert code != int(ExitCode.OK)
@@ -752,8 +755,17 @@ def test_a_job_driven_with_no_adapter_fails_rather_than_reporting_success(queue)
     assert resumed["cause"]["reason"] == "no-evidence"
     assert _job(job_id).state is jobs.JobState.FAILED
     reasons = {item.cause.reason for item in _items(job_id) if item.cause is not None}
-    assert reasons <= {"credential-missing", "outbound-account-unbound"}
-    assert reasons
+    assert reasons == {"outbound-account-unbound"}
+
+
+def test_a_job_driven_with_no_session_stored_blocks_with_its_items_queued(queue):
+    """No session is a fact about the run, so the job parks for a login and a resume (R-2163)."""
+    job_id = queue()
+    code, resumed = _resume(job_id)
+    assert code != int(ExitCode.OK)
+    assert resumed["cause"]["reason"] == "credential-missing"
+    assert _job(job_id).state is jobs.JobState.BLOCKED
+    assert set(_states(job_id).values()) == {str(jobs.ItemState.PENDING)}
 
 
 # 6. The confirm digest, and the frozen configuration
