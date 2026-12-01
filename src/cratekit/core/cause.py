@@ -708,6 +708,10 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # An export or decision store unusable. Not config's slug: the file is
         # data a person may have carried between machines.
         "review-file-unusable": ExitCode.PRECONDITION,
+        # U985. A phone's batch with one malformed answer is refused whole.
+        "swipe-batch-invalid": ExitCode.PRECONDITION,
+        # U985. The answers store unusable, or a state moved from a settled answer.
+        "swipe-store-unusable": ExitCode.PRECONDITION,
         "backup-acknowledgment-missing": ExitCode.ACK_REQUIRED,
         # U8. No controlling terminal to mint the acknowledgment; that caller is
         # the one R34 forbids from satisfying this gate.

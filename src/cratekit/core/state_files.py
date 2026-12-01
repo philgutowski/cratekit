@@ -685,6 +685,18 @@ STATE_FILES: tuple[StateFile, ...] = (
         fork_why="Candidates the first person's sources offered; answering one acquires.",
     ),
     _library(
+        "swipe_answers", "swipe", SnapshotRole.NEVER_RESTORED,
+        "What each paired phone answered about each track of THIS library (U985), the "
+        "history whole. NEVER_RESTORED: a phone drops its clips once its answers are read "
+        "back, so a rollback would lose answers nobody can send again.",
+        medium=Medium.DIRECTORY,
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why=(
+            "One person's judgment of their own library; the second person has answered "
+            "nothing, and a carried dislike would remove a track from their library."
+        ),
+    ),
+    _library(
         "label_outcomes", "label_outcomes", SnapshotRole.COUPLED,
         "The landed half of the split directory (D4): what a label sweep took into this library. "
         "COUPLED like the watermarks, or R25's audit outlives the intake it records.",

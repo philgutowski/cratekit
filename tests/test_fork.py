@@ -354,7 +354,7 @@ def test_every_entry_answers_with_its_reason_and_no_installation_entry_travels()
     (config.ForkAnswer.STARTS_EMPTY, (
         "playlist_pairs", "outbound_writes", "source_watermarks", "label_watermarks",
         "sync_mark_record", "sync_unavailable_record", "sync_artifacts", "favorites_state",
-        "bandcamp_fetched", "provider_account",
+        "bandcamp_fetched", "provider_account", "swipe_answers",
     )),
     (config.ForkAnswer.LEFT_BEHIND, (
         "write_lock", "session_lock", "session_log", "snapshots", "rehearsal_areas",

@@ -984,4 +984,20 @@ LATER_VERBS: tuple[Entry, ...] = (
             ),
         ),
     ),
+    # ── What a phone answered about a track (U985, idea #1148) ─────────────
+    Entry(
+        name="swipe.record",
+        summary="record a batch of answers a phone gave about tracks, whole or not at all",
+        module="cratekit.swipe.cli", builder="build_record", handler_key="swipe.record",
+        # No feature row: the swipe app postdates the inventory.
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+    ),
+    Entry(
+        name="swipe.verdicts",
+        summary="list the answers phones gave, by state",
+        module="cratekit.swipe.cli", builder="build_verdicts", handler_key="swipe.verdicts",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+    ),
 )

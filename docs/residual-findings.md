@@ -3868,3 +3868,101 @@ lossless one mapped to a lossless tier. Ledger only.
 **Measured cost.** Measured by the review, one run each: about 861 MB peak for a ten minute track at 44.1 kHz, about 447 MB for the same at 22.05 kHz mono, about 5 GB for a one hour mix at 44.1 kHz. No caller exists yet, so nobody pays it today.
 
 **Closes when:** the card that cuts clips decodes at a low rate (the energy curve needs nothing above a few kilohertz) or the curve is built in blocks. Ledger only.
+
+---
+
+## R-2209. A phone's batch already recorded is refused whole on a resend once a genre it names has left the taxonomy
+
+**Found:** at the review of #1149, U985, 2026-12-01.
+
+**The mechanism.** `crate swipe record` judges every genre answer against the active taxonomy before it looks at what the store already holds. A batch recorded while its genre was declared is refused `swipe-batch-invalid` when sent again after the genre left the taxonomy copy, and a new answer sent in the same batch is refused with it. The refusal's step, send the batch again once it is corrected, is not something a phone can do.
+
+**Measured cost.** Driven by the reviewer with a hand edit of the taxonomy copy; `crate taxonomy alias` and `folder` were not driven as producers. The service card that resends batches does not exist yet.
+
+**Closes when:** a resent answer already held is answered `already recorded` before its genre is judged, or the service card decides how a phone learns a genre was withdrawn. Ledger only.
+
+---
+
+## R-2210. Three inputs to crate swipe record leave as an internal error rather than a named refusal
+
+**Found:** at the review of #1149, U985, 2026-12-01.
+
+**The mechanism.** A `phone_time` at the edge of the calendar with an offset (`0001-01-01T00:00:00+05:00`) overflows converting to UTC; a lone surrogate in a title fails encoding at the insert; a store file overwritten or truncated raises the driver's database error with no path. Each exits INTERNAL, "this is a defect; report it", with nothing recorded. The last is the review queue's path on the base too, but `swipe-store-unusable` is declared for it.
+
+**Measured cost.** Driven through the verb by the reviewer. Nothing is half recorded in any of the three; the cost is a wrong sentence and a wrong exit code.
+
+**Closes when:** each is refused `swipe-batch-invalid` or `swipe-store-unusable` naming what was wrong. Ledger only.
+
+---
+
+## R-2211. A phone whose clock runs ahead wins its rows against every later answer
+
+**Found:** at the review of #1149, U985, 2026-12-01.
+
+**The mechanism.** Decision 10 ranks swipes by the phone's own time and nothing bounds it, so an answer stamped years ahead stands over every answer any phone gives until then. A year before 1000 is written without its leading zero on Linux and ranks wrongly as text.
+
+**Measured cost.** Driven by the reviewer with a hand written batch; unmeasured against any real phone, whose clock the service card will read.
+
+**Closes when:** the service card refuses or clamps a phone time far from the Mac's when the batch arrives, and phone times are written with a four digit year. Ledger only.
+
+---
+
+## R-2212. An undo that already took back a swipe cannot move to a swipe made before it that arrives later
+
+**Found:** at the review of #1149, U985, 2026-12-01.
+
+**The mechanism.** An undo takes back the phone's last swipe made before it, among those already recorded, and history is never rewritten. A batch is taken in the phones' time order, and a swipe arriving after an undo that found nothing is recorded as undone. One order is left: an undo that already took back an earlier swipe, then, in a later batch, a swipe of the same phone made between the two. The undo stays on the earlier swipe and the later one stands.
+
+Round two drove four more orders the rule cannot repair, each needing out of order delivery or a clock that steps back: an undo stamped earlier than its swipe no longer undoes it; two late swipes arriving in the wrong order after an early undo take back the earlier one; a swipe already retracted counts as sitting between an unspent undo and a late swipe; and an early undo that later took a late swipe still says, on a resend and in `verdicts`, that it found nothing, while the swipe carries `undone_by`.
+
+**Measured cost.** Driven with hand written batches; not driven against a phone; it needs one phone's answers delivered out of time order across two batches, which depends on the service card's retry.
+
+**Closes when:** each phone numbers its answers in its own order and the store resolves an undo by that number rather than by time, which the service card can give. Ledger only.
+
+---
+
+## R-2213. Guards of the swipe answers that kill no test
+
+**Found:** at the review of #1149, U985, 2026-12-01.
+
+**The mechanism.** Mutated one at a time by the reviewer, `tests/test_swipe_verdicts.py` stayed green for: `_text` accepting any type but a boolean; `verdicts` counting `unresolved` over the rows shown; `record` reporting the batch size as `unresolved`; `Answer.content()` leaving out `location`; and leaving out `phone_time`. The two tests named for a torn write and for reaching rekordbox check less than their names say, though the behaviour held when the reviewer drove it for real (a writer killed in a transaction with the log torn; an audit hook over both verbs).
+
+Round two mutated the undo fix one guard at a time and 16 of 24 survived: in `_undo_target` the `<=` made `<` and `undone_by IS NULL` dropped; in `_early_undo` each of its scoping clauses (phone, row, time bound, `retracts IS NULL`, the reason match, the spent check, the between check's phone, row and bounds) and its order; the genre value strip in `genres_named`; the `undone_by` key in `verdicts`. The code was driven right on each by the reviewer; only the tests are missing.
+
+**Measured cost.** None driven: each is a test that would not notice a later change.
+
+**Closes when:** a test pins each. Ledger only.
+
+---
+
+## R-2214. With the library root away, crate swipe record makes a root and a store there and reports clean
+
+**Found:** at the review of #1149, U985, 2026-12-01.
+
+**The mechanism.** The store is made with `mkdir_private`, which refuses under the mount slot of a drive that is away (U982) but not a root that is simply absent elsewhere, so a record makes the root and `.cratekit/local/swipe/answers.db` and answers `recorded`, and `swipe verdicts` lists an empty store. `review list` does the same on the base.
+
+**Measured cost.** Driven by the reviewer with the root moved away in a disposable library; the Mac's volume case, under the mount slot, was read and not driven.
+
+**Closes when:** both verbs run the library's mounted precondition before opening the store. Ledger only.
+
+---
+
+## R-2215. crate master's FLAC block size fix is proven on ffmpeg 6.1 only, and the cloud cannot run a downloaded ffmpeg 9
+
+**Found:** at the build of #1167, R-2167, 2026-12-01.
+
+**The mechanism.** The frames loudnorm hands the FLAC encoder were measured on
+ffmpeg 6.1 and match both sizes ffmpeg 9.0.2 refused, and the chain and the
+encoder now state the block size. Whether 9.0.2 honours `-frame_size` or opens
+the encoder from the first frame regardless is not read: either holds, since
+`asetnsamples` makes that first frame the block, but neither was driven on 9.
+An ffmpeg 9.0.2 was reachable from the container (conda-forge), and running
+the downloaded binary was refused by the session's permission gate, as it was
+for U983.
+
+**Measured cost.** None yet; a refusal on the Mac names its cause through
+U983's excerpt.
+
+**Closes when:** the standing macOS battery on ffmpeg 9.0.2 reads every
+mastering test in `tests/modules/test_tools.py` green. Ledger only: the
+battery is owed by `main` and settles it with no card.
