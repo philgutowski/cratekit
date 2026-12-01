@@ -22,8 +22,6 @@ on:
     # Nightly, at an odd minute so the run is not queued behind the hour.
     - cron: "37 6 * * *"
   workflow_dispatch:
-  push:
-    branches: [cloud/1200-a-nightly-macos-runner]
 
 permissions:
   contents: read

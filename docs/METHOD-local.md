@@ -170,9 +170,9 @@ installed, and writes the line above into its job log, its run summary and its
 `macos-battery-<sha>` artifact. It settles what a clean macOS settles: the
 tests that need no real machine. It cannot settle what reads this Mac (the
 timing calibration pinned to it, whose test fails on a runner by design, the
-library volume, the live account, rekordbox, the keychain), so its verdict
-reads red until that calibration test has its own answer, and a red line from
-it is read failure by failure, never filed whole. A sitting reads its last
+library volume, the live account, rekordbox, the keychain). Its first run
+read red on eleven ids, each filed as a residual by U1005, so a red line from
+it is read failure by failure against the ledger, never filed whole. A sitting reads its last
 verdict on the Actions page and runs the standing battery for what it leaves. Whether a green
 nightly verdict stands in for the standing battery on a merge is Phillip's
 call at the next sitting; until then the standing battery is still run.
