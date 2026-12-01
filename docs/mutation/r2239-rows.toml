@@ -1,0 +1,49 @@
+name = "r2239"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_every_dated_name_is_cratekits"
+description = "_favourites_nodes: drop the recorded making check, so a dated playlist a person named beside All Favorites is Cratekit's again"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py"]
+old = '''placeholders.is_filing(name) and row in made),'''
+new = '''placeholders.is_filing(name)),'''
+
+[[rows]]
+id = "M2_a_found_month_counts_as_made"
+description = "recorded_months: read every month a placement wrote to, made or found, so a hand made month it filed into is Cratekit's"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py"]
+old = '''month.get("id") and str(month.get("name", "")) in made:'''
+new = '''month.get("id"):'''
+
+[[rows]]
+id = "M3_no_record_is_read"
+description = "recorded_months: read no record, so a month Cratekit made keeps the row it holds"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py"]
+old = '''        placed = record.detail.get(placement.PLACED_KEY)
+'''
+new = '''        placed = None
+'''
+
+[[rows]]
+id = "M4_a_string_created_is_read_as_names"
+description = "recorded_months: accept a created that is not a list, so a string reads as its characters"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py"]
+old = '''        if not isinstance(created, list) or not isinstance(months, list):'''
+new = '''        if not isinstance(months, list):'''
+
+[[rows]]
+id = "M5_the_records_are_not_passed"
+description = "own_nodes: hand the favourites nodes no records, so every dated playlist keeps"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py"]
+old = '''        _favourites_nodes(db, declared, records),'''
+new = '''        _favourites_nodes(db, declared, ()),'''
