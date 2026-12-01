@@ -1619,6 +1619,9 @@ crate swipe clips --all --prune
 
 ```bash
 crate swipe serve
+crate swipe serve --install
+crate swipe serve --installed
+crate swipe serve --uninstall
 crate swipe pair
 crate swipe phones
 crate swipe phones --revoke phone-1a2b3c4d5e6f
@@ -1634,6 +1637,17 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   While rekordbox or its background agent runs, a deal and the playlist tree
   are refused and the phone shows why; quit rekordbox and the next deal
   answers. Answers, clips and the history are served either way.
+- **Keeping it running.** On a Mac, `swipe serve --install` adds a login item,
+  a launchd agent of your own, that starts `crate swipe serve` when you log in
+  and again whenever it stops, so the phone finds the Mac after a restart or a
+  crash with nobody keeping a terminal open. It serves the port `--port` names
+  at the install (8473 by default), and its output goes to `swipe/serve.log` in
+  the installation state, never into a folder you keep music or code in.
+  Installing it again with nothing changed says so and touches nothing;
+  installing it with another port replaces it. `--installed` says whether it
+  is installed, loaded and answering, and writes nothing; `--uninstall` stops
+  and removes it. Off macOS all three refuse with `swipe-login-unsupported`.
+  The menu bar app will show this service and take over its controls later.
 - **Pairing.** `swipe pair` shows a code of eight digits that lives five
   minutes. The phone sends it once, with a label of its own, and gets its id
   and a token; the code is spent, a newer code ends an older one, and five
