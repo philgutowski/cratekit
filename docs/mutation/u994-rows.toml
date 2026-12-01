@@ -1,0 +1,257 @@
+name = "u994"
+pass_kind = "full"
+
+# U994, a large card: a phone's sync applies its answers with nobody at the
+# gate. Rows M are the unattended runner's own guards, each wait reason
+# reverted alone; rows E are the verb, engine, store and service halves.
+
+[[rows]]
+id = "M1_mint_dropped"
+description = "run_once: skip the app's mint by the ages rule, so a run goes through on no acknowledgment or a terminal's"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    session.record_acknowledgment(cfg, decided_by=wiring.actor)
+    asked = run(VERB)'''
+new = '''    asked = run(VERB)'''
+
+[[rows]]
+id = "M2_mint_by_the_terminal_rule"
+description = "run_once: mint with no decided_by, the terminal rule that checks no age"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    session.record_acknowledgment(cfg, decided_by=wiring.actor)'''
+new = '''    session.record_acknowledgment(cfg, terminal=lambda: True)'''
+
+[[rows]]
+id = "M3_unattended_flag_dropped"
+description = "the verb run without --unattended, so a vocals answer or a genre chosen is applied with nobody at the gate"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''VERB: tuple[str, ...] = ("swipe", "apply", "--unattended")'''
+new = '''VERB: tuple[str, ...] = ("swipe", "apply")'''
+
+[[rows]]
+id = "M4_other_gate_answered"
+description = "_drive: answer whatever gate the verb stops at, not only swipe.apply.confirm"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    if asked.exit_code != ExitCode.DECISION_REQUIRED or _gate_of(asked) != GATE:'''
+new = '''    if asked.exit_code != ExitCode.DECISION_REQUIRED:'''
+
+[[rows]]
+id = "M5_digest_unbound"
+description = "_drive: answer as app with no --expect-digest, so the answer binds no screen"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", wiring.actor,
+         "--expect-digest", offered, "--continue"]'''
+new = '''        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", "cli", "--continue"]'''
+
+[[rows]]
+id = "M6_actor_not_app"
+description = "_drive: answer the gate as session rather than app"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''"--actor", wiring.actor,'''
+new = '''"--actor", "session",'''
+
+[[rows]]
+id = "M7_decide_refusal_read_as_applied"
+description = "_drive: a refused answer read as applied"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    if done.exit_code != ExitCode.OK:
+        return _waited('''
+new = '''    if False:
+        return _waited('''
+
+[[rows]]
+id = "M8_rekordbox_wait_unsaid"
+description = "classify: rekordbox running said as a refused plan"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    "rekordbox-running": REKORDBOX,
+'''
+new = '''    "rekordbox-running": PLAN,
+'''
+
+[[rows]]
+id = "M9_backup_wait_unsaid"
+description = "classify: a backup too old said as a refused plan"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    "backup-acknowledgment-backup-too-old": BACKUP,
+'''
+new = ''''''
+
+[[rows]]
+id = "M10_run_not_kept"
+description = "run_once: the run's outcome never kept, so the phone is told nothing of a wait"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''        store.record_run(held, done)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M11_volume_wait_unsaid"
+description = "classify: the volume away said as a refused plan"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    "library-volume-mismatch": VOLUME,
+'''
+new = ''''''
+
+[[rows]]
+id = "M12_rehearsal_wait_unsaid"
+description = "classify: a rehearsal that failed or differed said as a refused plan"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    if "rehearsal_area" in (cause.detail or {}):
+        return REHEARSAL'''
+new = '''    if False:
+        return REHEARSAL'''
+
+[[rows]]
+id = "M13_partly_unsaid"
+description = "_waited: a refusal after rows left kept as a plain wait that wrote nothing"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    partly = "session_id" in detail or "favourites_session" in detail'''
+new = '''    partly = False'''
+
+[[rows]]
+id = "M14_setting_reread_dropped"
+description = "run_once: run though the setting was turned off since the service started"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''    if not cfg.swipe.auto_apply:
+        # Kept, so the phone'''
+new = '''    if False:
+        # Kept, so the phone'''
+
+[[rows]]
+id = "M15_two_runs_together"
+description = "Runner.kick: start a run on every kick, so two run together"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''            if self._busy:
+                return'''
+new = '''            if False:
+                return'''
+
+[[rows]]
+id = "M16_kick_mid_run_lost"
+description = "Runner.kick: a kick during a run marks nothing, so its batch waits for a later one"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py"]
+old = '''        with self._lock:
+            self._pending = True
+            if self._busy:
+                return'''
+new = '''        with self._lock:
+            if self._busy:
+                return
+            self._pending = True'''
+
+[[rows]]
+id = "M17_like_promised_a_wait"
+description = "said: every waiting answer given a wait reason, a like and a skip included"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py"]
+old = '''    if found not in APPLIED_KINDS:
+        return None'''
+new = '''    if False:
+        return None'''
+
+[[rows]]
+id = "M18_vocals_promised_unattended"
+description = "said: a vocals answer or a genre said to wait for the next sync though only a person applies it"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py"]
+old = '''    if not on or found not in UNATTENDED_KINDS or (last is not None and last.outcome == OFF):'''
+new = '''    if not on or (last is not None and last.outcome == OFF):'''
+
+[[rows]]
+id = "E1_kinds_include_vocals"
+description = "UNATTENDED_KINDS: the vocals answer planned unattended"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_apply.py"]
+old = '''UNATTENDED_KINDS: frozenset[answers.Kind] = frozenset(answers.SWIPES | {answers.Kind.UNDO})'''
+new = '''UNATTENDED_KINDS: frozenset[answers.Kind] = frozenset(answers.SWIPES | {answers.Kind.UNDO, answers.Kind.VOCALS})'''
+
+[[rows]]
+id = "E2_flag_ignored_by_the_verb"
+description = "swipe apply: --unattended ignored, the whole history planned"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_apply.py"]
+old = '''    if only_swipes:
+        # The same filtered answers'''
+new = '''    if False:
+        # The same filtered answers'''
+
+[[rows]]
+id = "E3_replan_unfiltered"
+description = "engine.apply: the write handle's replan over the whole history, so the digest an unattended plan approved never matches"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_apply.py"]
+old = '''        history=unattended(read) if only_swipes else read,'''
+new = '''        history=read,'''
+
+[[rows]]
+id = "E4_by_not_passed"
+description = "swipe apply: no run or actor kept beside the answers applied"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_apply.py"]
+old = '''                cfg, db, planned.digest, held=held, analysis_roots=roots, by=by,'''
+new = '''                cfg, db, planned.digest, held=held, analysis_roots=roots, by=None,'''
+
+[[rows]]
+id = "E5_applied_by_for_kept"
+description = "settle_pass: applied_by written for every settled answer, kept and no effect included"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_apply.py"]
+old = '''                if state is State.APPLIED and arrival not in moved'''
+new = '''                if arrival not in moved'''
+
+[[rows]]
+id = "E6_history_applied_by_unsaid"
+description = "service: an applied answer's reason left empty, who applied it unsaid"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py"]
+old = '''        if row.state is answers.State.APPLIED and found is not None:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "E7_kick_dropped"
+description = "service: a recorded batch never starts a run"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py"]
+old = '''            self.runner.kick()
+'''
+new = '''            pass
+'''

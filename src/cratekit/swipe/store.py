@@ -105,6 +105,28 @@ _SCHEMA = (
         recorded_at TEXT NOT NULL
     )
     """,
+    # U994. Who applied each applied answer, on which run and when, written in
+    # the transaction that moves it; and each unattended run, applied or
+    # waiting with its reason. Additive, so the store keeps schema 1.
+    """
+    CREATE TABLE IF NOT EXISTS applied_by (
+        arrival INTEGER PRIMARY KEY REFERENCES answers (arrival),
+        run_id TEXT NOT NULL,
+        actor TEXT NOT NULL,
+        applied_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS unattended_runs (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        message TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        ended_at TEXT NOT NULL
+    )
+    """,
 )
 
 #: What a reply says of each answer in a batch.
@@ -446,18 +468,46 @@ class OffAccount:
     session_id: str
 
 
+@dataclass(frozen=True, slots=True)
+class AppliedBy:
+    """Who applied one answer, on which run, and when (U994)."""
+
+    run_id: str
+    actor: str
+    applied_at: str
+
+    def to_json(self) -> dict[str, str]:
+        return {"run": self.run_id, "actor": self.actor, "at": self.applied_at}
+
+
+@dataclass(frozen=True, slots=True)
+class UnattendedRun:
+    """One run ``crate swipe serve`` started on its own: applied, nothing to apply, or
+    waiting with its reason (U994)."""
+
+    run_id: str = ""
+    outcome: str = ""
+    reason: str = ""
+    message: str = ""
+    started_at: str = ""
+    ended_at: str = ""
+
+
 def settle_pass(
     store: AnswerStore,
     *,
     applied: Sequence[OffAccount],
     settled: Sequence[tuple[int, State, str]],
     now: str,
+    by: tuple[str, str] | None = None,
 ) -> tuple[int, ...]:
     """Settle one ``swipe apply`` pass in one transaction: each applied answer with its
     version's record, each other with its state and reason, so a stopped pass settles nothing.
 
     AN ANSWER NO LONGER WAITING IS LEFT AS IT IS and its arrival returned, since an
     undo may settle it while the pass runs; the pass then says what it did to that row.
+    ``by``, the run and the actor that answered its gate, is kept beside each answer
+    moved to applied, in the same transaction (U994).
     """
     with store.immediate() as conn:
         asked = [one.arrival for one in applied] + [arrival for arrival, _state, _reason in settled]
@@ -481,7 +531,48 @@ def settle_pass(
                 for one in applied
             ],
         )
+        if by is not None:
+            made = [one.arrival for one in applied] + [
+                arrival for arrival, state, _reason in settled
+                if state is State.APPLIED and arrival not in moved
+            ]
+            conn.executemany(
+                "INSERT INTO applied_by (arrival, run_id, actor, applied_at) VALUES (?, ?, ?, ?)",
+                [(arrival, by[0], by[1], now) for arrival in dict.fromkeys(made)],
+            )
     return moved
+
+
+def applied_by(store: AnswerStore) -> dict[int, AppliedBy]:
+    """Who applied each answer that records it, by arrival (U994)."""
+    rows = store.conn.execute("SELECT arrival, run_id, actor, applied_at FROM applied_by")
+    return {
+        int(row["arrival"]): AppliedBy(row["run_id"], row["actor"], row["applied_at"])
+        for row in rows
+    }
+
+
+def record_run(store: AnswerStore, run: UnattendedRun) -> None:
+    """Keep one unattended run, applied or waiting with its reason (U994)."""
+    with store.immediate() as conn:
+        conn.execute(
+            "INSERT INTO unattended_runs (run_id, outcome, reason, message, started_at, ended_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (run.run_id, run.outcome, run.reason, run.message, run.started_at, run.ended_at),
+        )
+
+
+def last_run(store: AnswerStore) -> UnattendedRun | None:
+    """The latest unattended run, or None before the first (U994)."""
+    row = store.conn.execute(
+        "SELECT * FROM unattended_runs ORDER BY number DESC LIMIT 1"
+    ).fetchone()
+    if row is None:
+        return None
+    return UnattendedRun(
+        run_id=row["run_id"], outcome=row["outcome"], reason=row["reason"],
+        message=row["message"], started_at=row["started_at"], ended_at=row["ended_at"],
+    )
 
 
 def off_account(store: AnswerStore) -> tuple[OffAccount, ...]:
@@ -539,7 +630,8 @@ def deal(
 
 __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "REVOKED", "SCHEMA_VERSION",
-    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply",
-    "deal", "dealt", "history", "keep_waiting_of", "phone_history",
-    "open_store", "record", "settle", "standing", "store_path",
+    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore",
+    "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history",
+    "keep_waiting_of", "last_run", "phone_history", "open_store", "record", "record_run", "settle",
+    "standing", "store_path",
 ]
