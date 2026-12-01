@@ -1,0 +1,105 @@
+name = "u1021"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_delete_offers_undo"
+description = "app.js answer: no quick Undo after a Delete"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  if (kind === "dislike") offerUndo(given);'''
+new = ''''''
+
+[[rows]]
+id = "M2_next_swipe_dismisses"
+description = "app.js answer: the next swipe leaves the Undo showing"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  if (!track) return;
+  dismissUndo();
+'''
+new = '''  if (!track) return;
+'''
+
+[[rows]]
+id = "M3_restore_on_top"
+description = "queue.js restore: always refuse, so the undone track goes to the back of the deck"
+file = "src/cratekit/swipe/web/queue.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (!track || track.content_id !== contentId) return false;'''
+new = '''    return false;'''
+
+[[rows]]
+id = "M4_last_card_kept_loaded"
+description = "queue.js advance: release the card that just left after a second, so an undone card has no clip"
+file = "src/cratekit/swipe/web/queue.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    setTimeout(() => release(before), 1000);'''
+new = '''    setTimeout(() => release(this.last), 1000);'''
+
+[[rows]]
+id = "M5_undo_inside_hold"
+description = "outbox.js QUICK_UNDO_MS: fifteen seconds, past the hold"
+file = "src/cratekit/swipe/web/outbox.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''export const QUICK_UNDO_MS = 5000;'''
+new = '''export const QUICK_UNDO_MS = 15000;'''
+
+[[rows]]
+id = "M6_leaving_card_left_alone"
+description = "app.js quick undo: act on a tap while a card flies off"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  if (busy || card.classList.contains("leaving")) return;
+  const given'''
+new = '''  const given'''
+
+[[rows]]
+id = "M7_pause_holds_across_tracks"
+description = "app.js renderDeck: a new track plays even when paused"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''    if (!paused && document.visibilityState !== "hidden") audio.play().catch(() => {});'''
+new = '''    audio.play().catch(() => {});'''
+
+[[rows]]
+id = "M8_hidden_pauses"
+description = "app.js visibilitychange: putting the app away leaves the clip playing"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  if (document.visibilityState === "hidden") audio.pause(); else resume();'''
+new = '''  if (document.visibilityState !== "hidden") resume();'''
+
+[[rows]]
+id = "M9_hand_pause_kept_on_return"
+description = "app.js resume: a return to the app plays even when paused by hand"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''  if (paused || (!hidden'''
+new = '''  if ((!hidden'''
+
+[[rows]]
+id = "M10_words"
+description = "index.html: the left stamp reads Dislike again"
+file = "src/cratekit/swipe/web/index.html"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''<span class="stamp" data-kind="dislike">Delete</span>'''
+new = '''<span class="stamp" data-kind="dislike">Dislike</span>'''
+
+[[rows]]
+id = "M11_cache_version"
+description = "sw.js: the cache name stays sift-shell-1, so the installed app keeps the old files"
+file = "src/cratekit/swipe/web/sw.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''const CACHE = "sift-shell-2";'''
+new = '''const CACHE = "sift-shell-1";'''

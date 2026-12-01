@@ -1758,10 +1758,13 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   dislike, which the Mac stores, lists and acts on as before (U1021).
 - **Undo a Delete at once.** After a Delete, an Undo shows for five seconds;
   a tap puts the same track back on top and the Mac never sees the Delete.
-  The next swipe, or the five seconds ending, dismisses it.
+  The next swipe, the five seconds ending, or opening History, the source or
+  the genres dismisses it; History's Undo still takes the Delete back
+  while it waits.
 - **Pause.** The button beside History pauses the clip and holds the pause
   across tracks until it is tapped again; the lock screen's controls do the
-  same. Putting the app away pauses the clip, and coming back plays it again
+  same, and the lock screen's play plays even while the app is put away.
+  Putting the app away pauses the clip, and coming back plays it again
   unless it was paused by hand.
 - **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
   model's answer and any hand answer; a hand answer outranks the model from

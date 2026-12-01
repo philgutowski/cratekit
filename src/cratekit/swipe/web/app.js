@@ -247,7 +247,8 @@ if ("mediaSession" in navigator) {
 }
 
 // The quick Undo after a Delete. It shows inside the outbox's hold, so the answer
-// is still the phone's while it shows; the next swipe or its time ending dismisses it.
+// is still the phone's while it shows; the next swipe, its time ending or a sheet
+// opening dismisses it.
 
 let quick = null;
 
