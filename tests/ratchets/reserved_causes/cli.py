@@ -3,7 +3,11 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
-    'cli/verbs/account.py': ['internal-error', 'provider-account-rebind-no-terminal'],  # 2026-11-30, U976
+    # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
+    'cli/verbs/account.py': [
+        'internal-error', 'provider-account-mismatch', 'provider-account-rebind-held',
+        'provider-account-rebind-no-terminal',
+    ],
     'cli/__init__.py': [
         'config-unusable',
         # 2026-11-06, R-1334: 'decision-required' left, the screen test moved to render.
@@ -308,6 +312,8 @@ KEBAB_LITERALS = {
 }
 
 NAMED_WITHOUT_OWN = {
+    # 2026-11-30, R-2140: a rebind retires closed account work under the binding's reason.
+    'cli/verbs/account.py': ['provider-account-mismatch'],
     # 2026-10-28, U152: the sync pass driver's two stops and the unasked write.
     # 2026-11-01, U190: the two stops moved to ``cli/tail.py`` with the landing.
     'cli/sync_land.py': [
@@ -323,6 +329,8 @@ NAMED_WITHOUT_OWN = {
 }
 
 NAMED_WITH_OWN = {
+    # 2026-11-30, R-2140: the retiring cause carries its own steps.
+    'cli/verbs/account.py': ['provider-account-mismatch'],
     # 2026-10-28, U152: the sync pass driver's two stops and the unasked write.
     # 2026-11-01, U190: the two stops moved to ``cli/tail.py`` with the landing.
     'cli/sync_land.py': [
@@ -339,7 +347,11 @@ NAMED_WITH_OWN = {
 
 LITERAL_HOLDERS = {
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
-    'cli/verbs/account.py': ['internal-error', 'provider-account-rebind-no-terminal'],  # 2026-11-30, U976
+    # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
+    'cli/verbs/account.py': [
+        'internal-error', 'provider-account-mismatch', 'provider-account-rebind-held',
+        'provider-account-rebind-no-terminal',
+    ],
     'cli/label_sync.py': ['intake-list-unusable'],  # 2026-11-11, R-1499 round one.
     # 2026-10-28, U152: the sync pass driver joined. 2026-11-01, U190: five
     # moved to ``cli/tail.py`` with the tail and the landing.
