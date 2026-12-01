@@ -1876,10 +1876,22 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
 
 - **The card.** One track at a time, the cover in the middle with the artist,
   title and genre, its clip playing on a loop. The first screen asks for one
-  tap, which iOS needs before any audio. Drag right to like, left to dislike,
+  tap, which iOS needs before any audio. Drag right to keep, left to delete,
   down to skip, up to favourite; the card names the answer before you let go,
   and a short drag springs back and answers nothing. Four buttons give the
-  same answers.
+  same answers: a cross for Delete, an arrow for Skip, a heart for Favourite
+  and a check for Keep. Keep and Delete are the phone's words for a like and a
+  dislike, which the Mac stores, lists and acts on as before (U1021).
+- **Undo a Delete at once.** After a Delete, an Undo shows for five seconds;
+  a tap puts the same track back on top and the Mac never sees the Delete.
+  The next swipe, the five seconds ending, or opening History, the source or
+  the genres dismisses it; History's Undo still takes the Delete back
+  while it waits.
+- **Pause.** The button beside History pauses the clip and holds the pause
+  across tracks until it is tapped again; the lock screen's controls do the
+  same, and the lock screen's play plays even while the app is put away.
+  Putting the app away pauses the clip, and coming back plays it again
+  unless it was paused by hand.
 - **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
   model's answer and any hand answer; a hand answer outranks the model from
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with

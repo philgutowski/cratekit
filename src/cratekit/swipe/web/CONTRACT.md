@@ -46,7 +46,10 @@ sending it again with the same id until one does. A batch refused with a 400
 is sent again one answer at a time, and an answer refused
 alone is parked, shown in the history with the Mac's message, and never sent
 again. An undo on the phone takes
-back only an answer not yet sent, so it is never sent as an `undo` kind.
+back only an answer not yet sent, so it is never sent as an `undo` kind; the
+quick Undo a Delete offers for five seconds (U1021) is the same undo, inside
+the hold. The phone's words Keep and Delete are its labels for `like` and
+`dislike`; the kinds sent are unchanged.
 
 When another source is chosen, the tracks dealt from the old one and not
 answered leave the pack, as do those a deal still in flight brings, and the
