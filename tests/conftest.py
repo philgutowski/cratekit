@@ -254,6 +254,21 @@ def _a_platform_with_no_adapter_answers_like_a_mac():
 
 
 @pytest.fixture(autouse=True)
+def _root_meets_the_permissions_an_account_does():
+    """Under root on Linux, every test meets file mode bits as the Mac's account does (U1006).
+
+    A cloud container runs the suite as root, whose overrides open every
+    ``0o000`` seal a test sets, so a test of how the code answers a refusal
+    failed there for the machine's reason. ``tests._account`` drops those two
+    capabilities for the test's own thread; the kernel enforces the bits.
+    """
+    from tests import _account
+
+    with _account.ordinary_account():
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _no_live_bandcamp():
     """Refuse the shipped Bandcamp transport (U176).
 
