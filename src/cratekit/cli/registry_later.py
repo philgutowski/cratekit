@@ -958,4 +958,19 @@ LATER_VERBS: tuple[Entry, ...] = (
             ),
         ),
     ),
+    # ── The swipe app's clips (U988) ────────────────────────────────────────
+    Entry(
+        name="swipe.clips",
+        summary=(
+            "cut a thirty second clip and a cover for every row of a playlist or the library, "
+            "kept in installation state off the DJ volume, or report what the cache holds"
+        ),
+        module="cratekit.swipe.clips_cli", builder="build", handler_key="swipe.clips",
+        # No feature row: the source had no swipe app. Core, as setbuild's reads are.
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Its own cache in installation state only; the files and the database
+        #: are read, the database through a disposable copy.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed", "binary.ffmpeg"),
+    ),
 )

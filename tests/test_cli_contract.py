@@ -1040,6 +1040,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "setbuild": [str(library / "Music" / "no-such-anchor.aiff")],
         # U44. OK: the path is queued unread; the refusal is in tests/test_master_cli.py.
         "master": [str(library / "Music" / "no-such-recording.wav")],
+        # U988. Status reads the cache alone: OK; the cut is in tests/test_swipe_clips.py.
+        "swipe.clips": ["status"],
         # U45. Queued off the configured destinations; tests/test_backup_cli.py refuses.
         "backup.run": [], "name.apply": [],
         "repair.paths": ["--apply"],  # U102. The confirm gate over an empty queue.
