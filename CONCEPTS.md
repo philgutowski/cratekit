@@ -1408,6 +1408,13 @@ to come off the account's playlists. Rehearsed on a copy first. A row a
 stopped pass removed is shown as `finish` and completed by the next, unless
 its dislike was undone since; that row is named with the session to restore.
 
+### Hand vocals answer
+A phone's Vocals or No vocals for a row (U999), the latest standing across
+phones. It outranks the model's score everywhere the vocal My Tags are
+derived: `metadata mytags-vocals` reads it first, and `swipe apply` adds `vox`
+for a Vocals answer, with the model's gender. The score in the file stays the
+model's. A No on a row already tagged waits, since no My Tag is removed.
+
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,
 shuffled, then rows whose wait has lapsed, the longest lapsed first. A wait is
