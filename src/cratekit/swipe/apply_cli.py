@@ -65,6 +65,13 @@ GENRE_WAITS = "swipe-apply-genre-waits"
 def build_apply(parser: argparse.ArgumentParser, entry: Any) -> None:
     """Declare ``swipe apply``."""
     del entry
+    parser.add_argument(
+        "--unattended", action="store_true",
+        help=(
+            "plan the dislikes and the favourites only, as crate swipe serve runs it when "
+            "swipe.auto_apply is on; a vocals answer or a genre chosen waits for a run without it"
+        ),
+    )
     parser.set_defaults(_handler=swipe_apply)
 
 
@@ -142,7 +149,14 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
         ],
         "vocals": [
             f"{shown(one)} ({one.dealt.value}: "
-            + (", ".join(planned.voiced.adds.get(one.content_id, ())) or "no tag to add")
+            + (
+                ", ".join(planned.voiced.adds.get(one.content_id, ()))
+                or (
+                    "takes off " + ", ".join(planned.voiced.removes[one.content_id])
+                    if one.content_id in planned.voiced.removes
+                    else "no tag to add"
+                )
+            )
             + ")"
             for one in planned.voiced.applied
         ],
@@ -170,7 +184,8 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "playlists. A file the Trash refuses stays where it is and crate delete review "
             "offers it; a file the deletion pass will not call the row's stays too, named. "
             "Before all of it, each vocals answer's My Tags added, vox with the model's gender "
-            "for Vocals, none for No vocals, never removed and never written to the file; and "
+            "for Vocals, and for No vocals the vocal My Tags the row carries taken off, each "
+            "association marked removed and kept, never written to the file; and "
             "each swiped up row made a favourite as crate favorites add makes one: All "
             "Favorites, the month of its swipe, Pink where it has no colour, and after the pass "
             "its genre folder's Favorites; nothing is taken out, and its answer reads applied. "
@@ -199,8 +214,13 @@ def _preconditions(cfg: config.Config) -> None:
 def swipe_apply(ctx) -> Envelope:
     """Plan, rehearse, ask, and only on ``apply`` remove, trash and settle."""
     cfg = config.load()
+    only_swipes = bool(getattr(ctx.args, "unattended", False))
     with store.open_store(cfg) as held:
         history = store.history(held)
+    if only_swipes:
+        # The same filtered answers plan here, in the rehearsal and on the write
+        # handle, so the three plans compare (U994).
+        history = engine.unattended(history)
     records, unreadable = session.scan_log(cfg)
     warnings = _unreadable(unreadable) + _undone(engine.undone_after_removal(history, records))
     if not engine.waiting_work(history, records):
@@ -232,10 +252,15 @@ def swipe_apply(ctx) -> Envelope:
     # AGAIN JUST BEFORE THE WRITE: the handle refuses rekordbox, the engine's
     # session gates the volume and the acknowledgment, its replan the digest
     # over the answers read again, and the deletion pass's check the library.
+    answered = ctx.gate.state.decisions.get(CONFIRM_GATE)
+    by = (ctx.run.run_id, answered.actor if answered is not None else "")
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
         with store.open_store(cfg) as held:
-            done = engine.apply(cfg, db, planned.digest, held=held, analysis_roots=roots, **asked)
+            done = engine.apply(
+                cfg, db, planned.digest, held=held, analysis_roots=roots, by=by,
+                only_swipes=only_swipes, **asked,
+            )
     finally:
         rb_writer.close_db(db)
     genre = engine.genre_half(cfg, done, declared=asked["declared"], analysis_roots=roots)
@@ -330,7 +355,8 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"{sum(one.written for one in done.genred.written)} row(s) written; "
                 f"{len(done.settled)} answer(s) kept or of "
                 f"no effect, each with its reason; {len(done.voiced)} vocals answer(s) applied, "
-                f"{done.tagged.get('written', 0)} vocal My Tag(s) added"
+                f"{done.tagged.get('written', 0)} vocal My Tag(s) added and "
+                f"{done.tagged.get('removed', 0)} taken off"
                 + (
                     f". A restore of session {done.placed.session_id} takes the favourites' "
                     f"memberships and colours back out"

@@ -1238,7 +1238,11 @@ STALE_HOURS = 8
 
 # What the cloud takes, in the order it takes them; the rest is never offered.
 CLOUD_TAKE = ("answered", "resume", "ready")
-CLOUD_SKIP = ("underway", "waiting-on-phillip", "set-aside", "landed-open", "blocked", "attended")
+CLOUD_SKIP = ("underway", "waiting-on-phillip", "set-aside", "landed-open", "blocked", "attended",
+              "on-hold")
+# Phillip's hold on a card, a label every builder reads (U1015): never offered
+# until he takes the label off, so a paused card is never resumed as stale.
+HOLD_LABEL = "on-hold"
 
 
 # An opening emphasised span heads the line, `**Brainstorm.** One question waits`: its
@@ -1280,6 +1284,8 @@ def cloud_state(node: dict, comments: list[dict]) -> tuple[str, str]:
     is its hold, and a later comment without the footer is the person's reply."""
     if node["attended"]:
         return "attended", "needs Phillip at the machine"
+    if HOLD_LABEL in node["labels"]:
+        return "on-hold", "Phillip's hold, offered once he takes the label off"
     if node["open_deps"]:
         return "blocked", "waits on " + ", ".join(f"#{d}" for d in node["open_deps"])
 
@@ -1331,8 +1337,30 @@ def cloud_branch(node: dict) -> str:
     return f"cloud/{node['number']}-{slugify(node['title'])[:32].rstrip('-')}"
 
 
-# How many cards the cloud builds at once, Phillip's cap of 2026-11-21 (U291).
-CLOUD_LANES = 10
+# How many cards every builder sharing the board holds at once, together: the
+# building project's ten (Phillip's cap of 2026-11-21, U291), a second cloud
+# builder's five, and room for a local or attended session's holds, raised to
+# twenty by Phillip on 2026-12-01 (U1015). Each coordinator caps its own threads.
+CLOUD_LANES = 20
+
+
+def started_twice(comments: list[dict]) -> bool:
+    """True when two sessions each posted Started on a card since it was last
+    released, so the later of them withdraws (U1015, #1200 and #1203)."""
+    starts = 0
+    for comment in sorted(comments, key=_when):
+        body = comment.get("body") or ""
+        if SESSION_MARK not in body or _relayed_answer(comment):
+            continue
+        heading = comment_heading(body)
+        # A brainstorm or a question ends the hold, as cloud_state reads it.
+        released = (HEAD_WITHDRAWN, HEAD_MACHINE, HEAD_BRAINSTORM, HEAD_QUESTION)
+        if heading in released or heading.split(" ")[0] == HEAD_LANDED:
+            starts = 0
+        elif heading.split(" ")[0] == HEAD_STARTED:
+            # Only Started: a Resumed is a replacement taking over the same hold.
+            starts += 1
+    return starts > 1
 
 
 def _card_lines(cards: list, states: dict, width: int) -> None:
@@ -1352,8 +1380,14 @@ def cmd_cloud(args) -> int:
     if not cards:
         print("No open unit or residual card. Nothing is the cloud's.")
         return 0
-    states = {n["number"]: cloud_state(n, load_comments(n["number"])) for n in cards}
+    comments = {n["number"]: load_comments(n["number"]) for n in cards}
+    states = {n["number"]: cloud_state(n, comments[n["number"]]) for n in cards}
     held = [n for n in cards if states[n["number"]][0] == "underway"]
+    twice = [n for n in held if started_twice(comments[n["number"]])]
+    if twice:
+        # Two sessions on one card, from two builders that raced: the later goes.
+        print("HELD TWICE: " + ", ".join(f"#{n['number']}" for n in twice)
+              + ". The session whose Started is the later posts Withdrawn and stops.")
     take = [n for n in cards if states[n["number"]][0] in CLOUD_TAKE]
     take.sort(key=lambda n: (CLOUD_TAKE.index(states[n["number"]][0]), -n["reach"],
                              -len(n["unblocks"]), n["number"]))

@@ -350,12 +350,19 @@ comment carrying the steps; a card labelled `attended` is never offered.
 `board.py cloud` off each card's comments over REST, which carry the skill's
 headings; a session writes no label and no status. Phillip's answer is any
 comment without the session footer after a question, or `Answer from Phillip`.
-**Ten lanes, and the building project runs at most ten threads at once**,
-Phillip's decision of 2026-11-21 (`CLOUD_LANES`). The coordinator counts its
-own running threads, not the held count `board.py cloud` prints, which drops a
-card whose thread asked a question and kept building. A hold beyond the lane
-count withdraws, the earliest keeping theirs; a hold with no comment for eight
-hours is a dead session, resumed from its pushed branch. Each worker merges
+**Twenty lanes across the board, and each builder caps its own threads**,
+Phillip's decision of 2026-12-01 (U1015, `CLOUD_LANES`), raised from the ten
+of 2026-11-21 when a second cloud builder began working beside the building
+project. `CLOUD_LANES` is the sum of every builder's lanes (the building
+project's ten, a second builder's five, and room for a local or attended
+session's holds); a coordinator's own cap is the number Phillip last gave it,
+and it counts its own running threads, not the held count `board.py cloud`
+prints, which counts every builder's and drops a card whose thread asked a
+question and kept building. A builder added to the board raises
+`CLOUD_LANES` by its lanes in the same change that starts it. A hold beyond
+the lane count withdraws, the earliest keeping theirs; a card two sessions
+both started is named HELD TWICE and the later Started withdraws; a hold with
+no comment for eight hours is a dead session, resumed from its pushed branch. Each worker merges
 the latest `main` and runs the battery again before it merges.
 
 **A decision that is Phillip's goes on the decisions page**, decided
@@ -410,9 +417,29 @@ to take, and a `grok/` branch is never touched, merged in or pruned by one.
 **Two Claude projects share Cratekit, and one of them builds.** The project on
 Phillip's first account builds nothing: it files cards from his ideas, keeps
 the decisions page, and relays his answers. The project on his second account
-does all the building, up to ten threads at once, taking every card
-`board.py cloud` lists as takeable, in order, so a held card belongs to one of
-its threads or to the `grok/` builder and is never taken. It never writes the
+builds, taking every card `board.py cloud` lists as takeable, in order.
+
+**More than one builder at a time**, decided by Phillip on 2026-12-01 (U1015).
+Beside the building project's coordinator, Phillip may run a second cloud
+builder with its own coordinator and lanes, the `grok/` builder, and attended
+and local sessions on his Mac. They share one rule: **a card's comments are
+the only lock.** A session takes a card only when `board.py cloud` offers it
+and its comments carry no live `Started` or `Resumed` (one without a later
+`Withdrawn`, `Landed` or `Needs the machine`, under eight hours old), and posts
+`Started` at once; an attended or local session taking a card that is not
+attended posts `Started` too, since `board.py start`'s project status is not
+read by the cloud. Each coordinator counts and caps only its own threads,
+starts its threads only on cards nobody holds, and never pauses, nudges,
+archives or withdraws another builder's thread or card: a hold it did not make
+is real, whatever its wording. When another builder appears unannounced, a
+coordinator keeps building within its own cap and tells Phillip once; it does
+not stop. A note a coordinator posts on a card it does not hold (for example
+why a dependency line changed) is read as a hold until #1202 lands, so it is
+posted only on a card no builder could take within the hour. Any held card
+belongs to some builder and is never taken. **A card Phillip pauses carries
+the `on-hold` label**, which `board.py cloud` reads as `on-hold` and never
+offers, so no builder resumes a paused card as a dead hold; only Phillip, or a
+session he asks, takes the label off. It never writes the
 decisions page (CLAUDE.md), and an idea or bug Phillip raises in its chat is
 filed there with the `file-card` skill, after a search of the open cards. A new
 card's `U` or `A` number is read from the board just before it is filed,

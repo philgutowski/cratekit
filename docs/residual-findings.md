@@ -222,3 +222,143 @@ differently, and then settle with a clean report.
 
 **Closes when:** the verb warns, as `sync removed` does, and settles nothing
 while a record is unreadable. Ledger only.
+
+---
+
+## R-2292. A revoke that lands while `swipe apply` runs leaves a removed track's answer kept, with a false reason and no off account record
+
+**Found:** at the review of #1193, R-2270, 2026-12-01.
+
+**The mechanism.** `crate swipe phones --revoke` takes no lock that `crate swipe apply` holds. If the revoke commits after the apply pass has removed a row and before `store.settle_pass` moves its answer (`swipe/apply.py`), the revoke keeps the answer with `REVOKED` as its reason, `settle_pass` then reads it as settled, the off account record U991 writes beside an applied answer is never written, and every later `swipe apply` warns that the dislike was undone on the phone afterwards.
+
+**Measured cost.** Driven only by a monkeypatch that runs the revoke inside `settle_pass`; two real processes were not raced. A person pays a false verdict and warning, and the track stays on the account's playlists. A revoke between the gate and the approval, or during the rehearsal, was driven and is safe (no op, or a stale decision with nothing written).
+
+**Closes when:** `settle_pass` treats an answer kept with `REVOKED` after its removal as applied, or the revoke and the apply pass share a store lock, with a test of the interleaving. Ledger only: no row or file is lost, the removal itself was approved at the gate.
+
+---
+
+## R-2293. The unattended apply is one run at a time within one service process, not across processes
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `swipe/auto_apply.py`'s `Runner` holds its one run at a
+time with an in process lock. A second `crate swipe serve` on another port, or
+a person running `crate swipe apply` at a terminal while the app's run is
+under way, is not held back by it, and the app does not read the sibling run
+warning that approving both would race two writes.
+
+**Measured cost.** Not driven with two processes. The write handle replans and
+refuses a moved digest (`decision-stale`), and the destructive session's own
+lock stands between two writers, so the second is refused rather than racing;
+the cost expected is a wait said as plan refused.
+
+**Closes when:** a library scoped file lock is held around `run_once`, or a
+test with two processes shows the second refused with nothing written. Ledger
+only.
+
+---
+
+## R-2294. The unattended run's rehearsal redirects the process environment while the service's routes keep answering
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `crate swipe serve` now dispatches `swipe apply` in its own
+process, on the runner's thread. The rehearsal (`intake/rehearsal.py`,
+`redirected`) sets the configuration and state directories in `os.environ` and
+resets the configuration cache for the whole process, while the HTTP threads
+keep answering phones.
+
+**Measured cost.** None found: the routes read the clip folder, the answers
+store and the taxonomy from paths fixed when the service started. Not driven
+with a request landing inside a rehearsal.
+
+**Closes when:** the run is dispatched in a child process, or the routes pause
+while a run rehearses, or a test lands a request inside a rehearsal and reads
+the right store. Ledger only.
+
+---
+
+## R-2295. A swipe serve killed by SIGTERM or SIGHUP stops an unattended run wherever it is
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `swipe/serve_cli.py` joins the runner when the service
+stops on Ctrl-C, and the runner's thread is not a daemon, so a normal stop
+lets a run under way finish. A SIGTERM or SIGHUP (a terminal window closed, a
+launch agent stopped) has no handler and ends the process mid run.
+
+**Measured cost.** Not driven. A run cut after rows left the collection is
+finished by the next run, as a stopped `swipe apply` is (U991's finishing
+path); a run cut inside the database write is the write handle's own
+transaction.
+
+**Closes when:** `swipe serve` turns SIGTERM and SIGHUP into the same stop as
+Ctrl-C, or a test kills a run mid pass and the next run finishes it. Ledger
+only.
+
+---
+
+## R-2296. An unattended run that waits at its gate leaves its run record open
+
+**Found:** building #1158, U994, 2026-12-01.
+
+**The mechanism.** Every unattended run asks `swipe apply --unattended`,
+which records a run at its gate; when the answer as `app` is then refused (the
+plan moved, rekordbox opened), the run keeps its recorded answer and is never
+continued. The next batch starts a new run, so these accumulate under the
+runs directory.
+
+**Measured cost.** Not driven over time. Each is a small file; an answer bound
+to its digest cannot apply a moved plan, and `crate run retire` takes old
+gates away.
+
+**Closes when:** the service retires the runs it leaves, or a sitting's
+`crate run retire` is shown to take them. Ledger only.
+
+---
+
+## R-2297. A swipe login item's bootout that launchd settles late is read as a failure, and --installed exits 0 with problems
+
+**Found:** at the review of #1203, U1008, 2026-12-01.
+
+**The mechanism.** `cli/swipe_login.py: _boot_out` reads `launchctl print` once right after `bootout`. Real launchd can answer the bootout before the service has gone, so a replace or an uninstall may refuse with "launchd still holds the login item" while it is still leaving, as `crate schedule` does for the night's agent. Separately, `--installed` exits 0 with outcome no op whatever its `problems` list holds, where `crate schedule show` fails; the summary carries every problem as data for the menu bar app that will read it.
+
+**Measured cost.** Not driven against real launchd, which a cloud container cannot run; on the fake the refusal is correct and running the verb again succeeds. No consumer reads `--installed`'s exit code yet.
+
+**Closes when:** the bootout is read again for a bounded few seconds before refusing, and the menu bar card that shows the login item (filed behind the menu bar hold) decides whether problems fail the verb. Ledger only.
+
+---
+
+## R-2298. An installed swipe login item is reported ok while its service cannot start, and the probe accepts any page on the port
+
+**Found:** at the review of #1203, U1008, 2026-12-01.
+
+**The mechanism.** `crate swipe serve --install` proves only that launchd loaded the agent, not that `crate swipe serve` starts under it: with no configuration file, or with the port already held by another process, the agent exits with `config-unusable` or `swipe-serve-unavailable` and launchd starts it again about every ten seconds, appending each refusal to `schedule/swipe-serve.log`. `--installed` then reads loaded, and its probe (`cli/swipe_login.py: probe`) reads any 200 on `GET /` as the swipe service answering, so a foreign server on the port shows every row ok.
+
+**Measured cost.** Driven by the round one reviewer on fakes: 247 and 332 bytes a start, about 2.9 MB a day at launchd's documented throttle (the rate not measured). The likely producer, a terminal `crate swipe serve` left open at install, ends well when it closes. A plain `http.server` stood in for the foreign server.
+
+**Closes when:** install loads the configuration and checks the port before bootstrap, reads the probe again shortly after it, and the probe asks a route only the swipe service answers. Ledger only: the status says loaded truly, and the log is the place a person reads why.
+
+---
+
+## R-2299. Whether rekordbox reads a My Tag link marked removed as taken off is unmeasured, and mytags-vocals now tags such a row again
+
+**Found:** at the build of #1196, R-2277, 2026-12-01.
+
+**The mechanism.** A No vocals answer on a tagged track takes the vocal My Tags off by setting `rb_local_deleted` on each `djmdSongMyTag` link and keeping the row (`rb_nodes.remove_my_tags`, through the guard's `untags` admission). Every Cratekit reader (`write/vox_tag.py`) reads a marked link as no tag, so routing follows it. Whether rekordbox's own My Tag view and its export read the marker the same way, and whether rekordbox marks a link it takes off by hand or deletes it, was not measured: the container has no rekordbox. Since `add_my_tag` now reads the marker as the reader does (the mechanism of R-2063), `metadata mytags-vocals --apply` tags a row again whose link reads marked removed, unless a hand No stands for it; on base it reported that link `already`.
+
+**Measured cost.** None driven. If rekordbox ignores the marker, a track a No took `vox` off still shows `vox` in rekordbox while Cratekit files it outside `with vox`. If rekordbox marks a link a person takes off by hand, `mytags-vocals --apply` puts the tag back when the file's score clears the cut and no hand No stands.
+
+**Closes when:** the first real phone sync (#1162) reads, on a throwaway track, what rekordbox shows after a No took its `vox` off, and a My Tag taken off by hand in rekordbox is read back from the copy. Ledger only: it closes at an attended sitting.
+
+---
+
+## R-2300. ensure_my_tag_value mints a djmdMyTag id as an int, the shape the link table's fix removed
+
+**Found:** at review round two of #1196, R-2277, 2026-12-01.
+
+**The mechanism.** `rb_nodes.ensure_my_tag_value` creates a `djmdMyTag` row with `ID=db.generate_unused_id(..., is_28_bit=True)`, an int, while every row read back carries a text id. Round one of R-2277 found the same shape in `add_my_tag`, where an int link id beside a marked link in one flush made the commit raise `Could not sort objects by primary key`, and fixed it there with `str()`. A clash in `djmdMyTag` needs an existing text keyed row of that table dirtied in the same flush, and no writer in `src` modifies an existing `djmdMyTag` row.
+
+**Measured cost.** None. Two mixed passes that create int keyed values beside marked links were driven and neither produces it; reachability is otherwise unmeasured.
+
+**Closes when:** the id is coerced to text at its source, `ID=str(...)`, as `docs/solutions/database-writes` prescribes for a minted content id, with a test. Ledger only.
