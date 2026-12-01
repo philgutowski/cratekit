@@ -1416,8 +1416,9 @@ any row is removed; a favourite that cannot be placed refuses the whole pass.
 A phone's Vocals or No vocals for a row (U999), the latest standing across
 phones. It outranks the model's score everywhere the vocal My Tags are
 derived: `metadata mytags-vocals` reads it first, and `swipe apply` adds `vox`
-for a Vocals answer, with the model's gender. The score in the file stays the
-model's. A No on a row already tagged waits, since no My Tag is removed.
+for a Vocals answer, with the model's gender, and takes all three vocal values
+off for a No (R-2277), each association marked removed through the guard's one
+untagging admission. The score in the file stays the model's.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,

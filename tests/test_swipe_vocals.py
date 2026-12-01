@@ -21,7 +21,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.swipe import answers, apply_cli, store, vocals
 from cratekit.swipe import apply as engine
 from cratekit.vocals import mytags
-from cratekit.write import metadata_cli
+from cratekit.write import metadata_cli, vox_tag
 from tests.cli_drive import drive
 from tests.test_genre_favorites import DEEP, _closed
 from tests.test_metadata_cli import ready as ready  # noqa: PLC0414
@@ -242,25 +242,104 @@ def test_a_hand_yes_keeps_the_models_gender(tree, db, on, tmp_path, offline, mon
     assert _carried(cfg.library.db_path, "1") == {"vox", "female vox"}
 
 
-def test_a_hand_no_on_a_tagged_row_is_left_waiting_and_nothing_is_written(
+def _links(db_path, content_id: str) -> list[tuple[str, int]]:
+    """Every vocal association row of one track, live or marked, with its marker, by SQL."""
+    with closing(sqlite3.connect(db_path)) as conn:
+        return sorted(
+            (str(name), int(marker or 0))
+            for name, marker in conn.execute(
+                "SELECT v.Name, s.rb_local_deleted FROM djmdSongMyTag s "
+                "JOIN djmdMyTag v ON v.ID = s.MyTagID WHERE s.ContentID = ?",
+                (content_id,),
+            )
+        )
+
+
+def test_a_hand_no_on_a_tagged_row_takes_every_vocal_tag_off_behind_the_one_gate(
     tree, db, on, tmp_path, offline
 ):
+    """R-2277: a No takes vox and the gender off, rehearsed, read back, the file untouched."""
     cfg = on
     _library(tree, db, cfg, ("2", "vox"), ("2", "male vox"))
     _record(tmp_path, cfg, ("2", "vocals", "no"))
-    before = Path(cfg.library.db_path).read_bytes()
-    code, out = drive(["swipe", "apply"])
+    before, rows = _sha(_file(cfg, "2")), _rows(cfg)
+    refused = _gated()
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["vocals"] == [f" - track 2: {_file(cfg, '2')} (no: takes off vox, male vox)"], shown
+    assert shown["vocals left"] == [], shown
+    assert shown["rehearsal"]["rehearsed"] is True, shown["rehearsal"]
+    assert shown["rehearsal"]["vocal tags taken off"] == 2, shown["rehearsal"]
+    # The rehearsal wrote nothing live.
+    assert _carried(cfg.library.db_path, "2") == {"vox", "male vox"}
+    code, out = _answer(refused)
     assert code == int(ExitCode.OK), out
-    (item,) = out["data"]["items"]
-    assert item["action"] == "left" and item["why"] == vocals.CANNOT_UNTAG
-    assert item["kept_by"] == ["vox", "male vox"]
-    assert Path(cfg.library.db_path).read_bytes() == before
-    assert _states(cfg) == {"2": ("waiting", "")}
-    # mytags-vocals reads it first, so it never adds the tag back over it.
+    assert _carried(cfg.library.db_path, "2") == set()
+    # A soft delete: each association kept and marked, none hard deleted.
+    assert _links(cfg.library.db_path, "2") == [("male vox", 1), ("vox", 1)]
+    assert _states(cfg) == {"2": ("applied", "")}
+    assert _sha(_file(cfg, "2")) == before and _rows(cfg) == rows
+    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
+        assert vox_tag.vox_tagged(copy) == frozenset()
+    # Nothing waits, and mytags-vocals after it changes nothing.
+    assert drive(["swipe", "apply"])[0] == int(ExitCode.OK)
     with store.open_store(cfg) as held:
         history = store.history(held)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
-        assert vocals.hand_answers(copy, history) == {"2": NO}
+        hand = vocals.hand_answers(copy, history)
+        assert hand == {"2": NO}
+        planned = metadata_cli.plan_mytags(cfg, copy, hand)
+    assert [item["values"] for item in planned["items"] if item["content_id"] == "2"] == [[]]
+
+
+def test_a_later_vocals_answer_puts_a_tag_a_no_took_off_back(tree, db, on, tmp_path, offline):
+    """A marked association is not a tag, so a Yes after a No adds a fresh row (R-2277)."""
+    cfg = on
+    _library(tree, db, cfg, ("2", "vox"))
+    _record(tmp_path, cfg, ("2", "vocals", "no"))
+    assert _answer(_gated())[0] == int(ExitCode.OK)
+    assert _carried(cfg.library.db_path, "2") == set()
+    batch = Path(_vocals_batch(tmp_path, cfg, ("2", "vocals", "yes")))
+    text = batch.read_text(encoding="utf-8").replace('"b0"', '"c0"').replace("10:00:00Z", "11:00:00Z")
+    batch.write_text(text, encoding="utf-8")
+    assert drive(["swipe", "record", str(batch)])[0] == int(ExitCode.OK)
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _carried(cfg.library.db_path, "2") == {"vox"}
+    assert _links(cfg.library.db_path, "2") == [("vox", 0), ("vox", 1)]
+
+
+def test_a_tag_taken_off_that_still_reads_back_refuses_by_name_and_the_answer_waits(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    cfg = on
+    _library(tree, db, cfg, ("2", "vox"))
+    monkeypatch.setattr(metadata_cli, "remove_mytags", lambda _db, _plan: 0)
+    _record(tmp_path, cfg, ("2", "vocals", "no"))
+    code, out = drive(["swipe", "apply"])
+    assert code != int(ExitCode.OK), out
+    assert out["cause"]["reason"] == "session-committed-unverified", out["cause"]
+    assert "2: vox still on it" in out["cause"]["message"], out["cause"]["message"]
+    assert _carried(cfg.library.db_path, "2") == {"vox"}
+    assert _states(cfg) == {"2": ("waiting", "")}
+
+
+def test_a_hand_no_on_an_untagged_row_asks_its_commit_for_no_untagging(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    """The admission is asked only when a tag comes off, so every other vocal write stays add only."""
+    cfg = on
+    _library(tree, db, cfg)
+    asked: list[tuple] = []
+    real = rb_writer.commit_guarded
+
+    def spy(handle, *args, **kwargs):
+        asked.append(tuple(kwargs.get("untags", ())))
+        return real(handle, *args, **kwargs)
+
+    monkeypatch.setattr(metadata_cli.rb_writer, "commit_guarded", spy)
+    _record(tmp_path, cfg, ("1", "vocals", "yes"), ("2", "vocals", "no"))
+    assert _answer(_gated())[0] == int(ExitCode.OK)
+    assert asked and set(asked) == {()}, asked
 
 
 def test_a_vocals_answer_on_a_row_this_pass_removes_is_of_no_effect(tree, db, on, tmp_path, offline):
