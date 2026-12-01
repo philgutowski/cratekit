@@ -76,6 +76,31 @@ conservative reading, as `WORKER.md` says.
    next one. Every record goes under one sitting heading, append only, in the
    house form of the sitting before it, and the heading says this skill drove
    the sitting.
+6. **The machine, before any live work** (learned at sitting 111). Phillip
+   is at the Mac at the start, and may not be later, so everything that needs
+   his hand is raised now, in one notification, never found mid run.
+   - **The library drive.** `ls /Volumes` and `diskutil list external`. If
+     the drive is away, notify him at once, take first any card step that
+     needs the drive away (a night refusing an ejected drive is one), and wait for the
+     mount with a background loop on the mount folder, not by asking again.
+   - **The keychain.** Three interpreters read the same Cratekit credentials:
+     the installed copy (the pipx venv), the checkout's `.venv`, and the
+     night's own (the `crate` named in
+     `~/Library/LaunchAgents/cratekit.sync-night.plist`). macOS approves each
+     program per item, and until a save that keeps approvals lands, every token refresh
+     rewrites the provider session so that only the interpreter that
+     refreshed it is approved. Notify Phillip that prompts are coming, then
+     run this skill's `keychain_touch.py` from the temporary folder with each
+     interpreter this sitting will use; he answers Always Allow on each. It
+     prints names only.
+   - **The night.** `crate sync night --last`: a `started` and `ended` hours
+     apart with few calls is a night that sat on a prompt (the night of
+     2026-11-30 waited five hours for one).
+   - **A silent account command is a prompt until shown otherwise.** If a
+     command that reads a credential or the account prints nothing for two
+     minutes, run `pgrep -l SecurityAgent`; if it is up, notify Phillip at
+     once naming the interpreter, and never wait on it in silence (sitting
+     111 lost an hour that way).
 
 ## 2. The shared state, and how the workers take direction
 
@@ -139,6 +164,14 @@ get on with other work meanwhile:
 
 A worker that reads `retiring` has stopped: read its report, then ask
 Phillip for a fresh one, as Keeping context small below says.
+
+**Decide first whether workers are needed, and say which.** Plan the
+sitting's orders before asking for a tab. Ask for workers only when at least
+two worker jobs (a sweep, a diff, a reading beside the battery) will run
+while live work goes on; with fewer, run the battery in a background shell
+writing to `scratch/` and any one order through a subagent, and say in the
+first reply, in one line, that no worker tabs are needed and why, so Phillip
+is not left wondering (he asked at sitting 111).
 
 **Starting the workers.** Right after orientation, copy this skill's
 `WORKER.md` into the state folder with the date and number written in, create
@@ -241,7 +274,10 @@ line, and a card with a live step keeps the live step only. The run is
 CLAUDE.md's three commands; the full suite already runs every test file a
 record's OWED paragraph names, so none is run apart. The order asks for
 the counts and every failure with its test id; the orchestrator judges
-whether a failure is the card's. Never a worktree, because the editable
+whether a failure is the card's. Take the counts from a JUnit report
+(`--junitxml` into `scratch/`, then the testsuite's `tests`, `failures`,
+`errors` and `skipped`), since this suite's console output ends without a
+count line. Never a worktree, because the editable
 install names this checkout. A timing test that fails while a sweep loads
 the machine is run again alone after it, never edited or skipped. Never
 skip, deselect, mark or weaken a test, and never touch the timing
@@ -298,6 +334,15 @@ change, run the check with rekordbox gone, then undo it and read the check
 once more to show the undo. Never buy, delete, unfollow, or send anything
 outside the project.
 
+**A rehearsal of an account write stops at its gate.** A disposable copy
+redirects the library and its state, never the streaming account, so a copy
+run of a verb that writes the account (a mirror run of `crate organize`, a `sync
+pair`, a mirror step) is taken to its gate, its digest read, and answered
+`abort`; only the live run is applied, after its digest is compared. These
+verbs spend more than one command's default ceiling: put `--calls 3000
+--calls-per-hour 4000` before the verb on the report, the copy and the live
+run alike (sitting 111's mirror report hit 500, the live apply took 965).
+
 **U29 (#29), the cutover, prepared and never performed in bulk.** METHOD's
 do not touch section keeps U29 attended. Order a worker to read
 `tests/test_cutover_parity.py`, the Feature Inventory it names,
@@ -327,7 +372,10 @@ purchase or a seller he has not registered.
 1. Every attended card worked has a Progress comment naming the record's
    commit, and is closed or says exactly what it waits on.
 2. `.venv/bin/python scripts/board.py audit`: repair drift with `sync`, and
-   report a contradiction rather than repair it.
+   report a contradiction rather than repair it. Run it on a tree level with
+   `origin/main`: on a record branch, merge `origin/main` in first, since a
+   contradiction naming a residual the ledger lacks is usually only the
+   branch behind cloud landings.
 3. `git fetch --prune`, and list each `cloud/` branch with no open pull
    request and no held card as stale, as METHOD's Sharing the board section
    says. Delete none but a plainly finished `cloud/` branch merged into
@@ -335,6 +383,11 @@ purchase or a seller he has not registered.
 4. rekordbox and rekordboxAgent both gone, no Cratekit job running, desktop
    control released, the volume copies folder deleted with every copy in
    it, and the throwaway audio deleted.
+4a. **The keychain handed to the night.** After the sitting's last account
+   call, run `keychain_touch.py` with the night's interpreter while Phillip
+   is still at the Mac, so a prompt the night would meet at its hour is
+   answered now. The library drive stays attached and the Mac awake for a
+   night a card waits on, and the closing report says so.
 5. Tell each worker it is done with an order that says only "The sitting is
    over. Write your final report and stop."
 6. Bring STATE.md to its end state, its next step reading
