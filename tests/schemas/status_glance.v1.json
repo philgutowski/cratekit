@@ -51,6 +51,29 @@
       "required": ["run_id", "unreadable"],
       "properties": {"run_id": {"type": "string"}, "unreadable": {"type": "string"}}
     },
+    "last_apply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "run_id", "actor", "removed", "favourited", "genres"],
+      "properties": {
+        "at": {"type": "string"},
+        "run_id": {"type": "string"},
+        "actor": {"type": "string"},
+        "removed": {"type": "integer"},
+        "favourited": {"type": "integer"},
+        "genres": {"type": "integer"}
+      }
+    },
+    "swipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["waiting", "last_apply", "reason"],
+      "properties": {
+        "waiting": {"type": "object"},
+        "last_apply": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/last_apply"}]},
+        "reason": {"enum": ["none", "rekordbox_open", "backup_stale", "needs_person"]}
+      }
+    },
     "night": {
       "type": "object",
       "additionalProperties": false,
@@ -66,10 +89,10 @@
   },
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "attention", "backup", "rekordbox", "jobs_running", "gates", "night"],
+  "required": ["version", "attention", "backup", "rekordbox", "jobs_running", "gates", "night", "swipe"],
   "properties": {
     "version": {"enum": [1]},
-    "attention": {"enum": ["fail", "gate", "running", "backup-due", "ok"]},
+    "attention": {"enum": ["fail", "gate", "running", "backup-due", "swipes-waiting", "ok"]},
     "backup": {
       "anyOf": [
         {"$ref": "#/$defs/unreadable"},
@@ -108,6 +131,9 @@
         {"$ref": "#/$defs/unreadable"},
         {"$ref": "#/$defs/night"}
       ]
+    },
+    "swipe": {
+      "anyOf": [{"$ref": "#/$defs/unreadable"}, {"$ref": "#/$defs/swipe"}]
     }
   }
 }

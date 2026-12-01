@@ -53,6 +53,7 @@ from cratekit.cli import (
 )
 from cratekit.cli import jobs as jobs_cli
 from cratekit.cli import setup as setup_verb
+from cratekit.cli import status as status_verb
 from cratekit.cli.doctor import Probes as RealProbes
 from cratekit.cli.verbs import login as login_verb
 from cratekit.core import (
@@ -394,7 +395,7 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
         "interpreter.version", "config.present", "library.mounted", "library.identity",
         "library.db_containment", "library.trash", "taxonomy.active", "taxonomy.schema",
         "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
-        "library.playlist_numbers", "keychain.reachable",
+        "library.playlist_numbers", "keychain.reachable", "keychain.approval",
         "credential.bandcamp", "credential.catalogue", "credential.cyanite", "credential.discogs",
         "credential.provider", "credential.recognition", "account.binding",
         *(f"binary.{name}" for name in doctor.BINARY_NAMES), "adapter.contract",
@@ -3598,8 +3599,8 @@ def test_the_status_verb_survives_a_state_directory_that_cannot_be_walked(monkey
     class Refuses:
         def glob(self, _pattern):
             raise PermissionError(13, "Permission denied")
-    monkeypatch.setattr(doctor.gates, "run_dir", lambda: Refuses())
-    assert doctor._run_findings() == []
+    monkeypatch.setattr(status_verb.gates, "run_dir", lambda: Refuses())
+    assert status_verb._run_findings() == []
 
 
 # ── a structured refusal is an answer, not a check that broke ────────────────
@@ -4327,13 +4328,13 @@ def test_a_run_record_that_will_not_load_is_reported_rather_than_skipped(configu
     """A run record that will not load is reported, or its open gate vanishes."""
     directory = gates.run_dir()
     planted(directory / "r-broken.json", "{ this is not json")
-    findings = doctor._run_findings()
+    findings = status_verb._run_findings()
     checked(next(f for f in findings if f.key == "run.r-broken"), FAIL, Remedy.REPORT_DEFECT)
 
 
 def test_a_tree_registry_that_will_not_load_is_never_read_as_no_record(configured):
     planted(tree_registry.path_for(configured), b"{ not json")
-    findings = doctor._tree_findings(configured)
+    findings = status_verb._tree_findings(configured)
     assert [f.key for f in findings] == ["tree.registry"]
     assert findings[0].status is FAIL
     assert findings[0].remedy is Remedy.RUN_DOCTOR

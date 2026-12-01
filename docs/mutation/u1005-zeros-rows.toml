@@ -1,0 +1,20 @@
+name = "u1005-zeros"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_unreadable_report_reads_counts"
+description = "read_report: a parse error escapes instead of reading as no report"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    except (OSError, ET.ParseError):'''
+new = '''    except OSError:'''
+
+[[rows]]
+id = "M3_failing_tests_ignored_by_green"
+description = "summary: green whatever the report's failures"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    green = (ruff, suite, scan) == ("success",) * 3 and not failing and counts["tests"] > 0'''
+new = '''    green = (ruff, suite, scan) == ("success",) * 3 and counts["tests"] > 0'''

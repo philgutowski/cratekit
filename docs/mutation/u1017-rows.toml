@@ -1,0 +1,78 @@
+name = "u1017"
+pass_kind = "light"
+
+[[rows]]
+id = "T1_tag_differs"
+description = "classify: never compare the title tag's head with the row's, so a head only the tag carries is no-head"
+file = "src/cratekit/analysis/title_audit.py"
+surface = "user"
+tests = ["tests/test_crate_audit.py"]
+old = '''    if tag_title is not None and _value(_complete(tag_title, template)) != _value(head):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "T2_key_differs"
+description = "classify: a head whose key is not rekordbox's agrees"
+file = "src/cratekit/analysis/title_audit.py"
+surface = "user"
+tests = ["tests/test_crate_audit.py"]
+old = '''    if key is not None and parse_camelot(head["key"]) != parse_camelot(key):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "T3_analysed_by_tempo"
+description = "classify: a row with a tempo and no key reads as unanalysed"
+file = "src/cratekit/analysis/title_audit.py"
+surface = "user"
+tests = ["tests/test_crate_audit.py"]
+old = '''    analysed = key is not None or tempo is not None'''
+new = '''    analysed = key is not None'''
+
+[[rows]]
+id = "T4_near_head_note"
+description = "audit: never name a near head"
+file = "src/cratekit/analysis/title_audit.py"
+surface = "user"
+tests = ["tests/test_crate_audit.py"]
+old = '''        if kind in (NO_HEAD, NO_HEAD_UNANALYSED) and near_head(title, template=template):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "V1_hand_first"
+description = "classify: read the score, not a person's answer, so a hand No on a tagged row agrees"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_crate_audit.py"]
+old = '''    wants = metadata_cli.VALUE_VOX in metadata_cli.vocal_tag_values(level, None, cut, hand)'''
+new = '''    wants = metadata_cli.VALUE_VOX in metadata_cli.vocal_tag_values(level, None, cut, None)'''
+
+[[rows]]
+id = "V2_no_level"
+description = "classify: a file with no vocal level is sorted as untagged or agreeing, never named"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_crate_audit.py"]
+old = '''    if hand is None and level is None:
+        return NO_LEVEL'''
+new = '''    if False:
+        return NO_LEVEL'''
+
+[[rows]]
+id = "L1_limit_hides_count"
+description = "payload: count the rows to act on off the list, so a limit hides the total"
+file = "src/cratekit/modules/audit_listing.py"
+surface = "user"
+tests = ["tests/test_crate_audit.py"]
+old = '''            "to_act_on": len(wanted),'''
+new = '''            "to_act_on": len(shown),'''
+
+[[rows]]
+id = "M1_majority_refusal"
+description = "audit_vocals: answer ok over a majority of unmapped rows"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_crate_audit.py", "tests/test_paths_resolved.py"]
+old = '''    if found.totals.majority_unmapped:
+        return output.from_cause('''
+new = '''    if False:
+        return output.from_cause('''

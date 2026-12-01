@@ -221,6 +221,10 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U1022: packing for a flight.
         "flight_pack", "fill_stops", "genres_offline", "source_kept_offline",
         "long_flight_lands", "pack_upgrade",
+        # U1009: the Mac's status line.
+        "mac_status",
+        # U1020: the top bar below Safari's status area.
+        "top_inset",
     }
 
 

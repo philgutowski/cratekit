@@ -1,0 +1,125 @@
+name = "u1009"
+pass_kind = "full"
+
+# U1009, a medium card that reads only: the swipe facts the glance and a
+# paired phone read. Rows S are status.py's own guards, G the glance's, V the
+# service's route. The phone's line is the browser scenario's, which the suite
+# does not collect, so it has no row here.
+
+[[rows]]
+id = "S1_nothing_waiting_not_none"
+description = "reason: nothing waiting is no longer none, so a quiet store reads a wait"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py", "tests/test_status_glance.py", "tests/test_swipe_service.py"]
+old = '''    if not held:
+        return NONE
+'''
+new = ''
+
+[[rows]]
+id = "S2_setting_off_ignored"
+description = "reason: the setting off no longer needs a person"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py", "tests/test_status_glance.py", "tests/test_swipe_service.py"]
+old = '''    if not on or not held & _UNATTENDED'''
+new = '''    if not held & _UNATTENDED'''
+
+[[rows]]
+id = "S3_vocals_alone_unattended"
+description = "reason: a vocals answer or a genre alone reads as applied by the next sync"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py"]
+old = '''    if not on or not held & _UNATTENDED or'''
+new = '''    if not on or'''
+
+[[rows]]
+id = "S4_run_kept_off_ignored"
+description = "reason: a run kept as off no longer needs a person"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py"]
+old = ''' or (last is not None and last[0] == auto_apply.OFF):'''
+new = ''':'''
+
+[[rows]]
+id = "S5_other_wait_reads_none"
+description = "reason: a wait for anything but rekordbox or a backup reads none, not needs_person"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    return _BY_RUN_REASON.get(last[1], NEEDS_PERSON)'''
+new = '''    return _BY_RUN_REASON.get(last[1], NONE)'''
+
+[[rows]]
+id = "S6_settled_answers_counted"
+description = "_waiting: count every answer of the four kinds, settled ones too"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py", "tests/test_swipe_service.py"]
+old = '''f"SELECT phone, kind FROM answers WHERE state = ? AND kind IN ({marks})",'''
+new = '''f"SELECT phone, kind FROM answers WHERE state != ? AND kind IN ({marks})",'''
+
+[[rows]]
+id = "S7_last_apply_every_run"
+description = "_last_apply: count every run's applied answers, not the latest run's"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py"]
+old = '''"WHERE applied_by.run_id = ? AND answers.state = ? GROUP BY answers.kind",
+        (run_id, str(answers.State.APPLIED)),'''
+new = '''"WHERE applied_by.run_id != ? AND answers.state = ? GROUP BY answers.kind",
+        ("", str(answers.State.APPLIED)),'''
+
+[[rows]]
+id = "S8_no_store_opened"
+description = "read: no store file is opened anyway, so a library no phone used reads unreadable"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if not path.exists():
+        return quiet()
+'''
+new = ''
+
+[[rows]]
+id = "G1_attention_without_answers"
+description = "attention: swipes-waiting rises on a recorded wait with no answers waiting"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py"]
+old = '''    if isinstance(held, Mapping) and held.get("waiting") and held.get("reason") in SWIPE_ATTENTION:'''
+new = '''    if isinstance(held, Mapping) and held.get("reason") in SWIPE_ATTENTION:'''
+
+[[rows]]
+id = "G2_unreadable_folded_quiet"
+description = "swipe: a store that cannot be read is folded into a quiet swipe"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py"]
+old = '''        return status.read(cfg)
+    except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
+        return _unreadable(exc)'''
+new = '''        return status.read(cfg)
+    except Exception:  # noqa: BLE001
+        return status.quiet()'''
+
+[[rows]]
+id = "V1_every_phones_count"
+description = "status route: waiting counts every phone's answers, not this phone's"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''            "waiting": found["waiting"].get(phone, 0),'''
+new = '''            "waiting": sum(found["waiting"].values()),'''
+
+[[rows]]
+id = "V2_applying_never_said"
+description = "status route: a run under way is never said"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''            "applying": self.runner is not None and self.runner.busy,'''
+new = '''            "applying": False,'''

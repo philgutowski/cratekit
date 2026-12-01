@@ -38,12 +38,27 @@ function cover(id) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="hsl(${hue} 60% 45%)"/><circle cx="150" cy="150" r="90" fill="hsl(${(hue + 90) % 360} 70% 70%)"/></svg>`);
 }
 
+/**
+ * The stylesheet as an iPhone's WebKit reads it, in the given display mode (U1020).
+ * Chromium has no -webkit-touch-callout and does not emulate display-mode, so the
+ * fake serves the two conditions already answered.
+ */
+function webkitCss(mode) {
+  return (css) => {
+    assert.ok(css.includes("@supports (-webkit-touch-callout: none)"), "the stylesheet gates on WebKit");
+    assert.ok(css.includes("(display-mode: browser)"), "the stylesheet gates on the browser display mode");
+    return css.replace("@supports (-webkit-touch-callout: none)", "@supports (display: block)")
+      .replaceAll("(display-mode: browser)", mode === "browser" ? "all" : "not all");
+  };
+}
+
 const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
 
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
   constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false, failAnswers = [],
-    loseReplies = 0, clipBytes = 800, refuseDeal = "" } = {}) {
+    loseReplies = 0, clipBytes = 800, refuseDeal = "", css = null } = {}) {
+    this.css = css;
     this.total = total;
     this.refuseDeal = refuseDeal;
     this.clipBytes = clipBytes;
@@ -58,6 +73,7 @@ class Fake {
     this.log = [];
     this.batches = [];
     this.recorded = [];
+    this.status = { reason: "none", last_apply: null, waiting: 0 };
   }
 
   track(n) {
@@ -79,8 +95,9 @@ class Fake {
     if (!url.pathname.startsWith("/api/")) {
       const file = path.join(WEB, url.pathname === "/" ? "index.html" : url.pathname.slice(1));
       if (!file.startsWith(WEB) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
-      return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || "application/octet-stream",
-        body: fs.readFileSync(file) });
+      let body = fs.readFileSync(file);
+      if (this.css && file.endsWith(".css")) body = this.css(body.toString("utf-8"));
+      return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || "application/octet-stream", body });
     }
     this.log.push({ at, method: request.method(), path: url.pathname, query: url.search });
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -137,6 +154,7 @@ class Fake {
       return json(200, { version: 1, results });
     }
     if (url.pathname === "/api/v1/history") return json(200, { version: 1, answers: this.recorded });
+    if (url.pathname === "/api/v1/status") return json(200, { version: 1, ...this.status });
     return refuse(404, "not-found");
   }
 
@@ -146,7 +164,7 @@ class Fake {
 }
 
 async function open(browser, fake, { paired = true, width = 390, height = 844, scheme = "light", token = TOKEN,
-  origin = ORIGIN, packSize = 0, quota = 0, phone = PHONE } = {}) {
+  origin = ORIGIN, packSize = 0, quota = 0, phone = PHONE, insetTop = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: false });
   await context.route(`${origin}/**`, (route) => fake.handle(route));
   await context.route((url) => !url.href.startsWith(origin) && !url.protocol.startsWith("blob") && !url.protocol.startsWith("data"),
@@ -172,6 +190,10 @@ async function open(browser, fake, { paired = true, width = 390, height = 844, s
     }, quota);
   }
   const page = await context.newPage();
+  if (insetTop !== null) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: insetTop } });
+  }
   page.setDefaultTimeout(8000);
   page.fake = fake;
   page.errors = [];
@@ -308,6 +330,8 @@ async function noted(page, pattern) {
     && !document.querySelector("#pack-fill").disabled, pattern.source, { timeout: 90000 });
   return page.textContent("#storage-note");
 }
+
+const statusText = (page) => page.$eval("#mac-status", (el) => (el.hidden ? "" : el.textContent));
 
 const scenarios = {
   // U1022: packing for a flight, the genres and the source kept offline.
@@ -541,6 +565,44 @@ const scenarios = {
     await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Digging");
     for (let i = 0; i < 200 && (await sourceRows(page, "11")) > 0; i += 1) await page.waitForTimeout(25);
     assert.equal(await sourceRows(page, "11"), 0, "online, the old source's tracks go as before");
+    return page;
+  },
+
+  async mac_status(browser) {
+    // U1009: one line about the Mac, read at start and after each sync; offline,
+    // the last line read and how long ago. Reading it asks the Mac by GET only.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    const now = await page.evaluate(() => Date.now());
+    fake.status = { reason: "none", waiting: 0, last_apply: {
+      at: new Date(now - 2 * 3600 * 1000).toISOString(), run_id: "r1", actor: "app",
+      removed: 9, favourited: 0, genres: 0 } };
+    // Another phone's run under way, with nothing of this phone's waiting, is not said.
+    fake.status = { ...fake.status, applying: true };
+    await startDeck(page);
+    await page.waitForFunction(() => /^Applied 2h ago, removed 9$/.test(document.querySelector("#mac-status").textContent));
+    await packed(page, 40);
+    // A sync's run under way is said, and read again until it ends.
+    fake.status = { reason: "none", waiting: 1, last_apply: null, applying: true };
+    await swipe(page, "dislike");
+    await send(page);
+    await page.waitForFunction(() => document.querySelector("#mac-status").textContent
+      === "Applying your answers on the Mac");
+    fake.status = { reason: "rekordbox_open", waiting: 3, last_apply: null, applying: false };
+    await page.clock.fastForward(6000);
+    await page.waitForFunction(() => document.querySelector("#mac-status").textContent
+      === "Waiting: rekordbox is open. 3 of yours waiting");
+    assert.equal(await page.$eval("#mac-status", (el) => el.dataset.waiting), "true");
+    await offline(page, true);
+    await page.clock.fastForward(3 * 3600 * 1000);
+    await page.reload();
+    await startDeck(page);
+    await page.waitForFunction(() => /\(read 3h ago\)$/.test(document.querySelector("#mac-status").textContent));
+    assert.equal(await statusText(page), "Waiting: rekordbox is open. 3 of yours waiting (read 3h ago)");
+    const asked = fake.log.filter((r) => r.path === "/api/v1/status");
+    assert.ok(asked.length >= 2 && asked.every((r) => r.method === "GET"), "the status is read by GET only");
+    await shot(page, "mac-status");
     return page;
   },
 
@@ -1235,6 +1297,58 @@ const scenarios = {
       await page.close();
     }
     return null;
+  },
+
+  async top_inset(browser) {
+    // U1020: in a Safari tab the top bar keeps below the status area, which reports
+    // no inset there; the Home Screen app and other browsers keep to their inset.
+    const cases = [
+      { mode: "browser", ios: true, inset: 0, top: 62 },
+      { mode: "browser", ios: true, inset: 59, top: 62 },
+      { mode: "browser", ios: true, inset: 70, top: 70 },
+      { mode: "standalone", ios: true, inset: 59, top: 59 },
+      { mode: "standalone", ios: true, inset: 0, top: 0 },
+      { mode: "browser", ios: false, inset: 0, top: 0 },
+      { mode: "browser", ios: false, inset: 47, top: 47 },
+    ];
+    for (const one of cases) {
+      const fake = new Fake({ css: one.ios ? webkitCss(one.mode) : null });
+      const page = await open(browser, fake, { insetTop: one.inset });
+      await startDeck(page);
+      await loaded(page, fake, 3);
+      const report = await page.evaluate(() => {
+        const top = (s) => document.querySelector(s).getBoundingClientRect().top;
+        return { bar: top(".topbar"), source: top("#source-button"), history: top("#history-button"),
+          height: document.querySelector(".topbar").getBoundingClientRect().height,
+          glow: getComputedStyle(document.querySelector("#app"), "::before").position };
+      });
+      const label = `${one.ios ? "Safari" : "Chromium"} ${one.mode}, inset ${one.inset}`;
+      assert.equal(report.bar, one.top, `the top bar starts at ${one.top} in ${label}`);
+      assert.ok(report.source >= one.top + 4 && report.history >= one.top + 4, `the controls sit below ${one.top} in ${label}`);
+      assert.equal(report.height, 52, `the top bar keeps its height in ${label}`);
+      assert.notEqual(report.glow, "fixed", `the glow is no fixed element Safari tints from in ${label}`);
+      if (one.ios && one.mode === "browser" && one.inset === 0) await shot(page, "safari-tab-390");
+      await page.close();
+    }
+    // A short phone in a Safari tab: the short rule still applies and everything fits.
+    const fake = new Fake({ css: webkitCss("browser") });
+    const page = await open(browser, fake, { width: 375, height: 553 });
+    await startDeck(page);
+    await loaded(page, fake, 3);
+    await page.waitForTimeout(300);
+    const report = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const parts = ["#card", "#vocals-yes", "#genre-verify", '.act[data-kind="like"]', "#source-button"];
+      return { bar: box(".topbar"), outside: parts.filter((p) => box(p).bottom > innerHeight + 0.5),
+        cardOverJudge: box("#card").bottom - box("#judge").top, cover: box("#card .cover-wrap").width };
+    });
+    assert.equal(report.bar.top, 62, "the short phone keeps the floor");
+    assert.equal(report.bar.height, 44, "the short phone rule still applies");
+    assert.deepEqual(report.outside, [], "everything is on screen on a short phone");
+    assert.ok(report.cardOverJudge <= 0.5, "the card does not cover the buttons on a short phone");
+    assert.ok(report.cover >= 120, `the cover is still large on a short phone, ${report.cover}`);
+    await shot(page, "safari-tab-375-short");
+    return page;
   },
 
   async screens(browser) {
