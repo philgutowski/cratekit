@@ -95,8 +95,9 @@ prompt nobody saw).
 
 - **Desktop control.** The desktop control tools are present in this session
   (the project's computer use server is off until enabled through `/mcp`),
-  and `request_access` for rekordbox has been granted with the system key combinations rekordbox's
-  quit needs.
+  and `request_access` for rekordbox has been granted with the system key
+  combinations rekordbox's quit needs. The streaming app is not asked for
+  (below).
 - **The library drive.** `ls /Volumes` and `diskutil list external`.
 - **Power.** `pmset -g batt`: on battery the Mac sleeps and unmounts the
   drive under a long job or the night.
@@ -123,9 +124,8 @@ sitting can supply it itself:
 
 - **Supply it.** A stand in the card's brief and CLAUDE.md allow: a
   throwaway AIFF, silent or a click track, for what rekordbox writes; a
-  synthetic file through a verb on a disposable copy; a change on Phillip's
-  account of the kind section 4 allows (on nothing of his own, undone after
-  and read back); an earlier sitting's rows read again; a waiting cloud card
+  synthetic file through a verb on a disposable copy; an earlier sitting's
+  rows read again; a waiting cloud card
   that is in fact landed. Say exactly what the stand in proves, and count it
   toward a card's Done when only where that Done when accepts it. A card
   that names a real track, a real removal, a real night or his ears is not
@@ -134,7 +134,10 @@ sitting can supply it itself:
 - **Needs Phillip.** Hardware he must connect or carry, a choice that is his
   (which real track he will lose, his ear on a vocal, his word on a
   cutover), something he must do in an app the permission system keeps from
-  this session, or new music he chooses, tracks not already in his library.
+  this session (a change on his account of the kind section 4 allows, on
+  nothing of his own, undone after and read back, is one, asked in the
+  batched streaming app step below), or new music he chooses, tracks not
+  already in his library.
 - **Needs the world.** A cloud unit not landed, a rekordbox update, a
   release: name it and leave it; nothing here supplies it.
 
@@ -143,7 +146,10 @@ Readiness asks Phillip for tracks not already in his library, never only
 for new music, and before the plan relies on a playlist he made, the
 session reads its intake against the library: an intake job of that
 playlist, or the pass itself run early, and the plan counts only the tracks
-it reads as not owned. A card that needs files to land is planned on that
+it reads as not owned. An intake job of that playlist holds it out of the
+later sync pass, so that job is then the playlist's intake: its missing
+tracks are taken with `crate intake missing --job JOB_ID`, not left for
+the pass. A card that needs files to land is planned on that
 count before the plan relies on it. Sitting 113 planned two cards on a
 playlist whose six tracks were all owned, and nothing landed.
 
@@ -168,7 +174,8 @@ Wait for his reply before the next step, and check the step took (read the
 drive, run the keychain touch again, list the granted apps) before calling
 it done, by the system's own record where there is one (below). Order the
 steps so the ones that unblock the most come first:
-desktop control, then the drive and power, then the keychain prompts (say
+desktop control, then the drive and power, then the batched streaming app
+step, then the keychain prompts (say
 before running each touch that prompts are coming and to answer Always
 Allow), then choices only he can make. **"Begin", "go", "start with what you
 have" or anything like it ends readiness at once**: record what was not in
@@ -301,8 +308,8 @@ busy on something else, and never another builder's thread (CLAUDE.md, other
 builders share the board).
 
 **Who does what.** The orchestrator alone: desktop control, rekordbox, the
-steps it gives Phillip for the streaming app, the answer `apply` on any gate over the live library or the
-account, `crate backup run`, `crate session ack`, every commit, push, card
+steps it gives Phillip for the streaming app, the answer `apply` on any
+gate over the live library or the account, `crate backup run`, `crate session ack`, every commit, push, card
 comment and card close. Workers: the macOS battery, sweeps and reads on
 copies in the volume copies folder, building a disposable copy with library
 state redirected and driving a verb on it to its gate (answering `abort`
@@ -335,8 +342,10 @@ METHOD-local's attended work section is the procedure. Records reach
 its checks pass, as sittings 112 and 113 did, matching Phillip's rule of a
 pull request per change: the branch is cut from a fresh `main`, takes the
 sitting's records, merges `origin/main` in when it moved (a merge, never a
-rebase or a force), and is merged as a merge commit. Fold each report's draft into the sitting's section of `docs/cutover.md`, or
-the card's own file where its brief names one. Then post on the card,
+rebase or a force), and is merged as a merge commit; a card's Progress
+comment and its close follow that merge. Fold each report's draft into the
+sitting's section of `docs/cutover.md`, or the card's own file where its
+brief names one. Once the record branch is merged, post on the card,
 headed `Progress` and naming the record's commit:
 
     gh api -X POST repos/<owner>/<repo>/issues/N/comments -F body=@file.md
@@ -433,7 +442,9 @@ at readiness).** Where a card says Phillip should act in an app, the choice
 is the session's: pick the safest candidate the card allows (one on no
 playlist of his own and not among his favourites), note it, give him the
 change and its undo in the batched step readiness asks, run the check with
-rekordbox gone, then read the check once more after his undo to show it. Never buy, delete, unfollow, or send anything
+rekordbox gone, then read the check once more after his undo to show it.
+An undo he never confirms is recorded and named in the closing report as
+his. Never buy, delete, unfollow, or send anything
 outside the project.
 
 **A rehearsal of an account write stops at its gate.** A disposable copy
@@ -490,10 +501,6 @@ purchase or a seller he has not registered.
    is still at the Mac, so a prompt the night would meet at its hour is
    answered now. The library drive stays attached and the Mac awake for a
    night a card waits on, and the closing report says so.
-4b. **A step that logs out, restarts or quits the session's host is the sitting's last**,
-   after the record, the cards and the keychain hand off, so nothing waits
-   unrecorded behind it (a log out check is one). The closing report names
-   it as the step Phillip takes after reading the report.
 5. Every worker launched has exited and its report is folded in; STATE.md
    lists no order still running.
 6. Bring STATE.md to its end state, its next step reading
@@ -505,3 +512,8 @@ purchase or a seller he has not registered.
    short list only he can do (hardware, a removal of his choosing, anything
    the permission system refused), each with the one step it needs. Post a
    final macOS notification that the sitting is done.
+7. **A step that logs out, restarts or quits the session's host is the sitting's last**,
+   after the record, the cards, the keychain hand off, every worker exited
+   and STATE.md at its end state, so nothing waits unrecorded behind it (a
+   log out check is one). The closing report names it as the step Phillip
+   takes after reading the report.

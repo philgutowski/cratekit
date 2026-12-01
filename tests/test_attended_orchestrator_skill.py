@@ -404,18 +404,36 @@ def test_new_music_is_checked_before_a_sitting_plans_on_it(text):
     assert "tracks not already in his library" in new
     assert "reads its intake against the library" in new
     assert "before the plan relies on it" in new
+    assert "an intake job of that playlist, or the pass itself run early" in new
+    # The early job holds the playlist out of the pass, so it is the intake.
+    assert "holds it out of the later sync pass" in new
+    assert "`crate intake missing --job JOB_ID`" in new
 
 
 def test_the_streaming_app_is_phillips_and_its_steps_are_batched(text, flat):
     """U1029: desktop control refuses the streaming app by policy, with no override."""
     app = _section(text, "**The streaming app is Phillip's.**")
     assert "Desktop control refuses it by policy, with no override" in app
+    assert "Readiness says so, and batches every account playlist edit" in app
     assert "into as few steps as it can" in app
     assert "none waits on him later" in app
     # No line still sends desktop control into the streaming app.
     assert "desktop control for rekordbox, the streaming app" not in flat
     assert "the streaming app and every app dialog need it" not in flat
     assert "(the orchestrator, with desktop control)" not in flat
+    # Neither the access check nor the orchestrator's list puts it back.
+    access = flat[flat.index("**Desktop control.**") : flat.index("**The library drive.**")]
+    assert "streaming app" not in access.replace("The streaming app is not asked for", "")
+    who = _section(text, "**Who does what.**")
+    orchestrator = who[: who.index("Workers:")]
+    assert "rekordbox, the streaming app" not in orchestrator
+    assert "the steps it gives Phillip for the streaming app" in orchestrator
+    account = _section(text, "**Checks that need a change on Phillip's account")
+    assert "give him the change and its undo in the batched step readiness asks" in account
+    assert "make the change, run the check" not in account
+    assert "An undo he never confirms is recorded" in account
+    triage = flat[flat.index("**Supply it.**") : flat.index("**Needs Phillip.**")]
+    assert "account" not in triage
 
 
 def test_a_step_for_his_hands_is_a_numbered_list_of_single_actions(text):
@@ -444,13 +462,20 @@ def test_a_step_that_ends_the_host_is_the_sittings_last(text):
     last = _section(
         text, "**A step that logs out, restarts or quits the session's host is the sitting's last**"
     )
-    assert "after the record, the cards and the keychain hand off" in last
+    assert "after the record, the cards, the keychain hand off, every worker exited" in last
+    assert "STATE.md at its end state" in last
+    # It is the list's last item, after the closing report.
+    assert text.rindex("A step that logs out") > text.index("Bring STATE.md to its end state")
 
 
 #: The one sentence section 3 and METHOD-local's attended work section share (U1029).
 RECORD_ROUTE = (
     "Records reach `main` by a record branch and its pull request, merged by the "
-    "session once its checks pass"
+    "session once its checks pass, as sittings 112 and 113 did, matching Phillip's "
+    "rule of a pull request per change: the branch is cut from a fresh `main`, takes "
+    "the sitting's records, merges `origin/main` in when it moved (a merge, never a "
+    "rebase or a force), and is merged as a merge commit; a card's Progress comment "
+    "and its close follow that merge."
 )
 
 
