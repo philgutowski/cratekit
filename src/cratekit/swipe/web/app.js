@@ -27,7 +27,8 @@ let sheetReturn = "deck";
 // The pack and the outbox are separate stores: a clip leaves the phone only when
 // the Mac's reply to the answers names its answer as recorded.
 const pack = new Pack({ onChange: () => queue.fill() });
-const outbox = new Outbox({ onChange: renderBadge, onReadBack: (results) => pack.readBack(results).catch(() => 0) });
+const outbox = new Outbox({ onChange: renderBadge, onReadBack: (results) => pack.readBack(results).catch(() => 0)
+  .finally(() => { refreshStatus(); }) });
 const queue = new TrackQueue({ pack, onChange: renderDeck, source: source.id });
 
 function readSource() {
@@ -101,6 +102,7 @@ $("#start-button").addEventListener("click", () => {
   audio.play().catch(() => {});
   show("deck");
   queue.reset(source.id);
+  refreshStatus();
 });
 
 // The deck.
@@ -502,6 +504,91 @@ async function showStorage() {
   }
 }
 
+// The Mac's status (U1009): one line, read at start, after each sync and back
+// online, and kept, so offline it shows the last line read and how long ago.
+
+const STATUS_KEY = "swipe.status";
+// While a run is under way, the status is read again this often until it ends.
+const STATUS_AGAIN_MS = 5000;
+const WAITS = {
+  rekordbox_open: "Waiting: rekordbox is open",
+  backup_stale: "Waiting: a backup is due",
+  needs_person: "Waiting: the Mac needs a person",
+};
+
+function ago(ms) {
+  const minutes = Math.floor(Math.max(0, ms) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
+}
+
+// Only this phone's own answers under way are said as applying: a run another
+// phone started is the Mac's business, as its reason is.
+function applyingMine(facts, fresh) {
+  return Boolean(facts.applying && fresh && Number(facts.waiting));
+}
+
+function statusLine(facts, now, fresh) {
+  const mine = Number(facts.waiting) || 0;
+  if (applyingMine(facts, fresh)) return "Applying your answers on the Mac";
+  // The reason is the Mac's, over every phone's answers: said here only when
+  // this phone has answers of its own waiting.
+  let line = mine ? WAITS[facts.reason] || "" : "";
+  const last = facts.last_apply;
+  if (!line && last) {
+    const at = Date.parse(last.at);
+    line = Number.isNaN(at) ? "Applied" : `Applied ${ago(now - at)}`;
+    if (last.removed) line += `, removed ${last.removed}`;
+    if (last.favourited) line += `, favourited ${last.favourited}`;
+    if (last.genres) line += `, ${last.genres} genres written`;
+  }
+  if (!line) line = "Nothing applied yet";
+  if (mine) line += `. ${mine} of yours waiting`;
+  return line;
+}
+
+function readStatus() {
+  try {
+    const held = JSON.parse(localStorage.getItem(STATUS_KEY) || "null");
+    if (held && held.facts && typeof held.readAt === "number") return held;
+  } catch { /* none kept */ }
+  return null;
+}
+
+let heldStatus = readStatus();
+
+function renderStatus(fresh) {
+  const element = $("#mac-status");
+  const held = heldStatus;
+  if (!held) { element.hidden = true; return; }
+  const now = Date.now();
+  element.textContent = statusLine(held.facts, now, fresh) + (fresh ? "" : ` (read ${ago(now - held.readAt)})`);
+  element.dataset.waiting = String(Boolean(WAITS[held.facts.reason] && Number(held.facts.waiting))
+    && !applyingMine(held.facts, fresh));
+  element.hidden = false;
+}
+
+async function refreshStatus() {
+  if (!api.session.paired()) return;
+  try {
+    const reply = await api.status();
+    const facts = { reason: String(reply.reason || "none"), last_apply: reply.last_apply || null,
+      waiting: Number(reply.waiting) || 0, applying: reply.applying === true };
+    heldStatus = { facts, readAt: Date.now() };
+    try { localStorage.setItem(STATUS_KEY, JSON.stringify(heldStatus)); } catch { /* this page only */ }
+    renderStatus(true);
+    clearTimeout(refreshStatus.timer);
+    if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+  } catch {
+    renderStatus(false);
+    // A blip while a run is under way is read again, never left on the run before.
+    clearTimeout(refreshStatus.timer);
+    if (heldStatus && heldStatus.facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
+  }
+}
+
 // Offline: the app's files from the service worker, the deck from the pack.
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -511,6 +598,7 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 pack.prune(new Set(outbox.items.map((one) => one.answer.id))).catch(() => 0);
 window.addEventListener("online", () => {
   outbox.flush();
+  refreshStatus();
   if (app.dataset.screen === "deck") queue.revive();
 });
 

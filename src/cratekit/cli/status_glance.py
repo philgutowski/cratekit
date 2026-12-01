@@ -13,7 +13,10 @@ projection of facts other verbs already compute, never a probe of its own:
 * ``gates`` reads the run records ``crate run show`` reads, with ``old`` from
   :func:`gates.old_gate`, the predicate ``crate run retire`` acts on;
 * ``night`` is :func:`sync_night.settle` over :func:`sync_night.read_status`,
-  exactly as ``crate sync night --last`` reads it.
+  exactly as ``crate sync night --last`` reads it;
+* ``swipe`` is :func:`cratekit.swipe.status.read`, the facts a paired phone's
+  status line reads from the same function (U1009): each phone's answers
+  waiting, the last apply, and why answers wait.
 
 A source that cannot be read is ``{"unreadable": "<message>"}`` in its own key
 and makes ``attention`` read ``fail``; it is never shown as empty, none or
@@ -46,7 +49,13 @@ UNREADABLE = "unreadable"
 
 #: ``attention``'s words, most urgent first; the first that holds is the answer.
 FAIL, GATE, RUNNING, BACKUP_DUE, OK = "fail", "gate", "running", "backup-due", "ok"
-ATTENTION: tuple[str, ...] = (FAIL, GATE, RUNNING, BACKUP_DUE, OK)
+#: A phone's answers wait for something a person at the Mac can clear (U1009).
+SWIPES_WAITING = "swipes-waiting"
+ATTENTION: tuple[str, ...] = (FAIL, GATE, RUNNING, BACKUP_DUE, SWIPES_WAITING, OK)
+
+#: The swipe waiting reasons that raise ``attention``: rekordbox left open, a
+#: backup gone stale. Any other wait is said on the phone and in ``swipe``.
+SWIPE_ATTENTION: frozenset[str] = frozenset({"rekordbox_open", "backup_stale"})
 
 #: How ``rekordbox`` reads when the process scan answered.
 CLOSED, OPEN, UNKNOWN = "closed", "open", "unknown"
@@ -64,7 +73,7 @@ REKORDBOX_KEY = "rekordbox"
 
 #: The keys every glance carries; ``attention`` is derived from the rest.
 KEYS: tuple[str, ...] = (
-    "version", "attention", "backup", REKORDBOX_KEY, "jobs_running", "gates", "night",
+    "version", "attention", "backup", REKORDBOX_KEY, "jobs_running", "gates", "night", "swipe",
 )
 
 
@@ -237,6 +246,21 @@ def night(cfg: config.Config) -> dict[str, Any] | None:
     }
 
 
+def swipe(cfg: config.Config) -> dict[str, Any]:
+    """The swipe facts, :func:`cratekit.swipe.status.read`, the phone's own reader.
+
+    Imported here, as :func:`night` imports its verb, so loading ``crate status``
+    does not load the swipe module. A store that cannot be read is unreadable;
+    no store yet is nothing waiting, and nothing is created.
+    """
+    from cratekit.swipe import status  # noqa: PLC0415 - the phone's own reader
+
+    try:
+        return status.read(cfg)
+    except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
+        return _unreadable(exc)
+
+
 # ---------------------------------------------------------------------------
 # The one word
 # ---------------------------------------------------------------------------
@@ -266,7 +290,8 @@ def attention(found: Mapping[str, Any]) -> str:
     ``fail`` when any source could not be read, or a backup completion is
     recorded ahead of now, which doctor fails since it satisfies every freshness
     test. ``backup-due`` when a portion is five days old or more, or its age is
-    unknown, since could not tell is never fresh enough.
+    unknown, since could not tell is never fresh enough. ``swipes-waiting`` when
+    a phone's answers wait because rekordbox was open or a backup stale.
     """
     portions = _portions(found)
     future = str(backup_facts.AgeState.RECORDED_IN_THE_FUTURE)
@@ -281,6 +306,9 @@ def attention(found: Mapping[str, Any]) -> str:
         age = one.get("age_seconds")
         if one.get("state") != str(backup_facts.AgeState.KNOWN) or age is None or age >= limit:
             return BACKUP_DUE
+    held = found.get("swipe")
+    if isinstance(held, Mapping) and held.get("waiting") and held.get("reason") in SWIPE_ATTENTION:
+        return SWIPES_WAITING
     return OK
 
 
@@ -300,6 +328,7 @@ def glance(
         "jobs_running": jobs_running(cfg),
         "gates": gate_runs(older_than=older_than, now=moment),
         "night": night(cfg),
+        "swipe": swipe(cfg),
     }
     found["attention"] = attention(found)
     return {key: found[key] for key in KEYS}
@@ -318,6 +347,8 @@ __all__ = [
     "OPEN",
     "REKORDBOX_KEY",
     "RUNNING",
+    "SWIPES_WAITING",
+    "SWIPE_ATTENTION",
     "UNKNOWN",
     "UNREADABLE",
     "VERSION",
@@ -329,4 +360,5 @@ __all__ = [
     "jobs_running",
     "night",
     "rekordbox_state",
+    "swipe",
 ]

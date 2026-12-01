@@ -62,6 +62,15 @@ DIP_MIN_SECONDS = 8.0
 #: of the track: the middle, away from the intro and the outro.
 LOUDEST_FROM = 0.30
 LOUDEST_TO = 0.70
+#: How far, in decibel frames (a window's summed level), a later window must
+#: rise above an earlier one to be the loudest. Windows equal in the audio sum
+#: to bits that differ by platform, since the convolution rounds differently on
+#: each, so an exact maximum let a later window win on one platform and not on
+#: another (U1016). Rounding sits near 1e-11 here, far under this. Real
+#: windows can sit closer than this too, and the earlier one then wins, but a
+#: thousandth of a decibel frame over a sixty frame window is far below
+#: anything a listener hears.
+LOUDEST_TIE_DB = 1e-3
 
 #: The rules an answer names, so a listener can judge the detector by rule.
 RULE_DROP = "drop"
@@ -181,7 +190,9 @@ def _loudest_start(curve: Any, duration: float) -> float:
     """The start, in seconds, of the loudest clip lying wholly in the middle.
 
     A track too short for a clip to fit between the two fractions starts at
-    the first of them.
+    the first of them. Windows within :data:`LOUDEST_TIE_DB` of the loudest
+    count as equal and the first of them wins, so the answer is the same on
+    every platform however the last bits of the sums round.
     """
     import numpy as np
 
@@ -191,9 +202,9 @@ def _loudest_start(curve: Any, duration: float) -> float:
     last = len(curve) - width
     highest = min(max(highest, lowest), last)
     lowest = min(lowest, highest)
-    sums = np.convolve(curve, np.ones(width), mode="valid")
-    # argmax takes the first of equal windows, so the answer is fixed.
-    best = lowest + int(np.argmax(sums[lowest : highest + 1]))
+    sums = np.convolve(curve, np.ones(width), mode="valid")[lowest : highest + 1]
+    loudest = float(sums.max())
+    best = lowest + int(np.flatnonzero(sums >= loudest - LOUDEST_TIE_DB)[0])
     return best * FRAME_SECONDS
 
 

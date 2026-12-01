@@ -1,0 +1,38 @@
+name = "u1016"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_plain_argmax"
+description = "_loudest_start: back to plain argmax, so rounding picks a later equal window"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''    best = lowest + int(np.flatnonzero(sums >= loudest - LOUDEST_TIE_DB)[0])'''
+new = '''    best = lowest + int(np.argmax(sums))'''
+
+[[rows]]
+id = "M2_zero_tolerance"
+description = "LOUDEST_TIE_DB: zero, an exact maximum again"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''LOUDEST_TIE_DB = 1e-3'''
+new = '''LOUDEST_TIE_DB = 0.0'''
+
+[[rows]]
+id = "M3_wide_tolerance"
+description = "LOUDEST_TIE_DB: ten decibel frames, wide enough to pass over a real louder window"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''LOUDEST_TIE_DB = 1e-3'''
+new = '''LOUDEST_TIE_DB = 10.0'''
+
+[[rows]]
+id = "M4_last_of_ties"
+description = "_loudest_start: the last window within the tolerance rather than the first"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''    best = lowest + int(np.flatnonzero(sums >= loudest - LOUDEST_TIE_DB)[0])'''
+new = '''    best = lowest + int(np.flatnonzero(sums >= loudest - LOUDEST_TIE_DB)[-1])'''

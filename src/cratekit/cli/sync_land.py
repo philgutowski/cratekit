@@ -55,7 +55,7 @@ from cratekit.cli.tail import (
     TAIL,
 )
 from cratekit.core import config, jobs, rb_writer, staging_lock
-from cratekit.core.cause import CratekitError, Outcome, rebuilt, refuse
+from cratekit.core.cause import Cause, CratekitError, Outcome, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle avoidance for typing only
@@ -414,22 +414,78 @@ def _vocals(ctx: Context, report: _Pass, cfg: config.Config) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _held(envelope: dict[str, Any]) -> set[str]:
+    """The check keys of every source whose write half refused for want of an export."""
+    not_queued = tail.summary_of(envelope).get("not_queued") or {}
+    return {f"sync.{source}" for source, reason in not_queued.items() if reason == OUTBOUND_UNASKED}
+
+
+def _failing(envelope: dict[str, Any]) -> list[dict[str, Any]]:
+    """The failing check rows ``envelope`` carries."""
+    data = envelope.get("data") or {}
+    checks = (data.get("checks") or ()) if isinstance(data, dict) else ()
+    return [c for c in checks if isinstance(c, dict) and c.get("status") == "fail"]
+
+
+def _queued_nothing(report: _Pass, stop: tail.Stop) -> dict[str, Any]:
+    """``sync all``'s refusal read without the unasked write's, the pass's own choice (U1014).
+
+    ``sync all`` raises its first refusal when it queued nothing, carrying its
+    report, every refusal and its warnings. When that refusal is the
+    favourites write half's, which this verb never hands an export, the step
+    is decided from what remains: another source's refusal stops the pass,
+    named as its own; another failing row stops it as it came; nothing else
+    is the no op ``sync all`` would have given, its warnings kept. A refusal
+    this cannot read is raised as it came.
+    """
+    cause = stop.error.cause
+    detail = cause.detail or {}
+    sources = detail.get("sources")
+    refusals = detail.get("refusals")
+    warnings = detail.get("warnings")
+    if (
+        cause.reason != OUTBOUND_UNASKED
+        or not isinstance(sources, dict)
+        or not isinstance(refusals, list)
+        or not isinstance(warnings, list)
+    ):
+        raise stop
+    envelope: dict[str, Any] = {"outcome": str(Outcome.NO_OP), "data": sources}
+    held = _held(envelope)
+    if not held or tail.summary_of(envelope).get("queued") != 0:
+        raise stop
+    others = [r for r in refusals if not isinstance(r, dict) or r.get("reason") != OUTBOUND_UNASKED]
+    if others:
+        try:
+            other = Cause.from_json(others[0])
+        except (KeyError, TypeError, ValueError, AttributeError):
+            raise stop from None
+        named = dataclasses.replace(
+            other, detail={**dict(other.detail or {}), "sources": sources}
+        ).at(report.namespace)
+        if named.code in gates.GATE_CODES:
+            raise tail.Attend(SYNC, ["sync", "all"], named)
+        raise tail.Stop.of(SYNC, named)
+    # A FAILING ROW WITH NO REFUSAL BEHIND IT, such as a hearts listing that came
+    # back short, still stops the pass as it did before (U1014).
+    if any(check.get("key") not in held for check in _failing(envelope)):
+        raise stop
+    for warning in warnings:
+        if isinstance(warning, dict) and warning.get("code"):
+            report.warnings.append(
+                {"code": str(warning["code"]), "message": f"{SYNC}: {warning.get('message', '')}"}
+            )
+    return envelope
+
+
 def _lift_failed_checks(report: _Pass, envelope: dict[str, Any]) -> None:
     """The pass's own failing checks, carried whole so a shortfall is read once.
 
     The favourites write half's refusal is left out and said once as a note,
     since it fails every pass by this verb's choice.
     """
-    data = envelope.get("data") or {}
-    not_queued = tail.summary_of(envelope).get("not_queued") or {}
-    held = {
-        f"sync.{source}"
-        for source, reason in not_queued.items()
-        if reason == OUTBOUND_UNASKED
-    }
-    for check in (data.get("checks") or ()) if isinstance(data, dict) else ():
-        if not isinstance(check, dict) or check.get("status") != "fail":
-            continue
+    held = _held(envelope)
+    for check in _failing(envelope):
         if check.get("key") in held:
             continue
         report.checks.append(dict(check))
@@ -562,9 +618,14 @@ def _sync(report: _Pass, cfg: config.Config) -> str | None:
     """Run ``sync all`` and return the pass's run, or None when there is none to take.
 
     When it queued nothing, a single earlier pass with open intake jobs is
-    taken; several are a person's choice and are named.
+    taken; several are a person's choice and are named. The favourites write
+    half's refusal is read out of a ``sync all`` that queued nothing, and the
+    step decided from what remains (U1014).
     """
-    envelope = tail.required(report, SYNC, ["sync", "all"])
+    try:
+        envelope = tail.required(report, SYNC, ["sync", "all"])
+    except tail.Stop as stop:
+        envelope = _queued_nothing(report, stop)
     _lift_failed_checks(report, envelope)
     summary = tail.summary_of(envelope)
     run_id = str(summary.get("run_id") or envelope.get("run_id") or "")
