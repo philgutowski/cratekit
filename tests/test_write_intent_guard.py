@@ -289,3 +289,39 @@ def test_an_intent_decided_at_run_time_is_unfollowed_never_passed(tmp_path):
     assert [(end.where, end.commit) for end in trace.unfollowed] == [
         ("cratekit.planted:write", "cratekit.planted:write")
     ]
+
+
+def test_a_named_function_passed_as_a_callback_is_followed(tmp_path):
+    trace = _planted(
+        tmp_path,
+        """
+        def _write(db):
+            rb_writer.commit_guarded(db)
+
+
+        def reading(cfg, apply):
+            db = rb_writer.open_db(cfg=cfg)
+            return apply(db)
+
+
+        def planned(cfg):
+            return reading(cfg, _write)
+        """,
+    )
+    assert _blamed(trace) == ["cratekit.planted:reading"]
+
+
+def test_a_writer_re_exported_through_another_module_is_followed(tmp_path):
+    """The caller names the writer where a second module re exports it, as land_cli does."""
+    root = tmp_path / "src" / "cratekit"
+    _planted(tmp_path, "")
+    (root / "helpers.py").write_text(
+        "from cratekit.core import rb_writer\n\n\ndef write(db):\n    rb_writer.commit_guarded(db)\n"
+    )
+    (root / "shim.py").write_text("from cratekit.helpers import write\n")
+    (root / "planted.py").write_text(
+        "from cratekit.core import rb_writer\nfrom cratekit.shim import write\n\n\n"
+        "def route(cfg):\n    write(rb_writer.open_db(cfg=cfg))\n"
+    )
+    trace = intent.trace(root.parent)
+    assert _blamed(trace) == ["cratekit.planted:route"] and trace.unfollowed == []
