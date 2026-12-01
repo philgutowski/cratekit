@@ -46,6 +46,13 @@ final class StatusModel: ObservableObject {
 
     var icon: StatusIcon { StatusIcon(state) }
     var lines: [MenuLine] { StatusMenu.lines(for: state) }
+    /// Each phone's answers waiting, or why they could not be read: a failed
+    /// status call is said, never shown as not read yet.
+    var swipeWaiting: Readable<SwipeFacts>? {
+        if let current = state.current { return current.glance.swipe }
+        if let failure = state.failure { return .unreadable(failure.message) }
+        return nil
+    }
 
     init() {
         ticking = Task { [weak self] in
@@ -85,7 +92,7 @@ struct StatusMenuView: View {
             }
         }
         Divider()
-        SwipeMenuView(model: swipe, waiting: model.state.current?.glance.swipe)
+        SwipeMenuView(model: swipe, waiting: model.swipeWaiting)
         Divider()
         Button("Refresh") {
             Task { await model.refresh() }

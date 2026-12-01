@@ -24,6 +24,10 @@ public actor SwipePanel {
     public private(set) var state = SwipePanelState()
     /// Every call made, in order, for the tests.
     public private(set) var calls: [VerbCall] = []
+    /// The phones calls started, and the latest whose list was kept, so a
+    /// read that started before a revoke never brings back the list it changed.
+    private var phonesStarted = 0
+    private var phonesKept = 0
 
     public init(run: @escaping Run) {
         self.run = run
@@ -45,20 +49,43 @@ public actor SwipePanel {
     @discardableResult
     public func refresh() async -> SwipePanelState {
         state.service = ServiceReading.loaded(await call(SwipeVerbs.service))
-        state.phones = PhoneList.loaded(await call(SwipeVerbs.phones))
+        let started = startPhones()
+        keepPhones(PhoneList.loaded(await call(SwipeVerbs.phones)), started: started)
         return state
     }
+
+    /// Read the service alone, as Install and Restart do after they run.
+    @discardableResult
+    public func refreshService() async -> SwipePanelState {
+        state.service = ServiceReading.loaded(await call(SwipeVerbs.service))
+        return state
+    }
+
+    private func startPhones() -> Int {
+        phonesStarted += 1
+        return phonesStarted
+    }
+
+    private func keepPhones(_ phones: Loaded<[PairedPhone]>, started: Int) {
+        guard started > phonesKept else { return }
+        phonesKept = started
+        state.phones = phones
+    }
+
+    /// The port the service was last read on, nil when it was not read.
+    private var port: Int? { state.service.value?.port }
 
     /// Run a phones verb that changes one phone; its envelope lists the phones
     /// after the change, so the list is what the verb said, never a guess.
     private func changePhone(_ verb: VerbCall, named: String) async -> SwipePanelState {
         state.actionProblem = nil
+        let started = startPhones()
         let result = await call(verb)
         switch SwipeVerbs.data(result, verb: named) {
         case .failure(let problem):
             state.actionProblem = problem.message
         case .success:
-            state.phones = PhoneList.loaded(result, verb: named)
+            keepPhones(PhoneList.loaded(result, verb: named), started: started)
         }
         return state
     }
@@ -75,27 +102,29 @@ public actor SwipePanel {
         await changePhone(SwipeVerbs.neverRemoves(phone, on), named: "swipe phones --cap")
     }
 
-    /// Install the login item, then read the service again.
+    /// Install the login item on the port last read, then read the service again.
     @discardableResult
     public func install() async -> SwipePanelState {
         state.actionProblem = nil
-        if case .failure(let problem) = SwipeVerbs.data(await call(SwipeVerbs.install), verb: "swipe serve --install") {
+        if case .failure(let problem) = SwipeVerbs.data(await call(SwipeVerbs.install(port: port)), verb: "swipe serve --install") {
             state.actionProblem = problem.message
         }
         state.service = ServiceReading.loaded(await call(SwipeVerbs.service))
         return state
     }
 
-    /// Uninstall the login item and install it again, then read the service.
-    /// There is no restart verb; an uninstall that fails installs nothing.
+    /// Uninstall the login item and install it again on the port it was read
+    /// on, then read the service. There is no restart verb; an uninstall that
+    /// fails installs nothing.
     @discardableResult
     public func restart() async -> SwipePanelState {
         state.actionProblem = nil
+        let port = self.port
         let out = SwipeVerbs.data(await call(SwipeVerbs.uninstall), verb: "swipe serve --uninstall")
         if case .failure(let problem) = out {
             state.actionProblem = problem.message
         } else if case .failure(let problem) = SwipeVerbs.data(
-            await call(SwipeVerbs.install), verb: "swipe serve --install") {
+            await call(SwipeVerbs.install(port: port)), verb: "swipe serve --install") {
             state.actionProblem = problem.message
         }
         state.service = ServiceReading.loaded(await call(SwipeVerbs.service))

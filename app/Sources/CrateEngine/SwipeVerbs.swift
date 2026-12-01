@@ -18,8 +18,12 @@ public enum Loaded<Value: Equatable & Sendable>: Equatable, Sendable {
 public enum SwipeVerbs {
     /// The login item, launchd, the port and the Tailscale name, writing nothing.
     public static let service = VerbCall(["swipe", "serve", "--installed"], timeout: 30)
-    /// Install the login item; the same one loaded already is a no op.
-    public static let install = VerbCall(["swipe", "serve", "--install"], timeout: 60)
+    /// Install the login item on `port`, the one the service is read on, so
+    /// Restart and a reinstall keep the port the phone's front points at; nil
+    /// takes crate's default, for a Mac with no login item read yet.
+    public static func install(port: Int?) -> VerbCall {
+        VerbCall(["swipe", "serve", "--install"] + (port.map { ["--port", String($0)] } ?? []), timeout: 60)
+    }
     /// Boot the login item out and delete its plist, the first half of Restart.
     public static let uninstall = VerbCall(["swipe", "serve", "--uninstall"], timeout: 60)
     /// Every phone ever paired, with its cap and when it last synced.

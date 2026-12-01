@@ -4,8 +4,7 @@ import SwiftUI
 
 /// The swipe service, the paired phones and pairing, in the menu (U1011).
 ///
-/// Read when the menu opens, never on the minute, so a closed menu runs no
-/// swipe verb. Each action runs one existing `crate` verb, then shows what
+/// Read at launch and when the menu opens, never on the minute. Each action runs one existing `crate` verb, then shows what
 /// that verb said.
 @MainActor
 final class SwipeModel: ObservableObject {

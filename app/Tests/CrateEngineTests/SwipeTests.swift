@@ -186,21 +186,45 @@ final class SwipeTests: XCTestCase {
         let fake = FakeCrate()
         let ok = Self.result("{\"checks\": [], \"summary\": {}}")
         fake.answer(SwipeVerbs.uninstall.arguments, ok, Self.result("{}", cause: Self.refusal, status: 2))
-        fake.answer(SwipeVerbs.install.arguments, ok)
-        fake.answer(SwipeVerbs.service.arguments,
-                    Self.result(Self.service(installed: true, loaded: "loaded", answering: true)),
-                    Self.result(Self.service(installed: true, loaded: "loaded", answering: true)))
+        fake.answer(SwipeVerbs.install(port: 9000).arguments, ok)
+        let on9000 = Self.service(installed: true, loaded: "loaded", answering: true)
+            .replacingOccurrences(of: "8473", with: "9000")
+        fake.answer(SwipeVerbs.service.arguments, Self.result(on9000), Self.result(on9000), Self.result(on9000))
         let swipe = panel(fake)
+        await swipe.refreshService()
         let first = await swipe.restart()
         XCTAssertNil(first.actionProblem)
         XCTAssertEqual(first.service.value?.state, .answering)
         let second = await swipe.restart()
         XCTAssertNotNil(second.actionProblem)
         let calls = await swipe.calls.map(\.arguments)
+        // Restart keeps the port the service was read on, never crate's default.
         XCTAssertEqual(calls, [
-            SwipeVerbs.uninstall.arguments, SwipeVerbs.install.arguments, SwipeVerbs.service.arguments,
+            SwipeVerbs.service.arguments,
+            SwipeVerbs.uninstall.arguments, ["swipe", "serve", "--install", "--port", "9000"],
+            SwipeVerbs.service.arguments,
             SwipeVerbs.uninstall.arguments, SwipeVerbs.service.arguments,
         ])
+    }
+
+    func testAReadStartedBeforeARevokeNeverBringsTheRevokedPhoneBack() async throws {
+        let fake = FakeCrate()
+        let gate = DispatchSemaphore(value: 0)
+        let slow = SwipePanel(run: { call in
+            if call.arguments == SwipeVerbs.phones.arguments { gate.wait() }
+            return fake.run(call)
+        })
+        fake.answer(SwipeVerbs.service.arguments, Self.result(Self.service(installed: true, loaded: "loaded", answering: true)))
+        fake.answer(SwipeVerbs.phones.arguments, Self.result(Self.phones([Self.phone("p1", "Pixel"), Self.phone("p2", "iPad")])))
+        fake.answer(["swipe", "phones", "--revoke", "p1"], Self.result(Self.phones([
+            Self.phone("p1", "Pixel", revoked: "\"2026-01-03T00:00:00Z\""), Self.phone("p2", "iPad")])))
+        let reading = Task { await slow.refresh() }
+        while !(await slow.calls.contains(SwipeVerbs.phones)) { await Task.yield() }
+        let revoked = await slow.revoke("p1")
+        XCTAssertEqual(revoked.phones.value?.map(\.phone), ["p2"])
+        gate.signal()
+        let after = await reading.value
+        XCTAssertEqual(after.phones.value?.map(\.phone), ["p2"], "the older read brought the revoked phone back")
     }
 
     // MARK: pairing

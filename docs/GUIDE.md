@@ -317,7 +317,7 @@ for it, since their record is on that volume. It only reads, and
 ### The menu bar app
 
 The menu bar app under `app/` shows that glance, and nothing it does not say
-(U966). It is not yet ready to install; until it is, `crate status` is the
+(U966), and below it the swipe menu, read from the swipe verbs (U1011). It is not yet ready to install; until it is, `crate status` is the
 same reading. Its icon is one shape per `attention` word: a check for `ok`, a
 raised hand for `gate`, circling arrows for `running`, a drive with an
 exclamation mark for `backup-due`, a phone for `swipes-waiting` and a
@@ -341,16 +341,16 @@ that is not an envelope, or no answer within 30 seconds) turns the icon to
 last good reading under the time it was read, never as the current one. Each
 call keeps a run record, as every verb does.
 
-Below the status, the swipe menu (U1011) shows the phone's side, read when
-the menu opens and never on the minute, each fact from a verb under
+Below the status, the swipe menu (U1011) shows the phone's side, read at
+launch and when the menu opens and never on the minute, each fact from a verb under
 `--output json`. The swipe row reads `crate swipe serve --installed`: the
 service answering on its port, installed and not answering, or no login item
 installed, with any way the login item differs from what this build writes,
 and the address Tailscale gives the Mac, or why there is none. It offers
 Install the swipe service when no login item is there (`crate swipe serve
 --install`) and Restart the swipe service when one is, which runs
-`--uninstall` and then `--install`, installing nothing when the uninstall
-refuses. Phones lists each phone `crate swipe phones` lists that is not
+`--uninstall` and then `--install` on the port the service was read on,
+installing nothing when the uninstall refuses. Phones lists each phone `crate swipe phones` lists that is not
 revoked, with when it last synced and its answers waiting, from the glance;
 each phone's submenu has Never removes, which sets its cap to `mark` when on
 and `remove` when off (`crate swipe phones --cap`), and Revoke (`--revoke`).
