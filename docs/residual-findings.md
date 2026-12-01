@@ -3063,3 +3063,82 @@ stderr tail, so that run's message says which option.
 tests green, including `test_a_real_master_keeps_the_source_rate_and_depth`;
 or, if it does not, a card fixes the option its refusal names. Ledger only:
 the standing battery reads it with no card.
+
+---
+
+## R-2168. The streamrip adapter does not drive the streamrip 2 client, so it fails before any login
+
+**Found:** at the build of #1131, R-2141, 2026-11-30.
+
+**The mechanism.** `streamrip._StreamripSource.authenticate` resolves a
+`Client` or `client` attribute on the `streamrip` module and calls it with
+`config_path=`, then calls `login()` synchronously. Neither streamrip 2.1.0
+nor 1.9.7, read from their wheels and never installed, exposes that entry
+point. In 2.1.0 the clients are `streamrip.client.TidalClient` and siblings,
+built from a `streamrip.Config`, and `login` is a coroutine; the module
+attribute `client` is the subpackage, bound because `media/track.py` imports
+it, so calling it raises. A client built some other way would hand back an
+unawaited coroutine, leaving `logged_in` false, and R-2141's account read
+refuses it as a session that does not say whose it is.
+
+A working driver still has no account id to hand the client: the session file
+Cratekit materialises for this adapter holds `access_token`, `expiry_time`,
+`is_pkce`, `refresh_token` and `token_type`, and no `user_id`, so 2.1.0's
+login would refuse it on the sessions path (`User id mismatch`) and leave it
+empty on the refresh path.
+
+**Measured cost.** Driven at the review of #1131 with a stand in module bound
+to 2.1.0's top level names: every run through the streamrip adapter, bound or
+unbound, ends `auth-failed` with `reauthenticate-provider` and the detail
+`'module' object is not callable`, on `main` before and after #1131. The
+recovery adapter AE9 names is unusable, and the remedy it names is false,
+since signing in again cannot fix it. R-2141 earned #1131 for the same cost.
+
+**Closes when:** the adapter builds the provider client from a
+`streamrip.Config`, drives its coroutines, and supplies a `user_id` the
+provider confirmed (never the binding record, which would make the check
+circular), proven against the package's own classes with a stand in for the
+network.
+
+---
+
+## R-2169. A streamrip client with no logged_in attribute at all is untested by the account read
+
+**Found:** at the review of #1131, R-2141, 2026-11-30.
+
+**The mechanism.** `account_binding.streamrip_account_of` reads the account
+only when `logged_in is True`. A mutation that reads a missing `logged_in` as
+logged in (`getattr(client, "logged_in", True)`) kills no test, since no stand
+in carries `config.user_id` without the attribute.
+
+**Measured cost.** None reachable: both streamrip releases read, 2.1.0 and
+1.9.7, declare `logged_in` on their base client.
+
+**Closes when:** a test hands a client with `config.user_id` and no
+`logged_in` and sees it refused. Ledger only.
+
+---
+
+## R-2170. On streamrip's refresh path the account it carries is the configured one, never the provider's answer
+
+**Found:** at the build of #1131, R-2141, 2026-11-30.
+
+**The mechanism.** streamrip 2.1.0's `TidalClient.login` checks the sessions
+answer's `userId` against the configured `user_id` only when the stored token
+has more than a day to run. Within a day of expiry it refreshes the token
+instead and leaves `config.user_id` as configured, so the account
+`account_binding.streamrip_account_of` reads is one the provider never
+confirmed. A configured id that disagrees with the token's account passes a
+library bound to the configured id, and binds an unbound library to it.
+
+**Measured cost.** Driven at the review of #1131 on a transcription of
+2.1.0's login: configured 111, a token of account 222, one hour to expiry,
+`authenticate` passed on a library bound to 111 and bound an unbound library
+to 111; with six days to expiry both were refused. Not reachable today: the
+one candidate producer, the session file Cratekit materialises, names no
+`user_id` at all, and the adapter cannot drive streamrip 2 (its own residual).
+No test pins the refresh path either way.
+
+**Closes when:** the adapter that drives streamrip 2 asks the provider once on
+the refresh path, as `ask_account` does for the vendored session, or refuses
+a login that took it. Ledger only while unreachable.
