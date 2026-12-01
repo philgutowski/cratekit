@@ -716,6 +716,148 @@ def apply(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class Finished:
+    """What :func:`finish_removed` did with each row it was named."""
+
+    trashed: tuple[Trashed, ...] = ()
+    #: Each row whose file is still where it was, or was already gone, with why.
+    stayed: tuple[Candidate, ...] = ()
+    #: The rows named that this pass's plan holds no removal for, by content id.
+    unreached: tuple[str, ...] = ()
+    #: Every row whose version stands tombstoned after this pass, by content id.
+    tombstoned: tuple[str, ...] = ()
+
+
+def assert_files_answerable(
+    cfg: config.Config,
+    db: Any,
+    *,
+    prefix_map: Sequence[locations.PrefixRule] | None = None,
+    identity_provider: session.IdentityProvider | None = None,
+    mount_enumerator: session.MountEnumerator | None = None,
+    stat: candidate_rules.Stat = os.stat,
+) -> None:
+    """Refuse now what would stop :func:`finish_removed`'s plan once the rows are gone.
+
+    Asked BEFORE A ROW LEAVES THE COLLECTION (U991), on a copy or the write
+    handle, so the refusals the pass's plan would meet first refuse with nothing
+    removed: every volume a rule reaches under its identity, rekordbox closed,
+    the reference set over the active rows complete, and the declines and the
+    tombstones readable. A failure the move itself meets is still met after.
+    Writes nothing, the watermark included.
+    """
+    rules = _rules(cfg, prefix_map)
+    _assert_library_is_still(
+        cfg, db, rules=rules, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+    )
+    seen = library.read_collection(db.get_content())
+    candidate_rules.assert_complete(
+        candidate_rules.reference_set(seen.active, root=cfg.library.root, prefix_map=rules, stat=stat)
+    )
+    stores.decline_predicate(cfg)
+    stores.tombstone_predicate(cfg)
+
+
+def _moved_to_trash(resolved: str, *, home: Path | None) -> Path | str:
+    """Move one confirmed file into its own volume's Trash, or the sentence why not; never an unlink."""
+    try:
+        layout = trash.assert_usable(resolved, home=home)
+        return trash.move_to_trash(resolved, layout=layout)
+    except CratekitError as exc:
+        return exc.cause.message
+    except OSError as exc:
+        return f"the move to the Trash failed ({exc})"
+
+
+def finish_removed(
+    cfg: config.Config,
+    db: Any,
+    content_ids: Iterable[str],
+    *,
+    actor: str,
+    prefix_map: Sequence[locations.PrefixRule] | None = None,
+    identity_provider: session.IdentityProvider | None = None,
+    mount_enumerator: session.MountEnumerator | None = None,
+    stat: candidate_rules.Stat = os.stat,
+    home: Path | None = None,
+    now: datetime | None = None,
+) -> Finished:
+    """Trash the files of rows a gated removal took out of the collection, as if confirmed, and tombstone each version.
+
+    The caller's gate is the confirmation (U991): its person, or the app over
+    the digest, approved these very rows leaving. THE PASS'S OWN PLAN IS REBUILT
+    HERE, as :func:`apply` rebuilds it, so each file meets every check a
+    confirmed one meets there: the volume and rekordbox before anything, the
+    whole reference set, the categoriser, the recheck, the volume under the file.
+
+    A deletable file moves through :func:`trash.move_to_trash` and its tombstone
+    is written or the move undone. A file the move refuses, or one the
+    categoriser will not call deletable, STAYS WHERE IT IS and is said; its
+    version is still tombstoned, the tombstone being idempotent, and ``delete
+    review`` offers the file as it offers any removed row's. A file already gone
+    is settled as a confirmed absence. No review item, decline or watermark
+    advance is written, so ``delete review`` later reads a trashed row as gone
+    with its deletion recorded, finished business. NOTHING IS UNLINKED.
+    """
+    wanted = {str(one) for one in content_ids}
+    seams = {"identity_provider": identity_provider, "mount_enumerator": mount_enumerator}
+    trashed: list[Trashed] = []
+    stayed: list[Candidate] = []
+    tombstoned: list[str] = []
+    with session.assert_gates(cfg, workflow=DELETION_WORKFLOW, **seams):
+        found = plan(cfg, db, actor=actor, prefix_map=prefix_map, stat=stat, now=now, **seams)
+        named = [item for item in found.candidates if item.row.content_id in wanted]
+        unreached = tuple(sorted(wanted - {item.row.content_id for item in named}))
+        if not named or found.references is None:
+            return Finished(unreached=tuple(sorted(wanted)) if not named else unreached)
+        references = found.references
+        rules = _rules(cfg, prefix_map)
+        referenced = library.playlist_referenced(db.get_playlist_songs())
+        declined_now = stores.decline_predicate(cfg)
+        recorded_now = stores.tombstone_predicate(cfg)
+        for item in named:
+            _assert_the_volume_this_file_is_on(cfg, item, rules, **seams)
+            fresh = (
+                candidate_rules.recheck(
+                    item, references, root=cfg.library.root, prefix_map=rules,
+                    referenced=referenced, declined=declined_now, stat=stat,
+                )
+                if item.deletable
+                else item
+            )
+            _assert_the_volume_this_file_is_on(cfg, fresh, rules, **seams)
+            if fresh.deletable and fresh.resolved is not None:
+                target = _moved_to_trash(fresh.resolved, home=home)
+                if isinstance(target, Path):
+                    record = _record_or_put_it_back(cfg, fresh, target, actor=actor)
+                    trashed.append(
+                        Trashed(candidate=fresh, target=str(target), suppression_id=record.suppression_id)
+                    )
+                    tombstoned.append(fresh.row.content_id)
+                    continue
+                fresh = dataclasses.replace(fresh, problem=target)
+            stayed.append(fresh)
+            if fresh.category is Category.GONE:
+                _settle_a_confirmed_absence(
+                    cfg, fresh, actor=actor, recorded=recorded_now, references=references
+                )
+            elif stores.identifiable(fresh.row):
+                stores.record_tombstone(cfg, fresh.row, actor=actor, trashed_to="")
+            if stores.tombstone_predicate(cfg)(fresh.row):
+                tombstoned.append(fresh.row.content_id)
+            logger.warning(
+                "removed row %s's file %s was not moved to the Trash (%s: %s)",
+                fresh.row.content_id,
+                fresh.resolved or fresh.row.recorded,
+                fresh.category,
+                fresh.problem,
+            )
+    return Finished(
+        trashed=tuple(trashed), stayed=tuple(stayed), unreached=unreached, tombstoned=tuple(tombstoned)
+    )
+
+
 #: The key set ``tombstone.removed_file_identity`` produces; a decline addressed
 #: by anything else did not come out of ``stores.record_decline``.
 _DECLINE_IDENTITY_FIELDS: frozenset[str] = frozenset({"content_id", "recorded"})
