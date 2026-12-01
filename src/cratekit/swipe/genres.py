@@ -1,0 +1,257 @@
+"""What ``crate swipe apply`` does with each row's standing genre answer (U1000).
+
+A genre chosen on the phone goes through ``tag set`` (decision 8 of idea
+#1148): the file's genre tag, the row's genre, and the genre folder the row
+leaves recorded for ``adopt move``, by :func:`cratekit.tagging.genre_set.plan_set`
+and :func:`cratekit.tagging.genre_set.apply_set`. NO SECOND WRITER AND NO
+SECOND GATE: the rows are grouped by the genre chosen, one ``tag set`` plan a
+genre, and each plan's digest is in ``swipe apply``'s one digest.
+
+Each row's standing genre answer still waiting gets the first answer that holds:
+
+* ``no effect, verified, a record only``: a tap that confirmed the genre the
+  track has; it plans no write and never makes a pass on its own;
+* ``no effect, its standing swipe is a dislike``: the row gets the removal alone;
+* ``no effect, already removed``: the row is gone or marked removed;
+* ``left, not the track the phone was shown``: it stays waiting;
+* ``kept, no longer a genre the active taxonomy declares``: checked again here,
+  as the answer was checked when it was recorded;
+* then ``tag set``'s own outcome for the row: ``genre`` where it writes;
+  ``no effect`` where the file and the row already carry it; ``kept`` where the
+  file holds several genres, which ``tag set`` leaves; ``left`` where the file
+  cannot be read, the volume away included, so the answer waits for it while
+  nothing else in the pass is held back.
+
+Layer: modules. It writes nothing; the verb hands it a read only copy, and the
+pass its write handle, which :func:`apply_genres` writes through ``tag set``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
+
+from cratekit.adopt import placements
+from cratekit.adopt.plan import UNREAD, Placements
+from cratekit.core import config, convergence, taxonomy, tree_registry
+from cratekit.swipe import answers, plan
+from cratekit.tagging import genre_set, suggest
+from cratekit.write import rebuild, trees
+
+#: The answer a genre written on this pass gets, as the screen shows it.
+GENRE = "genre"
+
+#: Why, as the screen says it.
+VERIFIED = "verified, a record only"
+DISLIKED = "its standing swipe is a dislike, so it gets the removal alone"
+UNDECLARED = "no longer a genre the active taxonomy declares"
+ALREADY = "the file and the row already carry it"
+MULTI_VALUED = "its file holds several genres, which tag set leaves"
+UNREADABLE = "its file cannot be read, so the genre waits for it"
+NOT_READ_BACK = "its file did not read back carrying the genre, so the answer waits"
+
+
+def waiting(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...]:
+    """Each row's standing genre answer, when it still waits, in arrival order."""
+    standing = (held.genre for held in answers.latest(history).values())
+    return tuple(
+        sorted(
+            (one for one in standing if one is not None and one.state is answers.State.WAITING),
+            key=lambda one: one.arrival,
+        )
+    )
+
+
+def to_write(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...]:
+    """The waiting genre answers that choose a genre: the ones that may make a pass."""
+    return tuple(one for one in waiting(history) if one.answer.value != answers.GENRE_VERIFIED)
+
+
+def disliked(history: Iterable[answers.Recorded]) -> frozenset[str]:
+    """Every row whose standing swipe is a dislike, whatever its state."""
+    return frozenset(
+        content_id
+        for content_id, held in answers.latest(history).items()
+        if held.swipe is not None and held.swipe.answer.kind is answers.Kind.DISLIKE
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class GenrePlan:
+    """Every standing genre answer answered, and ``tag set``'s plan for each genre chosen."""
+
+    answers: tuple[plan.Planned, ...] = ()
+    #: One ``tag set`` plan a genre, in the genre's order, each over its rows in arrival order.
+    sets: tuple[genre_set.SetPlan, ...] = ()
+
+    @property
+    def placed(self) -> tuple[plan.Planned, ...]:
+        """The genre answers this pass writes."""
+        return tuple(one for one in self.answers if one.answer == GENRE)
+
+    @property
+    def settled(self) -> tuple[plan.Planned, ...]:
+        """The genre answers settled with their reason: no effect and kept."""
+        return tuple(one for one in self.answers if one.answer in (plan.NO_EFFECT, plan.KEPT))
+
+    @property
+    def writes(self) -> bool:
+        """Whether a ``tag set`` plan writes a file or a row."""
+        return any(one.writes for one in self.sets)
+
+    def chosen(self, one: plan.Planned) -> str:
+        """The genre the answer chose."""
+        return one.dealt.value
+
+
+def identity(planned: GenrePlan) -> dict[str, Any]:
+    """What the digest covers: every answer, and each ``tag set`` plan by its own digest."""
+    return {
+        "answers": [one.identity() for one in planned.answers],
+        "sets": [{"genre": one.genre, "digest": one.digest} for one in planned.sets],
+    }
+
+
+def held(cfg: config.Config, db: Any, declared: taxonomy.Taxonomy, registry: tree_registry.Registry) -> Placements:
+    """The routing tree as adoption reads it, off THIS handle, so the copy and the write handle
+    read it alike; a tree that cannot be anchored reads as unread, and ``tag set`` then records
+    the folder a row leaves for ``adopt move`` to ask."""
+    try:
+        root_id = tree_registry.anchored_root(
+            declared.tree.id, registry, root_exists=lambda root: db.get_playlist(ID=str(root)) is not None
+        )
+    except (tree_registry.TreeModeRefused, tree_registry.RegistrySkew):
+        return UNREAD
+    nodes = rebuild.read_tree(db, root_id)
+    return placements.placements_from(declared, nodes, convergence.read(cfg).tree(declared.tree.id))
+
+
+def _by_outcome(one: plan.Planned, item: genre_set.Item) -> plan.Planned:
+    """``tag set``'s outcome for the row, as the answer it gets."""
+    if item.action == genre_set.WRITE:
+        return replace(one, answer=GENRE)
+    if item.reason == genre_set.ALREADY:
+        return replace(one, answer=plan.NO_EFFECT, why=ALREADY)
+    if item.reason == genre_set.ROW_GONE:
+        return replace(one, answer=plan.NO_EFFECT, why=plan.ALREADY_REMOVED)
+    if item.reason == genre_set.FILE_MULTI_VALUED:
+        return replace(one, answer=plan.KEPT, why=MULTI_VALUED)
+    # EVERY OTHER LEAVING WAITS: a file that cannot be read now may be read later.
+    return replace(one, answer=plan.LEFT, why=f"{UNREADABLE} ({item.reason})")
+
+
+def plan_genres(
+    cfg: config.Config,
+    db: Any,
+    *,
+    declared: taxonomy.Taxonomy,
+    registry: tree_registry.Registry,
+    history: Sequence[answers.Recorded],
+) -> GenrePlan:
+    """Answer every standing genre answer against the library as it is now. Reads, writes nothing."""
+    dislikes = disliked(history)
+    planned: list[plan.Planned] = []
+    for recorded in waiting(history):
+        one = plan.Planned(arrival=recorded.arrival, dealt=recorded.answer, answer=GENRE)
+        row = db.get_content(ID=one.content_id)
+        if one.dealt.value == answers.GENRE_VERIFIED:
+            planned.append(replace(one, answer=plan.NO_EFFECT, why=VERIFIED))
+        elif one.content_id in dislikes:
+            planned.append(replace(one, answer=plan.NO_EFFECT, why=DISLIKED))
+        elif row is None or trees.soft_delete_marker(row):
+            planned.append(replace(one, answer=plan.NO_EFFECT, why=plan.ALREADY_REMOVED))
+        elif not plan._shown(one.dealt, row):
+            planned.append(replace(one, answer=plan.LEFT, why=plan.NOT_SHOWN))
+        elif not suggest.suggestable(declared, one.dealt.value):
+            planned.append(replace(one, answer=plan.KEPT, why=UNDECLARED))
+        else:
+            planned.append(one)
+    chosen = [one for one in planned if one.answer == GENRE]
+    if not chosen:
+        return GenrePlan(answers=tuple(planned))
+    tree = held(cfg, db, declared, registry)
+    sets: list[genre_set.SetPlan] = []
+    outcome: dict[int, plan.Planned] = {}
+    for genre in sorted({one.dealt.value for one in chosen}):
+        group = [one for one in chosen if one.dealt.value == genre]
+        made = genre_set.plan_set(
+            cfg, db, declared, genre, [one.content_id for one in group], held=tree
+        )
+        items = {item.content_id: item for item in made.items}
+        outcome.update({one.arrival: _by_outcome(one, items[one.content_id]) for one in group})
+        sets.append(made)
+    return GenrePlan(
+        answers=tuple(outcome.get(one.arrival, one) for one in planned), sets=tuple(sets)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class GenresWritten:
+    """What the pass's ``tag set`` writes did: each genre's write, and the answers it applied."""
+
+    written: tuple[genre_set.Written, ...] = ()
+    applied: tuple[plan.Planned, ...] = ()
+    #: The genre answers whose file did not read back, still waiting.
+    unwritten: tuple[plan.Planned, ...] = ()
+
+
+def apply_genres(
+    cfg: config.Config,
+    db: Any,
+    planned: GenrePlan,
+    *,
+    declared: taxonomy.Taxonomy,
+    analysis_roots: Iterable[Path | str],
+) -> GenresWritten:
+    """Write each genre's ``tag set`` plan on this handle and read it back, as ``tag set`` does.
+
+    THE CALLER TOOK THE PLAN AGAIN ON THIS HANDLE and refused a moved digest,
+    which covers every ``tag set`` plan's. ``tag set``'s own refusals stand: a
+    row that does not read back refuses, naming the session that undoes it. A
+    file that did not take leaves its answer waiting, and the pass says so.
+    """
+    roots = list(analysis_roots)
+    written: list[genre_set.Written] = []
+    landed: set[str] = set()
+    for one in planned.sets:
+        if not one.writes:
+            continue
+        done = genre_set.apply_set(cfg, db, one, declared=declared, analysis_roots=roots)
+        genre_set.assert_read_back(done)
+        written.append(done)
+        landed.update(f"{one.genre}\0{content_id}" for content_id in done.files.read_back)
+    applied = tuple(
+        one for one in planned.placed if f"{one.dealt.value}\0{one.content_id}" in landed
+    )
+    return GenresWritten(
+        written=tuple(written),
+        applied=applied,
+        unwritten=tuple(one for one in planned.placed if one not in applied),
+    )
+
+
+def said(planned: GenrePlan) -> Mapping[int, str]:
+    """Each written answer's genre and what it changes, for the screen."""
+    items = {
+        (one.genre, item.content_id): item for one in planned.sets for item in one.items
+    }
+    shown: dict[int, str] = {}
+    for one in planned.placed:
+        item = items.get((one.dealt.value, one.content_id))
+        if item is None:
+            continue
+        surfaces = [name for name, on in (("file", item.file_writes), ("row", item.row_writes)) if on]
+        shown[one.arrival] = (
+            f"{item.row or 'no genre'} to {one.dealt.value} on the {' and '.join(surfaces)}"
+            + (f", leaving {item.leaves}" if item.leaves else "")
+        )
+    return shown
+
+
+__all__ = [
+    "ALREADY", "DISLIKED", "GENRE", "GenrePlan", "GenresWritten", "MULTI_VALUED", "NOT_READ_BACK",
+    "UNDECLARED", "UNREADABLE", "VERIFIED", "apply_genres", "disliked", "held", "identity",
+    "plan_genres", "said", "to_write", "waiting",
+]
