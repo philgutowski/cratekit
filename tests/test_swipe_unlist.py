@@ -88,6 +88,18 @@ def test_a_title_match_whose_isrc_disagrees_is_never_taken():
         ("t7",), "")
 
 
+def test_a_version_named_by_nothing_matches_nothing():
+    tracks = {"t1": match.Wanted(artist="", title="", ref="t1")}
+    nameless = engine.Version(1, "", "", match.Wanted(artist="", title=""))
+    assert engine.matched(nameless, tracks) == ((), "")
+
+
+def test_another_mix_held_in_its_own_field_is_never_taken():
+    tracks = {"t1": match.Wanted(artist="Probe", title="Dusk", version="Radio Edit", ref="t1")}
+    mix = match.Wanted(artist="Probe", title="Dusk", version="Extended Mix")
+    assert engine.matched(engine.Version(1, "Probe", "Dusk", mix), tracks) == ((), "")
+
+
 def test_another_mix_of_the_title_is_never_taken():
     tracks = listing(("t1", "Dusk (Radio Edit)", ""))
     assert engine.matched(version("Dusk (Extended Mix)"), tracks) == ((), "")
@@ -180,17 +192,26 @@ def test_a_reservation_a_stopped_run_left_is_released_and_a_settlement_clears_it
     assert ledger.release_dislike_reservations(installed) == 0
 
 
-@pytest.mark.parametrize("broken", ['"dislikes": [], ', '"dislikes": {"9": 3}, '])
+@pytest.mark.parametrize("broken", [[], {"9": 3}])
 def test_a_dislikes_map_that_is_not_one_refuses_rather_than_reads_empty(installed, broken):
+    import json
+
     ledger.settle_dislikes(installed, [4])
     path = ledger.config.state_path("outbound_writes", installed)
-    text = path.read_text(encoding="utf-8")
-    start = text.index('"dislikes": {')
-    end = text.index("},\n", text.index("}", text.index('"4"'))) + 3
-    path.write_text(text[:start] + broken + text[end:], encoding="utf-8")
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert document["dislikes"]["4"]["settled"] is True
+    document["dislikes"] = broken
+    path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(CratekitError) as refused:
         ledger.settled_dislikes(installed)
     assert refused.value.cause.reason == "outbound-ledger-unusable"
+    assert "dislikes must be a map" in refused.value.cause.message
+
+
+def test_a_reservation_vouches_for_no_removal_naming_no_track(installed):
+    ledger.reserve_dislike_removal(installed, 3, "theirs", ("a",))
+    assert ledger.dislike_reserved(installed, "theirs", ("a",))
+    assert not ledger.dislike_reserved(installed, "theirs", ())
 
 
 # ── The verb, against the fakes ──────────────────────────────────────────────
