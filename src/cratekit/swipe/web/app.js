@@ -5,12 +5,14 @@ import { bindDrag, flyOff } from "./gesture.js";
 import { Outbox, QUICK_UNDO_MS, SWIPES } from "./outbox.js";
 import { PACK_SIZES, Pack, SIZE_KEY, wantedSize } from "./pack.js";
 import { TrackQueue } from "./queue.js";
+import { Wave } from "./wave.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const app = $("#app");
 const audio = $("#clip");
 const card = $("#card");
 const under = $("#card-next");
+const wave = new Wave($("#wave"), audio);
 const SOURCE_KEY = "swipe.source";
 /** The genres the Mac last gave, kept so the genre sheet works with no connection. */
 const GENRES_KEY = "swipe.genres";
@@ -208,6 +210,7 @@ function renderDeck() {
     audio.pause();
     audio.dataset.id = "";
   }
+  wave.show(track);
 }
 
 function renderBadge() {

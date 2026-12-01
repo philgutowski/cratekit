@@ -13,6 +13,7 @@
   --skip: #6b7280;
   --favorite: #e0428f;
   --accent: #d9822b;
+  --wave-rest: rgb(29 26 23 / 0.26);
   --glow: #d9822b;
   --radius: 26px;
   --display: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
@@ -34,6 +35,7 @@
     --skip: #9ca3af;
     --favorite: #ff5fab;
     --accent: #f0a04b;
+    --wave-rest: rgb(243 237 228 / 0.3);
   }
 }
 
@@ -295,6 +297,35 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   animation: spin 0.8s linear infinite;
 }
 
+/* The clip's waveform (U1028): elapsed, the bars, remaining, as a deck's
+   display reads. The bars are the one bold thing here, played in the accent;
+   the times stay small and quiet in tabular figures so they never jitter. */
+
+.timeline {
+  flex: none;
+  display: grid;
+  grid-template-columns: 3.1em 1fr 3.4em;
+  align-items: center;
+  gap: 8px;
+}
+.wave {
+  --wave-played: var(--accent);
+  --wave-head: var(--ink);
+  height: 50px;
+  touch-action: none;
+  cursor: pointer;
+  border-radius: 4px;
+  -webkit-tap-highlight-color: transparent;
+}
+.wave canvas { display: block; width: 100%; height: 100%; }
+.wave:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.wave-elapsed, .wave-left {
+  font: 600 12px/1 var(--body);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.wave-elapsed { text-align: right; }
+
 /* Vocals and genre: large, so a thumb finds them without looking. */
 
 .judge { flex: none; display: grid; gap: 8px; }
@@ -438,6 +469,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   .act.skip, .act.favorite { width: 44px; height: 44px; }
   .meta { padding: 6px 6px 10px; }
   .title { font-size: 18px; }
+  .wave { height: 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -447,4 +479,5 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 
 /* With no card, the answers have nothing to answer. */
 #app[data-deck="loading"] .judge, #app[data-deck="empty"] .judge,
-#app[data-deck="loading"] .actions, #app[data-deck="empty"] .actions { visibility: hidden; }
+#app[data-deck="loading"] .actions, #app[data-deck="empty"] .actions,
+#app[data-deck="loading"] .timeline, #app[data-deck="empty"] .timeline { visibility: hidden; }

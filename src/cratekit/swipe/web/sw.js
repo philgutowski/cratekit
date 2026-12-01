@@ -9,7 +9,7 @@ const CACHE = "sift-shell-4";
 const WAIT_MS = 3000;
 const SHELL = [
   "./", "index.html", "app.css", "app.js", "api.js", "gesture.js", "outbox.js",
-  "pack.js", "queue.js", "manifest.webmanifest", "icon-180.png", "icon-512.png",
+  "pack.js", "queue.js", "wave.js", "manifest.webmanifest", "icon-180.png", "icon-512.png",
 ];
 
 self.addEventListener("install", (event) => {
