@@ -40,15 +40,16 @@ SYNC_VERBS: tuple[Entry, ...] = (
         name="sync.land",
         summary=(
             "take a sync pass to its landing in one verb: the pass, its intake "
-            "jobs, the missing list, the download and the tail, stopping at the "
-            "landing's gate"
+            "jobs, the missing list, the download and the tail, then the landing "
+            "rehearsed on a disposable copy, stopping at the landing's gate"
         ),
         module="cratekit.cli.sync_land", builder="build", handler_key="sync.land",
         feature_rows=(25,),
         # Not long running: each job it drives queues under its own verb (U152).
         emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
-        # The files its steps write. No database write: the landing stops at
-        # its own explicit gate.
+        # The files its steps write. No database write: the rehearsal writes
+        # only a disposable copy (U964), and the landing stops at its own
+        # explicit gate.
         writes=frozenset({"files"}), destructive=True,
         doctor_checks=("library.mounted", "rekordbox.closed", "credential.provider"),
         gates=(

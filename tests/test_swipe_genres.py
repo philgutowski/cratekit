@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 from cratekit.adopt import genre_moves
@@ -147,6 +148,8 @@ def test_tag_sets_own_outcomes_become_the_answers(machine, silence):
         cfg, silence, Track("10", DEEP, DEEP), Track("11", OLD, UNREADABLE), Track("12", OLD, OLD)
     )
     assert tags.write_tag_values(_file(cfg, "12"), "genre", [OLD, MELODIC])
+    # A GENRE A PERSON SET IS MARKED (U1025); unmarked, row 10 is written for it.
+    assert tags.write_tags(_file(cfg, "10"), {"genrehand": "2026-11-30"})
 
     planned = _plan(
         cfg, _answer(cfg, "10", DEEP), _answer(cfg, "11", DEEP, arrival=2),
@@ -191,6 +194,9 @@ def test_the_write_is_tag_sets_on_file_and_row_and_records_the_folder_left(ackno
     assert written.written == 1 and written.files.read_back == ("10",)
     assert _genres(cfg, "10", "11") == [DEEP, OLD]
     assert tags.read_tag(_file(cfg, "10"), "genre") == DEEP
+    # A GENRE CHOSEN ON THE PHONE IS MARKED SET BY HAND (U1025), row 11 untouched.
+    assert tags.read_tag(_file(cfg, "10"), "genrehand") == date.today().isoformat()
+    assert tags.read_tag(_file(cfg, "11"), "genrehand") is None
     assert moved_columns(before, _content(cfg)) == {"10": {"GenreID"}}
     (item,) = planned.sets[0].writes
     assert item.leaves and genre_moves.read(cfg).get("10") == frozenset({item.leaves})

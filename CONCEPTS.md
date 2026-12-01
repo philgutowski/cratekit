@@ -142,7 +142,8 @@ to) or as a closed list.
 mapping. Reads committed tagging records, resolves each recorded word under the
 current taxonomy, and rewrites a file only if it still carries what was written.
 Outcomes: `agree`, `write`, `changed-since`, `word-declined`,
-`ambiguous-record`, `file-missing`, `file-unreadable`, `outside-library`. Gated,
+`ambiguous-record`, `set-by-hand` (a file it would write carries a hand mark),
+`file-missing`, `file-unreadable`, `outside-library`. Gated,
 writes files only, records each rewrite with a **generation** one past the
 record it replaced; only the highest generation is in force, so a hand edit
 after a rewrite reads `changed-since`. Rows follow with `crate tag rows`.
@@ -357,6 +358,18 @@ playlist under INBOX through the guarded writer (`intake/native.py`), with
 nothing to import and analysis left to rekordbox. `ingest.intake_medium` chooses
 for both `intake land` and `intake file`. Staged files read as missing until
 landed.
+
+### Rehearsal verdict
+What a live native landing's gate says of the newest rehearsal of the same
+folder and batch (`intake land --rehearse`), as `rehearsal_verdict` on its
+screen and `summary.rehearsal` of `crate sync land` (U964,
+`land_cli.rehearsal_verdict`): `equal` when the digests are,
+`differs-in-paths` when every differing line is in the **path set**
+(`REHEARSAL_PATH_FIELDS`, the fields a scratch path is mapped back in) with its
+other side present, `differs-in-writes` for any other difference, `none` when
+no rehearsal was kept, and in a pass's summary `failed` for a rehearsal that
+ended it. An answer recorded as `app` applies only over `equal` or
+`differs-in-paths`.
 
 ### Drift
 How far a track's tempo moves over its length, as a percent, written by
@@ -1223,6 +1236,14 @@ A source's read only half, `inbound_key` on its spec. Favourites' inbound half
 lists the account's hearts as an `intake.playlist` job and is queued whatever the
 outbound confirmation says (`summary.favorites.inbound`).
 
+### Hand mark
+A tag beside a field a person set, named for the field with `hand` after it
+(`genrehand`, `TXXX:CratekitGenreHand`), holding the day it was set (U1025).
+Written by `tag set`, a `tag suggest --set` pick and a phone genre through
+`swipe apply`; every automatic writer of the field asks
+`write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
+mark that cannot be read counts as a mark.
+
 ### Hand off
 `Gates.hand_off`: copies a digest compared decision from one run to a run of
 another verb that declares the same gate option, so its queued job can resume.
@@ -1400,10 +1421,11 @@ proved Cratekit's is a person's, and a label year playlist still counts as one
 
 ### Swipe answer
 What one paired phone said about one row (U985): a like, dislike, skip,
-favorite or undo, a vocals answer or a genre answer, with the phone's own time
+favorite or undo, a vocals answer, a genre answer or an energy answer (U1023,
+`low`, `medium` or `high`, kept and not yet applied), with the phone's own time
 and an id the phone made. For the four swipes the latest phone time stands per
-row across every phone, a tie to the later arrival; vocals and genre each keep
-their own latest. Its state is `waiting` until an applier settles it as
+row across every phone, a tie to the later arrival; vocals, genre and energy
+each keep their own latest. Its state is `waiting` until an applier settles it as
 `applied`, `kept` or `no effect`, or an undo from its phone takes it back to
 `no effect`; an undo itself is recorded settled, and so is a swipe that
 arrives after an undo its phone made later. History is never rewritten.
@@ -1459,8 +1481,9 @@ untagging admission. The score in the file stays the model's.
 The tracks one phone is given next (U986): rows it never swiped first,
 shuffled, then rows whose wait has lapsed, the longest lapsed first. A wait is
 read from that phone's own standing swipe; a track dealt and not swiped there
-is held back for `swipe.unanswered_days`. What was dealt is kept beside the
-answers.
+is held back for `swipe.unanswered_days`, unless the phone names it as
+released, let go when its source changed (U1027), which ends that hold at
+once. What was dealt is kept beside the answers.
 
 ### Paired phone
 A phone that exchanged a pairing code from `crate swipe pair` for its own id

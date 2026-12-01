@@ -393,14 +393,25 @@ crate sync land
 (rekordbox closed, no backup running), `sync all`, its intake jobs, the
 missing list, the download, then the tail in this order: `tag folder`, `tag
 guess`, `analyze run`, `analyze vocals --unscored`, `analyze restamp`, `name
-apply`. It then plans `intake land` and stops at `intake.land.native`, printing
-the two commands that answer and apply it and the rekordbox visit after.
+apply`. It then rehearses the landing on a disposable copy of its own, with
+the landing's own arguments, plans `intake land` and stops at
+`intake.land.native`, printing the two commands that answer and apply it and
+the rekordbox visit after. The gate's verdict on that rehearsal is
+`data.summary.rehearsal`: `verdict` (`equal`, `differs-in-paths`,
+`differs-in-writes` or `none`) with `rehearsal_run`, `rehearsal_digest` and
+`plan_digest`, so nothing more is run or read by hand to compare them.
 Each step is a line on standard error as it starts; `crate --output json
 --progress json sync land` writes them, and each job a step drives, as JSON
 events an app follows the pass by (see the root options above).
 
 - A tail step that fails ends the pass there; no landing is planned over
-  files the tail did not run on.
+  files the tail did not run on. A rehearsal that fails ends it too, with
+  `data.summary.rehearsal.verdict` `failed` and the cause beside it, so no
+  gate opens over it; one that needs the backup acknowledgment stops there.
+- No rehearsal runs when the staging folder holds nothing a landing takes
+  (the pass's owned hearts alone) or the intake tree is on the xml bridge; the
+  `sync.land.rehearse` check says which, and `data.summary.rehearsal.verdict`
+  reads `none`.
 - The tail's `analyze restamp` is passed `--scored-by` with the pass's
   `analyze run` job, so it does not measure energy again on a file that run
   just scored: the run measures energy the way the restamp does, over the
@@ -465,11 +476,10 @@ events an app follows the pass by (see the root options above).
 
 Then, in order:
 
-1. Optionally rehearse: the landing command with `--rehearse` (see [Land a
-   batch](#land-a-batch)).
-2. Answer and apply the landing with the two printed commands.
-3. The rekordbox visit, below.
-4. `crate sync mark --pass PASS` to record the finished account playlists as
+1. Read the rehearsal's verdict, then answer and apply the landing with the
+   two printed commands.
+2. The rekordbox visit, below.
+3. `crate sync mark --pass PASS` to record the finished account playlists as
    taken.
 
 **The rekordbox visit.** Cratekit never analyses inside rekordbox and never
@@ -624,7 +634,7 @@ unattended run needs, each a refusal before any provider call:
   cooldown stopped.
 - Whatever the ending it leaves one line: `crate doctor` shows it as
   `sync.night`, and `crate sync night --last` prints the line and, a row
-  each, the outcome, the gate's run, the pass run, the pass name, the
+  each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
   staging folder, what to do next and any track the download refused, and
   runs nothing; where `pmset` answers, the record also says, as
   `on_battery`, whether the Mac drew from its battery when the firing
@@ -637,8 +647,8 @@ unattended run needs, each a refusal before any provider call:
   tracks staged.
 
 At the Mac, a pass that waits at the landing gate goes straight to the
-rehearsal and the landing with the run, pass and staging folder `--last`
-names (the `crate-sync` skill does this); one that waits on the backup
+landing with the run, pass and staging folder `--last` names, its rehearsal
+already run and its verdict in the record (the `crate-sync` skill does this); one that waits on the backup
 acknowledgment takes `crate session ack --as session` and then the `crate
 sync land --pass-run RUN` its line names.
 
@@ -993,9 +1003,19 @@ Tag.
 
 - `--rehearse` copies the database and library state to a scratch folder,
   applies the landing to the copy over clones of the staged files, reports the
-  digest and removes the folder. Nothing live changes. The live landing then
-  says whether its plan equals the newest rehearsal. A failed rehearsal keeps
-  its folder and names it.
+  digest and removes the folder. Nothing live changes. The live landing's
+  gate then carries `rehearsal_verdict` on the newest rehearsal of the same
+  folder and batch: `equal` when the digests are; `differs-in-paths` when
+  every differing line is a path the scratch area stands for (the staging
+  folder, the batch folder or its stored folder path), the other side
+  differing at the same place; `differs-in-writes` for any other difference;
+  `none` when no rehearsal was kept. A failed rehearsal keeps its folder and
+  names it. `crate sync land` rehearses for you.
+- An answer recorded as `app` (the menu bar app) applies only over `equal` or
+  `differs-in-paths`; over any other verdict, and on the pass's owned hearts
+  alone, which no rehearsal covers, it is refused
+  `rehearsal-verdict-refused` before anything moves, and a person at a
+  terminal decides.
 - When the genre tree is native too, the same answer files the new rows into
   BY GENRE + ENERGY; the gate shows each row's bucket. If the plan after the
   commit differs, nothing is filed and the run names `crate adopt apply`.
@@ -1518,15 +1538,16 @@ crate swipe unheart
   each answer naming its `phone`, an `id` the phone made, the row it was shown
   (`content_id`, `artist`, `title`, `location`), its `kind` and the
   `phone_time` with its offset. Kinds are `like`, `dislike`, `skip`,
-  `favorite`, `undo`, `vocals` with a `value` of `yes` or `no`, and `genre`
-  with `verified` or a genre the active taxonomy declares.
+  `favorite`, `undo`, `vocals` with a `value` of `yes` or `no`, `genre`
+  with `verified` or a genre the active taxonomy declares, and `energy` with
+  `low`, `medium` or `high`.
 - **Whole or not at all.** One malformed answer, an unknown kind, an unknown
   genre or an answer with no phone refuses the whole batch and records
   nothing. A batch sent twice is recorded once.
 - **Which answer stands.** For the four swipes, the latest by the phone's own
   time wins on a row across every phone, a tie going to the one that arrived
-  later. Vocals and genre each keep their own latest. Every answer stays in
-  the history.
+  later. Vocals, genre and energy each keep their own latest. Every answer
+  stays in the history.
 - **Undo.** Retracts that phone's last swipe on the row made at or before it, while
   it waits; one already applied is not undone, and the reply says so. A batch
   is taken in the phones' time order, and a swipe that arrives after the undo
@@ -1658,7 +1679,8 @@ crate swipe unheart
 - **Applying the genres chosen.** In the same pass, plan, digest and gate
   (U1000), each row's latest genre answer that chose a genre is written as
   `crate tag set` writes one, the rows grouped by the genre chosen: the
-  file's genre tag, then the row's genre once the file reads back, and the
+  file's genre tag with its hand mark, so no automatic pass changes it
+  afterwards, then the row's genre once the file reads back, and the
   genre folder the row leaves recorded so `crate adopt move` takes it out
   and `crate adopt apply` files it under the new one. A refusal `tag set`
   makes before it writes stands, and stops the pass before any disliked row
@@ -1730,16 +1752,19 @@ crate swipe deal phone-a --count 20 --playlist 1234
   closed.
 - **Dealing.** A phone's next tracks, from the whole library or one playlist
   by its id, each with its row id, artist, title, genre, file location, the
-  model's vocals answer, any hand answer from a phone, and whether it is Pink.
+  model's vocals answer, the energy band the file's level files it in and
+  whether its genre folder splits by energy at all, any hand answer from a
+  phone, and whether it is Pink.
   Tracks this phone never swiped come first, shuffled; then those whose wait
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
   `--seed` repeats a shuffle.
 - **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
-  was kept or marked 365, counted from the phone's own time of the swipe; a vocals or
-  genre answer alone starts none. A track whose latest swipe from any phone is
+  was kept or marked 365, counted from the phone's own time of the swipe; a vocals,
+  genre or energy answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
-  for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
+  for 14 days, then dealt again, unless the phone let it go when its source
+  changed, which deals it again at once. Each wait is a setting under `[swipe]`.
 
 ```bash
 crate swipe clips --playlist 1234
@@ -1893,15 +1918,37 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
 
 - **The card.** One track at a time, the cover in the middle with the artist,
   title and genre, its clip playing on a loop. The first screen asks for one
-  tap, which iOS needs before any audio. Drag right to like, left to dislike,
+  tap, which iOS needs before any audio. Drag right to keep, left to delete,
   down to skip, up to favourite; the card names the answer before you let go,
   and a short drag springs back and answers nothing. Four buttons give the
-  same answers.
+  same answers: a cross for Delete, an arrow for Skip, a heart for Favourite
+  and a check for Keep. Keep and Delete are the phone's words for a like and a
+  dislike, which the Mac stores, lists and acts on as before (U1021).
+- **Undo a Delete at once.** After a Delete, an Undo shows for five seconds;
+  a tap puts the same track back on top and the Mac never sees the Delete.
+  The next swipe, the five seconds ending, or opening History, the source or
+  the genres dismisses it; History's Undo still takes the Delete back
+  while it waits.
+- **Pause.** The button beside History pauses the clip and holds the pause
+  across tracks until it is tapped again; the lock screen's controls do the
+  same, and the lock screen's play plays even while the app is put away.
+  Putting the app away pauses the clip, and coming back plays it again
+  unless it was paused by hand.
 - **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
   model's answer and any hand answer; a hand answer outranks the model from
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens the active taxonomy's genres to choose
   another. Neither moves the card on.
+- **Energy.** Three buttons, Low, Med and High, sit under Vocals: the band
+  the model's energy level files the track in within its genre folder is
+  marked, and a tap records your band, held offline and undoable like a
+  vocals answer, without moving the card on. A genre folder with no energy
+  split, one that files by source genre instead, or a taxonomy whose energy is
+  not three bands, shows them greyed, marked "no split". When the Mac could
+  not read its taxonomy, or the track was carried from before this button
+  existed, they stay live with no band marked. The Mac keeps the answer, the
+  latest standing per track, and `crate swipe verdicts` lists it waiting:
+  nothing is written to the library from it yet (U1024 will).
 - **The waveform.** Under the card the clip playing is drawn as a row of
   bars, its peaks, with the part played in the accent colour, a playhead
   that moves as it plays, the time gone on the left and the time left on the
@@ -1962,7 +2009,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   phone reaches `crate swipe serve`. A self signed certificate would have to
   be installed and trusted on every phone first.
 - **Source, history, undo.** The bar at the top picks the whole library or one
-  playlist. History lists recent answers with where each stands. An answer
+  playlist. Switching lets go of the tracks loaded and not yet answered, and
+  the Mac may deal them again at once, under the new source or back under the
+  old one; a track answered keeps its wait. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo
   takes it back; once sent it is the Mac's. An answer the Mac refuses stays
   in History with the Mac's reason and a Remove button, and the others are
@@ -2005,7 +2054,8 @@ repeatable, plans just those steps; a side with no kind named is not asked.
 - An edit on Tidal to a mirrored genre playlist retags the track: moving it
   from `Deep House Low` to `Tech House Med` gives it that genre and an energy
   that files into Med; removing it from every genre playlist clears the
-  file's genre and energy tags so `route unplaced` lists it, while
+  file's genre and energy tags, and any hand mark on them, so `route
+  unplaced` lists it, while
   rekordbox's Genre column keeps the old word until rekordbox reads the file
   again. The first organize after the
   mirror exists reads every difference as rekordbox's.
@@ -2213,8 +2263,8 @@ cannot be placed still fails the whole pass.
 | `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree. |
 | `tag suggest [--band] [--set ID=GENRE] [--catalogue]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues; writes file and row. |
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
-| `tag retag FOLDER` | Replaces a genre too coarse to be final. |
-| `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed. |
+| `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
+| `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
@@ -2235,9 +2285,30 @@ its genre on the row and the file, what changes, and the genre folder it leaves
 (the one the tree files it in under its old genre) at an explicit gate
 (`tag.set.confirm`); a row is left and named when it has left the collection,
 its file is missing or unreadable, its file holds several genres, it already
-carries the genre on both, or `--leave CONTENT_ID` holds it. The run that
+carries the genre on both and its file is marked set by hand, or `--leave
+CONTENT_ID` holds it. The run that
 applies takes the plan again and refuses `decision-stale` if anything moved.
-It writes the file's genre tag and then the row's genre and nothing else.
+It writes the file's genre tag with its hand mark, and then the row's genre,
+and nothing else.
+
+**A genre you set by hand stays set (U1025).** Every genre you choose, with
+`tag set`, with a `tag suggest --set` pick, or on the phone through `swipe
+apply`, is written with a hand mark in the file, a `CratekitGenreHand` tag
+holding the day it was set. A file that already carries the genre you name
+but no mark takes the mark alone, and its row is not written. No automatic
+pass changes a marked genre: `tag retag` passes over a marked file however
+coarse its genre (`set-by-hand`) and never asks about it, and `tag remap`
+leaves it (`set-by-hand`) even when it carries the word a tag job wrote. The
+passes that only fill a blank genre do not ask the mark; an unfile carried in
+from the account clears the mark with the genre, so they meet one only on a
+file whose genre was cleared some other way. A mark is changed only
+by choosing again, with `tag set` or the phone, which marks the new genre;
+an edit on the account that `organize` carries in, and a `taxonomy alias`
+that renames the word, are your own acts and still change it, and the mark
+stays, except that an unfile clears it. A genre you accept on a `tag retag`
+review question is not marked yet. A genre changed by hand in rekordbox itself carries no mark yet
+(#1245), and a `verified` tap on the phone marks nothing. A restore of a
+`tag set` session puts each file's mark back as it was.
 When the library has no genre row for the word yet, as for a genre folder you
 have just added to the taxonomy, the gate shows `genre_row` as `mint`, a run whose gate was declined says so
 (`set-genre-row-to-make`), and the apply makes the one genre row on the
@@ -2640,7 +2711,7 @@ it (rekordbox's analysis files) is mirrored to `analysis-share/` under
 **Restore** puts the database and its coupled state back to a recorded write
 session. It does not undo values written into audio files, with one
 exception: the title tag and key tag an `analyze adopt` session kept, and the
-genre a `tag set` session kept, are put back, for that session and for every session after it, committed or not, the
+genre and its hand mark a `tag set` session kept, are put back, for that session and for every session after it, committed or not, the
 earliest kept value winning, before the restore says it finished. A file that
 does not take its old tags back is named and the restore ends refused under
 `restore-tags-unwritten`; run the same restore again once it can be written.

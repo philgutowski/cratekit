@@ -189,7 +189,9 @@ def test_a_labels_new_release_and_its_owned_one_reach_the_gate_named_for_the_lab
     summary = _summary(envelope)
     assert summary["landing_name"] == name
     assert summary["staged"] == sorted(PULS_FILES)
-    assert summary["rehearsal"] == "rehearsed-digest"
+    # U964: the rehearsal's digest; the stand in gate carries no verdict to lift.
+    assert summary["rehearsal"]["rehearsal_digest"] == "rehearsed-digest"
+    assert summary["rehearsal"]["verdict"] is None
     assert summary["gate_run"] == "land-run"
     assert summary["labels"] == {"pulsromania": "PULS"}
     assert summary["sellers_unregistered"] == []
@@ -430,6 +432,7 @@ def test_a_failed_rehearsal_plans_no_live_landing(signed_in, account, puls, chai
     (rehearsed,) = chain.landing.rehearsed
     assert chain.landing.landed == []
     assert _summary(envelope)["stopped_at"] == "decision-stale"
+    assert _summary(envelope)["rehearsal"]["verdict"] == "failed"
     steps = envelope["pending_human_action"]["steps"]
     assert f"then run the step again: crate {shlex.join(rehearsed)}" in steps
     assert f"then plan the landing: crate {shlex.join(rehearsed[:-1])}" in steps

@@ -8,6 +8,9 @@
 import * as api from "./api.js";
 
 export const HOLD_MS = 10000;
+/** How long the quick Undo shows after a Delete: inside the hold, so the answer
+ * it offers to take back has not been sent while it shows. */
+export const QUICK_UNDO_MS = 5000;
 const KEY = "swipe.outbox";
 const RETRY_MS = 5000;
 /** The most answers one send carries: a flight's worth sent whole would pass the
@@ -48,7 +51,7 @@ export class Outbox {
       phone_time: new Date().toISOString(),
     };
     if (value) answer.value = value;
-    // A second vocals or genre answer for the row replaces an unsent one.
+    // A second vocals, energy or genre answer for the row replaces an unsent one.
     if (!SWIPES.includes(kind)) {
       this.items = this.items.filter((item) =>
         item.sent || item.answer.content_id !== track.content_id || item.answer.kind !== kind);

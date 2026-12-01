@@ -5,8 +5,8 @@ as a function of the candidate rows, the answers every phone gave, what was
 already dealt and the time, so a test needs nothing else. Decisions 7 and 10 of
 idea #1148: a row this phone never swiped comes first, shuffled by a seed; then
 a row whose wait has lapsed, the one lapsed longest first. Each phone keeps its
-own deck and its own waits, read from its own standing swipe; a vocals or genre
-answer alone starts no wait.
+own deck and its own waits, read from its own standing swipe; a vocals, genre
+or energy answer alone starts no wait.
 
 Never dealt: a removed row, a row whose standing swipe across every phone is a
 dislike still waiting or already applied, and a row dealt to this phone that no

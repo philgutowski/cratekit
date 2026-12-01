@@ -24,6 +24,7 @@ from cratekit.cli.registry import entry as declared_entry
 from cratekit.core import config, processes
 from cratekit.core.cause import Cause, CratekitError, Remediation, Scope
 from cratekit.core.exit_codes import ExitCode, Remedy
+from cratekit.core.session_ack import APP_ACTOR
 
 #: The run record's schema version, so a record is never migrated by guessing.
 RUN_SCHEMA_VERSION = 1
@@ -749,6 +750,15 @@ class Gates:
         self.supplied = dict(supplied or {})
         self.actor = actor
         self.reached: list[str] = []
+
+    def answered_by_app(self, name: str) -> bool:
+        """Whether this run's recorded answer to gate ``name`` is the menu bar app's (U964).
+
+        Off the recorded decision, whatever route recorded it, so a verb
+        reaches the app's actor through its run and imports no name for it.
+        """
+        decision = self.state.decisions.get(name)
+        return decision is not None and decision.actor == APP_ACTOR
 
     def require(
         self,

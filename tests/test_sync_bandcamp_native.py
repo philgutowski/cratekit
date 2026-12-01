@@ -107,7 +107,7 @@ def test_one_new_puls_release_and_one_owned_land_one_batch_filed_under_its_label
     assert [one["release"] for one in summary["owned"]] == ["Nova Reef - Low Light (pulsromania)"]
     assert summary["fetched"] == ["Aurora Bloom - Sun Path (pulsromania)"]
     # The rehearsal ran for real, on its own copy, and left no area behind.
-    assert summary["rehearsal"]
+    assert summary["rehearsal"]["verdict"] == "equal", summary["rehearsal"]
     assert _areas(cfg) == []
     run_id = summary["gate_run"]
     folder = Path(summary["staging"])
