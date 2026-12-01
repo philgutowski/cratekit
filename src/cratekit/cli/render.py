@@ -112,6 +112,10 @@ _ADVICE: Mapping[Remedy, str] = {
     Remedy.SET_CREDENTIAL: "store the credential named below, then retry",
     Remedy.INSTALL_KEYCHAIN_BACKEND: "install a keychain backend so credentials can be stored",
     Remedy.REPAIR_CREDENTIAL_STORE: "the credential store is unreadable; repair or recreate it",
+    Remedy.ALLOW_KEYCHAIN_ACCESS: (
+        "macOS asks before this program reads a credential; at the Mac, run the keychain "
+        "allow command below and answer Always Allow"
+    ),
     Remedy.REAUTHENTICATE: "the stored credential was rejected; authenticate again",
     # Three acts in order, because no command does it (R-411).
     Remedy.AUTHENTICATE_PROVIDER: (
