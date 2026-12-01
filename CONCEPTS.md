@@ -1216,6 +1216,14 @@ A source's read only half, `inbound_key` on its spec. Favourites' inbound half
 lists the account's hearts as an `intake.playlist` job and is queued whatever the
 outbound confirmation says (`summary.favorites.inbound`).
 
+### Hand mark
+A tag beside a field a person set, named for the field with `hand` after it
+(`genrehand`, `TXXX:CratekitGenreHand`), holding the day it was set (U1025).
+Written by `tag set`, a `tag suggest --set` pick and a phone genre through
+`swipe apply`; every automatic writer of the field asks
+`write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
+mark that cannot be read counts as a mark.
+
 ### Hand off
 `Gates.hand_off`: copies a digest compared decision from one run to a run of
 another verb that declares the same gate option, so its queued job can resume.
