@@ -668,7 +668,7 @@ const scenarios = {
     // Another phone's run under way, with nothing of this phone's waiting, is not said.
     fake.status = { ...fake.status, applying: true };
     await startDeck(page);
-    await page.waitForFunction(() => /^Applied 2h ago, removed 9$/.test(document.querySelector("#mac-status").textContent));
+    await page.waitForFunction(() => /^Applied 2h ago: 9 deleted$/.test(document.querySelector("#mac-status").textContent));
     await packed(page, 40);
     // A sync's run under way is said, and read again until it ends.
     fake.status = { reason: "none", waiting: 1, last_apply: null, applying: true };
@@ -679,14 +679,14 @@ const scenarios = {
     fake.status = { reason: "rekordbox_open", waiting: 3, last_apply: null, applying: false };
     await page.clock.fastForward(6000);
     await page.waitForFunction(() => document.querySelector("#mac-status").textContent
-      === "Waiting: rekordbox is open. 3 of yours waiting");
+      === "3 answers waiting until rekordbox is closed");
     assert.equal(await page.$eval("#mac-status", (el) => el.dataset.waiting), "true");
     await offline(page, true);
     await page.clock.fastForward(3 * 3600 * 1000);
     await page.reload();
     await startDeck(page);
-    await page.waitForFunction(() => /\(read 3h ago\)$/.test(document.querySelector("#mac-status").textContent));
-    assert.equal(await statusText(page), "Waiting: rekordbox is open. 3 of yours waiting (read 3h ago)");
+    await page.waitForFunction(() => /, as of 3h ago$/.test(document.querySelector("#mac-status").textContent));
+    assert.equal(await statusText(page), "3 answers waiting until rekordbox is closed, as of 3h ago");
     const asked = fake.log.filter((r) => r.path === "/api/v1/status");
     assert.ok(asked.length >= 2 && asked.every((r) => r.method === "GET"), "the status is read by GET only");
     await shot(page, "mac-status");
@@ -710,26 +710,26 @@ const scenarios = {
     await send(page);
     await page.waitForFunction(() => !document.querySelector("#approval").hidden);
     assert.equal(await page.$eval("#approval-counts", (el) => el.textContent),
-      "To apply: remove 2, favourite 1, 1 vocal tags");
+      "2 to delete, 1 favourite, 1 vocal tag");
     await shot(page, "phone-approval");
     // The plan changed since: the Mac refuses, and the new counts are read.
     fake.approveReplies.push([409, "approval-stale"]);
     fake.approval = { waiting: true, digest: "d2", counts: { remove: 3, favourite: 1, genres: 2, vocals: 0 } };
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#approval-counts").textContent
-      === "To apply: remove 3, favourite 1, 2 genres");
+      === "3 to delete, 1 favourite, 2 genres");
     assert.deepEqual(fake.approvals, [{ digest: "d1" }]);
     // The Mac's rules refused: the status line says why, though the Mac's own status
     // reads a person is needed, until the next status read.
     fake.approveReplies.push([409, "approval-waits", "rekordbox_open"]);
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#mac-status").textContent
-      .startsWith("Waiting: rekordbox is open") && document.querySelector("#approval").hidden);
+      === "2 answers waiting until rekordbox is closed" && document.querySelector("#approval").hidden);
     // The next sync reads the status and the counts again.
     await swipe(page, "like");
     await send(page);
     await page.waitForFunction(() => !document.querySelector("#approval").hidden);
-    assert.ok((await statusText(page)).startsWith("Waiting: the Mac needs a person"));
+    assert.equal(await statusText(page), "2 answers waiting for your OK");
     // Nothing left to apply by the time it ran is said so, never as applied.
     fake.approveReplies.push([204, null]);
     await page.click("#approve-button");
@@ -741,10 +741,58 @@ const scenarios = {
     fake.approval = { waiting: false, digest: null, counts: { remove: 0, favourite: 0, genres: 0, vocals: 0 } };
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#approval").hidden
-      && /^Applied just now, removed 3/.test(document.querySelector("#mac-status").textContent));
+      && /^Applied just now: 3 deleted, 1 favourited, 2 genres$/.test(document.querySelector("#mac-status").textContent));
     assert.deepEqual(fake.approvals, [{ digest: "d1" }, { digest: "d2" }, { digest: "d2" }, { digest: "d2" }]);
     assert.ok(fake.log.filter((r) => r.path === "/api/v1/approve").every((r) => r.method === "POST"));
     return page;
+  },
+
+  async status_notice(browser) {
+    // U1033: the Mac's wait in plain words, singular and plural, and the line,
+    // the counts and Approve on one card that fits a 320 wide phone in both themes.
+    let last = null;
+    for (const scheme of ["light", "dark"]) {
+      const fake = new Fake();
+      const page = await open(browser, fake, { origin: SECURE, width: 320, height: 568, scheme });
+      await controlled(page);
+      const now = await page.evaluate(() => Date.now());
+      fake.status = { reason: "toString", waiting: 0, applying: false, last_apply: {
+        at: new Date(now - 5 * 60 * 1000).toISOString(), run_id: "r1", actor: "app", removed: 0, favourited: 1, genres: 1 } };
+      await startDeck(page);
+      await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "Applied 5m ago: 1 favourited, 1 genre");
+      assert.equal(await page.$eval("#notice", (el) => getComputedStyle(el).display), "grid");
+      await packed(page, 40);
+      fake.status = { reason: "backup_stale", waiting: 1, last_apply: null, applying: false };
+      await swipe(page, "like");
+      await send(page);
+      await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "1 answer waiting for a fresh backup");
+      fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+      fake.approval = { waiting: true, digest: "d1", counts: { remove: 1, favourite: 2, genres: 1, vocals: 20 } };
+      await swipe(page, "like");
+      await send(page);
+      await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+      const report = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const inside = (r) => r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5;
+        return {
+          status: document.querySelector("#mac-status").textContent,
+          counts: document.querySelector("#approval-counts").textContent,
+          outside: ["#notice", "#approve-button", "#card", '.act[data-kind="like"]'].filter((p) => !inside(box(p))),
+          noticeOverCard: box("#notice").bottom - box("#card").top,
+          oneCard: box("#approve-button").top >= box("#notice").top && box("#approve-button").bottom <= box("#notice").bottom,
+          sideBySide: box("#approve-button").left >= box("#approval-counts").right,
+        };
+      });
+      assert.equal(report.status, "1 answer waiting for your OK");
+      assert.equal(report.counts, "1 to delete, 2 favourites, 1 genre, 20 vocal tags");
+      assert.deepEqual(report.outside, [], `the notice and the deck fit in ${scheme}`);
+      assert.ok(report.noticeOverCard <= 0.5, `the notice does not cover the card in ${scheme}`);
+      assert.ok(report.oneCard && report.sideBySide, `the line, the counts and Approve share one card in ${scheme}`);
+      await shot(page, `status-notice-320-${scheme}`);
+      if (last) await last.close();
+      last = page;
+    }
+    return last;
   },
 
   // U996: the pack the phone carries, offline, and the read back that drops a clip.
