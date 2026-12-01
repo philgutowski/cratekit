@@ -1116,14 +1116,17 @@ LATER_VERBS: tuple[Entry, ...] = (
         name="swipe.serve",
         summary=(
             "serve the phone app and its routes to paired phones on the loopback address, "
-            "for Tailscale's HTTPS front, until stopped"
+            "for Tailscale's HTTPS front, until stopped; or, on macOS, install, uninstall or "
+            "show a launchd login item that keeps it running"
         ),
-        module="cratekit.cli.swipe_serve", builder="build_serve", handler_key="swipe.serve",
+        module="cratekit.cli.swipe_login", builder="build_serve", handler_key="swipe.serve",
         module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
         #: Only the module's own store; the database is read through a copy and
         #: the clip cache read only. With swipe.auto_apply on, its unattended run
         #: dispatches swipe.apply, which writes under that verb's own entry,
-        #: guards and gate (U994), never under this one.
+        #: guards and gate (U994), never under this one. The login item flags
+        #: (U1008) write only the person's own LaunchAgents plist and its log, as
+        #: schedule install does.
         writes=frozenset(),
         doctor_checks=("library.mounted", "rekordbox.closed"),
     ),

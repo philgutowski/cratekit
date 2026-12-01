@@ -558,6 +558,8 @@ on launchd, so it runs overnight without being typed:
     crate schedule install --at 02:40 # another time, HH:MM on the 24 hour clock
     crate schedule show               # installed or not, the time, the crate, loaded, last night
     crate schedule remove             # unload it and delete it
+    crate schedule show --swipe-serve   # the swipe service's login item instead
+    crate schedule remove --swipe-serve # (crate swipe serve --install)
 
 - `install` writes one launchd agent, `cratekit.sync-night.plist`, in your own
   `Library/LaunchAgents` and loads it for your login with `launchctl
@@ -1623,6 +1625,9 @@ crate swipe clips --all --prune
 
 ```bash
 crate swipe serve
+crate swipe serve --install
+crate swipe serve --installed
+crate swipe serve --uninstall
 crate swipe pair
 crate swipe phones
 crate swipe phones --revoke phone-1a2b3c4d5e6f
@@ -1639,6 +1644,24 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   While rekordbox or its background agent runs, a deal and the playlist tree
   are refused and the phone shows why; quit rekordbox and the next deal
   answers. Answers, clips and the history are served either way.
+- **Keeping it running.** On macOS, `swipe serve --install` writes a launchd
+  login item of your own, `cratekit.swipe-serve` in your LaunchAgents, that
+  runs `crate swipe serve` on the port `--port` names (8473 unless it names
+  another, never 0) at every login and starts it again whenever it exits, so
+  the phone finds the Mac after a restart or a crash with no terminal open.
+  Installing it again on the same port from the same environment changes
+  nothing; another port, or a location override set or cleared since, replaces
+  it and restarts the service. Its output goes to `schedule/swipe-serve.log` in the state
+  folder. `--installed` says, writing nothing, whether it is installed,
+  whether launchd has it loaded (or that launchd could not be read) and
+  whether the port answers; `--uninstall` unloads it and deletes it, and with
+  nothing installed does nothing. All three refuse on a platform without
+  launchd and as root. `crate schedule show --swipe-serve` and `crate schedule
+  remove --swipe-serve` do what `--installed` and `--uninstall` do and work with
+  the swipe module switched off, so uninstall it before switching the module off,
+  or remove it this way after. Stop it with `--uninstall`, not Ctrl-C or a kill,
+  which launchd answers by starting it again. The menu bar app will show and
+  manage this login item later; until then these flags are how.
 - **Pairing.** `swipe pair` shows a code of eight digits that lives five
   minutes. The phone sends it once, with a label of its own, and gets its id
   and a token; the code is spent, a newer code ends an older one, and five
@@ -2795,6 +2818,11 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-agent-unwritten` | The night pass's plist could not be written or removed, the reason in the message. On a replace, the earlier schedule is booted out and its plist kept until the next login. Make your `Library/LaunchAgents` writable and install again. |
 | `schedule-platform-unsupported` | `crate schedule install`, `show` and `remove` need launchd, which is macOS's. Run `crate sync night` from this platform's own scheduler, or by hand. |
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
+| `swipe-login-item-launchctl-failed` | launchctl refused to load or unload the swipe service's login item, or launchd could not be read; its own words are in the message, which says whether the plist was kept. Read `crate schedule show --swipe-serve`, then run the verb again. |
+| `swipe-login-item-unwritten` | The login item's plist could not be read, written or removed, the reason in the message. Grant the path, or remove what stands in its way. |
+| `swipe-login-item-unsupported` | `crate swipe serve --install`, `--uninstall` and `--installed`, and `crate schedule show` and `remove` with `--swipe-serve`, need launchd, which is macOS's. Run `crate swipe serve` by hand or from this platform's own service manager. |
+| `swipe-login-item-port-unfixed` | A login item needs a fixed port, so `--install` refuses `--port 0`. Leave `--port` out for 8473, or name one. |
+| `swipe-login-item-crate-unresolved` | The `crate` an install would keep running is not an executable file. Run `crate swipe serve --install` from the crate you installed. |
 | `app-version-pin-drift` | rekordbox updated and no database fingerprint is recorded to judge it by. `crate rekordbox accept` with rekordbox quit ([When rekordbox updates itself](#when-rekordbox-updates-itself)). |
 | `app-version-probe-refused` | rekordbox updated and a check failed, on a copy or, for a version accepted earlier, on the open database; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. A failed integrity check or canary read: the database's own trouble, `crate doctor` first. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
