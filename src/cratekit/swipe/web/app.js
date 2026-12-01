@@ -521,9 +521,15 @@ function ago(ms) {
   return hours < 48 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
 }
 
+// Only this phone's own answers under way are said as applying: a run another
+// phone started is the Mac's business, as its reason is.
+function applyingMine(facts, fresh) {
+  return Boolean(facts.applying && fresh && Number(facts.waiting));
+}
+
 function statusLine(facts, now, fresh) {
   const mine = Number(facts.waiting) || 0;
-  if (facts.applying && fresh) return "Applying your answers on the Mac";
+  if (applyingMine(facts, fresh)) return "Applying your answers on the Mac";
   // The reason is the Mac's, over every phone's answers: said here only when
   // this phone has answers of its own waiting.
   let line = mine ? WAITS[facts.reason] || "" : "";
@@ -556,7 +562,8 @@ function renderStatus(fresh) {
   if (!held) { element.hidden = true; return; }
   const now = Date.now();
   element.textContent = statusLine(held.facts, now, fresh) + (fresh ? "" : ` (read ${ago(now - held.readAt)})`);
-  element.dataset.waiting = String(Boolean(WAITS[held.facts.reason] && Number(held.facts.waiting)));
+  element.dataset.waiting = String(Boolean(WAITS[held.facts.reason] && Number(held.facts.waiting))
+    && !applyingMine(held.facts, fresh));
   element.hidden = false;
 }
 
@@ -573,6 +580,9 @@ async function refreshStatus() {
     if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
   } catch {
     renderStatus(false);
+    // A blip while a run is under way is read again, never left on the run before.
+    clearTimeout(refreshStatus.timer);
+    if (heldStatus && heldStatus.facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
   }
 }
 

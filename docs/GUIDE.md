@@ -1680,7 +1680,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   answers wait (`Waiting: rekordbox is open`, `Waiting: a backup is due`,
   `Waiting: the Mac needs a person`, said only while this phone has answers
   of its own waiting), with how many wait, or `Applying your answers on the
-  Mac` while a run the sync started is under way, read again every five
+  Mac` while a run is under way with this phone's answers waiting, read again every five
   seconds until it ends. Offline it shows the last line it read and how long ago. It
   only reads, from the same facts `crate status` carries as `swipe`, and a
   revoked phone is refused it as every route.

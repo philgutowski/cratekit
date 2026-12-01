@@ -286,6 +286,8 @@ const scenarios = {
     fake.status = { reason: "none", waiting: 0, last_apply: {
       at: new Date(now - 2 * 3600 * 1000).toISOString(), run_id: "r1", actor: "app",
       removed: 9, favourited: 0, genres: 0 } };
+    // Another phone's run under way, with nothing of this phone's waiting, is not said.
+    fake.status = { ...fake.status, applying: true };
     await startDeck(page);
     await page.waitForFunction(() => /^Applied 2h ago, removed 9$/.test(document.querySelector("#mac-status").textContent));
     await packed(page, 40);
