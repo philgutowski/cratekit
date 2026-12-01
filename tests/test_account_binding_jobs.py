@@ -276,14 +276,15 @@ def _item_rejected() -> CratekitError:
     return refuse("credential-missing", "rejected on this heart", scope=Scope.ITEM)
 
 
-def test_a_rejection_on_one_item_fails_only_that_item(cfg, queue, monkeypatch):
+def test_a_tracks_own_refusal_fails_only_that_item(cfg, queue, monkeypatch):
+    """R-2191: a refusal of the track, not the session, still fails its item alone."""
     store, root = queue
     bind(cfg, MINE)
     hearted: list[str] = []
 
     def heart(_payload, track_id, _cfg, _remote):
         if track_id == "two":
-            raise _item_rejected()
+            raise refuse("unavailable-transient", "the provider added nothing", scope=Scope.ITEM)
         hearted.append(track_id)
         return {}
 
@@ -301,15 +302,17 @@ def test_a_rejection_on_one_item_fails_only_that_item(cfg, queue, monkeypatch):
     assert hearted == ["one", "three"]
 
 
-def test_parking_parks_a_run_scoped_session_refusal_and_never_an_item_scoped_one():
+def test_parking_parks_a_session_refusal_of_either_scope_and_nothing_else():
     run = refuse("credential-missing", "x", scope=Scope.RUN, origin=("label", "catalogue"))
-    with pytest.raises(jobs.Parked) as parked, account_binding.parking():
-        raise run
-    assert parked.value.cause.reason == "credential-missing"
-    assert parked.value.__cause__ is run
+    for refused in (run, _item_rejected()):
+        with pytest.raises(jobs.Parked) as parked, account_binding.parking():
+            raise refused
+        assert parked.value.cause.reason == "credential-missing"
+        assert parked.value.cause.scope is refused.cause.scope
+        assert parked.value.__cause__ is refused
 
     for other in (
-        _item_rejected(),
+        refuse("unavailable-transient", "x", scope=Scope.ITEM, origin=("outbound", "account")),
         refuse("unavailable-transient", "x", scope=Scope.RUN, origin=("outbound", "account")),
     ):
         with pytest.raises(CratekitError) as passed, account_binding.parking():
@@ -318,17 +321,30 @@ def test_parking_parks_a_run_scoped_session_refusal_and_never_an_item_scoped_one
         assert not isinstance(passed.value, jobs.Parked)
 
 
-def test_a_session_rejected_mid_run_never_resumes_to_a_clean_success(cfg, queue, monkeypatch):
-    """The review's road: the second heart's write is rejected and drops the session,
-    the third item's open then parks, and the resume on a renewed session must
-    answer for the failed heart rather than report the sweep succeeded (R-2163)."""
+def test_park_refused_leaves_a_park_a_foreign_error_and_a_tracks_refusal_alone():
+    already = jobs.Parked(_item_rejected().cause)
+    for left in (already, ValueError("x"), refuse("outbound-item-absent", "x")):
+        account_binding.park_refused(left)
+    with pytest.raises(jobs.Parked):
+        account_binding.park_refused(_item_rejected())
+
+
+def test_a_session_rejected_mid_run_parks_and_the_renewed_resume_lands_every_heart(
+    cfg, queue, monkeypatch
+):
+    """R-2191: the second heart's write is rejected and drops the session. The
+    sweep blocks with that heart and the third queued, and the resume on a
+    renewed session hearts both and SUCCEEDS, rather than ending failed over
+    a heart it says resuming cannot redo (R-2163's road)."""
     store, root = queue
     bind(cfg, MINE)
     hearted: list[str] = []
+    rejected: list[str] = []
 
     def heart(_payload, track_id, _cfg, _remote):
-        if track_id == "two":
-            # As account.provider_failure does: the item fails, the session is gone.
+        if track_id == "two" and not rejected:
+            rejected.append(track_id)
+            # As account.provider_failure does: the item is refused, the session is gone.
             _rejected(monkeypatch)
             binding.provider_session.forget()
             binding.account.forget()
@@ -344,15 +360,15 @@ def test_a_session_rejected_mid_run_never_resumes_to_a_clean_success(cfg, queue,
     first = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
 
     assert first.job.state is jobs.JobState.BLOCKED
+    assert first.job.cause.reason == "credential-missing"
     assert _states(store, job) == {
-        "one": jobs.ItemState.DONE, "two": jobs.ItemState.FAILED, "three": jobs.ItemState.PENDING,
+        "one": jobs.ItemState.DONE, "two": jobs.ItemState.PENDING,
+        "three": jobs.ItemState.PENDING,
     }
 
     signed_in(monkeypatch, MINE)
-    handlers.run_job(store, jobs.get(store, job.job_id), root=root)
-    after = jobs.get(store, job.job_id)
+    second = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
 
-    assert after.state is jobs.JobState.FAILED
-    assert after.cause.detail["failed_earlier"] == 1
-    assert "failed on an earlier run" in after.cause.message
-    assert hearted == ["one", "three"]
+    assert second.job.state is jobs.JobState.SUCCEEDED
+    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.DONE)
+    assert hearted == ["one", "two", "three"]

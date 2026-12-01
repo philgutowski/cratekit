@@ -598,6 +598,90 @@ def test_the_resume_of_a_half_failed_sweep_does_not_exit_ok(sweep):
     assert resumed["cause"] is not None
 
 
+# 4a. R-2191: a session rejected part way through parks, and the renewed resume lands it
+
+
+class AuthenticationError(Exception):
+    """The provider client's rejection of the session, by the name ``provider_failure`` reads."""
+
+
+def _rejects_once(account, method: str) -> list[str]:
+    """Make ``method``'s next call meet a rejected session, as the real adapter reports it."""
+    real = getattr(account, method)
+    met: list[str] = []
+
+    def rejected(*args, **kwargs):
+        if not met:
+            met.append(method)
+            raise account_module.provider_failure(
+                AuthenticationError("401 the session is no longer valid"), f"call {method}"
+            )
+        return real(*args, **kwargs)
+
+    setattr(account, method, rejected)
+    return met
+
+
+def test_a_sweep_whose_second_heart_is_rejected_resumes_to_every_heart(installed, queue):
+    account = fake(1, 2, 3)
+    real = account.add_heart
+    met: list[str] = []
+
+    def heart(remote_id):
+        if remote_id == "tid-2" and not met:
+            met.append(remote_id)
+            raise account_module.provider_failure(
+                AuthenticationError("401 the session is no longer valid"), "heart tid-2"
+            )
+        real(remote_id)
+
+    account.add_heart = heart
+    job_id = _three_favourites(installed, queue, account)
+    code, _first = _resume(job_id)
+    assert code != int(ExitCode.OK)
+    assert _job(job_id).state is jobs.JobState.BLOCKED
+    assert _job(job_id).cause.reason == "credential-missing"
+    assert _states(job_id) == {"1": DONE, "2": "pending", "3": "pending"}
+    resumed = _done(job_id)
+    assert resumed["data"]["state"] == str(jobs.JobState.SUCCEEDED)
+    assert set(_states(job_id).values()) == {DONE}
+    assert sorted(account.hearted) == ["tid-1", "tid-2", "tid-3"]
+
+
+def test_an_export_of_150_whose_first_add_is_rejected_resumes_to_every_track(installed, queue):
+    indexes = range(1, 151)
+    big = outbound_fakes.write_export(
+        installed.library.root / "outbound-150", crate=tuple(indexes), tracks=150
+    )
+    account = fake(*indexes)
+    met = _rejects_once(account, "add_tracks")
+    job_id = queue(account, export_verb(big))
+    code, _first = _resume(job_id)
+    assert code != int(ExitCode.OK)
+    assert met == ["add_tracks"]
+    assert _job(job_id).state is jobs.JobState.BLOCKED
+    assert set(_states(job_id).values()) == {"pending"}
+    assert account.added == []
+    resumed = _done(job_id)
+    assert resumed["data"]["state"] == str(jobs.JobState.SUCCEEDED)
+    assert set(_states(job_id).values()) == {DONE}
+    assert account.playlist_tracks("pl-1") == tuple(f"tid-{index}" for index in indexes)
+
+
+def test_an_export_whose_session_is_rejected_while_a_track_is_matched_parks_too(queue):
+    """The batch is planned before its add: a rejection met there parks it whole."""
+    account = fake(1, 2, 3)
+    met = _rejects_once(account, "match_track")
+    job_id = queue(account)
+    assert _resume(job_id)[0] != int(ExitCode.OK)
+    assert met == ["match_track"]
+    assert _job(job_id).state is jobs.JobState.BLOCKED
+    assert set(_states(job_id).values()) == {"pending"}
+    assert account.added == []
+    _done(job_id)
+    assert account.playlist_tracks("pl-1") == ("tid-1", "tid-2", "tid-3")
+
+
 # 4b. R-424: the verb says only what it does, in the output a person gets
 
 def _asked(verb: list[str]) -> dict:
@@ -1635,6 +1719,42 @@ def test_a_created_playlist_is_filed_in_exports_as_its_gate_showed(queue):
     assert account.folders_created == ["Exports"]
     assert account.moves == [("pl-1", "folder-1")]
     assert resumed["data"]["progress"]["outbound"]["unfiled"] == []
+
+
+def test_a_created_playlist_whose_first_add_is_rejected_is_filed_on_the_resume(queue):
+    """R-2191: the create is recorded, the add rejected before the filing; the
+    resume, which creates nothing, still owes and makes the move the gate showed."""
+    account = fake(1, 2, 3)
+    _rejects_once(account, "add_tracks")
+    job_id = queue(account)
+    assert _resume(job_id)[0] != int(ExitCode.OK)
+    assert account.created == [outbound_fakes.CRATE]
+    assert account.moves == []
+    resumed = _done(job_id)
+    assert account.folders_created == ["Exports"]
+    assert account.moves == [("pl-1", "folder-1")]
+    assert resumed["data"]["progress"]["outbound"]["unfiled"] == []
+    # Tried once: a later export of the same crate files nothing and warns nothing.
+    later = _done(queue(account))
+    assert account.moves == [("pl-1", "folder-1")]
+    assert later["data"]["progress"]["outbound"]["unfiled"] == []
+
+
+def test_a_refused_move_is_settled_so_a_later_export_warns_nothing(queue):
+    """R-2191: the filing is tried once; its refusal is that export's warning alone."""
+    account = fake(1, 2, 3)
+    real = account.move_to_folder
+
+    def refused(*_args):
+        raise RuntimeError("the provider refused the move")
+
+    account.move_to_folder = refused
+    first = _done(queue(account))
+    assert first["data"]["progress"]["outbound"]["unfiled"] != []
+    account.move_to_folder = real
+    real("pl-1", "folder-1")  # filed by hand, as ``crate organize`` would
+    later = _done(queue(account))
+    assert later["data"]["progress"]["outbound"]["unfiled"] == []
 
 
 def test_a_changed_exports_folder_makes_the_old_answer_stale(exported, monkeypatch):
