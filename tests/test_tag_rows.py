@@ -1634,3 +1634,18 @@ def test_an_unreadable_baseline_refuses_the_shared_apply_before_any_write(
     assert raised.value.cause.reason == row_baseline.UNREADABLE
     assert _content(acknowledged) == before
     assert not [one for one in session.records(acknowledged) if one.workflow == rows.WORKFLOW]
+
+
+def test_a_copy_whose_file_took_another_single_genre_since_the_plan_is_left(
+    acknowledged, silence
+):
+    """Mutation M15 of U1026: the file's word, not only a second genre, is read again."""
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", DEEP)
+    plan = _planned(acknowledged)
+    assert tags.write_tags(_file(acknowledged, "10"), {"genre": PROGRESSIVE})
+    with opened(acknowledged) as db:
+        copied, missed = rows.copy_files(db, plan.copies, rows._genre_names(db), on=date.today())
+    assert copied == () and [one.split(":")[0] for one in missed] == ["10"]
+    assert tags.read_tags(_file(acknowledged, "10"), ("genre",))["genre"] == PROGRESSIVE
