@@ -1068,7 +1068,7 @@ line reads), each from the reader the verb that owns it uses. Its
 **attention** is one word, the first of `fail` (a source unreadable, or a
 backup recorded ahead of now), `gate`, `running`, `backup-due` (a portion five
 days old or with no age), `swipes-waiting` (answers waiting because the last
-unattended apply found rekordbox open or a backup stale) and `ok`. A source that cannot be read is
+unattended apply, or a phone's Approve, found rekordbox open or a backup stale) and `ok`. A source that cannot be read is
 `{"unreadable": ...}` in its own key, never empty, none or closed;
 `tests/schemas/status_glance.v1.json` is its shape.
 

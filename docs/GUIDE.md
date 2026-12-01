@@ -299,8 +299,8 @@ first: `fail` when something it reads could not be read (the line names what)
 or a backup completion is recorded ahead of now, `gate` when a run
 waits at a gate, `running` when a job is running, `backup-due` when either
 backup portion is five days old or more or has no age on record,
-`swipes-waiting` when a phone's answers wait because the last unattended apply
-found rekordbox open or a backup stale, and otherwise `ok`. For an app or a script, `crate --output json status` carries
+`swipes-waiting` when a phone's answers wait because the last unattended apply,
+or a phone's Approve (U1010), found rekordbox open or a backup stale, and otherwise `ok`. For an app or a script, `crate --output json status` carries
 the same facts as one object, `data.summary.glance`: both backup ages, whether
 rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`

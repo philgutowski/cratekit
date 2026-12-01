@@ -416,3 +416,28 @@ def test_a_backup_four_days_old_applies_and_five_days_old_waits(tree, db, fresh,
     assert _approve(app, token, digest).status == 409
     _backed_up(cfg, files=FOUR_DAYS, database=FOUR_DAYS)
     assert _approve(app, token, digest).status == 200
+
+
+def test_a_run_that_offers_another_plan_than_the_phone_saw_writes_nothing(
+    tree, db, fresh, tmp_path, offline, monkeypatch
+):
+    """The phone's digest, not the run's own offer, is what the gate is answered over: a plan
+    that moved between the counts and the run, the run's plan, its rehearsal and the write
+    handle agreeing among themselves, is refused as changed and nothing is written."""
+    from cratekit.swipe import apply as engine
+    from cratekit.swipe import apply_cli
+
+    cfg = fresh
+    app, _phone, token = _waiting(tree, db, cfg, ("1", "dislike"))
+    seen = apply_cli.waiting_plan(cfg)
+    assert seen.digest == _shown(app, token)["digest"]
+    real = engine.plan_apply
+    monkeypatch.setattr(engine, "plan_apply",
+                        lambda *a, **k: dataclasses.replace(real(*a, **k), digest="moved"))
+    # The counts the phone saw still read as they were when the Approve's own check plans.
+    monkeypatch.setattr(apply_cli, "waiting_plan", lambda _cfg: seen)
+    before = _database(cfg)
+    reply = _approve(app, token, seen.digest)
+    assert (reply.status, reply.json()["error"]["code"]) == (409, "approval-stale"), reply.body
+    _untouched(cfg, before)
+    assert _last(cfg).reason == auto_apply.STALE

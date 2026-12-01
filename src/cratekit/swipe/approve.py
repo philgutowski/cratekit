@@ -153,7 +153,6 @@ HTTP: Mapping[str, tuple[int, str]] = {
     STALE: (409, "approval-stale"),
     NOTHING_WAITS: (409, "approval-nothing-waits"),
     NOT_ALLOWED: (403, "approval-not-allowed"),
-    REVOKED: (401, "token-refused"),
 }
 
 
