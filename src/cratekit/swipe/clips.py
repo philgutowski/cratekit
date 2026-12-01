@@ -347,6 +347,10 @@ def cut_all(
             made = cut(source.path, folder, stem(source.row), ffmpeg=ffmpeg)
         except ClipFailed as exc:
             report.failed.append((source.row, str(exc)))
+            if entry is not None:
+                # A CLIP OF THE FILE THAT WAS THERE BEFORE is not this file's:
+                # the row loses it rather than keep playing the old audio.
+                _forget(folder, entries, source.row)
             if say is not None:
                 say(f"swipe clips: {source.row} could not be cut: {exc}")
             continue
@@ -363,6 +367,20 @@ def cut_all(
         if say is not None:
             say(f"swipe clips: cut {source.row} ({made.rule}, from {made.start:.1f} s)")
     return report
+
+
+def _drop_files(folder: Path, entry: Mapping[str, Any]) -> None:
+    """Remove the clip and cover an index entry names, each only by a plain name."""
+    for name in (entry.get("clip"), entry.get("cover")):
+        if isinstance(name, str) and name and "/" not in name and name not in (".", ".."):
+            (folder / name).unlink(missing_ok=True)
+
+
+def _forget(folder: Path, entries: dict[str, dict[str, Any]], row: str) -> None:
+    """Take one row out of the index and remove its files, the index written first."""
+    entry = entries.pop(row)
+    write_index(folder, entries)
+    _drop_files(folder, entry)
 
 
 def _size(path: Path) -> int:
@@ -400,13 +418,11 @@ def prune(folder: Path, live: Iterable[str]) -> list[str]:
     entries = read_index(folder)
     kept = set(live)
     gone = sorted(row for row in entries if row not in kept)
-    for row in gone:
-        entry = entries.pop(row)
-        for name in (entry.get("clip"), entry.get("cover")):
-            if isinstance(name, str) and name and "/" not in name and name not in (".", ".."):
-                (folder / name).unlink(missing_ok=True)
+    dropped = [entries.pop(row) for row in gone]
     if gone:
         write_index(folder, entries)
+    for entry in dropped:
+        _drop_files(folder, entry)
     return gone
 
 

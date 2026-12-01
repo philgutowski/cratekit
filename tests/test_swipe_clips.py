@@ -161,6 +161,25 @@ def test_a_clip_whose_file_was_removed_from_the_cache_is_cut_again(tmp_path, thr
     assert clips.cut_all(three, folder, ffmpeg=ffmpeg).cut == ["11"]
 
 
+def test_a_cover_removed_from_the_cache_is_cut_again(tmp_path, three, ffmpeg):
+    folder = tmp_path / "cache"
+    clips.cut_all(three, folder, ffmpeg=ffmpeg)
+    (folder / "11.jpg").unlink()
+    assert clips.cut_all(three, folder, ffmpeg=ffmpeg).cut == ["11"]
+    assert (folder / "11.jpg").is_file()
+
+
+def test_a_replaced_source_that_will_not_decode_loses_its_old_clip(tmp_path, three, ffmpeg):
+    folder = tmp_path / "cache"
+    clips.cut_all(three, folder, ffmpeg=ffmpeg)
+    three[0].path.write_bytes(b"fLaC" + b"\x00" * 4000)
+    report = clips.cut_all(three, folder, ffmpeg=ffmpeg)
+    assert [row for row, _ in report.failed] == ["11"]
+    assert "11" not in clips.read_index(folder)
+    assert not (folder / "11.m4a").exists() and not (folder / "11.jpg").exists()
+    assert clips.status(folder)["clips"] == 2
+
+
 def test_an_undecodable_file_is_reported_and_the_rest_are_cut(tmp_path, three, ffmpeg):
     broken = tmp_path / "music" / "broken.flac"
     broken.write_bytes(b"fLaC" + b"\x00" * 4000)
@@ -210,9 +229,8 @@ def test_the_clip_carries_no_tags_and_no_tempo(tmp_path, ffmpeg):
                for s in probed["streams"])
     text = json.dumps(probed).lower()
     assert not any(word in text for word in TEMPO_WORDS)
-    raw = clip.read_bytes().lower()
-    assert not any(word.encode() in raw for word in TEMPO_WORDS)
-    assert b"lavf" not in raw and b"probe" not in raw
+    # Not a scan of the raw bytes: compressed audio spells "bpm" by chance
+    # (U988's review found it in 2 of 30 clips). mutagen reads every MP4 tag atom.
 
 
 def test_the_encode_copies_no_metadata_and_is_bit_exact():
@@ -361,6 +379,37 @@ def test_the_verb_cuts_a_playlist_and_reports_it(machine, ffmpeg):
     assert music.is_dir()
 
 
+def test_the_run_counts_only_its_own_rows_with_no_cover(machine, ffmpeg):
+    """Row 23, outside the playlist, has no cover either; the playlist's count is one."""
+    drive(["swipe", "clips", "--all"])
+    code, document = drive(["swipe", "clips", "--playlist", PLAYLIST_ID])
+    assert code == int(ExitCode.OK), document
+    summary = document["data"]["summary"]
+    assert (summary["asked"], summary["current"], summary["no_cover"]) == (2, 2, 1)
+    assert summary["held_no_cover"] == 2
+
+
+@pytest.mark.parametrize(("node", "attribute", "named"), [
+    ("801", 1, "a folder"), ("802", 4, "a smart playlist"), ("999", None, "nothing live")])
+def test_an_identifier_that_is_no_plain_playlist_is_named(machine, ffmpeg, node, attribute, named):
+    from pyrekordbox.db6 import tables
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    if attribute is not None:
+        engine = create_engine(f"sqlite:///{machine.library.db_path}")
+        with Session(engine) as db_session:
+            db_session.add(_row(tables.DjmdPlaylist, ID=node, Seq=2, Name="Other",
+                                Attribute=attribute, ParentID="root", rb_local_deleted=0))
+            db_session.commit()
+        engine.dispose()
+    code, document = drive(["swipe", "clips", "--playlist", node])
+    assert code == int(ExitCode.OK), document
+    assert document["data"]["summary"]["asked"] == 0
+    [warning] = document["warnings"]
+    assert warning["code"] == "playlist-empty" and named in warning["message"]
+
+
 def test_status_reads_the_cache_alone(machine, ffmpeg, monkeypatch):
     drive(["swipe", "clips", "--all"])
 
@@ -372,7 +421,8 @@ def test_status_reads_the_cache_alone(machine, ffmpeg, monkeypatch):
     monkeypatch.setattr(session, "assert_volume_identity", no_volume)
     code, document = drive(["swipe", "clips", "status"])
     assert code == int(ExitCode.OK), document
-    assert (document["data"]["summary"]["clips"], document["data"]["summary"]["covers"]) == (3, 1)
+    summary = document["data"]["summary"]
+    assert (summary["held_clips"], summary["held_covers"]) == (3, 1)
 
 
 def test_a_removed_row_keeps_its_clip_until_prune_is_asked(machine, ffmpeg):
@@ -381,7 +431,7 @@ def test_a_removed_row_keeps_its_clip_until_prune_is_asked(machine, ffmpeg):
     code, document = drive(["swipe", "clips", "--all"])
     assert code == int(ExitCode.OK)
     summary = document["data"]["summary"]
-    assert (summary["asked"], summary["current"], summary["clips_held"]) == (
+    assert (summary["asked"], summary["current"], summary["held_clips"]) == (
         first["asked"] - 1, 2, 3)
     assert (_folder(machine) / "23.m4a").is_file()
     code, document = drive(["swipe", "clips", "status", "--prune"])

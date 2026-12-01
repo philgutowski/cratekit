@@ -105,6 +105,31 @@ def _playlist_rows(db: Any, playlist: str) -> list[tuple[str, str]]:
     return list(dict.fromkeys(rows))
 
 
+#: What rekordbox's ``Attribute`` says a node is, for the warning that names
+#: why a playlist identifier gave no rows: only a plain playlist holds members.
+_PLAIN_PLAYLIST = 0
+_NODE_KINDS = {1: "a folder", 4: "a smart playlist"}
+
+
+def _playlist_kind(db: Any, playlist: str) -> str | None:
+    """None for a live plain playlist; else what the identifier names instead."""
+    from sqlalchemy import text
+
+    found = db.session.execute(
+        text(
+            f"SELECT p.Attribute FROM {rb_writer.PLAYLIST_TABLE} p WHERE p.ID = :id "
+            f"AND COALESCE(p.{rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"
+        ),
+        {"id": playlist},
+    ).fetchone()
+    if found is None:
+        return "nothing live"
+    attribute = int(found[0] or 0)
+    if attribute == _PLAIN_PLAYLIST:
+        return None
+    return _NODE_KINDS.get(attribute, f"a node of kind {attribute}")
+
+
 def _local(recorded: str, cfg: config.Config, rules: list[locations.PrefixRule]) -> Path | None:
     """The row's file on this machine, or None when its recorded path resolves to none."""
     if not recorded:
@@ -117,14 +142,22 @@ def _local(recorded: str, cfg: config.Config, rules: list[locations.PrefixRule])
     return Path(resolved.path) if resolved.path else None
 
 
-def read_rows(cfg: config.Config, playlist: str | None) -> tuple[list[clips.Source], set[str]]:
-    """The rows asked for with their files, and every live row, off a read only copy."""
+def read_rows(
+    cfg: config.Config, playlist: str | None
+) -> tuple[list[clips.Source], set[str], str | None]:
+    """The rows asked for with their files, every live row, and, for a playlist
+    identifier that names no plain live playlist, what it names instead."""
     rules = list(locations.prefix_rules(cfg.resolved_prefix_map()))
+    kind = None
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         live = _live_rows(db)
-        asked = _playlist_rows(db, playlist) if playlist is not None else live
+        if playlist is not None:
+            kind = _playlist_kind(db, playlist)
+            asked = _playlist_rows(db, playlist)
+        else:
+            asked = live
     sources = [clips.Source(row, _local(recorded, cfg, rules)) for row, recorded in asked]
-    return sources, {row for row, _ in live}
+    return sources, {row for row, _ in live}, kind
 
 
 def _check(row: str, status: str, detail: str) -> dict[str, Any]:
@@ -144,7 +177,7 @@ def checks_of(report: clips.Report) -> list[dict[str, Any]]:
 
 
 def _status_envelope(ctx, folder: Path, pruned: list[str] | None) -> Envelope:
-    summary: dict[str, Any] = dict(clips.status(folder))
+    summary: dict[str, Any] = {f"held_{key}": value for key, value in clips.status(folder).items()}
     if pruned is not None:
         summary["pruned"] = len(pruned)
     return ctx.envelope(data={"checks": [], "summary": summary})
@@ -163,7 +196,7 @@ def swipe_clips(ctx) -> Envelope:
     session.assert_volume_identity(cfg)
     ffmpeg = _ffmpeg() if args.action != STATUS else ""
     playlist = str(args.playlist).strip() if args.playlist is not None else None
-    sources, live = read_rows(cfg, playlist)
+    sources, live, kind = read_rows(cfg, playlist)
     pruned = clips.prune(folder, live) if args.prune and folder.is_dir() else []
     if args.action == STATUS:
         return _status_envelope(ctx, folder, pruned)
@@ -175,17 +208,19 @@ def swipe_clips(ctx) -> Envelope:
         "no_cover": len(report.no_cover),
         "missing": len(report.missing),
         "failed": len(report.failed),
-        **clips.status(folder),
     }
-    summary["clips_held"] = summary.pop("clips")
+    # THE CACHE'S COUNTS UNDER THEIR OWN KEYS, so none overwrites the run's
+    # (``status`` names ``no_cover`` too).
+    summary.update({f"held_{key}": value for key, value in clips.status(folder).items()})
     if args.prune:
         summary["pruned"] = len(pruned)
     warnings = []
     if playlist is not None and not sources:
+        named = "a plain playlist holding no live row" if kind is None else kind
         warnings.append({
             "code": "playlist-empty",
-            "message": f"no live playlist with the identifier {playlist} holds a live row; "
-            f"nothing was cut",
+            "message": f"the identifier {playlist} names {named}, so nothing was cut; "
+            f"only a plain playlist's rows can be clipped",
         })
     return ctx.envelope(data={"checks": checks_of(report), "summary": summary}, warnings=warnings)
 
