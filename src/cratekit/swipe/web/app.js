@@ -844,6 +844,7 @@ function countsLine(counts) {
   if (Number(counts.favourite)) parts.push(`favourite ${Number(counts.favourite)}`);
   if (Number(counts.genres)) parts.push(`${Number(counts.genres)} genres`);
   if (Number(counts.vocals)) parts.push(`${Number(counts.vocals)} vocal tags`);
+  if (Number(counts.energy)) parts.push(`${Number(counts.energy)} energy bands`);
   return parts.length ? `To apply: ${parts.join(", ")}` : "To apply";
 }
 

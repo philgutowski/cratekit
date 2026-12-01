@@ -8,6 +8,7 @@ every name is synthesized.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sqlite3
 from contextlib import closing
@@ -317,3 +318,14 @@ def test_the_apply_digest_covers_an_energy_answer_and_the_hand_mark():
     assert change.identity() != mirror_edits.Change(
         "1", "t", mirror_edits.BAND, "t", "p", "g", "g", 5, 7, hand="2026-12-01", genre_row=False
     ).identity()
+
+
+def test_a_phones_approve_is_shown_the_energy_bands_it_would_write():
+    """U1010's Approve drives the full verb, so the counts a phone approves name the bands."""
+    from cratekit.swipe import approve
+
+    moving = dataclasses.replace(_planned(), answer=energies.ENERGY, why="")
+    move = mirror_edits.Change("1", "t", mirror_edits.BAND, "t", "p", "g", "g", 5, 7, hand="2026-12-01")
+    energised = energies.EnergyPlan(answers=(moving,), moves={moving.arrival: move})
+    counts = approve.counts(apply.ApplyPlan(energised=energised))
+    assert counts["energy"] == 1 and "energy" in approve.COUNTS
