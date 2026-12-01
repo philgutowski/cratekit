@@ -181,13 +181,13 @@ old = '''            status, _value = security.read(SERVICE, name, interaction=i
 new = '''            status, _value = security.read(SERVICE, name, interaction=True)'''
 
 [[rows]]
-id = "K17_parks_dropped"
-description = "account_binding.parks: the keychain refusal no longer parks a job"
-file = "src/cratekit/acquire/account_binding.py"
+id = "K17_access_unreadable_as_absent"
+description = "access: an item whose read raised or answered an unknown status reads as absent"
+file = "src/cratekit/core/secrets.py"
 surface = "user"
-tests = ["tests/test_keychain_approval.py", "tests/test_account_binding.py", "tests/test_account_binding_jobs.py"]
-old = '''    return tuple(cause.origin) == ORIGIN or cause.reason == secrets.APPROVAL_NEEDED'''
-new = '''    return tuple(cause.origin) == ORIGIN'''
+tests = ["tests/test_keychain_approval.py", "tests/test_doctor.py"]
+old = '''        answers[name] = by_status.get(status, Access.UNREADABLE)'''
+new = '''        answers[name] = by_status.get(status, Access.ABSENT)'''
 
 [[rows]]
 id = "K18_doctor_waiting_not_fail"

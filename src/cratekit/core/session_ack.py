@@ -17,7 +17,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Callable, Mapping, Sequence
 
-from cratekit.core import backup_facts, config, preflight
+from cratekit.core import backup_facts, config, preflight, secrets
 from cratekit.core.cause import (
     CratekitError,
     Scope,
@@ -141,12 +141,11 @@ class Acknowledgment:
 def has_controlling_terminal() -> bool:
     """Whether this invocation has a terminal a person could be sitting at.
 
-    The test lives in ``core.terminal``, which the keychain's unattended read
-    shares (U1013); imported on use, so no start loads it before it asks.
+    The one test, ``core.terminal``'s, asked through the keychain's own
+    question (U1013), so the gates and the unattended keychain read cannot
+    disagree about whether a person is here.
     """
-    from cratekit.core import terminal  # noqa: PLC0415 - loaded on first ask
-
-    return terminal.has_controlling_terminal()
+    return secrets.attended()
 
 
 def derive_actor() -> str:
