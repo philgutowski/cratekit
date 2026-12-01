@@ -188,14 +188,17 @@ def _gone(db: Any, content_id: str) -> bool:
     return row is None or bool(trees.soft_delete_marker(row))
 
 
-def favourites_among(db: Any, declared: taxonomy.Taxonomy, content_ids: Iterable[str]) -> frozenset[str]:
+def favourites_among(
+    db: Any, declared: taxonomy.Taxonomy, content_ids: Iterable[str], *, placing: Iterable[str] = ()
+) -> frozenset[str]:
     """The rows among these whose heart comes off with them (U1002): each a favourite as
     ``sync favorites`` reads one, Pink or a member of All Favorites, named by a title that no
     favourite the library keeps shares under the same folded artist.
 
     EVERY DOUBT KEEPS THE HEART. A colour or a home that cannot be read names no
     favourite, and a favourite that stays under the same name may be the same
-    recording, whose heart the account must keep.
+    recording, whose heart the account must keep. ``placing`` is the rows this
+    pass makes favourites, which the handle does not show as such yet.
     """
     wanted = {str(one) for one in content_ids}
     if not wanted:
@@ -217,7 +220,7 @@ def favourites_among(db: Any, declared: taxonomy.Taxonomy, content_ids: Iterable
             if str(getattr(row, "PlaylistID", "") or "") == home
             and not rb_writer.membership_removed(row)
         )
-    kept = {_named(db, one) for one in every - wanted} - {None}
+    kept = {_named(db, one) for one in (every | {str(one) for one in placing}) - wanted} - {None}
     return frozenset(
         one for one in wanted & every if (name := _named(db, one)) is not None and name not in kept
     )
@@ -225,7 +228,8 @@ def favourites_among(db: Any, declared: taxonomy.Taxonomy, content_ids: Iterable
 
 def _named(db: Any, content_id: str) -> tuple[str, str] | None:
     """A row's folded artist and title, or None when the title folds to nothing. An artist
-    that folds to nothing is compared as nothing, which errs toward keeping the heart."""
+    that folds to nothing is compared as nothing, so it agrees only with another row that
+    names none."""
     from cratekit.acquire import match  # noqa: PLC0415
 
     row = db.get_content(ID=content_id) if content_id else None
@@ -292,7 +296,10 @@ def plan_apply(
         voiced=voiced,
         genred=genred,
         sessions={one.arrival: named[one.arrival][1] for one in finishing},
-        leaving_favourites=favourites_among(db, declared, (one.content_id for one in swiped.offered))
+        leaving_favourites=favourites_among(
+            db, declared, (one.content_id for one in swiped.offered),
+            placing=(one.content_id for one in favoured.placed),
+        )
         | {one.content_id for one in finishing if one.arrival in removed_favourites(records)},
     )
     return replace(unsigned, digest=digest_of(identity(unsigned)))

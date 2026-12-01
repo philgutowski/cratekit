@@ -759,3 +759,26 @@ def test_the_favourites_leaving_are_in_the_apply_digest():
     plain = engine.identity(engine.ApplyPlan())
     marked = engine.identity(engine.ApplyPlan(leaving_favourites=frozenset({"1"})))
     assert plain != marked and marked["leaving_favourites"] == ["1"]
+
+
+def test_a_twin_swiped_up_in_the_same_pass_keeps_the_heart(tree, db, on, tmp_path, offline):
+    """U1002. Row 4 is made a favourite by this very pass under row 1's name, so row 1's heart stays."""
+    cfg = on
+    tree.playlist(DEEP, "Med", "1", "4")
+    tree.source("3")
+    db.get_content(ID="4").Title = "track 1"
+    db.session.commit()
+    _closed(db)
+    _sized(cfg)
+    _pink(cfg, "1")
+    path = Path(_batch(tmp_path, cfg, ("1", "dislike"), ("4", "favorite")))
+    batch = json.loads(path.read_text(encoding="utf-8"))
+    batch["answers"][1]["title"] = "track 1"
+    path.write_text(json.dumps(batch), encoding="utf-8")
+    code, out = drive(["swipe", "record", str(path)])
+    assert code == int(ExitCode.OK), out
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    with store.open_store(cfg) as held:
+        recorded = {one.content_id: one.favourite for one in store.off_account(held)}
+    assert recorded == {"1": False}

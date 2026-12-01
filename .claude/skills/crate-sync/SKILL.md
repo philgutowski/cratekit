@@ -292,7 +292,8 @@ answered:
     crate --output json swipe unheart
 
 It takes the heart off the account for each version `crate swipe apply`
-removed that was a favourite when it left (U1002). A run with nothing waiting
+removed that was a favourite when it left and that no favourite the library
+keeps shares an artist and title with (U1002). A run with nothing waiting
 reads nothing and asks nothing; report that. Otherwise it stops at its
 explicit gate, `swipe.unheart.confirm`, whose screen lists each heart it takes
 off, each doubt it leaves, and the hearts left whole when the account would

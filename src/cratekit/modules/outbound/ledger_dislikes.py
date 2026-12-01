@@ -202,7 +202,12 @@ def heart_reserved(cfg: config.Config, remote_id: str) -> bool:
 
 
 def release_heart_reservations(cfg: config.Config) -> int:
-    """Clear every standing heart reservation, which only a run stopped mid call leaves; how many."""
+    """Clear every standing heart reservation, which only a run stopped mid call leaves; how many.
+
+    Read first, so a run with none standing takes no lock and writes nothing.
+    """
+    if not any(entry["heart"]["reserved"] for entry in ledger._load(cfg)["dislikes"].values()):
+        return 0
     with _open(cfg) as document:
         stale = sum(len(entry["heart"]["reserved"]) for entry in document["dislikes"].values())
         if stale:

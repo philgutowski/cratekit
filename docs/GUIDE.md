@@ -1587,7 +1587,9 @@ crate swipe unheart
   is ever taken off for a version, and two versions matching one heart take
   it off once; once a version's heart is off it is not matched again, since a
   heart there later was put back by a person. A favourite the library keeps
-  under the same artist and title keeps the heart, and a heart taken off
+  under the same artist and title, one this pass makes a favourite included,
+  keeps the heart (`swipe apply` records the removed version as no
+  favourite), and a heart taken off
   leaves the ledger's recorded hearts, so should another favourite still
   match it, the next `crate sync favorites` hearts it again. A file the
   hearts job downloaded carries no provider id or ISRC in its report, so it
