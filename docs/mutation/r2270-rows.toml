@@ -1,0 +1,42 @@
+name = "r2270"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_revoke_keeps_nothing"
+description = "revoke: drop the keep of the phone's waiting answers, so swipe apply still applies them"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_swipe_apply.py"]
+old = '''        keep_waiting_of(conn, phone, REVOKED)'''
+new = '''        pass'''
+
+[[rows]]
+id = "A2_keep_every_phone"
+description = "keep_waiting_of: keep every phone's waiting answers, not only the revoked one's"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_swipe_apply.py"]
+old = '''            "SELECT arrival FROM answers WHERE phone = ? AND state = ? ORDER BY arrival",
+            (phone, str(State.WAITING)))'''
+new = '''            "SELECT arrival FROM answers WHERE phone != '' AND state = ? ORDER BY arrival",
+            (str(State.WAITING),))'''
+
+[[rows]]
+id = "A3_keep_settled_too"
+description = "keep_waiting_of: take settled answers too, so an applied answer is moved or the revoke refuses"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_swipe_apply.py"]
+old = '''            "SELECT arrival FROM answers WHERE phone = ? AND state = ? ORDER BY arrival",
+            (phone, str(State.WAITING)))'''
+new = '''            "SELECT arrival FROM answers WHERE phone = ? AND state != ? ORDER BY arrival",
+            (phone, ""))'''
+
+[[rows]]
+id = "A4_late_record_waits"
+description = "_record_one: drop the revoked check, so swipe record of a revoked phone's answer leaves it waiting"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_swipe_apply.py"]
+old = '''        if _revoked(conn, answer.phone):'''
+new = '''        if False:'''

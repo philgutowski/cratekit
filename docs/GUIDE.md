@@ -1411,6 +1411,7 @@ crate swipe record batch.json
 crate swipe verdicts --state waiting
 crate swipe plan
 crate swipe apply
+crate swipe unlist
 ```
 
 - **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
@@ -1474,8 +1475,8 @@ crate swipe apply
   On `apply` the plan is made again on the database opened to write, over the
   phones' answers read again, and refuses `decision-stale` if anything moved.
   Then each applied answer reads `applied`, beside a record that its version
-  is to come off the account's playlists (read by a later step of the sync
-  pass), and each kept or `no effect` answer reads its reason; a `left` one
+  is to come off the account's playlists (read by `crate swipe unlist`, a
+  later step of the sync pass), and each kept or `no effect` answer reads its reason; a `left` one
   stays waiting. A file the Trash refuses stays where it is, is named in the
   report, and `crate delete review` offers it later. A file the deletion pass
   will not call the row's (its size differs, another row points at it, its
@@ -1548,6 +1549,25 @@ crate swipe apply
   written after the favourites and the vocal tags and before the removals;
   the rehearsal compares them on its copy but writes none there, since the
   first write is the file itself.
+- **Taking a disliked track off the account.** `crate swipe unlist` (U1001)
+  reads the versions `swipe apply` recorded as taken out of the collection
+  and takes each one off the account's playlists the library syncs (the
+  downloaded, swept, taken and paired ones), behind the explicit gate
+  `swipe.unlist.confirm`. With nothing recorded and waiting it reads nothing
+  and asks nothing. Each playlist is read whole through `sync removed`'s own
+  reader, or left and named: one the account no longer lists, cannot be
+  read, is short of the count it declares, or reads empty while the account
+  says it holds tracks. A version is found on a playlist by its provider id,
+  then by an ISRC exactly one listed track carries, then by its artist and
+  full title, the version included, exactly one listed track carries; two
+  candidates are a doubt, and the track stays. The hearts are never read or
+  touched. Each removal is reserved in the outbound ledger just before the
+  account is asked and settled once it lands, and a track taken off a
+  playlist once is never taken off it again, since one there later was put
+  back by a person. A version is settled, and never planned again, once a
+  pass read every synced playlist whole and its removals landed. It writes
+  the account, so a cloud session never runs it; it is a step of the
+  attended sync pass.
 
 ```bash
 crate swipe playlists
@@ -1624,8 +1644,11 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   they are and a fork pairs its own. `swipe phones` lists every phone paired
   by its id, its label and when it was paired or revoked, never a token;
   `--revoke` refuses that phone on every route from then on, and pairing again
-  gives it a new id. Every route but pairing and the app's own files needs the
-  token. A batch naming any phone but the one sending it is refused whole and
+  gives it a new id. Every answer of that phone still waiting is kept at the
+  revoke, its reason naming the revoke, and one `swipe record` brings in
+  naming it later is kept the same way, so `swipe apply` applies none of
+  them; an answer applied before the revoke stays applied. Every route but
+  pairing and the app's own files needs the token. A batch naming any phone but the one sending it is refused whole and
   nothing in it is recorded; the phone then sends each answer alone, so an
   answer held under an old pairing stays in its History with the Mac's reason.
 - **Applying on its own.** With `swipe.auto_apply = true` under `[swipe]`

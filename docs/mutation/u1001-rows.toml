@@ -1,0 +1,254 @@
+name = "u1001"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_ref_test"
+description = "matched: drop the provider id test, so a version is found by ISRC or title alone"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    if ref and ref in tracks:
+        return (ref,), ""'''
+new = '''    if False:
+        return (ref,), ""'''
+
+[[rows]]
+id = "M02_isrc_doubt"
+description = "matched: take the first of two tracks carrying the ISRC instead of leaving a doubt"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''        if len(sharing) == 1:
+            return (sharing[0],), ""
+        if sharing:
+            return (), f"{len(sharing)} listed tracks carry its ISRC'''
+new = '''        if len(sharing) >= 1:
+            return (sharing[0],), ""
+        if sharing:
+            return (), f"{len(sharing)} listed tracks carry its ISRC'''
+
+[[rows]]
+id = "M03_isrc_disagrees"
+description = "matched: let a title match carry an ISRC that disagrees, so another recording is taken off"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''        if _named(wanted) == named and not (code and _code(wanted) and _code(wanted) != code)'''
+new = '''        if _named(wanted) == named'''
+
+[[rows]]
+id = "M04_title_doubt"
+description = "matched: take the first of two tracks sharing the folded title instead of leaving a doubt"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    if len(sharing) == 1:
+        return (sharing[0],), ""
+    if sharing:
+        return (), ('''
+new = '''    if len(sharing) >= 1:
+        return (sharing[0],), ""
+    if sharing:
+        return (), ('''
+
+[[rows]]
+id = "M05_named_empty"
+description = "_named: match on an artist or title that folds to nothing"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    return (artist, title) if artist and title else None'''
+new = '''    return (artist, title)'''
+
+[[rows]]
+id = "M06_title_version"
+description = "_named: fold the bare title, version excluded, as sync removed does"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    artist, title = match.fold(wanted.artist), match.fold(wanted.listed)'''
+new = '''    artist, title = match.fold(wanted.artist), match.fold(match.recording_identity(wanted.artist, wanted.title))'''
+
+[[rows]]
+id = "M07_plan_whole_only"
+description = "plan: match against a playlist not read whole"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''            if not one.whole:
+                continue'''
+new = '''            if False:
+                continue'''
+
+[[rows]]
+id = "M08_put_back"
+description = "plan: take a track off again that the ledger says was taken off for this dislike"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''            if take and set(take) & set(before.get(one.playlist, ())):'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M09_settle_despite_left"
+description = "plan: settle every version even while a synced playlist is left"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''        settles=() if left else tuple(one.arrival for one in waiting),'''
+new = '''        settles=tuple(one.arrival for one in waiting),'''
+
+[[rows]]
+id = "M10_read_unlisted"
+description = "read: open a playlist the account no longer lists"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    if shown is None:
+        return Read('''
+new = '''    if False:
+        return Read('''
+
+[[rows]]
+id = "M11_read_short"
+description = "read: read a listing short of its declared count as whole"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    if readable.short is not None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M12_read_empty"
+description = "read: read an empty listing whole while the account counts tracks on it"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    if not readable.order and shown.tracks != 0:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M13_reserve"
+description = "apply: skip the reservation, so the real client refuses every synced playlist"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''        ledger.reserve_dislike_removal(cfg, step.version.arrival, step.playlist, step.take)
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "M14_release_finally"
+description = "apply: release and settle the reservation only when the call returns"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''        try:
+            gone = frozenset(account.remove_tracks(step.playlist, step.take)) & frozenset(step.take)
+        finally:'''
+new = '''        if True:
+            gone = frozenset(account.remove_tracks(step.playlist, step.take)) & frozenset(step.take)
+        if True:'''
+
+[[rows]]
+id = "M15_unsaid"
+description = "apply: carry on past an answer that does not say a track came off"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''        if unsaid:
+            raise refuse('''
+new = '''        if False:
+            raise refuse('''
+
+[[rows]]
+id = "M16_settle"
+description = "apply: never settle a version, so every pass plans it again"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    ledger.settle_dislikes(cfg, planned.settles)
+'''
+new = '''    pass
+'''
+
+[[rows]]
+id = "M17_voucher_subset"
+description = "dislike_reserved: vouch when any asked track is reserved rather than every one"
+file = "src/cratekit/modules/outbound/ledger_dislikes.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    return asked <= held'''
+new = '''    return bool(asked & held)'''
+
+[[rows]]
+id = "M18_voucher_empty"
+description = "dislike_reserved: vouch for a removal naming no track"
+file = "src/cratekit/modules/outbound/ledger_dislikes.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    if not wanted or not asked:
+        return False'''
+new = '''    if not wanted:
+        return False'''
+
+[[rows]]
+id = "M19_release_stale"
+description = "release_dislike_reservations: count stale reservations and clear none"
+file = "src/cratekit/modules/outbound/ledger_dislikes.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''            for entry in document["dislikes"].values():
+                entry["reserved"] = {}'''
+new = '''            for entry in document["dislikes"].values():
+                pass'''
+
+[[rows]]
+id = "M20_record_releases"
+description = "record_dislike_removal: leave the reservation standing after the call"
+file = "src/cratekit/modules/outbound/ledger_dislikes.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''        entry["reserved"].pop(str(playlist_id), None)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M21_malformed_map"
+description = "dislikes_document: read a dislikes map that is not one as empty rather than refuse"
+file = "src/cratekit/modules/outbound/ledger_dislikes.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    if not _maps(value):'''
+new = '''    if not isinstance(value, Mapping):
+        return {}
+    if False:'''
+
+[[rows]]
+id = "M22_order_not_vouched"
+description = "order_tracks: let a dislike reservation vouch for a reorder"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''self._vouched(identifier, "no track was moved")'''
+new = '''self._vouched(identifier, "no track was moved", removal=tuple(str(one) for one in remote_ids))'''
+
+[[rows]]
+id = "M23_release_before_plan"
+description = "swipe unlist: plan without releasing what a stopped run left reserved"
+file = "src/cratekit/swipe/unlist_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    ledger.release_dislike_reservations(cfg)
+'''
+new = '''    pass
+'''
+
+[[rows]]
+id = "M24_queue_settled"
+description = "swipe unlist: queue every recorded version, settled or not"
+file = "src/cratekit/swipe/unlist_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_prune.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py"]
+old = '''    waiting = engine.queued(recorded, ledger.settled_dislikes(cfg))'''
+new = '''    waiting = engine.queued(recorded, ())'''

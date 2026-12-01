@@ -135,6 +135,9 @@ ALREADY_RECORDED = "already recorded"
 UNDONE = "undone"
 NOT_UNDONE = "not undone"
 
+#: The reason an answer of a revoked phone is kept: one waiting at the revoke,
+#: or one recorded after it by ``swipe record`` (R-2270).
+REVOKED = "its phone was revoked before it was applied"
 #: The reason an undo that retracted nothing gives, and a retracted swipe's.
 NOTHING_TO_UNDO = "this phone had no swipe on the row to undo"
 UNDONE_ON_PHONE = "undone on the phone"
@@ -366,6 +369,9 @@ def _record_one(conn: sqlite3.Connection, answer: Answer, now: str) -> Reply:
                     retracts=None, now=now, undone_by=int(early["arrival"]))
             return Reply(answer.phone, answer.answer_id, RECORDED, UNDONE_BEFORE_ARRIVAL)
     if answer.kind is not Kind.UNDO:
+        if _revoked(conn, answer.phone):
+            _insert(conn, answer, state=State.KEPT, reason=REVOKED, retracts=None, now=now)
+            return Reply(answer.phone, answer.answer_id, RECORDED, REVOKED)
         _insert(conn, answer, state=State.WAITING, reason="", retracts=None, now=now)
         return Reply(answer.phone, answer.answer_id, RECORDED)
     target = _undo_target(conn, answer)
@@ -383,6 +389,12 @@ def _record_one(conn: sqlite3.Connection, answer: Answer, now: str) -> Reply:
             retracts=int(target["arrival"]), now=now)
     _move(conn, (int(target["arrival"]),), State.NO_EFFECT, UNDONE_ON_PHONE)
     return Reply(answer.phone, answer.answer_id, UNDONE, f"retracted {target['answer_id']!r}")
+
+
+def _revoked(conn: sqlite3.Connection, phone: str) -> bool:
+    """Whether ``phone`` is a paired phone since revoked (R-2270)."""
+    row = conn.execute("SELECT revoked_at FROM phones WHERE phone = ?", (phone,)).fetchone()
+    return row is not None and row["revoked_at"] is not None
 
 
 def _move(conn: sqlite3.Connection, arrivals: Iterable[int], state: State, reason: str) -> None:
@@ -421,6 +433,22 @@ def settle(store: AnswerStore, arrivals: Iterable[int], state: State, reason: st
     """
     with store.immediate() as conn:
         _move(conn, arrivals, State(state), reason)
+
+
+def keep_waiting_of(conn: sqlite3.Connection, phone: str, reason: str) -> tuple[int, ...]:
+    """Move every answer of ``phone`` still waiting to ``kept`` with ``reason`` (R-2270).
+
+    Run inside the caller's transaction, as a revoke runs it, through the one
+    guard every state change passes. Returns the arrivals it kept; an answer
+    already settled, applied or not, is left as it is.
+    """
+    arrivals = tuple(
+        int(row["arrival"]) for row in conn.execute(
+            "SELECT arrival FROM answers WHERE phone = ? AND state = ? ORDER BY arrival",
+            (phone, str(State.WAITING)))
+    )
+    _move(conn, arrivals, State.KEPT, reason)
+    return arrivals
 
 
 @dataclass(frozen=True, slots=True)
@@ -601,8 +629,9 @@ def deal(
 
 
 __all__ = [
-    "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "SCHEMA_VERSION",
+    "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "REVOKED", "SCHEMA_VERSION",
     "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore",
-    "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history", "last_run",
-    "phone_history", "open_store", "record", "record_run", "settle", "standing", "store_path",
+    "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history",
+    "keep_waiting_of", "last_run", "phone_history", "open_store", "record", "record_run", "settle",
+    "standing", "store_path",
 ]

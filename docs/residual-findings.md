@@ -122,3 +122,115 @@ is not had is a rehearsal of the `GenreID` write itself on the copy.
 
 **Closes when:** `tag set`'s row write can be rehearsed on a copy without its
 file, or a decision says the plan's equality is enough. Ledger only.
+
+---
+
+## R-2287. A synced playlist the account no longer lists keeps every disliked version from settling
+
+**Found:** at the review of #1165, U1001, 2026-12-01.
+
+**The mechanism.** `swipe unlist` leaves a synced playlist the account no
+longer lists, as `unlisted`. While any synced playlist is left, no version
+settles (`swipe/unlist.py`, `read` and `plan`). So a playlist deleted on the
+account, still named by the sweep cursor or the taken record, keeps every
+recorded dislike queued, and every pass reads every synced playlist again.
+
+**Measured cost.** Driven by the reviewer: the queue never drains. Nothing
+is lost and the report names the playlist each time, so the cost is reads
+and a repeated line.
+
+**Closes when:** the read reuses `sync removed`'s not found sighting and
+retirement (U320), so a retired playlist no longer stops a settlement.
+Ledger only.
+
+---
+
+## R-2288. A disliked version left on a playlist as a doubt is settled and never asked about again
+
+**Found:** at the build of #1165, U1001, 2026-12-01.
+
+**The mechanism.** Two listed tracks carrying the version's ISRC, or its
+folded artist and full title, are a doubt. The track stays and the plan says
+so. Once every synced playlist read whole, the version settles anyway
+(`swipe/unlist.py`, `plan`). That was the conservative call, so a doubt is
+not repeated on every pass.
+
+**Measured cost.** By design. A doubt is shown once on the gate screen and
+in the report, and a person takes the track off by hand.
+
+**Closes when:** Phillip asks for doubts to stay queued, or for a verb that
+lists them. Ledger only.
+
+---
+
+## R-2289. swipe unlist takes the identity of the first download report naming a file, where sync removed leaves a file two rows claim
+
+**Found:** at the review of #1165, U1001, 2026-12-01.
+
+**The mechanism.** `versions` (`swipe/unlist.py`) keeps the first report row
+whose resolved paths name the disliked file. If two reports name one file
+with different provider ids, the second is never matched.
+
+**Measured cost.** Not driven. At worst a version stays on a playlist under
+the second id, which errs toward keeping.
+
+**Closes when:** a file two reports name is matched by every id they carry,
+or is said. Ledger only.
+
+---
+
+## R-2290. A dislike's reservation in the outbound ledger vouches for taking tracks off a playlist the product did not make
+
+**Found:** at the build of #1165, U1001, 2026-12-01.
+
+**The mechanism.** The client's `remove_tracks` refused every playlist that
+is neither product made nor half of a pair (R-836, U130). Nearly every
+playlist the library syncs is one of Phillip's own, so U1001 could not take
+a disliked version off one through the existing write. Decision 4 on #1148
+asks for exactly that removal, so U1001 added a third voucher, taken as the
+conservative way to honour it. It applies to `remove_tracks` alone, never
+`order_tracks`, and only for the very tracks a removal in the ledger's
+`dislikes` map holds reserved on that playlist. `swipe unlist` writes the
+reservation just before the call and releases it after, in a `finally`. A
+pass releases any reservation a killed run left before it plans, and a
+settlement clears its own (`modules/outbound/ledger_dislikes.py`,
+`TidalAccount._vouched`).
+
+**Measured cost.** None measured. The review drove a killed run, then the
+real client removing an unreserved track while the reservation stood. The
+fix round closed that: the voucher now names its tracks, and stale
+reservations are released. The four other callers of `remove_tracks` were
+read, not driven, toward a reserved playlist.
+
+**Closes when:** Phillip confirms the widening at the first live run (the
+attended card this unit files), or asks for a narrower route. Ledger only.
+
+---
+
+## R-2291. swipe unlist does not say when session records could not be read, and a version then matches by name alone
+
+**Found:** at the review of #1165, U1001, 2026-12-01.
+
+**The mechanism.** `swipe_unlist` drops the unreadable records
+`session.scan_log` returns (`swipe/unlist_cli.py`). A version whose download
+report sat in one is matched by its artist and full title only, where
+`sync removed` warns with its records unreadable cause.
+
+**Measured cost.** Not driven. With no provider id or ISRC, the version can
+be left as a doubt, or missed where the account spells its title
+differently, and then settle with a clean report.
+
+**Closes when:** the verb warns, as `sync removed` does, and settles nothing
+while a record is unreadable. Ledger only.
+
+---
+
+## R-2292. A revoke that lands while `swipe apply` runs leaves a removed track's answer kept, with a false reason and no off account record
+
+**Found:** at the review of #1193, R-2270, 2026-12-01.
+
+**The mechanism.** `crate swipe phones --revoke` takes no lock that `crate swipe apply` holds. If the revoke commits after the apply pass has removed a row and before `store.settle_pass` moves its answer (`swipe/apply.py`), the revoke keeps the answer with `REVOKED` as its reason, `settle_pass` then reads it as settled, the off account record U991 writes beside an applied answer is never written, and every later `swipe apply` warns that the dislike was undone on the phone afterwards.
+
+**Measured cost.** Driven only by a monkeypatch that runs the revoke inside `settle_pass`; two real processes were not raced. A person pays a false verdict and warning, and the track stays on the account's playlists. A revoke between the gate and the approval, or during the rehearsal, was driven and is safe (no op, or a stale decision with nothing written).
+
+**Closes when:** `settle_pass` treats an answer kept with `REVOKED` after its removal as applied, or the revoke and the apply pass share a store lock, with a test of the interleaving. Ledger only: no row or file is lost, the removal itself was approved at the gate.
