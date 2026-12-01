@@ -192,6 +192,7 @@ final class SwipeStuckTests: XCTestCase {
     static let wholeShown = """
         {"offered": ["a - one: /x/1", "a - two: /x/2"], "to finish": ["a - three: /x/3 (stopped)"],
          "favourites": ["b - four: /x/4 (into 2026-12)"], "genres": [], "vocals": ["c: yes"],
+         "energy bands": ["e - five: /x/5 (high: into High)"],
          "kept": ["d (in Warmup)"], "digest": "sha256:abc"}
         """
 
@@ -200,6 +201,7 @@ final class SwipeStuckTests: XCTestCase {
         XCTAssertEqual(shown.counts, [
             .line(name: "remove", value: "3"), .line(name: "favourite", value: "1"),
             .line(name: "genres", value: "0"), .line(name: "vocals", value: "1"),
+            .line(name: "energy", value: "1"),
         ])
         XCTAssertEqual(try screen(fixture("run_show_other_verb")).counts, [])
     }
@@ -210,7 +212,7 @@ final class SwipeStuckTests: XCTestCase {
         XCTAssertEqual(shown.counts.first, .line(name: "remove", value: "43"))
         let bare = try screen(swipeScreen(
             shown: "{\"digest\": \"sha256:abc\", \"count\": 4}",
-            cut: "{\"limit\": 10, \"dropped\": [\"offered\", \"favourites\", \"genres\", \"vocals\"]}"))
+            cut: "{\"limit\": 10, \"dropped\": [\"offered\", \"favourites\", \"genres\", \"vocals\", \"energy bands\"]}"))
         XCTAssertEqual(Set(bare.counts.map { fact -> String in
             if case .line(_, let value) = fact { return value }
             return ""

@@ -79,7 +79,7 @@ public struct GateScreen: Equatable, Sendable {
     public static let verdictFact = "rehearsal_verdict"
     /// The swipe apply gate (U991), whose screen leads with its counts (U1012).
     public static let swipeApplyGate = "swipe.apply.confirm"
-    /// Each count the swipe apply gate leads with, the phone's four (U1010),
+    /// Each count the swipe apply gate leads with, the phone's five (U1010, U1024),
     /// and the lists of the gate's facts it adds up. A Python test reads this
     /// declaration and holds each count to the phone's over a real plan.
     public static let swipeCountLists: [(name: String, lists: [String])] = [
@@ -87,6 +87,7 @@ public struct GateScreen: Equatable, Sendable {
         (name: "favourite", lists: ["favourites"]),
         (name: "genres", lists: ["genres"]),
         (name: "vocals", lists: ["vocals"]),
+        (name: "energy", lists: ["energy bands"]),
     ]
     /// The options that answer no: nothing is written on them.
     public static let noAnswers: Set<String> = ["abort", "stop", "skip"]

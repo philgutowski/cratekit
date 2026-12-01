@@ -390,8 +390,8 @@ app`, shows the ages it read or its refusal with the remedy, and when one is
 on record continues the stopped pass with its `--pass-run`, as Sync would,
 when the glance allows a pass. Retiring old gates stays in the terminal.
 The swipe apply gate, `swipe.apply.confirm`, shows through the same screen
-with the phone's four counts first (U1012): remove, favourite, genres and
-vocals, each the length of the lists the gate showed. A list the run cut
+with the phone's five counts first (U1012): remove, favourite, genres,
+vocals and energy, each the length of the lists the gate showed. A list the run cut
 short is counted with what it left out, and a list the screen does not hold
 reads `not shown`, never 0.
 
