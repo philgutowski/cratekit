@@ -1035,8 +1035,8 @@ LATER_VERBS: tuple[Entry, ...] = (
                 name="swipe.apply.confirm", options=("apply", "abort"),
                 prompt=(
                     "Apply these answers: the disliked tracks out of the collection and into "
-                    "the Trash, the vocals answers' My Tags, and the swiped up tracks made "
-                    "favourites?"
+                    "the Trash, the vocals answers' My Tags, the swiped up tracks made "
+                    "favourites, and Liked and Disliked kept as the answers stand?"
                 ),
                 #: Explicit (R34): a removal from the collection and a move to the Trash,
                 #: and the favourites placed (U992), in one plan.

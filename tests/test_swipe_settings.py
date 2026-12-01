@@ -450,3 +450,26 @@ def test_a_liked_row_gone_from_the_collection_joins_nothing(tree, db):
     db.session.commit()
     context = rules.Context(settings=rules.Settings(like=rules.LIKE_PLAYLIST))
     assert marks.plan_marks(db, history=[_like(tree.cfg, "1", 1)], context=context).mirrors == ()
+
+
+def test_each_marks_commit_is_recorded_on_its_session_for_restore(tree, db, on, tmp_path, offline, monkeypatch):
+    """Restore reads each commit off its session: the additions and the departures alike."""
+    cfg = _set(monkeypatch, on, like=rules.LIKE_PLAYLIST)
+    _closed(db)
+    _send(tmp_path, cfg, ("1", "like"))
+    _apply()
+    _send(tmp_path, cfg, ("1", "skip"))
+    _apply()
+    code, out = drive(["restore", "list"])
+    assert code == int(ExitCode.OK), out
+    changes = [
+        item.get("change") for item in out["data"]["items"] if item.get("workflow") == marks.WORKFLOW
+    ]
+    assert len(changes) == 2, out["data"]["items"]
+    assert sorted(json.dumps(one, sort_keys=True) for one in changes) == sorted(
+        json.dumps(one, sort_keys=True)
+        for one in (
+            [{"created": 1, "tree": marks.CHANGE_KEY, "updated": 0}],
+            [{"created": 0, "tree": marks.CHANGE_KEY, "updated": 1}],
+        )
+    ), changes

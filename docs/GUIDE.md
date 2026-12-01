@@ -1504,7 +1504,8 @@ crate swipe apply
   (deleted in rekordbox, or taken back by `crate restore run`), with tracks
   to hold, refuses the pass by name (`swipe-playlist-missing`), and `crate
   swipe apply --remake-missing` makes it again with the tracks the answers
-  now give it; two recorded for one role refuse it (`swipe-playlist-doubled`). The
+  now give it; two live ones recorded for one role refuse it
+  (`swipe-playlist-doubled`). The
   memberships are planned in the same plan and digest, rehearsed, behind the
   same gate, the additions in one commit and the departures in a second.
   Neither playlist protects a track: one in Liked and in no playlist of yours
