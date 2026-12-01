@@ -1980,7 +1980,8 @@ const scenarios = {
       const label = `${width}x${height}`;
       assert.ok(report.below <= 16, `the buttons sit near the bottom at ${label}, ${report.below}`);
       assert.ok(report.cardToWave >= 12, `the waveform keeps clear of the card at ${label}, ${report.cardToWave}`);
-      assert.ok(report.waveToJudge >= 10, `the answers keep clear of the waveform at ${label}, ${report.waveToJudge}`);
+      const air = height >= 852 ? 13 : 10;
+      assert.ok(report.waveToJudge >= air, `the answers keep clear of the waveform at ${label}, ${report.waveToJudge}`);
       assert.ok(report.rowGap >= 8, `the answer rows breathe at ${label}, ${report.rowGap}`);
       assert.ok(report.judgeToActions >= 12, `the buttons keep clear of the answers at ${label}, ${report.judgeToActions}`);
       assert.ok(report.cover >= 160, `the cover stays large at ${label}, ${report.cover}`);
@@ -1998,10 +1999,11 @@ const scenarios = {
       { standalone: true, screenHeight: 852, height: 852, frame: 852 },
       { standalone: false, screenHeight: 852, height: 793, frame: 793 },
       { standalone: true, screenHeight: 852, height: 500, frame: 500 },
+      { standalone: true, screenHeight: 430, height: 380, width: 852, frame: 380 },
     ];
     for (const one of cases) {
       const fake = new Fake();
-      const page = await open(browser, fake, { width: 393, height: one.height, standalone: one.standalone, screenHeight: one.screenHeight });
+      const page = await open(browser, fake, { width: one.width || 393, height: one.height, standalone: one.standalone, screenHeight: one.screenHeight });
       await startDeck(page);
       await loaded(page, fake, 3);
       const frame = await page.evaluate(() => document.querySelector("#app").getBoundingClientRect().height);
