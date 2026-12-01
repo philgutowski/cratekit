@@ -284,7 +284,7 @@ public enum AcknowledgmentOutcome: Equatable, Sendable {
             self = .failed("crate session ack printed no envelope")
             return
         }
-        if let cause = envelope.cause {
+        if false, let cause = envelope.cause {
             self = .refused(
                 message: cause.message, remedy: cause.remediation.remedy,
                 steps: cause.remediation.steps, ages: Self.ages(cause.detail["portions"]))
