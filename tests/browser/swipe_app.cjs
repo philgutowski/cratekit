@@ -13,11 +13,14 @@ const assert = require("assert/strict");
 
 const WEB = path.resolve(__dirname, "..", "..", "src", "cratekit", "swipe", "web");
 const ORIGIN = "http://sift.test";
+// A secure origin, where the service worker registers: still answered by the fake.
+const SECURE = "https://sift.test";
 const TOKEN = "token-good";
 const PHONE = "phone-1";
 const CODE = "K7Q2XM";
 const SHOTS = process.env.SWIPE_SHOTS || "";
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
+  ".webmanifest": "application/manifest+json", ".png": "image/png" };
 
 function silentWav() {
   const samples = 800;
@@ -40,8 +43,11 @@ const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
 
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
-  constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false, failAnswers = [] } = {}) {
+  constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false, failAnswers = [],
+    loseReplies = 0 } = {}) {
     this.total = total;
+    this.loseReplies = loseReplies;
+    this.offline = false;
     this.failAnswers = failAnswers;
     this.clipFails = clipFails;
     this.refuse = refuse;
@@ -68,6 +74,7 @@ class Fake {
     const url = new URL(request.url());
     const at = Date.now();
     this.paths = (this.paths || []).concat(url.pathname);
+    if (this.offline) return route.abort("internetdisconnected");
     if (!url.pathname.startsWith("/api/")) {
       const file = path.join(WEB, url.pathname === "/" ? "index.html" : url.pathname.slice(1));
       if (!file.startsWith(WEB) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
@@ -121,6 +128,8 @@ class Fake {
         if (!again) this.recorded.unshift({ ...a, state: "waiting", reason: "" });
         return { phone: a.phone, id: a.id, outcome: again ? "already recorded" : "recorded", detail: "" };
       });
+      // Recorded, but the reply never reaches the phone.
+      if (this.loseReplies > 0) { this.loseReplies -= 1; return route.abort("connectionreset"); }
       return json(200, { version: 1, results });
     }
     if (url.pathname === "/api/v1/history") return json(200, { version: 1, answers: this.recorded });
@@ -132,15 +141,31 @@ class Fake {
   recordedIds() { return this.recorded.map((r) => r.id); }
 }
 
-async function open(browser, fake, { paired = true, width = 390, height = 844, scheme = "light", token = TOKEN } = {}) {
+async function open(browser, fake, { paired = true, width = 390, height = 844, scheme = "light", token = TOKEN,
+  origin = ORIGIN, packSize = 0, quota = 0, phone = PHONE } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: false });
-  await context.route(`${ORIGIN}/**`, (route) => fake.handle(route));
-  await context.route((url) => !url.href.startsWith(ORIGIN) && !url.protocol.startsWith("blob") && !url.protocol.startsWith("data"),
+  await context.route(`${origin}/**`, (route) => fake.handle(route));
+  await context.route((url) => !url.href.startsWith(origin) && !url.protocol.startsWith("blob") && !url.protocol.startsWith("data"),
     (route) => { fake.outside = (fake.outside || []).concat(route.request().url()); return route.abort(); });
   if (paired) {
     await context.addInitScript(([t, p]) => {
       if (!localStorage.getItem("swipe.token")) { localStorage.setItem("swipe.token", t); localStorage.setItem("swipe.phone", p); }
-    }, [token, PHONE]);
+    }, [token, phone]);
+  }
+  if (packSize) await context.addInitScript((n) => localStorage.setItem("swipe.packSize", String(n)), packSize);
+  if (quota) {
+    // The browser refuses the space for a track past the quota'th, as Safari does.
+    await context.addInitScript((n) => {
+      const put = IDBObjectStore.prototype.put;
+      const seen = new Set();
+      IDBObjectStore.prototype.put = function (value, ...rest) {
+        if (value && value.clip && !seen.has(value.content_id)) {
+          if (seen.size >= n) throw new DOMException("the quota is reached", "QuotaExceededError");
+          seen.add(value.content_id);
+        }
+        return put.call(this, value, ...rest);
+      };
+    }, quota);
   }
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -148,8 +173,43 @@ async function open(browser, fake, { paired = true, width = 390, height = 844, s
   page.errors = [];
   page.on("pageerror", (error) => page.errors.push(String(error)));
   await page.clock.install();
-  await page.goto(`${ORIGIN}/`);
+  await page.goto(`${origin}/`);
   return page;
+}
+
+/** Wait until the service worker controls the page. */
+async function controlled(page) {
+  await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller !== null);
+}
+
+/** The pack's rows as the phone holds them: content id and the answer each waits on. */
+function packRows(page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open("swipe-pack", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("tracks", { keyPath: "content_id" });
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const all = db.transaction("tracks").objectStore("tracks").getAll();
+      all.onsuccess = () => { db.close(); resolve(all.result.map((row) => ({ content_id: row.content_id, answer: row.answer }))); };
+      all.onerror = () => reject(all.error);
+    };
+  }));
+}
+
+/** Wait until the pack holds n tracks. */
+async function packed(page, n) {
+  for (let i = 0; i < 400; i += 1) {
+    if ((await packRows(page)).length >= n) return;
+    await page.waitForTimeout(25);
+  }
+  throw new Error(`the pack holds ${(await packRows(page)).length}, not ${n}`);
+}
+
+/** No connection, or the connection back: the fake answers nothing, and the browser says so. */
+async function offline(page, on) {
+  page.fake.offline = on;
+  await page.context().setOffline(on);
 }
 
 async function startDeck(page) {
@@ -212,6 +272,186 @@ async function shot(page, name) {
 }
 
 const scenarios = {
+  // U996: the pack the phone carries, offline, and the read back that drops a clip.
+
+  async installable(browser) {
+    // A manifest, its icons and a service worker that keeps the app's own files.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    const manifest = await page.evaluate(async () => {
+      const link = document.querySelector('link[rel="manifest"]');
+      return (await fetch(link.href)).json();
+    });
+    assert.equal(manifest.display, "standalone");
+    assert.deepEqual(manifest.icons.map((icon) => icon.sizes).sort(), ["180x180", "512x512"]);
+    assert.equal(await page.$eval('link[rel="apple-touch-icon"]', (l) => l.getAttribute("href")), "icon-180.png");
+    const cached = await page.evaluate(async () => {
+      const keys = [];
+      for (const name of await caches.keys()) keys.push(...(await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname));
+      return keys.sort();
+    });
+    for (const file of ["/", "/app.js", "/pack.js", "/manifest.webmanifest", "/icon-180.png"]) {
+      assert.ok(cached.includes(file), `${file} is kept for offline`);
+    }
+    assert.ok(!cached.some((p) => p.startsWith("/api/")), "no route of the Mac's is kept by the worker");
+    return page;
+  },
+
+  async offline_swipes(browser) {
+    // With no connection the app opens, plays from the pack and takes answers,
+    // and closing and opening it again keeps every answer, each still undoable.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    await offline(page, true);
+    await page.reload();
+    await startDeck(page);
+    const audio = await page.$eval("#clip", (a) => [a.dataset.id, a.src]);
+    assert.equal(audio[0], await shownId(page));
+    assert.ok(audio[1].startsWith("blob:"), "the clip plays from the pack");
+    const given = [];
+    for (const kind of ["like", "dislike", "skip"]) given.push(await swipe(page, kind));
+    await send(page);
+    await page.waitForTimeout(200);
+    assert.deepEqual(fake.sent(), [], "nothing is sent with no connection");
+    let held = await outbox(page);
+    assert.ok(held.length === 3 && held.every((one) => !one.sent), "each answer given offline is still the phone's");
+    await page.click("#history-button");
+    await page.click("#history-list .undo >> nth=0");
+    await page.click("#screen-history [data-close]");
+    held = await outbox(page);
+    assert.equal(held.length, 2, "an answer queued offline is undone");
+    // Closed and opened again, still offline: the queue is as it was left.
+    await page.reload();
+    await startDeck(page);
+    assert.deepEqual((await outbox(page)).map((one) => one.answer.id), held.map((one) => one.answer.id),
+      "the queue survives the app closing");
+    return page;
+  },
+
+  async back_online(browser) {
+    // Back online the queue is sent once; the clips answered leave the phone
+    // only once read back, and the unanswered ones stay.
+    const fake = new Fake({ total: 20 });
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 20);
+    await offline(page, true);
+    const given = [];
+    for (const kind of ["like", "favorite", "skip"]) given.push(await swipe(page, kind));
+    await send(page);
+    let rows = await packRows(page);
+    assert.deepEqual(rows.filter((r) => r.answer).map((r) => r.content_id).sort(), given.slice().sort(),
+      "an answered clip waits on the phone until the Mac reads it back");
+    await offline(page, false);
+    await settle(page, fake, 3);
+    for (let i = 0; i < 100 && (await packRows(page)).length > 17; i += 1) await page.waitForTimeout(25);
+    rows = await packRows(page);
+    assert.equal(fake.sent().length, 3, "each answer is sent once");
+    assert.deepEqual(fake.recorded.map((r) => r.content_id).sort(), given.slice().sort());
+    assert.ok(given.every((id) => !rows.some((r) => r.content_id === id)), "the answered clips are gone");
+    assert.equal(rows.length, 17, "the unanswered clips stay");
+    assert.deepEqual(await outbox(page), []);
+    return page;
+  },
+
+  async lost_reply(browser) {
+    // A send whose reply never arrives keeps the clip, and the same answer is
+    // sent again, recorded once.
+    const fake = new Fake({ total: 12, loseReplies: 1 });
+    const page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    await packed(page, 12);
+    const id = await swipe(page, "dislike");
+    await send(page);
+    await settle(page, fake, 1);
+    await page.waitForTimeout(100);
+    assert.equal(fake.recorded.length, 1, "the Mac recorded it, though its reply was lost");
+    assert.ok((await packRows(page)).some((r) => r.content_id === id), "no read back, so the clip stays");
+    await page.clock.fastForward(6000);
+    await settle(page, fake, 2);
+    for (let i = 0; i < 100 && (await packRows(page)).some((r) => r.content_id === id); i += 1) await page.waitForTimeout(25);
+    const sent = fake.sent();
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0].id, sent[1].id, "sent again with the same id");
+    assert.equal(fake.recorded.length, 1, "never a double record");
+    assert.ok(!(await packRows(page)).some((r) => r.content_id === id), "the read back dropped the clip");
+    return page;
+  },
+
+  async storage_refused(browser) {
+    // The browser refuses the space for more than eight tracks: the pack holds
+    // what it could and stops dealing, the deck plays on, and History says so.
+    const fake = new Fake({ total: 40 });
+    const page = await open(browser, fake, { origin: SECURE, quota: 8 });
+    await startDeck(page);
+    await packed(page, 8);
+    await page.waitForTimeout(300);
+    const deals = fake.log.filter((r) => r.path === "/api/v1/deal").length;
+    for (let i = 0; i < 3; i += 1) await swipe(page, "skip");
+    await page.waitForTimeout(800);
+    assert.equal((await packRows(page)).length, 8, "the pack holds no more than the space it was given");
+    assert.equal(fake.log.filter((r) => r.path === "/api/v1/deal").length, deals, "no deal it could not store");
+    await page.click("#history-button");
+    await page.waitForFunction(() => /refused more space, so the pack holds 8/.test(document.querySelector("#storage-note").textContent));
+    return page;
+  },
+
+  async cleared_pack(browser) {
+    // The system clears the clips while answers wait: no answer is lost, and the
+    // pack is dealt again.
+    const fake = new Fake({ total: 30 });
+    const page = await open(browser, fake, { origin: SECURE, packSize: 10 });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 10);
+    await offline(page, true);
+    const given = [];
+    for (const kind of ["like", "dislike", "skip", "favorite"]) given.push(await swipe(page, kind));
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("swipe-pack");
+      request.onsuccess = resolve; request.onerror = reject;
+    }));
+    await page.reload();
+    assert.equal((await outbox(page)).length, 4, "the queue is apart from the clips");
+    await offline(page, false);
+    await startDeck(page);
+    await send(page);
+    await settle(page, fake, 4);
+    assert.deepEqual(fake.recorded.map((r) => r.content_id).sort(), given.slice().sort(), "every answer reached the Mac");
+    await packed(page, 10);
+    return page;
+  },
+
+  async two_phones(browser) {
+    // Two phones on one library, each with its own pack and its own answers.
+    const fake = new Fake({ total: 40 });
+    const one = await open(browser, fake, { origin: SECURE, packSize: 12 });
+    const two = await open(browser, fake, { origin: SECURE, packSize: 12, phone: "phone-2" });
+    await startDeck(one);
+    await packed(one, 12);
+    await startDeck(two);
+    await packed(two, 12);
+    const ids = async (page) => (await packRows(page)).map((r) => r.content_id);
+    const [first, second] = [await ids(one), await ids(two)];
+    assert.ok(!first.some((id) => second.includes(id)), "each phone carries its own pack");
+    const a = await swipe(one, "like");
+    const b = await swipe(two, "dislike");
+    await send(one);
+    await send(two);
+    await settle(one, fake, 2);
+    for (let i = 0; i < 100 && ((await ids(one)).includes(a) || (await ids(two)).includes(b)); i += 1) await one.waitForTimeout(25);
+    assert.deepEqual(fake.recorded.map((r) => [r.phone, r.content_id]).sort(), [["phone-1", a], ["phone-2", b]].sort());
+    assert.ok(!(await ids(one)).includes(a) && !(await ids(two)).includes(b), "each read back drops its own clip");
+    assert.ok(!(await ids(two)).includes(a) && !(await ids(one)).includes(b), "neither phone carries the other's");
+    await two.close();
+    return one;
+  },
+
   async refills_ahead(browser) {
     // Past the first deal, more are fetched before the loaded ones run out.
     const fake = new Fake();
@@ -269,7 +509,7 @@ const scenarios = {
     assert.ok(!shown.includes("2") && !shown.includes("4"), `a refused clip is never shown, saw ${shown}`);
     assert.ok(shown.includes("3"), "a refused cover leaves the track with its own fallback");
     assert.deepEqual(fake.outside || [], []);
-    const own = /^\/(?:$|[\w.]+\.(?:html|js|css)$|api\/v1\/)/;
+    const own = /^\/(?:$|[\w.-]+\.(?:html|js|css|webmanifest|png)$|api\/v1\/)/;
     assert.deepEqual(fake.paths.filter((p) => !own.test(p)), [], "no request off the app's files and routes");
     return page;
   },
@@ -485,8 +725,9 @@ const scenarios = {
   },
 
   async no_request_at_swipe(browser) {
+    // A pack of five deals as the deck streamed before the pack (U995).
     const fake = new Fake();
-    const page = await open(browser, fake);
+    const page = await open(browser, fake, { packSize: 5 });
     await startDeck(page);
     await loaded(page, fake, 5);
     await page.waitForTimeout(400);
@@ -515,7 +756,7 @@ const scenarios = {
 
   async slow_network(browser) {
     const fake = new Fake();
-    const page = await open(browser, fake);
+    const page = await open(browser, fake, { packSize: 5 });
     await startDeck(page);
     await loaded(page, fake, 6);
     await page.waitForTimeout(400);
@@ -641,8 +882,9 @@ const scenarios = {
   },
 
   async source_chooser(browser) {
+    // The fake deals one sequence to every source, so a pack of twelve leaves it some.
     const fake = new Fake();
-    const page = await open(browser, fake);
+    const page = await open(browser, fake, { packSize: 12 });
     await startDeck(page);
     await page.click("#source-button");
     await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
