@@ -113,6 +113,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'job-not-retryable',
     'job-schema-mismatch',
     'job-unknown',
+    'keychain-approval-needed',  # 2026-12-01, U1013
     'label-catalogue-unbound',
     'label-heard-ambiguous',
     'label-heard-invalid',

@@ -33,16 +33,20 @@ from collections.abc import Iterable
 from contextlib import contextmanager
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import keyring
 import keyring.errors
 
-from cratekit.core import config, keychain_mac
+from cratekit.core import config
 from cratekit.core.cause import Cause, CratekitError, Remediation, Scope, refuse
 
 #: The product-wide remediation vocabulary (U5), aliased apart from the local
 #: ``Remedy`` that this module's exception types carry.
 from cratekit.core.exit_codes import Remedy as ProductRemedy
+
+if TYPE_CHECKING:  # pragma: no cover - the seam loads on its first use
+    from cratekit.core import keychain_mac
 
 #: One keychain service for the installation, not per library: a credential is
 #: an account fact (KTD21).
@@ -160,14 +164,6 @@ class Access(StrEnum):
     UNREADABLE = "unreadable"
 
 
-_ACCESS_BY_STATUS = {
-    keychain_mac.OK: Access.READABLE,
-    keychain_mac.INTERACTION_NOT_ALLOWED: Access.NEEDS_APPROVAL,
-    keychain_mac.USER_CANCELED: Access.DENIED,
-    keychain_mac.ITEM_NOT_FOUND: Access.ABSENT,
-}
-
-
 def interpreter() -> str:
     """The program macOS lists on an item's access list for this run."""
     return os.path.realpath(sys.executable)
@@ -190,6 +186,8 @@ def _security() -> keychain_mac.Security | None:
     try:
         from keyring.backends import macOS  # noqa: PLC0415 - imports on any platform
 
+        from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
+
         if not isinstance(keyring.get_keyring(), macOS.Keyring):
             return None
         return keychain_mac.MacSecurity()
@@ -203,9 +201,9 @@ def attended() -> bool:
     A job is spawned in a new session and the night by launchd, so neither
     has one.
     """
-    from cratekit.core import session_ack  # noqa: PLC0415 - session_ack imports widely
+    from cratekit.core import terminal  # noqa: PLC0415 - loaded on first ask
 
-    return session_ack.has_controlling_terminal()
+    return terminal.has_controlling_terminal()
 
 
 def _approval_needed(name: str, action: str) -> KeychainApprovalNeeded:
@@ -235,6 +233,8 @@ def _approval_needed(name: str, action: str) -> KeychainApprovalNeeded:
 
 def _mac_read(security: keychain_mac.Security, name: str, interaction: bool) -> str | None:
     """One read through the Security calls, None when the item is absent."""
+    from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
+
     status, value = security.read(SERVICE, name, interaction=interaction)
     if status == keychain_mac.OK:
         return value
@@ -250,6 +250,8 @@ def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | N
 
     Never a delete and an add, which drops every program allowed to read it.
     """
+    from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
+
     interaction = attended()
     status = security.update(SERVICE, name, value, interaction=interaction)
     if status == keychain_mac.ITEM_NOT_FOUND:
@@ -276,10 +278,18 @@ def access(*, interaction: bool) -> dict[str, Access] | None:
     security = _security()
     if security is None:
         return None
+    from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
+
+    by_status = {
+        keychain_mac.OK: Access.READABLE,
+        keychain_mac.INTERACTION_NOT_ALLOWED: Access.NEEDS_APPROVAL,
+        keychain_mac.USER_CANCELED: Access.DENIED,
+        keychain_mac.ITEM_NOT_FOUND: Access.ABSENT,
+    }
     answers: dict[str, Access] = {}
     for name in sorted(recorded()):
         status, _value = security.read(SERVICE, name, interaction=interaction)
-        answers[name] = _ACCESS_BY_STATUS.get(status, Access.UNREADABLE)
+        answers[name] = by_status.get(status, Access.UNREADABLE)
     return answers
 
 

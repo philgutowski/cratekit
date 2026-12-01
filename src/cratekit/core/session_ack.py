@@ -11,7 +11,6 @@ import json
 import logging
 import os
 import socket
-import sys
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -142,22 +141,12 @@ class Acknowledgment:
 def has_controlling_terminal() -> bool:
     """Whether this invocation has a terminal a person could be sitting at.
 
-    A terminal check, not a read, since no verb reads standard input (R33).
-    Falls back to the output stream where there is no terminal device.
+    The test lives in ``core.terminal``, which the keychain's unattended read
+    shares (U1013); imported on use, so no start loads it before it asks.
     """
-    ctermid = getattr(os, "ctermid", None)
-    if ctermid is not None:
-        try:
-            descriptor = os.open(ctermid(), os.O_RDONLY)
-        except OSError:
-            return False
-        os.close(descriptor)
-        return True
-    stream = sys.__stdout__
-    try:
-        return bool(stream is not None and stream.isatty())
-    except (OSError, ValueError):  # pragma: no cover - a closed stream
-        return False
+    from cratekit.core import terminal  # noqa: PLC0415 - loaded on first ask
+
+    return terminal.has_controlling_terminal()
 
 
 def derive_actor() -> str:
