@@ -275,7 +275,7 @@ public enum StatusMenu {
         switch attention {
         case .ok:
             return MenuLine(
-                .heading, "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held")
+                .heading, "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held for rekordbox or a backup")
         case .gate:
             return MenuLine(.heading, "gate: a run is waiting for an answer")
         case .running:
@@ -285,7 +285,7 @@ public enum StatusMenu {
         case .swipesWaiting:
             return MenuLine(
                 .heading,
-                "swipes-waiting: a phone's answers wait, the last apply found rekordbox open or a backup stale")
+                "swipes-waiting: a phone's answers wait, the last unattended run found rekordbox open or a backup stale")
         case .fail:
             return MenuLine(
                 .heading, "fail: a source could not be read, or a backup is recorded ahead of now")
@@ -404,11 +404,11 @@ public enum StatusMenu {
         }
         switch facts.reason {
         case .none:
-            if total > 0 { made.append(MenuLine(.item, "The next sync applies them")) }
+            if total > 0 { made.append(MenuLine(.item, "Nothing recorded holds them")) }
         case .rekordboxOpen:
-            made.append(MenuLine(.item, "Held: the last apply found rekordbox open"))
+            made.append(MenuLine(.item, "Held: the last unattended run found rekordbox open"))
         case .backupStale:
-            made.append(MenuLine(.item, "Held: the last apply found a backup stale"))
+            made.append(MenuLine(.item, "Held: the last unattended run found a backup stale"))
         case .needsPerson:
             made.append(MenuLine(.item, "Held: no unattended apply takes them, a person applies them"))
         case .unrecognised(let word):

@@ -223,7 +223,7 @@ final class StatusTests: XCTestCase {
         let texts = StatusMenu.readingLines(for: GoodReading(glance: try Self.glance(), at: Self.noon))
             .map(\.text)
         XCTAssertEqual(texts, [
-            "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held",
+            "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held for rekordbox or a backup",
             "Files backup: 1 day old",
             "Database backup: under a day old",
             "rekordbox: closed",
@@ -460,7 +460,7 @@ final class StatusTests: XCTestCase {
         let lines = StatusMenu.readingLines(for: GoodReading(glance: glance, at: Self.noon))
         XCTAssertEqual(Array(lines.suffix(3)), [
             MenuLine(.item, "Phone answers waiting: 3 from phone-a, 1 from phone-b"),
-            MenuLine(.item, "Held: the last apply found rekordbox open"),
+            MenuLine(.item, "Held: the last unattended run found rekordbox open"),
             MenuLine(.item, "Last apply: 2025-11-24T03:00:00+00:00, by app, run r-9, removed 2, favourited 1, genres 0"),
         ])
         XCTAssertEqual(lines.first?.text.hasPrefix("swipes-waiting"), true)
@@ -468,9 +468,9 @@ final class StatusTests: XCTestCase {
 
     func testEachSwipeReasonIsSaidAndAnUnknownOneIsMarked() throws {
         let said: [(String, MenuLine)] = [
-            ("backup_stale", MenuLine(.item, "Held: the last apply found a backup stale")),
+            ("backup_stale", MenuLine(.item, "Held: the last unattended run found a backup stale")),
             ("needs_person", MenuLine(.item, "Held: no unattended apply takes them, a person applies them")),
-            ("none", MenuLine(.item, "The next sync applies them")),
+            ("none", MenuLine(.item, "Nothing recorded holds them")),
             ("asleep", MenuLine(.problem, "Phone answers wait for \"asleep\", a reason this app does not know")),
         ]
         for (code, line) in said {

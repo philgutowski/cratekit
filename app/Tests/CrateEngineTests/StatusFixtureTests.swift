@@ -52,7 +52,7 @@ final class StatusFixtureTests: XCTestCase {
 
     func testTheQuietFixtureShowsBothAgesAndNothingWaiting() throws {
         XCTAssertEqual(try texts("status_ok"), [
-            "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held",
+            "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held for rekordbox or a backup",
             "Files backup: 1 day old",
             "Database backup: 2 days old",
             "rekordbox: closed",
@@ -153,9 +153,9 @@ final class StatusFixtureTests: XCTestCase {
         XCTAssertEqual(last.removed, 1)
         let shown = try texts("status_swipes_waiting")
         XCTAssertEqual(shown.first,
-            "swipes-waiting: a phone's answers wait, the last apply found rekordbox open or a backup stale")
+            "swipes-waiting: a phone's answers wait, the last unattended run found rekordbox open or a backup stale")
         XCTAssertTrue(shown.contains("Phone answers waiting: 2 from phone-1"), "\(shown)")
-        XCTAssertTrue(shown.contains("Held: the last apply found rekordbox open"), "\(shown)")
+        XCTAssertTrue(shown.contains("Held: the last unattended run found rekordbox open"), "\(shown)")
         XCTAssertTrue(shown.contains { $0.hasPrefix("Last apply: ") && $0.contains("removed 1") }, "\(shown)")
     }
 }
