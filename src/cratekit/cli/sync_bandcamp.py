@@ -24,14 +24,12 @@ from typing import TYPE_CHECKING, Any, Callable
 from cratekit.cli import registry, sync_land, tail
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.cli.tail import (
-    ACK_STOP,
     ANALYZE,
     GUESS,
     LAND,
     LAND_VERB,
     NAME,
     REHEARSE,
-    REKORDBOX_STEPS,
     RESTAMP,
     TAG,
 )
@@ -426,20 +424,7 @@ def _staged(folder: Path) -> tuple[Path, ...]:
 
 def _attended(ctx: Context, report: tail.Chain, stop: tail.Attend, again: str) -> Envelope:
     """The PENDING envelope the verb ends on when a step waits for a person."""
-    if stop.step == REHEARSE and stop.cause.reason != ACK_STOP:
-        # A rehearsal stopped on any other gate code is run again by the step's
-        # own words; the landing follows.
-        after = (
-            "then plan the landing: crate "
-            + shlex.join(word for word in stop.argv if word != tail.REHEARSE_FLAG),
-            "it stops at its own gate: answer it as the session with crate run "
-            "decide, then apply it with --run, as its output names",
-            *REKORDBOX_STEPS,
-        )
-    elif stop.step in (LAND, REHEARSE):
-        after = REKORDBOX_STEPS
-    else:
-        after = (f"then continue: {again}",)
+    after = tail.after_landing(stop) or (f"then continue: {again}",)
     said = tail.attended(report, stop, after=after)
     summary = "the batch " + said.summary
     if stop.step == LAND:

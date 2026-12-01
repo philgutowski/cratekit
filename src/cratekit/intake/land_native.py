@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, TypeVar
 
-from cratekit.cli.output import Envelope, digest_of
+from cratekit.cli.output import Envelope, approving_actor, digest_of
 from cratekit.core import analysis_store, config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
 from cratekit.intake import (
@@ -77,6 +77,48 @@ LAND_ARCHIVE_FAILED = "intake-land-archive-failed"
 #: What a native write's answer is pinned to outside its digest (U161): the
 #: database file the handle opened.
 DATABASE_PIN = "database"
+
+
+#: A live landing's verdict on its newest rehearsal (U964): its digest equals
+#: the plan's, they differ only where a scratch path was mapped back, they
+#: differ in what is written, or no rehearsal was kept.
+VERDICT_EQUAL = "equal"
+VERDICT_PATHS = "differs-in-paths"
+VERDICT_WRITES = "differs-in-writes"
+VERDICT_NONE = "none"
+
+#: The verdicts an answer recorded as the app may apply over (U964).
+APP_MAY_APPLY: frozenset[str] = frozenset({VERDICT_EQUAL, VERDICT_PATHS})
+
+
+def no_rehearsal(plan_digest: str) -> dict[str, Any]:
+    """The verdict of a plan no kept rehearsal covers."""
+    return {
+        "verdict": VERDICT_NONE, "rehearsal_run": None, "rehearsal_digest": None,
+        "plan_digest": plan_digest, "at": None, "lines": [], "fields": [],
+    }
+
+
+#: The refusal an answer recorded as the menu bar app meets when the landing's
+#: rehearsal neither equals its plan nor differs from it in a path alone (U964).
+REHEARSAL_VERDICT_REFUSED = "rehearsal-verdict-refused"
+
+
+def refuse_app_apply(gate: str, verdict: dict[str, Any], why: str) -> CratekitError:
+    """The refusal of an ``app`` answer over ``verdict``, saying a person at a terminal decides.
+
+    ``why`` says, in words, what the verdict means for this plan.
+    """
+    return refuse(
+        REHEARSAL_VERDICT_REFUSED,
+        f"the answer to {gate} was recorded by the app, which applies a landing only "
+        f"when its rehearsal equals the plan or differs from it in a path alone; "
+        f"{why}, so nothing was moved or written; a person at a terminal reads the "
+        f"plan and decides with crate run decide",
+        remedy=Remedy.ANSWER_DECISION,
+        origin=_ORIGIN,
+        detail={"gate": gate, "actor": session.APP_ACTOR, "rehearsal_verdict": verdict},
+    )
 
 
 def _note(code: str, message: str) -> dict[str, str]:
@@ -1062,6 +1104,15 @@ def _place_owned(
         return ctx.envelope(data=empty, outcome=Outcome.NO_OP)
 
     def written(db, approved: backfill.BackfillPlan) -> backfill.Backfilled:
+        # THE OWNED HEARTS ARE NEVER REHEARSED, so the app's answer meets no
+        # rehearsal to read and is refused before the write (U964).
+        if approving_actor(ctx, spec) == session.APP_ACTOR:
+            raise refuse_app_apply(
+                spec.name,
+                no_rehearsal(backfill.payload(approved, cfg)["digest"]),
+                "the pass's owned hearts are placed with no file landed, which no "
+                "rehearsal covers",
+            )
         return backfill.apply(
             cfg, db, approved, source=source, analysis_roots=analysis_store.watch_roots(cfg)
         )
