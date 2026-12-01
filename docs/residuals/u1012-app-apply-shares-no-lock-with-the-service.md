@@ -8,13 +8,14 @@ issue: no
 process, and the service's runner and a phone's Approve hold `Runner.guard`, a lock held
 only within the service's process. A phone batch that arrives in the seconds after rekordbox
 quits can start the service's run while the app's runs. Both mint, plan and rehearse. The
-database's cross process write lock lets one write at a time, and the second run's replan
-at the gate refuses a plan that moved, so nothing is written twice. That second run is
-kept as a wait while its answers are already applied.
+review drove the interleave: one run brought to its gate, the other applied, then the
+first answered over the digest it had offered. It exited 0 with the database bytes
+unchanged, each answer applied once and the status reading `none`, kept as an applied run
+that wrote nothing.
 
-**Measured cost.** Not driven. Reading the engine, a kept wait only tells the phone its
-answers wait, and that is not said while none do (`swipe.status.reason` is `none` with
-nothing waiting). No row or file is lost. The conservative call was to reuse U994's rule
+**Measured cost.** None measured in the interleave driven: no row or file lost, nothing
+written twice, nothing false said. Other interleaves, such as both writing at once, rest on
+the database's write lock and were not driven. The conservative call was to reuse U994's rule
 unchanged rather than add a lock across processes.
 
 **Closes when:** the runner's guard becomes a file lock that both processes take, or the app

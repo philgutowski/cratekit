@@ -104,9 +104,11 @@ public struct SwipeWatch: Equatable, Sendable {
         let body: String
         switch reason {
         case .rekordboxOpen:
-            body = "rekordbox or its agent is running on the Mac. Quit rekordbox and the app applies them."
+            body = "rekordbox or its agent is running on the Mac. Quit both and the app applies them,"
+                + " or the phone's next sync does."
         case .backupStale:
-            body = "A backup is five days old or its age is unknown. They apply at the next sync after a backup."
+            body = "A backup is five days old or its age is unknown. They apply at the phone's next sync"
+                + " after a backup."
         default:
             body = "They wait for \(reason.code)."
         }

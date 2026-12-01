@@ -160,7 +160,8 @@ struct StatusMenuView: View {
         Button(sync.phase.isRunning ? "Sync is running" : "Sync") {
             sync.start(availability, status: model)
         }
-        .disabled(sync.phase.isRunning || availability.reason != nil)
+        // Held while the app's own swipe apply runs, as that apply holds for a pass.
+        .disabled(sync.phase.isRunning || stuck.applying || availability.reason != nil)
         if !sync.phase.isRunning, let reason = availability.reason {
             Text(reason)
         }
