@@ -1,0 +1,93 @@
+name = "u1037"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_held_mark_unchecked"
+description = "SyncedReads.tracks: drop the mark test, so a playlist written since answers swipe unlist from its old read"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_sync_removed_kept.py", "tests/test_sync_removed.py", "tests/test_swipe_unheart.py"]
+old = '''            or entry.get("reader") != READER
+            or entry.get("mark") != mark.stored()
+        ):
+            return None
+        held = _tracks'''
+new = '''            or entry.get("reader") != READER
+        ):
+            return None
+        held = _tracks'''
+
+[[rows]]
+id = "M2_held_week_bound"
+description = "SyncedReads.tracks: no upper bound on a held read's age, so a read past MARKED_FOR still answers"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_sync_removed_kept.py", "tests/test_sync_removed.py", "tests/test_swipe_unheart.py"]
+old = '''            or not timedelta(0) <= self.moment - read_at < MARKED_FOR'''
+new = '''            or not timedelta(0) <= self.moment - read_at'''
+
+[[rows]]
+id = "M3_held_reader_unchecked"
+description = "SyncedReads.tracks: drop the reader test, so a read another reader made is trusted"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "maintainer"
+tests = ["tests/test_swipe_unlist.py", "tests/test_sync_removed_kept.py", "tests/test_sync_removed.py", "tests/test_swipe_unheart.py"]
+old = '''            or not timedelta(0) <= self.moment - read_at < MARKED_FOR
+            or entry.get("reader") != READER'''
+new = '''            or not timedelta(0) <= self.moment - read_at < MARKED_FOR'''
+
+[[rows]]
+id = "M4_flush_retention"
+description = "SyncedReads.flush: keep reads only HELD_FOR again, so any flush after six hours drops the week's held reads"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_sync_removed_kept.py", "tests/test_sync_removed.py", "tests/test_swipe_unheart.py"]
+old = '''                and self.moment - read_at < MARKED_FOR'''
+new = '''                and self.moment - read_at < HELD_FOR'''
+
+[[rows]]
+id = "M5_tracks_cover_refs"
+description = "SyncedReads.keep: store tracks whether or not they name every ref, so a held read could miss a listed track"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_sync_removed_kept.py", "tests/test_sync_removed.py", "tests/test_swipe_unheart.py"]
+old = '''        if set(listing.tracks) == set(listing.refs):'''
+new = '''        if True:'''
+
+[[rows]]
+id = "M6_unlist_never_uses_held"
+description = "unlist.read: never answer from a held read, so every run reads every playlist"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_sync_removed_kept.py", "tests/test_sync_removed.py", "tests/test_swipe_unheart.py"]
+old = '''    held = kept.tracks(playlist_id, shown) if kept is not None else None'''
+new = '''    held = None'''
+
+[[rows]]
+id = "M7_unlist_never_keeps"
+description = "unlist.read: never keep a read, so a stopped run keeps nothing"
+file = "src/cratekit/swipe/unlist.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_sync_removed_kept.py", "tests/test_sync_removed.py", "tests/test_swipe_unheart.py"]
+old = '''    if kept is not None:
+        kept.keep(playlist_id, shown, made[1])'''
+new = '''    if False:
+        kept.keep(playlist_id, shown, made[1])'''
+
+[[rows]]
+id = "M8_downloaded_first"
+description = "unlist_cli._reads: read in the synced order, not the waiting versions' own playlists first"
+file = "src/cratekit/swipe/unlist_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_sync_removed_kept.py", "tests/test_sync_removed.py", "tests/test_swipe_unheart.py"]
+old = '''        for one in engine.ordered(waiting, found, synced):'''
+new = '''        for one in synced:'''
+
+[[rows]]
+id = "M9_park_unamended"
+description = "unlist_cli._reads: re-raise the park unchanged, so a stop never says what is held"
+file = "src/cratekit/swipe/unlist_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_unlist.py", "tests/test_sync_removed_kept.py", "tests/test_sync_removed.py", "tests/test_swipe_unheart.py"]
+old = '''        raise jobs.Parked(_stopped(exc.cause, kept, reads)) from exc'''
+new = '''        raise'''
