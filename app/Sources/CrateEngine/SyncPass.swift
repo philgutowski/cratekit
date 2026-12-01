@@ -105,8 +105,9 @@ public enum SyncEnding: Equatable, Sendable {
     /// Stopped for a person at another step, another step's gate among them,
     /// with what it says to do and the pass to continue after.
     case waiting(stoppedAt: String?, summary: String, steps: [String], passRun: String?)
-    /// Refused or failed, with the cause's message and its steps.
-    case refused(message: String, steps: [String], status: Int32)
+    /// Refused or failed, with the cause's message and its steps, and the
+    /// pass to continue when the steps say to continue it.
+    case refused(message: String, steps: [String], status: Int32, passRun: String?)
     /// No envelope, or none that says the pass succeeded: never a success.
     case failed(String)
 
@@ -176,7 +177,15 @@ public enum SyncEnding: Equatable, Sendable {
             if steps.isEmpty, let remedy = cause.remediation.remedy {
                 steps = ["remedy: \(remedy)"]
             }
-            return .refused(message: cause.message, steps: steps, status: status)
+            // A STEP THAT FAILED KEEPS ITS PASS when crate's own steps say to
+            // continue it, so the next Sync does not start over (U967).
+            let passRun = summary?["pass_run"]?.stringValue
+            let continues = passRun.map { run in
+                steps.contains { $0.contains("crate sync land --pass-run \(run)") }
+            } ?? false
+            return .refused(
+                message: cause.message, steps: steps, status: status,
+                passRun: continues ? passRun : nil)
         }
         return .failed(
             "crate sync land ended \(envelope.outcome.rawValue) with status \(status), which this app"
@@ -184,11 +193,13 @@ public enum SyncEnding: Equatable, Sendable {
     }
 
     /// The pass this ending leaves to be continued by the next Sync: one
-    /// stopped at the acknowledgment or at another step's gate. Never one at
+    /// stopped at the acknowledgment or at another step's gate, or one whose
+    /// step failed with steps that say to continue it. Never one at
     /// the landing's gate, which the landing's own apply finishes.
     public var passToContinue: String? {
         switch self {
-        case .atAcknowledgment(_, _, let passRun), .waiting(_, _, _, let passRun):
+        case .atAcknowledgment(_, _, let passRun), .waiting(_, _, _, let passRun),
+            .refused(_, _, _, let passRun):
             return passRun
         default:
             return nil
@@ -223,7 +234,7 @@ public enum SyncEnding: Equatable, Sendable {
             return [MenuLine(.heading, "Sync stopped at \(stoppedAt ?? "a step") for a person"),
                     MenuLine(.item, summary)]
                 + steps.map { MenuLine(.item, $0) }
-        case .refused(let message, let steps, let status):
+        case .refused(let message, let steps, let status, _):
             return [MenuLine(.problem, "Sync was refused (exit \(status)): \(message)")]
                 + steps.map { MenuLine(.item, $0) }
         case .failed(let message):

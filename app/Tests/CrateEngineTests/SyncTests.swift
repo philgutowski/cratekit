@@ -189,7 +189,9 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(try ending("sync_land_nothing"), .nothingToLand(step: "missing"))
         XCTAssertEqual(
             try ending("sync_land_open_passes"), .openPasses(["run-fixture-one", "run-fixture-two"]))
-        guard case .refused(let message, let steps, let status) = try ending("sync_land_refused") else {
+        let refusal = try ending("sync_land_refused")
+        XCTAssertNil(refusal.passToContinue, "a refusal before the chain left a pass")
+        guard case .refused(let message, let steps, let status, nil) = refusal else {
             return XCTFail("the refusal was not read")
         }
         XCTAssertTrue(message.contains("rekordbox is running"), message)
@@ -262,6 +264,27 @@ final class SyncTests: XCTestCase {
         _ = await secondPass.value
         let args = try String(contentsOfFile: path("args.txt"), encoding: .utf8)
         XCTAssertTrue(args.hasSuffix("sync\nland\n--pass-run\n\(passRun)\n"), args)
+    }
+
+    func testAFailedStepWhoseStepsSayToContinueKeepsItsPass() throws {
+        func refusal(_ steps: [String]) throws -> SyncEnding {
+            var document = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Fixtures.data("sync_land_refused")) as? [String: Any])
+            var cause = try XCTUnwrap(document["cause"] as? [String: Any])
+            var remediation = try XCTUnwrap(cause["remediation"] as? [String: Any])
+            remediation["steps"] = steps
+            cause["remediation"] = remediation
+            cause["detail"] = ["sync_land": ["summary": ["pass_run": "pass-1", "stopped_at": "analyze"]]]
+            document["cause"] = cause
+            let bytes = try JSONSerialization.data(withJSONObject: document)
+            return SyncEnding(CrateRunner.read(bytes, status: 31, stderr: ""))
+        }
+        let continued = try refusal([
+            "install the extra",
+            "every step before analyze is kept; continue the pass with: crate sync land --pass-run pass-1",
+        ])
+        XCTAssertEqual(continued.passToContinue, "pass-1")
+        XCTAssertNil(try refusal(["install the extra"]).passToContinue)
     }
 
     func testASuccessfulEnvelopeWithAnotherExitStatusIsNeverASuccess() throws {

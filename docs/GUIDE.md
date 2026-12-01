@@ -345,7 +345,8 @@ Its **Sync** item runs a sync pass, the one verb a person would type: `crate
 --output json --progress json sync land`, with `--pass-run` and the pass to
 continue when the night record waits at the backup acknowledgment, or else
 when the app's own last pass stopped at the acknowledgment or at an earlier
-step's gate, so a pass already begun is continued (U967). While the pass runs the menu shows `step N
+step's gate, or failed at a step whose steps say to continue it, so a pass
+already begun is continued (U967). While the pass runs the menu shows `step N
 of M, name` and the counts of the job the step drives; a line of progress it
 cannot read is counted, never shown as a step. The pass ends on its envelope:
 stopped at the landing gate with the run waiting there and the rehearsal's
