@@ -651,12 +651,27 @@ def test_the_status_reads_this_phones_count_and_the_last_runs_reason(served):
     ), other).status == 200
     reply = _get(served, f"{API}/status", token)
     assert reply.status == 200
-    assert reply.json() == {"version": 1, "reason": "needs_person", "last_apply": None, "waiting": 1}
+    assert reply.json() == {"version": 1, "reason": "needs_person", "last_apply": None, "waiting": 1,
+                            "applying": False}
     assert _get(served, f"{API}/status", other).json()["waiting"] == 2
     served.runner = auto_apply.Runner(served.cfg, lambda _cfg: None)
     with store.open_store(served.cfg) as held:
         store.record_run(held, store.UnattendedRun(outcome=auto_apply.WAITED, reason=auto_apply.REKORDBOX))
     assert _get(served, f"{API}/status", token).json()["reason"] == "rekordbox_open"
+
+
+def test_the_status_says_a_run_under_way_until_it_ends(served):
+    from cratekit.swipe import auto_apply
+
+    release = threading.Event()
+    served.runner = auto_apply.Runner(served.cfg, lambda _cfg: release.wait(10))
+    phone, token = _pair(served)
+    assert _get(served, f"{API}/status", token).json()["applying"] is False
+    assert _post(served, f"{API}/answers", _batch(_answer(phone, "a", "dislike")), token).status == 200
+    assert _get(served, f"{API}/status", token).json()["applying"] is True
+    release.set()
+    served.runner.join(10)
+    assert _get(served, f"{API}/status", token).json()["applying"] is False
 
 
 def test_the_status_changes_nothing(served):

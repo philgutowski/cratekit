@@ -25,10 +25,8 @@ let sheetReturn = "deck";
 // The pack and the outbox are separate stores: a clip leaves the phone only when
 // the Mac's reply to the answers names its answer as recorded.
 const pack = new Pack({ onChange: () => queue.fill() });
-const outbox = new Outbox({ onChange: renderBadge, onReadBack: (results) => {
-  refreshStatus();
-  return pack.readBack(results).catch(() => 0);
-} });
+const outbox = new Outbox({ onChange: renderBadge, onReadBack: (results) => pack.readBack(results).catch(() => 0)
+  .finally(() => { refreshStatus(); }) });
 const queue = new TrackQueue({ pack, onChange: renderDeck, source: source.id });
 
 function readSource() {
@@ -507,6 +505,8 @@ async function showStorage() {
 // online, and kept, so offline it shows the last line read and how long ago.
 
 const STATUS_KEY = "swipe.status";
+// While a run is under way, the status is read again this often until it ends.
+const STATUS_AGAIN_MS = 5000;
 const WAITS = {
   rekordbox_open: "Waiting: rekordbox is open",
   backup_stale: "Waiting: a backup is due",
@@ -521,8 +521,12 @@ function ago(ms) {
   return hours < 48 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
 }
 
-function statusLine(facts, now) {
-  let line = WAITS[facts.reason] || "";
+function statusLine(facts, now, fresh) {
+  const mine = Number(facts.waiting) || 0;
+  if (facts.applying && fresh) return "Applying your answers on the Mac";
+  // The reason is the Mac's, over every phone's answers: said here only when
+  // this phone has answers of its own waiting.
+  let line = mine ? WAITS[facts.reason] || "" : "";
   const last = facts.last_apply;
   if (!line && last) {
     const at = Date.parse(last.at);
@@ -532,7 +536,6 @@ function statusLine(facts, now) {
     if (last.genres) line += `, ${last.genres} genres written`;
   }
   if (!line) line = "Nothing applied yet";
-  const mine = Number(facts.waiting) || 0;
   if (mine) line += `. ${mine} of yours waiting`;
   return line;
 }
@@ -552,8 +555,8 @@ function renderStatus(fresh) {
   const held = heldStatus;
   if (!held) { element.hidden = true; return; }
   const now = Date.now();
-  element.textContent = statusLine(held.facts, now) + (fresh ? "" : ` (read ${ago(now - held.readAt)})`);
-  element.dataset.waiting = String(Boolean(WAITS[held.facts.reason]));
+  element.textContent = statusLine(held.facts, now, fresh) + (fresh ? "" : ` (read ${ago(now - held.readAt)})`);
+  element.dataset.waiting = String(Boolean(WAITS[held.facts.reason] && Number(held.facts.waiting)));
   element.hidden = false;
 }
 
@@ -562,10 +565,12 @@ async function refreshStatus() {
   try {
     const reply = await api.status();
     const facts = { reason: String(reply.reason || "none"), last_apply: reply.last_apply || null,
-      waiting: Number(reply.waiting) || 0 };
+      waiting: Number(reply.waiting) || 0, applying: reply.applying === true };
     heldStatus = { facts, readAt: Date.now() };
     try { localStorage.setItem(STATUS_KEY, JSON.stringify(heldStatus)); } catch { /* this page only */ }
     renderStatus(true);
+    clearTimeout(refreshStatus.timer);
+    if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
   } catch {
     renderStatus(false);
   }

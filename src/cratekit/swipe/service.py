@@ -394,6 +394,9 @@ class App:
         return _reply(200, {
             "reason": found["reason"], "last_apply": found["last_apply"],
             "waiting": found["waiting"].get(phone, 0),
+            # A run the last batch started may still be under way: the phone
+            # says so and reads again, never showing the run before it as now.
+            "applying": self.runner is not None and self.runner.busy,
         })
 
     def _reason(self, row: answers.Recorded, last: store.UnattendedRun | None,

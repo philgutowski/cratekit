@@ -289,9 +289,14 @@ const scenarios = {
     await startDeck(page);
     await page.waitForFunction(() => /^Applied 2h ago, removed 9$/.test(document.querySelector("#mac-status").textContent));
     await packed(page, 40);
-    fake.status = { reason: "rekordbox_open", waiting: 3, last_apply: null };
+    // A sync's run under way is said, and read again until it ends.
+    fake.status = { reason: "none", waiting: 1, last_apply: null, applying: true };
     await swipe(page, "dislike");
     await send(page);
+    await page.waitForFunction(() => document.querySelector("#mac-status").textContent
+      === "Applying your answers on the Mac");
+    fake.status = { reason: "rekordbox_open", waiting: 3, last_apply: null, applying: false };
+    await page.clock.fastForward(6000);
     await page.waitForFunction(() => document.querySelector("#mac-status").textContent
       === "Waiting: rekordbox is open. 3 of yours waiting");
     assert.equal(await page.$eval("#mac-status", (el) => el.dataset.waiting), "true");

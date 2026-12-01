@@ -284,7 +284,7 @@ rekordbox is `closed`, `open` or `unknown`, the running jobs, every run at a
 gate (with whether it writes the database and whether `crate run retire`
 would retire it), the last night pass as `crate sync night --last` reads
 it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
-and how many rows it removed, favourited and gave a genre) and why answers
+and how many dislikes, favourites and genres it applied) and why answers
 wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, the
 same facts a paired phone reads as its status line. A source it could not read is `{"unreadable": "..."}` in its own key,
 never an empty list, `never-recorded` or `closed`; the backup ages read
@@ -1678,8 +1678,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   about the Mac, read at start, after each sync and when the connection comes
   back: `Applied 2h ago, removed 9, favourited 1` after an apply, or why
   answers wait (`Waiting: rekordbox is open`, `Waiting: a backup is due`,
-  `Waiting: the Mac needs a person`), with how many of this phone's own
-  answers wait. Offline it shows the last line it read and how long ago. It
+  `Waiting: the Mac needs a person`, said only while this phone has answers
+  of its own waiting), with how many wait, or `Applying your answers on the
+  Mac` while a run the sync started is under way, read again every five
+  seconds until it ends. Offline it shows the last line it read and how long ago. It
   only reads, from the same facts `crate status` carries as `swipe`, and a
   revoked phone is refused it as every route.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
