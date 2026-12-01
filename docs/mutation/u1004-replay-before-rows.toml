@@ -1,0 +1,185 @@
+name = "u1004-replay-before"
+pass_kind = "replay"
+
+[[rows]]
+id = "r1255.D2_status_names_the_log"
+moved = "the comment beside the guard was reworded since the table recorded it"
+source = { table = "r1255.json", id = "D2_status_names_the_log" }
+description = "status _source_findings: never name an unlisted log, so a refused source reads as none in flight"
+file = "src/cratekit/cli/doctor.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '''
+    if session.log_unlisted(unreadable, cfg):
+        # A log nobody could list is reported, never read as no source in'''
+new = '''
+    if False:
+        # A log nobody could list is reported, never read as no source in'''
+
+[[rows]]
+id = "r1255.D3_status_guard_precise"
+moved = "the comment beside the guard was reworded since the table recorded it"
+source = { table = "r1255.json", id = "D3_status_guard_precise" }
+description = "status _source_findings: name any unread entry as an unlisted log, so one damaged record hides every source"
+file = "src/cratekit/cli/doctor.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '''
+    if session.log_unlisted(unreadable, cfg):
+        # A log nobody could list is reported, never read as no source in'''
+new = '''
+    if unreadable:
+        # A log nobody could list is reported, never read as no source in'''
+
+[[rows]]
+id = "u170.D1_kept_folded"
+source = { table = "u170.json", id = "D1_kept_folded" }
+description = "status: fold every old gate, the kept ones too"
+file = "src/cratekit/cli/doctor.py"
+surface = "user"
+tests = ["tests/test_run_retire.py", "tests/test_doctor.py", "tests/test_cli_contract.py", "tests/test_config.py", "tests/test_run_decide_continue.py"]
+old = '            if aged is not None and aged.retirable:'
+new = '            if aged is not None:'
+
+[[rows]]
+id = "u170.D2_status_week"
+source = { table = "u170.json", id = "D2_status_week" }
+description = "status: threshold fixed at seven days, not the file's"
+file = "src/cratekit/cli/doctor.py"
+surface = "user"
+tests = ["tests/test_run_retire.py", "tests/test_doctor.py", "tests/test_cli_contract.py", "tests/test_config.py", "tests/test_run_decide_continue.py"]
+old = '    runs, folded = _run_report(timedelta(days=cfg.reports.open_gate_stale_days))'
+new = '    runs, folded = _run_report(timedelta(days=7))'
+
+[[rows]]
+id = "u170.D3_open_runs_short"
+source = { table = "u170.json", id = "D3_open_runs_short" }
+description = "status: open_runs leaves the folded gates out"
+file = "src/cratekit/cli/doctor.py"
+surface = "user"
+tests = ["tests/test_run_retire.py", "tests/test_doctor.py", "tests/test_cli_contract.py", "tests/test_config.py", "tests/test_run_decide_continue.py"]
+old = '            "open_runs": sum(1 for f in findings if f.key.startswith("run.")) + folded,'
+new = '            "open_runs": sum(1 for f in findings if f.key.startswith("run.")),'
+
+[[rows]]
+id = "u170.D4_line_dropped"
+source = { table = "u170.json", id = "D4_line_dropped" }
+description = "status: fold the gates and print no line for them"
+file = "src/cratekit/cli/doctor.py"
+surface = "user"
+tests = ["tests/test_run_retire.py", "tests/test_doctor.py", "tests/test_cli_contract.py", "tests/test_config.py", "tests/test_run_decide_continue.py"]
+old = '    if old and older_than is not None:'
+new = '    if False:'
+
+[[rows]]
+id = "u184.D8_check_unlisted"
+source = { table = "u184.json", id = "D8_check_unlisted" }
+description = "CHECKS: drop the new check, so doctor never shows the acknowledgment"
+file = "src/cratekit/cli/doctor.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '    Check("backup.acknowledgment", _check_backup_acknowledgment),'
+new = ''
+
+[[rows]]
+id = "u303.D3_offered_ignores_required"
+source = { table = "u303.json", id = "D3_offered_ignores_required" }
+description = "doctor.offered: a credential a switched on verb declares is not offered by setup"
+file = "src/cratekit/cli/doctor.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '    if requires_check(key, membership):'
+new = '    if False:'
+
+[[rows]]
+id = "u303.D4_run_ignores_probes"
+source = { table = "u303.json", id = "D4_run_ignores_probes" }
+description = "doctor.run: a caller's probes are dropped for the real machine's"
+file = "src/cratekit/cli/doctor.py"
+surface = "user"
+tests = ["tests/test_cli_contract.py", "tests/test_doctor.py"]
+old = '    inputs = _Inputs(cfg, error, probes or Probes())'
+new = '    inputs = _Inputs(cfg, error, Probes())'
+
+[[rows]]
+id = "u328.S3_a_part_imported_past_the_registry"
+source = { table = "u328.json", id = "S3_a_part_imported_past_the_registry" }
+description = "cli/doctor.py imports a part's tuple directly, so its rows are read past cli.registry, where the suite patches the table"
+file = "src/cratekit/cli/doctor.py"
+surface = "maintainer"
+tests = ["tests/test_import_rules.py"]
+old = '''
+from cratekit.cli import gates, output, registry, render
+'''
+new = '''
+from cratekit.cli import gates, output, registry, render
+from cratekit.cli.registry_later import LATER_VERBS  # noqa: F401
+'''
+
+[[rows]]
+id = "r372-b.B5_doctor_opens_the_live_path"
+moved = "the guard moved from src/cratekit/cli/doctor.py to src/cratekit/cli/doctor_model.py when the doctor was split"
+source = { table = "r372-b.json", id = "B5_doctor_opens_the_live_path" }
+description = "_survey_paths: open the configured database itself rather than a copy"
+file = "src/cratekit/cli/doctor_model.py"
+surface = "user"
+tests = ["tests/test_paths_resolved.py", "tests/test_metadata_cli.py", "tests/test_doctor.py"]
+old = '''
+    with rb_writer.read_only_copy(source, cfg=cfg) as db:
+        return metadata_cli.resolution_totals(cfg, db)'''
+new = '''
+    db = rb_writer.open_db(source, check_app_version=False, cfg=cfg)
+    try:
+        return metadata_cli.resolution_totals(cfg, db)
+    finally:
+        rb_writer.close_db(db)'''
+
+[[rows]]
+id = "u159.M10_unread_reads_none_published"
+moved = "the guard moved from src/cratekit/cli/doctor.py to src/cratekit/cli/doctor_model.py when the doctor was split"
+source = { table = "u159.json", id = "M10_unread_reads_none_published" }
+description = "_release_tags: a refused read answers no tags, so doctor says none is published"
+file = "src/cratekit/cli/doctor_model.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '''
+    if done.returncode != 0:
+        return None
+    tags = []'''
+new = '''
+    if done.returncode != 0:
+        return ()
+    tags = []'''
+
+[[rows]]
+id = "u181.D7_scored_probe_false"
+moved = "the guard moved from src/cratekit/cli/doctor.py to src/cratekit/cli/doctor_model.py when the doctor was split"
+source = { table = "u181.json", id = "D7_scored_probe_false" }
+description = "doctor _vocals_scored: never see the recorded calibration"
+file = "src/cratekit/cli/doctor_model.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '    return config.state_path(metadata_cli.STATE_KEY_VOCAL_CALIBRATION, cfg).is_file()'
+new = '    return False'
+
+[[rows]]
+id = "u224.M8_default_probe_empty"
+moved = "the guard moved from src/cratekit/cli/doctor.py to src/cratekit/cli/doctor_model.py when the doctor was split"
+source = { table = "u224.json", id = "M8_default_probe_empty" }
+description = "Probes: the install probe's default answers nothing, the regression that re-creates the bug"
+file = "src/cratekit/cli/doctor_model.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '    deadca7_installed: Callable[[], tuple[Path, ...]] = _deadca7_installed'
+new = '    deadca7_installed: Callable[[], tuple[Path, ...]] = lambda: ()'
+
+[[rows]]
+id = "u27-reports-round-2.D1_probe_creates"
+moved = "the guard moved from src/cratekit/cli/doctor.py to src/cratekit/cli/doctor_model.py when the doctor was split"
+source = { table = "u27-reports-round-2.json", id = "D1_probe_creates" }
+description = "Round 1 zero, re-run against the replacement guard: take the creating default"
+file = "src/cratekit/cli/doctor_model.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '    return trash.probe(path, create=False)'
+new = '    return trash.probe(path, create=True)'

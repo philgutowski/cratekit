@@ -23,14 +23,15 @@ carry out that order, write that report, and stop.
    CLAUDE.md describes, with library state redirected as
    docs/solutions/workflow-issues/a-disposable-database-copy-does-not-make-library-state-disposable.md
    sets out, and only with rekordbox and rekordboxAgent both confirmed gone.
-   Never a direct read of the live database file. Before and after any run
-   on a copy, record the live database's sha256 and say in the report that
-   it did not change.
+   Never a direct read of the live database file. The one exception is its
+   sha256, taken with `shasum` before and after any run on a copy, which the
+   report gives to say the live file did not change.
 4. You never commit, push, pull, check out, comment on or close a card, use
    desktop control, run `crate backup run` or `crate session ack`, or answer
    `apply` on any gate. On a disposable copy you may drive a verb to its gate
    and answer `abort` there, after `crate doctor` in that environment shows
-   the copy's state folder; that is the one gate answer you give. Never a
+   the copy's state folder; that is the one gate answer you give. You never
+   run a verb against the live database, to read it or to write it. Never a
    verb that writes the live database, the library's files or the streaming
    account.
 5. Do exactly what the order says, and keep long output in scratch/. Write

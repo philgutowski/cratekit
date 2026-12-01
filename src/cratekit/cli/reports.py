@@ -10,7 +10,7 @@ Every verb reads a rekordbox collection export through
 import allowlist admits no database module, so a report cannot commit by
 mistake. The export is a positional argument with no default, since a stale
 export answers confidently and wrongly. Three verbs emit doctor's
-``diagnostic/1`` built from its own :class:`~cratekit.cli.doctor.Finding`. The
+``diagnostic/1`` built from its own :class:`~cratekit.cli.findings.Finding`. The
 duplicates audit persists its answers in ``review.Queue.DUPLICATES`` (R12).
 Truncation is always reported, never silent.
 """
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cratekit.cli import registry
-from cratekit.cli.doctor import Finding, Status
+from cratekit.cli.findings import Finding, Status
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import active_taxonomy, config, review
 from cratekit.core.cause import Outcome, refuse
