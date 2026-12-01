@@ -20,11 +20,12 @@ import pytest
 from cratekit.core import config, rb_writer, session, tree_registry
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
+from cratekit.favorites import placement
 from cratekit.intake import ingest
 from cratekit.swipe import answers, plan, store
 from cratekit.sync import removed, twins
 from tests.cli_drive import drive
-from tests.test_genre_favorites import DECLARED, DEEP, FAVORITES, TREE, _closed
+from tests.test_genre_favorites import DECLARED, DEEP, FAVORITES, SOURCE, TREE, _closed
 from tests.test_genre_favorites import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_genre_favorites import (
     _release_process_locks as _release_process_locks,  # noqa: PLC0414
@@ -114,6 +115,24 @@ def _landing(twin_id: str) -> session.SessionRecord:
     )
 
 
+def _placed(*months, created=None) -> session.SessionRecord:
+    """A closed backfill that recorded placing into ``months``, each a playlist row, made unless ``created`` says."""
+    names = [str(row.Name) for row in months]
+    return session.SessionRecord(
+        session_id="placed-1", workflow="favorites-backfill", started="2026-11-01T10:00:00Z",
+        state=session.SessionState.CLOSED,
+        detail={placement.PLACED_KEY: {
+            "months": [{"name": str(row.Name), "id": str(row.ID), "added": 1} for row in months],
+            "created": names if created is None else list(created),
+        }},
+    )
+
+
+def _root_source(db, *members: str):
+    """All Favorites at the playlist root, outside any folder."""
+    return _hand_made(db, SOURCE, *members)
+
+
 # The kept reasons and the offer
 
 
@@ -134,17 +153,87 @@ def test_a_favourite_in_all_favorites_its_month_and_genre_favorites_only_is_offe
     tree.playlist(DEEP, "Med", "1")
     tree.playlist(DEEP, FAVORITES.display, "1")
     source = tree.source("1")
-    _month(tree, source, "2026-11", "1")
-    _month(tree, source, "Undated", "1")
-    assert _one(tree).answer == plan.OFFERED
+    made = (_month(tree, source, "2026-11", "1"), _month(tree, source, "Undated", "1"),
+            _month(tree, source, "2025-Q3", "1"))
+    assert _one(tree, records=(_placed(*made),)).answer == plan.OFFERED
+
+
+# R-2239: a dated name alone proves nothing; only a recorded making does
+
+
+@pytest.mark.parametrize("name", ["2019-06", "Undated", "2019-Q2"])
+def test_a_hand_made_dated_playlist_beside_a_folder_all_favorites_keeps(tree, name):
+    tree.playlist(DEEP, FAVORITES.display, "1")
+    source = tree.source("1")
+    _month(tree, source, name, "1")
+    answered = _one(tree)
+    assert (answered.answer, answered.why, answered.kept_by) == (plan.KEPT, plan.IN_YOURS, (name,))
+
+
+@pytest.mark.parametrize("name", ["2019-06", "Undated", "2019-Q2"])
+def test_a_hand_made_dated_playlist_beside_a_root_all_favorites_keeps(tree, db, name):
+    _root_source(db, "1")
+    _hand_made(db, name, "1")
+    answered = _one(tree)
+    assert (answered.answer, answered.kept_by) == (plan.KEPT, (name,))
+
+
+@pytest.mark.parametrize("name", ["2019-06", "Undated", "2019-Q2"])
+def test_a_dated_playlist_a_placement_made_at_the_root_keeps_nothing(tree, db, name):
+    _root_source(db, "1")
+    made = _hand_made(db, name, "1")
+    assert _one(tree, records=(_placed(made),)).answer == plan.OFFERED
+
+
+def test_a_month_a_placement_filed_into_but_did_not_make_keeps(tree):
+    source = tree.source("1")
+    found = _month(tree, source, "2019-06", "1")
+    answered = _one(tree, records=(_placed(found, created=()),))
+    assert (answered.answer, answered.kept_by) == (plan.KEPT, ("2019-06",))
+
+
+def test_a_recorded_month_keeps_nothing_only_for_its_own_row(tree):
+    """A month recorded made in one record does not vouch for a twin of its name elsewhere."""
+    source = tree.source("1", "2")
+    made = _month(tree, source, "2026-11", "1")
+    _hand_made(tree.db, "2026-11", "2")
+    assert _one(tree, records=(_placed(made),)).answer == plan.OFFERED
+    assert _one(tree, "2", records=(_placed(made),)).answer == plan.KEPT
+
+
+@pytest.mark.parametrize("detail", [
+    {},
+    {placement.PLACED_KEY: "not a mapping"},
+    {placement.PLACED_KEY: {"months": [{"name": "2019-06", "id": "9"}]}},
+    {placement.PLACED_KEY: {"created": ["2019-06"], "months": "nine"}},
+    {placement.PLACED_KEY: {"created": ["2019-06"], "months": ["nine", {"name": "2019-06"}]}},
+    {placement.PLACED_KEY: {"created": "2019-06", "months": [{"name": "2", "id": "9"}]}},
+])
+def test_a_placement_record_that_cannot_be_read_names_nothing(detail):
+    record = session.SessionRecord(
+        session_id="s", workflow="w", started="2026-11-01T10:00:00Z",
+        state=session.SessionState.CLOSED, detail=detail,
+    )
+    assert plan.recorded_months((record,)) == frozenset()
+
+
+def test_recorded_months_reads_only_the_made_ones_by_row():
+    record = session.SessionRecord(
+        session_id="s", workflow="w", started="2026-11-01T10:00:00Z",
+        state=session.SessionState.CLOSED,
+        detail={placement.PLACED_KEY: {"created": ["2019-06"], "months": [
+            {"name": "2019-06", "id": "9", "added": 1}, {"name": "2019-07", "id": "10", "added": 1},
+        ]}},
+    )
+    assert plan.recorded_months((record,)) == frozenset({"9"})
 
 
 def test_a_favourite_also_in_a_hand_made_playlist_is_kept(tree, db):
     tree.playlist(DEEP, FAVORITES.display, "1")
     source = tree.source("1")
-    _month(tree, source, "2026-11", "1")
+    made = _month(tree, source, "2026-11", "1")
     _hand_made(db, "Sunday", "1")
-    answered = _one(tree)
+    answered = _one(tree, records=(_placed(made),))
     assert (answered.answer, answered.kept_by) == (plan.KEPT, ("Sunday",))
 
 
