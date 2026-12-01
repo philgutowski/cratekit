@@ -1815,7 +1815,9 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   Mac` while a run is under way with this phone's answers waiting, read again every five
   seconds until it ends. Offline it shows the last line it read and how long ago. It
   only reads, from the same facts `crate status` carries as `swipe`, and a
-  revoked phone is refused it as every route.
+  revoked phone is refused it as every route. The one exception is this
+  phone's own Approve refused by the Mac's rules (below): its reason is shown,
+  whether or not answers of this phone's own wait, until the next read.
 - **Approving from the phone** (U1010). While answers wait for a person (the
   setting off, a vocals answer or a genre chosen waiting, or the last run
   waiting), any paired phone shows under the status line the counts of what
@@ -1829,10 +1831,13 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   copy, and answers its gate as the phone, bound to that digest. A plan changed
   since (new answers, another phone's Approve, a run of its own) is refused and
   the phone shows the new counts; rekordbox or its agent running, a stale
-  backup, the volume away or a failed rehearsal refuse and write nothing, and
+  backup, the volume away or a failed rehearsal refuse and write nothing (one
+  that stops the run after rows have left is kept as partly applied, as for a
+  sync, and the next apply finishes the rest), and
   the status line says why (`Waiting: rekordbox is open`) until the phone
-  next reads the Mac's status, since nothing on the Mac lifts that wait on
-  its own while `swipe.auto_apply` is off. A phone paired as never removes (`--cap mark`)
+  next reads the Mac's status, after a sync, at Start or when the connection
+  comes back, since nothing on the Mac lifts that wait on its own while
+  `swipe.auto_apply` is off. A phone paired as never removes (`--cap mark`)
   approves only a plan that removes nothing; a revoked phone approves nothing.
   One apply runs at a time, a sync's or an Approve's, so two phones approving
   the same counts apply them once. The gate, the acknowledgment and History

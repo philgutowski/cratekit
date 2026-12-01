@@ -21,7 +21,8 @@ plan, by Phillip's choice. Its Approve names that digest, and the Mac:
 
 Every rule of the Mac holds with no override: rekordbox or its agent running,
 a backup five days old or of unknown age, the volume away, a rehearsal that
-fails or differs, each refuses, writes nothing to the database, and is kept as
+fails or differs, each refuses, writes nothing to the database (one refused
+after rows had left is kept as partly applied, as U994 keeps it), and is kept as
 the last run with its reason; the reply carries the status line's code for it,
 which the phone shows until it next reads the status (U1009).
 

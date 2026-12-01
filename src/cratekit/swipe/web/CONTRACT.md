@@ -33,7 +33,7 @@ exactly. `contract.json` beside this file is the same contract as data, and
 | `GET /api/v1/history?limit=N` | `{answers}`, this phone's, newest first, each with its `state` (`waiting`, `applied`, `kept` or `no effect`) and `reason`: for a waiting answer why it waits, for an applied one who applied it, on which run and when (U994) |
 | `GET /api/v1/status` | `{reason, last_apply, waiting, applying}` (U1009): `reason` why answers wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`; `last_apply` null or `{at, run_id, actor, removed, favourited, genres}`; `waiting` how many of this phone's answers wait; `applying` true while an unattended run is under way, the phone reading again until it is false. Read only, from `swipe/status.py`'s `facts`, which `crate status`'s glance reads too; since U1010 `applying` is also true while an approval runs |
 | `GET /api/v1/approval` | `{waiting, digest, counts}` (U1010): whether anything waits at the swipe apply gate, the digest of the plan `crate swipe apply` would offer now, and `counts` `{remove, favourite, genres, vocals}`, nothing else of the plan; read only, on a read only copy, 503 while rekordbox is open |
-| `POST /api/v1/approve` | `{digest}` gives `{outcome, run_id}` (U1010): the plan applied as this phone, under the Mac's rules with no override. 409 `approval-stale` when the plan changed since the counts were read, 409 `approval-nothing-waits`, 403 `approval-not-allowed` for a phone paired as never removes while the plan removes, 409 `approval-waits` when rekordbox, a backup, the volume or the rehearsal refused, nothing written, its reply carrying `reason`, the status code that says why (`rekordbox_open`, `backup_stale` or `needs_person`) |
+| `POST /api/v1/approve` | `{digest}` gives `{outcome, run_id}` (U1010): the plan applied as this phone, under the Mac's rules with no override. 409 `approval-stale` when the plan changed since the counts were read, 409 `approval-nothing-waits`, 403 `approval-not-allowed` for a phone paired as never removes while the plan removes, 409 `approval-waits` when rekordbox, a backup, the volume or the rehearsal refused, nothing written (or, refused after rows had left, kept as partly applied, the rest finished by the next apply), its reply carrying `reason`, the status code that says why (`rekordbox_open`, `backup_stale` or `needs_person`) |
 
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its
@@ -60,5 +60,5 @@ under the status line, and nothing else of the plan. Approve posts the digest
 the counts came with; after any reply the phone reads the status and the counts
 again, so a plan changed since shows its new counts. A refusal by the Mac's
 rules puts its `reason` on the status line instead, until the next status read
-after the next sync, since with `swipe.auto_apply` off nothing lifts it on the
+(after a sync, at Start or back online), since with `swipe.auto_apply` off nothing lifts it on the
 Mac. A reply of `nothing to apply` is said as such, never as applied.
