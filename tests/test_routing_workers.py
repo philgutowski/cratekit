@@ -2482,6 +2482,38 @@ def test_a_vocal_member_the_tag_left_is_named_untagged_by_converge_and_the_resor
     assert (shown["vocal untagged"], shown["left behind"]) == (1, 0), shown
 
 
+def test_a_vox_tag_a_no_vocals_answer_took_off_files_the_track_outside_with_vox(
+    acknowledged, native, vox_levels
+):
+    """R-2277: the soft delete the vocal write makes for a No reads as no tag, so the resort files
+    the track outside the vocal sub only and names its vocal sub placement untagged, as it does a
+    tag rekordbox took off (R-2056); the resort adds and never removes."""
+    _calibrated(acknowledged)
+    vox_levels[SHELVED] = 6
+    _tag_vox(acknowledged, "1")
+    _queue_and_resume()
+    assert _vox_members(acknowledged, native) == {"1"}
+    handle = rb_writer.open_db(Path(acknowledged.library.db_path), cfg=acknowledged)
+    try:
+        assert metadata_cli.remove_mytags(
+            handle, {"items": [{"content_id": "1", "values": [], "removes": [vox_tag.VALUE_VOX]}]}
+        ) == 1
+        rb_writer.commit_guarded(handle, untags=metadata_cli.UNTAGS)
+    finally:
+        rb_writer.close_db(handle)
+
+    after = exited(_drive(["converge"]))
+    (check,) = [c for c in after["data"]["checks"] if c["key"] == f"tree.{TREE_ID}"]
+    assert f"untagged:{_destination_bucket()}/{trees.VOX_SUB_CLASS}:1" in check["detail"], check
+    code, refused = _drive_once(["route", "resort"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    assert refused["cause"]["detail"]["shown"]["vocal untagged"] == 1, refused["cause"]["detail"]
+    _, code, done = _queue_and_resume(RESORT)
+    assert code == int(ExitCode.OK), done
+    held = {node.playlist_display for node in _tree_nodes(acknowledged, native) if "1" in node.content_ids}
+    assert held - {_vox_display()}, held
+
+
 def test_a_plan_frozen_before_the_untagged_count_says_so_rather_than_zero():
     """R-2056, the R-2020 rule: absence of a count is not a count of nothing."""
     older = routing_cli._resort_facts([], {"trees": [TREE_ID], "unidentified": []})

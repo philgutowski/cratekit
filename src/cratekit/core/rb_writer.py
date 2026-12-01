@@ -90,6 +90,7 @@ from cratekit.core.rb_nodes import node_change_violations as node_change_violati
 from cratekit.core.rb_nodes import node_tables as node_tables
 from cratekit.core.rb_nodes import playlist_kind as playlist_kind
 from cratekit.core.rb_nodes import remove_memberships as remove_memberships
+from cratekit.core.rb_nodes import remove_my_tags as remove_my_tags
 from cratekit.core.rb_nodes import remove_playlist_node as remove_playlist_node
 from cratekit.core.rb_nodes import top_level_folders as top_level_folders
 from cratekit.core.rb_positions import MARKED_PLACE as MARKED_PLACE
@@ -165,6 +166,7 @@ from cratekit.core.rb_tables import LOCAL_UPDATE_COUNT as LOCAL_UPDATE_COUNT
 from cratekit.core.rb_tables import LOOKUP_TABLES as LOOKUP_TABLES
 from cratekit.core.rb_tables import MEMBERSHIP_TABLE as MEMBERSHIP_TABLE
 from cratekit.core.rb_tables import MOVED as MOVED
+from cratekit.core.rb_tables import MYTAG_LINK_TABLE as MYTAG_LINK_TABLE
 from cratekit.core.rb_tables import PERMITTED_ROW_TABLES as PERMITTED_ROW_TABLES
 from cratekit.core.rb_tables import PLAYLIST_TABLE as PLAYLIST_TABLE
 from cratekit.core.rb_tables import RECORDED_COLUMNS as RECORDED_COLUMNS
@@ -175,6 +177,7 @@ from cratekit.core.rb_tables import ROW_PROBE_OWNER as ROW_PROBE_OWNER
 from cratekit.core.rb_tables import SHELVE_POLICY as SHELVE_POLICY
 from cratekit.core.rb_tables import TRACK_COLOR_POLICY as TRACK_COLOR_POLICY
 from cratekit.core.rb_tables import UNINSPECTABLE as UNINSPECTABLE
+from cratekit.core.rb_tables import UNTAGGABLE_TABLES as UNTAGGABLE_TABLES
 from cratekit.core.rb_tables import FieldPolicy as FieldPolicy
 from cratekit.core.rb_tables import Ownership as Ownership
 from cratekit.core.rb_tables import content_writable_columns as content_writable_columns
@@ -862,6 +865,13 @@ def membership_removed(row: Any) -> bool:
     )
 
 
+def my_tag_link_removed(row: Any) -> bool:
+    """Whether one My Tag association carries the marker, a tag taken off its track. Or REFUSE."""
+    return _row_removed(
+        row, "My Tag association", "association_id", "say a track carries a tag nobody can see on it"
+    )
+
+
 def node_removed(row: Any) -> bool:
     """Whether one playlist or folder row carries the marker. Or REFUSE."""
     return _row_removed(row, "playlist", "playlist_id", "file a track in a playlist nobody can see")
@@ -1045,11 +1055,13 @@ def assert_session_whitelisted(
     removals: Iterable[str] = (),
     creations: Iterable[str] = (),
     deletions: Iterable[str] = (),
+    untags: Iterable[str] = (),
 ) -> None:
     """Raise unless the pending session touches only whitelisted tables and columns."""
     created, modified, removed = pending_changes(session, db)
     violations = guard_violations(
-        created, modified, removed, removals=removals, creations=creations, deletions=deletions
+        created, modified, removed, removals=removals, creations=creations, deletions=deletions,
+        untags=untags,
     )
     if violations:
         raise _unavailable(
@@ -1178,11 +1190,12 @@ def commit_guarded(
     removals: Iterable[str] = (),
     creations: Iterable[str] = (),
     deletions: Iterable[str] = (),
+    untags: Iterable[str] = (),
 ) -> None:
     """Commit only when it is still safe to, and roll back rather than leak.
 
-    ``removals`` (U111, U145), ``creations`` (R-746) and ``deletions`` (U288) are
-    empty for every writer but their few, held to their tables by the whitelist
+    ``removals`` (U111, U145), ``creations`` (R-746), ``deletions`` (U288) and
+    ``untags`` (R-2277) are empty for every writer but their few, held to their tables by the whitelist
     and to their callers by source guards. RE-CHECKED AT COMMIT, UNCONDITIONALLY:
     rekordbox can launch mid-run, and the open-time refusal sits behind a flag. A
     GUARD FAILURE ROLLS THE SESSION BACK, so a refused write never lands later
@@ -1206,7 +1219,8 @@ def commit_guarded(
         try:
             # Reads the buffer too, so an autoflushed write is still judged (W2).
             assert_session_whitelisted(
-                db.session, db, removals=removals, creations=creations, deletions=deletions
+                db.session, db, removals=removals, creations=creations, deletions=deletions,
+                untags=untags,
             )
             assert_created_rows_are_gridless(db)
             assert_foreign_untouched(db)

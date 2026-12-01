@@ -39,7 +39,9 @@ KEBAB_LITERALS = {
         'soft-delete-marker-unreadable',
     ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
+    # 2026-12-01, R-2277: a vocal removal naming any but the three vocal values is a defect.
     'write/metadata_cli.py': [
+        'internal-error',
         'library-paths-majority-unresolved',
         'mytags-vocals',
         'utf-8',
@@ -204,7 +206,7 @@ LITERAL_HOLDERS = {
     ],
     'write/metadata.py': ['rating-scale-unknown', 'refused-by-policy', 'soft-delete-marker-unreadable'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
-    'write/metadata_cli.py': ['library-paths-majority-unresolved', 'vocal-calibration-unreadable'],
+    'write/metadata_cli.py': ['internal-error', 'library-paths-majority-unresolved', 'vocal-calibration-unreadable'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'write/naming_cli.py': [
         'collection-row-unmapped',

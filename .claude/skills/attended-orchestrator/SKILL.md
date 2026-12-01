@@ -1,6 +1,6 @@
 ---
 name: attended-orchestrator
-description: Run a whole attended sitting on Phillip's Mac from one session. Reads the board for every open attended card, runs the standing macOS battery once, groups the cards into the sweeps on copies, the rekordbox settlements, one sync pass and its visit, drives rekordbox and app dialogs with desktop control, directs worker sessions Phillip starts with a one line kickoff through files in the ignored state folder, records and closes each card, and asks Phillip nothing. Use when Phillip says /attended-orchestrator, run the attended work, work the attended cards, or start an attended sitting.
+description: Run a whole attended sitting on Phillip's Mac from one session. Reads the board for every open attended card, runs the standing macOS battery once, groups the cards into the sweeps on copies, the rekordbox settlements, one sync pass and its visit, drives rekordbox and app dialogs with desktop control, launches its own headless worker sessions for everything else through files in the ignored state folder, records and closes each card, and asks Phillip only at the start, one setup step at a time, for what it needs to finish the most. Use when Phillip says /attended-orchestrator, run the attended work, work the attended cards, or start an attended sitting.
 ---
 
 # The attended sitting
@@ -9,28 +9,31 @@ This session is the orchestrator of an attended sitting on Phillip's Mac, in
 the Cratekit checkout. It drives every open attended card on the board to
 done, or to the furthest point it can reach today, and leaves a record of
 each. It uses desktop control for rekordbox, the streaming app and any
-dialog, so Phillip need not be at the keyboard, and it directs worker
-sessions Phillip starts, so the long and noisy work happens outside its own
-context.
+dialog, so Phillip need not be at the keyboard, and it launches its own
+worker sessions, so the long and noisy work happens outside its own context.
 
 **Attended only.** rekordbox is opened by an attended session and by
 nothing else (CLAUDE.md, the standing constraints). A cloud session, a job
 and a test never run this skill.
 
-**Ask nothing.** Phillip's standing instruction, given 2026-11-21: "Don't
-ask me any more questions just follow your recommendations until I say
-otherwise." Unless he has since withdrawn it (check project memory or the
-latest sitting record, and assume it holds), wherever a card, a skill or
-METHOD would put a question to him, take the recommended option, or the
-most conservative one when none is named, write the decision and why into
-the sitting record, STATE.md and a Progress comment on the card, and carry
-on. Leave for him only the steps that physically need him (hardware he must
-plug in or carry) or that the permission system refuses; those go in the
-closing report, never as a wait. Here the skill departs from CLAUDE.md's
-stop, which takes the conservative call: in a sitting the recommendation
-wins, by that instruction, and the record says which was taken. Only the
-orchestrator takes the recommendation; a worker still takes the
-conservative reading, as `WORKER.md` says.
+**Ask at the start, then nothing.** Phillip set the shape on 2026-12-01:
+every sitting opens with readiness, section 1a, where the session lays out
+what the sitting needs from him and asks for each missing piece, one step at
+a time, until all are in place or he says to begin with what it has. After
+that his standing instruction of 2026-11-21 governs: "Don't ask me any more
+questions just follow your recommendations until I say otherwise." Unless he
+has since withdrawn it (check project memory or the latest sitting record,
+and assume it holds), wherever a card, a skill or METHOD would put a
+question to him once the sitting has begun, take the recommended option, or
+the most conservative one when none is named, write the decision and why
+into the sitting record, STATE.md and a Progress comment on the card, and
+carry on. A need for his hand found later (a keychain prompt, the drive
+gone) is one short notification naming the one step, and the work that does
+not need it goes on meanwhile. Here the skill departs from CLAUDE.md's stop,
+which takes the conservative call: in a sitting the recommendation wins, by
+that instruction, and the record says which was taken. Only the orchestrator
+takes the recommendation; a worker still takes the conservative reading, as
+`WORKER.md` says.
 
 ## 1. Orientation, before anything else
 
@@ -76,8 +79,98 @@ conservative reading, as `WORKER.md` says.
    next one. Every record goes under one sitting heading, append only, in the
    house form of the sitting before it, and the heading says this skill drove
    the sitting.
+6. Then readiness, section 1a, before any live work and before any worker
+   is launched.
 
-## 2. The shared state, and how the workers take direction
+## 1a. Readiness, with Phillip, at the start of every sitting
+
+Every time this skill starts, a new sitting or a resumed one, it sets up
+for the most it can finish before doing any of it. Phillip is at the Mac at
+the start and may not be later, so everything that needs his hand is found
+now, never mid run (sitting 111 lost an hour and a night to a keychain
+prompt nobody saw).
+
+**1. Check the machine yourself first.** Ask him for nothing you can read:
+
+- **Desktop control.** The desktop control tools are present in this session
+  (the project's computer use server is off until enabled through `/mcp`),
+  and `request_access` for rekordbox, and the streaming app when a card
+  needs it, has been granted with the system key combinations rekordbox's
+  quit needs.
+- **The library drive.** `ls /Volumes` and `diskutil list external`.
+- **Power.** `pmset -g batt`: on battery the Mac sleeps and unmounts the
+  drive under a long job or the night.
+- **The keychain.** Three interpreters read the same Cratekit credentials:
+  the installed copy (the pipx venv), the checkout's `.venv`, and the
+  night's own (the `crate` named in
+  `~/Library/LaunchAgents/cratekit.sync-night.plist`). macOS approves each
+  program per item, and until a save that keeps approvals lands, every token
+  refresh rewrites the provider session so that only the interpreter that
+  refreshed it is approved. Run this skill's `keychain_touch.py` from the
+  temporary folder with each interpreter, in the background; a run that
+  prints nothing for twenty seconds while `pgrep -l SecurityAgent` shows a
+  process is waiting on a prompt. It prints names only.
+- **The night.** `crate sync night --last`: a `started` and `ended` hours
+  apart with few calls is a night that sat on a prompt.
+- **rekordbox closed, no job running, both backup ages under five days**, as
+  `crate doctor` reads them.
+
+**2. Triage every open attended card by what it waits on.** For each card
+not runnable now, name the one thing it waits on, then decide whether this
+sitting can supply it itself:
+
+- **Supply it.** A stand in the card's brief and CLAUDE.md allow: a
+  throwaway AIFF, silent or a click track, for what rekordbox writes; a
+  synthetic file through a verb on a disposable copy; a change on Phillip's
+  account of the kind section 4 allows (on nothing of his own, undone after
+  and read back); an earlier sitting's rows read again; a waiting cloud card
+  that is in fact landed. Say exactly what the stand in proves, and count it
+  toward a card's Done when only where that Done when accepts it. A card
+  that names a real track, a real removal, a real night or his ears is not
+  met by a stand in, though a stand in may still settle a step of it, and
+  the record says which.
+- **Needs Phillip.** Hardware he must connect or carry, a choice that is his
+  (which real track he will lose, his ear on a vocal, his word on a
+  cutover), something he must do in an app the permission system keeps from
+  this session, or new music he chooses.
+- **Needs the world.** A cloud unit not landed, a rekordbox update, a
+  release: name it and leave it; nothing here supplies it.
+
+**3. Lay out the plan in one message.** What is in place; what this
+sitting will supply itself and how; what it needs from him, in the order it
+will ask; and what waits on the world. Short lines, no card numbers without
+their name.
+
+**4. Ask for each missing piece, one step at a time.** Each message carries
+one step: what to do, in one or two short sentences, where to do it, and
+what to reply when done. Post a macOS notification with the same step.
+Wait for his reply before the next step, and check the step took (read the
+drive, run the keychain touch again, list the granted apps) before calling
+it done. Order the steps so the ones that unblock the most come first:
+desktop control, then the drive and power, then the keychain prompts (say
+before running each touch that prompts are coming and to answer Always
+Allow), then choices only he can make. **"Begin", "go", "start with what you
+have" or anything like it ends readiness at once**: record what was not in
+place in STATE.md, plan around it, and ask nothing more for the rest of the
+sitting. When every step is satisfied, say so in one line and begin.
+
+**5. Through the sitting.** A command that reads a credential or the account
+and prints nothing for two minutes is a keychain prompt until shown
+otherwise: run `pgrep -l SecurityAgent`, and if it is up, notify Phillip
+naming the interpreter. If the drive goes away, notify him once, take first
+any step that needs it away, and wait for the mount with a background loop
+on the mount folder, not by asking again.
+
+## 2. The shared state, and the workers this session launches
+
+**Desktop control decides who orchestrates.** One session holds the desktop
+control lock, and rekordbox, the streaming app and every app dialog need it,
+so the session that holds it is the orchestrator for the whole sitting. It
+never hands the lock over and never stops to make room for a successor. It
+keeps its own context for what needs the lock or the live library: desktop
+control, gate approvals on the live library, commits and card posts. Every
+other job goes to a worker it launches itself. A worker never holds desktop
+control.
 
 All coordination lives in one folder inside the checkout's ignored `.local/`
 directory, so nothing in it is ever committed:
@@ -86,19 +179,17 @@ the form 2026-11-21 and `<N>` the sitting number, this sitting's own, one
 past the last that orientation read, so two
 sittings on one day never share a folder. The name is kept for the whole
 sitting across midnight. Create it at the start, and write the real date and
-number wherever `<DATE>-s<N>` appears, in the copy of `WORKER.md` and the
-kickoff line too. A fresh orchestrator lists `.local/attended/` first and
+number wherever `<DATE>-s<N>` appears, in the copy of `WORKER.md` and every
+launch line. A fresh orchestrator lists `.local/attended/` first and
 resumes from the folder whose STATE.md is not at its end state, the newest
 if two are; a folder named by date alone predates this form and is
 finished. With none, it starts a new sitting in a new folder. Its layout:
 
     STATE.md                 the ledger, written by the orchestrator only
     WORKER.md                the worker rules, copied from this skill's folder
-    workers/W1/order.md      the current order to W1, absent when it has none
-    workers/W1/report.md     W1's report on its last order
-    workers/W1/status        one word: starting, idle, working, retiring
-    workers/W1/done/         finished orders and reports, numbered, kept
-    workers/W2/...           the same for W2
+    orders/NN-slug.md        one order per worker run, numbered, kept
+    reports/NN-slug.md       the report that run wrote, same name
+    logs/NN-slug.json        the run's own output, read only when a report is missing
     scratch/                 sweeps' JSON, diff reports, long output, the throwaway audio
 
 **Copies live on the library volume, never here.** The checkout is
@@ -106,72 +197,78 @@ mirrored to Google Drive, so no copy of a library audio file and no copy of
 a database ever goes in the state folder, `scratch/` included. Every such
 copy goes in a folder named `<DATE>-s<N>`, made at the start one level down
 in the library volume's scratch folder and called the volume copies folder
-below; an order names it to the worker. The state folder keeps orders,
-reports, STATE.md, JSON summaries and the throwaway audio only.
+below; an order names it to the worker, and two workers running at once
+each get their own subfolder of it.
 
-**STATE.md** lets any session, a fresh orchestrator included, pick up the
-sitting cold. Keep it short and current: the sitting number and the `main`
-commit; which `crate` each card runs on; one line per card with its status
-(todo, in progress with whom, done with the record commit, left open and
-why); every decision taken under the standing instruction with its reason;
-who holds the live library and desktop control (always the orchestrator);
-and the next step, which reads `none, the sitting is over` only at the end:
-that is its end state. Rewrite it after every step that changes any of
-these.
+**STATE.md** lets any session, this one after its context is summarized
+included, pick up the sitting cold. Keep it short and current: the sitting
+number and the `main` commit; which `crate` each card runs on; one line per
+card with its status (todo, in progress with which order, done with the
+record commit, left open and why); every order running; every decision
+taken under the standing instruction with its reason; and the next step,
+which reads `none, the sitting is over` only at the end: that is its end
+state. Rewrite it after every step that changes any of these.
+
+**Context runs long, and the sitting does not stop for it.** When this
+session's conversation grows long it is summarized and carries on; STATE.md
+is what survives that whole. After any summary, read STATE.md and the
+reports not yet folded in before the next action, and repeat no step it
+records as done. The sitting ends only when its work does, or when Phillip
+closes the session; then a fresh session he starts with this skill resumes
+from STATE.md and takes desktop control itself.
 
 **An order** is a markdown file that stands alone: the cards it serves, the
-goal, the exact commands (with which `crate`), what to read and count, what
-the report must contain, and what the worker must not do. Write it under a
-temporary name and rename it to `order.md`, so a worker never reads half a
-file.
+goal, the exact commands (with which `crate`), the volume copies subfolder
+it may write, what to read and count, what the report must contain, and
+what the worker must not do. One order, one job. Write it in full before the
+launch that names it.
 
-**A report** is the worker's answer, in the form `WORKER.md` gives. Long
-output stays in `scratch/` and the report names the file. Read reports, not
-logs. Once a report is read, move it into the worker's `done/` beside its
-order, so the next wait does not return on it.
+**Launching a worker.** Each order gets its own headless Claude Code run,
+started from this checkout in a background shell, so its exit wakes this
+session and nothing it reads enters this context:
 
-**Waiting without polling inside a turn.** To wait for a report, start a
-background shell that exits when it appears with the worker idle or
-retiring, run in the background so it wakes this session when it exits, and
-get on with other work meanwhile:
+    env CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" command claude -p \
+      "You are a Cratekit attended worker. Read .local/attended/<DATE>-s<N>/WORKER.md, then carry out .local/attended/<DATE>-s<N>/orders/NN-slug.md and write its report to .local/attended/<DATE>-s<N>/reports/NN-slug.md." \
+      --permission-mode auto --no-chrome --disallowedTools 'mcp__computer-use__*' \
+      --name "cratekit s<N> NN-slug" --output-format json \
+      > .local/attended/<DATE>-s<N>/logs/NN-slug.json 2>&1
 
-    until [ -f .local/attended/<DATE>-s<N>/workers/W1/report.md ] && grep -qxE 'idle|retiring' .local/attended/<DATE>-s<N>/workers/W1/status; do sleep 30; done
+`CLAUDE_CONFIG_DIR` carries this session's own account; `command` skips any
+shell wrapper around `claude`. The permission mode is `auto`, never a mode
+that bypasses checks, and desktop control is barred, both measured at
+sitting 112. Each run starts with a fresh context and ends when its report
+is written, so a worker never fills up: an order too large for one run is
+split, or its report names what is left and the next order picks it up.
+Record each launch in STATE.md. When the shell exits, read the report, not
+the log; a missing report means read the log's last lines and relaunch or
+take the order another way.
 
-A worker that reads `retiring` has stopped: read its report, then ask
-Phillip for a fresh one, as Keeping context small below says.
+**Run workers side by side.** Launch every order whose inputs are ready, up
+to three at once, as soon as the plan in section 4 allows, and keep the live
+work going meanwhile. Orders that only read run beside each other freely.
+Two orders never write the same volume copies subfolder, and every order
+that calls the streaming account spends the one hourly budget the account
+shares, so those run one at a time. Say in one line which workers were
+launched and why; launching asks nothing of Phillip.
 
-**Starting the workers.** Right after orientation, copy this skill's
-`WORKER.md` into the state folder with the date and number written in, create
-`workers/W1` and `workers/W2` with status `starting`, post a macOS
-notification besides saying it in the reply, and ask Phillip to open two new
-terminal tabs in this checkout, run `claude` in each, and paste:
-
-    You are Cratekit attended worker W1. Read .local/attended/<DATE>-s<N>/WORKER.md and follow it.
-
-(W2 in the second tab.) Print each line in the reply and put it on the
-clipboard too, since Phillip may not see a printed line to copy it: W1's
-first, and W2's once he says W1's is pasted or W1's status leaves
-`starting`, so the clipboard holds one line at a time:
-
-    printf '%s' 'You are Cratekit attended worker W1. Read .local/attended/<DATE>-s<N>/WORKER.md and follow it.' | pbcopy
-
-The notification:
-
-    osascript -e 'display notification "Start workers W1 and W2" with title "Cratekit orchestrator"'
-
-That is the only thing asked of him at the start. Do not wait on it: begin
-the live work in section 4 at once. If a worker has not written `idle`
-within thirty minutes, move its waiting `order.md` into its `done/` so a late
-worker never runs it twice, and do the order through a subagent (the Agent
-tool), so that only its report enters this context.
+**Two other ways to put work outside this context.** A short order whose
+answer is needed before the next step can go to a subagent (the Agent tool)
+instead, so that only its report comes back. And a Claude Code session
+Phillip already has open in this checkout may be given an order:
+`ListAgents` shows it, and a `SendMessage` names the order file and
+`WORKER.md`. Message only a session that is idle in this checkout, never one
+busy on something else, and never another builder's thread (CLAUDE.md, other
+builders share the board).
 
 **Who does what.** The orchestrator alone: desktop control, rekordbox, the
-streaming app, every live gated verb and its approval, `crate backup run`,
-`crate session ack`, every commit, push, card comment and card close.
-Workers: the macOS battery, sweeps and reads on copies in the volume copies
-folder, database diffs on disposable copies there, reading the code and
-docs, drafting records and card briefs. `WORKER.md` lists what a worker
-never does, and where its database copy comes from.
+streaming app, the answer `apply` on any gate over the live library or the
+account, `crate backup run`, `crate session ack`, every commit, push, card
+comment and card close. Workers: the macOS battery, sweeps and reads on
+copies in the volume copies folder, building a disposable copy with library
+state redirected and driving a verb on it to its gate (answering `abort`
+there and nothing else), database diffs, reading the code and docs, and
+drafting records and card briefs. `WORKER.md` lists what a worker never
+does, and where its database copy comes from.
 
 **The backup from this session.** `crate backup run` only queues, with a
 terminal or without: it queues its job, prints the job's identifier
@@ -182,21 +279,14 @@ needed the backup.
 
 **The checkout holds still while a worker runs from it.** The battery, a
 sweep and a database diff all run from this checkout's editable install, so no
-commit, pull or checkout happens in it until the order's report is in: a
-record drafted meanwhile waits in `scratch/`. A worker's sweep is a Cratekit
-job, so rekordbox opens only between sweeps, when `rekordbox-visit`'s
-preflight finds no job running.
+commit, pull or checkout happens in it until every running order has
+reported: a record drafted meanwhile waits in `scratch/`. A worker's sweep
+is a Cratekit job, so rekordbox opens only between sweeps, when
+`rekordbox-visit`'s preflight finds no job running.
 
-**Keeping context small.** Give each order one job. A worker near half its
-context finishes its order, writes `retiring` and stops; notify Phillip to
-start a fresh one in a new tab with the same kickoff line, printed and put
-on the clipboard as Starting the workers says, and it takes the
-same name and reads `done/` for history. When this session's context passes
-about half, finish the step in hand, bring STATE.md fully up to date,
-release desktop control as the `rekordbox-visit` skill's preflight says, and
-notify Phillip to start a fresh orchestrator with this skill. A fresh
-orchestrator that finds STATE.md resumes from its next step and repeats no
-done one.
+**Read output narrowly.** What this session runs itself (a pass, a gate's
+plan) goes to a file in `scratch/`, and only the fields the next step needs
+are read from it, never the whole envelope.
 
 ## 3. How each card is closed
 
@@ -243,7 +333,10 @@ is read first and named in the sitting's section, and the standing
 battery still runs. The full suite already runs every test file a
 record's OWED paragraph names, so none is run apart. The order asks for
 the counts and every failure with its test id; the orchestrator judges
-whether a failure is the card's. Never a worktree, because the editable
+whether a failure is the card's. Take the counts from a JUnit report
+(`--junitxml` into `scratch/`, then the testsuite's `tests`, `failures`,
+`errors` and `skipped`), since this suite's console output ends without a
+count line. Never a worktree, because the editable
 install names this checkout. A timing test that fails while a sweep loads
 the machine is run again alone after it, never edited or skipped. Never
 skip, deselect, mark or weaken a test, and never touch the timing
@@ -269,7 +362,7 @@ used a click of sixty seconds at 120 BPM, which rekordbox read as 120.00).
 Bring it in beside a playlist made by hand for the check; take the BEFORE
 and AFTER copies the card asks for with `crate backup run`, each after both
 processes are confirmed gone; hand the table by table comparison of
-disposable copies to a free worker, which fetches both read only from the
+disposable copies to a worker, which fetches both read only from the
 backup remote into the volume copies folder (a database portion that reads
 `unchanged` made no new snapshot, so its copy is the newest earlier one); put the library back as it was the next time rekordbox is open; and
 record the shape as a `docs/solutions/` entry and a sitting line, and in the
@@ -300,6 +393,15 @@ change, run the check with rekordbox gone, then undo it and read the check
 once more to show the undo. Never buy, delete, unfollow, or send anything
 outside the project.
 
+**A rehearsal of an account write stops at its gate.** A disposable copy
+redirects the library and its state, never the streaming account, so a copy
+run of a verb that writes the account (a mirror run of `crate organize`, a `sync
+pair`, a mirror step) is taken to its gate, its digest read, and answered
+`abort`; only the live run is applied, after its digest is compared. These
+verbs spend more than one command's default ceiling: put `--calls 3000
+--calls-per-hour 4000` before the verb on the report, the copy and the live
+run alike (sitting 111's mirror report hit 500, the live apply took 965).
+
 **U29 (#29), the cutover, prepared and never performed in bulk.** METHOD's
 do not touch section keeps U29 attended. Order a worker to read
 `tests/test_cutover_parity.py`, the Feature Inventory it names,
@@ -329,7 +431,10 @@ purchase or a seller he has not registered.
 1. Every attended card worked has a Progress comment naming the record's
    commit, and is closed or says exactly what it waits on.
 2. `.venv/bin/python scripts/board.py audit`: repair drift with `sync`, and
-   report a contradiction rather than repair it.
+   report a contradiction rather than repair it. Run it on a tree level with
+   `origin/main`: on a record branch, merge `origin/main` in first, since a
+   contradiction naming a residual the ledger lacks is usually only the
+   branch behind cloud landings.
 3. `git fetch --prune`, and list each `cloud/` branch with no open pull
    request and no held card as stale, as METHOD's Sharing the board section
    says. Delete none but a plainly finished `cloud/` branch merged into
@@ -337,8 +442,13 @@ purchase or a seller he has not registered.
 4. rekordbox and rekordboxAgent both gone, no Cratekit job running, desktop
    control released, the volume copies folder deleted with every copy in
    it, and the throwaway audio deleted.
-5. Tell each worker it is done with an order that says only "The sitting is
-   over. Write your final report and stop."
+4a. **The keychain handed to the night.** After the sitting's last account
+   call, run `keychain_touch.py` with the night's interpreter while Phillip
+   is still at the Mac, so a prompt the night would meet at its hour is
+   answered now. The library drive stays attached and the Mac awake for a
+   night a card waits on, and the closing report says so.
+5. Every worker launched has exited and its report is folded in; STATE.md
+   lists no order still running.
 6. Bring STATE.md to its end state, its next step reading
    `none, the sitting is over`, then give Phillip one report he can
    paste into the Cratekit project chat: the sitting number and commit; the

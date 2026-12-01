@@ -1035,8 +1035,9 @@ A membership in a bucket's vocal sub whose file clears the vocal cut and whose
 row carries no `vox` My Tag (R-2056). The tag files the vocal sub (U127), so
 the declaration does not place it, yet it is not left behind: `converge` names
 it `untagged:` and counts it a difference. Tagging it settles it, by `metadata
-mytags-vocals` for a row that never carried the tag or in rekordbox for one
-whose tag was taken off, as taking it out of the playlist does.
+mytags-vocals`, which also tags a row whose tag reads marked removed unless a
+hand No stands for it (R-2277), or in rekordbox, as taking it out of the
+playlist does.
 
 ### Driver
 The job driver: claims items, runs the handler, takes the driver lock, releases
@@ -1415,14 +1416,27 @@ placed as `favorites add` places one, dated by the month of its swipe, before
 any row is removed; a favourite that cannot be placed refuses the whole pass.
 Each genre chosen on the phone (U1000) is written there too, by `tag set`'s own
 planner and writer, after the favourites and before any row leaves; a
-`verified` genre answer is a record only.
+`verified` genre answer is a record only. With `swipe.auto_apply` on (U994),
+`swipe serve` runs it `--unattended` after each batch a phone sends, the
+dislikes and favourites only, answering its gate as `app`; see Unattended
+apply.
+
+### Unattended apply
+The one write to the live database with no person at its gate (U994):
+`crate swipe apply --unattended`, started by `swipe serve` after a phone's
+batch when `swipe.auto_apply` is on. It mints the backup acknowledgment as
+`app` by the ages rule, answers `swipe.apply.confirm` as `app` bound to the
+digest its run offered, and waits, writing nothing, on any refusal before
+the write; the reason is said on the phone's History. Each applied answer
+keeps its run, actor and time (`applied_by`).
 
 ### Hand vocals answer
 A phone's Vocals or No vocals for a row (U999), the latest standing across
 phones. It outranks the model's score everywhere the vocal My Tags are
 derived: `metadata mytags-vocals` reads it first, and `swipe apply` adds `vox`
-for a Vocals answer, with the model's gender. The score in the file stays the
-model's. A No on a row already tagged waits, since no My Tag is removed.
+for a Vocals answer, with the model's gender, and takes all three vocal values
+off for a No (R-2277), each association marked removed through the guard's one
+untagging admission. The score in the file stays the model's.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,

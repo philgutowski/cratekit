@@ -1,0 +1,244 @@
+name = "r2277"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_untaggable_widened"
+description = "rb_tables: the untagging admission reaches the membership table too"
+file = "src/cratekit/core/rb_tables.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''UNTAGGABLE_TABLES = frozenset({MYTAG_LINK_TABLE})'''
+new = '''UNTAGGABLE_TABLES = frozenset({MYTAG_LINK_TABLE, MEMBERSHIP_TABLE})'''
+
+[[rows]]
+id = "M2_untag_ask_unchecked"
+description = "guard_violations: asking for an untagging in any table is no violation"
+file = "src/cratekit/core/rb_changes.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''(untags, UNTAGGABLE_TABLES, "untag", "an untagging is"),'''
+new = '''(untags, frozenset(untags), "untag", "an untagging is"),'''
+
+[[rows]]
+id = "M3_untag_not_admitted"
+description = "guard_violations: the untagging admits no marker change, so every No refuses"
+file = "src/cratekit/core/rb_changes.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''admitted = removable | untaggable'''
+new = '''admitted = removable'''
+
+[[rows]]
+id = "M4_untag_admits_hard_delete"
+description = "guard_violations: an untagging admits a hard delete in the link table"
+file = "src/cratekit/core/rb_changes.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''        if table in deletable:
+            continue'''
+new = '''        if table in deletable or table in untaggable:
+            continue'''
+
+[[rows]]
+id = "M5_whitelist_drops_untags"
+description = "assert_session_whitelisted: the untagging is not passed to the judge"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''        created, modified, removed, removals=removals, creations=creations, deletions=deletions,
+        untags=untags,'''
+new = '''        created, modified, removed, removals=removals, creations=creations, deletions=deletions,
+        untags=(),'''
+
+[[rows]]
+id = "M6_commit_drops_untags"
+description = "commit_guarded: the untagging is not passed to the whitelist"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''                db.session, db, removals=removals, creations=creations, deletions=deletions,
+                untags=untags,'''
+new = '''                db.session, db, removals=removals, creations=creations, deletions=deletions,
+                untags=(),'''
+
+[[rows]]
+id = "M7_add_reads_no_marker"
+description = "add_my_tag: a marked link counts as present again, the base behaviour"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''    if any(not _writer().my_tag_link_removed(row) for row in existing):'''
+new = '''    if any(True for row in existing):'''
+
+[[rows]]
+id = "M8_add_int_id"
+description = "add_my_tag: the new link takes an int id again, the round one BLOCKING"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''            ID=str(db.generate_unused_id(tables.DjmdSongMyTag)),'''
+new = '''            ID=db.generate_unused_id(tables.DjmdSongMyTag),'''
+
+[[rows]]
+id = "M9_remove_marks_marked"
+description = "remove_my_tags: a link already marked is marked again and counted"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''            if _writer().my_tag_link_removed(row):
+                continue
+            setattr'''
+new = '''            if False:
+                continue
+            setattr'''
+
+[[rows]]
+id = "M10_remove_sets_no_marker"
+description = "remove_my_tags: the marker is not set, so nothing comes off"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''            setattr(row, _writer().SOFT_DELETE_COLUMN, 1)
+            row.updated_at = now'''
+new = '''            row.updated_at = now'''
+
+[[rows]]
+id = "M11_remove_no_stamp"
+description = "remove_my_tags: updated_at is not stamped on a marked link"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "maintainer"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''            setattr(row, _writer().SOFT_DELETE_COLUMN, 1)
+            row.updated_at = now'''
+new = '''            setattr(row, _writer().SOFT_DELETE_COLUMN, 1)'''
+
+[[rows]]
+id = "M12_stray_names_admitted"
+description = "remove_mytags: a name outside the three vocal values is not refused"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''    stray = sorted(asked - set(VALUES))'''
+new = '''    stray: list[str] = []'''
+
+[[rows]]
+id = "M13_category_filter_dropped"
+description = "remove_mytags: a value of the name in any category is taken off"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''            if str(getattr(value, "ParentID", "") or "") in categories and _live(value, "My Tag")'''
+new = '''            if _live(value, "My Tag")'''
+
+[[rows]]
+id = "M14_value_marker_unread"
+description = "remove_mytags: a value row marked removed is still read as a vocal value"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''            if str(getattr(value, "ParentID", "") or "") in categories and _live(value, "My Tag")'''
+new = '''            if str(getattr(value, "ParentID", "") or "") in categories'''
+
+[[rows]]
+id = "M15_nothing_asked_reads"
+description = "remove_mytags: an empty ask reads the library instead of returning"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "maintainer"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''    if not asked:
+        return 0
+'''
+new = '''    if False:
+        return 0
+'''
+
+[[rows]]
+id = "M16_untag_always_asked"
+description = "commit_vocal_tags: every vocal commit asks for the untagging, removing or not"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''rb_writer.commit_guarded(db, untags=UNTAGS if counts["removed"] else ())'''
+new = '''rb_writer.commit_guarded(db, untags=UNTAGS)'''
+
+[[rows]]
+id = "M17_untag_never_asked"
+description = "commit_vocal_tags: the untagging is never asked, so the guard refuses every No"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''rb_writer.commit_guarded(db, untags=UNTAGS if counts["removed"] else ())'''
+new = '''rb_writer.commit_guarded(db, untags=())'''
+
+[[rows]]
+id = "M18_removal_not_recorded"
+description = "_record_mytags_commit: a commit that only takes tags off is not recorded"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''    if written <= 0 and removed <= 0:'''
+new = '''    if written <= 0:'''
+
+[[rows]]
+id = "M19_removal_count_lost"
+description = "_record_mytags_commit: the tags taken off are not counted in the record"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''session.TreeChange(tree=CHANGE_KEY, created=written, updated=removed)'''
+new = '''session.TreeChange(tree=CHANGE_KEY, created=written)'''
+
+[[rows]]
+id = "M20_no_plans_nothing"
+description = "plan_vocals: a No on a tagged row plans no removal"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''                    removes[one.content_id] = now'''
+new = '''                    pass'''
+
+[[rows]]
+id = "M21_writes_ignores_removes"
+description = "VocalPlan.writes: a pass that only takes tags off writes nothing"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''        return bool(self.adds or self.removes)'''
+new = '''        return bool(self.adds)'''
+
+[[rows]]
+id = "M22_items_drop_removes"
+description = "VocalPlan.items: the removals are not handed to the write layer"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''                **({"removes": list(self.removes[content_id])} if content_id in self.removes else {}),'''
+new = '''                **({}),'''
+
+[[rows]]
+id = "M23_digest_drops_removes"
+description = "identity: the digest does not cover the removals"
+file = "src/cratekit/swipe/vocals.py"
+surface = "maintainer"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''        "removes": {key: list(value) for key, value in sorted(planned.removes.items())},
+'''
+new = ''''''
+
+[[rows]]
+id = "M24_readback_ignores_stayed"
+description = "apply_tags: a tag taken off that still reads back is not refused"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''    stayed = {key: value for key, value in stayed.items() if value}'''
+new = '''    stayed = {}'''
+
+[[rows]]
+id = "M25_gate_hides_removal"
+description = "the gate screen says no tag to add for a No that takes tags off"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_untag_guard.py", "tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_routing_workers.py"]
+old = '''                    if one.content_id in planned.voiced.removes'''
+new = '''                    if False'''

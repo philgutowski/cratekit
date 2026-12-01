@@ -27,7 +27,10 @@ reads `board.py cloud` instead, which never offers an attended card.
 
 That refuses if the unit is blocked, if the working tree is dirty, or if you
 are not on `main`. Otherwise it branches, marks the issue In Progress, and
-prints the closing trailer to use.
+prints the closing trailer to use. Cloud builders share the board and read
+only a card's comments (METHOD's Sharing the board), so a local session that
+takes a card which is not attended first checks its comments carry no live
+`Started` from a cloud session, then posts `Started` on it itself.
 
 `board.py show 11` reads the brief; CLAUDE.md's board section has the rest.
 
@@ -43,6 +46,17 @@ left waiting; since U138 the verb accepts that answer with no controlling
 terminal and itself refuses unless both ages are under five days. Until the
 installed copy carries U184, use the gate; until it carries U138, run it
 under `script -q /dev/null`. Answer as `session` either way.
+
+**What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
+`crate swipe serve` runs `crate swipe apply --unattended` after each batch a
+phone sends, and answers its gate as `app`. A sitting reads it before opening
+rekordbox: `crate swipe verdicts --state applied` lists each answer applied,
+its `applied_by` naming the run, the actor (`app` for the service) and the
+time; `crate swipe verdicts --state waiting` gives each waiting answer's
+`waits`, the reason the last unattended run waited; `crate run show RUN`
+reads that run's gate, `recorded by app`. A removal is undone as one a person
+approved: `crate restore list` names its session, and `crate restore run`
+takes that session back.
 
 ## The board stays true on its own
 
@@ -125,7 +139,7 @@ labelled `attended`, so the cloud never offers it. `board.py local` lists
 them, ready first, and a local Claude Code session shows that list when it
 starts. A cloud worker files one card per live check its landing owes, rather
 than leaving it in a comment. A whole attended sitting, every open attended
-card at once with worker sessions Phillip starts, runs by the project's
+card at once with worker sessions the orchestrator launches itself, runs by the project's
 `attended-orchestrator` skill (U316), which closes each card by the steps
 below.
 
