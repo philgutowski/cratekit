@@ -364,8 +364,12 @@ def test_the_state_entry_starts_empty_on_a_fork_and_is_never_restored():
 
 
 def test_the_package_imports_nothing_that_reaches_rekordbox():
+    """The answers, the store and the verbs over them; ``plan.py`` (U990) alone reads
+    a read only copy of the database, the module ``swipe plan`` opens it through."""
     reached = set()
     for source in PACKAGE.glob("*.py"):
+        if source.name == "plan.py":
+            continue
         for node in ast.walk(ast.parse(source.read_text())):
             if isinstance(node, ast.ImportFrom) and node.module:
                 reached.add(node.module)

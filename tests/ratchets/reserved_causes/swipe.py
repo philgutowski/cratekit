@@ -11,6 +11,10 @@ KEBAB_LITERALS = {
         'swipe-batch-invalid',
         'utf-8',
     ],
+    # 2026-12-01, U990: the swipe plan joined.
+    'swipe/plan.py': [
+        'swipe-plan-incomplete',
+    ],
     'swipe/store.py': [
         'swipe-batch-invalid',
         'swipe-store-unusable',
@@ -24,6 +28,10 @@ LITERAL_HOLDERS = {
     ],
     'swipe/cli.py': [
         'swipe-batch-invalid',
+    ],
+    # 2026-12-01, U990: the swipe plan joined.
+    'swipe/plan.py': [
+        'swipe-plan-incomplete',
     ],
     'swipe/store.py': [
         'swipe-batch-invalid',

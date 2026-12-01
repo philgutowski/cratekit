@@ -67,13 +67,8 @@ class Planned:
     """One waiting dislike and its answer."""
 
     arrival: int
-    phone: str
-    answer_id: str
-    content_id: str
-    #: What the phone was shown.
-    artist: str
-    title: str
-    location: str
+    #: The dislike as the phone sent it, with the row it was shown.
+    dealt: answers.Answer
     answer: str = OFFERED
     why: str = ""
     #: The playlists of yours, or the tables, that keep it.
@@ -81,11 +76,16 @@ class Planned:
     #: Every live playlist holding the row, by id, so a moved membership moves the digest.
     held_in: tuple[str, ...] = ()
 
+    @property
+    def content_id(self) -> str:
+        return self.dealt.content_id
+
     def identity(self) -> dict[str, Any]:
+        dealt = self.dealt
         return {
-            "arrival": self.arrival, "phone": self.phone, "id": self.answer_id,
-            "content_id": self.content_id, "artist": self.artist, "title": self.title,
-            "location": self.location, "answer": self.answer, "why": self.why,
+            "arrival": self.arrival, "phone": dealt.phone, "id": dealt.answer_id,
+            "content_id": dealt.content_id, "artist": dealt.artist, "title": dealt.title,
+            "location": dealt.location, "answer": self.answer, "why": self.why,
             "kept_by": list(self.kept_by), "held_in": list(self.held_in),
         }
 
@@ -260,11 +260,7 @@ def plan_swipe(
     standing: list[Planned] = []
     for recorded in dislikes:
         answer = recorded.answer
-        one = Planned(
-            arrival=recorded.arrival, phone=answer.phone, answer_id=answer.answer_id,
-            content_id=answer.content_id, artist=answer.artist, title=answer.title,
-            location=answer.location,
-        )
+        one = Planned(arrival=recorded.arrival, dealt=answer)
         row = db.get_content(ID=answer.content_id)
         if row is None or trees.soft_delete_marker(row):
             planned.append(replace(one, answer=NO_EFFECT, why=ALREADY_REMOVED))
@@ -281,7 +277,7 @@ def plan_swipe(
         unmeasured = rb_writer.CollectionRemoval.held(db, ids)
         answered = {
             one.arrival: _answer(
-                one, resolve((one.location,)), held_by=members.get(one.content_id, ()), own=own,
+                one, resolve((one.dealt.location,)), held_by=members.get(one.content_id, ()), own=own,
                 unmeasured=unmeasured.get(one.content_id, {}),
             )
             for one in standing
