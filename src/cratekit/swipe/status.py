@@ -33,8 +33,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from cratekit.core import config
-from cratekit.swipe import answers, auto_apply, store
-from cratekit.swipe.apply import UNATTENDED_KINDS
+from cratekit.swipe import answers, store
 
 #: The waiting reasons, the stable codes the glance and the phone read.
 NONE = "none"
@@ -48,13 +47,21 @@ _COUNTED: tuple[str, ...] = tuple(
     str(kind) for kind in (answers.Kind.DISLIKE, answers.Kind.FAVORITE, answers.Kind.VOCALS,
                            answers.Kind.GENRE)
 )
-_UNATTENDED: frozenset[str] = frozenset(str(kind) for kind in UNATTENDED_KINDS)
+#: The kinds an unattended run applies, ``apply.UNATTENDED_KINDS`` spelled
+#: here, since importing the engine would load the write modules ``crate
+#: status`` keeps out (U1004); a test pins the two equal.
+_UNATTENDED: frozenset[str] = frozenset(str(kind) for kind in (*answers.SWIPES, answers.Kind.UNDO))
+
+#: U994's outcomes and wait reasons, as ``auto_apply`` keeps them, spelled here
+#: for the same reason; a test pins each equal to its name there.
+WAITED, PARTLY, OFF = "waiting", "partly applied", "off"
+RUN_REKORDBOX, RUN_BACKUP = "rekordbox-running", "backup-not-fresh"
 
 #: What a run waited for, by U994's reason, where a code names it; any other
 #: wait is one a person settles.
 _BY_RUN_REASON: Mapping[str, str] = {
-    auto_apply.REKORDBOX: REKORDBOX_OPEN,
-    auto_apply.BACKUP: BACKUP_STALE,
+    RUN_REKORDBOX: REKORDBOX_OPEN,
+    RUN_BACKUP: BACKUP_STALE,
 }
 
 #: The last apply's counts, each the answers of one kind its run applied.
@@ -108,9 +115,9 @@ def reason(kinds: Iterable[str], last: tuple[str, str] | None, *, on: bool) -> s
     held = set(kinds)
     if not held:
         return NONE
-    if not on or not held & _UNATTENDED or (last is not None and last[0] == auto_apply.OFF):
+    if not on or not held & _UNATTENDED or (last is not None and last[0] == OFF):
         return NEEDS_PERSON
-    if last is None or last[0] not in (auto_apply.WAITED, auto_apply.PARTLY):
+    if last is None or last[0] not in (WAITED, PARTLY):
         # Applied, or nothing to apply: these arrived since, and the next sync applies them.
         return NONE
     return _BY_RUN_REASON.get(last[1], NEEDS_PERSON)

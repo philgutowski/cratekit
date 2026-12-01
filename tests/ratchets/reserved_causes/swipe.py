@@ -49,6 +49,8 @@ KEBAB_LITERALS = {
         'swipe-playlist-doubled', 'swipe-playlist-missing', 'swipe-playlists',
     ],
     'swipe/serve_cli.py': ['swipe-serve-unavailable'],
+    # 2026-12-01, U1009: U994's wait reasons, spelled so crate status loads no engine.
+    'swipe/status.py': ['backup-not-fresh', 'rekordbox-running'],
     'swipe/service.py': [
         'no-referrer', 'no-store', 'swipe-batch-invalid', 'swipe-not-found',
         'swipe-pair-limited', 'swipe-pair-refused', 'swipe-playlist-unknown',
@@ -110,6 +112,8 @@ LITERAL_HOLDERS = {
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'internal-error',
         'library-volume-mismatch', 'library-volume-unmounted', 'rekordbox-running',
     ],
+    # 2026-12-01, U1009: the wait reason a phone's status reads as rekordbox open.
+    'swipe/status.py': ['rekordbox-running'],
 }
 
 NAMED_WITHOUT_OWN = {

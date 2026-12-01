@@ -156,3 +156,12 @@ def test_a_store_at_another_schema_refuses(library):  # noqa: F811
         conn.execute("UPDATE swipe_schema SET version = 99")
     with pytest.raises(ValueError, match="schema 99"):
         status.read(library)
+
+
+def test_the_spellings_kept_here_are_the_engines():
+    """status.py spells U994's codes rather than import the engine (U1004's lazy load)."""
+    from cratekit.swipe.apply import UNATTENDED_KINDS
+
+    assert status._UNATTENDED == {str(kind) for kind in UNATTENDED_KINDS}
+    assert (status.WAITED, status.PARTLY, status.OFF) == (auto_apply.WAITED, auto_apply.PARTLY, auto_apply.OFF)
+    assert (status.RUN_REKORDBOX, status.RUN_BACKUP) == (auto_apply.REKORDBOX, auto_apply.BACKUP)
