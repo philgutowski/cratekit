@@ -1,0 +1,235 @@
+name = "u993"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_token_required"
+description = "handle: a request with no valid token reaches the guarded routes"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''            if phone is None:
+                return _REFUSED'''
+new = '''            if phone is None:
+                phone = ""'''
+
+[[rows]]
+id = "M2_revoked_refused"
+description = "phone_for: a revoked phone's token is still taken"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        if matched and row["revoked_at"] is None:'''
+new = '''        if matched:'''
+
+[[rows]]
+id = "M3_bearer_scheme"
+description = "_phone: any scheme's last word is read as the token"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        token = given[len(_AUTH_PREFIX):].strip() if given.lower().startswith(_AUTH_PREFIX) else ""'''
+new = '''        token = given.split()[-1] if given.split() else ""'''
+
+[[rows]]
+id = "M4_code_life"
+description = "new_code: a code lives a minute longer than five"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''    expires = stamp(now + timedelta(seconds=CODE_SECONDS))'''
+new = '''    expires = stamp(now + timedelta(seconds=CODE_SECONDS + 60))'''
+
+[[rows]]
+id = "M5_code_expiry_read"
+description = "exchange: an expired unused code is still live"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''            "SELECT code_hash FROM pair_codes WHERE used IS NULL AND expires_at > ? "'''
+new = '''            "SELECT code_hash FROM pair_codes WHERE used IS NULL AND expires_at > ? OR used IS NULL "'''
+
+[[rows]]
+id = "M6_code_single_use"
+description = "exchange: a spent code is not marked used"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        conn.execute("UPDATE pair_codes SET used = ? WHERE code_hash = ?", (at, found))'''
+new = '''        conn.execute("SELECT ?, ?", (at, found))'''
+
+[[rows]]
+id = "M7_newer_ends_older"
+description = "new_code: older codes are kept live beside the new one"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        conn.execute("DELETE FROM pair_codes")'''
+new = '''        conn.execute("SELECT 1")'''
+
+[[rows]]
+id = "M8_tries_limit"
+description = "exchange: a code takes one wrong try more before it is spent"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''            "AND tries < ?", (at, CODE_TRIES),'''
+new = '''            "AND tries < ?", (at, CODE_TRIES + 1),'''
+
+[[rows]]
+id = "M9_tries_counted"
+description = "exchange: a wrong code counts no try against the live codes"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''                "UPDATE pair_codes SET tries = tries + 1 WHERE used IS NULL AND expires_at > ?",'''
+new = '''                "UPDATE pair_codes SET tries = tries + 0 WHERE used IS NULL AND expires_at > ?",'''
+
+[[rows]]
+id = "M10_code_digits"
+description = "code_of: a code of any length of digits is taken"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''    if len(plain) != CODE_DIGITS or not all(ch in "0123456789" for ch in plain):'''
+new = '''    if not plain or not all(ch in "0123456789" for ch in plain):'''
+
+[[rows]]
+id = "M11_limit_bound"
+description = "_Limit: an eleventh wrong code is taken before 429"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''            return len(self._failures) >= PAIR_FAILURES'''
+new = '''            return len(self._failures) > PAIR_FAILURES'''
+
+[[rows]]
+id = "M12_limit_counted"
+description = "_pair: a wrong code is not counted against the window"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''            self._limit.failed()'''
+new = '''            self._limit.exceeded()'''
+
+[[rows]]
+id = "M13_limit_window"
+description = "_Limit: the window is twice ten minutes"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        edge = self._clock() - PAIR_WINDOW_SECONDS'''
+new = '''        edge = self._clock() - PAIR_WINDOW_SECONDS * 2'''
+
+[[rows]]
+id = "M14_own_answers_only"
+description = "_answers: only the batch's first answer is held to the token's phone"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        if any(a.phone != phone for a in parsed):'''
+new = '''        if any(a.phone != phone for a in parsed[:1]):'''
+
+[[rows]]
+id = "M15_cache_parent"
+description = "cached: any file under the cache folder, a subfolder's included, is served"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''    if target.parent != root or not target.is_file():
+        return None'''
+new = '''    if not target.is_relative_to(root) or not target.is_file():
+        return None'''
+
+[[rows]]
+id = "M16_cache_bare_name"
+description = "cached: an index name with a separator is followed"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''    if not isinstance(named, str) or not named or Path(named).name != named:'''
+new = '''    if not isinstance(named, str) or not named:'''
+
+[[rows]]
+id = "M17_web_parent"
+description = "_web: a file the app folder links to outside it is served"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        if target.parent != root or not target.is_file():
+            return _error(404, NOT_FOUND, "there is no such file")'''
+new = '''        if not target.is_file():
+            return _error(404, NOT_FOUND, "there is no such file")'''
+
+[[rows]]
+id = "M18_web_name"
+description = "_WEB_NAME: a hidden file's name is served"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''_WEB_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}")'''
+new = '''_WEB_NAME = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_.-]{0,99}")'''
+
+[[rows]]
+id = "M19_deal_needs_clip"
+description = "_deal: a row with no clip is dealt"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''            keep=lambda content_id: cached(self.folder, content_id, "clip", index) is not None,'''
+new = '''            keep=None,'''
+
+[[rows]]
+id = "M20_body_limit"
+description = "_dispatch: a body over the limit is read"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        if not 0 <= length <= MAX_BODY:'''
+new = '''        if not 0 <= length:'''
+
+[[rows]]
+id = "M21_history_own_phone"
+description = "phone_history: every phone's answers are shown to one"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        "SELECT * FROM answers WHERE phone = ? ORDER BY arrival DESC LIMIT ?", (phone, limit))'''
+new = '''        "SELECT * FROM answers WHERE phone = ? OR 1 ORDER BY arrival DESC LIMIT ?", (phone, limit))'''
+
+[[rows]]
+id = "M22_revoke_names_one"
+description = "revoke: every other phone is revoked instead of the one named"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        conn.execute("UPDATE phones SET revoked_at = ? WHERE phone = ? AND revoked_at IS NULL",'''
+new = '''        conn.execute("UPDATE phones SET revoked_at = ? WHERE phone != ? AND revoked_at IS NULL",'''
+
+[[rows]]
+id = "M23_deal_bound"
+description = "_deal: a count of fifty one is taken"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        count = _whole(query, "count", DEAL_DEFAULT, DEAL_MAX)'''
+new = '''        count = _whole(query, "count", DEAL_DEFAULT, DEAL_MAX + 1)'''
+
+[[rows]]
+id = "M24_plain_row"
+description = "cached: a row id that is not plain is looked up"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''    if not _PLAIN_ROW.fullmatch(content_id):
+        return None'''
+new = '''    if not content_id:
+        return None'''
+
+[[rows]]
+id = "M25_token_compare"
+description = "phone_for: a stored hash is compared with itself, so any token matches"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        matched = hmac.compare_digest(row["token_hash"], wanted)'''
+new = '''        matched = hmac.compare_digest(row["token_hash"], row["token_hash"])'''
