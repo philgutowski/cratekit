@@ -62,17 +62,21 @@ public struct SwipeWatch: Equatable, Sendable {
     public mutating func read(_ glance: Glance, busy: Bool) -> [SwipeWatchStep] {
         // A source that could not be read says nothing: no reason is cleared,
         // none notified and no apply started over it.
-        guard case .value(let facts) = glance.swipe else { return [] }
+        guard case .value(let facts) = glance.swipe else {
+            let cleared = notified.map { SwipeWatchStep.clear($0) }
+            notified = []
+            return cleared
+        }
         let waiting = facts.waiting.values.reduce(0, +)
         let stuck: SwipeReason? =
-            waiting > 0 && Self.stuckReasons.contains(facts.reason) ? facts.reason : nil
+            Self.stuckReasons.contains(facts.reason) ? facts.reason : nil
 
         var steps: [SwipeWatchStep] = []
         for reason in notified.sorted(by: { $0.code < $1.code }) where reason != stuck {
             notified.remove(reason)
             steps.append(.clear(reason))
         }
-        if let stuck, !notified.contains(stuck) {
+        if let stuck {
             notified.insert(stuck)
             steps.append(.notify(Self.notice(stuck, waiting: waiting)))
         }
@@ -81,7 +85,7 @@ public struct SwipeWatch: Equatable, Sendable {
         case .value(.open):
             armed = true
         case .value(.closed):
-            if armed, stuck == .rekordboxOpen, !busy, Self.noJobRuns(glance) {
+            if stuck == .rekordboxOpen, Self.noJobRuns(glance) {
                 armed = false
                 steps.append(.apply)
             }

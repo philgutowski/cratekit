@@ -144,7 +144,7 @@ public struct GateScreen: Equatable, Sendable {
             facts: facts(shown, leaving: name == landingGate ? [verdictFact] : []),
             cut: cutLines(gate["cut"]), missing: missing,
             verdict: verdict, verdictLines: verdictLines,
-            counts: name == swipeApplyGate ? swipeCounts(shown, cut: gate["cut"]) : [])
+            counts: swipeCounts(shown, cut: gate["cut"]))
     }
 
     /// The swipe apply gate's counts, each the length of the lists it adds
@@ -163,7 +163,6 @@ public struct GateScreen: Equatable, Sendable {
                     guard let left = shortened["left_out"]?.numberValue, left >= 0 else {
                         return .line(name: count.name, value: "not shown")
                     }
-                    total += Int(left)
                 }
             }
             return .line(name: count.name, value: String(total))
