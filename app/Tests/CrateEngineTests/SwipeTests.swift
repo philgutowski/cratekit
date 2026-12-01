@@ -1,0 +1,247 @@
+import CoreImage
+import Foundation
+import XCTest
+
+@testable import CrateEngine
+
+/// The swipe row, the Phones submenu and pairing (U1011), over envelopes
+/// written here and over the fixtures the real verbs wrote.
+final class SwipeTests: XCTestCase {
+    static func envelope(_ data: String, verb: String = "swipe.phones", cause: String = "null",
+                         exitCode: Int = 0) -> Data {
+        Data("""
+            {"envelope": 1, "schema": "review_set/1", "verb": "\(verb)", "run_id": "run-x",
+             "outcome": "ok", "exit_code": \(exitCode), "started": "2026-01-01T00:00:00+00:00",
+             "ended": "2026-01-01T00:00:00+00:00", "pending_human_action": null, "cause": \(cause),
+             "warnings": [], "resumable": false, "data": \(data)}
+            """.utf8)
+    }
+
+    static func result(_ data: String, cause: String = "null", status: Int32 = 0) -> VerbResult {
+        CrateRunner.read(envelope(data, cause: cause, exitCode: Int(status)), status: status, stderr: "")
+    }
+
+    static func service(installed: Bool, loaded: String, answering: Bool, problems: String = "[]",
+                        address: String = "\"https://mac.tailnet.ts.net\"", said: String = "") -> String {
+        """
+        {"checks": [], "summary": {"login_item": {"label": "cratekit.swipe-serve", "plist": "/p",
+          "installed": \(installed), "argv": [], "port": 8473, "problems": \(problems),
+          "loaded": "\(loaded)", "answering": \(answering)},
+          "tailscale": {"address": \(address), "said": "\(said)"}}}
+        """
+    }
+
+    static func phone(_ id: String, _ label: String, cap: String = "remove", revoked: String = "null",
+                      synced: String = "null") -> String {
+        """
+        {"phone": "\(id)", "label": "\(label)", "cap": "\(cap)", "paired_at": "2026-01-01T00:00:00Z",
+         "revoked_at": \(revoked), "last_synced": \(synced)}
+        """
+    }
+
+    static func phones(_ items: [String]) -> String {
+        "{\"queue\": \"swipe\", \"items\": [\(items.joined(separator: ", "))], \"unresolved\": 0}"
+    }
+
+    static let refusal = """
+        {"reason": "swipe-unknown-phone", "code": 2, "message": "no phone p9 was ever paired",
+         "remediation": {"remedy": null, "steps": ["read crate swipe phones for the ids"], "doc": null},
+         "scope": "run", "retryable": false, "origin": ["swipe", "phones"], "detail": {}}
+        """
+
+    // MARK: the swipe row
+
+    func testTheRowReadsNotInstalledStoppedAndAnswering() {
+        let cases: [(String, ServiceState, [ServiceAction], String)] = [
+            (Self.service(installed: false, loaded: "not loaded", answering: false), .notInstalled, [.install],
+             "Swipe service: no login item installed"),
+            (Self.service(installed: true, loaded: "not loaded", answering: false), .stopped, [.restart],
+             "Swipe service: installed, not answering on port 8473 (launchd: not loaded)"),
+            (Self.service(installed: true, loaded: "loaded", answering: true), .answering, [.restart],
+             "Swipe service: answering on port 8473"),
+        ]
+        for (data, state, actions, line) in cases {
+            let loaded = ServiceReading.loaded(Self.result(data))
+            XCTAssertEqual(loaded.value?.state, state, line)
+            XCTAssertEqual(ServiceMenu.actions(loaded), actions, line)
+            let lines = ServiceMenu.lines(loaded)
+            XCTAssertEqual(lines.first?.text, line)
+            XCTAssertEqual(lines.last, MenuLine(.item, "Phones reach it at https://mac.tailnet.ts.net"))
+        }
+    }
+
+    func testAPlistNotTheLoginItemOffersInstallAndSaysWhy() {
+        let loaded = ServiceReading.loaded(Self.result(Self.service(
+            installed: true, loaded: "loaded", answering: true, problems: "[\"it is not kept running from login\"]")))
+        XCTAssertEqual(ServiceMenu.actions(loaded), [.install, .restart])
+        XCTAssertTrue(ServiceMenu.lines(loaded).contains(MenuLine(.problem, "Login item: it is not kept running from login")))
+    }
+
+    func testNoTailscaleAddressSaysWhy() {
+        let loaded = ServiceReading.loaded(Self.result(Self.service(
+            installed: true, loaded: "loaded", answering: true, address: "null", said: "tailscale is not installed")))
+        XCTAssertEqual(ServiceMenu.lines(loaded).last, MenuLine(.problem, "No Tailscale address: tailscale is not installed"))
+    }
+
+    func testAMalformedRowIsAProblemNotAQuietRow() {
+        let loaded = ServiceReading.loaded(Self.result("{\"checks\": [], \"summary\": {\"login_item\": {}}}"))
+        guard case .problem(let message) = loaded else { return XCTFail("read \(loaded)") }
+        XCTAssertTrue(message.contains("printed what this app cannot read"), message)
+    }
+
+    // MARK: the phones
+
+    func testRevokedPhonesAreLeftOutAndEachLineSaysSyncedAndWaiting() throws {
+        let loaded = PhoneList.loaded(Self.result(Self.phones([
+            Self.phone("p1", "Pixel", synced: "\"2026-01-02T00:00:00Z\""),
+            Self.phone("p2", "Old", revoked: "\"2026-01-03T00:00:00Z\""),
+            Self.phone("p3", "iPad", cap: "mark"),
+        ])))
+        let phones = try XCTUnwrap(loaded.value)
+        XCTAssertEqual(phones.map(\.phone), ["p1", "p3"])
+        XCTAssertEqual(phones.map(\.neverRemoves), [false, true])
+        let facts = Readable.value(SwipeFacts(waiting: ["p1": 3], lastApply: nil, reason: .none))
+        XCTAssertEqual(PhoneList.line(phones[0], waiting: facts), "Pixel: last synced 2026-01-02T00:00:00Z, 3 answers waiting")
+        XCTAssertEqual(PhoneList.line(phones[1], waiting: facts), "iPad: never synced, 0 answers waiting")
+        XCTAssertEqual(PhoneList.line(phones[1], waiting: .unreadable("locked")), "iPad: never synced, answers waiting could not be read")
+        XCTAssertEqual(PhoneList.line(phones[1], waiting: nil), "iPad: never synced, answers waiting not read yet")
+    }
+
+    /// A fake crate whose answers are queued per verb, recording every call.
+    final class FakeCrate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var answers: [[String]: [VerbResult]] = [:]
+
+        func answer(_ arguments: [String], _ results: VerbResult...) {
+            lock.lock()
+            defer { lock.unlock() }
+            answers[arguments, default: []].append(contentsOf: results)
+        }
+
+        func run(_ call: VerbCall) -> VerbResult {
+            lock.lock()
+            defer { lock.unlock() }
+            guard var queued = answers[call.arguments], !queued.isEmpty else {
+                return .launchFailed("no answer queued for \(call.arguments)")
+            }
+            let next = queued.removeFirst()
+            answers[call.arguments] = queued
+            return next
+        }
+    }
+
+    func panel(_ fake: FakeCrate) -> SwipePanel {
+        SwipePanel(run: { call in fake.run(call) })
+    }
+
+    func testRevokeRunsTheVerbAndThePhoneLeavesTheList() async throws {
+        let fake = FakeCrate()
+        fake.answer(SwipeVerbs.service.arguments, Self.result(Self.service(installed: true, loaded: "loaded", answering: true)))
+        fake.answer(SwipeVerbs.phones.arguments, Self.result(Self.phones([Self.phone("p1", "Pixel"), Self.phone("p2", "iPad")])))
+        fake.answer(["swipe", "phones", "--revoke", "p1"], Self.result(Self.phones([
+            Self.phone("p1", "Pixel", revoked: "\"2026-01-03T00:00:00Z\""), Self.phone("p2", "iPad")])))
+        let swipe = panel(fake)
+        let before = await swipe.refresh()
+        XCTAssertEqual(before.phones.value?.map(\.phone), ["p1", "p2"])
+        let after = await swipe.revoke("p1")
+        XCTAssertEqual(after.phones.value?.map(\.phone), ["p2"])
+        XCTAssertNil(after.actionProblem)
+        let calls = await swipe.calls
+        XCTAssertEqual(calls.last?.arguments, ["swipe", "phones", "--revoke", "p1"])
+    }
+
+    func testNeverRemovesRoundTrips() async throws {
+        let fake = FakeCrate()
+        fake.answer(["swipe", "phones", "--cap", "p1", "mark"], Self.result(Self.phones([Self.phone("p1", "Pixel", cap: "mark")])))
+        fake.answer(["swipe", "phones", "--cap", "p1", "remove"], Self.result(Self.phones([Self.phone("p1", "Pixel", cap: "remove")])))
+        let swipe = panel(fake)
+        let on = await swipe.setNeverRemoves("p1", true)
+        XCTAssertEqual(on.phones.value?.first?.neverRemoves, true)
+        let off = await swipe.setNeverRemoves("p1", false)
+        XCTAssertEqual(off.phones.value?.first?.neverRemoves, false)
+    }
+
+    func testARefusingVerbShowsItsCauseAndKeepsTheList() async throws {
+        let fake = FakeCrate()
+        fake.answer(SwipeVerbs.service.arguments, Self.result(Self.service(installed: true, loaded: "loaded", answering: true)))
+        fake.answer(SwipeVerbs.phones.arguments, Self.result(Self.phones([Self.phone("p1", "Pixel")])))
+        fake.answer(["swipe", "phones", "--revoke", "p9"], Self.result("{}", cause: Self.refusal, status: 2))
+        let swipe = panel(fake)
+        await swipe.refresh()
+        let after = await swipe.revoke("p9")
+        XCTAssertEqual(after.actionProblem,
+                       "crate swipe phones --revoke refused (swipe-unknown-phone): no phone p9 was ever paired; "
+                           + "read crate swipe phones for the ids")
+        XCTAssertEqual(after.phones.value?.map(\.phone), ["p1"])
+    }
+
+    func testARefusedReadIsShownWithItsCause() {
+        let loaded = PhoneList.loaded(Self.result("{}", cause: Self.refusal, status: 2))
+        XCTAssertEqual(loaded, .problem(
+            "crate swipe phones refused (swipe-unknown-phone): no phone p9 was ever paired; read crate swipe phones for the ids"))
+        XCTAssertEqual(ServiceMenu.lines(ServiceReading.loaded(.setup(.unset))).first?.kind, .problem)
+    }
+
+    func testRestartUninstallsThenInstallsAndAFailedUninstallInstallsNothing() async {
+        let fake = FakeCrate()
+        let ok = Self.result("{\"checks\": [], \"summary\": {}}")
+        fake.answer(SwipeVerbs.uninstall.arguments, ok, Self.result("{}", cause: Self.refusal, status: 2))
+        fake.answer(SwipeVerbs.install.arguments, ok)
+        fake.answer(SwipeVerbs.service.arguments,
+                    Self.result(Self.service(installed: true, loaded: "loaded", answering: true)),
+                    Self.result(Self.service(installed: true, loaded: "loaded", answering: true)))
+        let swipe = panel(fake)
+        let first = await swipe.restart()
+        XCTAssertNil(first.actionProblem)
+        XCTAssertEqual(first.service.value?.state, .answering)
+        let second = await swipe.restart()
+        XCTAssertNotNil(second.actionProblem)
+        let calls = await swipe.calls.map(\.arguments)
+        XCTAssertEqual(calls, [
+            SwipeVerbs.uninstall.arguments, SwipeVerbs.install.arguments, SwipeVerbs.service.arguments,
+            SwipeVerbs.uninstall.arguments, SwipeVerbs.service.arguments,
+        ])
+    }
+
+    // MARK: pairing
+
+    func testTheQRCodeEncodesTheCodeTheVerbReturned() async throws {
+        let fake = FakeCrate()
+        fake.answer(["swipe", "pair", "--cap", "mark"], Self.result(
+            "{\"checks\": [], \"summary\": {\"code\": \"40217736\", \"expires\": \"2026-01-01T00:05:00Z\", \"cap\": \"mark\"}}"))
+        let state = await panel(fake).pair(.mark)
+        let code = try XCTUnwrap(state.pairing?.value)
+        XCTAssertEqual(code.shown, "4021 7736")
+        XCTAssertEqual(code.payload, "40217736")
+        XCTAssertEqual(try Self.scanned(code.payload), "40217736")
+    }
+
+    func testAPairingCodeThatIsNotEightDigitsIsAProblem() {
+        let loaded = PairingCode.loaded(Self.result(
+            "{\"checks\": [], \"summary\": {\"code\": \"4021\", \"expires\": \"x\", \"cap\": \"mark\"}}"))
+        XCTAssertEqual(loaded, .problem("crate swipe pair printed what this app cannot read: the code is not eight digits"))
+    }
+
+    /// What a QR detector reads off the image drawn for `payload`.
+    static func scanned(_ payload: String) throws -> String? {
+        let image = try XCTUnwrap(PairingQR.image(payload))
+        let detector = try XCTUnwrap(CIDetector(
+            ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]))
+        let features = detector.features(in: CIImage(cgImage: image)).compactMap { $0 as? CIQRCodeFeature }
+        return features.first?.messageString
+    }
+
+    // MARK: the fixtures the real verbs wrote
+
+    func testTheRealVerbsFixturesDecode() throws {
+        let service = ServiceReading.loaded(CrateRunner.read(try Fixtures.data("swipe_installed"), status: 0, stderr: ""))
+        XCTAssertEqual(service.value?.state, .answering)
+        XCTAssertEqual(service.value?.address, "https://fixture-mac.example.ts.net")
+        let phones = PhoneList.loaded(CrateRunner.read(try Fixtures.data("swipe_phones"), status: 0, stderr: ""))
+        XCTAssertEqual(phones.value?.map(\.label), ["Fixture phone"])
+        XCTAssertNotNil(phones.value?.first?.lastSynced)
+        let pairing = PairingCode.loaded(CrateRunner.read(try Fixtures.data("swipe_pair"), status: 0, stderr: ""))
+        XCTAssertEqual(pairing.value?.cap, "mark")
+        XCTAssertEqual(try Self.scanned(try XCTUnwrap(pairing.value).payload), pairing.value?.code)
+    }
+}

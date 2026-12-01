@@ -5,12 +5,13 @@ import SwiftUI
 /// The menu bar app: an icon that says whether Cratekit needs Phillip, and a
 /// menu of what `crate status` says, with no Dock icon (U966).
 ///
-/// Sync and gates are the next cards'. The app talks to the engine only
-/// through crate's verbs, by way of CrateEngine, and in this card runs no
-/// verb but `crate status`.
+/// The app talks to the engine only through crate's verbs, by way of
+/// CrateEngine: `crate status`, and the swipe service, phones and pairing
+/// verbs the swipe menu runs (U1011).
 @main
 struct CratekitBarApp: App {
     @StateObject private var model = StatusModel()
+    @StateObject private var swipe = SwipeModel()
 
     init() {
         // LSUIElement in the bundle's Info.plist keeps the Dock icon away;
@@ -20,12 +21,16 @@ struct CratekitBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenuView(model: model)
+            StatusMenuView(model: model, swipe: swipe)
         } label: {
             Image(systemName: model.icon.symbolName)
                 .accessibilityLabel(model.icon.label)
                 .help(model.icon.label)
         }
+        Window("Pair a phone", id: PairingView.windowId) {
+            PairingView(model: swipe)
+        }
+        .windowResizability(.contentSize)
     }
 }
 
@@ -66,6 +71,7 @@ final class StatusModel: ObservableObject {
 /// The menu: the status lines, then Refresh and Quit.
 struct StatusMenuView: View {
     @ObservedObject var model: StatusModel
+    @ObservedObject var swipe: SwipeModel
 
     var body: some View {
         ForEach(Array(model.lines.enumerated()), id: \.offset) { _, line in
@@ -78,6 +84,8 @@ struct StatusMenuView: View {
                 Label(line.text, systemImage: "exclamationmark.triangle")
             }
         }
+        Divider()
+        SwipeMenuView(model: swipe, waiting: model.state.current?.glance.swipe)
         Divider()
         Button("Refresh") {
             Task { await model.refresh() }
