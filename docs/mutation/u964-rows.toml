@@ -1,0 +1,237 @@
+name = "u964"
+pass_kind = "light"
+
+[[rows]]
+id = "R01_app_check_landing"
+description = "the landing's write step: drop the app refusal, so an app answer applies over any verdict"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''        if approved_by_app(ctx, spec):
+            assert_app_may_apply'''
+new = '''        if False:
+            assert_app_may_apply'''
+
+[[rows]]
+id = "R02_app_check_owned_hearts"
+description = "the owned hearts write: drop the app refusal, so the app places hearts no rehearsal covers"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''        if approved_by_app(ctx, spec):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "R03_app_actor_spelling"
+description = "approved_by_app compares against the session's actor, so the app's answer is never read as the app's"
+file = "src/cratekit/cli/output.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''    return approving_actor(ctx, spec) == APP_ACTOR'''
+new = '''    return approving_actor(ctx, spec) == "session"'''
+
+[[rows]]
+id = "R04_may_apply_writes"
+description = "APP_MAY_APPLY takes differs-in-writes too"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''frozenset({VERDICT_EQUAL, VERDICT_PATHS})'''
+new = '''frozenset({VERDICT_EQUAL, VERDICT_PATHS, VERDICT_WRITES})'''
+
+[[rows]]
+id = "R05_may_apply_none"
+description = "APP_MAY_APPLY takes none too"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''frozenset({VERDICT_EQUAL, VERDICT_PATHS})'''
+new = '''frozenset({VERDICT_EQUAL, VERDICT_PATHS, VERDICT_NONE})'''
+
+[[rows]]
+id = "R06_may_apply_early_return"
+description = "assert_app_may_apply returns whatever the verdict"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''    if verdict["verdict"] in land_native.APP_MAY_APPLY:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "R07_verdict_digest_source"
+description = "the verdict compares the files' digest, not the plan's, so nothing reads equal"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''            "digest": payload_of(rows)["digest"],'''
+new = '''            "digest": planned.digest,'''
+
+[[rows]]
+id = "R08_path_set_folder"
+description = "the path set drops folder"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''{"folder", "target", "rows.from", "rows.to", "rows.columns.FolderPath"}'''
+new = '''{"target", "rows.from", "rows.to", "rows.columns.FolderPath"}'''
+
+[[rows]]
+id = "R09_path_set_folderpath"
+description = "the path set drops the stored folder path"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''{"folder", "target", "rows.from", "rows.to", "rows.columns.FolderPath"}'''
+new = '''{"folder", "target", "rows.from", "rows.to"}'''
+
+[[rows]]
+id = "R10_path_set_vox"
+description = "the path set takes vox.rows, a reading beside a path"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''{"folder", "target", "rows.from", "rows.to", "rows.columns.FolderPath"}'''
+new = '''{"folder", "target", "rows.from", "rows.to", "rows.columns.FolderPath", "vox.rows"}'''
+
+[[rows]]
+id = "R11_other_side_dropped"
+description = "_paths_only no longer needs the other side at the same leaf, so a new row's path is a path"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''        if _fields_of([line])[0] not in REHEARSAL_PATH_FIELDS or _leaf(line) not in other:'''
+new = '''        if _fields_of([line])[0] not in REHEARSAL_PATH_FIELDS:'''
+
+[[rows]]
+id = "R12_empty_is_paths"
+description = "_paths_only reads no differing line as all paths, so a digest that differs alone reads differs-in-paths"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''    return bool(differ)'''
+new = '''    return True'''
+
+[[rows]]
+id = "R13_digests_never_equal"
+description = "the verdict never reads equal"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''    equal = found.get("digest") == digest'''
+new = '''    equal = found.get("digest") == digest + "x"'''
+
+[[rows]]
+id = "R14_screen_verdict_key"
+description = "the gate screen carries the verdict under another key"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''        "rehearsal_verdict": _cut(verdict)'''
+new = '''        "verdict": _cut(verdict)'''
+
+[[rows]]
+id = "R15_more_lines_count"
+description = "more_lines counts nothing"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_intake_land_native.py"]
+old = '''        "more_lines": max(len(lines) - REHEARSAL_LINES_SHOWN, 0),'''
+new = '''        "more_lines": 0,'''
+
+[[rows]]
+id = "R16_lift_verdict_call"
+description = "tail.land never lifts the gate's verdict"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_land.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_crate_sync_skill.py"]
+old = '''        lift_verdict(chain, cause)
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "R17_lift_verdict_body"
+description = "lift_verdict writes nothing"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_land.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_crate_sync_skill.py"]
+old = '''        chain.summary["rehearsal"] = {key: verdict.get(key) for key in VERDICT_KEYS}'''
+new = '''        pass'''
+
+[[rows]]
+id = "R18_failed_not_recorded"
+description = "a failed rehearsal is not recorded as failed"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_land.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_crate_sync_skill.py"]
+old = '''        if cause.reason != ACK_STOP:
+            # A REHEARSAL THAT FAILED'''
+new = '''        if False:
+            # A REHEARSAL THAT FAILED'''
+
+[[rows]]
+id = "R19_failed_on_ack"
+description = "a rehearsal stopped for the acknowledgment is recorded failed too"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_land.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_crate_sync_skill.py"]
+old = '''        if cause.reason != ACK_STOP:
+            # A REHEARSAL THAT FAILED'''
+new = '''        if True:
+            # A REHEARSAL THAT FAILED'''
+
+[[rows]]
+id = "R20_after_stale_rehearsal"
+description = "after a stale rehearsal the steps name no landing to plan"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_land.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_crate_sync_skill.py"]
+old = '''    if stop.step == REHEARSE and stop.cause.reason != ACK_STOP:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R21_never_rehearses"
+description = "sync land never rehearses"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_land.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_crate_sync_skill.py"]
+old = '''            if unrehearsed is None:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "R22_empty_folder_rehearsed"
+description = "sync land rehearses a folder holding nothing a landing takes"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_land.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_verdict.py"]
+old = '''    if not folder.is_dir() or not landing.listing(folder):'''
+new = '''    if not folder.is_dir():'''
+
+[[rows]]
+id = "R23_bridge_rehearsed"
+description = "sync land rehearses on the xml bridge"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_land.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_crate_sync_skill.py", "tests/test_intake_land_verdict.py"]
+old = '''    if not native:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "R24_unrehearsed_summary_none"
+description = "a pass with no rehearsal leaves its summary without a verdict"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_land.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_crate_sync_skill.py"]
+old = '''                    "verdict": tail.VERDICT_NONE, "rehearsal_run": None,'''
+new = '''                    "verdict": None, "rehearsal_run": None,'''
+
+[[rows]]
+id = "R25_night_verdict"
+description = "the night record drops the verdict"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py", "tests/test_crate_sync_skill.py"]
+old = '''            rehearsed.get("verdict") or None if isinstance(rehearsed, Mapping) else None'''
+new = '''            None'''
