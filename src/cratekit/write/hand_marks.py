@@ -13,8 +13,9 @@ AN UNREADABLE MARK IS READ AS A MARK. A file whose tags cannot be read is not a
 file that holds none (``core.tags.TagReadFailed``), and a sweep that read the
 failure as absence would write over a value a person set.
 
-A later hand set field joins :data:`MARKS` and nothing else changes here; the
-energy answer of #1243 is the next.
+A later hand set field joins :data:`MARKS` and nothing else changes here. The
+energy level joined it with U1024: a phone's band answer applied by ``swipe
+apply``, which a landing's analysis and ``analyze restamp`` then leave.
 
 Layer: write. It reads one file's tags and writes none.
 """
@@ -29,7 +30,7 @@ from types import MappingProxyType
 from cratekit.core import tags
 
 #: Each field a person can set by hand, and the tag that marks it so.
-MARKS: Mapping[str, str] = MappingProxyType({"genre": "genrehand"})
+MARKS: Mapping[str, str] = MappingProxyType({"genre": "genrehand", "energylevel": "energyhand"})
 
 #: The reason an automatic writer gives for a marked file it leaves.
 SET_BY_HAND = "set-by-hand"
