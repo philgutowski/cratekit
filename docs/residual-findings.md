@@ -3844,3 +3844,27 @@ track refused, never a lossy one taken.
 
 **Closes when:** the provider's current quality names are confirmed and each
 lossless one mapped to a lossless tier. Ledger only.
+
+---
+
+## R-2207. A track under seventy five seconds with no breakdown is labelled loudest though its clip starts at thirty percent without any loudness compared
+
+**Found:** at the review of #1151, U987, 2026-12-01.
+
+**The mechanism.** `swipe.clip_start._loudest_start` looks for the loudest thirty seconds lying wholly between thirty and seventy percent of the track. Under seventy five seconds no such window fits, so the start is pinned to thirty percent and no window is compared, yet the answer still names the rule `loudest`.
+
+**Measured cost.** Driven by the review: a seventy second track of forty seconds of breakdown then thirty full gives a start of 21 seconds, missing the loud stretch at 40. Short tracks are rare in a DJ library and the clip still plays inside the track; nothing calls the detector yet.
+
+**Closes when:** a short track either searches every window that fits or reports its own rule, decided once the first attended card hears real clips. Ledger only.
+
+---
+
+## R-2208. The clip detector holds about five times its input in memory, so a long mix decoded at full rate takes gigabytes
+
+**Found:** at the review of #1151, U987, 2026-12-01.
+
+**The mechanism.** `swipe.clip_start` converts the samples to float64 and takes one FFT over every half second frame at once, so the peak is about five times the size of a float32 input.
+
+**Measured cost.** Measured by the review, one run each: about 861 MB peak for a ten minute track at 44.1 kHz, about 447 MB for the same at 22.05 kHz mono, about 5 GB for a one hour mix at 44.1 kHz. No caller exists yet, so nobody pays it today.
+
+**Closes when:** the card that cuts clips decodes at a low rate (the energy curve needs nothing above a few kilohertz) or the curve is built in blocks. Ledger only.
