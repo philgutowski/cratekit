@@ -1,0 +1,62 @@
+{
+ "null": {
+  "deaths": [],
+  "passed": 31
+ },
+ "M1_clip_kept_until_read_back": {
+  "deaths": [
+   "offline_swipes",
+   "back_online",
+   "lost_reply",
+   "storage_refused"
+  ],
+  "description": "app.js answer: delete the swiped track's row at the swipe instead of marking it, so a clip leaves before the Mac holds its answer"
+ },
+ "M2_already_recorded_reads_back": {
+  "deaths": [
+   "lost_reply",
+   "test_only_the_read_back_drops_a_clip"
+  ],
+  "description": "pack READ_BACK: only recorded drops a clip, so a resend after a lost reply keeps it for ever"
+ },
+ "M3_nothing_sent_offline": {
+  "deaths": [
+   "offline_swipes",
+   "test_nothing_is_sent_while_the_phone_is_offline"
+  ],
+  "description": "outbox.flush: send while the browser says it is offline, marking answers sent so undo no longer reaches them"
+ },
+ "M4_worker_leaves_routes": {
+  "deaths": [
+   "test_the_worker_leaves_the_routes_alone"
+  ],
+  "description": "sw.js fetch: answer and keep the Mac's routes too, so a stale reply could be served offline"
+ },
+ "M5_shell_has_pack": {
+  "deaths": [
+   "installable",
+   "offline_swipes",
+   "cleared_pack",
+   "test_the_worker_keeps_every_file_the_app_loads"
+  ],
+  "description": "sw.js SHELL: leave pack.js out, so the app opened offline cannot load its deck"
+ },
+ "M6_quota_caps_pack": {
+  "deaths": [
+   "storage_refused"
+  ],
+  "description": "pack.dealOnce: a refused write fails the deal instead of capping the pack at what it holds"
+ },
+ "M7_undo_puts_back": {
+  "deaths": [
+   "offline_swipes"
+  ],
+  "description": "app.js putBack: an undone swipe leaves its track marked answered, so it never returns to the deck"
+ },
+ "M8_cap_stops_dealing": {
+  "deaths": [
+   "storage_refused"
+  ],
+  "description": "pack.wants: ignore the cap, so the phone deals tracks it has no space to store"
+ }
+}

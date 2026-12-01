@@ -1073,4 +1073,34 @@ LATER_VERBS: tuple[Entry, ...] = (
         writes=frozenset(),
         doctor_checks=("library.mounted", "rekordbox.closed", "binary.ffmpeg"),
     ),
+    # ── The swipe app's service and its paired phones (U993) ───────────────
+    Entry(
+        name="swipe.pair",
+        summary="show a short lived code a phone exchanges once for its token",
+        module="cratekit.swipe.serve_cli", builder="build_pair", handler_key="swipe.pair",
+        module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+    ),
+    Entry(
+        name="swipe.phones",
+        summary="list the paired phones, or revoke one for good",
+        module="cratekit.swipe.serve_cli", builder="build_phones", handler_key="swipe.phones",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+    ),
+    Entry(
+        name="swipe.serve",
+        summary=(
+            "serve the phone app and its routes to paired phones on the loopback address, "
+            "for Tailscale's HTTPS front, until stopped"
+        ),
+        module="cratekit.swipe.serve_cli", builder="build_serve", handler_key="swipe.serve",
+        module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Only the module's own store; the database is read through a copy and
+        #: the clip cache read only.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed"),
+    ),
 )

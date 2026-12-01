@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import argparse
 import secrets
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -115,12 +115,15 @@ def _tree(db: Any) -> list[dict[str, Any]]:
     return roots
 
 
+def tree(cfg: config.Config) -> list[dict[str, Any]]:
+    """The playlist tree, read from a read only copy of the database."""
+    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
+        return _tree(db)
+
+
 def playlists(ctx: Any) -> Envelope:
     """The playlist tree, read from a read only copy of the database."""
-    cfg = config.load()
-    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
-        tree = _tree(db)
-    return ctx.envelope(data={"queue": QUEUE, "items": tree, "unresolved": 0})
+    return ctx.envelope(data={"queue": QUEUE, "items": tree(config.load()), "unresolved": 0})
 
 
 def _scope(db: Any, live: Mapping[str, Any], playlist: str | None) -> set[str]:
@@ -190,14 +193,19 @@ def waits(cfg: config.Config) -> deck.Waits:
                       unanswered=held.unanswered_days)
 
 
-def deal(ctx: Any) -> Envelope:
-    """The next tracks for one phone, recorded as dealt to it."""
-    cfg = config.load()
-    phone = ctx.args.phone
-    seed = ctx.args.seed if ctx.args.seed is not None else secrets.randbits(32)
+def deal_items(
+    cfg: config.Config, phone: str, *, count: int, playlist: str | None,
+    seed: int | None, keep: Callable[[str], bool] | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """The next tracks for one phone, recorded as dealt to it, and how many more
+    could be dealt. ``keep``, when given, is the test a row must pass to be dealt
+    at all: the service deals only rows with a clip (U993)."""
+    seed = seed if seed is not None else secrets.randbits(32)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         live = _live_rows(db)
-        scope = _scope(db, live, ctx.args.playlist)
+        scope = _scope(db, live, playlist)
+        if keep is not None:
+            scope = {content_id for content_id in scope if keep(content_id)}
         pink = _pink(db)
         facts = {
             cid: {
@@ -212,7 +220,7 @@ def deal(ctx: Any) -> Envelope:
     with store.open_store(cfg) as held:
         chosen, left, standing = store.deal(
             held, phone=phone, rows=facts, now=now, waits=waits(cfg),
-            count=ctx.args.count, seed=seed)
+            count=count, seed=seed)
     cut = _cut(cfg)
     items = []
     for content_id in chosen:
@@ -224,4 +232,11 @@ def deal(ctx: Any) -> Envelope:
             "hand_vocals": hand.vocals.answer.value if hand and hand.vocals else None,
             "favorite": content_id in pink,
         })
+    return items, left
+
+
+def deal(ctx: Any) -> Envelope:
+    """The next tracks for one phone, recorded as dealt to it."""
+    items, left = deal_items(config.load(), ctx.args.phone, count=ctx.args.count,
+                             playlist=ctx.args.playlist, seed=ctx.args.seed)
     return ctx.envelope(data={"queue": QUEUE, "items": items, "unresolved": left})

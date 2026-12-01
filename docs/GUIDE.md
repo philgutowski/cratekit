@@ -1556,9 +1556,53 @@ crate swipe clips --all --prune
   library; otherwise a clip goes only when its file changed and then would not
   cut, since it is the old file's.
 
-The phone's screen ships inside the package, in `cratekit/swipe/web/`, for the
-Mac's swipe service (U993, not yet landed) to hand to a paired phone; until
-it lands there is nothing to open the screen with. What it does, once served:
+```bash
+crate swipe serve
+crate swipe pair
+crate swipe phones
+crate swipe phones --revoke phone-1a2b3c4d5e6f
+```
+
+- **Serving the phone.** `swipe serve` runs until stopped (Ctrl-C) and serves
+  the phone app, which ships inside the package, and the routes it calls. It
+  listens on the loopback address, port 8473 unless `--port` names another, and
+  on nothing else: there is no option to listen anywhere else. It reads the
+  database only through a copy, reads the clip cache, and writes only the
+  answers store; it opens rekordbox for nothing and calls no outside service.
+  A phone is dealt only tracks that have a clip, so run `swipe clips` first.
+  While rekordbox or its background agent runs, a deal and the playlist tree
+  are refused and the phone shows why; quit rekordbox and the next deal
+  answers. Answers, clips and the history are served either way.
+- **Pairing.** `swipe pair` shows a code of eight digits that lives five
+  minutes. The phone sends it once, with a label of its own, and gets its id
+  and a token; the code is spent, a newer code ends an older one, and five
+  wrong codes spend a live one. Ten wrong codes in ten minutes and the service
+  refuses every pairing until the ten minutes pass. Only a digest of each
+  token is kept, beside the answers, so a restore leaves the paired phones as
+  they are and a fork pairs its own. `swipe phones` lists every phone paired
+  by its id, its label and when it was paired or revoked, never a token;
+  `--revoke` refuses that phone on every route from then on, and pairing again
+  gives it a new id. Every route but pairing and the app's own files needs the
+  token. A batch naming any phone but the one sending it is refused whole and
+  nothing in it is recorded; the phone then sends each answer alone, so an
+  answer held under an old pairing stays in its History with the Mac's reason.
+- **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
+  and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
+  in the tailnet's admin settings, then put Tailscale's HTTPS front before the
+  service, which keeps it inside the tailnet:
+
+  ```bash
+  tailscale serve --bg 8473
+  tailscale serve status
+  ```
+
+  `status` prints the Mac's private HTTPS address. Open it in the phone's
+  browser, type the code `swipe pair` shows, and the phone is paired. Never use
+  `tailscale funnel`, which would put the service on the public internet.
+  `tailscale serve reset` takes the front down.
+
+The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
+`crate swipe serve` hands it to a paired phone. What it does:
 
 - **The card.** One track at a time, the cover in the middle with the artist,
   title and genre, its clip playing on a loop. The first screen asks for one
@@ -1574,6 +1618,28 @@ it lands there is nothing to open the screen with. What it does, once served:
   covers already loaded, so the next card is there the moment you swipe. When
   the network is slow you keep swiping through those; when they run out the
   screen says it is loading, and an empty source says so with its own screen.
+- **A pack, offline.** Added to the Home Screen (Share, Add to Home Screen),
+  the app opens with no connection: its own files are kept by a service
+  worker, and the phone carries a pack of 100 tracks with their clips and
+  covers in the browser's own storage, topped up in deals of six whenever it
+  reaches the Mac. Answers given offline wait on the phone, each undoable,
+  and are sent when it is back online. A track's clip and cover leave the
+  phone only when the Mac's reply names its answer as recorded, never at the
+  send, so a reply lost on the way keeps the clip and the answer is sent
+  again, recorded once. History shows how much the phone holds and whether
+  the browser keeps it; when the browser clears that storage the pack is
+  filled again with other tracks, since the Mac holds back what it dealt for
+  fourteen days, and the answers, kept apart, are not lost with it. When the browser refuses more
+  space the pack holds what it has. Choosing another source lets go of the
+  tracks dealt from the old one and not yet answered. Each phone has its own
+  pack.
+- **HTTPS with a trusted certificate.** A browser keeps an app's files for
+  offline use, and installs it, only from a secure address: a plain `http`
+  address on the home network opens the app but never offline. Tailscale's
+  HTTPS front (`tailscale serve`) gives the Mac a private `https://` name on
+  the tailnet with a certificate the iPhone already trusts, which is how the
+  phone reaches `crate swipe serve`. A self signed certificate would have to
+  be installed and trusted on every phone first.
 - **Source, history, undo.** The bar at the top picks the whole library or one
   playlist. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo
