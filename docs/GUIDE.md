@@ -2051,9 +2051,8 @@ needs `--discard SESSION_ID` for each.
 ### When rekordbox updates itself
 
 A verb that opens the database to write is judged against the rekordbox
-version you pinned; the tree writes of `route` and `rebuild` open it without
-that check today, as a residual records. When rekordbox updates itself, the
-first such write under the new version copies the
+version you pinned, the tree writes of `route` and `rebuild` among them. When
+rekordbox updates itself, the first such write under the new version copies the
 database to a temporary folder and checks five things there: the key still
 opens it, its schema version is the pinned one, SQLite's integrity check reads
 ok, the tables Cratekit reads still read, and the schema fingerprint (every

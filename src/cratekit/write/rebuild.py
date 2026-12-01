@@ -1102,11 +1102,16 @@ def additions(report: ConvergenceReport) -> list[dict[str, str]]:
 
 
 @contextmanager
-def _opened(cfg: config.Config) -> Iterator[tuple[Any, ...]]:
-    """The registry, declaration, open handle, rows and root test one library read takes."""
+def _opened(cfg: config.Config, *, write: bool = False) -> Iterator[tuple[Any, ...]]:
+    """The registry, declaration, open handle, rows and root test one library read takes.
+
+    ``write`` opens with write intent (R-2132), so the rebuild's write is judged
+    at the open by the pin, the probe of an update and a running rekordbox; the
+    preview reads, so a gate is still shown with rekordbox open.
+    """
     entries = tree_registry.read(cfg)
     declared = active_taxonomy.load(cfg)
-    handle = rb_writer.open_db(cfg=cfg)
+    handle = rb_writer.open_db(cfg=cfg, require_closed=write)
     try:
         known = {str(row.ID) for row in handle.get_playlist()}
         rows = list(routing_pass.content_rows(handle))
@@ -1411,7 +1416,7 @@ def rebuild_governed_tree(
     No configuration is loaded: the job's frozen one is passed in (KTD9).
     ``vocal_threshold`` is required (D7, R-276), never defaulted.
     """
-    with _opened(cfg) as (entries, declared, handle, rows, root_exists):
+    with _opened(cfg, write=True) as (entries, declared, handle, rows, root_exists):
         return rebuild_tree(
             cfg,
             handle,
