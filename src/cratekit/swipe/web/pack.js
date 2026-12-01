@@ -11,6 +11,8 @@ import * as api from "./api.js";
 export const PACK_SIZE = 100;
 /** How many tracks one deal asks for. */
 export const DEAL_SIZE = 6;
+/** The most rows one deal names as let go, the Mac's own bound (U1027). */
+export const RELEASED_MAX = 1000;
 /** How many one deal asks for while Fill now packs for a trip: the contract's largest. */
 export const FILL_DEAL_SIZE = 50;
 /** The sizes the History sheet offers; a thousand clips are about 450 MB. */
@@ -53,6 +55,10 @@ export class Pack {
     // Tracks swiped whose mark is not yet written: kept out of the deck at once,
     // since the write is a read and a put the deck may otherwise take between.
     this.gone = new Set();
+    // Rows let go unanswered when the source changed, named on the next deal so
+    // the Mac drops their unanswered hold (U1027). Kept in memory only: a release
+    // lost to a reload leaves the row held as it was before.
+    this.released = new Set();
   }
 
   size() { return this.cap ? Math.min(this.cap, wantedSize()) : wantedSize(); }
@@ -167,11 +173,19 @@ export class Pack {
     return this.update((row) => row.answer && !liveIds.has(row.answer), () => null);
   }
 
-  /** Another source was chosen: what was dealt from the old one and not answered goes. */
+  /** Another source was chosen: what was dealt from the old one and not answered
+   * goes, and is named on the next deal as let go, so the Mac may deal it again. */
   switchTo(source) {
     this.exhausted.delete(source);
     if (this.run && this.run.source !== source) this.run.stop = true;
-    return this.update((row) => row.source !== source && !row.answer, () => null).catch(() => 0);
+    const letGo = [];
+    return this.update((row) => row.source !== source && !row.answer, (row) => {
+      letGo.push(String(row.content_id));
+      return null;
+    }).then((count) => {
+      for (const id of letGo) this.released.add(id);
+      return count;
+    }).catch(() => 0);
   }
 
   /** What the browser says it keeps for this app, for the history to show. */
@@ -259,15 +273,29 @@ export class Pack {
   }
 
   async dealOnce(source, run, count) {
-    const reply = await api.deal(count, source);
+    // Taken out while the deal is in flight, so a deal beside it never names them
+    // again, and put back when no reply comes.
+    const named = [...this.released].slice(0, RELEASED_MAX);
+    for (const id of named) this.released.delete(id);
+    let reply;
+    try {
+      reply = await api.deal(count, source, named);
+    } catch (error) {
+      for (const id of named) this.released.add(id);
+      throw error;
+    }
     const have = new Set((await this.rows()).map((row) => row.content_id));
     const fresh = (reply.tracks || []).filter((t) => t && t.content_id && !have.has(String(t.content_id)));
     if (!fresh.length) { this.exhausted.add(source); return 0; }
     let added = 0;
     for (const track of fresh) {
-      if (run.stop) break;
+      // The source changed while this deal was in flight: what it dealt and the
+      // pack never took is let go, as switchTo lets go what the pack held.
+      if (run.stop) { this.released.add(String(track.content_id)); continue; }
       const row = await fetchRow(track, source, this.seq += 1);
       if (!row) continue;
+      if (run.stop) { this.released.add(row.row.content_id); continue; }
+      this.released.delete(row.row.content_id);
       try {
         await this.write((store, media) => { media.put(row.media); store.put(row.row); });
       } catch (error) {

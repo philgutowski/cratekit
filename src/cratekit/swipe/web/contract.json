@@ -55,7 +55,8 @@
       "token": true,
       "query": {
         "count": "how many tracks, 1 to 50",
-        "playlist": "a playlist id, absent for the whole library at random"
+        "playlist": "a playlist id, absent for the whole library at random",
+        "released": "row ids joined by commas, at most 1000, that this phone let go unanswered when its source changed; their unanswered hold on this phone ends before the deal; absent or empty for none"
       },
       "reply": {
         "version": 1,
