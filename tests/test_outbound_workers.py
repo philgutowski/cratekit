@@ -668,6 +668,20 @@ def test_an_export_of_150_whose_first_add_is_rejected_resumes_to_every_track(ins
     assert account.playlist_tracks("pl-1") == tuple(f"tid-{index}" for index in indexes)
 
 
+def test_an_export_whose_session_is_rejected_while_a_track_is_matched_parks_too(queue):
+    """The batch is planned before its add: a rejection met there parks it whole."""
+    account = fake(1, 2, 3)
+    met = _rejects_once(account, "match_track")
+    job_id = queue(account)
+    assert _resume(job_id)[0] != int(ExitCode.OK)
+    assert met == ["match_track"]
+    assert _job(job_id).state is jobs.JobState.BLOCKED
+    assert set(_states(job_id).values()) == {"pending"}
+    assert account.added == []
+    _done(job_id)
+    assert account.playlist_tracks("pl-1") == ("tid-1", "tid-2", "tid-3")
+
+
 # 4b. R-424: the verb says only what it does, in the output a person gets
 
 def _asked(verb: list[str]) -> dict:
