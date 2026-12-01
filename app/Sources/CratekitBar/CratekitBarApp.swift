@@ -6,13 +6,15 @@ import SwiftUI
 /// menu of what `crate status` says, with no Dock icon (U966).
 ///
 /// Sync runs a pass, `crate sync land`, and shows each step to where it
-/// stops (U967); the gates are the next card's. The app talks to the engine
-/// only through crate's verbs, by way of CrateEngine, and writes nothing
-/// itself.
+/// stops (U967); the gates are the next card's. The swipe menu shows the
+/// swipe service and the phones and pairs a phone (U1011). The app talks to
+/// the engine only through crate's verbs, by way of CrateEngine, and writes
+/// nothing itself.
 @main
 struct CratekitBarApp: App {
     @StateObject private var model = StatusModel()
     @StateObject private var sync = SyncModel()
+    @StateObject private var swipe = SwipeModel()
 
     init() {
         // LSUIElement in the bundle's Info.plist keeps the Dock icon away;
@@ -22,12 +24,16 @@ struct CratekitBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenuView(model: model, sync: sync)
+            StatusMenuView(model: model, sync: sync, swipe: swipe)
         } label: {
             Image(systemName: model.icon.symbolName)
                 .accessibilityLabel(model.icon.label)
                 .help(model.icon.label)
         }
+        Window("Pair a phone", id: PairingView.windowId) {
+            PairingView(model: swipe)
+        }
+        .windowResizability(.contentSize)
     }
 }
 
@@ -43,6 +49,13 @@ final class StatusModel: ObservableObject {
 
     var icon: StatusIcon { StatusIcon(state) }
     var lines: [MenuLine] { StatusMenu.lines(for: state) }
+    /// Each phone's answers waiting, or why they could not be read: a failed
+    /// status call is said, never shown as not read yet.
+    var swipeWaiting: Readable<SwipeFacts>? {
+        if let current = state.current { return current.glance.swipe }
+        if let failure = state.failure { return .unreadable(failure.message) }
+        return nil
+    }
 
     init() {
         ticking = Task { [weak self] in
@@ -97,10 +110,11 @@ final class SyncModel: ObservableObject {
     }
 }
 
-/// The menu: the status lines, Sync, then Refresh and Quit.
+/// The menu: the status lines, Sync, the swipe menu, then Refresh and Quit.
 struct StatusMenuView: View {
     @ObservedObject var model: StatusModel
     @ObservedObject var sync: SyncModel
+    @ObservedObject var swipe: SwipeModel
 
     var body: some View {
         MenuLinesView(lines: model.lines)
@@ -114,6 +128,8 @@ struct StatusMenuView: View {
             Text(reason)
         }
         MenuLinesView(lines: sync.lines)
+        Divider()
+        SwipeMenuView(model: swipe, waiting: model.swipeWaiting)
         Divider()
         Button("Refresh") {
             Task { await model.refresh() }

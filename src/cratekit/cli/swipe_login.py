@@ -4,16 +4,16 @@ A login item keeps the swipe service running, so the phone always finds the
 Mac: ``--install`` writes one launchd agent of the person's own that runs the
 absolute ``crate swipe serve --port N`` at login and again whenever it exits,
 and bootstraps it into ``gui/<uid>``; ``--uninstall`` boots it out and deletes
-its plist; ``--installed`` reads the plist, launchd and the port back and
-writes nothing. With none of the three, ``crate swipe serve`` serves in the
+its plist; ``--installed`` reads the plist, launchd, the port and the Mac's
+Tailscale address back and writes nothing. With none of the three, ``crate swipe serve`` serves in the
 terminal as it always did (:mod:`cratekit.cli.swipe_serve`).
 
 The plist lives in the person's LaunchAgents, never in the repository, and
 carries the night schedule's environment (:func:`schedule.environment`):
 absolute directories and binary overrides, never a credential. Its output is
 appended to the ``swipe_serve_log`` state entry. Every process this module
-starts goes through :func:`schedule.launchctl`, replaced in every test, and
-the loopback probe through :func:`probe`.
+starts goes through :func:`schedule.launchctl` or :func:`tailscale_status`,
+each replaced in every test, and the loopback probe through :func:`probe`.
 
 It sits under ``cli`` because it reuses the schedule's launchd seams, which the
 swipe module's layer may not import.
@@ -70,6 +70,17 @@ PLIST_KEYS: frozenset[str] = frozenset(
     }
 )
 
+#: Where ``tailscale`` is looked for after ``PATH``: the Mac app's own command
+#: line tool, then Homebrew's two prefixes (U1011).
+TAILSCALE_PATHS: tuple[str, ...] = (
+    "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+    "/opt/homebrew/bin/tailscale",
+    "/usr/local/bin/tailscale",
+)
+
+#: How long ``tailscale status`` may take, in seconds.
+TAILSCALE_TIMEOUT = 5.0
+
 #: The three answers ``--installed`` gives for the probe.
 ANSWERING = "answering"
 SILENT = "not answering"
@@ -93,6 +104,54 @@ def probe(port: int) -> bool:
         return False
     finally:
         connection.close()
+
+
+def tailscale_status() -> tuple[Any, str]:
+    """``tailscale status --json`` read once, or None and why not.
+
+    The one place this module starts ``tailscale``, replaced in every test. It
+    asks the local daemon only, and a missing, failing or slow command is said,
+    never raised.
+    """
+    import json  # noqa: PLC0415 - confined to the one seam
+    import shutil  # noqa: PLC0415
+    import subprocess  # noqa: PLC0415
+
+    found = shutil.which("tailscale") or next(
+        (one for one in TAILSCALE_PATHS if Path(one).is_file()), None)
+    if found is None:
+        return None, "tailscale is not installed"
+    try:
+        done = subprocess.run(  # noqa: S603 - a found binary and fixed words
+            [found, "status", "--json"], capture_output=True, text=True,
+            timeout=TAILSCALE_TIMEOUT, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, f"tailscale could not be run ({exc})"
+    if done.returncode != 0:
+        said = done.stderr.strip() or done.stdout.strip() or "nothing"
+        return None, f"tailscale status answered {done.returncode}, {said}"
+    try:
+        return json.loads(done.stdout), ""
+    except ValueError:
+        return None, "tailscale status printed no JSON"
+
+
+def tailscale_address() -> dict[str, str | None]:
+    """The HTTPS address Tailscale gives this Mac, its MagicDNS name, or None
+    with why: a phone reaches the service's front there."""
+    document, why = tailscale_status()
+    if document is None:
+        return {"address": None, "said": why}
+    if not isinstance(document, dict):
+        return {"address": None, "said": "tailscale status printed no status"}
+    state = document.get("BackendState")
+    if state != "Running":
+        return {"address": None, "said": f"tailscale is not running ({state or 'no state'})"}
+    own = document.get("Self")
+    name = own.get("DNSName") if isinstance(own, dict) else None
+    if not isinstance(name, str) or not name.strip(". "):
+        return {"address": None, "said": "tailscale gives this Mac no MagicDNS name"}
+    return {"address": f"https://{name.strip().rstrip('.')}", "said": ""}
 
 
 def agent(crate: Path, port: int, log: Path, env: dict[str, str]) -> dict[str, Any]:
@@ -129,7 +188,8 @@ def build_serve(parser: argparse.ArgumentParser, entry: Any) -> None:
     )
     chosen.add_argument(
         "--installed", action="store_true",
-        help="show whether the login item is installed, loaded and answering, writing nothing",
+        help="show whether the login item is installed, loaded and answering, and the "
+        "Mac's Tailscale address, writing nothing",
     )
     parser.set_defaults(_handler=serve)
 
@@ -371,7 +431,8 @@ def _read(data: bytes) -> tuple[list[str], int | None, list[str]]:
 
 
 def installed(ctx: Context) -> Envelope:
-    """Read the login item, launchd and the port back, and write nothing."""
+    """Read the login item, launchd, the port and the Tailscale address back, and
+    write nothing."""
     _launchd_only(ctx)
     target = plist_path()
     data = _on_disk(target)
@@ -403,11 +464,16 @@ def installed(ctx: Context) -> Envelope:
         "argv": program, "port": asked, "problems": problems, "loaded": state,
         "answering": answering,
     }
-    return ctx.envelope(data={"checks": rows, "summary": {"login_item": summary}},
+    tailscale = tailscale_address()
+    rows.append(_row("swipe.tailscale", "tailscale",
+                     tailscale["address"] or f"no address: {tailscale['said']}",
+                     "ok" if tailscale["address"] else "warn"))
+    return ctx.envelope(data={"checks": rows, "summary": {"login_item": summary,
+                                                          "tailscale": tailscale}},
                         outcome=Outcome.NO_OP)
 
 
 __all__ = [
     "LABEL", "PLIST_KEYS", "SERVE_ARGV", "agent", "build_serve", "install", "installed",
-    "plist_path", "probe", "serve", "uninstall",
+    "plist_path", "probe", "serve", "tailscale_address", "tailscale_status", "uninstall",
 ]
