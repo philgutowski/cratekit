@@ -55,11 +55,11 @@ UNDONE = "swipe-apply-undone-after-removal"
 #: The genre folders' Favorites not all added; the favourites placed stand (U992).
 GENRE_SKIPPED = "swipe-apply-genre-skipped"
 
-#: A genre chosen whose file did not take; its answer waits (U1000).
-GENRE_WAITS = "swipe-apply-genre-waits"
-
 #: Session records that could not be read, so a stopped pass's rows may go unfinished.
 RECORDS_UNREADABLE = "swipe-apply-records-unreadable"
+
+#: A genre chosen whose file did not take; its answer waits (U1000).
+GENRE_WAITS = "swipe-apply-genre-waits"
 
 
 def build_apply(parser: argparse.ArgumentParser, entry: Any) -> None:
@@ -126,7 +126,7 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             f"{shown(one)} ({one.why}"
             + (f": {', '.join(one.kept_by)}" if one.kept_by else "")
             + ")"
-            for one in planned.answers
+            for one in (*planned.swiped.answers, *planned.genred.answers)
             if one.answer == plan.KEPT
         ],
         "favourites": [f"{shown(one)} (into {into(one)})" for one in planned.favoured.placed],
@@ -139,7 +139,6 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             f"{shown(one)} ({one.answer}, {one.why})"
             for one in planned.answers
             if one.answer in (plan.NO_EFFECT, plan.LEFT) and one.arrival not in planned.sessions
-            and one.dealt.kind is not answers.Kind.VOCALS
         ],
         "vocals": [
             f"{shown(one)} ({one.dealt.value}: "
@@ -170,13 +169,13 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "applied one with a record that its version is to come off the account's "
             "playlists. A file the Trash refuses stays where it is and crate delete review "
             "offers it; a file the deletion pass will not call the row's stays too, named. "
-            "Before any of it, each swiped up row is made a favourite as crate favorites add "
-            "makes one: All Favorites, the month of its swipe, Pink where it has no colour, "
-            "and after the pass its genre folder's Favorites; nothing is taken out, and its "
-            "answer reads applied. Then each vocals answer's My Tags added, vox with the "
-            "model's gender for Vocals, none for No vocals, never removed and never written to "
-            "the file. Then each genre chosen on the phone is written as crate tag "
-            "set writes it: the file's genre tag, then the row's genre once the file reads "
+            "Before all of it, each vocals answer's My Tags added, vox with the model's gender "
+            "for Vocals, none for No vocals, never removed and never written to the file; and "
+            "each swiped up row made a favourite as crate favorites add makes one: All "
+            "Favorites, the month of its swipe, Pink where it has no colour, and after the pass "
+            "its genre folder's Favorites; nothing is taken out, and its answer reads applied. "
+            "Then, still before any row leaves, each genre chosen on the phone written as crate "
+            "tag set writes it: the file's genre tag, then the row's genre once the file reads "
             "back, and the genre folder it leaves recorded for crate adopt move; a file that "
             "does not take leaves its answer waiting"
         ),
@@ -217,7 +216,7 @@ def swipe_apply(ctx) -> Envelope:
         planned = engine.plan_apply(cfg, copy, history=history, **asked)
         if planned.offered or planned.finishing:
             # BEFORE THE GATE, what would stop the files once the rows are gone; a pass
-            # that only makes favourites moves no file (U992).
+            # that only makes favourites or tags moves no file (U992).
             deletion_run.assert_files_answerable(cfg, copy)
     data = payload(planned)
     if not planned.anything:

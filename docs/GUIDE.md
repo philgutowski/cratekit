@@ -1502,7 +1502,8 @@ crate swipe apply
   favourites it and removes nothing. If All Favorites is missing or there
   are two, the whole pass refuses by name before the gate, the removals
   included, so one gate never half applies. The favourites are placed
-  first, then the rows removed, and the rehearsal does both on its copy; a
+  before any row is removed, after the vocal tags, and the rehearsal does
+  each on its copy; a
   pass stopped between the two finds the favourites already placed on its
   next run and applies their answers. A row already placed still has its
   answer applied. The genre Favorites are added as `favorites add` adds
@@ -1513,7 +1514,7 @@ crate swipe apply
   model (U999). `crate swipe apply` plans each row's latest waiting vocals
   answer into the same plan, digest and gate: Vocals adds the `vox` My Tag,
   with the gender the model's file tag names, whatever the score; No vocals
-  adds none. The tags are added after the favourites and before the genres
+  adds none. The tags are added first, before the favourites, the genres
   and the removals, through the same guarded commit
   `metadata mytags-vocals` uses, rehearsed on the copy and read back, and the
   answer reads `applied`. The model's score in the file is never written. An

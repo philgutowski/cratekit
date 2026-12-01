@@ -5,6 +5,7 @@ favourites home made, behind the one gate the removals use. D1 applies."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sqlite3
 from contextlib import closing
@@ -368,3 +369,68 @@ def test_the_renumbered_count_says_it_is_read_before_the_favourites_are_placed(
     said = shown["memberships renumbered"]
     assert isinstance(said, str) and said.endswith("before the favourites are placed; the rehearsal's count is the pass's")
     assert shown["rehearsal"]["memberships renumbered"] == int(said.split()[0]) + 1
+
+
+# The mutation table's zeros, each given the test that kills it
+
+
+def test_a_second_run_after_a_favourite_is_applied_opens_no_database(
+    home, db, tmp_path, offline, monkeypatch
+):
+    """An applied favorite is not waiting work, so the gate is not asked about it again."""
+    cfg = home
+    _ready(db, cfg)
+    _record(tmp_path, cfg, ("2", "favorite", "2026-11-20T10:00:00Z"))
+    assert _answer(_gated())[0] == int(ExitCode.OK)
+
+    def opened(*_args, **_kwargs):
+        raise AssertionError("a run with nothing waiting opened the database")
+
+    monkeypatch.setattr(rb_writer, "read_only_copy", opened)
+    code, out = drive(VERB)
+    assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
+
+
+def test_a_month_made_between_the_gate_and_the_write_refuses(home, db, tmp_path, offline):
+    """The placement's own identity is in the digest: a month playlist made beside All Favorites
+    after the gate moves the plan, and nothing is placed into it."""
+    cfg = home
+    _ready(db, cfg)
+    _record(tmp_path, cfg, ("2", "favorite", "2026-11-20T10:00:00Z"))
+    refused = _gated()
+    assert refused["cause"]["detail"]["shown"]["month playlists to create"] == ["2026-11"]
+    handle = rb_writer.open_db(Path(cfg.library.db_path), unlock=False, cfg=cfg)
+    try:
+        (source,) = [one for one in handle.get_playlist(Name=SOURCE) if not rb_writer.node_removed(one)]
+        handle.create_playlist("2026-11", parent=handle.get_playlist(ID=source.ParentID))
+        handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
+    before = _database(cfg)
+    code, out = _answer(refused)
+    assert out["cause"]["reason"] == "decision-stale", out
+    assert _database(cfg) == before and _live(cfg, "2026-11") == set()
+    assert _states(cfg) == {"2": (WAITING, "")}
+
+
+def test_a_placement_that_does_not_read_back_stops_before_any_row_leaves(
+    home, db, tmp_path, offline, monkeypatch
+):
+    cfg = home
+    _ready(db, cfg)
+    _record(tmp_path, cfg, ("1", "dislike", "2026-11-20T10:00:00Z"),
+            ("2", "favorite", "2026-11-20T10:01:00Z"))
+    refused = _gated()
+    real = backfill.apply
+
+    def unread(cfg_, *args, **kwargs):
+        done = real(cfg_, *args, **kwargs)
+        if cfg_.library.db_path != cfg.library.db_path:
+            return done
+        return dataclasses.replace(done, disagreements=("'All Favorites' lacks 1 row(s): 2",))
+
+    monkeypatch.setattr(backfill, "apply", unread)
+    code, out = _answer(refused)
+    assert out["cause"]["reason"] == "session-committed-unverified", out
+    assert "1" in _rows(cfg) and _file(cfg, "1").exists()
+    assert {state for state, _ in _states(cfg).values()} == {WAITING}
