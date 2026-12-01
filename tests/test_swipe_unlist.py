@@ -128,12 +128,12 @@ def test_the_identity_a_version_is_matched_by_comes_from_its_download_report():
     row = account_playlists.Row(
         position=1, state="owned",
         wanted=match.Wanted(artist="Probe", title="Dusk", ref="t1", isrc="ISRC1"),
-        paths=("/Volumes/DJ/Music/dusk.flac",),
+        paths=("Music/dusk.flac",),
     )
     found = [removed.Downloaded(account="pl-a", name="A", pass_name="p", job_id="j", rows=(row,))]
     recorded = [
-        store.OffAccount(1, "11", "Probe", "Dusk", "/Volumes/DJ/Music/dusk.flac", "s"),
-        store.OffAccount(2, "12", "Probe", "Dawn", "/Volumes/DJ/Music/dawn.flac", "s"),
+        store.OffAccount(1, "11", "Probe", "Dusk", "Music/dusk.flac", "s"),
+        store.OffAccount(2, "12", "Probe", "Dawn", "Music/dawn.flac", "s"),
     ]
     first, second = engine.versions(recorded, found)
     assert (first.wanted.ref, first.wanted.isrc) == ("t1", "ISRC1")
