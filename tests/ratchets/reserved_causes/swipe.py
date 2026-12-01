@@ -24,10 +24,14 @@ KEBAB_LITERALS = {
         'swipe-apply',
     ],
     'swipe/apply_cli.py': [
-        'swipe-apply-applied', 'swipe-apply-files-stayed', 'swipe-apply-genre-skipped',
+        'swipe-apply-applied',
+        'swipe-apply-energy-waits',  # 2026-12-01, U1024: an energy band whose file did not take.
+        'swipe-apply-files-stayed', 'swipe-apply-genre-skipped',
         'swipe-apply-genre-waits',  # 2026-12-01, U1000: a genre chosen whose file did not take.
         'swipe-apply-records-unreadable', 'swipe-apply-undone-after-removal',
     ],
+    # 2026-12-01, U1024: the energy answers' planner and its workflow.
+    'swipe/energies.py': ['swipe-apply-energy'],
     # 2026-12-01, U999: the vocals answers' planner, its workflow and its read back refusal.
     'swipe/vocals.py': [
         'session-committed-unverified', 'swipe-apply-vocals',

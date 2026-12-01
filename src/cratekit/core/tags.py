@@ -135,6 +135,11 @@ FIELDS: dict[str, TagSpec] = {
     "genrehand": TagSpec(
         "cratekitgenrehand", "TXXX:CratekitGenreHand", "----:com.apple.iTunes:CratekitGenreHand"
     ),
+    # U1024, the mark that the file's energy level was set by a person, a phone's
+    # band answer applied by ``swipe apply``. A mark, never a tempo.
+    "energyhand": TagSpec(
+        "cratekitenergyhand", "TXXX:CratekitEnergyHand", "----:com.apple.iTunes:CratekitEnergyHand"
+    ),
 }
 
 FLAC_SUFFIXES = (".flac",)

@@ -1,4 +1,4 @@
-"""U1023: a Low, Med or High energy answer from the phone, kept and not applied yet.
+"""U1023: a Low, Med or High energy answer from the phone, kept until a person applies it (U1024).
 
 Every name here is synthesized (D1): no real phone, track or path.
 """
@@ -117,20 +117,19 @@ def test_an_undo_leaves_an_energy_answer_alone(held):
     assert store.standing(held)["101"].energy.answer.answer_id == "e1"
 
 
-# ── nothing applies it yet ───────────────────────────────────────────────────
+# ── a person's pass applies it, the unattended one never (U1024) ─────────────
 
-def test_an_energy_answer_waits_and_says_u1024_applies_it():
+def test_an_energy_answer_waits_for_a_person_at_the_gate():
     for last in (None, store.UnattendedRun(run_id="r", outcome=auto_apply.APPLIED)):
         for on in (True, False):
-            assert auto_apply.said(last, on=on, kind="energy") == auto_apply.ENERGY_WAITS
-    assert "U1024" in auto_apply.ENERGY_WAITS
-    assert Kind.ENERGY not in auto_apply.APPLIED_KINDS
+            assert auto_apply.said(last, on=on, kind="energy") == auto_apply.BY_A_PERSON
+    assert Kind.ENERGY in auto_apply.APPLIED_KINDS
     assert Kind.ENERGY not in apply.UNATTENDED_KINDS
 
 
-def test_an_energy_answer_alone_is_no_work_for_a_pass(held):
+def test_an_energy_answer_is_work_for_a_person_and_none_for_the_unattended_pass(held):
     _record(held, _raw("e1", value="medium"))
-    assert apply.waiting_work(store.history(held), ()) is False
+    assert apply.waiting_work(store.history(held), ()) is True
     assert apply.unattended(store.history(held)) == ()
 
 
@@ -141,7 +140,7 @@ def test_verdicts_list_an_energy_answer_waiting_with_its_reason(library):  # noq
     assert code == int(ExitCode.OK), err or out
     (item,) = json.loads(out)["data"]["items"]
     assert (item["kind"], item["value"], item["state"]) == ("energy", "high", "waiting")
-    assert item["waits"] == auto_apply.ENERGY_WAITS
+    assert item["waits"] == auto_apply.BY_A_PERSON
 
 
 def test_swipe_plan_leaves_an_energy_answer_waiting(library):  # noqa: F811 - the fixture imported above
@@ -161,7 +160,7 @@ def test_the_phone_history_says_why_an_energy_answer_waits(served):  # noqa: F81
     assert sent.status == 200, sent.body
     (shown,) = _get(served, f"{API}/history", token).json()["answers"]
     assert (shown["kind"], shown["value"], shown["state"]) == ("energy", "medium", "waiting")
-    assert shown["reason"] == auto_apply.ENERGY_WAITS
+    assert shown["reason"] == auto_apply.BY_A_PERSON
 
 
 # ── the band the deal marks ──────────────────────────────────────────────────
