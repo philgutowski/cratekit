@@ -214,9 +214,10 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
         outcomes.append((local, remote, said))
         by_outcome[said].append(remote)
     unfiled = ""
-    if reserved.created:
+    if reserved.created or reserved.owes_filing:
         # FILED AT CREATION (U131), after the tracks, so a refused move leaves
-        # a whole playlist at the root for ``crate organize``. ANY FAILURE HERE
+        # a whole playlist at the root for ``crate organize``; or on the call
+        # that resumes one stopped before its filing (R-2191). ANY FAILURE HERE
         # IS A WARNING, never the export's: the write is done and recorded.
         try:
             unfiled = kinds.file_new(cfg, account, remote_id, KIND, planned.filing)
@@ -224,6 +225,12 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
             unfiled = exc.cause.message
         except Exception as exc:  # noqa: BLE001 - reported as the warning
             unfiled = f"{type(exc).__name__}: {exc}"
+        # TRIED, WHATEVER IT ANSWERED: a refused move is this call's warning,
+        # never a later export's, which no longer knows the gate's filing.
+        try:
+            ledger.settle_filing(cfg, reserved.key)
+        except Exception:  # noqa: BLE001, S110 - the filing's outcome is already said
+            pass
     return ExportReport(
         unfiled=unfiled,
         playlist_key=planned.playlist_key,
