@@ -414,22 +414,50 @@ def _vocals(ctx: Context, report: _Pass, cfg: config.Config) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _held(envelope: dict[str, Any]) -> set[str]:
+    """The check keys of every source whose write half refused for want of an export."""
+    not_queued = tail.summary_of(envelope).get("not_queued") or {}
+    return {f"sync.{source}" for source, reason in not_queued.items() if reason == OUTBOUND_UNASKED}
+
+
+def _failing(envelope: dict[str, Any]) -> list[dict[str, Any]]:
+    """The failing check rows ``envelope`` carries."""
+    data = envelope.get("data") or {}
+    checks = (data.get("checks") or ()) if isinstance(data, dict) else ()
+    return [c for c in checks if isinstance(c, dict) and c.get("status") == "fail"]
+
+
+def _queued_nothing(stop: tail.Stop) -> dict[str, Any]:
+    """``sync all``'s refusal read as its no op, when only the unasked write refused (U1014).
+
+    ``sync all`` raises its first refusal when it queued nothing, its report
+    whole under ``sources``. When that refusal is the favourites write half's,
+    which this verb never hands an export, and every failing row is that
+    half's, the pass queued nothing new and goes on as a no op. Anything else
+    is raised as it came.
+    """
+    cause = stop.error.cause
+    sources = (cause.detail or {}).get("sources")
+    if cause.reason != OUTBOUND_UNASKED or not isinstance(sources, dict):
+        raise stop
+    envelope: dict[str, Any] = {"outcome": str(Outcome.NO_OP), "data": sources}
+    held = _held(envelope)
+    queued = tail.summary_of(envelope).get("queued")
+    if not held or queued != 0:
+        raise stop
+    if any(check.get("key") not in held for check in _failing(envelope)):
+        raise stop
+    return envelope
+
+
 def _lift_failed_checks(report: _Pass, envelope: dict[str, Any]) -> None:
     """The pass's own failing checks, carried whole so a shortfall is read once.
 
     The favourites write half's refusal is left out and said once as a note,
     since it fails every pass by this verb's choice.
     """
-    data = envelope.get("data") or {}
-    not_queued = tail.summary_of(envelope).get("not_queued") or {}
-    held = {
-        f"sync.{source}"
-        for source, reason in not_queued.items()
-        if reason == OUTBOUND_UNASKED
-    }
-    for check in (data.get("checks") or ()) if isinstance(data, dict) else ():
-        if not isinstance(check, dict) or check.get("status") != "fail":
-            continue
+    held = _held(envelope)
+    for check in _failing(envelope):
         if check.get("key") in held:
             continue
         report.checks.append(dict(check))
@@ -562,9 +590,13 @@ def _sync(report: _Pass, cfg: config.Config) -> str | None:
     """Run ``sync all`` and return the pass's run, or None when there is none to take.
 
     When it queued nothing, a single earlier pass with open intake jobs is
-    taken; several are a person's choice and are named.
+    taken; several are a person's choice and are named. Nothing queued beside
+    the favourites write half's refusal alone is the same no op (U1014).
     """
-    envelope = tail.required(report, SYNC, ["sync", "all"])
+    try:
+        envelope = tail.required(report, SYNC, ["sync", "all"])
+    except tail.Stop as stop:
+        envelope = _queued_nothing(stop)
     _lift_failed_checks(report, envelope)
     summary = tail.summary_of(envelope)
     run_id = str(summary.get("run_id") or envelope.get("run_id") or "")

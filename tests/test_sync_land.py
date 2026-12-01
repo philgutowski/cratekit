@@ -27,6 +27,7 @@ from tests._sync_builders import exited, failed
 from tests.acquire_fakes import FAKE_ADAPTER, FAKE_DECLARATION, FakeAdapter, Landing, Script
 from tests.cli_drive import drive
 from tests.intake.test_workers import owned
+from tests.label_fakes import FakeCatalogue
 from tests.test_config import valid_data
 from tests.test_sync_all import (
     ShortHearts,
@@ -616,6 +617,83 @@ def test_the_outbound_hearts_write_stays_behind_its_own_gate(tmp_path, monkeypat
         c["key"] == "sync.land.sync" and "outbound hearts write is not this verb's" in c["detail"]
         for c in checks
     )
+
+
+#: Words only the favourites write half's refusal says, which a pass with
+#: nothing new must never hand on as its way forward (U1014).
+EXPORT_STEP = "export the collection from rekordbox"
+
+
+def _nothing_new(tmp_path, monkeypatch, fake: FakeCatalogue | None = None) -> config.Config:
+    """The full profile over an account with no new playlist and no heart."""
+    cfg, _script = _machine(tmp_path, monkeypatch, "full")
+    bind_hearts(monkeypatch, fake if fake is not None else FakeCatalogue(hearts=[]))
+    return cfg
+
+
+def test_nothing_new_beside_the_unasked_favourites_write_is_nothing_new(
+    tmp_path, monkeypatch, tail
+):
+    """U1014: the write half's refusal alone never stops a pass that queued nothing."""
+    _nothing_new(tmp_path, monkeypatch)
+
+    envelope = exited(drive(["sync", "land"]))
+
+    assert envelope["outcome"] == "no_op", envelope
+    rows = [c for c in envelope["data"]["checks"] if c["key"] == "sync.land.sync"]
+    assert [c["status"] for c in rows] == ["info", "info"], rows
+    assert "outbound hearts write is not this verb's" in rows[0]["detail"]
+    assert rows[1]["detail"].startswith("sync all queued nothing new under run")
+    assert EXPORT_STEP not in json.dumps(envelope)
+    assert tail.calls == [["sync", "all"]], "a pass with nothing new drove a step past sync all"
+
+
+def test_nothing_new_beside_the_unasked_write_continues_one_earlier_open_pass(
+    tmp_path, monkeypatch, tail
+):
+    cfg = _nothing_new(tmp_path, monkeypatch)
+    held = _enqueue(cfg, "intake.playlist", {"source": "pl-a", "run_id": "run-one"}, "101")
+
+    envelope = drive(["sync", "land"])[1]
+
+    assert _summary(envelope)["pass_run"] == "run-one", envelope
+    detail = json.dumps(envelope)
+    assert f"continuing the pass queued under run run-one, whose intake job(s) {held.job_id}" in detail
+    assert EXPORT_STEP not in detail
+
+
+def test_nothing_new_beside_the_unasked_write_names_several_earlier_passes(
+    tmp_path, monkeypatch, tail
+):
+    cfg = _nothing_new(tmp_path, monkeypatch)
+    runs = ["run-one", "run-two"]
+    for run_id in runs:
+        _enqueue(cfg, "intake.playlist", {"source": f"pl-{run_id}", "run_id": run_id}, "101")
+
+    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+
+    steps = envelope["pending_human_action"]["steps"]
+    assert steps == [f"continue one pass: crate sync land --pass-run {run}" for run in runs]
+    assert EXPORT_STEP not in json.dumps(envelope)
+
+
+class _HeartsDown(FakeCatalogue):
+    """An account whose hearts cannot be listed, so the read only half refuses too."""
+
+    def favourite_tracks(self):
+        raise RuntimeError("the favourites listing failed")
+
+
+def test_nothing_new_with_another_source_failing_beside_the_unasked_write_still_stops(
+    tmp_path, monkeypatch, tail
+):
+    _nothing_new(tmp_path, monkeypatch, _HeartsDown(hearts=[]))
+
+    envelope = failed(drive(["sync", "land"]))
+
+    assert envelope["outcome"] == "failed", envelope
+    assert "the favourites listing failed" in json.dumps(envelope)
+    assert tail.calls == [["sync", "all"]]
 
 
 def test_a_step_with_no_readable_envelope_is_a_defect_not_a_success(machine, monkeypatch):
