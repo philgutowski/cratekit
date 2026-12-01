@@ -474,12 +474,14 @@ CONTENT_ID` holds a row out, given again on the run that applies. A row is
 left and named when it has left the collection, rekordbox has not analysed it,
 its title has no head and rekordbox did not give both a key and a tempo, its
 title has no head at the front but ends like one, so the stamp is refused
-(`head-at-end`), or holds nothing after the lossy marker (`no-head`), its title
+(`head-at-end`), or otherwise cannot be stamped, such as one holding nothing
+after the lossy marker (`no-head`), its title
 has no head this engine reads but begins, after any bracketed marker, with a
-key and a tempo spaced as the engine writes them, such as `13A - 124 - Alpha`,
+key and a tempo spaced as the engine writes them, its letter upper case, such
+as `13A - 124 - Alpha`,
 `06A - 124` or `[MP3] 8A - 125 - Alpha` (`head-unread`, rather than given a
-second head; a head in another spacing, such as `8A - 125 Kilo`, is not
-recognised and is still stamped), its head could not be read back
+second head; a head in another spacing or case, such as `8A - 125 Kilo` or
+`13a - 124 - Romeo`, is not recognised and is still stamped), its head could not be read back
 once built, rekordbox gave neither a key nor a
 tempo, its file's path resolves to no file on this machine or the file is
 missing or unreadable, its file lies outside the library root, through a
@@ -506,7 +508,8 @@ and records exactly as a pass does, any two of `--pass`, `--session` and
 correct whose file is not, and left by reason), so the size of the write is
 read before it is approved; the answer carries the same counts in
 `data.totals.changes`. It reads no intake tree. A row whose ID is stored as
-bytes cannot be read and is said under `adopt-rows-unread`. Rows rekordbox has not
+bytes cannot be read and is said under `adopt-rows-unread` beside the rows
+planned, or under `adopt-scope-empty` when no other row is active. Rows rekordbox has not
 analysed are left `not-analysed`, never guessed; run it after rekordbox has
 analysed the collection. The run's session record
 keeps each file's old title and key tag beside the database capture; a restore

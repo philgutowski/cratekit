@@ -288,6 +288,10 @@ def test_the_empty_library_scope_is_said_on_the_answer():
         pytest.param("2A - 3 - Alpha", "", id="a-one-digit-tempo"),
         pytest.param("123A - 124 - Alpha", "", id="three-key-digits"),
         pytest.param("8A - 1250 - Alpha", "", id="four-tempo-digits"),
+        # A head at the end is the refusal's to name, never a reason to skip the stamp.
+        pytest.param("Type-2B-10", "", id="ends-like-a-head"),
+        pytest.param(" 13A - 124 - Alpha", "", id="a-leading-blank"),
+        pytest.param("13A-124 - Alpha", "", id="unspaced-upper"),
     ],
 )
 def test_a_title_s_unread_head_is_named(title, reason):

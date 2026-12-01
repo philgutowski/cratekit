@@ -36,9 +36,9 @@ by the same rules.
 A TITLE WHOSE HEAD THIS ENGINE CANNOT READ IS NAMED (U1018, R-1986, R-1989): a
 key and tempo at its front, spaced as the engine writes them, that the parser
 does not read leaves it ``head-unread`` rather than stamped again, and a stamp
-refused for a head at its end is named ``head-at-end``. A head in another
-spacing or behind another marker is not recognised and is still stamped (R-1986
-holds for it). A file outside the library root, by a prefix rule or a path
+refused while the title ends like a head is named ``head-at-end``. A head in
+another spacing or case, or behind a marker not in square brackets, is not
+recognised and is still stamped (R-1986 holds for it). A file outside the library root, by a prefix rule or a path
 that climbs out of it, is left ``outside-root`` by adoption's own test (U956).
 
 Layer: modules. It opens no database of its own and names no verb.
@@ -115,7 +115,8 @@ HEAD_UNREAD = "head-unread"
 #: A title with no head at its front that ends like one (R-1989), named apart from
 #: ``no-head`` (U1018).
 HEAD_AT_END = "head-at-end"
-#: A file a prefix rule resolves outside the library root, left as adoption leaves it (U956).
+#: A file outside the library root, by a prefix rule or a path that climbs out of it,
+#: left as adoption leaves it (U956).
 OUTSIDE_ROOT = "outside-root"
 
 OUTCOMES: tuple[str, ...] = (
@@ -174,9 +175,10 @@ def unread_head(title: str, *, template: NameTemplate) -> str:
 
 
 def refused_stamp(title: str, *, template: NameTemplate) -> str:
-    """Why :func:`stamp_head` refused a title with no head: ``head-at-end`` for one
-    that ends like a head (R-1989), else ``no-head``. Names the refusal, never
-    decides it."""
+    """Why :func:`stamp_head` refused a title with no head: ``head-at-end`` when the
+    title ends like a head, read loosely, the usual cause (R-1989), else
+    ``no-head``. Names a refusal already made, never decides one, so a title
+    refused for another cause that also ends like a head reads ``head-at-end``."""
     _leading, trailing = _shapes(template)
     return HEAD_AT_END if trailing.search(title) else NO_HEAD
 
