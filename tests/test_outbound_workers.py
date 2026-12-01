@@ -1734,9 +1734,27 @@ def test_a_created_playlist_whose_first_add_is_rejected_is_filed_on_the_resume(q
     assert account.folders_created == ["Exports"]
     assert account.moves == [("pl-1", "folder-1")]
     assert resumed["data"]["progress"]["outbound"]["unfiled"] == []
-    # Tried once: a later export of the same crate files nothing again.
-    _done(queue(account))
+    # Tried once: a later export of the same crate files nothing and warns nothing.
+    later = _done(queue(account))
     assert account.moves == [("pl-1", "folder-1")]
+    assert later["data"]["progress"]["outbound"]["unfiled"] == []
+
+
+def test_a_refused_move_is_settled_so_a_later_export_warns_nothing(queue):
+    """R-2191: the filing is tried once; its refusal is that export's warning alone."""
+    account = fake(1, 2, 3)
+    real = account.move_to_folder
+
+    def refused(*_args):
+        raise RuntimeError("the provider refused the move")
+
+    account.move_to_folder = refused
+    first = _done(queue(account))
+    assert first["data"]["progress"]["outbound"]["unfiled"] != []
+    account.move_to_folder = real
+    real("pl-1", "folder-1")  # filed by hand, as ``crate organize`` would
+    later = _done(queue(account))
+    assert later["data"]["progress"]["outbound"]["unfiled"] == []
 
 
 def test_a_changed_exports_folder_makes_the_old_answer_stale(exported, monkeypatch):

@@ -221,11 +221,16 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
         # IS A WARNING, never the export's: the write is done and recorded.
         try:
             unfiled = kinds.file_new(cfg, account, remote_id, KIND, planned.filing)
-            ledger.settle_filing(cfg, reserved.key)
         except CratekitError as exc:
             unfiled = exc.cause.message
         except Exception as exc:  # noqa: BLE001 - reported as the warning
             unfiled = f"{type(exc).__name__}: {exc}"
+        # TRIED, WHATEVER IT ANSWERED: a refused move is this call's warning,
+        # never a later export's, which no longer knows the gate's filing.
+        try:
+            ledger.settle_filing(cfg, reserved.key)
+        except Exception:  # noqa: BLE001, S110 - the filing's outcome is already said
+            pass
     return ExportReport(
         unfiled=unfiled,
         playlist_key=planned.playlist_key,

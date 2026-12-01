@@ -87,14 +87,14 @@ new = '''    if reserved.created:'''
 
 [[rows]]
 id = "M9_filing_never_settled"
-description = "export.apply: the owed filing is never settled, so every later export of the crate files it again"
+description = "export.apply: the owed filing is never settled, so a later export of the crate warns it was left unfiled"
 file = "src/cratekit/modules/outbound/export.py"
 surface = "user"
 tests = ["tests/test_outbound_workers.py", "tests/test_outbound_export_batches.py", "tests/test_account_binding_jobs.py"]
 old = '''            ledger.settle_filing(cfg, reserved.key)
-'''
+        except Exception:'''
 new = '''            pass
-'''
+        except Exception:'''
 
 [[rows]]
 id = "M10_creation_owes_nothing"
