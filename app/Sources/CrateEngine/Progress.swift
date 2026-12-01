@@ -117,7 +117,7 @@ public struct SyncProgress: Equatable, Sendable {
         if endedWith != nil { return }
         if line.allSatisfy({ $0.isWhitespace }) { return }
         guard let event = ProgressEvent.decode(line) else {
-            skipped += 1
+
             return
         }
         last = event
