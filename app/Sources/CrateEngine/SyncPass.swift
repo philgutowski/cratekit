@@ -76,7 +76,7 @@ public enum SyncAvailability: Equatable, Sendable {
 
     /// The pass the night record leaves waiting at the acknowledgment, if any.
     static func passToContinue(_ night: Readable<NightPass>?) -> String? {
-        guard case .value(let pass)? = night, pass.outcome == nightWaitingAtAcknowledgment,
+        guard case .value(let pass)? = night, pass.outcome == "never",
             let run = pass.passRun, !run.isEmpty
         else { return nil }
         return run
