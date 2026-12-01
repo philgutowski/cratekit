@@ -147,10 +147,15 @@ below.
 writes `main` at any hour:
 
 1. Start from a fresh `main`: `git checkout main && git pull --ff-only`.
-2. **A run and its record** (most attended cards): do the run, write the
-   record (`docs/cutover.md` or the card's own file), commit on `main`, then
-   `git pull` (a merge, never a rebase or a force) and push. Records are
-   append only and per sitting, so a merge of them is clean.
+2. **A run and its record** (most attended cards): do the run and write the
+   record (`docs/cutover.md` or the card's own file). Records reach `main`
+   by a record branch and its pull request, merged by the session once its
+   checks pass, as sittings 112 and 113 did, matching Phillip's rule of a
+   pull request per change: the branch is cut from a fresh `main`, takes the
+   sitting's records, merges `origin/main` in when it moved (a merge, never
+   a rebase or a force), and is merged as a merge commit; a card's Progress
+   comment and its close follow that merge. Records are append only and per sitting, so
+   a merge of them is clean.
 3. **A run that shows code must change:** do not fix it locally. File a card
    with the `file-card` skill, carrying what the run showed, and let the cloud
    build it. Only a card that cannot be built without the machine is built
