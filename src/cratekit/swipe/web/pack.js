@@ -11,10 +11,15 @@ import * as api from "./api.js";
 export const PACK_SIZE = 100;
 /** How many tracks one deal asks for. */
 export const DEAL_SIZE = 6;
+/** How many one deal asks for while Fill now packs for a trip: the contract's largest. */
+export const FILL_DEAL_SIZE = 50;
+/** The sizes the History sheet offers; a thousand clips are about 450 MB. */
+export const PACK_SIZES = [100, 300, 600, 1000];
+/** Where the chosen size is kept; app.js writes it, this file only reads it. */
+export const SIZE_KEY = "swipe.packSize";
 /** The outcomes of an answers reply that say the Mac holds the answer. */
 export const READ_BACK = new Set(["recorded", "already recorded"]);
 
-const SIZE_KEY = "swipe.packSize";
 const DB_NAME = "swipe-pack";
 const STORE = "tracks";
 
@@ -175,14 +180,33 @@ export class Pack {
   /** Deal from the Mac until the pack holds its size of this source. Resolves at the
    * next deal stored, `{added}`, or with `{error}`, or `{added: 0, exhausted}` when
    * the Mac has nothing more, or `{added: 0}` when the pack is already full. */
-  topUp(source) {
+  topUp(source, dealSize = DEAL_SIZE) {
     if (this.run && this.run.source !== source) this.run.stop = true;
     const run = !this.run || this.run.stop ? this.start(source) : this.run;
+    // Fill now joins a top up already running and makes its deals larger.
+    run.count = Math.max(run.count, dealSize);
     return new Promise((resolve) => run.waiters.push(resolve));
   }
 
+  /** Fill now: deal in fifties until the pack holds its size of this source, telling
+   * `onProgress` how many it holds after each deal. Resolves with why it stopped:
+   * `full`, `exhausted` (the Mac has no more), `refused` (the browser's space), or
+   * `error` with the Mac's refusal or its silence (status 0). */
+  async fill(source, onProgress = () => {}) {
+    for (;;) {
+      const result = await this.topUp(source, FILL_DEAL_SIZE);
+      const held = await this.unanswered(source).catch(() => 0);
+      onProgress(held);
+      if (result.added) continue;
+      if (result.error) return { held, stop: "error", error: result.error };
+      if (this.cap) return { held, stop: "refused" };
+      if (result.exhausted || this.exhausted.has(source)) return { held, stop: "exhausted" };
+      return { held, stop: "full" };
+    }
+  }
+
   start(source) {
-    const run = { source, stop: false, waiters: [] };
+    const run = { source, stop: false, waiters: [], count: DEAL_SIZE };
     const tell = (result) => {
       const waiting = run.waiters;
       run.waiters = [];
@@ -190,9 +214,14 @@ export class Pack {
     };
     this.run = run;
     (async () => {
+      // Yield first, so the caller's waiter is in place before a run with nothing
+      // to deal ends and tells nobody.
+      await null;
       try {
-        while (!run.stop && !this.exhausted.has(source) && await this.wants(source)) {
-          const added = await this.dealOnce(source, run);
+        let short;
+        while (!run.stop && !this.exhausted.has(source) && (short = await this.short(source)) > 0) {
+          // A fill's fifty shrinks to what the pack is short of, never below an ordinary deal.
+          const added = await this.dealOnce(source, run, Math.min(run.count, Math.max(short, DEAL_SIZE)));
           tell({ added, exhausted: this.exhausted.has(source) });
           if (added) this.onChange();
         }
@@ -206,15 +235,16 @@ export class Pack {
     return run;
   }
 
-  /** Whether the pack is short of its size of this source, and has the space for more. */
-  async wants(source) {
+  /** How many tracks of this source the pack is short of its size, 0 when it is
+   * full or the browser has refused it more space. */
+  async short(source) {
     const rows = await this.rows();
-    if (this.cap && rows.length >= this.cap) return false;
-    return rows.filter((row) => row.source === source && !row.answer).length < this.size();
+    if (this.cap && rows.length >= this.cap) return 0;
+    return Math.max(0, this.size() - rows.filter((row) => row.source === source && !row.answer).length);
   }
 
-  async dealOnce(source, run) {
-    const reply = await api.deal(DEAL_SIZE, source);
+  async dealOnce(source, run, count) {
+    const reply = await api.deal(count, source);
     const have = new Set((await this.rows()).map((row) => row.content_id));
     const fresh = (reply.tracks || []).filter((t) => t && t.content_id && !have.has(String(t.content_id)));
     if (!fresh.length) { this.exhausted.add(source); return 0; }

@@ -93,6 +93,7 @@
     <section id="screen-source" class="screen sheet" aria-labelledby="source-title">
       <header class="sheet-head"><h2 id="source-title">Where tracks come from</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
       <div class="sheet-body">
+        <p id="loaded-note" class="quiet loaded" role="status"></p>
         <button class="choice" type="button" data-playlist=""><strong>Whole library</strong><small>At random, never judged first</small></button>
         <p class="section-label">Playlists</p>
         <ul id="tree" class="tree"></ul>
@@ -103,9 +104,18 @@
     <section id="screen-history" class="screen sheet" aria-labelledby="history-title">
       <header class="sheet-head"><h2 id="history-title">History</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
       <div class="sheet-body">
+        <p class="section-label">Tracks to carry offline</p>
+        <div id="pack-sizes" class="sizes" role="group" aria-label="Tracks to carry offline">
+          <button type="button" data-size="100">100</button>
+          <button type="button" data-size="300">300</button>
+          <button type="button" data-size="600">600</button>
+          <button type="button" data-size="1000">1000</button>
+        </div>
+        <button id="pack-fill" class="choice" type="button"><strong>Fill now</strong><small>Keep the app open until it reads Ready offline</small></button>
+        <p id="storage-note" class="quiet" role="status"></p>
+        <p class="section-label">Answers</p>
         <ul id="history-list" class="history"></ul>
         <p id="history-note" class="quiet"></p>
-        <p id="storage-note" class="quiet"></p>
       </div>
     </section>
 
