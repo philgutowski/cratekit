@@ -77,8 +77,9 @@ def record(ctx: Any) -> Envelope:
     )
 
 
-def _shown(recorded: answers.Recorded) -> dict[str, Any]:
+def _shown(recorded: answers.Recorded, by: Any = None, waits: str | None = None) -> dict[str, Any]:
     answer = recorded.answer
+    found = by.get(recorded.arrival) if by else None
     return {
         "arrival": recorded.arrival, "phone": answer.phone, "id": answer.answer_id,
         "content_id": answer.content_id, "artist": answer.artist, "title": answer.title,
@@ -86,6 +87,9 @@ def _shown(recorded: answers.Recorded) -> dict[str, Any]:
         "phone_time": answer.phone_time, "state": str(recorded.state),
         "reason": recorded.reason, "retracts": recorded.retracts,
         "undone_by": recorded.undone_by,
+        # U994: who applied it, on which run and when; why a waiting one waits.
+        "applied_by": found.to_json() if found is not None else None,
+        "waits": waits if recorded.state is answers.State.WAITING else None,
     }
 
 
@@ -94,8 +98,13 @@ def verdicts(ctx: Any) -> Envelope:
     ``unresolved`` counts those still waiting, whatever ``--state`` shows."""
     cfg = config.load()
     wanted = answers.State(ctx.args.state) if ctx.args.state else None
+    from cratekit.swipe import auto_apply
+
     with store.open_store(cfg) as held:
         rows = store.history(held)
+        by = store.applied_by(held)
+        last = store.last_run(held)
+    on = cfg.swipe.auto_apply
     order = {state: index for index, state in enumerate(answers.State)}
     shown = sorted(
         (r for r in rows if wanted is None or r.state is wanted),
@@ -103,7 +112,13 @@ def verdicts(ctx: Any) -> Envelope:
     )
     waiting = sum(1 for r in rows if r.state is answers.State.WAITING)
     return ctx.envelope(
-        data={"queue": QUEUE, "items": [_shown(r) for r in shown], "unresolved": waiting}
+        data={
+            "queue": QUEUE,
+            "items": [
+                _shown(r, by, auto_apply.said(last, on=on, kind=str(r.answer.kind))) for r in shown
+            ],
+            "unresolved": waiting,
+        }
     )
 
 
@@ -121,7 +136,10 @@ def payload(planned: Any) -> dict[str, Any]:
         "items": [{"action": one.answer, **one.identity()} for one in planned.answers],
         "totals": {
             "count": len(planned.answers),
-            **{kind: planned.count(kind) for kind in (plan.OFFERED, plan.KEPT, plan.LEFT, plan.NO_EFFECT)},
+            **{
+                kind: planned.count(kind)
+                for kind in (plan.OFFERED, plan.MARKED, plan.KEPT, plan.LEFT, plan.NO_EFFECT)
+            },
             "memberships renumbered": planned.renumbered,
         },
         "chunk": None,
@@ -136,6 +154,7 @@ def plan_verb(ctx: Any) -> Envelope:
     cfg = config.load()
     with store.open_store(cfg) as held:
         dislikes = plan.waiting_dislikes(store.history(held))
+        context = store.read_context(held, cfg)
     if not dislikes:
         return ctx.envelope(data=payload(plan.digested(plan.SwipePlan())), outcome=Outcome.NO_OP)
     declared = active_taxonomy.load(cfg)
@@ -143,6 +162,7 @@ def plan_verb(ctx: Any) -> Envelope:
     records, _unreadable = session.scan_log(cfg)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         planned = plan.plan_swipe(
-            cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes
+            cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes,
+            context=context,
         )
     return ctx.envelope(data=payload(planned))

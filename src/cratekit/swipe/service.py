@@ -8,15 +8,23 @@ but a clip and a cover. The app's own files are served from the package.
 
 **Who may ask.** Every route under the prefix but the pairing exchange needs a
 paired phone's token, compared in constant time, and a missing, wrong or
-revoked token gets one answer, 401, the same bytes for each. Wrong pairing
+revoked token gets one answer, 401, the same bytes for each.
+
+**Applying on its own** (U994). With ``swipe.auto_apply`` on, each batch
+recorded kicks :class:`cratekit.swipe.auto_apply.Runner`, which runs
+``crate swipe apply --unattended`` and answers its gate as ``app``, one run at a
+time, after the reply is sent. The history says beside each waiting answer why
+it waits, and beside each applied one who applied it, on which run and when. Wrong pairing
 codes are counted twice: in the store, where five spend a code, and here, where
 ten in ten minutes answer 429 to every exchange until the window passes.
 
 **Where it listens.** The loopback address and nothing else: there is no
 option to listen anywhere else, and Tailscale's own HTTPS front is what a phone
 reaches. **What it touches.** The answers store, the clip cache read only, and
-the database through a read only copy, by way of the deal verbs' engine. It opens no database for writing, starts or stops no rekordbox
-process, and calls no outside service. A clip or cover is the file the cache's
+the database through a read only copy, by way of the deal verbs' engine. Its
+routes open no database for writing; only the unattended run does, through
+``swipe apply``'s own write handle. It starts or stops no rekordbox process,
+and calls no outside service. A clip or cover is the file the cache's
 index names, served only if it resolves to a file directly in the cache folder.
 
 ``App.handle`` is the whole of it, a request in and a ``Response`` out, so the
@@ -36,6 +44,7 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -44,7 +53,7 @@ from urllib.parse import parse_qs, urlsplit
 from cratekit.cli.output import timestamp
 from cratekit.core import active_taxonomy, config
 from cratekit.core.cause import CratekitError
-from cratekit.swipe import answers, clips, phones, store
+from cratekit.swipe import answers, auto_apply, clips, phones, rules, store
 
 #: The routes' version and the prefix every route but the app's files is under.
 VERSION = 1
@@ -136,6 +145,16 @@ def _bad(message: str, code: str = REQUEST_INVALID) -> _Refused:
     return _Refused(_error(400, code, message))
 
 
+def swipes(context: rules.Context, phone: str) -> dict[str, str]:
+    """What this phone's like and dislike do now, for the app to say on the card (U1003).
+    Read only: no route changes a cap or a setting."""
+    cap = context.cap(phone)
+    return {
+        "like": rules.does(answers.Kind.LIKE, context.settings, cap),
+        "dislike": rules.does(answers.Kind.DISLIKE, context.settings, cap),
+    }
+
+
 def _whole(query: Mapping[str, list[str]], name: str, default: int, top: int) -> int:
     """A query's whole number from 1 to ``top``, or its default when absent."""
     given = query.get(name)
@@ -202,6 +221,7 @@ class App:
     def __init__(
         self, cfg: config.Config, *, web_root: Path | None = None,
         now: Callable[[], datetime] | None = None, clock: Callable[[], float] | None = None,
+        runner: auto_apply.Runner | None = None, wiring: auto_apply.Wiring | None = None,
     ) -> None:
         self.cfg = cfg
         self.web_root = web_root or WEB_ROOT
@@ -209,6 +229,12 @@ class App:
         self._now = now or (lambda: datetime.now(timezone.utc))
         self._limit = _Limit(clock or time.monotonic)
         self.served = 0
+        #: The unattended applier, read from the setting when the service starts
+        #: (U994), wired to the dispatcher by the verb's own layer.
+        self.runner = runner if runner is not None else (
+            auto_apply.Runner(cfg, partial(auto_apply.run_once, wiring=wiring))
+            if cfg.swipe.auto_apply and wiring is not None else None
+        )
 
     # ── the one entry point ──────────────────────────────────────────────────
 
@@ -314,7 +340,9 @@ class App:
                 "clip": f"{PREFIX}/clip/{row}",
                 "cover": f"{PREFIX}/cover/{row}" if cover else None,
             })
-        return _reply(200, {"left": left, "tracks": tracks})
+        with store.open_store(self.cfg) as held:
+            context = store.read_context(held, self.cfg)
+        return _reply(200, {"left": left, "tracks": tracks, "swipes": swipes(context, phone)})
 
     def _file(self, content_id: str, which: str) -> Response:
         found = cached(self.folder, content_id, which)
@@ -350,19 +378,36 @@ class App:
                        "swipe-batch-invalid")
         with store.open_store(self.cfg) as held:
             replies = store.record(held, parsed, now=timestamp())
+        if self.runner is not None:
+            # After the batch is recorded, never before: the run reads it from the store.
+            self.runner.kick()
         return _reply(200, {"results": [r.to_json() for r in replies]})
 
     def _history(self, *, phone: str, query: Mapping[str, list[str]], **_ignored: Any) -> Response:
         limit = _whole(query, "limit", HISTORY_DEFAULT, HISTORY_MAX)
         with store.open_store(self.cfg) as held:
             rows = store.phone_history(held, phone, limit)
+            last = store.last_run(held)
+            by = store.applied_by(held)
         shown = [{
             "id": r.answer.answer_id, "content_id": r.answer.content_id,
             "artist": r.answer.artist, "title": r.answer.title, "kind": str(r.answer.kind),
             "value": r.answer.value, "phone_time": r.answer.phone_time,
-            "state": str(r.state), "reason": r.reason,
+            "state": str(r.state), "reason": self._reason(r, last, by),
         } for r in rows]
         return _reply(200, {"answers": shown})
+
+    def _reason(self, row: answers.Recorded, last: store.UnattendedRun | None,
+                by: Mapping[int, store.AppliedBy]) -> str:
+        """The store's reason, or for a waiting answer why it waits, and for an applied
+        one who applied it, on which run and when (U994)."""
+        if row.state is answers.State.WAITING:
+            waits = auto_apply.said(last, on=self.runner is not None, kind=str(row.answer.kind))
+            return row.reason if waits is None else waits
+        found = by.get(row.arrival)
+        if row.state is answers.State.APPLIED and found is not None:
+            return f"applied by {found.actor} on run {found.run_id} at {found.applied_at}"
+        return row.reason
 
     # ── the app's own files ──────────────────────────────────────────────────
 

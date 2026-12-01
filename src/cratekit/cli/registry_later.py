@@ -1002,7 +1002,10 @@ LATER_VERBS: tuple[Entry, ...] = (
     ),
     Entry(
         name="swipe.plan",
-        summary="say what each row's standing dislike would do: offered for removal, kept and by what, or left",
+        summary=(
+            "say what each row's standing dislike would do: offered for removal, marked, "
+            "kept and by what, or left"
+        ),
         module="cratekit.swipe.cli", builder="build_plan", handler_key="swipe.plan",
         # U990. A plan only: a read only copy of the database, nothing written,
         # no gate; ``swipe apply`` (U991) removes what it offers.
@@ -1014,8 +1017,9 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "take each disliked track swipe plan offers out of the rekordbox collection, "
             "its file into the Trash and its version tombstoned, give each row the vox My Tag "
-            "a vocals answer decides, make each swiped up track a favourite, and give each the "
-            "genre chosen on the phone, rehearsed first and behind one gate"
+            "a vocals answer decides, make each swiped up track a favourite, give each the "
+            "genre chosen on the phone, and keep Liked and Disliked as the settings and the "
+            "phones' caps say, rehearsed first and behind one gate"
         ),
         module="cratekit.swipe.apply_cli", builder="build_apply", handler_key="swipe.apply",
         module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
@@ -1032,7 +1036,8 @@ LATER_VERBS: tuple[Entry, ...] = (
                 prompt=(
                     "Apply these answers: the disliked tracks out of the collection and into "
                     "the Trash, the vocals answers' My Tags, the swiped up tracks made "
-                    "favourites, and the genres chosen?"
+                    "favourites, the genres chosen, and Liked and Disliked kept as the answers "
+                    "stand?"
                 ),
                 #: Explicit (R34): a removal from the collection and a move to the Trash,
                 #: the favourites placed (U992) and the genres chosen (U1000), in one plan.
@@ -1098,7 +1103,7 @@ LATER_VERBS: tuple[Entry, ...] = (
     # ── The swipe app's service and its paired phones (U993) ───────────────
     Entry(
         name="swipe.pair",
-        summary="show a short lived code a phone exchanges once for its token",
+        summary="show a short lived code a phone exchanges once for its token, with its cap",
         module="cratekit.swipe.serve_cli", builder="build_pair", handler_key="swipe.pair",
         module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
         #: Only the module's own store, never the database or a file.
@@ -1106,7 +1111,7 @@ LATER_VERBS: tuple[Entry, ...] = (
     ),
     Entry(
         name="swipe.phones",
-        summary="list the paired phones, or revoke one for good",
+        summary="list the paired phones and their caps, change a cap, or revoke one for good",
         module="cratekit.swipe.serve_cli", builder="build_phones", handler_key="swipe.phones",
         module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
         #: Only the module's own store, never the database or a file.
@@ -1116,12 +1121,17 @@ LATER_VERBS: tuple[Entry, ...] = (
         name="swipe.serve",
         summary=(
             "serve the phone app and its routes to paired phones on the loopback address, "
-            "for Tailscale's HTTPS front, until stopped"
+            "for Tailscale's HTTPS front, until stopped; or, on macOS, install, uninstall or "
+            "show a launchd login item that keeps it running"
         ),
-        module="cratekit.swipe.serve_cli", builder="build_serve", handler_key="swipe.serve",
+        module="cratekit.cli.swipe_login", builder="build_serve", handler_key="swipe.serve",
         module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
         #: Only the module's own store; the database is read through a copy and
-        #: the clip cache read only.
+        #: the clip cache read only. With swipe.auto_apply on, its unattended run
+        #: dispatches swipe.apply, which writes under that verb's own entry,
+        #: guards and gate (U994), never under this one. The login item flags
+        #: (U1008) write only the person's own LaunchAgents plist and its log, as
+        #: schedule install does.
         writes=frozenset(),
         doctor_checks=("library.mounted", "rekordbox.closed"),
     ),

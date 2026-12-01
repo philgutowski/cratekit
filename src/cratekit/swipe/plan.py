@@ -6,6 +6,8 @@ the first answer that holds:
 * ``no effect, already removed``: the row is gone or marked removed;
 * ``left, not the track the phone was shown``: its artist, title or file
   location differs from what the phone was dealt;
+* ``marked``: the weaker of ``swipe.dislike`` and its phone's cap says
+  ``mark`` (U1003), so it removes nothing and the row joins Disliked;
 * ``left, two rows claim its file``, or its file resolves to no row of its own;
 * ``kept, in a playlist of yours``, naming each playlist;
 * ``kept, named by a table rekordbox's removal was never measured on``;
@@ -13,7 +15,7 @@ the first answer that holds:
 
 A PLAYLIST OF YOURS is a live membership outside every tree Cratekit made: the
 intake tree, the routing tree with its genre folders and their Favorites, every
-recorded twin of an account playlist, and the favourites home with the dated
+recorded twin of an account playlist, Liked and Disliked (U1003), and the favourites home with the dated
 playlists beside it that a favourites placement recorded making (R-2239). A
 playlist beside All Favorites named like a month, ``Undated`` or a quarter that
 no session record says Cratekit made is a person's: the name alone proves
@@ -42,7 +44,7 @@ from cratekit.core import config, locations, rb_writer, session, taxonomy, tree_
 from cratekit.core.cause import CratekitError, Remedy, refuse
 from cratekit.favorites import placeholders, placement
 from cratekit.intake import set_playlist
-from cratekit.swipe import answers
+from cratekit.swipe import answers, rules
 from cratekit.sync import removed
 from cratekit.write import trees
 
@@ -53,6 +55,8 @@ NO_EFFECT = str(answers.State.NO_EFFECT)
 LEFT = removed.LEFT
 KEPT = removed.KEPT
 OFFERED = removed.OFFERED
+#: U1003. A dislike the settings or its phone's cap only let mark.
+MARKED = "marked"
 
 #: Why, as the screen says it.
 ALREADY_REMOVED = "already removed"
@@ -61,6 +65,9 @@ TWO_ROWS = "two rows claim its file"
 NOT_ITS_FILE = "its file resolves to no row of its own"
 IN_YOURS = removed.IN_YOURS
 UNMEASURED = removed.UNMEASURED
+#: Why a marked dislike stays, and the reason it settles ``kept`` with, which
+#: the Disliked mirror reads back to know the dislike was marked.
+MARKED_WHY = "marked, so it stays in the collection and sits in Disliked"
 
 INCOMPLETE = "swipe-plan-incomplete"
 
@@ -188,13 +195,16 @@ def own_nodes(
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
     records: Sequence[session.SessionRecord],
+    swiped: Iterable[str] = (),
 ) -> frozenset[str]:
-    """Every playlist node Cratekit made, by id; a node in doubt is not among them."""
+    """Every playlist node Cratekit made, by id; a node in doubt is not among them.
+    ``swiped`` is every playlist the answers store records making to mirror the answers."""
     return frozenset().union(
         removed.tree_nodes(db, declared.intake.id, registry),
         removed.tree_nodes(db, declared.tree.id, registry),
         *removed.recorded_twins(records).values(),
         _favourites_nodes(db, declared, records),
+        {str(one) for one in swiped},
     )
 
 
@@ -295,8 +305,14 @@ def plan_swipe(
     registry: tree_registry.Registry,
     records: Sequence[session.SessionRecord],
     dislikes: Sequence[answers.Recorded],
+    context: rules.Context | None = None,
 ) -> SwipePlan:
-    """Answer every waiting dislike against the library as it is now. Reads, writes nothing."""
+    """Answer every waiting dislike against the library as it is now. Reads, writes nothing.
+
+    ``context`` is the settings, the caps and the recorded playlists, read when the
+    pass plans (U1003); none is the shipped values with no phone capped.
+    """
+    context = context or rules.Context()
     planned: list[Planned] = []
     standing: list[Planned] = []
     for recorded in dislikes:
@@ -307,6 +323,8 @@ def plan_swipe(
             planned.append(replace(one, answer=NO_EFFECT, why=ALREADY_REMOVED))
         elif not _shown(answer, row):
             planned.append(replace(one, answer=LEFT, why=NOT_SHOWN))
+        elif rules.does(answer.kind, context.settings, context.cap(answer.phone)) == rules.MARK:
+            planned.append(replace(one, answer=MARKED, why=MARKED_WHY))
         else:
             planned.append(one)
             standing.append(one)
@@ -314,7 +332,10 @@ def plan_swipe(
         resolve = set_playlist.collection_rows(cfg, db)
         ids = [one.content_id for one in standing]
         members = held_memberships(db, ids)
-        own = own_nodes(db, declared=declared, registry=registry, records=records)
+        own = own_nodes(
+            db, declared=declared, registry=registry, records=records,
+            swiped=(one for ids in context.playlists.values() for one in ids),
+        )
         unmeasured = rb_writer.CollectionRemoval.held(db, ids)
         answered = {
             one.arrival: _answer(
