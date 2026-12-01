@@ -13,8 +13,8 @@ second writer. THE GENRES CHOSEN ON THE PHONE (U1000) are planned by
 
 THE ORDER, each step one the next run can tell it reached:
 
-0. the vocal My Tags each applied vocals answer adds, through the write
-   layer's guarded commit, and read back; a row this pass removes gets none,
+0. the vocal My Tags each applied vocals answer adds, or a No vocals answer
+   takes off (R-2277), through the write layer's guarded commit, and read back; a row this pass removes gets none,
    and a run that stops after it plans those rows as already tagged; then the
    favourites placed through the backfill's writer on this handle, read back,
    before any row leaves, so the removal's renumbering cannot move the
@@ -587,6 +587,7 @@ def _rehearse_in(
         "memberships renumbered": done.renumbered if done is not None else 0,
         "favourites placed": len(there.favoured.added.placed.hearts) if placed is not None else 0,
         "vocal tags added": tagged["written"],
+        "vocal tags taken off": tagged["removed"],
         "genres compared, not written there": len(there.genred.placed),
         "integrity": "ok",
     }
@@ -597,15 +598,15 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
     difference refuses.
 
     NOTHING LIVE IS WRITTEN, witnessed before and after. A pass that removes no
-    row, places no favourite, adds no tag and writes no genre has nothing to rehearse and says
-    so. A failure keeps the area and names it.
+    row, places no favourite, adds or takes off no tag and writes no genre has nothing to
+    rehearse and says so. A failure keeps the area and names it.
     """
     if not (live.offered or live.favoured.writes or live.voiced.writes or live.genred.writes):
         return {
             "rehearsed": False,
             "why": (
-                "no row leaves the collection, no favourite is written, no tag is added and no "
-                "genre is written on this pass"
+                "no row leaves the collection, no favourite is written, no tag is added or taken "
+                "off and no genre is written on this pass"
             ),
         }
     before = rehearsal.witness(cfg, ())

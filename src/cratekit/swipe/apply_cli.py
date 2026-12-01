@@ -149,7 +149,14 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
         ],
         "vocals": [
             f"{shown(one)} ({one.dealt.value}: "
-            + (", ".join(planned.voiced.adds.get(one.content_id, ())) or "no tag to add")
+            + (
+                ", ".join(planned.voiced.adds.get(one.content_id, ()))
+                or (
+                    "takes off " + ", ".join(planned.voiced.removes[one.content_id])
+                    if one.content_id in planned.voiced.removes
+                    else "no tag to add"
+                )
+            )
             + ")"
             for one in planned.voiced.applied
         ],
@@ -177,7 +184,8 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "playlists. A file the Trash refuses stays where it is and crate delete review "
             "offers it; a file the deletion pass will not call the row's stays too, named. "
             "Before all of it, each vocals answer's My Tags added, vox with the model's gender "
-            "for Vocals, none for No vocals, never removed and never written to the file; and "
+            "for Vocals, and for No vocals the vocal My Tags the row carries taken off, each "
+            "association marked removed and kept, never written to the file; and "
             "each swiped up row made a favourite as crate favorites add makes one: All "
             "Favorites, the month of its swipe, Pink where it has no colour, and after the pass "
             "its genre folder's Favorites; nothing is taken out, and its answer reads applied. "
@@ -347,7 +355,8 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"{sum(one.written for one in done.genred.written)} row(s) written; "
                 f"{len(done.settled)} answer(s) kept or of "
                 f"no effect, each with its reason; {len(done.voiced)} vocals answer(s) applied, "
-                f"{done.tagged.get('written', 0)} vocal My Tag(s) added"
+                f"{done.tagged.get('written', 0)} vocal My Tag(s) added and "
+                f"{done.tagged.get('removed', 0)} taken off"
                 + (
                     f". A restore of session {done.placed.session_id} takes the favourites' "
                     f"memberships and colours back out"
