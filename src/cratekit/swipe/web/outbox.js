@@ -60,7 +60,17 @@ export class Outbox {
     return true;
   }
 
-  unsent() { return this.items.filter((one) => !one.sent).map((one) => one.answer); }
+  /** Drop an answer the Mac refused on its own, which can never be sent as it is. */
+  discard(id) {
+    const item = this.items.find((one) => one.answer.id === id);
+    if (!item || !item.refused) return false;
+    this.items = this.items.filter((one) => one !== item);
+    this.save();
+    return true;
+  }
+
+  /** Answers still to reach the Mac, a refused one aside. */
+  pending() { return this.items.filter((one) => !one.refused); }
 
   save() {
     try { localStorage.setItem(KEY, JSON.stringify(this.items)); } catch { /* held in memory */ }
@@ -70,32 +80,60 @@ export class Outbox {
 
   schedule() {
     clearTimeout(this.timer);
-    if (!this.items.length || this.sending) return;
-    const due = Math.min(...this.items.map((one) => (one.sent ? this.retryAt : one.queuedAt + this.hold)));
+    const live = this.pending();
+    if (!live.length || this.sending) return;
+    const due = Math.min(...live.map((one) => (one.sent ? this.retryAt : one.queuedAt + this.hold)));
     this.timer = setTimeout(() => this.flush(), Math.max(0, due - Date.now()));
   }
 
-  /** Send every answer whose hold has passed, and any sent one not yet read back. */
+  /** Send every answer whose hold has passed, and any sent one not yet read back.
+   *
+   * A batch the Mac refuses is refused whole, so one bad answer would hold back
+   * every other: a refused batch is split, its answers sent one at a time, and
+   * only an answer refused alone is parked, shown in the history with the Mac's
+   * reason and never sent again. */
   async flush({ all = false } = {}) {
     if (this.sending) return this.sending;
-    const now = Date.now();
-    const going = this.items.filter((one) => one.sent || all || one.queuedAt + this.hold <= now);
     // Unpaired, nothing is sent and nothing is scheduled: pairing schedules again.
     if (!api.session.paired()) return null;
+    const now = Date.now();
+    let going = this.pending().filter((one) => one.sent || all || one.queuedAt + this.hold <= now);
+    const split = going.filter((one) => one.split);
+    if (split.length) going = [split[0]];
     if (!going.length) { this.schedule(); return null; }
-    for (const one of going) { one.sent = true; one.answer.phone = one.answer.phone || api.session.phone; }
+    for (const one of going) {
+      // Stamped as it is first sent, so an answer made before a new pairing is this phone's now.
+      if (!one.sent) one.answer.phone = api.session.phone;
+      one.sent = true;
+    }
     this.save();
+    let wait = RETRY_MS;
     this.sending = api.sendAnswers(going.map((one) => one.answer)).then((reply) => {
       const read = new Map((reply.results || []).map((r) => [String(r.id), r]));
       this.results = [...read.values(), ...this.results].slice(0, 200);
       this.items = this.items.filter((one) => !read.has(one.answer.id));
-    }).catch(() => { /* kept as sent, and sent again after the retry wait */ }).finally(() => {
+      if (this.items.some((one) => one.split)) wait = 0;
+    }).catch((error) => {
+      if (!refusedWhole(error)) return;
+      wait = 0;
+      if (going.length === 1) {
+        going[0].refused = error.message;
+        going[0].split = false;
+      } else {
+        for (const one of going) one.split = true;
+      }
+    }).finally(() => {
       this.sending = null;
-      this.retryAt = Date.now() + RETRY_MS;
+      this.retryAt = Date.now() + wait;
       this.save();
     });
     return this.sending;
   }
+}
+
+/** A refusal of the batch itself, which sending it again unchanged cannot cure. */
+function refusedWhole(error) {
+  return error && error.status >= 400 && error.status < 500 && error.status !== 401 && error.status !== 429;
 }
 
 function load() {

@@ -40,8 +40,10 @@ const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
 
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
-  constructor({ total = 40, delay = 0, address = null } = {}) {
+  constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false } = {}) {
     this.total = total;
+    this.clipFails = clipFails;
+    this.refuse = refuse;
     this.address = address;
     this.next = 1;
     this.delay = delay;
@@ -64,6 +66,7 @@ class Fake {
     const request = route.request();
     const url = new URL(request.url());
     const at = Date.now();
+    this.paths = (this.paths || []).concat(url.pathname);
     if (!url.pathname.startsWith("/api/")) {
       const file = path.join(WEB, url.pathname === "/" ? "index.html" : url.pathname.slice(1));
       if (!file.startsWith(WEB) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
@@ -89,6 +92,7 @@ class Fake {
       return json(200, { version: 1, left: this.total - this.next + 1, tracks });
     }
     let match = url.pathname.match(/^\/api\/v1\/clip\/(\d+)$/);
+    if (match && this.clipFails) return refuse(500, "clip-unreadable");
     if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav() });
     match = url.pathname.match(/^\/api\/v1\/cover\/(\d+)$/);
     if (match) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: cover(match[1]) });
@@ -105,9 +109,15 @@ class Fake {
     if (url.pathname === "/api/v1/answers") {
       const body = request.postDataJSON();
       this.batches.push(body);
+      // As parse_batch does: one answer it cannot read refuses the whole batch.
+      if (this.refuse && body.answers.some((a) => a.value === this.refuse)) {
+        this.refusals = (this.refusals || 0) + 1;
+        return json(400, { version: 1, error: { code: "swipe-batch-invalid", message: `the genre ${this.refuse} is not declared` } });
+      }
       const results = body.answers.map((a) => {
-        if (!this.recorded.some((r) => r.id === a.id)) this.recorded.unshift({ ...a, state: "waiting", reason: "" });
-        return { id: a.id, state: "waiting", reason: "" };
+        const again = this.recorded.some((r) => r.id === a.id);
+        if (!again) this.recorded.unshift({ ...a, state: "waiting", reason: "" });
+        return { phone: a.phone, id: a.id, outcome: again ? "already recorded" : "recorded", detail: "" };
       });
       return json(200, { version: 1, results });
     }
@@ -116,6 +126,8 @@ class Fake {
   }
 
   sent() { return this.batches.flatMap((b) => b.answers); }
+
+  recordedIds() { return this.recorded.map((r) => r.id); }
 }
 
 async function open(browser, fake, { paired = true, width = 390, height = 844, scheme = "light", token = TOKEN } = {}) {
@@ -208,8 +220,10 @@ const scenarios = {
     for (let i = 0; i < 14; i += 1) {
       await page.waitForTimeout(250);
       const before = await shownId(page);
+      const t0 = Date.now();
       await page.click('.act[data-kind="skip"]');
       await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, before);
+      assert.ok(Date.now() - t0 < 1000, `card ${i + 2} came from memory, not from a deal made once the deck ran dry`);
       assert.equal(await page.$eval("#app", (el) => el.dataset.deck), "card", `card ${i + 2} was ready`);
       const id = await shownId(page);
       assert.ok(!seen.has(id), `track ${id} is never shown twice`);
@@ -232,7 +246,87 @@ const scenarios = {
     assert.ok(!shown.includes("2") && !shown.includes("4"), `a refused clip is never shown, saw ${shown}`);
     assert.ok(shown.includes("3"), "a refused cover leaves the track with its own fallback");
     assert.deepEqual(fake.outside || [], []);
-    assert.ok(!fake.log.some((r) => r.path.includes("..")));
+    const own = /^\/(?:$|[\w.]+\.(?:html|js|css)$|api\/v1\/)/;
+    assert.deepEqual(fake.paths.filter((p) => !own.test(p)), [], "no request off the app's files and routes");
+    return page;
+  },
+
+  async refused_batch(browser) {
+    // One answer the Mac refuses never holds back the others.
+    const fake = new Fake({ refuse: "Minimal" });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 5);
+    await page.click("#genre-change");
+    await page.waitForSelector("#genre-list button");
+    await page.click('#genre-list button:has-text("Minimal")');
+    const swiped = [];
+    for (const kind of ["like", "skip", "dislike"]) swiped.push(await swipe(page, kind));
+    await send(page);
+    for (let i = 0; i < 200 && fake.recorded.length < 3; i += 1) await page.waitForTimeout(25);
+    assert.deepEqual(fake.recorded.map((r) => r.content_id).sort(), swiped.slice().sort(), "every swipe reached the Mac");
+    const refusalsThen = fake.refusals;
+    await page.clock.fastForward(30000);
+    await page.waitForTimeout(200);
+    assert.equal(fake.refusals, refusalsThen, "the refused answer is not sent again");
+    await page.click("#history-button");
+    await page.waitForFunction(() => /refused by the Mac/.test(document.querySelector("#history-list").textContent));
+    assert.equal(await page.$eval("#pending-count", (b) => b.textContent), "1");
+    await page.click("#history-list .undo:has-text(\"Remove\")");
+    assert.deepEqual(await outbox(page), []);
+    // After a reload nothing is left to send.
+    await page.reload();
+    await page.waitForTimeout(200);
+    assert.deepEqual(await outbox(page), []);
+    return page;
+  },
+
+  async undo_clears_the_card(browser) {
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    await page.click("#vocals-yes");
+    await page.click("#genre-verify");
+    await page.click("#history-button");
+    await page.waitForSelector("#history-list .undo");
+    while (await page.$("#history-list .undo")) await page.click("#history-list .undo >> nth=0");
+    await page.click("#screen-history [data-close]");
+    assert.equal(await shownId(page), id);
+    assert.deepEqual(await outbox(page), []);
+    const marks = await page.evaluate(() => [
+      document.querySelector("#vocals-yes").classList.contains("chosen"),
+      document.querySelector("#genre-verify").classList.contains("chosen"),
+    ]);
+    assert.deepEqual(marks, [false, false], "an undone answer no longer shows as given");
+    return page;
+  },
+
+  async tap_during_flyoff(browser) {
+    // A second tap while the card flies off answers nothing more.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const first = await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.click('.act[data-kind="like"]');
+    await page.click('.act[data-kind="dislike"]', { force: true });
+    await page.click('.act[data-kind="skip"]', { force: true });
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, first);
+    await page.waitForTimeout(400);
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]), [[first, "like"]]);
+    return page;
+  },
+
+  async clips_fail(browser) {
+    // Clips that will not load are waited out, never read as an empty source,
+    // and the deck is not dealt again at once, which would mark more as dealt.
+    const fake = new Fake({ clipFails: true });
+    const page = await open(browser, fake);
+    await page.click("#start-button");
+    await page.waitForTimeout(2000);
+    assert.equal(await page.$eval("#app", (el) => el.dataset.deck), "loading");
+    assert.match(await page.textContent("#deck-error"), /would not load/);
+    const deals = fake.log.filter((r) => r.path === "/api/v1/deal").length;
+    assert.ok(deals <= 2, `dealt ${deals} times in two seconds`);
     return page;
   },
 
@@ -245,6 +339,7 @@ const scenarios = {
     for (const kind of ["like", "dislike", "skip", "favorite"]) shown.push([await swipe(page, kind), kind]);
     const held = (await outbox(page)).map((one) => [one.answer.content_id, one.answer.kind]);
     assert.deepEqual(held, shown);
+    await page.waitForTimeout(600);
     assert.equal(fake.sent().length, 0, "nothing is sent inside the hold");
     await send(page);
     await settle(page, fake, 4);
@@ -322,7 +417,8 @@ const scenarios = {
     await startDeck(page);
     await loaded(page, fake, 5);
     await page.waitForTimeout(400);
-    for (const kind of ["like", "dislike"]) {
+    const dealsBefore = fake.log.filter((r) => r.path === "/api/v1/deal").length;
+    for (const kind of ["like", "dislike", "skip"]) {
       const next = await page.$eval("#card-next", (el) => el.dataset.id);
       const t0 = Date.now();
       const before = await shownId(page);
@@ -339,6 +435,8 @@ const scenarios = {
       assert.deepEqual(during, [], "no request between the swipe and the next card");
       await page.waitForTimeout(500);
     }
+    assert.ok(fake.log.filter((r) => r.path === "/api/v1/deal").length > dealsBefore,
+      "the swipes passed the refill point, so a deal was due and came after them");
     return page;
   },
 

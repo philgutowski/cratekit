@@ -3,7 +3,8 @@
 
 import * as api from "./api.js";
 
-/** How many loaded tracks wait behind the one shown, at least. */
+/** How many loaded tracks wait behind the one shown, at least: a refill starts
+ * while no more than this many wait, so a swipe never leaves fewer. */
 export const AHEAD = 3;
 /** How many tracks one deal asks for. */
 export const DEAL_SIZE = 6;
@@ -70,14 +71,14 @@ export class TrackQueue {
   /** Deal more when fewer than AHEAD wait behind the card; one deal at a time. */
   fill() {
     if (this.filling || this.exhausted) return this.filling;
-    if (this.current && this.ready.length >= AHEAD) return null;
+    if (this.current && this.ready.length > AHEAD) return null;
     const generation = this.generation;
     this.filling = this.load(generation).finally(() => {
       if (generation !== this.generation) return;
       this.filling = null;
       if (!this.current && this.ready.length) this.current = this.ready.shift();
       this.onChange();
-      if (!this.exhausted && !this.error && (!this.current || this.ready.length < AHEAD)) this.fill();
+      if (!this.exhausted && !this.error && (!this.current || this.ready.length <= AHEAD)) this.fill();
     });
     return this.filling;
   }
@@ -87,15 +88,11 @@ export class TrackQueue {
     try {
       reply = await api.deal(DEAL_SIZE, this.source);
       this.error = null;
-      this.retry = RETRY_MS;
     } catch (error) {
       if (generation !== this.generation) return;
-      this.error = error;
-      if (error.status === 401) return;
-      if (error.status === 404) { this.exhausted = true; return; }
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => { this.error = null; this.fill(); }, this.retry);
-      this.retry = Math.min(this.retry * 2, RETRY_CAP_MS);
+      if (error.status === 401) { this.error = error; return; }
+      if (error.status === 404) { this.error = error; this.exhausted = true; return; }
+      this.failed(generation, error);
       return;
     }
     if (generation !== this.generation) return;
@@ -104,13 +101,31 @@ export class TrackQueue {
     if (!fresh.length) { this.exhausted = true; return; }
     const signal = this.controller.signal;
     const loads = fresh.map((track) => loadTrack(track, signal));
+    let added = 0;
     for (const pending of loads) {
       const track = await pending;
       if (generation !== this.generation) { release(track); continue; }
       if (!track) continue;
+      added += 1;
       if (!this.current) this.current = track; else this.ready.push(track);
       this.onChange();
     }
+    // A deal whose clips would not load is a failure to wait out, never an empty
+    // source: dealing again at once would only record more tracks as dealt.
+    if (added) this.retry = RETRY_MS;
+    else if (generation === this.generation) this.failed(generation,
+      new api.ApiError(0, "clips", "The Mac dealt tracks whose clips would not load."));
+  }
+
+  failed(generation, error) {
+    this.error = error;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      if (generation !== this.generation) return;
+      this.error = null;
+      this.fill();
+    }, this.retry);
+    this.retry = Math.min(this.retry * 2, RETRY_CAP_MS);
   }
 }
 

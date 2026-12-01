@@ -19,7 +19,6 @@ const KIND_LABEL = {
 
 let source = readSource();
 let busy = false;
-let genreCache = null;
 let sheetReturn = "deck";
 
 const outbox = new Outbox({ onChange: renderBadge });
@@ -348,10 +347,10 @@ async function loadGenres() {
   const note = $("#genres-note");
   const track = queue.current;
   try {
-    if (!genreCache) {
-      note.textContent = "Loading genres";
-      genreCache = await api.genres();
-    }
+    // Asked each time the sheet opens, so a genre the Mac no longer declares is never offered.
+    list.replaceChildren();
+    note.textContent = "Loading genres";
+    const genreCache = await api.genres();
     note.textContent = genreCache.taxonomy ? `From the ${genreCache.taxonomy} taxonomy` : "";
     const held = track ? (track.genreLocal || track.genre) : "";
     list.replaceChildren(...(genreCache.genres || []).map((genre) => {
@@ -378,7 +377,16 @@ async function loadGenres() {
   }
 }
 
-function historyRow(entry, { undoable }) {
+/** Take back on the card what an undone vocals or genre answer had marked. */
+function forget(entry) {
+  const track = queue.current;
+  if (!track || track.content_id !== entry.content_id) return;
+  if (entry.kind === "vocals") delete track.handLocal;
+  if (entry.kind === "genre") { delete track.genreLocal; delete track.genreAnswered; }
+  renderJudge(track);
+}
+
+function historyRow(entry, { undoable = false, refused = "" } = {}) {
   const item = document.createElement("li");
   item.dataset.id = entry.id;
   const what = document.createElement("div");
@@ -394,7 +402,8 @@ function historyRow(entry, { undoable }) {
   kind.className = `kind ${entry.kind}`;
   kind.textContent = KIND_LABEL[entry.kind] + (entry.value ? `: ${entry.value}` : "");
   const where = document.createElement("small");
-  where.textContent = undoable ? "on this phone" : [entry.state, entry.reason].filter(Boolean).join(", ");
+  where.textContent = refused ? `refused by the Mac: ${refused}`
+    : undoable ? "on this phone" : [entry.state, entry.reason].filter(Boolean).join(", ");
   state.append(kind, where);
   item.append(what, state);
   if (undoable) {
@@ -405,6 +414,7 @@ function historyRow(entry, { undoable }) {
     undo.addEventListener("click", () => {
       if (outbox.undo(entry.id)) {
         item.remove();
+        forget(entry);
         toast("Taken back. The Mac never saw it.");
       } else {
         toast("Already sent to the Mac.");
@@ -413,6 +423,16 @@ function historyRow(entry, { undoable }) {
     });
     item.append(undo);
   }
+  if (refused) {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "undo";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      if (outbox.discard(entry.id)) { item.remove(); forget(entry); }
+    });
+    item.append(remove);
+  }
   return item;
 }
 
@@ -420,7 +440,7 @@ async function loadHistory() {
   const list = $("#history-list");
   const note = $("#history-note");
   const local = outbox.items.slice().reverse();
-  const rows = local.map((one) => historyRow(one.answer, { undoable: !one.sent }));
+  const rows = local.map((one) => historyRow(one.answer, { undoable: !one.sent && !one.refused, refused: one.refused || "" }));
   list.replaceChildren(...rows);
   note.textContent = "Loading what the Mac recorded";
   try {
