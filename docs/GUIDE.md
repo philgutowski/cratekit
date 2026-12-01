@@ -2524,8 +2524,9 @@ crate metadata mytags-vocals [--apply]
   the plan's digest and counts and takes no inline answer. Answer it with
   `crate run decide RUN_ID metadata.mytags-vocals.confirm apply --actor NAME`
   (or `abort`), then run `crate --run RUN_ID metadata mytags-vocals --apply`,
-  which plans again and writes nothing if the digest moved. A plan with
-  nothing to tag asks nothing.
+  which plans again and writes nothing if the digest moved. A plan that adds
+  no value, none at all or a No vocals answer alone, asks nothing. Without
+  a current backup acknowledgment `--apply` refuses before the gate.
 
 ### Build a set, master a recording
 
@@ -2879,6 +2880,8 @@ without one; the menu bar app answers as `app`.
 | `tag.retag.confirm` | apply | `tag retag` |
 | `tag.rows.confirm` | apply | `tag rows` |
 | `analyze.adopt.confirm` | apply | `analyze adopt` |
+| `metadata.mytags-vocals.confirm` | apply | `metadata mytags-vocals --apply` |
+| `rekordbox.accept.apply` | apply | `rekordbox accept` |
 | `tag.remap.confirm` | apply | `tag remap` |
 | `tag.suggest.confirm` | apply | `tag suggest` |
 | `tag.set.confirm` | apply | `tag set` |
@@ -2895,6 +2898,8 @@ without one; the menu bar app answers as `app`.
 | `sync.removed.confirm` | apply | `sync removed` |
 | `sync.removed.retire` | retire | `sync removed --retire` |
 | `swipe.apply.confirm` | apply | `swipe apply` |
+| `swipe.unlist.confirm` | apply | `swipe unlist` |
+| `swipe.unheart.confirm` | apply | `swipe unheart` |
 | `inbox.analyzed.approve` | apply | `inbox analyzed` |
 | `favorites.backfill.approve` | approve | `favorites backfill` |
 | `favorites.add.approve` | approve | `favorites add` |

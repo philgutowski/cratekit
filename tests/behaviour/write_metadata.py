@@ -29,11 +29,17 @@ def test_vocal_tags_planned_then_written_then_already_there(stage, ready):
     written = stage.json("--run", run_id, *VERB, "--apply")
     assert written.code == OK, written.stdout
     assert written.envelope["data"]["totals"]["written"] == 2
-    # Apply again: both tags are on the row, so nothing more is written; a declined
-    # gate writes nothing either.
+    # Apply again: both tags are on the row, so the approved apply writes nothing more.
     again = stage.json(*VERB, "--apply")
-    assert stage.decide(again.envelope["run_id"], CONFIRM_GATE, "abort").code == OK
-    stage.crate("--run", again.envelope["run_id"], *VERB, "--apply")
+    assert stage.decide(again.envelope["run_id"], CONFIRM_GATE, "apply").code == OK
+    already = stage.json("--run", again.envelope["run_id"], *VERB, "--apply")
+    assert already.code == OK, already.stdout
+    assert already.envelope["data"]["totals"]["written"] == 0
+    assert already.envelope["data"]["totals"]["already"] == 2
+    # A declined gate writes nothing either.
+    declined = stage.json(*VERB, "--apply")
+    assert stage.decide(declined.envelope["run_id"], CONFIRM_GATE, "abort").code == OK
+    stage.crate("--run", declined.envelope["run_id"], *VERB, "--apply")
 
 
 def test_an_unreadable_calibration_refuses_and_writes_nothing(stage, ready):

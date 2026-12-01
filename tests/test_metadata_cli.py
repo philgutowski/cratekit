@@ -408,6 +408,9 @@ def test_apply_stops_at_the_gate_showing_the_digest_and_counts_and_writes_nothin
     assert shown["digest"] == planned["data"]["digest"]
     assert shown["count"] == 1 and shown["rows"] == 1 and shown["decided"] == 0
     assert shown["values"] == {"vox": 1, "male vox": 1, "female vox": 0}
+    assert shown["cut"] == 12.0
+    # Rows 1 and 2 of the fixture record files that are not there: named at the gate.
+    assert shown["collection"] == {"active": 3, "unresolved": 2, "unmapped": 0}, shown
     assert _carried(cfg, db_path) == set()
     assert session.records(cfg) == ()
 
@@ -475,6 +478,7 @@ def test_a_plan_that_moves_on_the_write_handle_refuses_before_any_write(ready, m
     assert detail["approved"] == refused["cause"]["detail"]["shown"]["digest"]
     assert detail["now"] != detail["approved"] and detail["moved"] == ["3"]
     assert detail["approved"] in stale["cause"]["message"] and detail["now"] in stale["cause"]["message"]
+    assert "1 row(s) moved: 3" in stale["cause"]["message"]
     assert _carried(cfg, db_path) == set()
     assert session.records(cfg) == ()
 
@@ -525,3 +529,39 @@ def test_the_cloud_sync_gate_still_fires_where_it_did(ready, monkeypatch):
     assert _carried(cfg, db_path) == set()
     # The plan alone reads, so no cloud sync question is asked of it.
     assert drive(["metadata", "mytags-vocals"])[0] == int(ExitCode.OK)
+
+
+def test_a_plan_whose_cut_alone_moved_is_stale_and_says_so():
+    item = {"content_id": "3", "values": ["vox"], "path": "x"}
+    approved = {"digest": "aaaa", "items": [item]}
+    again = {"digest": "bbbb", "items": [dict(item)]}
+    with pytest.raises(CratekitError) as caught:
+        metadata_cli.assert_plan_unchanged(approved, again)
+    cause = caught.value.cause
+    assert cause.reason == "decision-stale" and cause.detail["moved"] == []
+    assert "the cut moved" in cause.message and "aaaa" in cause.message and "bbbb" in cause.message
+    metadata_cli.assert_plan_unchanged(approved, {"digest": "aaaa", "items": []})
+
+
+def test_without_an_acknowledgment_apply_refuses_before_the_gate(ready):
+    cfg, _audio, db_path = ready
+    session.ack_path(cfg).unlink()
+    code, refused = drive(APPLY)
+    assert refused["cause"]["reason"] == "backup-acknowledgment-missing", refused
+    assert "gate" not in (refused["cause"].get("detail") or {})
+    assert _carried(cfg, db_path) == set()
+    # The plan alone needs no acknowledgment.
+    assert drive(["metadata", "mytags-vocals"])[0] == int(ExitCode.OK)
+
+
+def test_a_hand_no_alone_adds_nothing_so_apply_asks_nothing(ready, monkeypatch):
+    from cratekit.vocals import mytags
+
+    cfg, _audio, db_path = ready
+    monkeypatch.setattr(mytags, "hand_answers", lambda cfg, db: {"3": metadata_cli.HAND_NO})
+    code, envelope = drive(APPLY)
+    assert code == int(ExitCode.OK), envelope
+    assert envelope["data"]["items"][0]["decided"] == metadata_cli.HAND_NO
+    assert envelope["data"]["totals"]["written"] == 0
+    assert gates.load(envelope["run_id"]).open_gate is None
+    assert session.records(cfg) == ()

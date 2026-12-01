@@ -113,7 +113,10 @@ def test_a_hand_no_on_a_high_score_is_never_tagged_and_the_screen_names_it(ready
     assert data["items"] == [{"content_id": "3", "values": [], "path": str(audio), "decided": NO}]
     assert data["totals"]["decided"] == 1
     before = _sha(audio)
-    applied = _plan(ExitCode.OK, "--apply")
+    # A plan whose one item adds no value asks nothing at --apply (U1030).
+    code, out = drive(["metadata", "mytags-vocals", "--apply"])
+    assert code == int(ExitCode.OK), out
+    applied = out["data"]
     assert applied["totals"]["written"] == 0
     assert _carried(db_path, "3") == set()
     assert _sha(audio) == before

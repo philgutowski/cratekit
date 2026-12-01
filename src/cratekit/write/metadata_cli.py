@@ -521,6 +521,9 @@ def _facts(plan: Mapping[str, Any]) -> dict[str, Any]:
         "decided": totals["decided"],
         "cut": totals["cut"],
         "values": {name: values.get(name, 0) for name in (VALUE_VOX, VALUE_MALE, VALUE_FEMALE)},
+        # WHAT THE WALK COULD NOT READ is shown at the gate too, as ``analyze adopt``
+        # shows it, so a plan over part of the collection is never approved as whole.
+        "collection": {key: totals[key] for key in ("active", "unresolved", "unmapped")},
     }
 
 
@@ -573,8 +576,9 @@ def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
     this handle (U999); the modules layer passes it, since this layer may not
     read the answers store.
 
-    U1030, THE ORDER IS ``analyze adopt``'S: the plan on a handle closed before
-    the gate; an empty plan writes nothing and asks nothing; ``--apply`` stops at
+    U1030, THE ORDER IS ``analyze adopt``'S: with ``--apply``, the backup
+    acknowledgment first (R-733); the plan on a handle closed before the gate; a
+    plan that adds no value writes nothing and asks nothing; ``--apply`` stops at
     :data:`CONFIRM_GATE`, explicit, so it takes no inline answer and is answered
     by ``crate run decide``, its digest the plan's; ``abort`` writes nothing;
     ``apply`` opens the database to write, takes the plan again on that handle
@@ -583,6 +587,10 @@ def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
     cfg = load_config(_ORIGIN)
     writing = bool(getattr(ctx.args, "apply", False))
     spec = confirm_gate(ctx.entry, CONFIRM_GATE, origin=_ORIGIN) if writing else None
+    if writing:
+        # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE, so an approval is never
+        # asked for a write the session gates would refuse (R-733).
+        session.assert_backup_acknowledged(cfg)
     # Opened as the write will be, so a running rekordbox refuses before the gate.
     db = _open(cfg, writing=writing)
     try:
@@ -592,7 +600,8 @@ def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
     # A majority unmapped refuses plan and apply alike, before the gate (R-372).
     if refused is not None:
         return _refused_plan(ctx, plan, refused)
-    if spec is None or not plan["items"]:
+    # A plan whose items add no value (a hand No alone) writes nothing: no gate.
+    if spec is None or not any(item["values"] for item in plan["items"]):
         return ctx.envelope(data=plan, outcome=Outcome.OK)
     if ctx.gate.require(spec, plan=plan, context=_facts(plan)) != "apply":
         return ctx.envelope(data=plan, outcome=Outcome.NO_OP)
