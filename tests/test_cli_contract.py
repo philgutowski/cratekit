@@ -987,6 +987,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "swipe.verdicts": [], "swipe.record": [str(library / "no-such-batch.json")],
         # U986. Both read a copy of the database; with none there they refuse from the vocabulary.
         "swipe.playlists": [], "swipe.deal": ["phone-a"],
+        # U993. A code and the phones list are the store alone; serve's sample is lazy.
+        "swipe.pair": [], "swipe.phones": [], "swipe.serve": _swipe_serve_stopped_at_once,
         "swipe.plan": [],  # U990. An empty store plans nothing and opens no database: OK.
         "swipe.apply": [],  # U991. An empty store applies nothing and opens no database: OK.
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
@@ -1143,6 +1145,26 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
     if monkeypatch is not None and "monkeypatch" in inspect.signature(sample).parameters:
         return sample(monkeypatch)
     return sample()
+
+
+_HELD_PORTS: list = []
+
+
+def _swipe_serve_stopped_at_once(monkeypatch=None) -> list[str]:
+    """``swipe serve`` on a free loopback port, stopped as soon as it listens (U993).
+
+    With no monkeypatch to stop it, the port is one this test already holds, so
+    the verb refuses rather than serving for ever."""
+    if monkeypatch is not None:
+        from cratekit.swipe import serve_cli
+        monkeypatch.setattr(serve_cli, "run_until_stopped", lambda server: None)
+        return ["--port", "0"]
+    import socket
+    held = socket.socket()
+    held.bind(("127.0.0.1", 0))
+    held.listen(1)
+    _HELD_PORTS.append(held)
+    return ["--port", str(held.getsockname()[1])]
 
 
 def _an_installed_rekordbox(monkeypatch=None) -> list[str]:
