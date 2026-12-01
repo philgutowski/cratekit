@@ -314,3 +314,27 @@ gates away.
 
 **Closes when:** the service retires the runs it leaves, or a sitting's
 `crate run retire` is shown to take them. Ledger only.
+
+---
+
+## R-2297. A swipe login item's bootout that launchd settles late is read as a failure, and --installed exits 0 with problems
+
+**Found:** at the review of #1203, U1008, 2026-12-01.
+
+**The mechanism.** `cli/swipe_login.py: _boot_out` reads `launchctl print` once right after `bootout`. Real launchd can answer the bootout before the service has gone, so a replace or an uninstall may refuse with "launchd still holds the login item" while it is still leaving, as `crate schedule` does for the night's agent. Separately, `--installed` exits 0 with outcome no op whatever its `problems` list holds, where `crate schedule show` fails; the summary carries every problem as data for the menu bar app that will read it.
+
+**Measured cost.** Not driven against real launchd, which a cloud container cannot run; on the fake the refusal is correct and running the verb again succeeds. No consumer reads `--installed`'s exit code yet.
+
+**Closes when:** the bootout is read again for a bounded few seconds before refusing, and the menu bar card that shows the login item (filed behind the menu bar hold) decides whether problems fail the verb. Ledger only.
+
+---
+
+## R-2298. An installed swipe login item is reported ok while its service cannot start, and the probe accepts any page on the port
+
+**Found:** at the review of #1203, U1008, 2026-12-01.
+
+**The mechanism.** `crate swipe serve --install` proves only that launchd loaded the agent, not that `crate swipe serve` starts under it: with no configuration file, or with the port already held by another process, the agent exits with `config-unusable` or `swipe-serve-unavailable` and launchd starts it again about every ten seconds, appending each refusal to `schedule/swipe-serve.log`. `--installed` then reads loaded, and its probe (`cli/swipe_login.py: probe`) reads any 200 on `GET /` as the swipe service answering, so a foreign server on the port shows every row ok.
+
+**Measured cost.** Driven by the round one reviewer on fakes: 247 and 332 bytes a start, about 2.9 MB a day at launchd's documented throttle (the rate not measured). The likely producer, a terminal `crate swipe serve` left open at install, ends well when it closes. A plain `http.server` stood in for the foreign server.
+
+**Closes when:** install loads the configuration and checks the port before bootstrap, reads the probe again shortly after it, and the probe asks a route only the swipe service answers. Ledger only: the status says loaded truly, and the log is the place a person reads why.
