@@ -4097,3 +4097,75 @@ no more than the run says, and the zero guards are a later edit's risk.
 
 **Closes when:** the notes carry their own sentence, an empty `--rows` value
 refuses, and each zero guard has a test. Ledger only.
+
+---
+
+## R-2222. A deal is recorded before its reply is built, so a failure after the commit holds the dealt tracks back
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** `store.deal` commits the dealt rows, then `deal_cli.deal` reads each track's vocals level from its file. A location that will not decode and an `OSError` from the file are now caught and answer no reading, but any other failure in building the reply leaves the phone with an error while its tracks are held for `swipe.unanswered_days`.
+
+**Measured cost.** Driven by the reviewer with a `file://nas` location before the fix; no other producer is known.
+
+**Closes when:** the reply is built before the deal is committed, or a failed reply takes the deal back. Ledger only.
+
+---
+
+## R-2223. With the library root away, crate swipe deal makes a root and an empty store and deals every track as never judged
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** The R-2214 shape one verb over: the store is made with `mkdir_private`, which refuses under the mount slot of a drive that is away but not a root simply absent elsewhere, so a deal with the database outside the root recreates the root and a fresh store and deals every row as never judged. `library.mounted` is named in the entry's doctor checks and never run by the verb.
+
+**Measured cost.** Driven by the reviewer with an acknowledged database outside the root; the Mac's mount slot case was not driven.
+
+**Closes when:** the store's open refuses an absent library root, closing R-2214 for both verbs. Ledger only.
+
+---
+
+## R-2224. A swipe from before a deal again that arrives after it answers the new deal
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** A deal is answered by a swipe of that phone whose arrival comes after it, never by clocks. A swipe made on the first deal that reaches the Mac only after the row was dealt again, past `swipe.unanswered_days`, answers the second deal, so its wait, often lapsed, deals the row a third time while the second copy may still be unanswered on the phone.
+
+**Measured cost.** Driven in the pure order by the reviewer; the phone app that would produce it is not built.
+
+**Closes when:** the service card carries the deal a swipe answers, and the deck matches on it. Ledger only.
+
+---
+
+## R-2225. The human output of crate swipe playlists shows only the top level nodes
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** `swipe playlists` answers a nested tree on the review set surface, and the default renderer prints only the top level items, so a person reading it cannot find a playlist inside a folder or its id.
+
+**Measured cost.** Read by the reviewer; the card asks for JSON, which carries the whole tree.
+
+**Closes when:** the renderer walks `children`, or the verb gains a flat human view. Ledger only.
+
+---
+
+## R-2226. A deal reads a favourite as Pink alone, and a library with no Pink colour reads none, silently
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** `deal_cli._pink` reads the Pink rows, the standing favourite signal, and catches every refusal, so a track in All Favorites that is not Pink answers `favorite: false`, and a library with no live Pink colour answers false for every track with no warning, where the favourites sweep warns.
+
+**Measured cost.** Not driven on a real library.
+
+**Closes when:** the deal reads favourites through the same union the favourites sweep uses and carries its warning. Ledger only.
+
+---
+
+## R-2227. Three edges of crate swipe deal are unmeasured: a playlist under a removed folder, the size of the membership read, and a dislike settled no effect
+
+**Found:** at the review of #1150, U986, 2026-12-01.
+
+**The mechanism.** A live playlist whose folder is soft deleted is shown at the top level of the tree. The membership read binds every live row id into one `IN` list. A dislike settled `no effect` holds the row from its phone for `swipe.dislike_kept_days`, as a kept one does, by the author's conservative call.
+
+**Measured cost.** The reviewer drove 40,000 bound ids through both SQLite builds without a refusal and the library holds about 10,000 rows; the other two were not driven against a real library.
+
+**Closes when:** each is measured on the live library at the first phone pass, or the planner card says how a no effect dislike should wait. Ledger only.
