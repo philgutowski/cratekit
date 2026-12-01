@@ -1347,9 +1347,12 @@ def started_twice(comments: list[dict]) -> bool:
         if SESSION_MARK not in body or _relayed_answer(comment):
             continue
         heading = comment_heading(body)
-        if heading in (HEAD_WITHDRAWN, HEAD_MACHINE) or heading.split(" ")[0] == HEAD_LANDED:
+        # A brainstorm or a question ends the hold, as cloud_state reads it.
+        released = (HEAD_WITHDRAWN, HEAD_MACHINE, HEAD_BRAINSTORM, HEAD_QUESTION)
+        if heading in released or heading.split(" ")[0] == HEAD_LANDED:
             starts = 0
-        elif heading == HEAD_STARTED:
+        elif heading.split(" ")[0] == HEAD_STARTED:
+            # Only Started: a Resumed is a replacement taking over the same hold.
             starts += 1
     return starts > 1
 

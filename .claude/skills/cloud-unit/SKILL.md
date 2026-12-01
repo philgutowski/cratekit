@@ -106,8 +106,8 @@ in one line, tell the coordinator, and stop.
 Other builders share the board (METHOD's Sharing the board): before posting,
 read the card's comments, and if a `Started` or `Resumed` from another session
 is still live (no later `Withdrawn`, `Landed` or `Needs the machine`, under
-eight hours old), pass over the card. **Post `Started` on the card at once**,
-before reading anything else, then run `board.py cloud` again. If it now says
+eight hours old), pass over the card. **Then post `Started` on the card at
+once**, before reading anything else, and run `board.py cloud` again. If it now says
 more cards are held than there are lanes, it names the ones that held first;
 if yours is not among them, post `Withdrawn` and stop. If it names your card
 HELD TWICE and another session's `Started` is earlier than yours, post

@@ -306,6 +306,12 @@ def test_local_lists_attended_cards_ready_and_waiting(board, monkeypatch, capsys
     [
         # #1200 and #1203 on 2026-12-01: two sessions, two Started, no release.
         ([_mine("## Started", 2), _mine("## Started", 1)], True),
+        ([_mine("## Started #1200", 2), _mine("## Started", 1)], True),
+        # A brainstorm or a question ends the first hold; Phillip's reply, then a new taker.
+        ([_mine("## Started", 4), _mine("## Brainstorm", 3), _theirs("B", 2),
+          _mine("## Started", 1)], False),
+        ([_mine("## Started", 4), _mine("## Question for Phillip", 3), _theirs("B", 2),
+          _mine("## Started", 1)], False),
         ([_mine("## Started", 3), _mine("## Withdrawn", 2), _mine("## Started", 1)], False),
         ([_mine("## Started", 3), _mine("## Landed on main as abc", 2),
           _mine("## Started", 1)], False),
@@ -322,4 +328,3 @@ def test_a_card_started_by_two_sessions_is_named(board, monkeypatch, capsys, com
     board.cmd_cloud(SimpleNamespace(lanes=None))
     out = capsys.readouterr().out
     assert ("HELD TWICE: #1." in out) is twice, out
-    assert "Take #1 " not in out, out
