@@ -211,7 +211,7 @@ def _drive(cfg: config.Config, run: Dispatch) -> store.UnattendedRun:
 
 def _unknown(envelope: Any) -> Cause:
     return Cause(
-        reason="swipe-auto-apply-unread",
+        reason="internal-error",
         message=f"swipe apply ended {envelope.exit_code!s} without a reason it could read",
         remediation=Remediation(remedy=Remedy.REPORT_DEFECT),
     )
