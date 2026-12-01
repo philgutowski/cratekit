@@ -3430,3 +3430,83 @@ def test_the_rules_the_pass_builds_from_configuration_carry_each_recorded_identi
         locations.PrefixRule("/mnt/music", "/Volumes/MUSIC", ARCHIVE_ID),
         locations.PrefixRule("/mnt/volume", str(library_root / "Music"), None),
     ]
+
+
+def _one_offered(cfg) -> Path:
+    """A baselined library with one removed row whose file is there to offer."""
+    music = _music(cfg, ONE)
+    _baseline_the_database(cfg)
+    _write_rows(
+        Path(cfg.library.db_path),
+        [("1", str(music), True, 50, music.stat().st_size, Path(ONE).stem)])
+    return music
+
+
+def test_delete_review_names_the_offered_file_in_json(review_cli):
+    """U1035: the gate's detail names the file it would trash, not only a count."""
+    _one_offered(review_cli)
+    shown = _gated()["cause"]["detail"]["shown"]
+    assert shown["offered"] == 1, shown
+    assert [(f["title"], f["size"]) for f in shown["files"]] == [(Path(ONE).stem, "11 bytes")]
+    assert "files not listed" not in shown and "see every file" not in shown
+
+
+def test_delete_review_names_the_offered_file_on_the_screen(review_cli):
+    """U1035, the display half: the person at a terminal reads the title and size."""
+    _one_offered(review_cli)
+    code, out, err = _drive(["delete", "review"])
+    assert code == int(ExitCode.DECISION_REQUIRED), err or out
+    assert f"title={Path(ONE).stem}, size=11 bytes" in out + err
+
+
+def _plan_of(count: int) -> run.Plan:
+    """A plan offering ``count`` deletable files, built without a database."""
+    rows = [
+        candidates.Candidate(
+            row=library.RemovedRow(
+                content_id=str(n), recorded=f"/m/{n}.flac", sequence=50 + n, size=2_500_000,
+                artist=f"Artist {n}", title=f"Track {n}"),
+            category=candidates.Category.DELETABLE,
+            resolved=f"/m/{n}.flac",
+            observed_size=2_500_000,
+        )
+        for n in range(count)
+    ]
+    mark = watermark.Watermark(database_identity="db", sequence=40, recorded="", actor="cli")
+    return run.Plan(
+        database_identity="db", watermark=mark, baselined=False, candidates=tuple(rows))
+
+
+def test_a_long_offer_is_capped_with_the_rest_counted_and_the_command_named():
+    """U1035: past the cap the screen names the first files and counts the rest."""
+    from cratekit.deletion import cli as deletion_cli
+
+    over = deletion_cli.SHOWN_FILES + 1
+    shown = deletion_cli._shown(_plan_of(over))
+    assert shown["offered"] == over
+    assert len(shown["files"]) == deletion_cli.SHOWN_FILES
+    assert shown["files"][0] == {"artist": "Artist 0", "title": "Track 0", "size": "2.5 MB"}
+    assert shown["files not listed"] == 1
+    assert shown["see every file"] == "crate review list --queue deletion"
+    whole = deletion_cli._shown(_plan_of(deletion_cli.SHOWN_FILES))
+    assert len(whole["files"]) == deletion_cli.SHOWN_FILES and "files not listed" not in whole
+
+
+def test_nothing_offered_leaves_the_screen_without_a_file_list():
+    """U1035: an empty offer adds no key, so that screen reads as it did."""
+    from cratekit.deletion import cli as deletion_cli
+
+    shown = deletion_cli._shown(_plan_of(0))
+    assert shown == {"baselined": False, "accepted_as_history": 0, "offered": 0}
+
+
+def test_the_file_list_does_not_move_the_digest(monkeypatch):
+    """U1035: the listing is display only; the digest is the same with or without it."""
+    from cratekit.deletion import cli as deletion_cli
+
+    plan = _plan_of(3)
+    before = deletion_cli._plan_digest(plan)
+    listed = deletion_cli._shown(plan)
+    monkeypatch.setattr(deletion_cli, "_files", lambda found: {})
+    assert deletion_cli._shown(plan) != listed
+    assert deletion_cli._plan_digest(plan) == before
