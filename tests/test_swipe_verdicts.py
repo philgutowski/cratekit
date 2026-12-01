@@ -363,12 +363,18 @@ def test_the_state_entry_starts_empty_on_a_fork_and_is_never_restored():
     assert entry.fork_why.strip() and entry.why.strip()
 
 
+#: U986's deal verbs read the database, through ``rb_writer.read_only_copy`` only;
+#: ``tests/test_swipe_deck.py`` holds them to that. U990's ``plan.py`` is the module
+#: ``swipe plan`` reads its copy through, imported where that verb runs.
+READS_A_COPY = {"deal_cli.py", "plan.py"}
+
+
 def test_the_package_imports_nothing_that_reaches_rekordbox():
-    """The answers, the store and the verbs over them; ``plan.py`` (U990) alone reads
-    a read only copy of the database, the module ``swipe plan`` opens it through."""
+    """The answers, the store and the verbs over them; the modules that read a copy
+    of the database are named in ``READS_A_COPY``."""
     reached = set()
     for source in PACKAGE.glob("*.py"):
-        if source.name == "plan.py":
+        if source.name in READS_A_COPY:
             continue
         for node in ast.walk(ast.parse(source.read_text())):
             if isinstance(node, ast.ImportFrom) and node.module:

@@ -984,7 +984,10 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "converge": [],  # U36. Read only, it opens the database only for a native tree: OK.
         "tombstone.list": [],  # U24. An empty store is not a failure.
         # U985. An empty store lists nothing; an absent batch refuses from the vocabulary.
-        "swipe.verdicts": [], "swipe.plan": [], "swipe.record": [str(library / "no-such-batch.json")],
+        "swipe.verdicts": [], "swipe.record": [str(library / "no-such-batch.json")],
+        # U986. Both read a copy of the database; with none there they refuse from the vocabulary.
+        "swipe.playlists": [], "swipe.deal": ["phone-a"],
+        "swipe.plan": [],  # U990. An empty store plans nothing and opens no database: OK.
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
         "match.run": [no_list],  # U16. An absent path, refused from the vocabulary.
         # U42. Download freezes an absent list unread and audit reads an empty music folder: OK.
@@ -1044,6 +1047,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "setbuild": [str(library / "Music" / "no-such-anchor.aiff")],
         # U44. OK: the path is queued unread; the refusal is in tests/test_master_cli.py.
         "master": [str(library / "Music" / "no-such-recording.wav")],
+        # U988. Status reads the cache alone: OK; the cut is in tests/test_swipe_clips.py.
+        "swipe.clips": ["status"],
         # U45. Queued off the configured destinations; tests/test_backup_cli.py refuses.
         "backup.run": [], "name.apply": [],
         "repair.paths": ["--apply"],  # U102. The confirm gate over an empty queue.

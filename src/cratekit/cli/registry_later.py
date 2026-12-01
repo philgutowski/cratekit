@@ -1009,4 +1009,38 @@ LATER_VERBS: tuple[Entry, ...] = (
         module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
         doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
     ),
+    Entry(
+        name="swipe.playlists",
+        summary="list the library's playlist tree with live track counts, from a copy",
+        module="cratekit.swipe.deal_cli", builder="build_playlists",
+        handler_key="swipe.playlists",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        doctor_checks=("library.mounted", "rekordbox.closed"),
+    ),
+    Entry(
+        name="swipe.deal",
+        summary="deal a phone its next tracks, never judged ones first, from a copy",
+        module="cratekit.swipe.deal_cli", builder="build_deal", handler_key="swipe.deal",
+        module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
+        #: Only the module's own store, never the database or a file.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed"),
+    ),
+    # ── The swipe app's clips (U988) ────────────────────────────────────────
+    Entry(
+        name="swipe.clips",
+        summary=(
+            "cut a thirty second clip and a cover for every row of a playlist or the library, "
+            "kept in installation state off the DJ volume, or report what the cache holds"
+        ),
+        module="cratekit.swipe.clips_cli", builder="build", handler_key="swipe.clips",
+        # No feature row: the source had no swipe app. Gated by the swipe
+        # module, as every verb its package builds is (U985).
+        module_id="swipe",
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Its own cache in installation state only; the files and the database
+        #: are read, the database through a disposable copy.
+        writes=frozenset(),
+        doctor_checks=("library.mounted", "rekordbox.closed", "binary.ffmpeg"),
+    ),
 )

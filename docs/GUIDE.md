@@ -78,8 +78,12 @@ once the session is renewed with `crate login provider-session`, or the
 keychain repaired where the job's remedy says so. A session the provider
 rejects part way through fails the heart being written, or every track of an
 export's batch being added; the resume then runs the rest and ends failed,
-saying how many items an earlier run failed, so a job is never reported done
-over work it did not do.
+saying how many items failed in all and how many of them on an earlier run,
+so a job is never reported done over work it did not do. A resume whose every
+item fails is refused as having no evidence of success, retryable when any
+run's failure was; when an earlier run landed an item it ends failed with the
+job's own cause instead, naming `crate job resume` when a failure was
+retryable.
 A provider that fails or cannot be reached is reported as an
 outage to wait out; the session is kept. A session the provider refreshed at
 sign in that the keychain cannot take is not stored, and the verb goes on: it
@@ -1384,8 +1388,9 @@ set by hand is never overwritten. Nothing un-hearts or un-colours.
 
 The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
-recorded, and listed by where each stands. Nothing yet deals a deck or applies
-an answer, so recording one changes nothing in rekordbox. The module is on in
+recorded, and listed by where each stands, and a phone is dealt its next
+tracks. Nothing yet applies an answer, so recording one changes nothing in
+rekordbox. The module is on in
 the `full` profile, or set `modules.swipe = true` in the configuration.
 
 ```bash
@@ -1433,6 +1438,54 @@ crate swipe plan
   `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be
   shown whole. No service is called, and like the other two verbs it makes
   the answers store when there is none.
+
+```bash
+crate swipe playlists
+crate swipe deal phone-a --count 20 --playlist 1234
+```
+
+- **Playlists.** The library's playlist tree as JSON, each node with its id,
+  name, kind (`playlist`, `folder`, `smart`, or `unknown` for a node that
+  records none) and, for a playlist, how many
+  live tracks it holds. Read from a copy of the database, with rekordbox
+  closed.
+- **Dealing.** A phone's next tracks, from the whole library or one playlist
+  by its id, each with its row id, artist, title, genre, file location, the
+  model's vocals answer, any hand answer from a phone, and whether it is Pink.
+  Tracks this phone never swiped come first, shuffled; then those whose wait
+  has lapsed, the longest lapsed first. Each phone has its own deck and waits.
+  `--seed` repeats a shuffle.
+- **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
+  was kept 365, counted from the phone's own time of the swipe; a vocals or
+  genre answer alone starts none. A track whose latest swipe from any phone is
+  a dislike still waiting, or applied, is never dealt, nor is one removed from
+  the collection. A track dealt to a phone and not swiped there is held back
+  for 14 days, then dealt again. Each wait is a setting under `[swipe]`.
+
+```bash
+crate swipe clips --playlist 1234
+crate swipe clips --all
+crate swipe clips status
+crate swipe clips --all --prune
+```
+
+- **Clips.** `swipe clips` cuts a thirty second clip and a cover for each row
+  of one playlist, named by its identifier, or of the whole library, so the
+  swipe app plays tracks without the DJ volume. The clip starts about ten
+  seconds before the drop that ends the first breakdown (else the loudest
+  thirty seconds of the middle), fades in and out, and is AAC in an `.m4a` a
+  phone's browser plays; the cover is the file's embedded picture as a 600
+  pixel JPEG, and a track with none is listed. Clips live in the
+  installation's state folder, never on the DJ volume or in the library's
+  `.cratekit/`, and carry no tags, no tempo and no BPM. The source files are
+  only read. A row already cut is skipped unless its file changed size or
+  date, so a stopped run picks up where it left off and a second run cuts
+  nothing. A file that will not decode is listed and passed over. The DJ
+  volume away refuses before anything is made, and ffmpeg missing refuses with
+  doctor's remedy. `status` counts the clips and covers and their sizes, and
+  reads only the cache. `--prune` removes the clips of rows no longer in the
+  library; otherwise a clip goes only when its file changed and then would not
+  cut, since it is the old file's.
 
 ### Organize
 
@@ -2508,7 +2561,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, ISRC answers, the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |
@@ -2518,7 +2571,7 @@ The configuration is TOML. `crate setup` writes it. Its sections are
 `[library]`, `[paths]`, `[profile]`, `[modules]` (one toggle per module, which
 wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 `[analysis]`, `[rekordbox]`, `[backup]`, `[reports]`, `[outbound]`,
-`[recognition]`, `[provider]` and `[labels]`. Every key, with its default
+`[recognition]`, `[provider]`, `[labels]` and `[swipe]`. Every key, with its default
 (required keys have none, and setup asks for each):
 
 | Key | Default |
@@ -2577,6 +2630,13 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `provider.night_calls_per_hour` | 600 (the hour the night pass holds the account to) |
 | `labels.offer_per_sweep` | 10 |
 | `labels.new_playlist_age_days` | 30 |
+| `swipe.skip_days` | 7 |
+| `swipe.like_days` | 180 |
+| `swipe.favorite_days` | 365 |
+| `swipe.dislike_kept_days` | 365 |
+| `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
+
+Each `swipe` wait is a whole number of days from 1 to 3650.
 
 An ISRC answer is shared by every verb, so a rehearsal and the live run pay
 for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point

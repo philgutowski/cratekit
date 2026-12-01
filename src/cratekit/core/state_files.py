@@ -1162,6 +1162,15 @@ STATE_FILES: tuple[StateFile, ...] = (
         "the run records.",
         medium=Medium.DIRECTORY,
     ),
+    _installation(
+        "swipe_clips", "swipe_clips",
+        "U988: the swipe app's clips and covers, one folder per library keyed by its volume "
+        "identity and root, cut from the library's files so nobody needs the DJ volume while "
+        "swiping. Installation-scoped, never on the DJ volume: a cache derived from the music, "
+        "so a fork, a new machine or a lost folder cuts its own again. NEVER_RESTORED and left "
+        "behind by a fork for that reason.",
+        medium=Medium.DIRECTORY,
+    ),
     # U975's entries, appended.
     _library(
         "volume_record", "volume.json", SnapshotRole.NEVER_RESTORED,

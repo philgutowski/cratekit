@@ -109,6 +109,7 @@ from cratekit.core.config_schema import (
     RecognitionConfig,
     RekordboxConfig,
     ReportsConfig,
+    SwipeConfig,
     TaxonomyConfig,
     backup_remote_disagreement,
     backup_remote_name,
@@ -210,6 +211,9 @@ from cratekit.core.config_validate import (
 )
 from cratekit.core.config_validate import (
     _validate_pair_order_every_pair as _validate_pair_order_every_pair,
+)
+from cratekit.core.config_validate import (
+    _validate_swipe as _validate_swipe,
 )
 from cratekit.core.config_validate import (
     recognition_host_problem as recognition_host_problem,
@@ -436,6 +440,7 @@ def from_dict(data: Mapping, *, path: Path | None = None) -> Config:
         recognition=_build(RecognitionConfig, data.get("recognition") or {}),
         provider=_build(ProviderConfig, data.get("provider") or {}),
         labels=_build(LabelsConfig, data.get("labels") or {}),
+        swipe=_build(SwipeConfig, data.get("swipe") or {}),
     )
 
 
