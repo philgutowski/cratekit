@@ -1,0 +1,304 @@
+"""A phone's sync applies its answers with nobody at the gate (U994).
+
+When ``swipe.auto_apply`` is on, ``crate swipe serve`` hands every recorded
+batch to a :class:`Runner`, which runs ``crate swipe apply --unattended`` once
+and answers its gate as ``app``, the menu bar app's actor (U962). It is a
+CALLER of the run and gate machinery and nothing more: it mints the backup
+acknowledgment through the session's own ages rule, drives the verb through
+the dispatcher, reads the digest the run offered from the run's own record,
+and answers with ``run decide --actor app --expect-digest DIGEST --continue``.
+No check the verb makes at a terminal is repeated here, and none is skipped:
+the copy, the rehearsal, the gate and the write handle each still refuse.
+
+**What waits.** Any refusal on the way is a wait, and one before the write
+writes nothing to the database: rekordbox or its agent running, a backup five days old or of
+unknown age, the library's volume away, a rehearsal that fails or differs, a
+plan that refuses, any gate but the one it answers. The reason is kept in the
+answers store with the run, the phone's History reads it beside each waiting
+answer, and the next batch tries again. A refusal the pass makes after rows
+have left or favourites were placed is kept as ``partly applied``, said so,
+and the next run finishes the rest.
+
+**One at a time.** A batch that arrives while a run is under way marks one
+more run, which starts when that one ends; two never run together.
+
+It never starts or quits rekordbox, and it never answers any gate but
+``swipe.apply.confirm``. Vocals answers and genres chosen are left out of the
+unattended plan, so they wait for a person at a terminal.
+
+Layer: modules. The dispatcher and the run record are the command line's, so
+they are handed in as a :class:`Wiring` by :mod:`cratekit.cli.swipe_serve`,
+the ``swipe serve`` verb's own layer; this names nothing of ``cli`` but
+``cli.output``.
+"""
+
+from __future__ import annotations
+
+import sys
+import threading
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Any
+
+from cratekit.cli.output import timestamp
+from cratekit.core import config, session
+from cratekit.core.cause import Cause, CratekitError, Remediation
+from cratekit.core.exit_codes import ExitCode, Remedy
+from cratekit.swipe import answers, store
+from cratekit.swipe.apply import UNATTENDED_KINDS
+
+#: The verb, as the run records it, so ``--continue`` replays it unattended.
+VERB: tuple[str, ...] = ("swipe", "apply", "--unattended")
+
+#: The one gate this answers, and its one option it ever gives.
+GATE = "swipe.apply.confirm"
+APPLY = "apply"
+
+#: What became of one run.
+APPLIED = "applied"
+NOTHING = "nothing to apply"
+WAITED = "waiting"
+#: A refusal after rows had left or favourites were placed: part of the plan
+#: stands, and the next run finishes what is left.
+PARTLY = "partly applied"
+#: The setting read off before a run, or unreadable: nothing ran, and a
+#: person applies what waits.
+OFF = "off"
+
+#: Why a run waited, each said to the phone.
+REKORDBOX = "rekordbox-running"
+BACKUP = "backup-not-fresh"
+VOLUME = "volume-away"
+REHEARSAL = "rehearsal-refused"
+PLAN = "plan-refused"
+
+_BY_REASON: Mapping[str, str] = {
+    "rekordbox-running": REKORDBOX,
+    "backup-acknowledgment-backup-too-old": BACKUP,
+    "backup-facts-unreadable": BACKUP,
+    "library-volume-unmounted": VOLUME,
+    "library-volume-mismatch": VOLUME,
+}
+
+#: The words a phone shows beside a waiting answer, per reason.
+SAID: Mapping[str, str] = {
+    REKORDBOX: "waits: rekordbox or its agent is running on the Mac; it applies at the next sync after rekordbox is quit",
+    BACKUP: "waits: a backup is five days old or its age is unknown; it applies at the next sync after a backup",
+    VOLUME: "waits: the library's volume is not on the Mac; it applies at the next sync once it is back",
+    REHEARSAL: "waits: the rehearsal on a copy of the library failed or differed, so nothing was written",
+    PLAN: "waits: the plan refused, so nothing was written",
+}
+
+#: A waiting answer's words after a run that stopped part way.
+PARTLY_SAID = (
+    "waits: the last run applied part of its plan and then stopped; the rest applies at the next "
+    "sync, and crate restore list names the session that was written"
+)
+
+#: The answers an applier settles: a person's run applies all four kinds, the
+#: unattended run the first two. A like, a skip or an undo is never applied.
+APPLIED_KINDS: frozenset[answers.Kind] = frozenset(
+    {answers.Kind.DISLIKE, answers.Kind.FAVORITE, answers.Kind.VOCALS, answers.Kind.GENRE}
+)
+
+#: A waiting answer's words when nothing applies it on its own.
+BY_A_PERSON = "waits for a person to run crate swipe apply"
+#: A waiting answer's words before any unattended run has looked at it.
+NEXT_SYNC = "waits for the next sync"
+
+
+def classify(cause: Cause) -> str:
+    """The wait a refusal is, by its reason, then by where it came from.
+
+    Display only: every wait does the same thing, writes nothing and keeps the
+    answers waiting, so a refusal classed wrongly is only said wrongly.
+    """
+    if cause.reason in _BY_REASON:
+        return _BY_REASON[cause.reason]
+    if "rehearsal_area" in (cause.detail or {}):
+        return REHEARSAL
+    return PLAN
+
+
+Dispatch = Callable[[Sequence[str]], Any]
+
+
+@dataclass(frozen=True, slots=True)
+class Wiring:
+    """The command line's two parts a run needs, handed in from its own layer:
+    ``dispatch`` runs one command line in this process and answers its envelope,
+    ``offered`` reads the digest a run's gate offered from the run's own record,
+    and ``actor`` is who the run answers and mints as."""
+
+    dispatch: Dispatch
+    offered: Callable[[str, str], str | None]
+    #: The menu bar app's actor (U962), spelled once, in ``core.session``.
+    actor: str
+
+
+def _waited(cause: Cause, run_id: str | None) -> store.UnattendedRun:
+    why = classify(cause)
+    detail = cause.detail or {}
+    # Display only, as ``classify`` is: the pass's own refusal after a write
+    # names the session it wrote, and the answers it did not settle still wait.
+    partly = "session_id" in detail or "favourites_session" in detail
+    return store.UnattendedRun(
+        run_id=run_id or "", outcome=PARTLY if partly else WAITED, reason=why,
+        message=cause.message,
+    )
+
+
+def _gate_of(envelope: Any) -> str | None:
+    cause = envelope.cause
+    return None if cause is None else (cause.detail or {}).get("gate")
+
+
+def run_once(cfg: config.Config, *, wiring: Wiring) -> store.UnattendedRun:
+    """Mint by the ages, ask the verb, answer its one gate as the app, and keep what happened.
+
+    The configuration is read again, as the verb reads it, so the acknowledgment is
+    minted for the library the verb then opens; a setting turned off since the
+    service started, or a configuration that no longer reads, runs nothing and is
+    kept as ``off``.
+    """
+    started = timestamp()
+    try:
+        cfg = config.load()
+    except Exception as exc:  # noqa: BLE001 - kept against the store the service opened
+        found = _waited(_cause_of(exc), None)
+        return _keep(cfg, replace(found, outcome=OFF), started)
+    if not cfg.swipe.auto_apply:
+        # Kept, so the phone is told a person applies what waits, not the next sync.
+        return _keep(cfg, store.UnattendedRun(outcome=OFF), started)
+    try:
+        found = _drive(cfg, wiring)
+    except CratekitError as exc:
+        found = _waited(exc.cause, None)
+    except Exception as exc:  # noqa: BLE001 - kept as a wait, never lost
+        found = _waited(_cause_of(exc), None)
+    return _keep(cfg, found, started)
+
+
+def _cause_of(exc: BaseException) -> Cause:
+    if isinstance(exc, CratekitError):
+        return exc.cause
+    return Cause(reason="internal-error", message=f"{type(exc).__name__}: {exc}", remediation=Remediation(remedy=Remedy.REPORT_DEFECT))
+
+
+def _keep(cfg: config.Config, found: store.UnattendedRun, started: str) -> store.UnattendedRun:
+    done = replace(found, started_at=started, ended_at=timestamp())
+    with store.open_store(cfg) as held:
+        store.record_run(held, done)
+    return done
+
+
+def _drive(cfg: config.Config, wiring: Wiring) -> store.UnattendedRun:
+    run = wiring.dispatch
+    # The ages rule every time, never a valid record reused: an acknowledgment
+    # minted at a terminal checks no age, and one minted hours ago by this rule
+    # may be over a backup that has since turned five days old.
+    session.record_acknowledgment(cfg, decided_by=wiring.actor)
+    asked = run(VERB)
+    if asked.exit_code == ExitCode.OK:
+        return store.UnattendedRun(run_id=asked.run_id, outcome=NOTHING)
+    if asked.exit_code != ExitCode.DECISION_REQUIRED or _gate_of(asked) != GATE:
+        return _waited(asked.cause or _unknown(asked), asked.run_id)
+    offered = wiring.offered(asked.run_id, GATE)
+    if not offered:
+        return _waited(_unknown(asked), asked.run_id)
+    done = run(
+        ["run", "decide", asked.run_id, GATE, APPLY, "--actor", wiring.actor,
+         "--expect-digest", offered, "--continue"]
+    )
+    if done.exit_code != ExitCode.OK:
+        return _waited(done.cause or _unknown(done), asked.run_id)
+    return store.UnattendedRun(run_id=asked.run_id, outcome=APPLIED)
+
+
+def _unknown(envelope: Any) -> Cause:
+    return Cause(
+        reason="internal-error",
+        message=f"swipe apply ended {envelope.exit_code!s} without a reason it could read",
+        remediation=Remediation(remedy=Remedy.REPORT_DEFECT),
+    )
+
+
+def said(last: store.UnattendedRun | None, *, on: bool, kind: str) -> str | None:
+    """What a phone shows beside one waiting answer, or None for an answer no
+    applier settles (a like, a skip, an undo), whose own reason stands."""
+    found = answers.Kind(kind)
+    if found not in APPLIED_KINDS:
+        return None
+    if not on or found not in UNATTENDED_KINDS or (last is not None and last.outcome == OFF):
+        return BY_A_PERSON
+    if last is None or last.outcome == APPLIED:
+        return NEXT_SYNC
+    if last.outcome == PARTLY:
+        return PARTLY_SAID
+    if last.outcome == WAITED:
+        return SAID.get(last.reason, SAID[PLAN])
+    # Nothing to apply: the plan left it, so nothing said is truer than a promise.
+    return None
+
+
+@dataclass
+class Runner:
+    """At most one run at a time; a kick during one marks one more after it."""
+
+    cfg: config.Config
+    run: Callable[[config.Config], Any]
+    runs: int = 0
+
+    def __post_init__(self) -> None:
+        self._lock = threading.Lock()
+        self._pending = False
+        self._busy = False
+        self._thread: threading.Thread | None = None
+
+    def kick(self) -> None:
+        """Ask for a run: one starts now, or the one under way is followed by one more."""
+        with self._lock:
+            self._pending = True
+            if self._busy:
+                return
+            self._busy = True
+            # Not a daemon: a service told to stop waits for the run under way,
+            # never leaving a write cut off halfway.
+            self._thread = threading.Thread(
+                target=self._loop, name="swipe-auto-apply", daemon=False
+            )
+            thread = self._thread
+        thread.start()
+
+    def _loop(self) -> None:
+        while True:
+            with self._lock:
+                if not self._pending:
+                    self._busy = False
+                    return
+                self._pending = False
+            try:
+                self.run(self.cfg)
+            except Exception as exc:  # noqa: BLE001 - one failed run never stops the service
+                print(f"crate swipe serve: an unattended apply failed: {exc!r}", file=sys.stderr)
+            finally:
+                self.runs += 1
+
+    def join(self, timeout: float | None = None) -> None:
+        """Wait for the runs asked so far, for a test or a stopping service."""
+        while True:
+            with self._lock:
+                thread = self._thread
+                busy = self._busy
+            if thread is None or not busy:
+                return
+            thread.join(timeout)
+            if thread.is_alive():
+                return
+
+
+__all__ = [
+    "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
+    "REKORDBOX", "Runner", "SAID", "VERB", "VOLUME", "WAITED", "Wiring", "classify",
+    "run_once", "said",
+]
