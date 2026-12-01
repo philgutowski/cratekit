@@ -1891,3 +1891,51 @@ driven; no verb writes a list as a verb, so reachability is unmeasured.
 **Measured cost.** One file left in its batch folder with its row gone, waiting for `crate delete review`. U998 stopped by its own rule, `swipe.auto_apply` turned off.
 
 **Closes when:** U1032 (#1280, filed at the sitting) lands and U998 shows the service's removal moving the file to the volume's Trash.
+
+---
+
+## R-2404. Where Sift's frame takes the screen's height in a viewport truly that short, the page scrolls
+
+**Found:** at the review of #1274, U1032, 2026-12-01.
+
+**The mechanism.** `html` and `body` are 100 percent tall with no overflow rule, so a frame of the screen's height inside a viewport that really is shorter makes the document scrollable; the review panned it 59px with one wheel event in Chromium, the top bar leaving the screen. The gate fires only on an iPhone's Home Screen app short by its own top inset, where the reading is that the viewport is not truly short.
+
+**Measured cost.** Emulated only; whether iOS pans there is unmeasured.
+
+**Closes when:** the frame's case is read on an iPhone, and the page holds its scroll if it is ever truly short. Ledger only.
+
+---
+
+## R-2405. Five of Sift's new spacing values and the short rule's three new lines kill no scenario
+
+**Found:** at the review of #1274, U1032, 2026-12-01.
+
+**The mechanism.** `spacing` reads the gaps at three sizes against floors, so a value reverted to the base's still passes where the floor allows: the buttons' height clamp, the actions' padding and the short rule's `--gap`, `.timeline` margin and `--row-gap` lines among them. `navigator.standalone` set and the gate's frame lines are held by `frame_standalone`.
+
+**Measured cost.** The review's mutation pass: 12 of 18 survived the first head; the fix round's table, `docs/mutation/u1032.md`, kills its own rows. A change to these values would show only in a screenshot.
+
+**Closes when:** a scenario reads each value at a size where it is not at its floor, or the values are accepted as look only. Ledger only.
+
+---
+
+## R-2406. Sift's wider gaps come out of the cover, about 5 to 10 percent on every screen above the short rule
+
+**Found:** at the review of #1274, U1032, 2026-12-01.
+
+**The mechanism.** The stage is the deck's only flexible box, so each gap `clamp()` grows takes its height from the card, whose width follows the stage's height.
+
+**Measured cost.** Driven by the review: 393x852 with insets 248.8 to 225.5px; 430x932 312.8 to 274.1; a Safari tab at 393x659 119.2 to 112.3. The short rule's sizes at 640 and under are unchanged. Phillip's own phone gains, since the frame's fix gives back about 59pt.
+
+**Closes when:** Phillip reads the balance on his phone and keeps it, or the gaps' ceilings come down. Ledger only.
+
+---
+
+## R-2407. Sift's Home Screen frame fix rests on a reading of one screenshot, never on an iPhone
+
+**Found:** at the review of #1274, U1032, 2026-12-01.
+
+**The mechanism.** `app.js` gives the frame the screen's height when an iPhone's Home Screen app reports a viewport shorter than its screen by its own top inset. The cause was read off Phillip's screenshot: about 94pt below the four buttons, against the 42pt a healthy frame leaves (34 of bottom inset and 8 of padding), which is within a few points of the 101 that a frame short by the 59pt top inset leaves. No iPhone was driven, so whether `innerHeight` reads short there, at launch and after a turn, is unmeasured. If the phone is healthy the gate never fires and the spacing alone applies; if it is short by something other than its inset, the band stays.
+
+**Measured cost.** Not driven on iOS. Emulated in Chromium by `frame_standalone`.
+
+**Closes when:** the Home Screen app on Phillip's iPhone shows the four buttons just above the home indicator. Ledger only.
