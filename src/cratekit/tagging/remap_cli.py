@@ -76,8 +76,9 @@ def _left(plan: remap.RemapPlan) -> list[dict[str, str]]:
         f"their word and were left alone ({counted(plan.counts, remap.LEFT)}), "
         f"each listed with its reason: {remap.CHANGED_SINCE} is a genre no "
         f"tagging job recorded writing, {remap.WORD_DECLINED} a word the "
-        f"taxonomy has no folder for, and {remap.AMBIGUOUS_RECORD} a genre "
-        f"two records explain differently",
+        f"taxonomy has no folder for, {remap.AMBIGUOUS_RECORD} a genre "
+        f"two records explain differently, and {remap.HAND_SET} a genre a person "
+        f"set, which no automatic pass changes",
     )]
 
 
@@ -206,7 +207,8 @@ def assert_written(written: remap.Written) -> None:
         parts.append(
             f"{len(written.unrecorded)} were rewritten and read back and no record "
             f"of the rewrite could be committed, so a later run reads their genre "
-            f"as set by hand: {named(written.unrecorded)}"
+            f"as agreeing while the mapping holds, and as changed since once it "
+            f"changes again: {named(written.unrecorded)}"
         )
     steps = [
         "check each named file can be written and is not open elsewhere",

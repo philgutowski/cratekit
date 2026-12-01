@@ -1796,9 +1796,27 @@ def test_the_report_is_derived_from_what_ran_rather_than_from_what_was_planned(
         retag.NO_ANSWER,
         retag.ANSWER_TOO_COARSE,
         retag.DECLINED_IN_REVIEW,
+        retag.HAND_SET,
     }
     counted = summary["corrected"] + sum(summary["skipped"].values())
     assert counted == len(artifacts.committed(repair_on, job_id)) == 3
+
+
+def test_a_file_marked_set_by_hand_after_the_job_was_queued_is_left_and_counted(
+    repair_on, folder, silence, monkeypatch
+):
+    """U1025: the job drives each file on its own, and asks the mark there."""
+    coarses(folder, silence, "ab")
+    bound(monkeypatch, deep("ab"))
+
+    job_id = retag_queued(folder)
+    assert tags.write_tags(folder / "b.flac", {"genrehand": "2026-11-30"})
+    _code, resumed = drive(resume_argv(job_id))
+
+    summary = resumed["data"]["progress"]["retag"]
+    assert summary["corrected"] == 1 and summary["skipped"][retag.HAND_SET] == 1
+    assert tags.read_genre_from_file(folder / "a.flac") == SPECIFIC
+    assert tags.read_genre_from_file(folder / "b.flac") == CATCH_ALL
 
 
 # The zeroes, which are asked about and then queue nothing
@@ -1825,6 +1843,20 @@ def test_an_empty_plan_is_still_asked_about_and_queues_nothing_and_says_which_ze
 
     warning = "tag-retag-folder-absent" if absent else "tag-retag-nothing-coarse"
     queued_nothing(*answered(["tag", "retag", named], "apply"), warning)
+
+
+def test_an_empty_plan_names_how_many_coarse_files_it_passed_as_set_by_hand(
+    repair_on, folder, silence
+):
+    """U1025, review round two: the clause is said only when one was passed."""
+    place(folder, silence, "already-specific", SPECIFIC)
+    code, envelope = answered(["tag", "retag", str(folder)], "apply")
+    queued_nothing(code, envelope, "tag-retag-nothing-coarse")
+    assert "a person set" not in envelope["warnings"][0]["message"]
+    assert tags.write_tags(coarse(folder, silence, "a"), {"genrehand": "2026-11-30"})
+    code, envelope = answered(["tag", "retag", str(folder)], "apply")
+    queued_nothing(code, envelope, "tag-retag-nothing-coarse")
+    assert ", other than 1 a person set," in envelope["warnings"][0]["message"]
 
 
 def test_answering_the_confirmation_with_abort_queues_nothing_and_writes_nothing(

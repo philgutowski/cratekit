@@ -19,7 +19,8 @@ Each row's standing genre answer still waiting gets the first answer that holds:
 * ``kept, no longer a genre the active taxonomy declares``: checked again here,
   as the answer was checked when it was recorded;
 * then ``tag set``'s own outcome for the row: ``genre`` where it writes;
-  ``no effect`` where the file and the row already carry it; ``kept`` where the
+  ``no effect`` where the file and the row already carry it, the file marked set
+  by hand (U1025), a file without the mark being written for it; ``kept`` where the
   file holds several genres, which ``tag set`` leaves; ``left`` where the file
   cannot be read, the volume away included, so the answer waits for it while
   nothing else in the pass is held back.
@@ -192,7 +193,8 @@ class GenresWritten:
 
     written: tuple[genre_set.Written, ...] = ()
     applied: tuple[plan.Planned, ...] = ()
-    #: The files whose genre tag was written, apart from those already carrying it.
+    #: The files written, apart from those already carrying the genre and its hand
+    #: mark; a file written for its mark alone is counted.
     files: int = 0
     #: The genre answers whose file did not read back, still waiting.
     unwritten: tuple[plan.Planned, ...] = ()
