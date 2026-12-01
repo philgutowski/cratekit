@@ -2,8 +2,8 @@ name: macOS battery
 
 # The whole battery on a GitHub macOS runner, nightly against main and on
 # demand (U1005), so the macOS verdict for a commit needs no sitting. It runs
-# CLAUDE.md's three commands on a clean macOS with the tools the README names
-# (ffmpeg, rclone), prints the standing battery's one line verdict into the job
+# CLAUDE.md's three commands on a clean macOS with ffmpeg and rclone, the README's
+# tools the suite proves against, prints the standing battery's one line verdict into the job
 # log, uploads it with the junit report as an artifact named for the commit,
 # and fails the run when any of the three is red, which shows on the commit
 # without blocking a pull request. The report is written OUTSIDE the checkout:

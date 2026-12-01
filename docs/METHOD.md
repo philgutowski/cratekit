@@ -394,7 +394,7 @@ before it is called either. The macOS battery is owed by `main`, never by a
 unit: a record's OWED paragraph names it, no card is filed for it, and
 METHOD-local's standing battery settles every merge before the commit it
 runs on (decided by Phillip on 2026-11-24). The nightly macOS run's verdict
-shows the suite on a clean macOS; whether it replaces the standing battery for
+shows the suite on a clean macOS without the analysis extra; whether it replaces the standing battery for
 a merge is Phillip's call (U1005), so until he makes it the OWED line stands.
 
 **GitHub GraphQL is refused on the container**: `gh issue`, `gh repo`,

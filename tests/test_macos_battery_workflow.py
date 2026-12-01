@@ -173,3 +173,17 @@ def test_the_script_prints_the_line_and_exits_zero(summary_module, tmp_path, cap
     argv += ["--suite", "success", "--scan", "success"]
     assert summary_module.main(argv) == 0
     assert capsys.readouterr().out.startswith("macOS battery green")
+
+
+def test_a_truncated_report_reads_as_no_report(summary_module, tmp_path):
+    report = tmp_path / "junit.xml"
+    report.write_text("<testsuites><testsuite><testcase name=")
+    line = summary_module.summary(report, SHA, "success", "success", "success")
+    assert line.startswith("macOS battery red") and "no junit report" in line
+
+
+def test_a_failing_test_reads_red_even_when_every_step_says_success(summary_module, tmp_path):
+    line = summary_module.summary(
+        _report(tmp_path, PASS + FAIL), SHA, "success", "success", "success"
+    )
+    assert line.startswith(f"macOS battery red at {SHA}: 1 passed, 1 failed")

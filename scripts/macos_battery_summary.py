@@ -4,9 +4,8 @@
     .venv/bin/python scripts/macos_battery_summary.py <junit.xml> --sha SHA \\
         --ruff success --suite failure --scan success
 
-Prints the line METHOD-local's standing battery records, so a session reads
-the last macOS verdict for a commit from the run's artifact instead of running
-it: `macOS battery green at <sha>: N passed, N skipped, ruff and scan clean`,
+Prints the line METHOD-local's standing battery records, which the nightly
+macOS run writes into its job log, run summary and artifact: `macOS battery green at <sha>: N passed, N skipped, ruff and scan clean`,
 or `red`, its counts, each check's outcome and every failing test id. A check
 that did not succeed, or a report that is missing or unreadable, reads as red,
 never green. It always exits 0: the workflow's last step is the verdict.
