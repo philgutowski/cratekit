@@ -246,7 +246,8 @@ def test_the_pack_sizes_offered_are_the_ones_the_sheet_shows() -> None:
 def test_another_source_is_chosen_only_with_the_mac_in_reach() -> None:
     """U1022: choosing a source lets the old pack go, so it waits for the Mac."""
     app = (WEB / "app.js").read_text(encoding="utf-8")
-    choose = app[app.index("function choose(id, name) {"):]
-    guard = choose.index("if (id !== source.id && (!reachable || navigator.onLine === false))")
-    assert guard < choose.index("queue.reset(id);")
+    choose = app[app.index("async function choose(id, name) {"):]
+    guard = choose.index("if (!reachable || navigator.onLine === false)")
+    asked = choose.index("await api.playlists();")
+    assert guard < asked < choose.index("queue.reset(id);")
 
