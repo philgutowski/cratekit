@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cratekit.cli import registry
-from cratekit.cli.doctor import Finding, Status
+from cratekit.cli.findings import Finding, Status
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import active_taxonomy, config, review
 from cratekit.core.cause import Outcome, refuse
