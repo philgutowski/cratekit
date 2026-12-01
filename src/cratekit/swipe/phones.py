@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from cratekit.core.cause import refuse
+from cratekit.swipe import rules
 from cratekit.swipe.store import REVOKED, AnswerStore, keep_waiting_of
 
 _ORIGIN = ("swipe", "phones")
@@ -49,12 +50,14 @@ class Phone:
     name: str
     paired_at: str
     revoked_at: str | None
+    #: ``remove`` or ``mark`` (U1003); a phone paired before caps reads ``mark``.
+    cap: str = rules.UNRECORDED_CAP
 
     def to_json(self) -> dict[str, str | None]:
         # ``label``, never ``name``: the human listing shows a ``name`` alone, and
         # the id a revoke needs and whether the phone is revoked would be lost.
-        return {"phone": self.phone, "label": self.name, "paired_at": self.paired_at,
-                "revoked_at": self.revoked_at}
+        return {"phone": self.phone, "label": self.name, "cap": self.cap,
+                "paired_at": self.paired_at, "revoked_at": self.revoked_at}
 
 
 def stamp(now: datetime) -> str:
@@ -85,16 +88,29 @@ def name_of(text: object) -> str:
     return shown.strip()[:NAME_LIMIT]
 
 
-def new_code(store: AnswerStore, now: datetime) -> tuple[str, str]:
-    """A fresh code and when it expires. Every older code is removed, so a
-    repeat of digits made before never collides with its row."""
+def _cap(cap: object) -> str:
+    if cap not in rules.CAPS:
+        raise refuse(
+            "swipe-cap-invalid",
+            f"a phone's cap is remove or mark, and {cap!r} is neither, so nothing was changed",
+            steps=("name remove, to let the phone's dislikes remove, or mark",),
+            origin=_ORIGIN, detail={"cap": cap},
+        )
+    return str(cap)
+
+
+def new_code(store: AnswerStore, now: datetime, cap: str | None = None) -> tuple[str, str]:
+    """A fresh code and when it expires, carrying the cap the phone it pairs gets
+    (U1003). Every older code is removed, so a repeat of digits made before never
+    collides with its row. A code made with no cap pairs a phone that reads ``mark``."""
+    held = None if cap is None else _cap(cap)
     code = f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
     expires = stamp(now + timedelta(seconds=CODE_SECONDS))
     with store.immediate() as conn:
         conn.execute("DELETE FROM pair_codes")
         conn.execute(
-            "INSERT INTO pair_codes (code_hash, made_at, expires_at) VALUES (?, ?, ?)",
-            (_digest(code), stamp(now), expires),
+            "INSERT INTO pair_codes (code_hash, made_at, expires_at, cap) VALUES (?, ?, ?, ?)",
+            (_digest(code), stamp(now), expires, held),
         )
     return code, expires
 
@@ -110,13 +126,14 @@ def exchange(store: AnswerStore, code: object, name: object,
     at = stamp(now)
     with store.immediate() as conn:
         live = conn.execute(
-            "SELECT code_hash FROM pair_codes WHERE used IS NULL AND expires_at > ? "
+            "SELECT code_hash, cap FROM pair_codes WHERE used IS NULL AND expires_at > ? "
             "AND tries < ?", (at, CODE_TRIES),
         ).fetchall()
         found = None
+        cap = None
         for row in live:
             if hmac.compare_digest(row["code_hash"], wanted):
-                found = row["code_hash"]
+                found, cap = row["code_hash"], row["cap"]
         if found is None:
             conn.execute(
                 "UPDATE pair_codes SET tries = tries + 1 WHERE used IS NULL AND expires_at > ?",
@@ -127,8 +144,8 @@ def exchange(store: AnswerStore, code: object, name: object,
         phone = "phone-" + secrets.token_hex(6)
         token = secrets.token_urlsafe(32)
         conn.execute(
-            "INSERT INTO phones (phone, name, token_hash, paired_at) VALUES (?, ?, ?, ?)",
-            (phone, name_of(name), _digest(token), at),
+            "INSERT INTO phones (phone, name, token_hash, paired_at, cap) VALUES (?, ?, ?, ?, ?)",
+            (phone, name_of(name), _digest(token), at, cap),
         )
     return phone, token
 
@@ -150,8 +167,32 @@ def phone_for(store: AnswerStore, token: str) -> str | None:
 def listed(store: AnswerStore) -> tuple[Phone, ...]:
     """Every phone ever paired, in the order paired."""
     rows = store.conn.execute(
-        "SELECT phone, name, paired_at, revoked_at FROM phones ORDER BY paired_at, phone")
-    return tuple(Phone(r["phone"], r["name"], r["paired_at"], r["revoked_at"]) for r in rows)
+        "SELECT phone, name, paired_at, revoked_at, cap FROM phones ORDER BY paired_at, phone")
+    return tuple(
+        Phone(r["phone"], r["name"], r["paired_at"], r["revoked_at"],
+              r["cap"] if r["cap"] in rules.CAPS else rules.UNRECORDED_CAP)
+        for r in rows
+    )
+
+
+def _known(conn, phone: str, doing: str) -> None:
+    if conn.execute("SELECT phone FROM phones WHERE phone = ?", (phone,)).fetchone() is None:
+        raise refuse(
+            "swipe-phone-unknown",
+            f"no phone {phone!r} was ever paired with this library, so none was {doing}",
+            steps=("pick a phone `crate swipe phones` lists",),
+            origin=_ORIGIN, detail={"phone": phone},
+        )
+
+
+def set_cap(store: AnswerStore, phone: str, cap: str) -> Phone:
+    """Change one phone's cap (U1003). It governs every answer applied after, those
+    still waiting included. Only the Mac calls this; no route of the service does."""
+    held = _cap(cap)
+    with store.immediate() as conn:
+        _known(conn, phone, "changed")
+        conn.execute("UPDATE phones SET cap = ? WHERE phone = ?", (held, phone))
+    return next(one for one in listed(store) if one.phone == phone)
 
 
 def revoke(store: AnswerStore, phone: str, now: datetime) -> Phone:
@@ -162,14 +203,7 @@ def revoke(store: AnswerStore, phone: str, now: datetime) -> Phone:
     answer of a phone revoked as lost (R-2270). An answer already applied stays.
     """
     with store.immediate() as conn:
-        held = conn.execute("SELECT phone FROM phones WHERE phone = ?", (phone,)).fetchone()
-        if held is None:
-            raise refuse(
-                "swipe-phone-unknown",
-                f"no phone {phone!r} was ever paired with this library, so none was revoked",
-                steps=("pick a phone `crate swipe phones` lists",),
-                origin=_ORIGIN, detail={"phone": phone},
-            )
+        _known(conn, phone, "revoked")
         conn.execute("UPDATE phones SET revoked_at = ? WHERE phone = ? AND revoked_at IS NULL",
                      (stamp(now), phone))
         keep_waiting_of(conn, phone, REVOKED)
@@ -178,5 +212,5 @@ def revoke(store: AnswerStore, phone: str, now: datetime) -> Phone:
 
 __all__ = [
     "CODE_DIGITS", "CODE_SECONDS", "CODE_TRIES", "NAME_LIMIT", "REVOKED", "Phone", "code_of",
-    "exchange", "listed", "name_of", "new_code", "phone_for", "revoke", "stamp",
+    "exchange", "listed", "name_of", "new_code", "phone_for", "revoke", "set_cap", "stamp",
 ]

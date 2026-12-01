@@ -25,7 +25,7 @@ exactly. `contract.json` beside this file is the same contract as data, and
 |---|---|
 | `POST /api/v1/pair` | `{code, name}` gives `{phone, token}`; 403 for a wrong, used or expired code, 429 for too many tries |
 | `GET /api/v1/playlists` | `{items}`, the tree `crate swipe playlists` gives; only a `playlist` node is dealt from |
-| `GET /api/v1/deal?count=N[&playlist=ID]` | `{left, tracks}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover); 404 for an unknown playlist |
+| `GET /api/v1/deal?count=N[&playlist=ID]` | `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
 | `GET /api/v1/clip/{content_id}` | the clip's bytes |
 | `GET /api/v1/cover/{content_id}` | the cover's bytes |
 | `GET /api/v1/genres` | `{taxonomy, genres}`: exactly the names an answer's genre may carry, each passing `suggest.suggestable` over the active taxonomy, the test `parse_batch` is given |

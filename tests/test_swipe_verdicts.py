@@ -372,9 +372,12 @@ def test_the_state_entry_starts_empty_on_a_fork_and_is_never_restored():
 #: ``metadata mytags-vocals``'s commit (U999); ``tests/test_swipe_vocals.py`` holds it.
 #: ``favourites.py`` is its favourites' plan, on that copy (U992). U1000's ``genres.py``
 #: plans on the same copy and writes through ``tag set``'s writer on the pass's handle;
-#: ``tests/test_swipe_apply_genres.py`` holds it.
+#: ``tests/test_swipe_apply_genres.py`` holds it. ``marks.py`` plans Liked and Disliked
+#: on that copy and writes their memberships in the genre Favorites' shape (U1003);
+#: ``tests/test_swipe_settings.py`` holds it.
 READS_A_COPY = {
     "deal_cli.py", "plan.py", "apply.py", "apply_cli.py", "favourites.py", "genres.py", "vocals.py",
+    "marks.py",
 }
 
 
