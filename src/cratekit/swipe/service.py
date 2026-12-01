@@ -78,6 +78,9 @@ _WEB_TYPES = {
     ".png": "image/png",
     ".svg": "image/svg+xml",
 }
+#: What the app's own files carry beside every reply's headers: no page may
+#: frame them, which the page's own meta element cannot say (the contract).
+_WEB_HEADERS = {"Content-Security-Policy": "frame-ancestors 'none'"}
 _MEDIA = {clips.CLIP_SUFFIX: "audio/mp4", clips.COVER_SUFFIX: "image/jpeg"}
 
 #: A row id a clip's address may carry, as rekordbox's are. A row whose id is
@@ -91,9 +94,6 @@ PAIR_LIMITED = "swipe-pair-limited"
 NOT_FOUND = "swipe-not-found"
 REQUEST_INVALID = "swipe-request-invalid"
 SERVICE_FAILED = "swipe-service-failed"
-
-#: The reason an answer naming another phone gives: it was not recorded.
-OTHER_PHONE = "made under another pairing, so it was not recorded"
 
 _JSON = "application/json"
 _AUTH_PREFIX = "bearer "
@@ -337,24 +337,20 @@ class App:
         except UnicodeDecodeError:
             raise _bad("the batch is not UTF-8 text, so none of it was recorded",
                        "swipe-batch-invalid") from None
-        parsed = answers.parse_batch(text, _is_genre(self.cfg, text))
-        # An answer naming any phone but the one asking is never recorded: no
-        # phone speaks for another. It is answered ``no effect`` rather than
-        # refusing the batch, so a phone paired again drops what it held under
-        # its old id instead of resending it for ever.
-        own = [a for a in parsed if a.phone == phone]
+        try:
+            parsed = answers.parse_batch(text, _is_genre(self.cfg, text))
+        except RecursionError:
+            raise _bad("the batch is nested too deeply to read, so none of it was recorded",
+                       "swipe-batch-invalid") from None
+        # No phone speaks for another: a batch naming any phone but the one the
+        # token is refused whole, as the contract says. The phone then sends each
+        # answer alone and keeps one refused in its History (U995).
+        if any(a.phone != phone for a in parsed):
+            raise _bad("the batch names another phone, so none of it was recorded",
+                       "swipe-batch-invalid")
         with store.open_store(self.cfg) as held:
-            store.record(held, own, now=timestamp())
-            stood = store.answers_of(held, phone, [a.answer_id for a in own])
-        results = []
-        for a in parsed:
-            if a.phone != phone:
-                results.append({"id": a.answer_id, "state": str(answers.State.NO_EFFECT),
-                                "reason": OTHER_PHONE})
-            else:
-                results.append({"id": a.answer_id, "state": str(stood[a.answer_id].state),
-                                "reason": stood[a.answer_id].reason})
-        return _reply(200, {"results": results})
+            replies = store.record(held, parsed, now=timestamp())
+        return _reply(200, {"results": [r.to_json() for r in replies]})
 
     def _history(self, *, phone: str, query: Mapping[str, list[str]], **_ignored: Any) -> Response:
         limit = _whole(query, "limit", HISTORY_DEFAULT, HISTORY_MAX)
@@ -384,7 +380,7 @@ class App:
             return _error(404, NOT_FOUND, "there is no such file")
         if target.parent != root or not target.is_file():
             return _error(404, NOT_FOUND, "there is no such file")
-        return Response(200, target.read_bytes(), kind)
+        return Response(200, target.read_bytes(), kind, headers=_WEB_HEADERS)
 
     @staticmethod
     def _json(body: bytes) -> Any:

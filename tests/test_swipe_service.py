@@ -170,13 +170,19 @@ def test_a_malformed_pairing_request_pairs_nothing(served, body):
 def test_a_nested_or_broken_request_answers_in_the_contracts_shape(served):
     deep = _post(served, f"{API}/pair", b"[" * 200_000)
     assert deep.status == 400 and deep.json()["error"]["code"] == service.REQUEST_INVALID
+    _phone, token = _pair(served)
+    deeper = _post(served, f"{API}/answers", b"[" * 200_000, token)
+    assert deeper.status == 400 and deeper.json()["error"]["code"] == "swipe-batch-invalid"
     broken = served.handle("GET", "http://[x/api/v1/genres", {})
-    assert broken.status in (400, 404) and broken.json()["version"] == 1
+    assert broken.status == 400 and broken.json()["error"]["code"] == service.REQUEST_INVALID
 
 
 def test_a_repeat_of_an_old_codes_digits_still_makes_a_code(served, monkeypatch):
     monkeypatch.setattr(phones.secrets, "randbelow", lambda _top: 12345678)
     assert _code(served) == _code(served) == "12345678"
+    assert _post(served, f"{API}/pair", {"code": "12345678"}).status == 200
+    # A repeat of a code already spent, too.
+    assert _code(served) == "12345678"
     assert _post(served, f"{API}/pair", {"code": "12345678"}).status == 200
 
 
@@ -286,11 +292,16 @@ def test_a_batch_sent_twice_is_recorded_once_and_read_back_the_same(served):
     first = _post(served, f"{API}/answers", batch, token)
     second = _post(served, f"{API}/answers", batch, token)
     assert first.status == second.status == 200
-    assert first.json() == second.json()
     assert first.json()["results"] == [
-        {"id": "a", "state": "waiting", "reason": ""},
-        {"id": "b", "state": "waiting", "reason": ""},
+        {"phone": phone, "id": "a", "outcome": "recorded", "detail": ""},
+        {"phone": phone, "id": "b", "outcome": "recorded", "detail": ""},
     ]
+    # The read back names the same answers, each now said to be held already.
+    assert second.json()["results"] == [
+        {"phone": phone, "id": "a", "outcome": "already recorded", "detail": ""},
+        {"phone": phone, "id": "b", "outcome": "already recorded", "detail": ""},
+    ]
+    assert _post(served, f"{API}/answers", batch, token).json() == second.json()
     with store.open_store(served.cfg) as held:
         assert len(store.history(held)) == 2
 
@@ -307,31 +318,25 @@ def test_a_malformed_batch_is_refused_whole(served):
         assert store.history(held) == ()
 
 
-def test_an_answer_naming_another_phone_is_answered_and_never_recorded(served):
+def test_a_batch_naming_another_phone_is_refused_whole(served):
     phone, token = _pair(served)
     other, _other_token = _pair(served)
     batch = _batch(_answer(phone, "a"), _answer(other, "b"))
     reply = _post(served, f"{API}/answers", batch, token)
-    assert reply.status == 200
-    assert reply.json()["results"] == [
-        {"id": "a", "state": "waiting", "reason": ""},
-        {"id": "b", "state": "no effect", "reason": service.OTHER_PHONE},
-    ]
+    assert reply.status == 400 and reply.json()["error"]["code"] == "swipe-batch-invalid"
     with store.open_store(served.cfg) as held:
-        assert [(r.answer.phone, r.answer.answer_id) for r in store.history(held)] == [
-            (phone, "a")]
+        assert store.history(held) == ()
 
 
-def test_a_phone_paired_again_drops_what_it_held_under_its_old_id(served):
+def test_a_phone_paired_again_records_only_under_its_new_id(served):
     old, old_token = _pair(served)
     with store.open_store(served.cfg) as held:
         phones.revoke(held, old, NOW)
-    held_back = _batch(_answer(old, "a", "dislike"))
-    assert _post(served, f"{API}/answers", held_back, old_token).status == 401
+    assert _post(served, f"{API}/answers", _batch(_answer(old, "a")), old_token).status == 401
     new, token = _pair(served)
-    batch = _batch(_answer(old, "a", "dislike"), _answer(new, "b", "skip"))
-    results = _post(served, f"{API}/answers", batch, token).json()["results"]
-    assert [r["state"] for r in results] == ["no effect", "waiting"]
+    assert _post(served, f"{API}/answers", _batch(_answer(old, "a")), token).status == 400
+    alone = _post(served, f"{API}/answers", _batch(_answer(new, "b", "skip")), token)
+    assert alone.status == 200
     assert [a["id"] for a in _get(served, f"{API}/history", token).json()["answers"]] == ["b"]
 
 
@@ -423,8 +428,43 @@ def test_the_apps_files_are_served_without_a_token(served):
     assert _get(served, "/missing.js").status == 404
 
 
+def test_the_apps_files_carry_the_contracts_framing_policy(served):
+    assert _get(served, "/").headers == {"Content-Security-Policy": "frame-ancestors 'none'"}
+
+
 def test_the_apps_files_are_read_from_inside_the_package():
     assert service.WEB_ROOT == Path(service.__file__).resolve().parent / "web"
+    assert (service.WEB_ROOT / "index.html").is_file()
+    assert (service.WEB_ROOT / "contract.json").is_file()
+
+
+def test_every_route_of_the_contract_is_served_with_its_shape(served):
+    """U995's contract, read from the package: each route answers, and the
+    replies carry the keys it names."""
+    contract = json.loads((service.WEB_ROOT / "contract.json").read_text(encoding="utf-8"))
+    assert contract["version"] == service.VERSION and contract["prefix"] == API
+    phone, token = _pair(served)
+    shapes = {}
+    for name, route in contract["routes"].items():
+        path = route["path"].replace("{content_id}", "1")
+        if name == "pair":
+            reply = _post(served, path, {"code": _code(served), "name": "x"})
+        elif name == "answers":
+            reply = _post(served, path, _batch(_answer(phone, "z")), token)
+        else:
+            assert route["method"] == "GET"
+            reply = _get(served, path, token)
+        assert reply.status == 200, (name, reply.body)
+        if isinstance(route["reply"], dict):
+            shapes[name] = (set(route["reply"]), set(reply.json()))
+    for name, (named, given) in shapes.items():
+        assert named == given, name
+    contract_result = set(contract["routes"]["answers"]["reply"]["results"][0])
+    given = _post(served, f"{API}/answers", _batch(_answer(phone, "z")), token).json()
+    assert set(given["results"][0]) == contract_result
+    guarded = {route["path"] for route in contract["routes"].values() if route["token"]}
+    for path in guarded:
+        assert _get(served, path.replace("{content_id}", "1")).status == 401
 
 
 # ── the socket ───────────────────────────────────────────────────────────────

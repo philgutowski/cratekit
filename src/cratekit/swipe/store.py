@@ -3,8 +3,8 @@
 One SQLite store in the declared ``swipe_answers`` directory, opened through
 ``core.private_store`` (by way of ``core.review``) on the review queue's
 pragmas: owner only, ``synchronous=FULL``, every write one immediate
-transaction, so a batch is recorded whole or not at all. A row is never deleted
-and its answer never edited. A state moves from ``waiting`` only: through
+transaction, so a batch is recorded whole or not at all. An answer's row is never deleted
+and its answer never edited; a pairing code's row is (U993). A state moves from ``waiting`` only: through
 :func:`settle`, the one function an applier calls, or by an undo retracting a
 waiting swipe, which passes the same guard.
 
@@ -210,19 +210,6 @@ def history(store: AnswerStore, *, state: State | None = None) -> tuple[Recorded
         rows = store.conn.execute(
             "SELECT * FROM answers WHERE state = ? ORDER BY arrival", (str(state),))
     return tuple(_recorded(row) for row in rows)
-
-
-def answers_of(store: AnswerStore, phone: str, ids: Iterable[str]) -> dict[str, Recorded]:
-    """One phone's answers by id, those of ``ids`` that are held (U993)."""
-    wanted = tuple(dict.fromkeys(ids))
-    found: dict[str, Recorded] = {}
-    for start in range(0, len(wanted), 500):
-        chunk = wanted[start:start + 500]
-        rows = store.conn.execute(
-            f"SELECT * FROM answers WHERE phone = ? AND answer_id IN "
-            f"({','.join('?' * len(chunk))})", (phone, *chunk))
-        found.update({row["answer_id"]: _recorded(row) for row in rows})
-    return found
 
 
 def phone_history(store: AnswerStore, phone: str, limit: int) -> tuple[Recorded, ...]:
@@ -441,6 +428,6 @@ def deal(
 __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "SCHEMA_VERSION",
     "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply",
-    "answers_of", "deal", "dealt", "history", "phone_history",
+    "deal", "dealt", "history", "phone_history",
     "open_store", "record", "settle", "standing", "store_path",
 ]
