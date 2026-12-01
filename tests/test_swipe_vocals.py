@@ -308,6 +308,53 @@ def test_a_later_vocals_answer_puts_a_tag_a_no_took_off_back(tree, db, on, tmp_p
     assert _links(cfg.library.db_path, "2") == [("vox", 0), ("vox", 1)]
 
 
+def test_a_pass_that_adds_a_tag_to_one_row_and_takes_one_off_another_applies_both(
+    tree, db, on, tmp_path, offline
+):
+    """Review round one: a new link row beside a marked one in one flush (R-2277)."""
+    cfg = on
+    _library(tree, db, cfg, ("2", "vox"))
+    _record(tmp_path, cfg, ("1", "vocals", "yes"), ("2", "vocals", "no"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _carried(cfg.library.db_path, "1") == {"vox"}
+    assert _carried(cfg.library.db_path, "2") == set()
+    assert _states(cfg) == {"1": ("applied", ""), "2": ("applied", "")}
+
+
+def test_a_no_takes_off_only_the_vocals_category_and_marks_no_row_twice(tree, db, on, tmp_path, offline):
+    """A vox value under another category stays, and a link already marked is not marked again."""
+    cfg = on
+    tree.playlist(DEEP, "Med", "1", "2", "3")
+    _tag(db, "2", "vox", "male vox")
+    rb_writer.add_my_tag(db, rb_writer.ensure_my_tag_value(db, "Mood", "vox"), "2")
+    db.session.commit()
+    _closed(db)
+    _sized(cfg)
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute(
+            "UPDATE djmdSongMyTag SET rb_local_deleted = 1, updated_at = '2020-01-01' "
+            "WHERE ContentID = '2' AND MyTagID IN (SELECT ID FROM djmdMyTag WHERE Name = 'male vox')"
+        )
+        conn.commit()
+    _record(tmp_path, cfg, ("2", "vocals", "no"))
+    refused = _gated()
+    assert refused["cause"]["detail"]["shown"]["rehearsal"]["vocal tags taken off"] == 1
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        rows = sorted(
+            (str(category), str(name), int(marker or 0), str(stamp))
+            for category, name, marker, stamp in conn.execute(
+                "SELECT c.Name, v.Name, s.rb_local_deleted, s.updated_at FROM djmdSongMyTag s "
+                "JOIN djmdMyTag v ON v.ID = s.MyTagID JOIN djmdMyTag c ON c.ID = v.ParentID "
+                "WHERE s.ContentID = '2'"
+            )
+        )
+    assert [row[:3] for row in rows] == [("Mood", "vox", 0), ("Vocals", "male vox", 1), ("Vocals", "vox", 1)]
+    assert rows[1][3].startswith("2020-01-01"), rows
+
+
 def test_a_tag_taken_off_that_still_reads_back_refuses_by_name_and_the_answer_waits(
     tree, db, on, tmp_path, offline, monkeypatch
 ):

@@ -1516,8 +1516,9 @@ crate swipe apply
   already carries them (R-2277), the gate saying `takes off` and naming each.
   The tags are added or taken off first, through the same guarded commit
   `metadata mytags-vocals` uses, rehearsed on the copy and read back, and the
-  answer reads `applied`. A tag taken off is marked removed, as rekordbox
-  marks one, and its row kept, and the guard admits that in the My Tag link
+  answer reads `applied`. A tag taken off is marked removed and its row kept
+  (whether rekordbox marks one it takes off the same way is read at the
+  first real phone sync), and the guard admits that in the My Tag link
   table alone and for this write alone; a later Vocals answer adds it back.
   The model's score in the file is never written. An
   answer on a row that is gone, leaves on this pass, or is no longer the track
@@ -1829,8 +1830,9 @@ crate inbox rotate
   a difference but not a leftover: `route resort`'s gate counts it under
   `vocal untagged`, apart from `left behind`, and a driven `rebuild` or
   `route resort` warns `vocal-membership-untagged`, naming each. Settle one by
-  tagging it, `crate metadata mytags-vocals --apply` for a row that never
-  carried the tag or in rekordbox for one whose tag was taken off, or by
+  tagging it, `crate metadata mytags-vocals --apply`, which since R-2277 also
+  tags a row whose tag was taken off and so reads marked removed, unless a hand
+  No stands for it, or in rekordbox, or by
   taking it out of the playlist; then `converge` again. A track moved on the
   account keeps or joins its new folder's `with vox` by its tag and leaves
   the old one, so the next `route resort` adds nothing back; an `untagged`

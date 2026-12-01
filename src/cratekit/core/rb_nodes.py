@@ -513,7 +513,10 @@ def add_my_tag(db: Any, value_row: Any, content_id: str) -> bool:
         return False
     db.add(
         tables.DjmdSongMyTag.create(
-            ID=db.generate_unused_id(tables.DjmdSongMyTag),
+            # TEXT, as every row read back is (R-2277): an int beside the text ids of
+            # rows remove_my_tags marked in the same flush cannot be sorted, and the
+            # commit raises.
+            ID=str(db.generate_unused_id(tables.DjmdSongMyTag)),
             UUID=str(uuid4()),
             MyTagID=str(value_row.ID),
             ContentID=str(content_id),
