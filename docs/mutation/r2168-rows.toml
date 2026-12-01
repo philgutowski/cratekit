@@ -1,0 +1,89 @@
+name = "r2168"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_unconfirmed_goes_on"
+description = "authenticate: drop the refusal of a session the provider did not name, so the login runs unconfirmed"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_adapter_contract.py"]
+old = '''            if confirmed is None:
+                raise _reauthenticate('''
+new = '''            if False:
+                raise _reauthenticate('''
+
+[[rows]]
+id = "M2_configured_id_not_the_answer"
+description = "authenticate: never configure the provider's answer as the account, the R-2170 refresh path"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_adapter_contract.py"]
+old = '''            self._client.config.user_id = confirmed'''
+new = '''            pass'''
+
+[[rows]]
+id = "M3_ask_with_the_wrong_token"
+description = "the account ask: send the refresh token, not the access token the login uses"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_account_binding.py", "tests/test_adapter_contract.py"]
+old = '''                self._ask_account(self._client, stored["access_token"])'''
+new = '''                self._ask_account(self._client, tidal.refresh_token)'''
+
+[[rows]]
+id = "M4_lossy_fallback_downloads"
+description = "fetch: drop the check of the extension streamrip handed a lossless run"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_adapter_contract.py"]
+old = '''        if self._tier >= LOSSLESS_TIER_FLOOR and extension != LOSSLESS_EXTENSION:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M5_unread_quality_is_lossless"
+description = "provider_tier: read a missing or unknown quality as lossless"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_adapter_contract.py"]
+old = '''    return PROVIDER_TIERS.get(name, 0) if isinstance(name, str) else 0'''
+new = '''    return PROVIDER_TIERS.get(name, 2) if isinstance(name, str) else 2'''
+
+[[rows]]
+id = "M6_tier_not_pushed"
+description = "fetch: ask for the tool's highest tier rather than this run's"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_adapter_contract.py"]
+old = '''        downloadable = self._run(self._client.get_downloadable(request.key, self._tier))'''
+new = '''        downloadable = self._run(self._client.get_downloadable(request.key, 3))'''
+
+[[rows]]
+id = "M7_session_left_open"
+description = "close: never close the client's provider session"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "maintainer"
+tests = ["tests/test_account_binding.py", "tests/test_adapter_contract.py"]
+old = '''            if callable(closer):
+                loop.run_until_complete(closer())'''
+new = '''            if False:
+                loop.run_until_complete(closer())'''
+
+[[rows]]
+id = "M8_naive_expiry_local"
+description = "token_expiry: drop the UTC reading of a naive ISO expiry"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "maintainer"
+tests = ["tests/test_adapter_contract.py"]
+old = '''        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)'''
+new = '''        if False:
+            moment = moment.replace(tzinfo=timezone.utc)'''
+
+[[rows]]
+id = "M9_gate_not_asked"
+description = "authenticate: never ask the provider gate before opening the client"
+file = "src/cratekit/acquire/streamrip.py"
+surface = "user"
+tests = ["tests/test_adapter_contract.py", "tests/test_account_binding.py"]
+old = '''        provider_gate.Gate(self._settings.gate).assert_open()'''
+new = '''        pass'''

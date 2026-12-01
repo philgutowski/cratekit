@@ -523,7 +523,8 @@ def handle(job, item, cfg) -> jobs.Produced:
     (KTD9); the account is resolved at call time through the module attribute.
     """
     payload = dict(job.payload or {})
-    # Another account's session parks the export, never fails each track (R-2138).
+    # Another account's, a rejected or no session parks the export, never fails
+    # each track (R-2138, R-2163).
     with account_binding.parking():
         remote = account.resolve(cfg)
     report = run_export_item(payload, str(item.item_id), cfg, remote)
