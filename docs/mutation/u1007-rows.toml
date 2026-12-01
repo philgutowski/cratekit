@@ -5,7 +5,7 @@ pass_kind = "light"
 id = "M1_note_not_dropped"
 description = "cloud_state: keep orchestrator notes among the session's comments, so a note is a hold again"
 file = "scripts/board.py"
-surface = "session"
+surface = "maintainer"
 tests = ["tests/test_board_cloud.py", "tests/test_board_status.py"]
 old = '''        if SESSION_MARK in (c.get("body") or "") and not _relayed_answer(c) and not _orchestrator_note(c)'''
 new = '''        if SESSION_MARK in (c.get("body") or "") and not _relayed_answer(c)'''
@@ -14,7 +14,7 @@ new = '''        if SESSION_MARK in (c.get("body") or "") and not _relayed_answe
 id = "M2_exact_heading_only"
 description = "_orchestrator_note: match the heading exactly, so Sequenced after #1171 is a hold"
 file = "scripts/board.py"
-surface = "session"
+surface = "maintainer"
 tests = ["tests/test_board_cloud.py", "tests/test_board_status.py"]
 old = '''    return any(heading == n or heading.startswith(n + " ") for n in ORCHESTRATOR_NOTES)'''
 new = '''    return any(heading == n for n in ORCHESTRATOR_NOTES)'''
@@ -23,7 +23,7 @@ new = '''    return any(heading == n for n in ORCHESTRATOR_NOTES)'''
 id = "M3_prefix_without_space"
 description = "_orchestrator_note: match a bare prefix, so Sequencing notes is dropped as a note"
 file = "scripts/board.py"
-surface = "session"
+surface = "maintainer"
 tests = ["tests/test_board_cloud.py", "tests/test_board_status.py"]
 old = '''    return any(heading == n or heading.startswith(n + " ") for n in ORCHESTRATOR_NOTES)'''
 new = '''    return any(heading.startswith(n[:7]) for n in ORCHESTRATOR_NOTES)'''
@@ -32,7 +32,7 @@ new = '''    return any(heading.startswith(n[:7]) for n in ORCHESTRATOR_NOTES)''
 id = "M4_second_note_heading"
 description = "ORCHESTRATOR_NOTES: drop Orchestrator note from the named set"
 file = "scripts/board.py"
-surface = "session"
+surface = "maintainer"
 tests = ["tests/test_board_cloud.py", "tests/test_board_status.py"]
 old = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "orchestrator note", "coordinator note")'''
 new = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "coordinator note")'''
@@ -41,7 +41,7 @@ new = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "coordinator note")''
 id = "M5_resequenced"
 description = "ORCHESTRATOR_NOTES: drop Resequenced, the heading the orchestrator posted on #1159"
 file = "scripts/board.py"
-surface = "session"
+surface = "maintainer"
 tests = ["tests/test_board_cloud.py", "tests/test_board_status.py"]
 old = '''ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "orchestrator note", "coordinator note")'''
 new = '''ORCHESTRATOR_NOTES = ("sequenced", "orchestrator note", "coordinator note")'''
