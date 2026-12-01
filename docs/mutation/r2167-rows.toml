@@ -1,0 +1,74 @@
+name = "r2167"
+pass_kind = "light"
+
+[[rows]]
+id = "F1_no_cap_on_the_16_bit_chain"
+description = "encoder_args: drop asetnsamples from the 16 bit chain, so loudnorm's two second first frame reaches the encoder"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''            f"aformat=sample_fmts=s16:sample_rates={rate},{frames}"'''
+new = '''            f"aformat=sample_fmts=s16:sample_rates={rate}"'''
+
+[[rows]]
+id = "F2_no_cap_on_the_24_bit_chain"
+description = "encoder_args: drop asetnsamples from the 24 bit chain"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''        f"aformat=sample_fmts=s32:sample_rates={rate},{frames}"'''
+new = '''        f"aformat=sample_fmts=s32:sample_rates={rate}"'''
+
+[[rows]]
+id = "F3_no_frame_size_on_the_encoder"
+description = "encoder_args: open the encoder without -frame_size, leaving its size to the build"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''    flac = ("-c:a", "flac", "-compression_level", "8", "-frame_size", str(block))'''
+new = '''    flac = ("-c:a", "flac", "-compression_level", "8")'''
+
+[[rows]]
+id = "F4_last_frame_padded"
+description = "encoder_args: pad the last frame with silence, lengthening every master"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''    frames = f"asetnsamples=n={block}:p=0"'''
+new = '''    frames = f"asetnsamples=n={block}:p=1"'''
+
+[[rows]]
+id = "F5_block_time_drifts"
+description = "FLAC_BLOCK_MS: 100 rather than level 8's 105, so 44.1k gets 4096 and the samples are framed differently"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''FLAC_BLOCK_MS = 105'''
+new = '''FLAC_BLOCK_MS = 100'''
+
+[[rows]]
+id = "F6_strict_bound"
+description = "flac_block_size: a size exactly at the target is passed over"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''    return max((size for size in FLAC_BLOCK_SIZES if size <= target), default=FLAC_BLOCK_SIZES[0])'''
+new = '''    return max((size for size in FLAC_BLOCK_SIZES if size < target), default=FLAC_BLOCK_SIZES[0])'''
+
+[[rows]]
+id = "F7_size_past_flac_limit"
+description = "FLAC_BLOCK_SIZES: a size past FLAC's 65535 joins the table, so 192k and up would be refused by the encoder"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''    192, 256, 512, 576, 1024, 1152, 2048, 2304, 4096, 4608, 8192, 16384, 32768,'''
+new = '''    192, 256, 512, 576, 1024, 1152, 2048, 2304, 4096, 4608, 8192, 16384, 32768, 65536,'''
+
+[[rows]]
+id = "F8_low_rate_default"
+description = "flac_block_size: a rate below the smallest size falls to 0 rather than 192"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_master_cli.py"]
+old = '''default=FLAC_BLOCK_SIZES[0])'''
+new = '''default=0)'''

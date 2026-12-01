@@ -41,6 +41,8 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'auth-failed',
     'awaiting-human-action',
     'awaiting-import',
+    'favorites-add-invalid',  # 2026-12-01, U989: favorites add given rows or a date it cannot read.
+    'favorites-row-unknown',  # 2026-12-01, U989: favorites add given a row no live track is.
     # 2026-10-12, U138: the session's age rule refusal joined.
     'backup-acknowledgment-backup-too-old',
     'backup-acknowledgment-missing',
