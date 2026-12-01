@@ -11,12 +11,21 @@ import * as api from "./api.js";
 export const PACK_SIZE = 100;
 /** How many tracks one deal asks for. */
 export const DEAL_SIZE = 6;
+/** How many one deal asks for while Fill now packs for a trip: the contract's largest. */
+export const FILL_DEAL_SIZE = 50;
+/** The sizes the History sheet offers; a thousand clips are about 450 MB. */
+export const PACK_SIZES = [100, 300, 600, 1000];
+/** Where the chosen size is kept; app.js writes it, this file only reads it. */
+export const SIZE_KEY = "swipe.packSize";
 /** The outcomes of an answers reply that say the Mac holds the answer. */
 export const READ_BACK = new Set(["recorded", "already recorded"]);
 
-const SIZE_KEY = "swipe.packSize";
 const DB_NAME = "swipe-pack";
 const STORE = "tracks";
+// The clips and covers, apart from the rows (version 2, U1022): every count and
+// deal reads the rows, and a thousand clips read with them would be 450 MB.
+const MEDIA = "media";
+const VERSION = 2;
 
 function done(request) {
   return new Promise((resolve, reject) => {
@@ -52,8 +61,8 @@ export class Pack {
   open() {
     if (!this.opening) {
       this.opening = new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, 1);
-        request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "content_id" });
+        const request = indexedDB.open(DB_NAME, VERSION);
+        request.onupgradeneeded = (event) => upgrade(request.result, request.transaction, event.oldVersion);
         request.onsuccess = () => {
           const db = request.result;
           // Storage cleared or deleted elsewhere: let it go, and open afresh next time.
@@ -75,10 +84,10 @@ export class Pack {
   async write(change) {
     const db = await this.open();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, "readwrite");
+      const tx = db.transaction([STORE, MEDIA], "readwrite");
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error || new DOMException("aborted", "AbortError"));
-      try { change(tx.objectStore(STORE)); } catch (error) { try { tx.abort(); } catch { /* gone */ } reject(error); }
+      try { change(tx.objectStore(STORE), tx.objectStore(MEDIA)); } catch (error) { try { tx.abort(); } catch { /* gone */ } reject(error); }
     });
   }
 
@@ -86,7 +95,7 @@ export class Pack {
    * read and written in one transaction, so no other change lands between. */
   async update(test, change) {
     let count = 0;
-    await this.write((store) => {
+    await this.write((store, media) => {
       const cursor = store.openCursor();
       cursor.onsuccess = () => {
         const at = cursor.result;
@@ -94,7 +103,7 @@ export class Pack {
         if (test(at.value)) {
           count += 1;
           const next = change(at.value);
-          if (next) at.update(next); else at.delete();
+          if (next) at.update(next); else { at.delete(); media.delete(at.value.content_id); }
         }
         at.continue();
       };
@@ -109,15 +118,22 @@ export class Pack {
         && !this.gone.has(row.content_id))
       .sort((a, b) => a.seq - b.seq)
       .slice(0, limit);
-    return rows.map((row) => {
+    if (!rows.length) return [];
+    // Only the clips taken are read, never the whole pack's.
+    const db = await this.open();
+    const store = db.transaction(MEDIA).objectStore(MEDIA);
+    const media = await Promise.all(rows.map((row) => done(store.get(row.content_id))));
+    return rows.flatMap((row, i) => {
+      const one = media[i];
+      if (!one || !one.clip) return [];
       // The blob is kept beside its address so the waveform reads its peaks (U1028).
-      const clip = new Blob([row.clip.bytes], { type: row.clip.type });
-      return {
+      const clip = new Blob([one.clip.bytes], { type: one.clip.type });
+      return [{
         ...row.track,
         clipBlob: clip,
         clipUrl: URL.createObjectURL(clip),
-        coverUrl: row.cover ? URL.createObjectURL(new Blob([row.cover.bytes], { type: row.cover.type })) : "",
-      };
+        coverUrl: one.cover ? URL.createObjectURL(new Blob([one.cover.bytes], { type: one.cover.type })) : "",
+      }];
     });
   }
 
@@ -162,15 +178,12 @@ export class Pack {
   async usage() {
     const rows = await this.rows().catch(() => []);
     const storage = navigator.storage || {};
-    const [estimate, kept] = await Promise.all([
-      storage.estimate ? storage.estimate().catch(() => null) : null,
-      storage.persisted ? storage.persisted().catch(() => false) : false,
-    ]);
+    const kept = storage.persisted ? await storage.persisted().catch(() => false) : false;
     return {
       tracks: rows.filter((row) => !row.answer).length,
       waiting: rows.filter((row) => row.answer).length,
-      bytes: estimate ? estimate.usage || 0 : rows.reduce((sum, row) => sum + row.clip.bytes.byteLength
-        + (row.cover ? row.cover.bytes.byteLength : 0), 0),
+      // Counted from the clips stored, since a browser's estimate can be far off.
+      bytes: rows.reduce((sum, row) => sum + (row.bytes || 0), 0),
       kept: Boolean(kept),
       size: this.size(),
       refused: Boolean(this.cap),
@@ -180,14 +193,35 @@ export class Pack {
   /** Deal from the Mac until the pack holds its size of this source. Resolves at the
    * next deal stored, `{added}`, or with `{error}`, or `{added: 0, exhausted}` when
    * the Mac has nothing more, or `{added: 0}` when the pack is already full. */
-  topUp(source) {
+  topUp(source, dealSize = DEAL_SIZE) {
     if (this.run && this.run.source !== source) this.run.stop = true;
     const run = !this.run || this.run.stop ? this.start(source) : this.run;
+    // Fill now joins a top up already running and makes its deals larger.
+    run.count = Math.max(run.count, dealSize);
     return new Promise((resolve) => run.waiters.push(resolve));
   }
 
+  /** Fill now: deal in fifties until the pack holds its size of this source, telling
+   * `onProgress` how many it holds after each deal. Resolves with why it stopped:
+   * `full`, `exhausted` (the Mac has no more), `refused` (the browser's space), or
+   * `error` with the Mac's refusal or its silence (status 0). */
+  async fill(source, onProgress = () => {}) {
+    // A press asks the Mac again: it may have cut more clips since it last had none.
+    this.exhausted.delete(source);
+    for (;;) {
+      const result = await this.topUp(source, FILL_DEAL_SIZE);
+      const held = await this.unanswered(source).catch(() => 0);
+      onProgress(held);
+      if (result.added) continue;
+      if (result.error) return { held, stop: "error", error: result.error };
+      if (this.cap) return { held, stop: "refused" };
+      if (result.exhausted || this.exhausted.has(source)) return { held, stop: "exhausted" };
+      return { held, stop: "full" };
+    }
+  }
+
   start(source) {
-    const run = { source, stop: false, waiters: [] };
+    const run = { source, stop: false, waiters: [], count: DEAL_SIZE };
     const tell = (result) => {
       const waiting = run.waiters;
       run.waiters = [];
@@ -195,9 +229,14 @@ export class Pack {
     };
     this.run = run;
     (async () => {
+      // Yield first, so the caller's waiter is in place before a run with nothing
+      // to deal ends and tells nobody.
+      await null;
       try {
-        while (!run.stop && !this.exhausted.has(source) && await this.wants(source)) {
-          const added = await this.dealOnce(source, run);
+        let short;
+        while (!run.stop && !this.exhausted.has(source) && (short = await this.short(source)) > 0) {
+          // A fill's fifty shrinks to what the pack is short of, never below an ordinary deal.
+          const added = await this.dealOnce(source, run, Math.min(run.count, Math.max(short, DEAL_SIZE)));
           tell({ added, exhausted: this.exhausted.has(source) });
           if (added) this.onChange();
         }
@@ -211,15 +250,16 @@ export class Pack {
     return run;
   }
 
-  /** Whether the pack is short of its size of this source, and has the space for more. */
-  async wants(source) {
+  /** How many tracks of this source the pack is short of its size, 0 when it is
+   * full or the browser has refused it more space. */
+  async short(source) {
     const rows = await this.rows();
-    if (this.cap && rows.length >= this.cap) return false;
-    return rows.filter((row) => row.source === source && !row.answer).length < this.size();
+    if (this.cap && rows.length >= this.cap) return 0;
+    return Math.max(0, this.size() - rows.filter((row) => row.source === source && !row.answer).length);
   }
 
-  async dealOnce(source, run) {
-    const reply = await api.deal(DEAL_SIZE, source);
+  async dealOnce(source, run, count) {
+    const reply = await api.deal(count, source);
     const have = new Set((await this.rows()).map((row) => row.content_id));
     const fresh = (reply.tracks || []).filter((t) => t && t.content_id && !have.has(String(t.content_id)));
     if (!fresh.length) { this.exhausted.add(source); return 0; }
@@ -229,7 +269,7 @@ export class Pack {
       const row = await fetchRow(track, source, this.seq += 1);
       if (!row) continue;
       try {
-        await this.write((store) => store.put(row));
+        await this.write((store, media) => { media.put(row.media); store.put(row.row); });
       } catch (error) {
         if (!error || error.name !== "QuotaExceededError") throw error;
         // The browser refused the space: carry what is held, and deal no more.
@@ -254,15 +294,42 @@ async function fetchRow(track, source, seq) {
   ]);
   if (clip.status !== "fulfilled") return null;
   const { clip: _clip, cover: _cover, ...facts } = track;
+  const id = String(track.content_id);
+  const picture = cover.status === "fulfilled" ? cover.value : null;
   return {
-    content_id: String(track.content_id),
-    track: { ...facts, content_id: String(track.content_id) },
-    clip: clip.value,
-    cover: cover.status === "fulfilled" ? cover.value : null,
-    source,
-    seq,
-    answer: "",
+    row: {
+      content_id: id,
+      track: { ...facts, content_id: id },
+      bytes: clip.value.bytes.byteLength + (picture ? picture.bytes.byteLength : 0),
+      source,
+      seq,
+      answer: "",
+    },
+    media: { content_id: id, clip: clip.value, cover: picture },
   };
+}
+
+/** Version 2 keeps the clips and covers in their own store: a pack held under
+ * version 1 is moved across in the upgrade, so no dealt track is lost. */
+function upgrade(db, tx, from) {
+  if (from < 1) db.createObjectStore(STORE, { keyPath: "content_id" });
+  if (from < 2) {
+    const media = db.createObjectStore(MEDIA, { keyPath: "content_id" });
+    if (from < 1) return;
+    const cursor = tx.objectStore(STORE).openCursor();
+    cursor.onsuccess = () => {
+      const at = cursor.result;
+      if (!at) return;
+      const { clip, cover, ...row } = at.value;
+      if (clip) {
+        media.put({ content_id: row.content_id, clip, cover: cover || null });
+        at.update({ ...row, bytes: clip.bytes.byteLength + (cover ? cover.bytes.byteLength : 0) });
+      } else {
+        at.delete();
+      }
+      at.continue();
+    };
+  }
 }
 
 async function bytesOf(blob) {
