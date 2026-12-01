@@ -235,6 +235,27 @@ const scenarios = {
     return page;
   },
 
+  async three_wait_ahead(browser) {
+    // Right after every swipe, before any refill could land, at least three
+    // loaded tracks still wait behind the card shown.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 6);
+    let shown = 1;
+    let fewest = Infinity;
+    for (let i = 0; i < 12; i += 1) {
+      await page.waitForTimeout(450);
+      const before = await shownId(page);
+      await page.click('.act[data-kind="skip"]');
+      await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, before);
+      shown += 1;
+      fewest = Math.min(fewest, fake.log.filter((r) => r.path.includes("/clip/")).length - shown);
+    }
+    assert.ok(fewest >= 3, `at fewest ${fewest} tracks waited ahead`);
+    return page;
+  },
+
   async refuses_other_addresses(browser) {
     // A clip or cover address off the Mac's own routes is never fetched, and
     // a track whose clip is refused is never shown.
