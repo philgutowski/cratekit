@@ -551,7 +551,10 @@ def apply(
 
     done = (*again.offered, *again.finishing)
     if done:
-        deletion_run.assert_files_answerable(cfg, db)
+        # The Trash each leaving file would move into is asked here too (U1036).
+        deletion_run.assert_files_answerable(
+            cfg, db, content_ids=[one.content_id for one in done], home=home
+        )
     tagged = vocals.apply_tags(cfg, db, again.voiced)
     placed = _place(cfg, db, again, declared=declared, analysis_roots=analysis_roots)
     try:

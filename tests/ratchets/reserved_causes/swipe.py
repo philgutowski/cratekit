@@ -74,8 +74,9 @@ KEBAB_LITERALS = {
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'backup-not-fresh',
         'decision-digest-mismatch', 'internal-error', 'library-volume-mismatch',
         'library-volume-unmounted', 'plan-changed', 'plan-refused', 'rehearsal-refused',
-        'rekordbox-running', 'swipe-auto-apply', 'volume-away',
-    ],
+        'rekordbox-running', 'swipe-auto-apply', 'trash-unavailable', 'trash-unreachable',
+        'volume-away',
+    ],  # 2026-12-01, U1036: a Trash the service cannot write, and its wait reason.
     'swipe/approve.py': [  # 2026-12-01, U1010: a phone's Approve joined.
         'approval-not-allowed', 'approval-nothing-waits', 'approval-stale', 'approval-waits',
     ],
@@ -123,8 +124,8 @@ LITERAL_HOLDERS = {
     'swipe/auto_apply.py': [  # U1010 adds the bound answer's refusal, read as plan-changed.
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable',
         'decision-digest-mismatch', 'internal-error', 'library-volume-mismatch',
-        'library-volume-unmounted', 'rekordbox-running',
-    ],
+        'library-volume-unmounted', 'rekordbox-running', 'trash-unavailable',
+    ],  # 2026-12-01, U1036: the Trash refusal, read as trash-unreachable.
     # 2026-12-01, U1009: the wait reason a phone's status reads as rekordbox open.
     'swipe/status.py': ['rekordbox-running'],
 }

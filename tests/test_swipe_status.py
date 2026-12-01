@@ -164,4 +164,5 @@ def test_the_spellings_kept_here_are_the_engines():
 
     assert status._UNATTENDED == {str(kind) for kind in UNATTENDED_KINDS}
     assert (status.WAITED, status.PARTLY, status.OFF) == (auto_apply.WAITED, auto_apply.PARTLY, auto_apply.OFF)
+    assert status.APPLIED == auto_apply.APPLIED
     assert (status.RUN_REKORDBOX, status.RUN_BACKUP) == (auto_apply.REKORDBOX, auto_apply.BACKUP)

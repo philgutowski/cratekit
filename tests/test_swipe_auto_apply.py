@@ -298,6 +298,13 @@ def _plan_refuses(monkeypatch, cfg):
     monkeypatch.setattr(deletion_run, "assert_files_answerable", refused)
 
 
+def _trash_sealed(monkeypatch, cfg):
+    """U1036: the live case, a Trash the service's process cannot write."""
+    from tests.test_swipe_trash_reach import seal_trash
+
+    seal_trash(cfg)
+
+
 WAITS = {
     "rekordbox": (_rekordbox, auto_apply.REKORDBOX),
     "agent": (_agent, auto_apply.REKORDBOX),
@@ -307,6 +314,7 @@ WAITS = {
     "rehearsal fails": (_rehearsal_fails, auto_apply.REHEARSAL),
     "rehearsal differs": (_rehearsal_differs, auto_apply.REHEARSAL),
     "plan refuses": (_plan_refuses, auto_apply.PLAN),
+    "trash sealed": (_trash_sealed, auto_apply.TRASH),
 }
 
 
