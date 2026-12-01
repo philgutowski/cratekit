@@ -1446,7 +1446,8 @@ crate swipe plan
   favourite can be offered, and a playlist of your own made under one of
   those trees does not protect a track. A dated playlist beside All Favorites
   that no placement recorded making, one you named `2019-06` yourself say, is
-  yours and keeps the row. A playlist Cratekit cannot prove its own
+  yours and keeps the row, as does a month made before its making was
+  recorded (by a split or a mirror before R-2239, say). A playlist Cratekit cannot prove its own
   keeps the row, and a label year playlist still does. The plan carries a
   digest and the count of memberships a removal would renumber; it refuses,
   `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be

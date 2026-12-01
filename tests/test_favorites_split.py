@@ -437,3 +437,15 @@ def test_a_track_taken_out_of_a_quarter_by_hand_goes_to_no_month(staged):
     acted, shown = _approved()
     assert shown["quarters to retire"] == ["2026-Q4 (1)"]
     assert _favorites(cfg, folder_id) == {SOURCE: [], "2026-11": ["Stays"]}
+
+
+def test_the_months_a_split_made_are_recorded_as_a_placement_records_them(staged):
+    """R-2239: ``swipe plan`` reads a month the split made as Cratekit's, from the session record."""
+    from cratekit.swipe import plan
+
+    cfg, _folder_id, _quarter, _fake = staged({"One": OCT.format(day=1), "Two": NOV}, ("2026-Q4", "One", "Two"))
+    _approved()
+    records, _unreadable = session.scan_log(cfg)
+    with _db(cfg) as handle:
+        present = placement.resolve_home(handle, SOURCE).present
+    assert {present["2026-10"], present["2026-11"]} <= plan.recorded_months(records)
