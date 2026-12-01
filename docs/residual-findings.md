@@ -722,3 +722,67 @@ walk reads the service's table. Ledger only.
 **Measured cost.** Not driven: the container has no keychain. On the Mac, a night run while the login keychain is locked would be told to allow the program, and running the allow command at a terminal would prompt to unlock, which also clears it, so the remedy still works by another road.
 
 **Closes when:** the refusal reads the keychain's lock state (`SecKeychainGetStatus`) and names unlocking when it is locked, proven at an attended sitting. Ledger only.
+
+---
+
+## R-2326. A heart put back between a failed unheart and its rerun is taken by a second dislike of the same track
+
+**Found:** at round two of the review of #1166, U1002, 2026-12-01.
+
+**The mechanism.** Two disliked favourites that match one heart take it off
+once in a pass. If that pass fails after the first took it and before it
+settled, and a person hearts the track again before the rerun, the first
+version is left (a heart was taken for it) but the second matches the heart
+and takes it (`swipe/unheart.py`, `plan`).
+
+**Measured cost.** Driven on the engine with hand built versions: the plan
+was the first left, the second take off. The producer, a person hearting the
+track in that window, was not driven, and two dislikes of one track on two
+rows is itself rare.
+
+**Closes when:** a heart the ledger records as taken for any version is
+never taken again by another. Ledger only.
+
+---
+
+## R-2327. A favourite the library keeps under a differently spelled name does not keep a disliked twin's heart
+
+**Found:** at round two of the review of #1166, U1002, 2026-12-01.
+
+**The mechanism.** `swipe apply` records a removed favourite as no favourite,
+so its heart stays, when a favourite the library keeps carries the same
+folded artist and title (`swipe/apply.py`, `favourites_among`). A kept twin
+with no artist where the removed row names one, or titled with its mix
+("track 1 (Original Mix)"), does not agree, so the removed row is recorded a
+favourite and `swipe unheart` may take a heart the twin also stands for.
+
+**Measured cost.** Driven to the record only: both runs recorded the removed
+row a favourite. The unheart half was not driven for these inputs. A heart
+taken this way leaves the ledger's recorded hearts, so the next `sync
+favorites` hearts it again if it matches the twin; that heal was not driven.
+
+**Closes when:** the comparison reads the twin's ISRC from its file, or
+Phillip asks for a looser name test. Ledger only.
+
+---
+
+## R-2328. A disliked favourite the hearts job downloaded is matched by artist and title alone, and a miss settles for good
+
+**Found:** at the review of #1166, U1002, 2026-12-01.
+
+**The mechanism.** `swipe unheart` takes each version's provider id and ISRC
+from the download report `removed.downloaded` reads, and that reader names no
+report for a file the hearts job downloaded (`account_playlists._named`
+returns None for a hearts job). Such a version is matched by its folded
+artist and full title alone. When the account spells the artist differently
+(a guest artist on one side only), nothing matches, the gate says the account
+hearts no disliked favourite, and answering it settles the version
+(`swipe/unheart.py`, `plan`).
+
+**Measured cost.** Driven by the reviewer on a fixture: the heart stays on the
+account, and no later pass asks again. How often the live library's hearts
+downloads differ in artist spelling is unmeasured. The heart staying is the
+conservative direction, never a heart wrongly taken.
+
+**Closes when:** the hearts job's downloads are named in the session records
+with their provider id and ISRC, or a miss stays queued. Ledger only.

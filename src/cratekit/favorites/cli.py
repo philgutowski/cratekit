@@ -7,7 +7,9 @@ unioned with every pink row, read from a read only open of the live database
 
 **NO LOCAL WRITE HAPPENS HERE, AND NOTHING SAYS OTHERWISE (R-424)**: ``colors``
 is ``None`` and :data:`LOCAL_WRITE_WARNING` says so where a person reads it.
-**ADD ONLY IS A PROPERTY OF THE TYPE**: ``RemoteAccount`` declares no remove.
+**ADD ONLY IS A PROPERTY OF THE VERB**: ``hearts.heart_back`` has no remove path,
+and ``RemoteAccount``'s one heart removal, ``remove_heart``, is refused for any
+heart the outbound ledger does not hold reserved by ``swipe unheart`` (U1002).
 
 Layer: modules.
 """

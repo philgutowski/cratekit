@@ -26,8 +26,9 @@ SRC_ROOT = Path(__file__).resolve().parent.parent.parent / "src" / "cratekit"
 OUTBOUND_ROOT = SRC_ROOT / "modules" / "outbound"
 WRITERS = (OUTBOUND_ROOT, SRC_ROOT / "export", SRC_ROOT / "favorites")
 
+#: ``remove_heart`` left this list for the protocol's own removals (U1002).
 FORBIDDEN_WRITE_NAMES = frozenset({
-    "remove_heart", "unheart", "unlike", "uncolor", "clear_heart", "clear_color",
+    "unheart", "unlike", "uncolor", "clear_heart", "clear_color",
     "delete_playlist", "remove_from_playlist", "remove_track", "un_heart", "un_color",
 })
 
@@ -524,10 +525,11 @@ def test_the_outbound_package_defines_no_remove_write():
 
 
 #: R-836. The removals the protocol declares (``remove_tracks``, since U123
-#: ``remove_playlist``, since U143 the account root's two), and the flag reader,
-#: which names a question rather than a write.
+#: ``remove_playlist``, since U143 the account root's two, since U1002 a disliked
+#: favourite's heart), and the flag reader, which names a question rather than a write.
 PROTOCOL_REMOVALS = (
-    "remove_tracks", "remove_playlist", "remove_root_playlist", "remove_legacy_folder"
+    "remove_tracks", "remove_playlist", "remove_root_playlist", "remove_legacy_folder",
+    "remove_heart",
 )
 ADMITTED_REMOVE_NAMES = frozenset({*PROTOCOL_REMOVALS, "remove_requested"})
 
