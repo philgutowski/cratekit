@@ -26,7 +26,7 @@ from pathlib import Path
 from cratekit.core import config
 from cratekit.core.cause import refuse
 from cratekit.core.review import ReviewStore
-from cratekit.swipe import deck
+from cratekit.swipe import deck, rules
 from cratekit.swipe.answers import SWIPES, Answer, Kind, Latest, Recorded, State, latest
 
 #: The store's schema. A cross version read refuses rather than guessing.
@@ -135,7 +135,22 @@ _SCHEMA = (
         ended_at TEXT NOT NULL
     )
     """,
+    # U1003. Each playlist Cratekit made to mirror the answers, by role and row,
+    # never by name. Additive, so the store keeps schema 1.
+    """
+    CREATE TABLE IF NOT EXISTS swipe_playlists (
+        role TEXT NOT NULL,
+        playlist_id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        PRIMARY KEY (role, playlist_id)
+    )
+    """,
 )
+
+#: U1003. Columns added to a table an earlier build made, so the store keeps
+#: schema 1: each phone's cap, and the cap a pairing code carries to its phone.
+#: A row from before reads NULL, which a phone reads as ``mark``.
+_COLUMNS = (("phones", "cap"), ("pair_codes", "cap"))
 
 #: What a reply says of each answer in a batch.
 RECORDED = "recorded"
@@ -204,6 +219,9 @@ def _initialize(store: AnswerStore) -> None:
     with store.immediate() as conn:
         for statement in _SCHEMA:
             conn.execute(statement)
+        for table, column in _COLUMNS:
+            if column not in {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
         row = conn.execute("SELECT version FROM swipe_schema").fetchone()
         if row is None:
             conn.execute("INSERT INTO swipe_schema (version) VALUES (?)", (SCHEMA_VERSION,))
@@ -607,6 +625,35 @@ def off_account(store: AnswerStore) -> tuple[OffAccount, ...]:
     )
 
 
+def record_playlist(store: AnswerStore, role: str, playlist_id: str, *, now: str) -> None:
+    """Record a playlist Cratekit made to mirror the answers (U1003)."""
+    with store.immediate() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO swipe_playlists (role, playlist_id, made_at) VALUES (?, ?, ?)",
+            (role, playlist_id, now),
+        )
+
+
+def read_context(store: AnswerStore, cfg: config.Config) -> rules.Context:
+    """What the rule reads besides the answers, as it stands now (U1003): the library's
+    settings, every paired phone's cap, a phone paired before caps read as ``mark``, and the
+    playlists Cratekit recorded making, by role."""
+    caps = {
+        row["phone"]: row["cap"] if row["cap"] in rules.CAPS else rules.UNRECORDED_CAP
+        for row in store.conn.execute("SELECT phone, cap FROM phones")
+    }
+    playlists: dict[str, list[str]] = {}
+    for row in store.conn.execute(
+        "SELECT role, playlist_id FROM swipe_playlists ORDER BY role, made_at, playlist_id"
+    ):
+        playlists.setdefault(row["role"], []).append(row["playlist_id"])
+    return rules.Context(
+        settings=rules.settings_of(cfg),
+        caps=caps,
+        playlists={role: tuple(ids) for role, ids in playlists.items()},
+    )
+
+
 def _dealt(conn: sqlite3.Connection) -> tuple[deck.Dealt, ...]:
     return tuple(
         deck.Dealt(phone=row["phone"], content_id=row["content_id"],
@@ -649,6 +696,6 @@ __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "REVOKED", "SCHEMA_VERSION",
     "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore",
     "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history",
-    "keep_waiting_of", "last_run", "phone_history", "open_store", "record", "record_run", "settle",
-    "standing", "store_path",
+    "keep_waiting_of", "last_run", "phone_history", "open_store", "read_context", "record",
+    "record_playlist", "record_run", "settle", "standing", "store_path",
 ]

@@ -41,7 +41,13 @@ KEBAB_LITERALS = {
     # 2026-12-01, U993: pairing, the service and its verbs joined. The service's
     # error codes travel in a reply's JSON, never as a cause, but for the two a
     # refusal from an engine carries.
-    'swipe/phones.py': ['swipe-phone-unknown', 'utf-8'],
+    # 2026-12-01, U1003: a cap that is neither remove nor mark.
+    'swipe/phones.py': ['swipe-cap-invalid', 'swipe-phone-unknown', 'utf-8'],
+    # 2026-12-01, U1003: Liked and Disliked, their refusals, workflow and change key.
+    'swipe/marks.py': [
+        'decision-stale', 'session-committed-unverified', 'swipe-apply-marks',
+        'swipe-playlist-doubled', 'swipe-playlist-missing', 'swipe-playlists',
+    ],
     'swipe/serve_cli.py': ['swipe-serve-unavailable'],
     'swipe/service.py': [
         'no-referrer', 'no-store', 'swipe-batch-invalid', 'swipe-not-found',
@@ -84,8 +90,8 @@ LITERAL_HOLDERS = {
     'swipe/deal_cli.py': [  # 2026-12-01, U986: the deal verbs joined.
         'swipe-playlist-unknown',
     ],
-    # 2026-12-01, U993: pairing, the service and its verbs joined.
-    'swipe/phones.py': ['swipe-phone-unknown'],
+    # 2026-12-01, U993: pairing, the service and its verbs joined; U1003 a cap refused.
+    'swipe/phones.py': ['swipe-cap-invalid', 'swipe-phone-unknown'],
     'swipe/serve_cli.py': ['swipe-serve-unavailable'],
     'swipe/service.py': ['swipe-batch-invalid', 'swipe-playlist-unknown'],
     'swipe/store.py': [
@@ -98,6 +104,11 @@ LITERAL_HOLDERS = {
     'swipe/unlist.py': ['internal-error'],
     # 2026-12-01, U999: a vocal My Tag that does not read back after its commit.
     'swipe/vocals.py': ['session-committed-unverified'],
+    # 2026-12-01, U1003: Liked or Disliked moved, gone, doubled, or not read back.
+    'swipe/marks.py': [
+        'decision-stale', 'session-committed-unverified', 'swipe-playlist-doubled',
+        'swipe-playlist-missing',
+    ],
     # 2026-12-01, U994: the refusals the unattended apply classes as waits, and its own.
     'swipe/auto_apply.py': [
         'backup-acknowledgment-backup-too-old', 'backup-facts-unreadable', 'internal-error',
@@ -108,6 +119,8 @@ LITERAL_HOLDERS = {
 NAMED_WITHOUT_OWN = {
     # 2026-12-01, U990: the plan's refusal, held as INCOMPLETE.
     'swipe/plan.py': ['swipe-plan-incomplete'],
+    # 2026-12-01, U1003: Liked or Disliked gone or doubled, held as MISSING and DOUBLED.
+    'swipe/marks.py': ['swipe-playlist-doubled', 'swipe-playlist-missing'],
     # 2026-12-01, U994: the refusal the unattended apply reads as rekordbox running.
     'swipe/auto_apply.py': ['rekordbox-running'],
 }
@@ -115,6 +128,8 @@ NAMED_WITHOUT_OWN = {
 NAMED_WITH_OWN = {
     # 2026-12-01, U990: the plan's refusal, held as INCOMPLETE.
     'swipe/plan.py': ['swipe-plan-incomplete'],
+    # 2026-12-01, U1003: Liked or Disliked gone or doubled, held as MISSING and DOUBLED.
+    'swipe/marks.py': ['swipe-playlist-doubled', 'swipe-playlist-missing'],
     # 2026-12-01, U994: the refusal the unattended apply reads as rekordbox running.
     'swipe/auto_apply.py': ['rekordbox-running'],
 }

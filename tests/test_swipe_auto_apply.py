@@ -74,7 +74,8 @@ def _pair(app) -> tuple[str, str]:
     from cratekit.swipe import phones
 
     with store.open_store(app.cfg) as held:
-        code, _expires = phones.new_code(held, app._now())
+        # U1003: a phone that may remove is paired capped remove; one with no cap only marks.
+        code, _expires = phones.new_code(held, app._now(), cap="remove")
     reply = app.handle("POST", f"{API}/pair", {}, f'{{"code": "{code}", "name": "p"}}'.encode())
     assert reply.status == 200, reply.body
     found = reply.json()
