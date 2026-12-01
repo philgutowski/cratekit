@@ -21,7 +21,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.swipe import answers, apply_cli, store, vocals
 from cratekit.swipe import apply as engine
 from cratekit.vocals import mytags
-from cratekit.write import metadata_cli, vox_tag
+from cratekit.write import metadata_cli, row_baseline, vox_tag
 from tests.cli_drive import drive
 from tests.test_genre_favorites import DEEP, _closed
 from tests.test_metadata_cli import ready as ready  # noqa: PLC0414
@@ -555,3 +555,166 @@ def test_a_hand_yes_on_a_row_already_tagged_adds_nothing_and_rehearses_nothing(
     with closing(sqlite3.connect(cfg.library.db_path)) as conn:
         (count,) = conn.execute("SELECT COUNT(*) FROM djmdSongMyTag WHERE ContentID = '1'").fetchone()
     assert count == 1
+
+
+# U1026: a vocal tag changed by hand in rekordbox is a hand answer, against the baseline
+
+
+def _take_off_by_hand(db_path, content_id: str, *names: str) -> None:
+    """A person taking the named vocal tags, all three by default, off the row in
+    rekordbox: each association marked removed."""
+    names = names or metadata_cli.VALUES
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.execute(
+            "UPDATE djmdSongMyTag SET rb_local_deleted = 1 WHERE ContentID = ? AND MyTagID IN "
+            f"(SELECT ID FROM djmdMyTag WHERE Name IN ({', '.join('?' * len(names))}))",
+            (content_id, *names),
+        )
+        conn.commit()
+
+
+def _put_on_by_hand(cfg, content_id: str) -> None:
+    """A person putting ``vox`` on the row in rekordbox."""
+    db = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        _tag(db, content_id, metadata_cli.VALUE_VOX)
+    finally:
+        rb_writer.close_db(db)
+
+
+def _vocals_baseline(cfg) -> dict[str, tuple[str, ...]]:
+    return dict(row_baseline.read_recorded(cfg).values[row_baseline.VOCALS])
+
+
+def _unasked() -> dict:
+    """``--apply`` over a plan naming no value, which its gate never asks (U1030)."""
+    code, out = drive(["metadata", "mytags-vocals", "--apply"])
+    assert code == int(ExitCode.OK), out
+    return out["data"]
+
+
+def test_a_vox_taken_off_by_hand_after_a_run_is_never_added_back(ready):
+    cfg, audio, db_path = ready
+    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
+    assert _carried(db_path, "3") == {"vox", "male vox"}
+    assert _vocals_baseline(cfg)["3"] == ("male vox", "vox")
+    _take_off_by_hand(db_path, "3")
+    data = _unasked()
+    assert data["items"] == [{"content_id": "3", "values": [], "path": str(audio), "decided": NO}]
+    assert data["totals"]["written"] == 0
+    assert _carried(db_path, "3") == set()
+    # Sticky: a later run still reads it as a hand No.
+    assert _decided() == {"3": NO}
+    assert _vocals_baseline(cfg)["3"] == ("male vox", "vox")
+
+
+def test_a_gender_taken_off_by_hand_is_never_added_back(ready):
+    cfg, audio, db_path = ready
+    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
+    _take_off_by_hand(db_path, "3", metadata_cli.VALUE_MALE)
+    data = _plan(ExitCode.OK, "--apply")
+    # A gender alone taken off answers nothing; it is only kept off.
+    assert data["items"] == [{"content_id": "3", "values": ["vox"], "path": str(audio)}]
+    assert data["totals"]["written"] == 0
+    assert _carried(db_path, "3") == {"vox"}
+
+
+def test_a_vox_put_on_by_hand_is_kept_against_a_low_score(ready):
+    cfg, audio, db_path = ready
+    assert tags.write_tags(audio, {"voxlevel": 1})
+    assert _plan()["items"] == []
+    assert _vocals_baseline(cfg)["3"] == ()
+    _put_on_by_hand(cfg, "3")
+    data = _plan(ExitCode.OK, "--apply")
+    assert data["items"] == [
+        {"content_id": "3", "values": ["vox", "male vox"], "path": str(audio), "decided": YES}
+    ]
+    assert _carried(db_path, "3") == {"vox", "male vox"}
+    assert _vocals_baseline(cfg)["3"] == ("male vox", "vox")
+
+
+def test_a_hand_change_in_rekordbox_outranks_an_older_phone_answer(ready):
+    cfg, _audio, db_path = ready
+    _hand(ready, ("3", YES))
+    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
+    _take_off_by_hand(db_path, "3")
+    assert _decided() == {"3": NO}
+    assert _unasked()["totals"]["written"] == 0
+    assert _carried(db_path, "3") == set()
+
+
+def test_the_first_run_counts_the_rows_it_could_not_judge(ready):
+    cfg, _audio, _db = ready
+    assert not row_baseline.path_of(cfg).exists()
+    assert _plan()["totals"]["unjudged"] >= 1
+    assert _plan()["totals"]["unjudged"] == 0
+
+
+def test_swipe_apply_moves_the_baseline_so_its_write_is_never_a_hand_change(
+    tree, db, on, tmp_path, offline
+):
+    """A No applied from the phone takes the tags off, and the baseline says so."""
+    cfg = on
+    _library(tree, db, cfg, ("2", metadata_cli.VALUE_VOX))
+    _record(tmp_path, cfg, ("2", "vocals", NO))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _carried(cfg.library.db_path, "2") == set()
+    assert _vocals_baseline(cfg)["2"] == ()
+
+
+def test_an_unreadable_baseline_refuses_the_vocal_verb_before_any_write(ready):
+    cfg, _audio, db_path = ready
+    path = row_baseline.path_of(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("[]", encoding="utf-8")
+    code, out = drive(["metadata", "mytags-vocals", "--apply"])
+    assert code != int(ExitCode.OK)
+    assert out["cause"]["reason"] == row_baseline.UNREADABLE
+    assert _carried(db_path, "3") == set()
+
+
+def test_a_gender_taken_off_by_hand_stays_off_over_two_runs(ready):
+    """The writer records only the rows it changed, so the hand change is still read the second time."""
+    cfg, audio, db_path = ready
+    assert _plan(ExitCode.OK, "--apply")["totals"]["written"] == 2
+    _take_off_by_hand(db_path, "3", metadata_cli.VALUE_MALE)
+    for _ in range(2):
+        data = _plan(ExitCode.OK, "--apply")
+        assert data["items"][0]["values"] == ["vox"] and data["totals"]["written"] == 0
+    assert _carried(db_path, "3") == {"vox"}
+    assert _vocals_baseline(cfg)["3"] == ("male vox", "vox")
+
+
+def test_a_gender_alone_put_on_by_hand_answers_nothing_and_stays(ready):
+    cfg, audio, db_path = ready
+    assert tags.write_tags(audio, {"voxlevel": 1})
+    assert _plan()["items"] == []
+    db = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        _tag(db, "3", metadata_cli.VALUE_FEMALE)
+    finally:
+        rb_writer.close_db(db)
+    assert _decided() == {}
+    assert tags.write_tags(audio, {"voxlevel": 80})
+    _plan(ExitCode.OK, "--apply")
+    assert metadata_cli.VALUE_FEMALE in _carried(db_path, "3")
+
+
+def test_swipe_apply_never_adds_back_a_value_taken_off_by_hand(tree, db, on, tmp_path, offline):
+    cfg = on
+    _library(tree, db, cfg)
+    _record(tmp_path, cfg, ("2", "vocals", YES))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    carried_now = _carried(cfg.library.db_path, "2")
+    assert metadata_cli.VALUE_VOX in carried_now
+    gender = carried_now - {metadata_cli.VALUE_VOX}
+    _take_off_by_hand(cfg.library.db_path, "2", *(gender or {metadata_cli.VALUE_VOX}))
+    after_hand = _carried(cfg.library.db_path, "2")
+    _record(tmp_path, cfg, ("2", "vocals", YES))
+    code, out = drive(["swipe", "apply"])
+    if code == int(ExitCode.DECISION_REQUIRED):
+        code, out = _answer(out)
+    assert code == int(ExitCode.OK), out
+    assert _carried(cfg.library.db_path, "2") == after_hand

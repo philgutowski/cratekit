@@ -25,7 +25,7 @@ from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.tagging import backlog, rows, suggest
 from cratekit.tagging.tag import SearchHit
-from cratekit.write import metadata
+from cratekit.write import metadata, row_baseline
 from tests import test_tag_backlog as _backlog_suite
 from tests import test_tag_suggest as _suggest_suite
 from tests.cli_drive import drive, drive_human
@@ -570,7 +570,10 @@ def test_a_first_step_that_refuses_writes_nothing_and_runs_nothing_after(
     code, stopped = drive(["--run", run_id, *VERB, "--alias", INDIE_ALIAS])
     assert code != int(ExitCode.OK) and stopped["cause"]["reason"] == "rekordbox-running"
     assert "no step landed" in stopped["cause"]["message"]
-    assert _tree(cfg) == before
+    # The rows step's read records the rows it saw agreeing or left (U1026), a
+    # record of what was read and no write of the library; nothing else moved.
+    seen = {str(row_baseline.path_of(cfg)), str(config.state_path(row_baseline.LOCK_KEY, cfg))}
+    assert {key: value for key, value in _tree(cfg).items() if key not in seen} == before
 
 
 # 4. The catalogue, recorded

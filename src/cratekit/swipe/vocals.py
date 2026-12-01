@@ -207,6 +207,10 @@ def plan_vocals(
     if live:
         resolve = set_playlist.collection_rows(cfg, db)
         writable: bool | None = None
+        # A VALUE A PERSON TOOK OFF BY HAND IN REKORDBOX IS NEVER ADDED BACK (U1026):
+        # the gender is the model's, and when the answer and the hand change
+        # cannot be ordered, the hand change on the row stands.
+        taken_off = vox_tag.taken_off_by_hand(cfg, db)
         for one in live:
             now = held.get(one.content_id, ())
             if one.dealt.value == metadata_cli.HAND_NO:
@@ -215,7 +219,8 @@ def plan_vocals(
                 continue
             gender = _gender(resolve((one.dealt.location,)), one.content_id)
             wanted = metadata_cli.vocal_tag_values(None, gender, 0.0, metadata_cli.HAND_YES)
-            missing = tuple(value for value in wanted if value not in now)
+            gone = taken_off.get(one.content_id, frozenset())
+            missing = tuple(value for value in wanted if value not in now and value not in gone)
             if not missing:
                 continue
             if writable is None:

@@ -2107,3 +2107,75 @@ driven; no verb writes a list as a verb, so reachability is unmeasured.
 **Measured cost.** Not driven. A session reading the never literally leaves its throwaway on the account.
 
 **Closes when:** one clause says the never covers what the session did not make, in Phillip's wording, and the two undo sentences agree. Ledger only.
+
+---
+
+## R-2422. The read back of tag rows' copy of a hand row's genre and mark kills no test
+
+**Found:** at the mutation table of #1245, U1026, 2026-12-01.
+
+**The mechanism.** `tagging/rows.py` `copy_files` reads each copied file's genre and hand mark back and names one that does not read as written; mutation M16 of `docs/mutation/u1026.md`, which drops the check, kills none of the 25,328 tests collected. No container the review drove (seven) produces a write that reports success and reads back otherwise.
+
+**Measured cost.** None driven: a copy that did not read back would be counted as copied and recorded, so its row would next read as agreeing with a file that does not carry its genre. No producer was found.
+
+**Closes when:** a test stands in a tag writer that reports success and writes another value, and asserts the row is named and stays a hand row. Ledger only.
+
+---
+
+## R-2423. A row held out with tag rows --leave on every run is never recorded, so the first run without it writes over a hand change
+
+**Found:** at the review of #1245, U1026, 2026-12-01.
+
+**The mechanism.** `tag rows` records the rows its plan saw agreeing or left, but never a row `--leave` holds (`tagging/rows.py` `plan_rows`), so a held row keeps whatever baseline it had. A row held out since before U1026 has none, and the first run without `--leave` reads it unjudged and writes it from its file, named in the not judged count.
+
+**Measured cost.** Driven at the review: after two runs holding row 10, the first run without the flag planned a write, counted as not judged. A row held out after a run that read it keeps its baseline and is kept as a hand row.
+
+**Closes when:** a held row that agrees with nothing is recorded as seen, or `--leave` is retired now that a hand change is kept without it. Ledger only: the plan names the row as not judged.
+
+---
+
+## R-2424. The native landing reads every row's vocal tags after its commit unguarded, so an unreadable removal marker reports a landed row as not added
+
+**Found:** at the review of #1245, U1026, 2026-12-01.
+
+**The mechanism.** `intake/native.py` `apply_rows` records the baseline after its commit through `metadata_cli.record_vocals`, which reads every vocal association with `vox_tag.vocal_carriers`. One association whose removal marker cannot be read refuses there, after the rows landed, and the landing reports that no row was added. The `_vox_read_back` a few lines below catches the same refusal because the commit has landed.
+
+**Measured cost.** Driven at the review with one marker set to NULL by SQL: exit 25 over a row that was added. No producer of a NULL marker was driven.
+
+**Closes when:** the landing's baseline record catches a refusal after the commit as `_vox_read_back` does, leaving the rows unjudged and saying so. Ledger only.
+
+---
+
+## R-2425. A library with no live Vocals category reads every row as carrying no vocal tag, so a renamed category reads as hand removals
+
+**Found:** at the review of #1245, U1026, 2026-12-01.
+
+**The mechanism.** `vocals/mytags.py` `in_rekordbox` reads `vox_tag.vocal_carriers` answering None, no live category of the name, as no row carrying any vocal tag, as the tagger and the audit read it. A category renamed in rekordbox after a run then reads every row that carried `vox` as a hand No, and the verb adds nothing; the tags are still on the rows under the new name.
+
+**Measured cost.** Driven at the review with the category renamed by SQL: the row read `decided: no` and nothing was written, so nothing was lost. A rename inside rekordbox was not driven. Telling a library that never had the category from one whose category was renamed needs a record of the category itself.
+
+**Closes when:** the baseline or the verb records the category it read the tags under, and a missing one is unjudged rather than empty. Ledger only: no tag is written or removed.
+
+---
+
+## R-2426. A database put back by hand is told by rekordbox's update count alone, which stops holding once the count passes the baseline's
+
+**Found:** at the review of #1245, U1026, 2026-12-01.
+
+**The mechanism.** `write/row_baseline.py` reads a database whose local update count is lower than the one the baseline recorded as put back from an older copy, and judges no row. Once rekordbox's own use raises the count past the recorded one, the older rows read as changed by hand: `tag rows` copies their stale words onto their files with the hand mark, and `mytags-vocals` reads stale vocal tags as hand answers. The convergence check uses the same reading, but there it marks a tree.
+
+**Measured cost.** Driven at the review with the count raised by SQL: two rows copied stale words onto their files. That rekordbox raises the count on its own edits by enough to pass the margin was not measured. A Cratekit restore is not affected, since the baseline is COUPLED and comes back with the rows.
+
+**Closes when:** the baseline keeps a stronger identity for the database it was recorded on (a row level update count, or the fingerprint convergence keeps), or a restore found out of band clears it. Ledger only: it needs a database put back by hand, outside Cratekit.
+
+---
+
+## R-2427. Over an unreadable row baseline, swipe apply places a favourite and the native landing moves files before either refuses
+
+**Found:** at the review of #1245, U1026, 2026-12-01.
+
+**The mechanism.** Each writer of a row's genre or vocal tags asks `row_baseline.assert_readable` before its own session, but `swipe apply` runs its favourite step before its vocal and genre steps reach the check, and `intake land` moves the batch's files into the library before `native.apply_rows` asks. An unreadable baseline then refuses with `row-baseline-unreadable` after the favourite is placed, or with "no row was added" over files already moved, which stay.
+
+**Measured cost.** Driven at the review with the baseline file made unreadable by hand: the favourite was placed and the run exited 30 on every sync until the file was fixed; the landing named the moved file. No producer of an unreadable baseline was driven, so reachability is unmeasured.
+
+**Closes when:** `swipe apply` and `intake land` ask the baseline before their first write, with the other refusals they check at the start. Ledger only: nothing is lost, and the refusal names the file and the step.

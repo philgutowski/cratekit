@@ -962,9 +962,12 @@ def write(
     from cratekit.favorites import placement
     from cratekit.modules.outbound import mirror_edits as edits
     from cratekit.organize import account_mirror
-    from cratekit.write import metadata, trees
+    from cratekit.write import metadata, row_baseline, trees
 
     done = Applied()
+    if any(one.tree == edits.GENRE for one in approved.changes):
+        # A BASELINE THIS WRITE COULD NOT RECORD INTO REFUSES BEFORE ANY WRITE (U1026).
+        row_baseline.assert_readable(cfg)
     touched = {one.tree for one in approved.changes}
     if edits.GENRE in touched:
         convergence.assert_tree_writable(cfg, db, tree_id, registry)
@@ -1042,6 +1045,9 @@ def write(
         _record_commit(record, cfg, done)
         if done.wrote:
             convergence.record_fingerprint(cfg, db)
+        if done.genre_rows:
+            # So this write is never read as a hand change in rekordbox (U1026).
+            row_baseline.record_genres(cfg, db, [one.content_id for one in taken if one.genre])
         done.session_id = record.session_id
     assert_read_back(db, taken, placed=placed, home=approved.home)
     done.taken = [(one.content_id, one.tree) for one in taken]

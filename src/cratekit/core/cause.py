@@ -1060,6 +1060,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # R-342. The vocal cut file is unreadable or not finite; a missing file
         # still means the default.
         "vocal-calibration-unreadable": ExitCode.PRECONDITION,
+        # U1026. The record a hand change in rekordbox is told by is unreadable;
+        # read as empty it would write over every hand change.
+        "row-baseline-unreadable": ExitCode.PRECONDITION,
         # U90. A vocal cut outside 0 to 100 or not finite; not USAGE.
         "vocal-cut-out-of-range": ExitCode.PRECONDITION,
         # R-372. Most active rows match neither the root nor a prefix rule, as
