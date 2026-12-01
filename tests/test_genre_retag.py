@@ -813,3 +813,9 @@ def test_the_one_file_a_job_drives_is_left_when_it_was_marked_after_the_selectio
     assert (result.written, result.reason) == (None, retag.HAND_SET)
     assert tags.read_genre_from_file(path) == CATCH_ALL
     assert searcher.asked == [] and _unresolved(store) == 0
+
+
+def test_the_reason_is_spelled_as_the_rule_spells_it():
+    from cratekit.write import hand_marks
+
+    assert retag.HAND_SET == hand_marks.SET_BY_HAND

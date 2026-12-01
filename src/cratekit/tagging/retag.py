@@ -24,7 +24,7 @@ from cratekit.core.naming import AUDIO_EXTS
 from cratekit.core.review import Queue
 from cratekit.tagging import titles
 from cratekit.tagging.tag import Searcher
-from cratekit.write import hand_marks, metadata, trees
+from cratekit.write import metadata, trees
 
 #: The producing verb, carried onto every review item as a VALUE, so this module
 #: never names the CLI layer.
@@ -37,8 +37,11 @@ KIND = "coarse-genre"
 #: Why a file was passed over during selection.
 NO_GENRE = "no-genre"
 GENRE_SPECIFIC = "genre-specific"
-#: A genre a person set (U1025): never corrected, and never asked about.
-HAND_SET = hand_marks.SET_BY_HAND
+#: A genre a person set (U1025): never corrected, and never asked about. Spelled
+#: here as :data:`cratekit.write.hand_marks.SET_BY_HAND` is, and the reader
+#: imported where it is asked, since ``crate doctor --help`` loads this module and
+#: is held to a ceiling of modules; ``tests/test_genre_retag.py`` pins the two equal.
+HAND_SET = "set-by-hand"
 
 #: Why a selected file was not written.
 NO_ANSWER = "no-answer"
@@ -110,6 +113,13 @@ class RetagOutcome:
         )
 
 
+def _hand_set(path: Path) -> bool:
+    """Whether a person set the file's genre, by the one rule (U1025)."""
+    from cratekit.write import hand_marks
+
+    return hand_marks.is_hand_set(path, "genre")
+
+
 def select(root: Path, *, declared: taxonomy.Taxonomy) -> Selection:
     """Every audio file under ``root`` whose genre is too coarse to be final,
     sorted so a plan's digest is stable across two runs."""
@@ -129,7 +139,7 @@ def select(root: Path, *, declared: taxonomy.Taxonomy) -> Selection:
         if not declared.is_too_coarse_as_source(current):
             passed.append(Passed(path=path, reason=GENRE_SPECIFIC))
             continue
-        if hand_marks.is_hand_set(path, "genre"):
+        if _hand_set(path):
             passed.append(Passed(path=path, reason=HAND_SET))
             continue
         candidates.append(Candidate(path=path, current=current))
@@ -239,7 +249,7 @@ def retag_one(
     before the searcher is asked; a rejected one leaves the file alone. A FILE
     MARKED SET BY HAND IS LEFT HERE TOO, on the path that writes, since a job
     drives this one file after its selection was made (U1025)."""
-    if hand_marks.is_hand_set(candidate.path, "genre"):
+    if _hand_set(candidate.path):
         return RetagResult(path=candidate.path, current=candidate.current, reason=HAND_SET)
     item_id = review.item_id_for(Queue.GENRE, KIND, identity_for(candidate.path))
     item = decided.get(item_id)

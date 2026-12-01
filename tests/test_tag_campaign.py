@@ -529,8 +529,9 @@ def test_a_step_that_refuses_stops_the_campaign_with_the_earlier_writes_named(
     cfg = acknowledged
     paths = build(cfg, silence, *_library())
     run_id = _approved(["--alias", INDIE_ALIAS])
-    real = tags.write_genre
-    monkeypatch.setattr(tags, "write_genre", lambda path, genre: False)
+    # ``tag suggest`` writes through ``write_tags`` since U1025, for a pick's hand mark.
+    real = tags.write_tags
+    monkeypatch.setattr(tags, "write_tags", lambda path, fields: False)
     code, stopped = drive(["--run", run_id, *VERB, "--alias", INDIE_ALIAS])
     assert code != int(ExitCode.OK), stopped
     cause = stopped["cause"]
@@ -552,7 +553,7 @@ def test_a_step_that_refuses_stops_the_campaign_with_the_earlier_writes_named(
     assert active_taxonomy.load(cfg).tagging_alias(INDIE.lower()) is None
 
     # A second run plans only what is left, with the writer working again.
-    monkeypatch.setattr(tags, "write_genre", real)
+    monkeypatch.setattr(tags, "write_tags", real)
     _run, refused = _first_act(["--alias", INDIE_ALIAS])
     shown = {item.get("content_id") for item in refused["cause"]["detail"]["shown"]["items"]}
     assert "10" not in shown and "12" in shown
@@ -750,10 +751,10 @@ def test_a_step_that_refuses_after_part_of_it_landed_reports_what_the_census_rea
     cfg = acknowledged
     build(cfg, silence, *_library(), Track("96", "", "", artist="Solo", folder="one"))
     run_id = _approved()
-    real = tags.write_genre
+    real = tags.write_tags
     monkeypatch.setattr(
-        tags, "write_genre",
-        lambda path, genre: False if Path(path).name == "track-96.flac" else real(path, genre),
+        tags, "write_tags",
+        lambda path, fields: False if Path(path).name == "track-96.flac" else real(path, fields),
     )
     code, stopped = drive(["--run", run_id, *VERB])
     assert code != int(ExitCode.OK) and stopped["cause"]["reason"] == "tag-suggest-unwritten"
