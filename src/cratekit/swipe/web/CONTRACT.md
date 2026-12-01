@@ -40,3 +40,13 @@ is sent again one answer at a time, and an answer refused
 alone is parked, shown in the history with the Mac's message, and never sent
 again. An undo on the phone takes
 back only an answer not yet sent, so it is never sent as an `undo` kind.
+
+Offline (U996): nothing is sent while the browser says it is offline, so an
+answer given then stays unsent and undoable. The phone carries a pack of
+dealt tracks with their clip and cover bytes, and deletes a track's only when
+an `answers` reply names that track's swipe `recorded` or `already recorded`.
+`sw.js`, the service worker, keeps the app's own files and never answers or
+keeps a route under `/api/`. The app's files, `sw.js` among them, are served
+from the root with `Cache-Control: no-store`, so a new worker or shell
+reaches the phone the next time it is online; `.webmanifest` and `.png` are
+served as `application/manifest+json` and `image/png`.

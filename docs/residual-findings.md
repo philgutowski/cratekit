@@ -4855,3 +4855,79 @@ provider's 403 on a write is shown to mean a dead session. Ledger only.
 **Measured cost.** None on Linux. On the Mac a second service on the port would answer some requests, both over one store, which serialises its writes.
 
 **Closes when:** the first attended card (#1161) starts the service twice on the Mac. Ledger only.
+
+---
+
+## R-2273. Tracks the phone's pack lets go of unanswered are held back by the Mac for fourteen days
+
+**Found:** at the build of #1160, U996, 2026-12-01.
+
+**The mechanism.** The pack deals up to 100 tracks ahead (`swipe/web/pack.js`),
+and the Mac records each as dealt, holding it back from that phone for fourteen
+days unless it is swiped. Choosing another source deletes the unanswered tracks
+dealt from the old one (`Pack.switchTo`), and storage the browser clears loses
+them too; neither tells the Mac, so those tracks are not dealt to that phone
+again until the hold lapses.
+
+**Measured cost.** Not driven against the service. Read from the deck's rules
+in `docs/GUIDE.md`: a phone that switches source after filling its pack waits
+up to two weeks to see those tracks again. Nothing is lost or written.
+
+**Closes when:** the phone keeps another source's unanswered tracks, or the
+service gains a route that releases a deal, a contract change for a later
+card. Ledger only.
+
+---
+
+## R-2274. Every read of the phone's pack loads every clip and cover it holds
+
+**Found:** at the review of #1160, U996, 2026-12-01.
+
+**The mechanism.** `Pack.rows` in `swipe/web/pack.js` is a `getAll` of the one
+store, which holds each track's clip and cover bytes beside its facts, and it
+runs several times a swipe (the mark, the take, the top up, the read back).
+
+**Measured cost.** On desktop Chromium with 100 tracks of real sized clips, a
+read took 108 to 150 ms and materialised about 36 MB. On a phone both are
+unmeasured; a slow read was what widened the race review round one found,
+which is now closed by a mark kept in memory.
+
+**Closes when:** the facts and the bytes live in separate stores, or reads go
+through a cursor that leaves the bytes behind. Ledger only.
+
+---
+
+## R-2275. The phone's startup prune of answered rows its outbox no longer holds is held by no test
+
+**Found:** at the review of #1160, U996, 2026-12-01.
+
+**The mechanism.** At startup `app.js` calls `pack.prune` with the outbox's
+answer ids, deleting a pack row marked with an answer the outbox lost (its
+`localStorage` cleared while IndexedDB was kept). Replacing the call with a
+resolved promise passes every browser scenario.
+
+**Measured cost.** None driven. Without it such a row stays on the phone and
+counts against a refused space cap.
+
+**Closes when:** a browser scenario clears the outbox alone and reads the pack.
+Ledger only.
+
+---
+
+## R-2276. No browser scenario holds the phone app's shell unanswered, so the worker's three second wait is held by no test
+
+**Found:** at the review of #1160, U996, 2026-12-01.
+
+**The mechanism.** `sw.js` serves the cached shell when the Mac has not
+answered in three seconds, and keeps the late answer for next time. The
+scenarios reach the cache only through an offline browser, which fails at
+once, so reverting the wait passes every one of them.
+
+**Measured cost.** Round two drove a hang: with the wait the app opened from
+its cache in about nine seconds, each module import level waiting again;
+without it, not at all within twenty. Not driven on a phone over a slow
+tailnet.
+
+**Closes when:** a scenario holds every shell request unanswered and reads the
+app open, and one level of waiting serves the rest of that load from the cache.
+Ledger only.

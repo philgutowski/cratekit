@@ -1614,6 +1614,28 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   covers already loaded, so the next card is there the moment you swipe. When
   the network is slow you keep swiping through those; when they run out the
   screen says it is loading, and an empty source says so with its own screen.
+- **A pack, offline.** Added to the Home Screen (Share, Add to Home Screen),
+  the app opens with no connection: its own files are kept by a service
+  worker, and the phone carries a pack of 100 tracks with their clips and
+  covers in the browser's own storage, topped up in deals of six whenever it
+  reaches the Mac. Answers given offline wait on the phone, each undoable,
+  and are sent when it is back online. A track's clip and cover leave the
+  phone only when the Mac's reply names its answer as recorded, never at the
+  send, so a reply lost on the way keeps the clip and the answer is sent
+  again, recorded once. History shows how much the phone holds and whether
+  the browser keeps it; when the browser clears that storage the pack is
+  filled again with other tracks, since the Mac holds back what it dealt for
+  fourteen days, and the answers, kept apart, are not lost with it. When the browser refuses more
+  space the pack holds what it has. Choosing another source lets go of the
+  tracks dealt from the old one and not yet answered. Each phone has its own
+  pack.
+- **HTTPS with a trusted certificate.** A browser keeps an app's files for
+  offline use, and installs it, only from a secure address: a plain `http`
+  address on the home network opens the app but never offline. Tailscale's
+  HTTPS front (`tailscale serve`) gives the Mac a private `https://` name on
+  the tailnet with a certificate the iPhone already trusts, which is how the
+  phone reaches `crate swipe serve`. A self signed certificate would have to
+  be installed and trusted on every phone first.
 - **Source, history, undo.** The bar at the top picks the whole library or one
   playlist. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo

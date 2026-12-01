@@ -3,6 +3,7 @@
 import * as api from "./api.js";
 import { bindDrag, flyOff } from "./gesture.js";
 import { Outbox, SWIPES } from "./outbox.js";
+import { Pack } from "./pack.js";
 import { TrackQueue } from "./queue.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -21,8 +22,11 @@ let source = readSource();
 let busy = false;
 let sheetReturn = "deck";
 
-const outbox = new Outbox({ onChange: renderBadge });
-const queue = new TrackQueue({ onChange: renderDeck, source: source.id });
+// The pack and the outbox are separate stores: a clip leaves the phone only when
+// the Mac's reply to the answers names its answer as recorded.
+const pack = new Pack({ onChange: () => queue.fill() });
+const outbox = new Outbox({ onChange: renderBadge, onReadBack: (results) => pack.readBack(results).catch(() => 0) });
+const queue = new TrackQueue({ pack, onChange: renderDeck, source: source.id });
 
 function readSource() {
   try {
@@ -210,7 +214,8 @@ function renderBadge() {
 function answer(kind) {
   const track = queue.current;
   if (!track) return;
-  outbox.add(track, kind);
+  const given = outbox.add(track, kind);
+  pack.answered(track.content_id, given.id).catch(() => 0);
   // The card is reused: it returns to the middle with no transition, the style
   // flushed before the transition is put back, or it would slide back in view.
   card.classList.add("arriving");
@@ -402,6 +407,12 @@ function forget(entry) {
   renderJudge(track);
 }
 
+/** A swipe taken back: its track returns to the deck from the pack. */
+function putBack(entry) {
+  if (!SWIPES.includes(entry.kind)) return;
+  pack.unanswer(entry.id).then(() => queue.revive(), () => 0);
+}
+
 function historyRow(entry, { undoable = false, refused = "" } = {}) {
   const item = document.createElement("li");
   item.dataset.id = entry.id;
@@ -431,6 +442,7 @@ function historyRow(entry, { undoable = false, refused = "" } = {}) {
       if (outbox.undo(entry.id)) {
         item.remove();
         forget(entry);
+        putBack(entry);
         toast("Taken back. The Mac never saw it.");
       } else {
         toast("Already sent to the Mac.");
@@ -445,7 +457,7 @@ function historyRow(entry, { undoable = false, refused = "" } = {}) {
     remove.className = "undo";
     remove.textContent = "Remove";
     remove.addEventListener("click", () => {
-      if (outbox.discard(entry.id)) { item.remove(); forget(entry); }
+      if (outbox.discard(entry.id)) { item.remove(); forget(entry); putBack(entry); }
     });
     item.append(remove);
   }
@@ -456,6 +468,7 @@ async function loadHistory() {
   const list = $("#history-list");
   const note = $("#history-note");
   const local = outbox.items.slice().reverse();
+  showStorage();
   const rows = local.map((one) => historyRow(one.answer, { undoable: !one.sent && !one.refused, refused: one.refused || "" }));
   list.replaceChildren(...rows);
   note.textContent = "Loading what the Mac recorded";
@@ -469,6 +482,34 @@ async function loadHistory() {
     note.textContent = failure.message;
   }
 }
+
+/** What the phone carries, and whether the browser keeps it, under the history. */
+async function showStorage() {
+  const line = $("#storage-note");
+  try {
+    const held = await pack.usage();
+    const megabytes = (held.bytes / 1e6).toFixed(1);
+    line.textContent = `This phone carries ${held.tracks} tracks to answer`
+      + (held.waiting ? ` and ${held.waiting} answered, kept until the Mac reads them back` : "")
+      + `, ${megabytes} MB. `
+      + (held.refused ? `The browser refused more space, so the pack holds ${held.size}. ` : "")
+      + (held.kept ? "The browser keeps it." : "The browser may clear it when space runs short; it is fetched again.");
+  } catch {
+    line.textContent = "";
+  }
+}
+
+// Offline: the app's files from the service worker, the deck from the pack.
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => false);
+pack.prune(new Set(outbox.items.map((one) => one.answer.id))).catch(() => 0);
+window.addEventListener("online", () => {
+  outbox.flush();
+  if (app.dataset.screen === "deck") queue.revive();
+});
 
 // Start.
 
