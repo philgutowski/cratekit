@@ -114,7 +114,7 @@ public struct SyncProgress: Equatable, Sendable {
     /// After `end`, what crate writes is its own closing text for a person,
     /// so it is neither progress nor counted.
     public mutating func read(_ line: String) {
-        if endedWith != nil { return }
+
         if line.allSatisfy({ $0.isWhitespace }) { return }
         guard let event = ProgressEvent.decode(line) else {
             skipped += 1
