@@ -1,0 +1,125 @@
+name = "u986"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_fresh_before_lapsed"
+description = "order: lapsed rows dealt before rows this phone never answered"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''    return fresh + [content_id for _until, content_id in sorted(lapsed)]'''
+new = '''    return [content_id for _until, content_id in sorted(lapsed)] + fresh'''
+
+[[rows]]
+id = "M2_wait_to_the_day"
+description = "order: a wait releases its row a day early"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''        if now >= until:'''
+new = '''        if now >= until - timedelta(days=1):'''
+
+[[rows]]
+id = "M3_waiting_dislike_held"
+description = "order: a row whose standing swipe is a waiting dislike is dealt"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''_DISLIKE_HELD = frozenset({State.WAITING, State.APPLIED})'''
+new = '''_DISLIKE_HELD = frozenset({State.APPLIED})'''
+
+[[rows]]
+id = "M4_own_phone_waits"
+description = "order: waits read from every phone's swipe, not this phone's own"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''    mine = latest(r for r in history if r.answer.phone == phone)'''
+new = '''    mine = latest(history)'''
+
+[[rows]]
+id = "M5_removed_skipped"
+description = "order: a removed row is dealt"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''        if content_id in removed:
+            continue'''
+new = '''        if False:
+            continue'''
+
+[[rows]]
+id = "M6_unanswered_hold"
+description = "order: a dealt row never swiped is dealt again at once"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''            if now < instant(deal.dealt_at) + timedelta(days=waits.unanswered):'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M7_answer_after_deal"
+description = "order: a swipe made before the deal answers it"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''        if deal is not None and (own_swipe is None or own_swipe.arrival <= deal.after_arrival):'''
+new = '''        if deal is not None and own_swipe is None:'''
+
+[[rows]]
+id = "M8_playlist_scope"
+description = "deal: a playlist id deals the whole library"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''    if playlist is None:
+        return set(live)'''
+new = '''    if True:
+        return set(live)'''
+
+[[rows]]
+id = "M9_soft_deleted_row"
+description = "deal: a row marked removed in the database is dealt"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''    return {str(row.ID): row for row in db.get_content() if not trees.soft_delete_marker(row)}'''
+new = '''    return {str(row.ID): row for row in db.get_content()}'''
+
+[[rows]]
+id = "M10_vocals_at_the_cut"
+description = "deal: a level exactly at the cut reads as no vocals"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''    return "yes" if level >= cut else "no"'''
+new = '''    return "yes" if level > cut else "no"'''
+
+[[rows]]
+id = "M11_settings_reach_the_waits"
+description = "deal: the waits read the defaults, not the settings"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''    held = cfg.swipe'''
+new = '''    held = config.SwipeConfig()'''
+
+[[rows]]
+id = "M12_wait_capped"
+description = "settings: a wait past ten years passes validation"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''MAX_SWIPE_DAYS = 3650'''
+new = '''MAX_SWIPE_DAYS = 10**9'''
+
+[[rows]]
+id = "M13_undecodable_location"
+description = "deal: a location that will not decode fails the reply"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py"]
+old = '''    except (locations.LocationDecodeError, OSError):
+        return None'''
+new = '''    except OSError:
+        return None'''
