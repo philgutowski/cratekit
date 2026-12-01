@@ -1014,8 +1014,8 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "take each disliked track swipe plan offers out of the rekordbox collection, "
             "its file into the Trash and its version tombstoned, make each swiped up track "
-            "a favourite and give each the genre chosen on the phone, rehearsed first and "
-            "behind one gate"
+            "a favourite, give each row the vox My Tag a vocals answer decides and the genre "
+            "chosen on the phone, rehearsed first and behind one gate"
         ),
         module="cratekit.swipe.apply_cli", builder="build_apply", handler_key="swipe.apply",
         module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
@@ -1031,11 +1031,12 @@ LATER_VERBS: tuple[Entry, ...] = (
                 name="swipe.apply.confirm", options=("apply", "abort"),
                 prompt=(
                     "Take these disliked tracks out of the collection and into the Trash, "
-                    "make these swiped up tracks favourites, and give these tracks the genre "
-                    "chosen on the phone?"
+                    "make these swiped up tracks favourites, add the vocals answers' My Tags, "
+                    "and give these tracks the genre chosen on the phone?"
                 ),
                 #: Explicit (R34): a removal from the collection and a move to the Trash,
-                #: the favourites placed (U992) and the genres chosen (U1000), in one plan.
+                #: the favourites placed (U992), the vocals answers' My Tags (U999) and the
+                #: genres chosen (U1000), in one plan.
                 explicit=True, digest_source="plan",
             ),
             CLOUD_SYNC_UNREADABLE_GATE,

@@ -1,0 +1,11 @@
+name = "u999-m16"
+pass_kind = "full"
+
+[[rows]]
+id = "M16_only_missing_values_added"
+description = "plan_vocals: add every value, the ones the row carries included"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''            missing = tuple(value for value in wanted if value not in now)'''
+new = '''            missing = tuple(wanted)'''

@@ -28,6 +28,10 @@ KEBAB_LITERALS = {
         'swipe-apply-genre-waits',  # 2026-12-01, U1000: a genre chosen whose file did not take.
         'swipe-apply-records-unreadable', 'swipe-apply-undone-after-removal',
     ],
+    # 2026-12-01, U999: the vocals answers' planner, its workflow and its read back refusal.
+    'swipe/vocals.py': [
+        'session-committed-unverified', 'swipe-apply-vocals',
+    ],
     # 2026-12-01, U988: the clip cutter and its verb joined.
     'swipe/clips.py': ['utf-8'],
     'swipe/clips_cli.py': ['encoder-missing', 'playlist-empty'],
@@ -77,6 +81,8 @@ LITERAL_HOLDERS = {
         'swipe-batch-invalid',
         'swipe-store-unusable',
     ],
+    # 2026-12-01, U999: a vocal My Tag that does not read back after its commit.
+    'swipe/vocals.py': ['session-committed-unverified'],
 }
 
 NAMED_WITHOUT_OWN = {

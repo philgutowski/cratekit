@@ -34,7 +34,7 @@ from typing import Any
 from cratekit.cli.output import Envelope
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome
-from cratekit.swipe import answers, favourites, genres, plan, store
+from cratekit.swipe import answers, favourites, genres, plan, store, vocals
 from cratekit.swipe import apply as engine
 
 #: The explicit gate a disliked row's removal and its file's move are asked behind.
@@ -99,8 +99,8 @@ def payload(planned: engine.ApplyPlan) -> dict[str, Any]:
             **{
                 kind: sum(1 for item in items if item["action"] == kind)
                 for kind in (
-                    plan.OFFERED, engine.FINISH, favourites.FAVOURITE, genres.GENRE, plan.KEPT,
-                    plan.LEFT, plan.NO_EFFECT,
+                    plan.OFFERED, engine.FINISH, favourites.FAVOURITE, vocals.VOCALS, genres.GENRE,
+                    plan.KEPT, plan.LEFT, plan.NO_EFFECT,
                 )
             },
             "memberships renumbered": planned.swiped.renumbered,
@@ -139,6 +139,20 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             f"{shown(one)} ({one.answer}, {one.why})"
             for one in planned.answers
             if one.answer in (plan.NO_EFFECT, plan.LEFT) and one.arrival not in planned.sessions
+            and one.dealt.kind is not answers.Kind.VOCALS
+        ],
+        "vocals": [
+            f"{shown(one)} ({one.dealt.value}: "
+            + (", ".join(planned.voiced.adds.get(one.content_id, ())) or "no tag to add")
+            + ")"
+            for one in planned.voiced.applied
+        ],
+        "vocals left": [
+            f"{shown(one)} ({one.dealt.value}, {one.why}"
+            + (f": {', '.join(one.kept_by)}" if one.kept_by else "")
+            + ")"
+            for one in planned.voiced.answers
+            if one.answer == plan.LEFT
         ],
         "memberships renumbered": (
             f"{planned.swiped.renumbered} before the favourites are placed; the rehearsal's "
@@ -159,7 +173,9 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "Before any of it, each swiped up row is made a favourite as crate favorites add "
             "makes one: All Favorites, the month of its swipe, Pink where it has no colour, "
             "and after the pass its genre folder's Favorites; nothing is taken out, and its "
-            "answer reads applied. Then each genre chosen on the phone is written as crate tag "
+            "answer reads applied. Then each vocals answer's My Tags added, vox with the "
+            "model's gender for Vocals, none for No vocals, never removed and never written to "
+            "the file. Then each genre chosen on the phone is written as crate tag "
             "set writes it: the file's genre tag, then the row's genre once the file reads "
             "back, and the genre folder it leaves recorded for crate adopt move; a file that "
             "does not take leaves its answer waiting"
@@ -314,7 +330,8 @@ def warnings_of(done: engine.Applied) -> list[dict[str, str]]:
                 f"{done.genred.files} file(s) and "
                 f"{sum(one.written for one in done.genred.written)} row(s) written; "
                 f"{len(done.settled)} answer(s) kept or of "
-                f"no effect, each with its reason"
+                f"no effect, each with its reason; {len(done.voiced)} vocals answer(s) applied, "
+                f"{done.tagged.get('written', 0)} vocal My Tag(s) added"
                 + (
                     f". A restore of session {done.placed.session_id} takes the favourites' "
                     f"memberships and colours back out"

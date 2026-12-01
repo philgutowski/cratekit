@@ -1486,8 +1486,9 @@ crate swipe apply
   dislike itself was undone on the phone: then the run, and every run after,
   names the row and the session whose restore brings it back, and does
   nothing more to it. An undo that lands while a pass runs is told the same
-  way. With nothing offered, nothing to finish, no favorite to apply and no
-  genre chosen to write it writes nothing, the answers included.
+  way. With nothing offered, nothing to finish, no favorite or vocals answer
+  to apply and no genre chosen to write it writes nothing, the answers
+  included.
 - **Applying the favorites.** In the same pass, in the same plan and digest
   and behind the same gate (U992), each row's standing favorite is made a
   favourite exactly as `crate favorites add` makes one: All Favorites, the
@@ -1508,6 +1509,23 @@ crate swipe apply
   them: a skip is said, the placement stands, and `crate favorites refresh`
   adds what is owed. A favorite undone on the phone while the pass runs is
   named, with the session whose restore takes its placement back out.
+- **Applying a vocals answer.** A person's Vocals or No vocals outranks the
+  model (U999). `crate swipe apply` plans each row's latest waiting vocals
+  answer into the same plan, digest and gate: Vocals adds the `vox` My Tag,
+  with the gender the model's file tag names, whatever the score; No vocals
+  adds none. The tags are added after the favourites and before the genres
+  and the removals, through the same guarded commit
+  `metadata mytags-vocals` uses, rehearsed on the copy and read back, and the
+  answer reads `applied`. The model's score in the file is never written. An
+  answer on a row that is gone, leaves on this pass, or is no longer the track
+  the phone was shown reads `no effect`, and so does an earlier waiting answer
+  a later one replaced. A No vocals answer on a row that already carries
+  `vox` or a gender tag stays waiting and is shown as `left`: Cratekit's
+  guarded writer adds My Tags and never removes one, so take the tag off by
+  hand in rekordbox. From then on `metadata mytags-vocals` reads the hand
+  answer before the score, so it never adds `vox` back over a No, and its
+  plan marks each decided row with `decided`. Where the row files follows the
+  tag through the verbs that already read it, `route resort` among them.
 - **Applying the genres chosen.** In the same pass, plan, digest and gate
   (U1000), each row's latest genre answer that chose a genre is written as
   `crate tag set` writes one, the rows grouped by the genre chosen: the
@@ -1520,15 +1538,15 @@ crate swipe apply
   is named, and the pass goes on. A `verified` answer is a record only: it
   writes nothing, never starts a pass of its own, and reads `no effect` once
   a pass runs. A genre the active taxonomy no longer declares is `kept` with
-  that reason, and so is a file holding several genres. A row the pass
-  takes out of the collection gets the removal alone, its genre answer `no
+  that reason, and so is a file holding several genres. A row the pass takes
+  out of the collection gets the removal alone, its genre answer `no
   effect`; a dislike kept by a playlist of yours, or left, does not hold the
   genre back. A file that cannot be read leaves the genre `left` and waiting
   while the rest of the pass goes on; with the library volume itself away,
   every write of the pass still refuses at its session gate. The genres are
-  written after the favourites and before the removals; the rehearsal
-  compares them on its copy but writes none there, since the first write is
-  the file itself.
+  written after the favourites and the vocal tags and before the removals;
+  the rehearsal compares them on its copy but writes none there, since the
+  first write is the file itself.
 
 ```bash
 crate swipe playlists
@@ -1633,7 +1651,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   and a short drag springs back and answers nothing. Four buttons give the
   same answers.
 - **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
-  model's answer and any hand answer. The genre button verifies the genre with
+  model's answer and any hand answer; a hand answer outranks the model from
+  the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens the active taxonomy's genres to choose
   another. Neither moves the card on.
 - **Always a track ready.** At least three tracks wait with their clips and
@@ -2194,8 +2213,9 @@ crate metadata mytags-vocals [--apply]
   fit samples 500 tracks at an even stride (`--sample N`); `--vocal-cut`
   sets the vocal cut by hand. `analyze restamp` carries a new calibration
   across the catalogue.
-- `metadata mytags-vocals` plans My Tags from vocal scores; `--apply` writes
-  them.
+- `metadata mytags-vocals` plans My Tags from vocal scores, a person's
+  Vocals or No vocals answer from the phone read first and marked `decided`;
+  `--apply` writes them.
 
 ### Build a set, master a recording
 
