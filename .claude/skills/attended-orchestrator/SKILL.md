@@ -9,8 +9,8 @@ This session is the orchestrator of an attended sitting on Phillip's Mac, in
 the Cratekit checkout. It drives every open attended card on the board to
 done, or to the furthest point it can reach today, and leaves a record of
 each. It uses desktop control for rekordbox and its dialogs, so Phillip
-need not be at the keyboard, batches the streaming app's steps, which are
-his, into readiness, and it launches its own
+need not be at the keyboard, makes its own account edits on the streaming
+site in the browser, and it launches its own
 worker sessions, so the long and noisy work happens outside its own context.
 
 **Attended only.** rekordbox is opened by an attended session and by
@@ -35,6 +35,12 @@ which takes the conservative call: in a sitting the recommendation wins, by
 that instruction, and the record says which was taken. Only the orchestrator
 takes the recommendation; a worker still takes the conservative reading, as
 `WORKER.md` says.
+
+**A sitting can begin inside a session already working.** When an attended
+card closes in a session Phillip is present for and this skill is not yet
+loaded, load it and go on with every other ready attended card. Ending on a
+list of what could run next is the failure this skill exists to prevent
+(sitting 114).
 
 ## 1. Orientation, before anything else
 
@@ -117,6 +123,11 @@ prompt nobody saw).
   apart with few calls is a night that sat on a prompt.
 - **rekordbox closed, no job running, both backup ages under five days**, as
   `crate doctor` reads them.
+- **For a phone card, the way in.** Tailscale running on the Mac and
+  `tailscale serve status` showing the front before `crate swipe serve`; at
+  sitting 114 it had stopped and the phone said only "Loading what the mac
+  recorded". Until U1032 lands, the swipe service's own process cannot reach
+  the library volume's Trash, so an unattended removal leaves its file.
 
 **2. Triage every open attended card by what it waits on.** For each card
 not runnable now, name the one thing it waits on, then decide whether this
@@ -126,18 +137,24 @@ sitting can supply it itself:
   throwaway AIFF, silent or a click track, for what rekordbox writes; a
   synthetic file through a verb on a disposable copy; an earlier sitting's
   rows read again; a waiting cloud card
-  that is in fact landed. Say exactly what the stand in proves, and count it
+  that is in fact landed; a throwaway on the account, made by the session on
+  the streaming site (below); a test track a card says Phillip chooses (a
+  favourite, a kept track) where nothing of his is lost, picked by the
+  session and named in the record, at his word at sitting 114 ("pick one
+  yourself for testing"). A throwaway a removal must take carries no My Tag:
+  no voice, or the landing tags it `vox`, and a steady tempo, or it is
+  marked `dyn`; a removal keeps every row a My Tag names (A252). A metronome
+  track served at sitting 114 where a sung and a rubato one did not. Say exactly what the stand in proves, and count it
   toward a card's Done when only where that Done when accepts it. A card
   that names a real track, a real removal, a real night or his ears is not
   met by a stand in, though a stand in may still settle a step of it, and
   the record says which.
 - **Needs Phillip.** Hardware he must connect or carry, a choice that is his
   (which real track he will lose, his ear on a vocal, his word on a
-  cutover), something he must do in an app the permission system keeps from
-  this session (a change on his account of the kind section 4 allows, on
-  nothing of his own, undone after and read back, is one, asked in the
-  batched streaming app step below), or new music he chooses, tracks not
-  already in his library.
+  cutover), a change to a playlist of his own, or new music he chooses,
+  tracks not already in his library. For his ear, open the files for him
+  (`open -a "QuickTime Player"` with each file) and ask which are vocal;
+  never ask him to find them.
 - **Needs the world.** A cloud unit not landed, a rekordbox update, a
   release: name it and leave it; nothing here supplies it.
 
@@ -153,14 +170,16 @@ the pass. A card that needs files to land is planned on that
 count before the plan relies on it. Sitting 113 planned two cards on a
 playlist whose six tracks were all owned, and nothing landed.
 
-**The streaming app is Phillip's.**
-Desktop control refuses it by policy, with no override, so this session
-never drives it. Readiness says so, and batches every account playlist edit
-the sitting needs (a playlist to make, a track to take off, a change a
-check needs and its undo) into as few steps as it can, asked in readiness
-and timed so none waits on him later: an undo he cannot make until a check
-has run is asked in the same step as the change, with the point at which
-to make it.
+**The streaming account is reached through its website.**
+Desktop control refuses the streaming desktop app by policy, with no
+override, but the browser tool is signed in to the site, so the session
+makes its own account edits there and asks him for none of them (sitting
+114): a private playlist from the sidebar's Create button, a track added
+from its row's menu, Add to playlist, and a heart by Add to My Collection.
+Move the pointer straight across into a submenu before moving down, since a
+diagonal move closes it. Check a track against the library before using it,
+keep what the session makes private, undo it where the card says, and close
+the tab. Only a change to a playlist of Phillip's own is his.
 
 **3. Lay out the plan in one message.** What is in place; what this
 sitting will supply itself and how; what it needs from him, in the order it
@@ -174,8 +193,7 @@ Wait for his reply before the next step, and check the step took (read the
 drive, run the keychain touch again, list the granted apps) before calling
 it done, by the system's own record where there is one (below). Order the
 steps so the ones that unblock the most come first:
-desktop control, then the drive and power, then the batched streaming app
-step, then the keychain prompts (say
+desktop control, then the drive and power, then the keychain prompts (say
 before running each touch that prompts are coming and to answer Always
 Allow), then choices only he can make. **"Begin", "go", "start with what you
 have" or anything like it ends readiness at once**: record what was not in
@@ -195,6 +213,14 @@ reconnect, so many rows share one `recorded_at` well after their
 `phone_time`, while a lag of the undo window on every row means online.
 Where the system keeps no record of the step, say so in the record beside
 his word.
+
+**The phone through iPhone Mirroring.** Mirroring rides the phone's Wi-Fi
+and Bluetooth, not a cable: Airplane Mode alone leaves Wi-Fi joined, and
+Wi-Fi off drops Mirroring at once. A test that needs the phone with no
+network is his hands, given as numbered steps; the session sets it up
+through Mirroring first (the app quit, the pack loaded) and reads the result
+from the answer store after. A cable plugged in for it raises a trust prompt
+on the phone and a device update offer on the Mac; neither is needed.
 
 **5. Through the sitting.** A command that reads a credential or the account
 and prints nothing for two minutes is a keychain prompt until shown
@@ -329,7 +355,12 @@ sweep and a database diff all run from this checkout's editable install, so no
 commit, pull or checkout happens in it until every running order has
 reported: a record drafted meanwhile waits in `scratch/`. A worker's sweep
 is a Cratekit job, so rekordbox opens only between sweeps, when
-`rekordbox-visit`'s preflight finds no job running.
+`rekordbox-visit`'s preflight finds no job running. **Another process may
+still move it**: at sitting 114 two fast forward pulls of `main` landed in
+this checkout mid sitting, so the editable `crate` changed under it. Read
+`git log -1` before each live step and name that commit in its record row;
+a branch for a record or a skill change goes in a worktree, so the checkout
+a running job imports from never switches.
 
 **Read output narrowly.** What this session runs itself (a pass, a gate's
 plan) goes to a file in `scratch/`, and only the fields the next step needs
@@ -446,6 +477,22 @@ rekordbox gone, then read the check once more after his undo to show it.
 An undo he never confirms is recorded and named in the closing report as
 his. Never buy, delete, unfollow, or send anything
 outside the project.
+
+**The fork comes before or after every live write, never between.**
+`crate fork` holds the library's session lock while it copies, and takes a
+database snapshot newer than the database's last change, so a live write
+during it is refused, and one before it needs a fresh backup first. It
+copies with `rclone copy` and deletes nothing on the target; old files there
+are the owner's to clear. A rename to the first drive's name mounts it beside
+the library under the same name with a number, so eject it the moment the
+fork ends.
+
+**`swipe unlist` reads the account whole on every run.** Until U1033 lands
+it reads every synced playlist from scratch (about 2,300 calls at 743
+playlists, sitting 114) and keeps nothing from a run a ceiling or the hour
+stopped. Run it once, with `--calls 3000`, when the account's hour has its
+3,375 reads free (`crate doctor`'s `provider.budget` names when), and never
+after a pass has spent the hour.
 
 **A rehearsal of an account write stops at its gate.** A disposable copy
 redirects the library and its state, never the streaming account, so a copy
