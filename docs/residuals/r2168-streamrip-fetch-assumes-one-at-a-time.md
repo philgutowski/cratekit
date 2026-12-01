@@ -6,16 +6,13 @@ issue: no
 
 **The mechanism.** The source drives every coroutine on one event loop it
 owns, so two threads sharing it fail with "This event loop is already
-running". `fetch` joins the request key into the landed path unchecked and
-makes the folder with a raw `mkdir`, where the vendored adapter uses
-`config.mkdir_mounted`.
+running". `fetch` joins the request key into the landed path unchecked.
 
 **Measured cost.** Not reachable: driven at the review of #1143,
 `acquire_paced` with concurrency two failed six or seven of eight tracks, but
 the one caller checked passes one request per call; a key `../escaped` landed
-outside staging only on a stand in that answers any id, and the handler makes
-the folder first.
+outside staging only on a stand in that answers any id.
 
 **Closes when:** the source runs one loop per thread or refuses concurrency,
-and `fetch` names the file from a checked key under a mounted folder.
+and `fetch` names the file from a checked key.
 Ledger only.

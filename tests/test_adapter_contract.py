@@ -970,6 +970,8 @@ def test_the_alternative_asks_the_gate_before_anything_is_asked_of_the_provider(
 
     monkeypatch.setattr(provider_gate.Gate, "assert_open", cooling)
     source = streamrip._StreamripSource(settings, Path("unused"))
+    # A readable session, so only the gate can stop it before the provider is asked.
+    monkeypatch.setattr(source, "_stored", lambda: dict(FAKE_SESSION))
     with pytest.raises(Cooling):
         source.authenticate()
     assert installed_streamrip.provider.calls == []
@@ -985,9 +987,10 @@ def test_a_lossy_run_takes_the_lossy_file_streamrip_hands_it(
     assert only.path == tmp_path / "x.m4a"
 
 
-def test_under_allow_lossy_marked_a_stepped_down_file_is_taken_for_the_probe_to_mark(
+def test_under_allow_lossy_marked_a_stepped_down_file_is_still_refused(
     stored_session, installed_streamrip, tmp_path, monkeypatch
 ):
+    """The offer said lossless, so a lossy file taken here would owe no marker."""
     real = installed_streamrip.client.TidalClient.get_downloadable
 
     async def stepped_down(self, track_id, quality):
@@ -997,11 +1000,9 @@ def test_under_allow_lossy_marked_a_stepped_down_file_is_taken_for_the_probe_to_
     settings = AdapterSettings(
         download_staging=tmp_path, lossless_policy=LosslessPolicy.ALLOW_LOSSY_MARKED
     )
-    source = streamrip._StreamripSource(settings, Path("unused"))
-    monkeypatch.setattr(source, "_stored", lambda: dict(FAKE_SESSION))
-    source.authenticate()
-    assert source.fetch(TrackRequest(key="x"), tmp_path) == tmp_path / "x.m4a"
-    source.close()
+    only = streamrip.StreamripAdapter(settings).acquire([TrackRequest(key="x")]).results[0]
+    assert only.outcome is TrackOutcome.REFUSED_BY_POLICY
+    assert not [c for c in installed_streamrip.provider.calls if c[0] == "download"]
 
 
 def test_the_refresh_path_keeps_the_country_the_provider_answered(
@@ -1022,15 +1023,20 @@ def test_the_providers_quality_names_read_as_streamrips_tiers(name, tier):
     assert streamrip.provider_tier("not a dict") == 0
 
 
-def test_a_naive_stored_expiry_is_read_as_utc_whatever_the_local_zone(monkeypatch):
+def test_a_naive_stored_expiry_is_read_as_utc_whatever_the_local_zone():
+    import os
     import time
 
-    monkeypatch.setenv("TZ", "America/New_York")
+    before = os.environ.get("TZ")
+    os.environ["TZ"] = "America/New_York"
     time.tzset()
     try:
         assert streamrip.token_expiry("2023-11-14T22:13:20") == "1700000000.0"
     finally:
-        monkeypatch.delenv("TZ")
+        if before is None:
+            del os.environ["TZ"]
+        else:
+            os.environ["TZ"] = before
         time.tzset()
 
 

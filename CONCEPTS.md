@@ -270,7 +270,8 @@ the account, its closed and resumable account jobs retired (R-2140). SURVIVES ro
 
 ### Provider gate
 The one seam every streaming provider call passes, `core/provider_gate`, on the
-transport of every client. It paces calls machine wide, honours `Retry-After`,
+transport of every client, except the `streamrip` adapter's, which asks it only
+whether it is cooling (a residual). It paces calls machine wide, honours `Retry-After`,
 counts calls and rate limits, and allows one call in flight. Settings are
 `[provider]`.
 - **Trip**: six consecutive rate limit answers, or a `Retry-After` at or above

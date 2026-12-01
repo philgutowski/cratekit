@@ -36,10 +36,8 @@ description = "fetch: drop the check of the extension streamrip handed a lossles
 file = "src/cratekit/acquire/streamrip.py"
 surface = "user"
 tests = ["tests/test_adapter_contract.py"]
-old = '''            and extension != LOSSLESS_EXTENSION
-        ):'''
-new = '''            and False
-        ):'''
+old = '''        if self._tier >= LOSSLESS_TIER_FLOOR and extension != LOSSLESS_EXTENSION:'''
+new = '''        if False:'''
 
 [[rows]]
 id = "M5_unread_quality_is_lossless"

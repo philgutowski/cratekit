@@ -21,6 +21,10 @@ are checked by name and any other reshaping inside `authenticate` is read as
 a refused session. The stand in also leaves out three things the wheel does,
 each its own residual: the lyrics request in `get_metadata`, the refresh
 post under streamrip's own client id, and status carrying aiohttp errors.
+Driven at round two: on the refresh path a sessions answer with no usable
+`countryCode` leaves the country empty for every track call, and a
+downloadable with no `extension` would land as `x.`; 2.1.0 always answers
+both, read from the wheel, never run.
 
 **Closes when:** a run of the streamrip adapter on the installed package, at
 an attended sitting that chooses it, downloads a track. Ledger only.

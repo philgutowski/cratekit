@@ -27,14 +27,13 @@ from cratekit.acquire.adapter import (
     AdapterBroken,
     AdapterSettings,
     BaseAdapter,
-    LosslessPolicy,
     LosslessRefused,
     Offer,
     Remedy,
     TrackRequest,
     TrackSource,
 )
-from cratekit.core import provider_gate
+from cratekit.core import config, provider_gate
 
 #: The distribution that provides this adapter, a name and never an install command (D2).
 DISTRIBUTION = "streamrip"
@@ -266,18 +265,15 @@ class _StreamripSource:
         extension = str(getattr(downloadable, "extension", ""))
         # streamrip steps a tier down when a manifest will not read, so a lossless
         # run is checked against what it was actually handed, before any download.
-        # Under allow_lossy_marked the file is taken and the shared probe marks it.
-        if (
-            self._settings.lossless_policy is LosslessPolicy.STRICT
-            and self._tier >= LOSSLESS_TIER_FLOOR
-            and extension != LOSSLESS_EXTENSION
-        ):
+        # Refused under either policy: the offer already said lossless, so a file
+        # taken here would rest its marker on the probe alone (a residual).
+        if self._tier >= LOSSLESS_TIER_FLOOR and extension != LOSSLESS_EXTENSION:
             raise LosslessRefused(
                 f"{DISTRIBUTION} offered a {extension or 'unnamed'} file for a "
                 f"lossless run",
                 remedy=Remedy.RELAX_LOSSLESS_POLICY,
             )
-        destination.mkdir(parents=True, exist_ok=True)
+        config.mkdir_mounted(destination)
         landed = destination / f"{request.key}.{extension}"
         self._run(downloadable.download(str(landed), _ignore_progress))
         return landed
