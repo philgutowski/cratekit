@@ -1240,7 +1240,9 @@ outbound confirmation says (`summary.favorites.inbound`).
 A tag beside a field a person set, named for the field with `hand` after it
 (`genrehand`, `TXXX:CratekitGenreHand`), holding the day it was set (U1025).
 Written by `tag set`, a `tag suggest --set` pick and a phone genre through
-`swipe apply`; every automatic writer of the field asks
+`swipe apply`; the energy level's (`energyhand`, `TXXX:CratekitEnergyHand`) by
+a phone's energy band through `swipe apply` (U1024), which `analyze run` and
+`analyze restamp` then leave; every automatic writer of the field asks
 `write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
 mark that cannot be read counts as a mark.
 
@@ -1431,7 +1433,7 @@ proved Cratekit's is a person's, and a label year playlist still counts as one
 ### Swipe answer
 What one paired phone said about one row (U985): a like, dislike, skip,
 favorite or undo, a vocals answer, a genre answer or an energy answer (U1023,
-`low`, `medium` or `high`, kept and not yet applied), with the phone's own time
+`low`, `medium` or `high`, applied by a person's `swipe apply`, U1024), with the phone's own time
 and an id the phone made. For the four swipes the latest phone time stands per
 row across every phone, a tie to the later arrival; vocals, genre and energy
 each keep their own latest. Its state is `waiting` until an applier settles it as
