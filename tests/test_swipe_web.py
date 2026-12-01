@@ -257,6 +257,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U1023: the energy answer.
         "energy_answer", "energy_hand_answer_shown", "energy_no_split", "energy_offline_undo",
         "energy_pack_before_update", "energy_no_split_shows_no_marks", "energy_undo_a_correction",
+        # U1032: the deck shares the height, and the Home Screen frame.
+        "spacing", "frame_standalone",
     }
 
 
@@ -287,6 +289,23 @@ def test_the_cache_version_moved_for_u1021() -> None:
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 5
+
+
+def test_the_frame_takes_the_screen_only_in_an_iphones_home_screen_app() -> None:
+    """U1032: the frame keeps 100dvh unless app.js finds an iPhone's Home Screen app short.
+
+    The behaviour is held by the browser scenario ``frame_standalone``; this holds the
+    gate's shape, iOS's own flag and never the display mode, which an installed app
+    on any system reports.
+    """
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    assert "height: var(--frame-height, 100dvh);" in css
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "navigator.standalone === true && portrait && inset >= 40" in script
+    assert "matchMedia" not in script.split("function fitFrame")[1].split("\n}\n")[0]
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 6
 
 
 def _pack_constant(name: str) -> str:
