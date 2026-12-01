@@ -4169,3 +4169,63 @@ refuses, and each zero guard has a test. Ledger only.
 **Measured cost.** The reviewer drove 40,000 bound ids through both SQLite builds without a refusal and the library holds about 10,000 rows; the other two were not driven against a real library.
 
 **Closes when:** each is measured on the live library at the first phone pass, or the planner card says how a no effect dislike should wait. Ledger only.
+
+---
+
+## R-2228. One damaged frame in an MP3 fails its whole swipe clip, though rekordbox plays the file
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** `swipe.clips._run` fails any decode or encode on which ffmpeg prints an error at error level, whatever its exit code, as `analysis.decode` does, so a damaged file never yields the part before the damage. A single damaged MP3 frame prints `Header missing` and exits 0, so the row is reported failed and gets no clip.
+
+**Measured cost.** Driven by the review: 600 bytes zeroed in the middle of an MP3 fail the row, which the run reports and passes over; a truncated MP3 is cut. How many library files carry such a frame is not measured. The track has no clip on the phone, and the listing says so.
+
+**Closes when:** the cutter tolerates a recoverable frame error in the window it encodes, or the first attended card measures the count as negligible. Ledger only.
+
+---
+
+## R-2229. The swipe clip index is rewritten whole after every cut, so a first run over the library writes gigabytes of index
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** `swipe.clips.cut_all` writes `index.json` whole, atomically and fsynced, after every track, so a stopped run resumes where it left off. Its size grows with the clips held, so the total written grows with the square of the row count.
+
+**Measured cost.** Measured by the review at 20,000 entries: 3.84 MB and 0.132 s per write, about 38 GB written to the boot disk and 22 minutes over a first `--all` of 20,000 rows, against about 10.5 hours of cutting. Disk wear and time; nothing is lost.
+
+**Closes when:** the index is appended to or written every N tracks and on stop, keeping the resume. Ledger only.
+
+---
+
+## R-2230. A swipe clip decodes the whole track into memory, and a memory error stops the run rather than passing the file over
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** `swipe.clips.decode` reads the whole first audio stream at 11,025 Hz mono and `clip_start` holds several copies (R-2208 records the detector's peak). A `MemoryError` is not a `ClipFailed`, so `cut_all` does not pass the file over and the run stops; a rerun reaches the same file and stops again.
+
+**Measured cost.** Measured by the review: peak 164 MB for a six minute track, 1,409 MB for a one hour mix, linear, so about 4 GB for a three hour recording. Whether a Mac reaches a memory error is not measured; recorded sets are under `Set_Recordings`, rarely rows.
+
+**Closes when:** the decode is bounded (a window, or a lower rate for long files) or a memory error passes the file over. Ledger only.
+
+---
+
+## R-2231. A non square embedded picture becomes a squashed square swipe cover
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** The cover is made by `art.to_cdj_jpeg_remembered` at 600 pixels, which resizes to a square without cropping, as it does for art embedded for CDJs. A 1200 by 600 picture becomes 600 by 600, squashed.
+
+**Measured cost.** Driven by the review with a patched picture reader; no real file was driven. A distorted image on the phone, nothing lost. Also, the first picture that decodes is taken as the front cover, since `read_pictures` carries no picture type.
+
+**Closes when:** the phone's cover is cropped or letterboxed to a square and chosen by its picture type. Ledger only.
+
+---
+
+## R-2232. A swipe re-cut that fails for a reason not the file's still removes the row's earlier clip
+
+**Found:** at the review of #1152, U988, 2026-12-01.
+
+**The mechanism.** When a row's file has changed size or modification time, `swipe.clips.cut_all` cuts it again, and on any `ClipFailed` it removes the earlier clip and cover so the old file's audio is never played for the new file. A full disk, a timeout or a nonzero exit raise the same `ClipFailed` as an undecodable file, so a tag write that only moved the modification time, followed by a failure of that kind, loses a clip of the same audio.
+
+**Measured cost.** Driven by the round two review with a stand in encoder failing on "No space left on device" after the modification time moved: the row's clip and cover were removed and the run listed the row failed, saying so. The next successful run cuts it again; no source is touched. A real full disk was not driven.
+
+**Closes when:** a failure that is not the file's keeps the earlier clip, for example by telling a decode failure from an encode or system failure. Ledger only.
