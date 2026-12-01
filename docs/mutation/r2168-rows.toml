@@ -61,7 +61,7 @@ new = '''        downloadable = self._run(self._client.get_downloadable(request.
 id = "M7_session_left_open"
 description = "close: never close the client's provider session"
 file = "src/cratekit/acquire/streamrip.py"
-surface = "internal"
+surface = "maintainer"
 tests = ["tests/test_account_binding.py", "tests/test_adapter_contract.py"]
 old = '''            if callable(closer):
                 loop.run_until_complete(closer())'''
@@ -72,7 +72,7 @@ new = '''            if False:
 id = "M8_naive_expiry_local"
 description = "token_expiry: drop the UTC reading of a naive ISO expiry"
 file = "src/cratekit/acquire/streamrip.py"
-surface = "internal"
+surface = "maintainer"
 tests = ["tests/test_adapter_contract.py"]
 old = '''        if moment.tzinfo is None:
             moment = moment.replace(tzinfo=timezone.utc)'''

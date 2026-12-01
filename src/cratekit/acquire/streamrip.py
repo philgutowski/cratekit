@@ -165,8 +165,9 @@ class _StreamripSource:
 
     def _stored(self) -> dict[str, Any]:
         try:
-            stored = tomllib.loads(self._credential_path.read_text(encoding="utf-8"))
-        except (OSError, tomllib.TOMLDecodeError) as exc:
+            with self._credential_path.open("rb") as handle:
+                stored = tomllib.load(handle)
+        except (OSError, ValueError) as exc:  # TOMLDecodeError and a bad encoding alike
             raise _reauthenticate(
                 f"the stored provider session could not be read ({type(exc).__name__})"
             ) from exc
