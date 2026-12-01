@@ -139,6 +139,8 @@ class AddPlan:
     genre_others: int = 0
     #: Why the genre adds could not be predicted, empty when they were.
     genre_unread: str = ""
+    #: Whether the taxonomy declares the genre Favorites at all.
+    genre_declared: bool = True
     #: The day the rows are dated by.
     when: str = ""
     digest: str = ""
@@ -223,6 +225,7 @@ def plan(
         genre=genre,
         genre_others=others,
         genre_unread=unread,
+        genre_declared=genre_favorites.favorites_class(declared) is not None,
         when=when.date().isoformat(),
     )
     return spine.digested(shaped)
@@ -296,6 +299,8 @@ def facts(planned: AddPlan) -> dict[str, Any]:
         facts["genre Favorites"] = (
             f"planned after the placement, since {planned.genre_unread}"
         )
+    if not planned.genre_declared:
+        facts["genre Favorites"] = "none, the taxonomy declares no genre Favorites class"
     return facts
 
 

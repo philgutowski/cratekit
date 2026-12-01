@@ -300,6 +300,21 @@ def test_an_unknown_row_refuses_by_name_before_the_gate(home, cfg, db):
     assert _memberships(cfg) == before
 
 
+def test_an_undeclared_genre_class_is_said_on_the_screen(home, cfg, db, monkeypatch):
+    from dataclasses import replace
+
+    from cratekit.core import active_taxonomy
+    real = active_taxonomy.load
+    monkeypatch.setattr(active_taxonomy, "load", lambda cfg: replace(
+        real(cfg), sub_classes=tuple(c for c in real(cfg).sub_classes if c.id != "favorites")))
+    _closed(db)
+    code, refused = drive([*VERB, "1", "--date", NOV])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["genre Favorites"] == "none, the taxonomy declares no genre Favorites class"
+    assert shown["genre Favorites to join"] == []
+
+
 def test_a_row_rekordbox_removed_names_no_live_track(home, cfg, db):
     db.get_content(ID="3").rb_local_deleted = 1
     db.session.commit()
