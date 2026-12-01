@@ -168,7 +168,7 @@ public enum SyncEnding: Equatable, Sendable {
             return .waiting(
                 stoppedAt: stoppedAt, summary: pending.summary, steps: pending.steps, passRun: passRun)
         }
-        if envelope.outcome.succeeded && status == 0 && envelope.cause == nil {
+        if envelope.outcome.succeeded && envelope.cause == nil {
             return .nothingToLand(step: stoppedAt)
         }
         if let cause = envelope.cause, !envelope.outcome.succeeded {
