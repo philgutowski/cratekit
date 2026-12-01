@@ -1488,3 +1488,167 @@ engine's wording and the `none` code are U1009's, left for its module.
 **Measured cost.** Conservative in both cases: the verdict reads a write, the app is refused and the session stops and reads the lines. Five candidates for a wrong `differs-in-paths` were driven at review (a renamed file, an extra file, a changed time, a respelled folder, a target with rows added) and none produced one.
 
 **Closes when:** the membership test is driven over a set landing, an account pass and a label filing, and the readings in `vox.rows` and `dyn.rows` are compared apart from their path, or the conservative reading is accepted as the rule.
+
+---
+
+## R-2376. A source switch's release lives only in the page's memory, so a reload before the next deal loses it
+
+**Found:** at the build of #1247, U1027, 2026-12-01.
+
+**The mechanism.** `Pack.switchTo` (`src/cratekit/swipe/web/pack.js`) keeps the
+rows it let go in `this.released`, a set in memory, and the next deal names
+them. `pack.js` keeps nothing in localStorage by `tests/test_swipe_web.py`'s
+separate stores test, and a new IndexedDB store would be a schema change for
+one list. A page reloaded, or a browser that dropped the tab, between the
+switch and the next deal forgets the list, and those rows stay held on the Mac
+for `swipe.unanswered_days`, as before U1027.
+
+**Measured cost.** Not driven. In the app the next deal follows the switch at
+once, so the window is the time one deal takes, or longer while offline.
+
+**Closes when:** the release is kept where a reload reads it back, or the Mac
+learns what the phone holds by another seam. Ledger only.
+
+---
+
+## R-2377. A dealt track the pack never wrote, for a clip that would not load or a refused space, stays held fourteen days
+
+**Found:** at the review of #1247, U1027, 2026-12-01.
+
+**The mechanism.** `Pack.dealOnce` (`src/cratekit/swipe/web/pack.js`) now names
+as released a dealt track it dropped because the source changed (U1027's round
+one). A track dropped because `fetchRow` could not load its clip, or because the
+browser refused the space (`QuotaExceededError`), is not named: the Mac keeps it
+as dealt to that phone and holds it for `swipe.unanswered_days`. Releasing a
+track whose clip will not load would deal it again at once and fail again, so
+the conservative call kept today's hold.
+
+**Measured cost.** Not driven. A clip that fails to load is rare (the deal
+deals only rows with a clip, U993), and the refused space case stops dealing.
+
+**Closes when:** a deal tells the Mac which tracks it could not take, with a
+rule for a clip that keeps failing. Ledger only.
+
+---
+
+## R-2378. Rows a stopped deal lets go after the new source ran out are not named until the next switch
+
+**Found:** at the review of #1247, U1027, round two, 2026-12-01.
+
+**The mechanism.** When a source switch stops a deal in flight, `Pack.dealOnce`
+(`src/cratekit/swipe/web/pack.js`) adds the tracks it never stored to
+`released` only once the clip fetch then under way returns. If the new source
+is exhausted before that (`this.exhausted`, and the queue's own flag), no deal
+follows to name them, so they stay held on the Mac until the DJ switches
+source again, or for `swipe.unanswered_days` if the page reloads first.
+
+**Measured cost.** Simulated by the reviewer with a fake that stalled one clip
+eight seconds while a small playlist ran out; not driven on a phone. At most
+one deal's six rows, on a source whose only unanswered rows were in flight.
+
+**Closes when:** a release added under a stopped run clears the source's
+exhaustion, in the pack and the queue, so a deal follows. Ledger only.
+
+---
+
+## R-2379. Three of U1027's pack guards are held only by their source text, and one by nothing
+
+**Found:** at the review of #1247, U1027, round two, 2026-12-01.
+
+**The mechanism.** In `Pack.dealOnce` (`src/cratekit/swipe/web/pack.js`), the
+`run.stop` check after `fetchRow`, the put back of the named ids when a deal
+throws, and taking them out while the deal is in flight are pinned only by
+`tests/test_swipe_web.py`'s text assertions, since the browser scenarios are
+run by hand and not collected. `this.released.delete(row.content_id)` on a
+write is pinned by nothing. Only the first `run.stop` release, round one's
+defect, is held by a behaviour scenario, `switch_midfill`.
+
+**Measured cost.** None driven. Removing the second check stores a row under
+the old source after a switch, hidden and unreleased until the next switch.
+
+**Closes when:** a browser scenario drives each, or the pack's logic gains a
+Node test the suite collects. Ledger only.
+
+---
+
+## R-2380. The menu bar app's Sync shows a clean "nothing to land" over a no_op pass whose rows failed or warned
+
+**Found:** at the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** `SyncEnding` in `app/Sources/CrateEngine/SyncPass.swift` maps every `sync land` envelope that ends `no_op` with exit 0 to `nothingToLand`, and the menu shows the step it ended at and nothing else. A pass whose every download was refused ends `no_op` with a failing `sync.land.download` row and the `sync-land-download-refused` warning, and a pass with nothing new and one intake job left open ends `no_op` with a failing `sync.land.left-open` row; neither the failing rows nor the warnings reach the menu.
+
+**Measured cost.** Driven by the round one reviewer over the sync land fakes: both read as "Sync found nothing to land". Phillip is not told that tracks were refused or a job was left open, though the envelope says so. Not BLOCKING, since the verb's own outcome is `no_op`.
+
+**Closes when:** the ending shows each failing check row and each warning under "nothing to land". Ledger only: wording in the app, and the gate view card (#1087) reads the same envelopes.
+
+---
+
+## R-2381. The menu bar app's rehearsal verdict is recorded from the real verb only as none
+
+**Found:** at the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** `SyncEnding` reads `data.summary.rehearsal.verdict`, the object U964 (#1083) gave `sync land`'s summary. U964 landed while U967 was in review, and `sync_land_gate.json` was regenerated over it: the sync land suite's fakes land on the xml bridge, where no rehearsal runs, so the one verdict a fixture records is `none`. A matched or differing verdict is read by `SyncTests.testTheRehearsalsVerdictIsNamedWhenTheSummaryCarriesOne` from a summary changed by hand.
+
+**Measured cost.** None driven: the menu names whatever word the summary carries. Only a native intake tree's verdict is untested from a recorded envelope.
+
+**Closes when:** `tests/test_app_fixtures.py` records a gate fixture over a native intake tree with a rehearsal that ran. Ledger only; the gate view card (#1087) reads the same verdict.
+
+---
+
+## R-2382. A night pass that stopped and names a pass to continue is not continued by the menu bar app's Sync
+
+**Found:** at the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** The card asks Sync to pass `--pass-run` when the night record "names a pass to continue". `sync_night._continued` reads that from the record's `continue_pass`, on an outcome of `stopped`, but the glance's `night` carries only `outcome`, `line`, `gate_run`, `pass_run` and `staging` (`status_glance.NIGHT_FIELDS`). So `SyncAvailability.passToContinue` continues only a night pass `waiting-at-acknowledgment`, its `pass_run`; it does not guess from `pass_run` on a `stopped` record, since not every stopped pass continues.
+
+**Measured cost.** Unmeasured on a real night: the record was built by hand. A Sync after such a night starts a fresh pass; the next night firing still continues the stopped one.
+
+**Closes when:** the glance carries `continue_pass` and the app passes it. Ledger only, an engine change for a later card.
+
+---
+
+## R-2383. The menu bar app shows sync land's own vocals gate as a refusal it cannot continue
+
+**Found:** at the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** On a profile with the vocals module, `sync land` can stop at its own gate (`sync.land.without-vocals`), exit 10, outcome `blocked`, resumable. `SyncEnding` reads any refusal as `refused`, showing the cause's message and `remedy: answer-decision`, with no run id, and Sync then starts a fresh pass, which asks the gate again.
+
+**Measured cost.** Driven by the round one reviewer on the full profile. Phillip is told the pass was refused, and Sync alone cannot get past the gate; the session's `crate run decide` and `crate --run` do, as before.
+
+**Closes when:** the gate view card (#1087) shows and answers that gate and continues the pass with `--run`. Ledger only.
+
+---
+
+## R-2384. The pass the menu bar app left waiting is remembered only while the app runs, and a quit loses the pass's envelope
+
+**Found:** at the build of #1086, U967, 2026-12-01.
+
+**The mechanism.** `sync land` writes no night record, so the pass a Sync left at the acknowledgment or at an earlier step's gate is held by `SyncController` in memory, from the ending's `summary.pass_run`. An app restarted in between starts a fresh pass. And a pass runs in its own process group, so quitting the app leaves it running, but its pipes close: the round one reviewer drove crate with both closed and it ran its work to the end and exited 120, its envelope lost.
+
+**Measured cost.** After a restart, a pass begun is not continued from the app; the fresh pass may report nothing to land while its tracks wait in staging, as `u967` round one's first BLOCKING finding drove. The glance still shows the running job and any gate. The run record of the pass keeps its envelope's facts.
+
+**Closes when:** `sync land` records the pass it left waiting where the glance reads it, or the app reads the latest `sync.land` run record on start. Ledger only, an engine change for a later card.
+
+---
+
+## R-2385. A cloud session cannot delete the branches its Swift mutation rows were pushed on
+
+**Found:** at the mutation table of #1086, U967, 2026-12-01.
+
+**The mechanism.** A Swift guard's mutation is read on the App workflow from a pushed commit. U967 pushed each row on its own branch, `cloud/1086-mut-m1` to `cloud/1086-mut-m15`, so the fifteen ran in parallel. Deleting them afterwards was refused by this container's GitHub proxy, both by `git push --delete` and by the REST refs endpoint (HTTP 403).
+
+**Measured cost.** Fifteen stale branches on origin, each one commit off `3e7b8865` with one guard reverted. No pull request names them and nothing merges them, but they show in the branch list.
+
+**Closes when:** Phillip deletes them, or the cloud-unit skill says to push a Swift mutation row on the unit's own branch, reverted and restored in turn. Ledger only.
+
+---
+
+## R-2386. The menu bar app's next Sync continues a pass a person has since landed by hand
+
+**Found:** at round two of the review of #1086, U967, 2026-12-01.
+
+**The mechanism.** A Sync that stopped at the acknowledgment shows the pass's steps, which say to mint the acknowledgment and land with `crate intake land`. If a person does that, the app still holds the pass (`SyncController`, from `summary.pass_run`) and the next Sync passes `--pass-run` for it. That call runs no `sync all`, so it ends "nothing to land" at `missing`, and only the Sync after it fetches the account's new music.
+
+**Measured cost.** Driven by the round two reviewer with the hand landing simulated (the file owned in the library, staging emptied), not driven through `intake land`'s gate: one false "nothing to land" and one lost click. Continuing a pass already landed writes nothing.
+
+**Closes when:** the app drops the pass it holds once the glance or a run record shows its landing, or the gate view card (#1087) answers the landing itself and clears it. Ledger only.

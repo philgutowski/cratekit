@@ -72,6 +72,9 @@ MAX_BODY = 1 << 20
 DEAL_MAX = 50
 DEAL_DEFAULT = 6
 HISTORY_MAX = 200
+#: The most rows one deal may name as let go when the phone's source changed
+#: (U1027), a generous bound on what one switch can let go.
+RELEASED_MAX = 1000
 HISTORY_DEFAULT = 50
 
 #: Wrong pairing codes this process takes in a window before it answers 429.
@@ -167,6 +170,17 @@ def _whole(query: Mapping[str, list[str]], name: str, default: int, top: int) ->
     if not (text.isascii() and text.isdigit() and len(text) <= 6) or not 1 <= int(text) <= top:
         raise _bad(f"{name} must be a whole number from 1 to {top}, not {text!r}")
     return int(text)
+
+
+def _released(query: Mapping[str, list[str]]) -> tuple[str, ...]:
+    """The rows a deal names as let go, each a plain row id, or none when absent."""
+    given = query.get("released")
+    if not given or not given[-1]:
+        return ()
+    named = given[-1].split(",")
+    if len(named) > RELEASED_MAX or not all(_PLAIN_ROW.fullmatch(one) for one in named):
+        raise _bad(f"released names at most {RELEASED_MAX} row ids, separated by commas")
+    return tuple(named)
 
 
 def cached(folder: Path, content_id: str, which: str,
@@ -330,6 +344,7 @@ class App:
         from cratekit.swipe import deal_cli
 
         count = _whole(query, "count", DEAL_DEFAULT, DEAL_MAX)
+        released = _released(query)
         playlist = query.get("playlist", [None])[-1]
         if playlist is not None and not playlist.strip():
             raise _bad("playlist names a playlist id, or is left out")
@@ -337,6 +352,7 @@ class App:
         items, left = deal_cli.deal_items(
             self.cfg, phone, count=count, playlist=playlist, seed=None,
             keep=lambda content_id: cached(self.folder, content_id, "clip", index) is not None,
+            released=released,
         )
         tracks = []
         for item in items:

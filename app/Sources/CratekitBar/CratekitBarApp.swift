@@ -5,12 +5,14 @@ import SwiftUI
 /// The menu bar app: an icon that says whether Cratekit needs Phillip, and a
 /// menu of what `crate status` says, with no Dock icon (U966).
 ///
-/// Sync and gates are the next cards'. The app talks to the engine only
-/// through crate's verbs, by way of CrateEngine, and in this card runs no
-/// verb but `crate status`.
+/// Sync runs a pass, `crate sync land`, and shows each step to where it
+/// stops (U967); the gates are the next card's. The app talks to the engine
+/// only through crate's verbs, by way of CrateEngine, and writes nothing
+/// itself.
 @main
 struct CratekitBarApp: App {
     @StateObject private var model = StatusModel()
+    @StateObject private var sync = SyncModel()
 
     init() {
         // LSUIElement in the bundle's Info.plist keeps the Dock icon away;
@@ -20,7 +22,7 @@ struct CratekitBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenuView(model: model)
+            StatusMenuView(model: model, sync: sync)
         } label: {
             Image(systemName: model.icon.symbolName)
                 .accessibilityLabel(model.icon.label)
@@ -63,21 +65,55 @@ final class StatusModel: ObservableObject {
     }
 }
 
-/// The menu: the status lines, then Refresh and Quit.
+/// The Sync item's state: the pass running or how the last one ended, one
+/// pass at a time, and status read again when a pass ends.
+@MainActor
+final class SyncModel: ObservableObject {
+    @Published private(set) var phase = SyncPhase.idle
+    private var controller: SyncController!
+
+    init() {
+        controller = SyncController.live { [weak self] phase in
+            Task { @MainActor in self?.phase = phase }
+        }
+    }
+
+    var lines: [MenuLine] {
+        switch phase {
+        case .idle: return []
+        case .running(let progress): return progress.lines
+        case .ended(let ending): return ending.lines
+        }
+    }
+
+    /// Start a pass when the glance allows one, then read status when it ends,
+    /// so the glance shows whatever now waits.
+    func start(_ availability: SyncAvailability, status: StatusModel) {
+        guard let pass = controller.start(availability) else { return }
+        Task {
+            _ = await pass.value
+            await status.refresh()
+        }
+    }
+}
+
+/// The menu: the status lines, Sync, then Refresh and Quit.
 struct StatusMenuView: View {
     @ObservedObject var model: StatusModel
+    @ObservedObject var sync: SyncModel
 
     var body: some View {
-        ForEach(Array(model.lines.enumerated()), id: \.offset) { _, line in
-            switch line.kind {
-            case .heading:
-                Text(line.text).bold()
-            case .item:
-                Text(line.text)
-            case .problem:
-                Label(line.text, systemImage: "exclamationmark.triangle")
-            }
+        MenuLinesView(lines: model.lines)
+        Divider()
+        let availability = SyncAvailability.of(model.state)
+        Button(sync.phase.isRunning ? "Sync is running" : "Sync") {
+            sync.start(availability, status: model)
         }
+        .disabled(sync.phase.isRunning || availability.reason != nil)
+        if !sync.phase.isRunning, let reason = availability.reason {
+            Text(reason)
+        }
+        MenuLinesView(lines: sync.lines)
         Divider()
         Button("Refresh") {
             Task { await model.refresh() }
@@ -87,5 +123,23 @@ struct StatusMenuView: View {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")
+    }
+}
+
+/// Menu lines as menu items: a heading bold, a problem with its mark.
+struct MenuLinesView: View {
+    let lines: [MenuLine]
+
+    var body: some View {
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+            switch line.kind {
+            case .heading:
+                Text(line.text).bold()
+            case .item:
+                Text(line.text)
+            case .problem:
+                Label(line.text, systemImage: "exclamationmark.triangle")
+            }
+        }
     }
 }

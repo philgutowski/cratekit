@@ -1491,8 +1491,9 @@ untagging admission. The score in the file stays the model's.
 The tracks one phone is given next (U986): rows it never swiped first,
 shuffled, then rows whose wait has lapsed, the longest lapsed first. A wait is
 read from that phone's own standing swipe; a track dealt and not swiped there
-is held back for `swipe.unanswered_days`. What was dealt is kept beside the
-answers.
+is held back for `swipe.unanswered_days`, unless the phone names it as
+released, let go when its source changed (U1027), which ends that hold at
+once. What was dealt is kept beside the answers.
 
 ### Paired phone
 A phone that exchanged a pairing code from `crate swipe pair` for its own id

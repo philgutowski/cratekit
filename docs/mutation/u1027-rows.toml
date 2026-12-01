@@ -1,0 +1,85 @@
+name = "u1027"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_release_any_phone"
+description = "store.deal: drop the phone from the release's delete, so one phone's release ends every phone's hold"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''        conn.executemany("DELETE FROM dealt WHERE phone = ? AND content_id = ?",
+                         [(phone, content_id) for content_id in let_go])'''
+new = '''        conn.executemany("DELETE FROM dealt WHERE content_id = ?",
+                         [(content_id,) for content_id in let_go])'''
+
+[[rows]]
+id = "M2_release_ignored"
+description = "store.deal: release nothing, so a switched phone waits fourteen days as before"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''    let_go = sorted({str(content_id) for content_id in released})'''
+new = '''    let_go: list[str] = []'''
+
+[[rows]]
+id = "M3_release_after_order"
+description = "store.deal: drop the deals after ordering, so the deal that names them does not deal them"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''        conn.executemany("DELETE FROM dealt WHERE phone = ? AND content_id = ?",
+                         [(phone, content_id) for content_id in let_go])
+        held = tuple(_recorded(r) for r in conn.execute("SELECT * FROM answers ORDER BY arrival"))
+        ordered = deck.order(rows, held, _dealt(conn), phone=phone, now=now, waits=waits,
+                             seed=seed)'''
+new = '''        held = tuple(_recorded(r) for r in conn.execute("SELECT * FROM answers ORDER BY arrival"))
+        ordered = deck.order(rows, held, _dealt(conn), phone=phone, now=now, waits=waits,
+                             seed=seed)
+        conn.executemany("DELETE FROM dealt WHERE phone = ? AND content_id = ?",
+                         [(phone, content_id) for content_id in let_go])'''
+
+[[rows]]
+id = "M4_route_reads_no_release"
+description = "service: the deal route reads no released list"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''        released = _released(query)'''
+new = '''        released = ()'''
+
+[[rows]]
+id = "M5_plain_row_check"
+description = "service: take any text as a released row id"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''    if len(named) > RELEASED_MAX or not all(_PLAIN_ROW.fullmatch(one) for one in named):'''
+new = '''    if len(named) > RELEASED_MAX:'''
+
+[[rows]]
+id = "M6_release_bound"
+description = "service: let one more row than the bound through"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py"]
+old = '''    if len(named) > RELEASED_MAX or not all('''
+new = '''    if len(named) > RELEASED_MAX + 1 or not all('''
+
+[[rows]]
+id = "M7_verb_drops_release"
+description = "deal_items: do not pass the release to the store"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_swipe_deck.py"]
+old = '''            count=count, seed=seed, released=released)'''
+new = '''            count=count, seed=seed)'''
+
+[[rows]]
+id = "M8_phone_release_lost_on_failure"
+description = "pack.js: a deal that throws does not put its released ids back, so they are lost"
+file = "src/cratekit/swipe/web/pack.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''      for (const id of named) this.released.add(id);
+      throw error;'''
+new = '''      throw error;'''

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import argparse
 import secrets
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -238,10 +238,12 @@ def waits(cfg: config.Config) -> deck.Waits:
 def deal_items(
     cfg: config.Config, phone: str, *, count: int, playlist: str | None,
     seed: int | None, keep: Callable[[str], bool] | None = None,
+    released: Sequence[str] = (),
 ) -> tuple[list[dict[str, Any]], int]:
     """The next tracks for one phone, recorded as dealt to it, and how many more
     could be dealt. ``keep``, when given, is the test a row must pass to be dealt
-    at all: the service deals only rows with a clip (U993)."""
+    at all: the service deals only rows with a clip (U993). ``released`` names
+    the rows the phone let go unanswered when its source changed (U1027)."""
     seed = seed if seed is not None else secrets.randbits(32)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         live = _live_rows(db)
@@ -262,7 +264,7 @@ def deal_items(
     with store.open_store(cfg) as held:
         chosen, left, standing = store.deal(
             held, phone=phone, rows=facts, now=now, waits=waits(cfg),
-            count=count, seed=seed)
+            count=count, seed=seed, released=released)
     cut = _cut(cfg)
     # A deal is never refused over the band: an unreadable taxonomy, which doctor
     # names, deals the split unknown and the phone leaves the buttons live.
