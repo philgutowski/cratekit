@@ -52,6 +52,8 @@ KEBAB_LITERALS = {
         'swipe-batch-invalid',
         'swipe-store-unusable',
     ],
+    # 2026-12-01, U1001: swipe unlist joined, its step actions and its one refusal.
+    'swipe/unlist.py': ['internal-error', 'left-alone', 'take-off'],
 }
 
 LITERAL_HOLDERS = {
@@ -81,6 +83,8 @@ LITERAL_HOLDERS = {
         'swipe-batch-invalid',
         'swipe-store-unusable',
     ],
+    # 2026-12-01, U1001: an account answer that does not say a track came off.
+    'swipe/unlist.py': ['internal-error'],
     # 2026-12-01, U999: a vocal My Tag that does not read back after its commit.
     'swipe/vocals.py': ['session-committed-unverified'],
 }
