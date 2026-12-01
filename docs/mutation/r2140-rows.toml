@@ -1,0 +1,242 @@
+name = "r2140"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_check_not_called"
+description = "rebind: drop the open work check before the question, so a queued sweep is rebound over; the composite for M23, the race recheck it backs"
+pairs_with = "M23_recheck_after_retire"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    _refuse_open_work(cfg, place.record, bound=shown is not None)
+    holding = account_binding.assert_unheld(cfg)'''
+new = '''    holding = account_binding.assert_unheld(cfg)'''
+
+[[rows]]
+id = "M2_refusal_never_raised"
+description = "_refuse_open_work: never raise, whatever work is open"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    work = account_jobs(cfg)
+    if not work:
+        return'''
+new = '''    work = account_jobs(cfg)
+    if True:
+        return'''
+
+[[rows]]
+id = "M3_closed_jobs_count"
+description = "account_jobs: drop the open filter, so a finished job still holds the binding"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    return tuple(_named(job) for job in work if job.is_open())'''
+new = '''    return tuple(_named(job) for job in work if True)'''
+
+[[rows]]
+id = "M4_other_library_counts"
+description = "_account_work: drop the library filter, so another library's job is this library's work"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''        if job.library_id == cfg.library.volume_id and job.handler_key not in OFF_ACCOUNT_JOBS'''
+new = '''        if job.handler_key not in OFF_ACCOUNT_JOBS'''
+
+[[rows]]
+id = "M5_every_kind_counts"
+description = "_account_work: drop the off account filter, so an analysis job holds the binding"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''        if job.library_id == cfg.library.volume_id and job.handler_key not in OFF_ACCOUNT_JOBS'''
+new = '''        if job.library_id == cfg.library.volume_id'''
+
+[[rows]]
+id = "M6_filter_inverted"
+description = "_account_work: count only the kinds declared off the account"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''and job.handler_key not in OFF_ACCOUNT_JOBS'''
+new = '''and job.handler_key in OFF_ACCOUNT_JOBS'''
+
+[[rows]]
+id = "M7_sweep_declared_off"
+description = "OFF_ACCOUNT_JOBS: declare the favourites sweep off the account"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''"backup.run", "master", "rebuild",'''
+new = '''"backup.run", "master", "rebuild", "sync.favorites",'''
+
+[[rows]]
+id = "M8_unreadable_is_empty"
+description = "_account_work: read a queue that cannot be read as no work"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    except (sqlite3.Error, OSError):
+        return None'''
+new = '''    except (sqlite3.Error, OSError):
+        return ()'''
+
+[[rows]]
+id = "M9_oserror_arm"
+description = "_account_work: catch only the database error, so a file where the queue's folder belongs raises"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    except (sqlite3.Error, OSError):'''
+new = '''    except sqlite3.Error:'''
+
+[[rows]]
+id = "M10_read_creates_queue"
+description = "_account_work: read through the writing store, which makes a queue that was never made"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''        found = jobs.read_jobs(jobs.queue_path(cfg))'''
+new = '''        found = jobs.list_jobs(jobs.open_store(jobs.queue_path(cfg)))'''
+
+[[rows]]
+id = "M11_message_unnamed"
+description = "_refuse_open_work: the message stops naming the jobs"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''account work still open ({', '.join(work)}), approved'''
+new = '''account work still open (some jobs), approved'''
+
+[[rows]]
+id = "M12_detail_empty"
+description = "_refuse_open_work: detail.jobs empty"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''detail={"jobs": list(work), "record": str(record)}'''
+new = '''detail={"jobs": [], "record": str(record)}'''
+
+[[rows]]
+id = "M13_steps_unnamed"
+description = "_refuse_open_work: the step names a verb that does not exist"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''or stop it with crate job cancel'''
+new = '''or stop it with crate job stop'''
+
+[[rows]]
+id = "M14_unreadable_steps"
+description = "_refuse_open_work: an unreadable queue gets the resume and cancel steps"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    if work == (QUEUE_UNREADABLE,):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M15_whose_unbound"
+description = "_refuse_open_work: an unbound library is told its work was approved against a binding"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''"the account it is bound to" if bound else "the account it was used with"'''
+new = '''"the account it is bound to"'''
+
+[[rows]]
+id = "M16_check_after_terminal"
+description = "rebind: the open work check moves after the terminal probe"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    _refuse_open_work(cfg, place.record, bound=shown is not None)
+    holding = account_binding.assert_unheld(cfg)
+    probe = terminal or session.has_controlling_terminal
+    if not probe():'''
+new = '''    holding = account_binding.assert_unheld(cfg)
+    probe = terminal or session.has_controlling_terminal
+    if probe():
+        _refuse_open_work(cfg, place.record, bound=shown is not None)
+    if not probe():'''
+
+[[rows]]
+id = "M17_retire_not_called"
+description = "rebind: retire nothing, so a cancelled sweep is re-armed on the next account"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    _retire(cfg, resumable(cfg), was_account)
+    _refuse_open_work(cfg, place.record, bound=shown is not None)
+    removed, was'''
+new = '''    _refuse_open_work(cfg, place.record, bound=shown is not None)
+    removed, was'''
+
+[[rows]]
+id = "M18_retire_cancelled_only"
+description = "resumable: count only cancelled jobs, so a retryably failed export is re-armed"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''        if job.state in (jobs.JobState.CANCELLED, jobs.JobState.FAILED)'''
+new = '''        if job.state in (jobs.JobState.CANCELLED,)'''
+
+[[rows]]
+id = "M19_retire_failed_for_good"
+description = "resumable: drop the retryable filter, so a job failed for good loses its own cause"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''        and (job.cause is None or job.cause.retryable)
+'''
+new = ''''''
+
+[[rows]]
+id = "M20_retire_without_cause"
+description = "_retire: close the job with no cause, which retry re-arms"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''            jobs.transition(store, job.job_id, job.state, cause=cause)'''
+new = '''            jobs.transition(store, job.job_id, job.state, cause=None)'''
+
+[[rows]]
+id = "M21_retire_unnamed"
+description = "_retire: the cause stops naming the account the work was approved against"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''f"this job was approved against the {was}, which'''
+new = '''f"this job was approved against an account, which'''
+
+[[rows]]
+id = "M22_question_hides_retiring"
+description = "rebind: the question stops listing what it retires"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''"retiring": [_named(job) for job in resumable(cfg)],'''
+new = '''"retiring": [],'''
+
+[[rows]]
+id = "M23_recheck_after_retire"
+description = "rebind: drop the second open work read after retiring (a race guard)"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    _retire(cfg, resumable(cfg), was_account)
+    _refuse_open_work(cfg, place.record, bound=shown is not None)
+    removed, was'''
+new = '''    _retire(cfg, resumable(cfg), was_account)
+    removed, was'''
+
+[[rows]]
+id = "M24_sample_held_state"
+description = "rebind (U976 guard, sample): drop the held state check"
+file = "src/cratekit/cli/verbs/account.py"
+surface = "user"
+tests = ["tests/test_account_rebind_jobs.py", "tests/test_account_binding.py"]
+old = '''    holding = account_binding.assert_unheld(cfg)
+    probe'''
+new = '''    holding = ()
+    probe'''
