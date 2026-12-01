@@ -13,6 +13,7 @@ KEBAB_LITERALS = {
     ],
     # 2026-12-01, U990: the swipe plan joined.
     'swipe/plan.py': [
+        'swipe-plan',
         'swipe-plan-incomplete',
     ],
     'swipe/store.py': [
@@ -37,4 +38,14 @@ LITERAL_HOLDERS = {
         'swipe-batch-invalid',
         'swipe-store-unusable',
     ],
+}
+
+NAMED_WITHOUT_OWN = {
+    # 2026-12-01, U990: the plan's refusal, held as INCOMPLETE.
+    'swipe/plan.py': ['swipe-plan-incomplete'],
+}
+
+NAMED_WITH_OWN = {
+    # 2026-12-01, U990: the plan's refusal, held as INCOMPLETE.
+    'swipe/plan.py': ['swipe-plan-incomplete'],
 }
