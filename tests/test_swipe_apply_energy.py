@@ -15,15 +15,16 @@ from datetime import date
 
 import pytest
 
-from cratekit.core import rb_writer, routing, tags
+from cratekit.core import config, rb_writer, routing, tags
 from cratekit.core.exit_codes import ExitCode
-from cratekit.swipe import answers, apply, auto_apply, energies, plan, store
-from cratekit.write import hand_marks, rebuild, routing_pass
+from cratekit.organize import mirror_edits
+from cratekit.swipe import answers, apply, apply_cli, auto_apply, energies, plan, store
+from cratekit.write import hand_marks, metadata_cli, rebuild, routing_pass
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DECLARED, DEEP
 from tests.test_swipe_apply import _answer, _database, _file, _gated
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
-from tests.test_swipe_apply_genres import _prepare
+from tests.test_swipe_apply_genres import _prepare, _row_genre
 from tests.test_swipe_apply_genres import silence as silence  # noqa: PLC0414
 from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_swipe_plan import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -55,12 +56,14 @@ def banded(tree, db, on, silence):
     return cfg, {**ids, "Med": str(med)}
 
 
-def _record(tmp_path, cfg, *rows: tuple[str, str, str], prefix: str = "e", second: int = 0) -> None:
+def _record(
+    tmp_path, cfg, *rows: tuple[str, str, str], prefix: str = "e", second: int = 0, title: str = "track",
+) -> None:
     """Each ``(row, kind, value)`` as one phone sent it, in one batch."""
     path = tmp_path / f"batch-{prefix}.json"
     path.write_text(json.dumps({"version": answers.BATCH_VERSION, "answers": [
         {"phone": "phone-a", "id": f"{prefix}{index}", "content_id": row, "artist": "",
-         "title": f"track {row}", "location": f"{cfg.library.root}/Music/track {row}.flac",
+         "title": f"{title} {row}", "location": f"{cfg.library.root}/Music/track {row}.flac",
          "kind": kind, "value": value, "phone_time": f"2026-11-20T10:{second:02d}:{index:02d}Z"}
         for index, (row, kind, value) in enumerate(rows)
     ]}), encoding="utf-8")
@@ -208,10 +211,10 @@ def test_a_disliked_row_leaving_on_the_pass_gets_the_removal_alone(banded, tmp_p
     assert ("3", plan.NO_EFFECT) in items and ("3", plan.OFFERED) in items
 
 
-def test_restamp_landing_and_organize_after_it_keep_the_hand_band(banded, tmp_path, offline):
-    """The mark is in the file; routing reads the file's level, so ``route resort``, adopt and
-    organize file it in High, and the two automatic writers of the level ask the mark
-    (``tests/test_analysis_hand_energy.py`` drives them)."""
+def test_the_hand_band_is_where_routing_files_it_after_the_pass(banded, tmp_path, offline):
+    """The mark and the level are in the file, and routing files by the file's level, so the
+    derivation ``route resort``, adopt and organize file by keeps it in High. The two automatic
+    writers of the level are driven in ``tests/test_analysis_hand_energy.py``."""
     cfg, _ids = banded
     _record(tmp_path, cfg, ("1", "energy", "high"))
     code, out = _answer(_gated())
@@ -221,3 +224,96 @@ def test_restamp_landing_and_organize_after_it_keep_the_hand_band(banded, tmp_pa
                              source_genre=DEEP.display)
     assert sub.display == "High"
     assert "High" in _bands_of(cfg, "1") and "Med" not in _bands_of(cfg, "1")
+
+
+def test_a_band_move_writes_neither_the_rows_genre_nor_the_files(banded, tmp_path, offline):
+    cfg, ids = banded
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET GenreID = NULL WHERE ID = '1'")
+        conn.commit()
+    _record(tmp_path, cfg, ("1", "energy", "high"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert tags.read_energy_from_file(_file(cfg, "1")) == 7
+    assert _row_genre(cfg, "1") == "", "the row's genre is not asked to agree with the file's"
+    assert tags.read_genre_from_file(_file(cfg, "1")) == DEEP.display
+
+
+def test_a_file_that_does_not_take_the_mark_keeps_its_band_and_its_answer_waits(
+    banded, tmp_path, offline, monkeypatch
+):
+    cfg, ids = banded
+    real = tags.write_tags
+
+    def drops_the_mark(path, fields, *args, **kwargs):
+        return real(path, {k: v for k, v in fields.items() if k != "energyhand"}, *args, **kwargs)
+
+    _record(tmp_path, cfg, ("1", "energy", "high"))
+    refused = _gated()
+    monkeypatch.setattr(tags, "write_tags", drops_the_mark)
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    assert "1" in _members(cfg, ids["Med"]) and "1" not in _members(cfg, ids["High"])
+    assert _energy_states(cfg) == {"e0": (WAITING, "")}
+    (said,) = [one for one in out["warnings"] if one["code"] == apply_cli.ENERGY_WAITS]
+    assert "track 1 (high)" in said["message"]
+
+
+def test_a_file_that_cannot_be_read_leaves_the_answer_waiting(banded, tmp_path, offline):
+    cfg, _ids = banded
+    _file(cfg, "1").write_bytes(b"fLaC not audio")
+    _record(tmp_path, cfg, ("1", "energy", "high"))
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (plan.LEFT, energies.UNREADABLE)
+
+
+def test_an_answer_about_another_track_than_the_one_shown_waits(banded, tmp_path, offline):
+    cfg, _ids = banded
+    _record(tmp_path, cfg, ("1", "energy", "high"), title="another")
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (plan.LEFT, plan.NOT_SHOWN)
+
+
+def test_a_file_with_no_genre_is_kept_with_that_reason(banded, tmp_path, offline):
+    cfg, _ids = banded
+    assert tags.clear_tags(_file(cfg, "1"), ["genre"])
+    _record(tmp_path, cfg, ("1", "energy", "high"))
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (plan.KEPT, energies.NO_GENRE)
+
+
+def test_a_vocal_calibration_that_cannot_be_read_leaves_the_band_waiting(banded, tmp_path, offline):
+    cfg, _ids = banded
+    path = config.state_path(metadata_cli.STATE_KEY_VOCAL_CALIBRATION, cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("not json", encoding="utf-8")
+    _record(tmp_path, cfg, ("1", "energy", "high"))
+    code, out = drive(["swipe", "apply"])
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (plan.LEFT, energies.NO_TREE)
+
+
+def _planned(arrival: int = 1) -> plan.Planned:
+    dealt = answers.Answer(
+        phone="phone-a", answer_id="e0", content_id="1", artist="", title="track 1",
+        location="Music/track 1.flac", kind=answers.Kind.ENERGY, value="high",
+        phone_time="2026-11-20T10:00:00Z",
+    )
+    return plan.Planned(arrival=arrival, dealt=dealt, answer=plan.NO_EFFECT, why=energies.IN_BAND)
+
+
+def test_the_apply_digest_covers_an_energy_answer_and_the_hand_mark():
+    bare = apply.identity(apply.ApplyPlan())
+    held = apply.identity(apply.ApplyPlan(energised=energies.EnergyPlan(answers=(_planned(),))))
+    assert "energies" not in bare and held["energies"]["answers"][0]["why"] == energies.IN_BAND
+    change = mirror_edits.Change("1", "t", mirror_edits.BAND, "t", "p", "g", "g", 5, 7)
+    assert change.identity() != mirror_edits.Change(
+        "1", "t", mirror_edits.BAND, "t", "p", "g", "g", 5, 7, hand="2026-12-01", genre_row=False
+    ).identity()

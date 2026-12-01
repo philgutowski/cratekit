@@ -24,7 +24,8 @@ Each row's standing energy answer still waiting gets the first answer that holds
   genre the file has now, so it waits for the next pass;
 * ``left``: its file cannot be found or read, or the routing tree or the vocal
   calibration cannot be, so it waits for them;
-* ``kept, its genre's bucket has no energy split``: no band can be chosen;
+* ``kept, its file carries no genre``, or ``its genre's bucket has no energy
+  split``: no band can be chosen;
 * ``kept, no energy level files it into that band``;
 * ``no effect, already in that band, set by hand``;
 * ``energy``: the level and the mark written, the memberships moved. A file
@@ -65,6 +66,7 @@ GENRE_TOO = "its genre is written on this pass, so its band waits for the next p
 UNREADABLE = "its file cannot be found or read, so the band waits for it"
 NO_TREE = "the routing tree or the vocal calibration cannot be read, so the band waits for them"
 NO_SPLIT = "its genre's bucket has no energy split, so no band can be chosen"
+NO_GENRE = "its file carries no genre, so no band can be chosen"
 NO_LEVEL = "no energy level files it into that band by its genre"
 IN_BAND = "it is already in that band, set by hand"
 REPLACED = "a later energy answer replaced it"
@@ -187,7 +189,9 @@ def plan_energies(
                 continue
             truth = rebuild.read_truth(path)
             place = band_place(declared, truth.genre, one.dealt.value) if truth.genre else None
-            if place is None:
+            if not truth.genre:
+                planned.append(replace(one, answer=plan.KEPT, why=NO_GENRE))
+            elif place is None:
                 planned.append(replace(one, answer=plan.KEPT, why=NO_SPLIT))
             elif mark and deal_cli.energy_of(declared, truth.genre, truth.energy)[0] == one.dealt.value:
                 planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_BAND))
@@ -287,7 +291,8 @@ def said(planned: EnergyPlan) -> Mapping[int, str]:
 
 
 __all__ = [
-    "ENERGY", "EnergiesWritten", "EnergyPlan", "FIELD", "GENRE_TOO", "IN_BAND", "NO_LEVEL", "NO_SPLIT",
+    "ENERGY", "EnergiesWritten", "EnergyPlan", "FIELD", "GENRE_TOO", "IN_BAND", "NO_GENRE", "NO_LEVEL",
+    "NO_SPLIT",
     "NO_TREE", "REPLACED", "UNREADABLE", "WORKFLOW", "apply_energies", "band_place", "identity",
     "plan_energies", "replaced", "said", "waiting",
 ]

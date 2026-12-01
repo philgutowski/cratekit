@@ -871,19 +871,26 @@ def _write_tags(change: Change) -> bool:
     """Write one file's tags and read them back. ``True`` when the file holds them.
 
     The genre and the energy, and the second genre only where it was there or
-    is to be (U340), so a one genre file is written exactly as before.
+    is to be (U340), so a one genre file is written exactly as before; a band a
+    person chose, the level and its hand mark alone (U1024).
     """
     from cratekit.core import tags
     from cratekit.write import hand_marks
 
     path = Path(change.path)
+    if change.outcome == BAND:
+        # A BAND A PERSON CHOSE WRITES THE LEVEL AND ITS MARK ALONE (U1024), so a
+        # genre the file holds, one value or several, is never rewritten.
+        mark = hand_marks.mark_of("energylevel")
+        return (
+            tags.write_tags(path, {"energylevel": change.energy, mark: change.hand})
+            and tags.read_energy_from_file(path) == change.energy
+            and hand_marks.read_mark(path, "energylevel") == change.hand
+        )
     pairs: list[tuple[str, object]] = [("genre", change.genre), ("energylevel", change.energy)]
     if change.second_was or change.second:
         pairs.append(("secondgenre", change.second))
-    written: dict[str, object] = {name: value for name, value in pairs if value is not None}
-    # A BAND A PERSON CHOSE CARRIES ITS HAND MARK (U1024), so no automatic pass moves it.
-    if change.hand:
-        written[hand_marks.mark_of("energylevel")] = change.hand
+    written = {name: value for name, value in pairs if value is not None}
     cleared = [name for name, value in pairs if value is None]
     # A FIELD CLEARED TAKES ITS HAND MARK WITH IT (U1025), every marked field by
     # the one table, so a value a later pass fills in is never read as a person's.
@@ -894,7 +901,6 @@ def _write_tags(change: Change) -> bool:
         return False
     return (
         not any(hand_marks.is_hand_set(path, name) for name in cleared if name in hand_marks.MARKS)
-        and (not change.hand or hand_marks.read_mark(path, "energylevel") == change.hand)
         and (tags.read_genre_from_file(path) or None) == (change.genre or None)
         and tags.read_energy_from_file(path) == change.energy
         and (tags.read_tag(path, "secondgenre") or None) == (change.second or None)

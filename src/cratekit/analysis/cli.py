@@ -991,8 +991,9 @@ def handle_restamp(job, item, cfg) -> jobs.Produced:
     only surviving copy of it. A level that did not move is not rewritten.
     FILE TAG ONLY: the registry's ``db_metadata`` half is not written by this
     build, so every report says ``db_written: false`` (U58). A LEVEL SET BY
-    HAND STANDS (U1024): a file a person banded, or whose mark cannot be read,
-    is neither measured nor written, and its report says ``set-by-hand``.
+    HAND STANDS (U1024): a file a person banded is neither measured nor
+    written, and its report says ``set-by-hand``; one whose tags cannot be read
+    is not written either, and its item fails ``analysis-write-failed``.
     """
     path = _item_path(job, item, "restamp")
     calibration = _calibration_or_refuse(cfg)
@@ -1000,7 +1001,18 @@ def handle_restamp(job, item, cfg) -> jobs.Produced:
     # ONE READ OF THE TAG, so the logged text and the compared integer agree.
     previous_text = tags.read_tag(path, "energylevel")
     previous = as_level(previous_text)
-    if hand_marks.is_hand_set(path, "energylevel"):
+    mark = hand_marks.read_mark(path, "energylevel")
+    if mark is None:
+        # A FILE WHOSE TAGS CANNOT BE READ IS NOT ONE A PERSON BANDED: it is not
+        # written, as U1025 holds, and the item fails rather than read as set.
+        raise refuse(
+            "analysis-write-failed",
+            f"the tags of {path.name} cannot be read, so whether its energy was set by hand "
+            f"cannot be told. The file is untouched",
+            origin=_ORIGIN,
+            detail={"path": str(path), "stage": "tags"},
+        )
+    if mark:
         return artifacts.produced(
             cfg,
             job,

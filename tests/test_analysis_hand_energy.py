@@ -9,14 +9,18 @@ from __future__ import annotations
 
 from cratekit.analysis import artifacts, energy
 from cratekit.core import jobs, tags
+from cratekit.core.exit_codes import ExitCode
 from cratekit.write import hand_marks
+from tests.cli_drive import drive
 from tests.test_analysis_workers import (
     bind_measuring,
     bind_scoring,
     calibration_over,
+    item_causes,
     item_states,
     place,
     queued,
+    resume_argv,
     resumed_ok,
 )
 from tests.test_analysis_workers import cfg as cfg  # noqa: PLC0414
@@ -57,3 +61,20 @@ def test_a_landings_analysis_keeps_a_hand_level_and_writes_the_rest(cfg, folder,
     assert tags.read_vox_from_file(banded) is not None, "the rest of the measurement lands"
     assert tags.read_tag(banded, "analyzed") == "1"
     assert tags.read_energy_from_file(model) == 6, "an unmarked file takes the model's level"
+
+
+def test_a_restamp_fails_a_file_whose_tags_cannot_be_read_rather_than_call_it_set_by_hand(
+    cfg, folder, silence, monkeypatch
+):
+    energy.save_calibration(cfg, calibration_over(count=20))
+    broken = folder / "broken.flac"
+    broken.write_bytes(b"fLaC not audio")
+    place(folder, silence, "model", energylevel=8)
+    bind_measuring(monkeypatch, {"broken": 0, "model": 0})
+
+    job = queued("restamp", folder)
+    code, _out = drive(resume_argv(job.job_id))
+    assert code != int(ExitCode.OK)
+    assert item_states(job.job_id)["broken.flac"] is jobs.ItemState.FAILED
+    assert item_causes(job.job_id)["broken.flac"] == "analysis-write-failed"
+    assert broken.read_bytes() == b"fLaC not audio"
