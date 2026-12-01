@@ -246,6 +246,7 @@ for (const button of [$("#vocals-yes"), $("#vocals-no")]) {
   button.addEventListener("click", () => {
     const track = queue.current;
     if (!track) return;
+    remember(track, "vocals");
     outbox.add(track, "vocals", button.dataset.value);
     track.handLocal = button.dataset.value;
     renderJudge(track);
@@ -255,6 +256,7 @@ for (const button of [$("#vocals-yes"), $("#vocals-no")]) {
 $("#genre-verify").addEventListener("click", () => {
   const track = queue.current;
   if (!track || !(track.genreLocal || track.genre)) return;
+  remember(track, "genre");
   if (track.genreLocal) outbox.add(track, "genre", track.genreLocal);
   else outbox.add(track, "genre", "verified");
   track.genreAnswered = true;
@@ -362,6 +364,7 @@ async function loadGenres() {
       button.addEventListener("click", () => {
         const now = queue.current;
         if (now) {
+          remember(now, "genre");
           outbox.add(now, "genre", genre);
           now.genreLocal = genre;
           now.genreAnswered = true;
@@ -377,12 +380,25 @@ async function loadGenres() {
   }
 }
 
-/** Take back on the card what an undone vocals or genre answer had marked. */
+const MARKS = { vocals: ["handLocal"], genre: ["genreLocal", "genreAnswered"] };
+
+/** Keep the card's vocals or genre mark as it stood before the phone's unsent
+ * answer of that kind, the mark the Mac holds, so an undo can put it back. */
+function remember(track, kind) {
+  if (outbox.hasUnsent(track.content_id, kind)) return;
+  track.base = track.base || {};
+  track.base[kind] = Object.fromEntries(MARKS[kind].map((field) => [field, track[field]]));
+}
+
+/** Put back on the card the mark an undone vocals or genre answer replaced. */
 function forget(entry) {
   const track = queue.current;
-  if (!track || track.content_id !== entry.content_id) return;
-  if (entry.kind === "vocals") delete track.handLocal;
-  if (entry.kind === "genre") { delete track.genreLocal; delete track.genreAnswered; }
+  const marks = MARKS[entry.kind];
+  if (!track || track.content_id !== entry.content_id || !marks) return;
+  const before = (track.base && track.base[entry.kind]) || {};
+  for (const field of marks) {
+    if (before[field] === undefined) delete track[field]; else track[field] = before[field];
+  }
   renderJudge(track);
 }
 

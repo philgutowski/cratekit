@@ -40,8 +40,9 @@ const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
 
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
-  constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false } = {}) {
+  constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false, failAnswers = [] } = {}) {
     this.total = total;
+    this.failAnswers = failAnswers;
     this.clipFails = clipFails;
     this.refuse = refuse;
     this.address = address;
@@ -109,6 +110,7 @@ class Fake {
     if (url.pathname === "/api/v1/answers") {
       const body = request.postDataJSON();
       this.batches.push(body);
+      if (this.failAnswers.length) return refuse(this.failAnswers.shift(), "not-now");
       // As parse_batch does: one answer it cannot read refuses the whole batch.
       if (this.refuse && body.answers.some((a) => a.value === this.refuse)) {
         this.refusals = (this.refusals || 0) + 1;
@@ -298,6 +300,56 @@ const scenarios = {
       document.querySelector("#genre-verify").classList.contains("chosen"),
     ]);
     assert.deepEqual(marks, [false, false], "an undone answer no longer shows as given");
+    return page;
+  },
+
+  async undo_a_correction(browser) {
+    // Undoing a correction puts back the mark the Mac already holds.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    await page.click("#vocals-yes");
+    await page.click("#genre-verify");
+    await send(page);
+    await settle(page, fake, 2);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]").length === 0);
+    await page.click("#vocals-no");
+    await page.click("#genre-change");
+    await page.waitForSelector("#genre-list button");
+    await page.click('#genre-list button:has-text("Breaks")');
+    assert.equal(await page.textContent("#genre-label"), "Breaks");
+    await page.click("#history-button");
+    await page.waitForSelector("#history-list .undo");
+    while (await page.$("#history-list .undo")) await page.click("#history-list .undo >> nth=0");
+    await page.click("#screen-history [data-close]");
+    assert.equal(await shownId(page), id);
+    const marks = await page.evaluate(() => [
+      document.querySelector("#vocals-yes").classList.contains("chosen"),
+      document.querySelector("#vocals-no").classList.contains("chosen"),
+      document.querySelector("#genre-verify").classList.contains("chosen"),
+      document.querySelector("#genre-label").textContent,
+      document.querySelector("#genre-verify .tag").textContent,
+    ]);
+    assert.deepEqual(marks, [true, false, true, "Deep House", "verified"], "the marks the Mac holds are shown again");
+    return page;
+  },
+
+  async failures_are_sent_again(browser) {
+    // A failure other than the contract's 400 refusal parks nothing: the
+    // answers wait and go once the Mac answers again.
+    const fake = new Fake({ failAnswers: [429, 503, 408] });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    const swiped = [await swipe(page, "like"), await swipe(page, "dislike")];
+    await send(page);
+    for (let i = 0; i < 4 && fake.recorded.length < 2; i += 1) {
+      await page.waitForTimeout(150);
+      await page.clock.fastForward(6000);
+    }
+    for (let i = 0; i < 100 && fake.recorded.length < 2; i += 1) await page.waitForTimeout(25);
+    assert.deepEqual(fake.recorded.map((r) => r.content_id).sort(), swiped.slice().sort());
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]").length === 0);
     return page;
   },
 

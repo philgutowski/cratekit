@@ -60,6 +60,12 @@ export class Outbox {
     return true;
   }
 
+  /** Whether an answer of this kind for the row waits on the phone, unsent. */
+  hasUnsent(contentId, kind) {
+    return this.items.some((one) => !one.sent && !one.refused
+      && one.answer.content_id === contentId && one.answer.kind === kind);
+  }
+
   /** Drop an answer the Mac refused on its own, which can never be sent as it is. */
   discard(id) {
     const item = this.items.find((one) => one.answer.id === id);
@@ -112,7 +118,9 @@ export class Outbox {
       const read = new Map((reply.results || []).map((r) => [String(r.id), r]));
       this.results = [...read.values(), ...this.results].slice(0, 200);
       this.items = this.items.filter((one) => !read.has(one.answer.id));
-      if (this.items.some((one) => one.split)) wait = 0;
+      // The next split answer goes at once only when this one was read back:
+      // one the Mac left out waits like any other, never in a tight loop.
+      if (going.every((one) => read.has(one.answer.id)) && this.items.some((one) => one.split)) wait = 0;
     }).catch((error) => {
       if (!refusedWhole(error)) return;
       wait = 0;
@@ -131,9 +139,10 @@ export class Outbox {
   }
 }
 
-/** A refusal of the batch itself, which sending it again unchanged cannot cure. */
+/** The contract's one refusal of a batch, which sending it again unchanged cannot
+ * cure; any other failure is waited out and sent again. */
 function refusedWhole(error) {
-  return error && error.status >= 400 && error.status < 500 && error.status !== 401 && error.status !== 429;
+  return Boolean(error) && error.status === 400;
 }
 
 function load() {

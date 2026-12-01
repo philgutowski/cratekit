@@ -145,7 +145,7 @@
       "refusals": {
         "400": "the batch is malformed, so none of it was recorded"
       },
-      "note": "the request is exactly the batch cratekit.swipe.answers.parse_batch reads, and each result is store.Reply.to_json for its answer; every answer's phone must be the token's phone, or the batch is refused whole with 400; a batch sent twice is recorded once and read back the same; a result is the read back the phone waits for before it drops an answer; on a 400 the phone sends that batch's answers again one at a time and parks only an answer refused alone"
+      "note": "the request is exactly the batch cratekit.swipe.answers.parse_batch reads, and each result is store.Reply.to_json for its answer; every answer's phone must be the token's phone, or the batch is refused whole with 400; a batch sent twice is recorded once and read back the same; a result is the read back the phone waits for before it drops an answer; on a 400 the phone sends that batch's answers again one at a time and parks only an answer refused alone; any other failure is sent again unchanged after a wait"
     },
     "history": {
       "method": "GET",

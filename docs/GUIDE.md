@@ -1459,7 +1459,9 @@ it lands there is nothing to open the screen with. What it does, once served:
 - **Source, history, undo.** The bar at the top picks the whole library or one
   playlist. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo
-  takes it back; once sent it is the Mac's.
+  takes it back; once sent it is the Mac's. An answer the Mac refuses stays
+  in History with the Mac's reason and a Remove button, and the others are
+  sent without it.
 - **Pairing.** The phone asks once for the pairing code the Mac shows. A wrong
   or expired code is refused on the screen.
 

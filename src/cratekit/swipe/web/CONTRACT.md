@@ -35,8 +35,8 @@ exactly. `contract.json` beside this file is the same contract as data, and
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its
 undo has, then sends it, and keeps it until a result for its id comes back,
-sending it again with the same id until one does. A batch refused with a 4xx
-other than 401 or 429 is sent again one answer at a time, and an answer refused
+sending it again with the same id until one does. A batch refused with a 400
+is sent again one answer at a time, and an answer refused
 alone is parked, shown in the history with the Mac's message, and never sent
 again. An undo on the phone takes
 back only an answer not yet sent, so it is never sent as an `undo` kind.

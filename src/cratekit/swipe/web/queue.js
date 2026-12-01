@@ -68,7 +68,7 @@ export class TrackQueue {
     return this.current;
   }
 
-  /** Deal more when fewer than AHEAD wait behind the card; one deal at a time. */
+  /** Deal more while no more than AHEAD wait behind the card; one deal at a time. */
   fill() {
     if (this.filling || this.exhausted) return this.filling;
     if (this.current && this.ready.length > AHEAD) return null;
