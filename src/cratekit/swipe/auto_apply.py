@@ -103,6 +103,8 @@ APPLIED_KINDS: frozenset[answers.Kind] = frozenset(
 
 #: A waiting answer's words when nothing applies it on its own.
 BY_A_PERSON = "waits for a person to run crate swipe apply"
+#: A waiting energy answer's words (U1023): nothing applies one until U1024.
+ENERGY_WAITS = "waits: an energy answer is kept and not applied yet, which U1024 will do"
 #: A waiting answer's words before any unattended run has looked at it.
 NEXT_SYNC = "waits for the next sync"
 
@@ -225,8 +227,11 @@ def _unknown(envelope: Any) -> Cause:
 
 def said(last: store.UnattendedRun | None, *, on: bool, kind: str) -> str | None:
     """What a phone shows beside one waiting answer, or None for an answer no
-    applier settles (a like, a skip, an undo), whose own reason stands."""
+    applier settles (a like, a skip, an undo), whose own reason stands. An energy
+    answer says nothing applies it yet (U1023), whatever the last run did."""
     found = answers.Kind(kind)
+    if found is answers.Kind.ENERGY:
+        return ENERGY_WAITS
     if found not in APPLIED_KINDS:
         return None
     if not on or found not in UNATTENDED_KINDS or (last is not None and last.outcome == OFF):
@@ -304,7 +309,7 @@ class Runner:
 
 
 __all__ = [
-    "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
+    "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "ENERGY_WAITS", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
     "REKORDBOX", "Runner", "SAID", "VERB", "VOLUME", "WAITED", "Wiring", "classify",
     "run_once", "said",
 ]
