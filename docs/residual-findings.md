@@ -1652,3 +1652,75 @@ Node test the suite collects. Ledger only.
 **Measured cost.** Driven by the round two reviewer with the hand landing simulated (the file owned in the library, staging emptied), not driven through `intake land`'s gate: one false "nothing to land" and one lost click. Continuing a pass already landed writes nothing.
 
 **Closes when:** the app drops the pass it holds once the glance or a run record shows its landing, or the gate view card (#1087) answers the landing itself and clears it. Ledger only.
+
+---
+
+## R-2387. A plan that only updates Liked and Disliked shows a phone's Approve with no count beside it
+
+**Found:** at the build of #1205, U1010, 2026-12-01.
+
+**The mechanism.** Phillip chose counts only on the phone: remove, favourite, genres and vocal tags. A plan whose only work is Liked and Disliked, a dislike from a phone capped `mark` or a like with `swipe.like = playlist`, has all four at zero, so the phone shows "To apply" and Approve with nothing counted. The conservative call kept to the four counts the card names rather than add a fifth.
+
+**Measured cost.** Not driven on a phone. A person sees an Approve with no number and may not know what it does; what it does is write the two playlists the terminal's gate shows.
+
+**Closes when:** Phillip says whether the phone should count Liked and Disliked changes too. Ledger only.
+
+---
+
+## R-2388. After the Mac's rules refuse an Approve, the phone shows no Approve again until its next status read
+
+**Found:** at the review of #1205, U1010, 2026-12-01.
+
+**The mechanism.** A 409 `approval-waits` reply puts its reason on the phone's status line and hides the counts and Approve, and the phone does not read the status again at once, since the Mac's own reading (with `swipe.auto_apply` off, `needs_person`) would replace the reason it just said. The status and the counts are next read after a sync's read back, at Start after a reload, or when the connection comes back.
+
+**Measured cost.** Driven by the review in a scratch browser scenario: an hour with no sync left the line "Waiting: rekordbox is open" and no Approve. A person who quits rekordbox swipes once or reopens the app to see Approve again. Friction, nothing false or written.
+
+**Closes when:** the phone reads the counts again after a short wait, or offers Approve again with the refused line kept, with a scenario for it. Ledger only.
+
+---
+
+## R-2389. The refused Approve's line on a phone with none of its own answers waiting is untested
+
+**Found:** at the review of #1205, U1010, 2026-12-01.
+
+**The mechanism.** `statusLine` in `web/app.js` says the wait's reason when this phone has answers of its own waiting or its own Approve was refused (`facts.refused`). The `phone_approval` scenario always has answers of its own waiting, so changing the clause back to `mine` kills no scenario; the line is then empty for a phone approving another phone's answers. On that path `data-waiting` stays `false`, so the line is not emphasised.
+
+**Measured cost.** Driven by the review: the mutation leaves 35 scenarios passing; the path itself works as written when driven by hand. A display path, no write.
+
+**Closes when:** a scenario approves with `waiting: 0` and reads the refused line, and `data-waiting` follows it. Ledger only.
+
+---
+
+## R-2390. A phone's Approve refused as changed inside its run leaves that run open at the swipe apply gate
+
+**Found:** at the review of #1205, U1010, 2026-12-01.
+
+**The mechanism.** `swipe/approve.py` plans and compares the phone's digest before it drives `crate swipe apply`, so an ordinary stale Approve mints and runs nothing. If a batch lands in the window between that check and the run, the run offers another digest, `run decide --expect-digest` refuses with `decision-digest-mismatch`, and the Approve answers 409 `approval-stale` with nothing written. The dispatched run is left waiting at `swipe.apply.confirm` with no decision, so `crate status` reads attention `gate` naming it until a person answers or retires it. U994's unattended run leaves a run the same way on any refusal at its decide.
+
+**Measured cost.** Driven by the review with a planted wrapper on the window: nothing is written, and the glance says `gate` over a run nobody will continue. Maintainer clutter; a later answer is still gated as normal.
+
+**Closes when:** an Approve or an unattended run refused at its decide retires its own run (`run retire`), with a test that the glance reads `ok` after. Ledger only.
+
+---
+
+## R-2391. A phone's Approve holds its request open for the whole apply, rehearsal included
+
+**Found:** at the build of #1205, U1010, 2026-12-01.
+
+**The mechanism.** `POST /api/v1/approve` runs the apply in the request's own thread, under the one apply lock, and answers when it ends, rehearsal on a copy included. A phone that locks its screen or loses the connection meanwhile gets no reply; the apply carries on and is kept as the last run, and the status reads `applying` while the lock is held, then the last apply, so the next status read says what happened.
+
+**Measured cost.** Not driven on a real phone. On a large library a phone may show "The Mac did not answer." for an apply that then succeeded.
+
+**Closes when:** the Approve is answered at once with the run started, as the unattended runner is kicked, and the phone follows `applying` to the end. Ledger only.
+
+---
+
+## R-2392. With rekordbox open a phone shows no Approve and no reason, since the counts cannot be read
+
+**Found:** at the review of #1205, U1010, 2026-12-01.
+
+**The mechanism.** `GET /api/v1/approval` plans on a read only copy, which refuses while rekordbox or its agent runs, so it answers 503 and the phone hides the counts and Approve. With `swipe.auto_apply` off the status reads `needs_person`, as U1009 reads it, so the phone says the Mac needs a person and never that rekordbox is why, until an Approve is tapped, which cannot be shown.
+
+**Measured cost.** Driven by the review: setting off, rekordbox planted running, before any Approve; 503, no Approve, the line reads "Waiting: the Mac needs a person". Nothing is written or claimed falsely; the phone says less than it could.
+
+**Closes when:** the approval route answers a refusal of the copy with the status code (`rekordbox_open`) and the phone shows it on its line, or the status reads rekordbox's state now. Ledger only.
