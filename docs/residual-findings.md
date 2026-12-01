@@ -2228,3 +2228,51 @@ or Phillip says the line stands as written. Ledger only.
 triggers; CLAUDE.md's standing constraint now reads "run when a paired phone syncs or when
 the menu bar app sees rekordbox quit with answers waiting on it alone (U1012)". The rules the
 run keeps are unchanged.
+
+---
+
+## R-2430. Five of swipe unlist's held read guards are held by no verb level test
+
+**Found:** at the review of #1281, U1037, 2026-12-01.
+
+**The mechanism.** Round one changed each of these and the three touched test
+files stayed green: `SyncedReads.tracks` without its `timedelta(0) <=` bound
+on a read stamped in the future; `swipe unlist` reading in the synced order
+rather than `engine.ordered`'s (the order is tested on the function alone);
+the `read` figure counting a playlist the account no longer lists; `_tracks`
+accepting a stored track of more than three fields; and
+`removed.whole_listing` dropping a row the reader set aside (U213) from
+`tracks`, so a disliked version on such a row would go unmatched and settle.
+The last is shared code now; whether `main`'s copy inside `unlist.read` was
+held was not measured.
+
+**Measured cost.** Driven as mutations only; each passes the suite. No input
+was driven that makes the shipped code take any of these paths wrongly.
+
+**Closes when:** a verb level test reads the waiting version's playlist before
+a ceiling stop, one matches a disliked track on a set aside row from a fresh
+and a held read, and one each pins the future bound, the `read` figure and the
+three field shape. Ledger only: a test gap, no shipped defect.
+
+---
+
+## R-2431. swipe unlist trusts a held read's count and stamp for a week, a span no live read has measured
+
+**Found:** at the build of #1281, U1037, 2026-12-01.
+
+**The mechanism.** `removed_kept.MARKED_FOR` is seven days: `swipe unlist`
+answers a synced playlist from a held read while the account lists it with
+the count and last updated stamp it listed when read. `sync removed` measured
+the stamp moving on a write within its six hours (sitting 86); nothing has
+measured it over days, or for a change the provider makes itself (a track
+relinked or withdrawn) rather than a person or Cratekit.
+
+**Measured cost.** Not driven live. A change that moved neither count nor
+stamp would leave a disliked version on that playlist and settle it. The cold
+cost the week bounds is about 2,300 calls at 743 playlists (sitting 114), paid
+at most once a week, over the 1,500 ceiling, so that first run parks and the
+next continues without reading a held playlist again.
+
+**Closes when:** an attended pass compares a held read past six hours against
+a fresh read of the same playlists and finds them equal, or a difference
+shortens the bound. Ledger only: it closes at an attended sitting.
