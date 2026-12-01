@@ -8,7 +8,7 @@ tracks belongs in another genre folder had no verb. This is it.
 THE ROWS ARE A PERSON'S LIST, by content identifier or by one playlist, and
 EVERY ROW NAMED IS ONE ITEM, a row left listed with its reason: held out, gone
 from the collection, its file not readable, its file holding several genres, or
-already carrying the genre on the file and the row. Nothing is counted and not
+already carrying the genre on the file and the row with its hand mark. Nothing is counted and not
 shown, since the person named each row.
 
 WHAT IT WRITES IS THE GENRE AND ITS HAND MARK AND NOTHING ELSE: the file's

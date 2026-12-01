@@ -1151,6 +1151,16 @@ def test_a_file_marked_set_by_hand_is_left_though_it_carries_the_recorded_word(
     assert (genre_of(marked), genre_of(plain)) == (OLD_POP, NEW_POP)
 
 
+def test_a_marked_file_that_agrees_is_counted_agreeing_not_left(machine, silence):
+    """Review round one: the mark is asked only of a file the plan would write."""
+    rock = tagged(machine, silence, "a rock record", "Rock", "Rock")
+    assert tags.write_tags(rock, {"genrehand": "2026-11-30"})
+    tagged(machine, silence, "a rap record", "Hip-Hop", "Rap/Hip Hop")
+    plan = planned(machine)
+    counts(plan, agree=2)
+    assert plan.items == ()
+
+
 def test_a_file_marked_after_the_plan_is_named_moved_and_not_written(machine, silence):
     path = tagged(machine, silence, "a pop record", OLD_POP, "Pop")
     plan = planned(machine)

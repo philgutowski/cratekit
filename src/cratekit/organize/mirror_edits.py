@@ -789,12 +789,17 @@ def _write_tags(change: Change) -> bool:
         pairs.append(("secondgenre", change.second))
     written = {name: value for name, value in pairs if value is not None}
     cleared = [name for name, value in pairs if value is None]
+    if change.genre is None:
+        # AN UNFILE CLEARS THE GENRE'S HAND MARK WITH IT (U1025), so a genre a
+        # later pass fills in is never read as one a person set.
+        cleared.append("genrehand")
     if written and not tags.write_tags(path, written):
         return False
     if cleared and not tags.clear_tags(path, cleared):
         return False
     return (
-        (tags.read_genre_from_file(path) or None) == (change.genre or None)
+        (change.genre is not None or tags.read_tag(path, "genrehand") is None)
+        and (tags.read_genre_from_file(path) or None) == (change.genre or None)
         and tags.read_energy_from_file(path) == change.energy
         and (tags.read_tag(path, "secondgenre") or None) == (change.second or None)
     )

@@ -278,10 +278,15 @@ def _settle(
     if values is None:
         return left(FILE_UNREADABLE)
     current = _JOINED.join(values)
-    if hand_marks.is_hand_set(target, "genre"):
-        # A PERSON'S GENRE (U1025), before any record is compared with it.
-        return left(HAND_SET, current=current)
+    outcome, item = _compared(path, values, current, in_force, mine, shown, declared, left)
+    if outcome == WRITE and hand_marks.is_hand_set(target, "genre"):
+        # A PERSON'S GENRE (U1025) IS NEVER WRITTEN; one that agrees still agrees.
+        return left(HAND_SET, current=current, wanted=item.wanted if item else "")
+    return outcome, item
 
+
+def _compared(path, values, current, in_force, mine, shown, declared, left):
+    """One read file's outcome against the records in force, before the hand mark."""
     # THE RECORDS THAT WROTE EXACTLY THE ONE VALUE THE FILE CARRIES.
     explaining = [record for record in in_force if values == (record.written,)]
     if not explaining:

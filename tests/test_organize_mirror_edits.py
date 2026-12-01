@@ -361,6 +361,21 @@ def test_a_track_removed_on_the_account_and_added_nowhere_is_unfiled_and_listed(
     machine.plans_nothing()
 
 
+def test_an_unfile_clears_the_genres_hand_mark_and_a_move_keeps_it(machine):
+    """U1025: a mark never outlives the genre it marked, so a genre a later
+    pass fills in is not read as one a person set; a move is a person's own act."""
+    assert tags.write_tags(machine.files["1"], {"genrehand": "2026-11-30"})
+    assert tags.write_tags(machine.files["2"], {"genrehand": "2026-11-30"})
+    machine.take_off("Deep House Low", "r1")
+    machine.take_off("Deep House Med", "r2")
+    machine.put_in("Deep House Unsorted", "r2")
+    machine.run()
+    assert tags.read_genre_from_file(machine.files["1"]) is None
+    assert tags.read_tag(machine.files["1"], "genrehand") is None
+    assert tags.read_genre_from_file(machine.files["2"]) == "Deep House"
+    assert tags.read_tag(machine.files["2"], "genrehand") == "2026-11-30"
+
+
 def test_the_gate_names_every_membership_the_step_takes_away(machine):
     machine.take_off("Deep House Low", "r1")
     _area, step, _shared = machine.plan()

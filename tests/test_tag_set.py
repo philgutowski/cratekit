@@ -662,6 +662,18 @@ def test_a_genre_set_is_marked_set_by_hand_and_both_read_back(acknowledged, sile
     assert acted["data"]["totals"]["written"] == 1
 
 
+def test_a_set_changes_the_genre_and_its_mark_and_no_other_field(acknowledged, silence):
+    """Review round one: the one file write admits these two fields alone."""
+    cfg = acknowledged
+    build(cfg, silence, Track("10", MELODIC, MELODIC))
+    every = tuple(tags.FIELDS)
+    before = tags.read_tags(_file(cfg, "10"), every)
+    code, acted, _refused = acts(_verb(DEEP, "--row", "10"), GATE)
+    assert code == int(ExitCode.OK), acted
+    after = tags.read_tags(_file(cfg, "10"), every)
+    assert {name for name in every if before[name] != after[name]} == {"genre", "genrehand"}
+
+
 def test_the_restore_clears_a_mark_the_file_lacked_and_keeps_one_it_had(acknowledged, silence):
     cfg = acknowledged
     build(cfg, silence, Track("10", MELODIC, MELODIC), Track("11", MELODIC, MELODIC))

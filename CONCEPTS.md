@@ -142,7 +142,8 @@ to) or as a closed list.
 mapping. Reads committed tagging records, resolves each recorded word under the
 current taxonomy, and rewrites a file only if it still carries what was written.
 Outcomes: `agree`, `write`, `changed-since`, `word-declined`,
-`ambiguous-record`, `file-missing`, `file-unreadable`, `outside-library`. Gated,
+`ambiguous-record`, `set-by-hand` (a file it would write carries a hand mark),
+`file-missing`, `file-unreadable`, `outside-library`. Gated,
 writes files only, records each rewrite with a **generation** one past the
 record it replaced; only the highest generation is in force, so a hand edit
 after a rewrite reads `changed-since`. Rows follow with `crate tag rows`.

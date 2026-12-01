@@ -340,7 +340,7 @@ def write_tags(path: Path, fields: dict[str, object]) -> bool:
 
 
 def write_genre(path: Path, genre: str) -> bool:
-    """Write just the genre field. The one genre writer."""
+    """Write just the genre field; ``write_tags`` writes it with its hand mark."""
     return write_tags(path, {"genre": genre})
 
 

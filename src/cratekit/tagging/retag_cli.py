@@ -207,7 +207,8 @@ def retag_genres(ctx) -> Envelope:
             _empty(
                 "tag-retag-nothing-coarse",
                 f"no file under {folder} carries a genre this taxonomy calls too "
-                f"coarse to be a final tag, so there is nothing to correct",
+                f"coarse to be a final tag, other than one a person set, so there "
+                f"is nothing to correct",
             )
             if Path(folder).is_dir()
             else _empty(

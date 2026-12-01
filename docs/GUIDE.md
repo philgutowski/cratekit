@@ -2054,11 +2054,13 @@ but no mark takes the mark alone, and its row is not written. No automatic
 pass changes a marked genre: `tag retag` passes over a marked file however
 coarse its genre (`set-by-hand`) and never asks about it, and `tag remap`
 leaves it (`set-by-hand`) even when it carries the word a tag job wrote. The
-passes that only fill a blank genre never meet one. A mark is changed only
+passes that only fill a blank genre never meet one, since an unfile carried in
+from the account clears the mark with the genre. A mark is changed only
 by choosing again, with `tag set` or the phone, which marks the new genre;
 an edit on the account that `organize` carries in, and a `taxonomy alias`
 that renames the word, are your own acts and still change it, and the mark
-stays. A genre changed by hand in rekordbox itself carries no mark yet
+stays, except that an unfile clears it. A genre you accept on a `tag retag`
+review question is not marked yet. A genre changed by hand in rekordbox itself carries no mark yet
 (#1245), and a `verified` tap on the phone marks nothing. A restore of a
 `tag set` session puts each file's mark back as it was.
 When the library has no genre row for the word yet, as for a genre folder you

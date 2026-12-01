@@ -663,3 +663,17 @@ def test_a_genre_entry_whose_hand_mark_is_not_text_refuses(mark):
         restore_tags.kept_by(_record({restore_tags.GENRE_RECORD_KEY: [entry]}))
     assert refused.value.cause.reason == "restore-record-unusable"
     assert "genrehand" in refused.value.cause.message
+
+
+def test_over_an_old_record_and_a_new_one_the_new_fills_no_mark_the_old_one_left_alone():
+    """The first record to name a file wins tag by tag; the old record keeps no
+    mark, so the later record's mark is what the restore puts back."""
+    old = _record({restore_tags.GENRE_RECORD_KEY: [
+        {"content_id": "1", "path": "/x/a.flac", "genre": "House"}]})
+    new = session.SessionRecord(
+        session_id="s-2", workflow=ha.WORKFLOW, started="2026-11-23T01:00:00Z",
+        detail={restore_tags.GENRE_RECORD_KEY: [
+            {"content_id": "1", "path": "/x/a.flac", "genre": "Deep House", "genrehand": ""}]},
+    )
+    (found,) = restore_tags.befores((old, new))
+    assert (found.genre, found.genrehand, found.kept) == ("House", "", ("genre", "genrehand"))
