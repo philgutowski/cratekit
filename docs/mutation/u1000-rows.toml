@@ -1,0 +1,243 @@
+name = "u1000"
+pass_kind = "full"
+
+[[rows]]
+id = "G1_only_a_waiting_genre"
+description = "waiting: plan a genre answer already settled again"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''            (one for one in standing if one is not None and one.state is answers.State.WAITING),'''
+new = '''            (one for one in standing if one is not None),'''
+
+[[rows]]
+id = "G2_verified_never_makes_a_pass"
+description = "to_write: count a verified answer as one that may make a pass"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''    return tuple(one for one in waiting(history) if one.answer.value != answers.GENRE_VERIFIED)'''
+new = '''    return tuple(one for one in waiting(history))'''
+
+[[rows]]
+id = "G3_only_a_row_leaving_holds_the_genre"
+description = "plan_apply: hand the genre planner no row the pass removes"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        removing=[one.content_id for one in (*swiped.offered, *finishing)],'''
+new = '''        removing=[],'''
+
+[[rows]]
+id = "G4_verified_is_a_record_only"
+description = "plan_genres: drop the verified answer's own branch"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        if one.dealt.value == answers.GENRE_VERIFIED:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "G5_a_disliked_row_gets_the_removal_alone"
+description = "plan_genres: plan a genre for a row whose standing swipe is a dislike"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        elif one.content_id in dislikes:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "G6_a_row_marked_removed_is_no_effect"
+description = "plan_genres: plan a genre for a row rekordbox marked removed"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        elif row is None or trees.soft_delete_marker(row):
+            planned.append(replace(one, answer=plan.NO_EFFECT, why=plan.ALREADY_REMOVED))'''
+new = '''        elif row is None:
+            planned.append(replace(one, answer=plan.NO_EFFECT, why=plan.ALREADY_REMOVED))'''
+
+[[rows]]
+id = "G7_only_the_track_shown"
+description = "plan_genres: write a genre on a row that is no longer the track the phone was shown"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        elif not plan._shown(one.dealt, row):'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "G8_the_taxonomy_asked_again"
+description = "plan_genres: write a genre the active taxonomy no longer declares"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        elif not suggest.suggestable(declared, one.dealt.value):'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "G9_a_write_is_a_genre"
+description = "_by_outcome: read tag set's write as already that genre"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''    if item.action == genre_set.WRITE:
+        return replace(one, answer=GENRE)'''
+new = '''    if item.action == genre_set.WRITE:
+        return replace(one, answer=plan.NO_EFFECT, why=ALREADY)'''
+
+[[rows]]
+id = "G10_already_is_no_effect"
+description = "_by_outcome: read already that genre as a write"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        return replace(one, answer=plan.NO_EFFECT, why=ALREADY)
+    if item.reason == genre_set.ROW_GONE:'''
+new = '''        return replace(one, answer=GENRE)
+    if item.reason == genre_set.ROW_GONE:'''
+
+[[rows]]
+id = "G11_several_genres_is_kept"
+description = "_by_outcome: leave a file holding several genres waiting"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        return replace(one, answer=plan.KEPT, why=MULTI_VALUED)'''
+new = '''        return replace(one, answer=plan.LEFT, why=MULTI_VALUED)'''
+
+[[rows]]
+id = "G12_each_set_in_the_digest"
+description = "identity: leave the tag set plans out of the digest"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        "sets": [{"genre": one.genre, "digest": one.digest} for one in planned.sets],'''
+new = '''        "sets": [{"genre": one.genre} for one in planned.sets],'''
+
+[[rows]]
+id = "G13_rows_grouped_by_genre"
+description = "plan_genres: plan every chosen row under each genre"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''            cfg, db, declared, genre, [one.content_id for one in group], held=tree'''
+new = '''            cfg, db, declared, genre, [one.content_id for one in chosen], held=tree'''
+
+[[rows]]
+id = "G14_files_counted_apart"
+description = "apply_genres: count every file read back as written, the one already carrying the genre included"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        files += sum(1 for item in one.writes if item.file_writes and item.content_id in took)'''
+new = '''        files += len(took)'''
+
+[[rows]]
+id = "G15_tag_sets_read_back"
+description = "apply_genres: skip tag set's read back refusal"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        genre_set.assert_read_back(done)
+'''
+new = ''''''
+
+[[rows]]
+id = "G16_applied_only_where_the_file_took"
+description = "apply_genres: apply every planned answer whether or not its file read back"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        one for one in planned.placed if f"{one.dealt.value}\0{one.content_id}" in landed'''
+new = '''        one for one in planned.placed'''
+
+[[rows]]
+id = "A1_a_genre_alone_makes_a_pass"
+description = "ApplyPlan.anything: a pass that only writes genres writes nothing"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        return bool(self.offered or self.finishing or self.favoured.placed or self.genred.placed)'''
+new = '''        return bool(self.offered or self.finishing or self.favoured.placed)'''
+
+[[rows]]
+id = "A2_genres_in_the_one_digest"
+description = "identity: leave the genre plan out of the one digest"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        "genres": genres.identity(planned.genred),
+'''
+new = ''''''
+
+[[rows]]
+id = "A3_genres_planned"
+description = "plan_apply: plan no genre answer"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''    genred = genres.plan_genres(
+        cfg, db, declared=declared, registry=registry, history=history,'''
+new = '''    genred = genres.GenrePlan() or genres.plan_genres(
+        cfg, db, declared=declared, registry=registry, history=history,'''
+
+[[rows]]
+id = "A4_genre_waits_make_work"
+description = "waiting_work: a waiting genre chosen makes no pass"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        plan.waiting_dislikes(history) or favourites.waiting(history) or genres.to_write(history)'''
+new = '''        plan.waiting_dislikes(history) or favourites.waiting(history)'''
+
+[[rows]]
+id = "A5_genres_written"
+description = "apply: write no genre on the pass"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''            if again.genred.writes
+            else genres.GenresWritten()'''
+new = '''            if False
+            else genres.GenresWritten()'''
+
+[[rows]]
+id = "A6_genre_applied_settled"
+description = "apply: leave each written genre's answer waiting"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''            *((one.arrival, answers.State.APPLIED, "") for one in genred.applied),
+'''
+new = ''''''
+
+[[rows]]
+id = "A7_genre_kept_settled"
+description = "apply: leave each kept or no effect genre answer waiting"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''            *((one.arrival, answers.State(one.answer), one.why) for one in again.genred.settled),
+'''
+new = ''''''
+
+[[rows]]
+id = "A8_a_genre_pass_rehearsed"
+description = "rehearse: a pass that only writes genres is not rehearsed"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''    if not (live.offered or live.favoured.writes or live.genred.writes):'''
+new = '''    if not (live.offered or live.favoured.writes):'''
+
+[[rows]]
+id = "C1_genres_shown_at_the_gate"
+description = "facts: show no genre at the gate"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_genres.py", "tests/test_swipe_apply_genres.py", "tests/test_swipe_apply.py", "tests/test_swipe_apply_favourites.py"]
+old = '''            for one in planned.genred.placed
+        ],'''
+new = '''            for one in ()
+        ],'''

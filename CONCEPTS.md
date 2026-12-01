@@ -1401,7 +1401,8 @@ arrives after an undo its phone made later. History is never rewritten.
 
 ### Swipe apply
 The one gated pass that acts on a phone's dislike (U991), on its vocals
-answer (U999, see Hand vocals answer), and on its favorite (U992): each row `swipe plan`
+answer (U999, see Hand vocals answer), on its favorite (U992) and on its genre
+chosen (U1000): each row `swipe plan`
 offers leaves the collection through `sync removed`'s own removal, its file
 goes to its volume's Trash through `delete review`'s own checks, its version is
 tombstoned, and its answer reads `applied` beside a record that the version is
@@ -1411,6 +1412,9 @@ its dislike was undone since; that row is named with the session to restore.
 In the same plan, digest and gate (U992), each row's standing favorite is
 placed as `favorites add` places one, dated by the month of its swipe, before
 any row is removed; a favourite that cannot be placed refuses the whole pass.
+Each genre chosen on the phone (U1000) is written there too, by `tag set`'s own
+planner and writer, after the favourites and before any row leaves; a
+`verified` genre answer is a record only.
 
 ### Hand vocals answer
 A phone's Vocals or No vocals for a row (U999), the latest standing across
