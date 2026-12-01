@@ -13,6 +13,7 @@ import os
 import shutil
 import sqlite3
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 from types import MappingProxyType
 
@@ -23,7 +24,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.deletion import run as deletion_run
 from cratekit.deletion import stores, trash
 from cratekit.intake import rehearsal
-from cratekit.swipe import answers, apply_cli, plan, store
+from cratekit.swipe import answers, apply_cli, phones, plan, store
 from cratekit.swipe import apply as engine
 from tests.cli_drive import drive
 from tests.test_genre_favorites import DECLARED, DEEP, _closed
@@ -191,6 +192,34 @@ def test_a_second_run_with_nothing_waiting_writes_nothing_and_opens_no_database(
     code, out = drive(VERB)
     assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
     assert _database(cfg) == before and _states(cfg) == states
+
+
+def test_a_revoked_phones_dislike_removes_nothing_and_its_verdict_says_why(tree, db, on, tmp_path, offline):
+    """R-2270: a phone records a dislike and is revoked as lost; apply removes nothing."""
+    cfg = on
+    tree.playlist(DEEP, "Med", "1")
+    _closed(db)
+    _sized(cfg)
+    now = datetime.now(timezone.utc)
+    with store.open_store(cfg) as held:
+        code, _expires = phones.new_code(held, now)
+        paired = phones.exchange(held, code, "lost", now)
+    assert paired is not None
+    phone = paired[0]
+    batch = json.loads(Path(_batch(tmp_path, cfg, ("1", "dislike"))).read_text(encoding="utf-8"))
+    for one in batch["answers"]:
+        one["phone"] = phone
+    sent = tmp_path / "lost.json"
+    sent.write_text(json.dumps(batch), encoding="utf-8")
+    assert drive(["swipe", "record", str(sent)])[0] == int(ExitCode.OK)
+    revoked, out = drive(["swipe", "phones", "--revoke", phone])
+    assert revoked == int(ExitCode.OK), out
+    before = _database(cfg)
+    code, out = drive(VERB)
+    assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
+    assert _database(cfg) == before and _file(cfg, "1").exists() and "1" in _rows(cfg)
+    assert stores.list_tombstones(cfg) == ()
+    assert _states(cfg)["1"] == (str(answers.State.KEPT), phones.REVOKED)
 
 
 def test_rekordbox_running_refuses_before_the_gate_and_writes_nothing(tree, db, on, tmp_path, offline, monkeypatch):

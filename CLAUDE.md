@@ -83,7 +83,9 @@ hunt what a green suite cannot see, as METHOD lists.
   copy the live database, but only with both `rekordbox` and `rekordboxAgent`
   confirmed gone, only into a new dated destination, and never in place.
   Writing to the live database outside a gated destructive session stays
-  forbidden.
+  forbidden, with the one exception below, `crate swipe apply` run when a
+  paired phone syncs.
+- **One verb writes the live database with no person at its gate**, decided by Phillip on 2026-12-01: `crate swipe apply`, run when a paired phone syncs. It removes disliked rows, moves their files to the volume's Trash and writes favourites, answering its gates as `app` bound to the plan's digest. It runs only with `rekordbox` and `rekordboxAgent` confirmed gone and both backups under five days old, only after rehearsing the same plan on a disposable copy to the same digest, and it never removes a row a hand made playlist holds. Every other write to the live database stays behind a gated session.
 - **rekordbox is opened by an attended session and by nothing else**, decided
   2026-09-29. A session Phillip is present for may open, drive and quit
   rekordbox on the live library through the desktop control tool, to import,
@@ -129,9 +131,12 @@ hunt what a green suite cannot see, as METHOD lists.
   authorized by Phillip on 2026-10-27 ("I authorize you to merge to main here
   in the cloud now and going forward"). METHOD's Committing and merging has
   the rest.
-- **Other builders share the board**, decided by Phillip on 2026-11-04. Never
-  take a card or touch a branch held on `grok/`. METHOD's Sharing the board
-  section has the rules, the limits and the definition of done.
+- **Other builders share the board**, decided by Phillip on 2026-11-04 and
+  2026-12-01: the `grok/` builder, a second cloud builder, and Phillip's
+  attended and local sessions. A card's comments are the only lock: never
+  take a card with a live `Started` or the `on-hold` label, never touch a
+  `grok/` branch, and never pause, nudge or withdraw another builder's thread. METHOD's Sharing the
+  board section has the rules, the limits and the definition of done.
 - **No em dashes, en dashes, or double hyphens** in any prose, code comment,
   commit message, or issue body. Do not swap a dash for a colon; favor commas,
   and keep colons for a genuine list or definition.

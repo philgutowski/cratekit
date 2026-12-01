@@ -1417,7 +1417,19 @@ placed as `favorites add` places one, dated by the month of its swipe, before
 any row is removed; a favourite that cannot be placed refuses the whole pass.
 Each genre chosen on the phone (U1000) is written there too, by `tag set`'s own
 planner and writer, after the favourites and before any row leaves; a
-`verified` genre answer is a record only.
+`verified` genre answer is a record only. With `swipe.auto_apply` on (U994),
+`swipe serve` runs it `--unattended` after each batch a phone sends, the
+dislikes and favourites only, answering its gate as `app`; see Unattended
+apply.
+
+### Unattended apply
+The one write to the live database with no person at its gate (U994):
+`crate swipe apply --unattended`, started by `swipe serve` after a phone's
+batch when `swipe.auto_apply` is on. It mints the backup acknowledgment as
+`app` by the ages rule, answers `swipe.apply.confirm` as `app` bound to the
+digest its run offered, and waits, writing nothing, on any refusal before
+the write; the reason is said on the phone's History. Each applied answer
+keeps its run, actor and time (`applied_by`).
 
 ### Hand vocals answer
 A phone's Vocals or No vocals for a row (U999), the latest standing across

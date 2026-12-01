@@ -113,6 +113,28 @@ _SCHEMA = (
         arrival INTEGER PRIMARY KEY REFERENCES off_account (arrival)
     )
     """,
+    # U994. Who applied each applied answer, on which run and when, written in
+    # the transaction that moves it; and each unattended run, applied or
+    # waiting with its reason. Additive, so the store keeps schema 1.
+    """
+    CREATE TABLE IF NOT EXISTS applied_by (
+        arrival INTEGER PRIMARY KEY REFERENCES answers (arrival),
+        run_id TEXT NOT NULL,
+        actor TEXT NOT NULL,
+        applied_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS unattended_runs (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        message TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        ended_at TEXT NOT NULL
+    )
+    """,
 )
 
 #: What a reply says of each answer in a batch.
@@ -121,6 +143,9 @@ ALREADY_RECORDED = "already recorded"
 UNDONE = "undone"
 NOT_UNDONE = "not undone"
 
+#: The reason an answer of a revoked phone is kept: one waiting at the revoke,
+#: or one recorded after it by ``swipe record`` (R-2270).
+REVOKED = "its phone was revoked before it was applied"
 #: The reason an undo that retracted nothing gives, and a retracted swipe's.
 NOTHING_TO_UNDO = "this phone had no swipe on the row to undo"
 UNDONE_ON_PHONE = "undone on the phone"
@@ -352,6 +377,9 @@ def _record_one(conn: sqlite3.Connection, answer: Answer, now: str) -> Reply:
                     retracts=None, now=now, undone_by=int(early["arrival"]))
             return Reply(answer.phone, answer.answer_id, RECORDED, UNDONE_BEFORE_ARRIVAL)
     if answer.kind is not Kind.UNDO:
+        if _revoked(conn, answer.phone):
+            _insert(conn, answer, state=State.KEPT, reason=REVOKED, retracts=None, now=now)
+            return Reply(answer.phone, answer.answer_id, RECORDED, REVOKED)
         _insert(conn, answer, state=State.WAITING, reason="", retracts=None, now=now)
         return Reply(answer.phone, answer.answer_id, RECORDED)
     target = _undo_target(conn, answer)
@@ -369,6 +397,12 @@ def _record_one(conn: sqlite3.Connection, answer: Answer, now: str) -> Reply:
             retracts=int(target["arrival"]), now=now)
     _move(conn, (int(target["arrival"]),), State.NO_EFFECT, UNDONE_ON_PHONE)
     return Reply(answer.phone, answer.answer_id, UNDONE, f"retracted {target['answer_id']!r}")
+
+
+def _revoked(conn: sqlite3.Connection, phone: str) -> bool:
+    """Whether ``phone`` is a paired phone since revoked (R-2270)."""
+    row = conn.execute("SELECT revoked_at FROM phones WHERE phone = ?", (phone,)).fetchone()
+    return row is not None and row["revoked_at"] is not None
 
 
 def _move(conn: sqlite3.Connection, arrivals: Iterable[int], state: State, reason: str) -> None:
@@ -409,6 +443,22 @@ def settle(store: AnswerStore, arrivals: Iterable[int], state: State, reason: st
         _move(conn, arrivals, State(state), reason)
 
 
+def keep_waiting_of(conn: sqlite3.Connection, phone: str, reason: str) -> tuple[int, ...]:
+    """Move every answer of ``phone`` still waiting to ``kept`` with ``reason`` (R-2270).
+
+    Run inside the caller's transaction, as a revoke runs it, through the one
+    guard every state change passes. Returns the arrivals it kept; an answer
+    already settled, applied or not, is left as it is.
+    """
+    arrivals = tuple(
+        int(row["arrival"]) for row in conn.execute(
+            "SELECT arrival FROM answers WHERE phone = ? AND state = ? ORDER BY arrival",
+            (phone, str(State.WAITING)))
+    )
+    _move(conn, arrivals, State.KEPT, reason)
+    return arrivals
+
+
 @dataclass(frozen=True, slots=True)
 class OffAccount:
     """One version a dislike took out of the collection, to come off the account's playlists (U991).
@@ -429,18 +479,46 @@ class OffAccount:
     favourite: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class AppliedBy:
+    """Who applied one answer, on which run, and when (U994)."""
+
+    run_id: str
+    actor: str
+    applied_at: str
+
+    def to_json(self) -> dict[str, str]:
+        return {"run": self.run_id, "actor": self.actor, "at": self.applied_at}
+
+
+@dataclass(frozen=True, slots=True)
+class UnattendedRun:
+    """One run ``crate swipe serve`` started on its own: applied, nothing to apply, or
+    waiting with its reason (U994)."""
+
+    run_id: str = ""
+    outcome: str = ""
+    reason: str = ""
+    message: str = ""
+    started_at: str = ""
+    ended_at: str = ""
+
+
 def settle_pass(
     store: AnswerStore,
     *,
     applied: Sequence[OffAccount],
     settled: Sequence[tuple[int, State, str]],
     now: str,
+    by: tuple[str, str] | None = None,
 ) -> tuple[int, ...]:
     """Settle one ``swipe apply`` pass in one transaction: each applied answer with its
     version's record, each other with its state and reason, so a stopped pass settles nothing.
 
     AN ANSWER NO LONGER WAITING IS LEFT AS IT IS and its arrival returned, since an
     undo may settle it while the pass runs; the pass then says what it did to that row.
+    ``by``, the run and the actor that answered its gate, is kept beside each answer
+    moved to applied, in the same transaction (U994).
     """
     with store.immediate() as conn:
         asked = [one.arrival for one in applied] + [arrival for arrival, _state, _reason in settled]
@@ -468,7 +546,48 @@ def settle_pass(
             "INSERT INTO off_account_favourite (arrival) VALUES (?)",
             [(one.arrival,) for one in applied if one.favourite],
         )
+        if by is not None:
+            made = [one.arrival for one in applied] + [
+                arrival for arrival, state, _reason in settled
+                if state is State.APPLIED and arrival not in moved
+            ]
+            conn.executemany(
+                "INSERT INTO applied_by (arrival, run_id, actor, applied_at) VALUES (?, ?, ?, ?)",
+                [(arrival, by[0], by[1], now) for arrival in dict.fromkeys(made)],
+            )
     return moved
+
+
+def applied_by(store: AnswerStore) -> dict[int, AppliedBy]:
+    """Who applied each answer that records it, by arrival (U994)."""
+    rows = store.conn.execute("SELECT arrival, run_id, actor, applied_at FROM applied_by")
+    return {
+        int(row["arrival"]): AppliedBy(row["run_id"], row["actor"], row["applied_at"])
+        for row in rows
+    }
+
+
+def record_run(store: AnswerStore, run: UnattendedRun) -> None:
+    """Keep one unattended run, applied or waiting with its reason (U994)."""
+    with store.immediate() as conn:
+        conn.execute(
+            "INSERT INTO unattended_runs (run_id, outcome, reason, message, started_at, ended_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (run.run_id, run.outcome, run.reason, run.message, run.started_at, run.ended_at),
+        )
+
+
+def last_run(store: AnswerStore) -> UnattendedRun | None:
+    """The latest unattended run, or None before the first (U994)."""
+    row = store.conn.execute(
+        "SELECT * FROM unattended_runs ORDER BY number DESC LIMIT 1"
+    ).fetchone()
+    if row is None:
+        return None
+    return UnattendedRun(
+        run_id=row["run_id"], outcome=row["outcome"], reason=row["reason"],
+        message=row["message"], started_at=row["started_at"], ended_at=row["ended_at"],
+    )
 
 
 def off_account(store: AnswerStore) -> tuple[OffAccount, ...]:
@@ -527,8 +646,9 @@ def deal(
 
 
 __all__ = [
-    "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "SCHEMA_VERSION",
-    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply",
-    "deal", "dealt", "history", "phone_history",
-    "open_store", "record", "settle", "standing", "store_path",
+    "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "REVOKED", "SCHEMA_VERSION",
+    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore",
+    "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history",
+    "keep_waiting_of", "last_run", "phone_history", "open_store", "record", "record_run", "settle",
+    "standing", "store_path",
 ]
