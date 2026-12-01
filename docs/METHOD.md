@@ -351,7 +351,7 @@ comment carrying the steps; a card labelled `attended` is never offered.
 headings; a session writes no label and no status. Phillip's answer is any
 comment without the session footer after a question, or `Answer from Phillip`.
 An orchestrator or coordinator explaining a card, such as a changed Depends on
-line, posts under `Sequenced` (`Sequenced after #1171`) or `Orchestrator note`
+line, posts under `Sequenced` (`Sequenced after #1171`), `Resequenced` or `Orchestrator note`
 (`ORCHESTRATOR_NOTES`): the queue reads such a note as absent, never a hold
 and never a refresh of one, while any other heading it does not know is a hold
 (U1007).

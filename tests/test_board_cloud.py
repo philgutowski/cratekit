@@ -103,7 +103,10 @@ _DIFFERENT = (
     "**Brainstorms**", "**Brainstorm notes**", "**Brainstorms.**", "Brainstorm notes.",
     "**Brainstorm**s", "Question.", "**Pre brainstorm.**", "Not **Withdrawn**, held",
 )
-_NOTES = ("Sequenced after #1171", "**Sequenced.** After #1171", "## Orchestrator note: order")
+_NOTES = (
+    "Sequenced after #1171", "**Sequenced.** After #1171", "## Orchestrator note: order",
+    "Orchestrator note on order", "Resequenced by the orchestrator so a lane does not sit idle",
+)
 
 # Each case is a state and its card's comments: `first line@hours ago` each, `;`
 # between them, `!` before the person's, and `s` the stale window.
@@ -145,7 +148,7 @@ STATES = [
     ("resume", "## Started@s+1; Sequenced after #1171@1"),
     ("ready", "## Started@3; ## Withdrawn@2; Sequenced after #1171@1"),
     (_WAIT, "## Brainstorm@3; Sequenced after #1171@1"),
-    *[("underway", f"{first}@1") for first in ("Resequenced after #1171", "Sequencing notes")],
+    *[("underway", f"{first}@1") for first in ("Sequencing notes", "Orchestrator notes", "Unsequenced")],
     *[("resume", f"{first}@s+2") for first in _DIFFERENT],
 ]
 
@@ -241,6 +244,13 @@ def test_cloud_offers_answered_before_resumable_before_fresh(board, monkeypatch,
     assert "#5    attended" in out
     assert "#6" not in out, "a card that is neither a unit nor a residual is never listed"
     assert "cloud/2-answered" in out
+
+
+def test_a_hold_is_dated_by_its_started_not_a_later_note(board):
+    node = board.build_graph([issue(1, "U1: a")])[1]
+    started = _mine("## Started", 2)
+    state, why = board.cloud_state(node, [started, _mine("Sequenced after #2", 1)])
+    assert (state, why) == ("underway", f"started {started['created_at'][:16]}")
 
 
 def test_a_blocked_card_with_a_note_stays_blocked(board):

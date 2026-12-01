@@ -1234,7 +1234,7 @@ HEAD_WITHDRAWN = "withdrawn"
 HEAD_ANSWER = "answer from phillip"
 # An orchestrator's note on a card, such as "Sequenced after #1171" beside a changed
 # Depends on line, read by its first words: never a hold, never a refresh (U1007).
-ORCHESTRATOR_NOTES = ("sequenced", "orchestrator note")
+ORCHESTRATOR_NOTES = ("sequenced", "resequenced", "orchestrator note")
 
 # A hold older than this is a session that died, and the card is resumed.
 STALE_HOURS = 8
