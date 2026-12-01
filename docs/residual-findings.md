@@ -4294,3 +4294,68 @@ count's honesty and the type checker.
 as gaps in the tests.
 
 **Closes when:** either is removed, or is read as equivalent. Ledger only.
+
+---
+
+## R-2236. A 403 about one heart or one track now blocks a hearts sweep or an export for good
+
+**Found:** at the review of R-2191, #1171, 2026-12-01.
+
+**The mechanism.** `account.provider_failure` reads 401 and 403 alike as the
+provider rejecting the session (`provider_session.SESSION_REFUSED_STATUSES`),
+and since R-2191 the hearts and export workers park the job on that rejection
+with the item queued. A 403 that is about one item rather than the session
+(a track the account may not add, say) parks the job, and every resume meets
+the same 403 on the same item and parks again, so the items after it never
+run. Before R-2191 that item failed alone and the rest landed.
+
+**Measured cost.** Driven by the review with the fake account: a hearts sweep
+whose second heart answers 403 every time, resumed three times, ends BLOCKED
+on `credential-missing` each time with the second and third hearts pending,
+and its remedy, renewing the session, cannot clear it. Whether the real
+provider ever answers 403 about one item was not driven.
+
+**Closes when:** a rejection on a write parks only when the session is
+actually dead (a 401, or a fresh session's retry of the same item answering
+403 again fails the item instead), with a test driving a repeated 403 to a
+failed item and the rest landed. It earns an issue because a job that cannot
+finish whatever the person does is a blocked verb.
+
+---
+
+## R-2237. A filing whose settle fails leaves a later export of the crate a stale unfiled warning
+
+**Found:** at the review of R-2191, #1171, 2026-12-01.
+
+**The mechanism.** `export.apply` tries a created playlist's filing, then
+clears the ledger's `filing_owed` through `ledger.settle_filing`, swallowing a
+failure of that write since the filing's outcome is already reported. When
+that write fails, the field stays, and the next export of the same crate,
+whose gate planned no filing for a recorded playlist, warns
+`export-playlist-unfiled` although the playlist may be filed.
+
+**Measured cost.** Not driven: it needs the outbound ledger to become
+unwritable between the batch's own ledger write and the settle. Once, since
+that later export settles the field.
+
+**Closes when:** the settle rides the batch's own ledger write
+(`record_playlist_tracks`), or a later export reads an owed filing with no
+planned filing as settled. Ledger only.
+
+---
+
+## R-2238. Wrapping the single export worker's item in parking is equivalent to leaving it outside
+
+**Found:** at the build of R-2191, #1171, 2026-12-01.
+
+**The mechanism.** `export.cli.handle` runs `run_export_item` inside
+`account_binding.parking()`, but `run_export_items` already raises `Parked`
+through `park_refused` for a session rejected at planning or at the add, so
+moving the call outside the `with` changes nothing a test can see.
+
+**Measured cost.** None to a person; the guard is belt and braces, and the
+mutation row for it was dropped as equivalent rather than reported as a zero.
+
+**Closes when:** a later card either removes the redundant wrap or gives the
+single worker a path that raises a session rejection outside
+`run_export_items`. Ledger only.

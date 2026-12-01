@@ -76,10 +76,17 @@ cannot read, or with no session stored, is blocked rather than failed, after
 at most one sign in: its items stay queued, and `crate job resume` runs them
 once the session is renewed with `crate login provider-session`, or the
 keychain repaired where the job's remedy says so. A session the provider
-rejects part way through fails the heart being written, or every track of an
-export's batch being added; the resume then runs the rest and ends failed,
-saying how many items failed in all and how many of them on an earlier run,
-so a job is never reported done over work it did not do. A resume whose every
+rejects part way through blocks the job the same way: the heart being written,
+or every track of an export's batch being added, goes back to the queue with
+the rest, and the resume on the renewed session writes them all. A track the
+provider refuses on its own still fails that track alone. Cratekit's app
+credentials rejected, or a keychain that cannot be read, on a heart or an add
+after the sign in, block the job the same way, resumed once they are fixed.
+A playlist the export created before its first add was rejected is filed on
+the resume, as its gate showed. A resume that ends
+with a failed item ends failed, saying how many items failed in all and how
+many of them on an earlier run, so a job is never reported done over work it
+did not do. A resume whose every
 item fails is refused as having no evidence of success, retryable when any
 run's failure was; when an earlier run landed an item it ends failed with the
 job's own cause instead, naming `crate job resume` when a failure was

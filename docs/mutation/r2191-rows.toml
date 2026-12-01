@@ -1,0 +1,108 @@
+name = "r2191"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_run_scope_only"
+description = "_session_refused: park only a run scoped rejection, so a heart or an add rejected after the open fails its item again"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''    return exc.cause.reason == "credential-missing"
+'''
+new = '''    return exc.cause.reason == "credential-missing" and exc.cause.scope is Scope.RUN
+'''
+
+[[rows]]
+id = "M2_any_refusal_parks"
+description = "_session_refused: park every refusal, so a track's own refusal blocks the job instead of failing its item"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''    return exc.cause.reason == "credential-missing"
+'''
+new = '''    return True
+'''
+
+[[rows]]
+id = "M3_park_refused_never_parks"
+description = "park_refused: never raise, so the export batch fails every track on a rejected add"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''    if parks(exc) or _session_refused(exc):
+        raise Parked(exc.cause) from exc
+'''
+new = '''    if False:
+        raise Parked(exc.cause) from exc
+'''
+
+[[rows]]
+id = "M4_park_wraps_a_park"
+description = "park_refused: a Parked already raised is wrapped again rather than left as it is"
+file = "src/cratekit/acquire/account_binding.py"
+surface = "maintainer"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''    if isinstance(exc, Parked) or not isinstance(exc, CratekitError):'''
+new = '''    if not isinstance(exc, CratekitError):'''
+
+[[rows]]
+id = "M5_heart_outside_parking"
+description = "favorites.handle: the heart runs outside parking, so a rejected heart fails its item"
+file = "src/cratekit/favorites/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''        remote = account.resolve(cfg)
+        report = run_heart_item(payload, str(item.item_id), cfg, remote)'''
+new = '''        remote = account.resolve(cfg)
+    report = run_heart_item(payload, str(item.item_id), cfg, remote)'''
+
+[[rows]]
+id = "M6_add_rejection_fails_batch"
+description = "run_export_items: a rejected add fails every planned track rather than parking the batch"
+file = "src/cratekit/export/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''        account_binding.park_refused(exc)
+        answered.update({track_id: exc for track_id in planned})'''
+new = '''        answered.update({track_id: exc for track_id in planned})'''
+
+[[rows]]
+id = "M7_plan_rejection_fails_track"
+description = "run_export_items: a session rejected while a track is planned fails that track rather than parking"
+file = "src/cratekit/export/cli.py"
+surface = "user"
+tests = ["tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py", "tests/test_account_binding.py"]
+old = '''            account_binding.park_refused(exc)
+            answered[track_id] = exc'''
+new = '''            answered[track_id] = exc'''
+
+[[rows]]
+id = "M8_owed_filing_ignored"
+description = "export.apply: file only a playlist this call created, so a resume after a rejected first add never files it"
+file = "src/cratekit/modules/outbound/export.py"
+surface = "user"
+tests = ["tests/test_outbound_workers.py", "tests/test_outbound_export_batches.py", "tests/test_account_binding_jobs.py"]
+old = '''    if reserved.created or reserved.owes_filing:'''
+new = '''    if reserved.created:'''
+
+[[rows]]
+id = "M9_filing_never_settled"
+description = "export.apply: the owed filing is never settled, so a later export of the crate warns it was left unfiled"
+file = "src/cratekit/modules/outbound/export.py"
+surface = "user"
+tests = ["tests/test_outbound_workers.py", "tests/test_outbound_export_batches.py", "tests/test_account_binding_jobs.py"]
+old = '''            ledger.settle_filing(cfg, reserved.key)
+        except Exception:'''
+new = '''            pass
+        except Exception:'''
+
+[[rows]]
+id = "M10_creation_owes_nothing"
+description = "reserve_playlist: a created playlist records no owed filing"
+file = "src/cratekit/modules/outbound/ledger_reserve.py"
+surface = "user"
+tests = ["tests/test_outbound_workers.py", "tests/test_outbound_export_batches.py", "tests/test_account_binding_jobs.py"]
+old = '''        record[FILING_OWED] = True
+'''
+new = '''        pass
+'''

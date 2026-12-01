@@ -134,7 +134,8 @@ def provider_failure(exc: BaseException, doing: str) -> CratekitError:
     cause would read one refused track as a dead sweep. A cause the product
     already raised passes through. A rejected session keeps the reauthenticate
     remedy, since a person told only to wait would wait for an outage that is
-    not happening. Everything else is a wait.
+    not happening, and the hearts and export workers park the job on it with
+    the item queued rather than failing it (R-2191). Everything else is a wait.
     """
     if isinstance(exc, CratekitError):
         return exc
