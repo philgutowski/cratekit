@@ -6,13 +6,15 @@ import SwiftUI
 /// menu of what `crate status` says, with no Dock icon (U966).
 ///
 /// Sync runs a pass, `crate sync land`, and shows each step to where it
-/// stops (U967); the gates are the next card's. The app talks to the engine
+/// stops (U967); the gate window answers any waiting gate as `app` and mints
+/// the backup acknowledgment a pass stopped at (U968). The app talks to the engine
 /// only through crate's verbs, by way of CrateEngine, and writes nothing
 /// itself.
 @main
 struct CratekitBarApp: App {
     @StateObject private var model = StatusModel()
     @StateObject private var sync = SyncModel()
+    @StateObject private var gate = GateModel()
 
     init() {
         // LSUIElement in the bundle's Info.plist keeps the Dock icon away;
@@ -22,11 +24,14 @@ struct CratekitBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenuView(model: model, sync: sync)
+            StatusMenuView(model: model, sync: sync, gate: gate)
         } label: {
             Image(systemName: model.icon.symbolName)
                 .accessibilityLabel(model.icon.label)
                 .help(model.icon.label)
+        }
+        Window("Cratekit gate", id: GateModel.windowId) {
+            GateView(gate: gate, status: model, sync: sync)
         }
     }
 }
@@ -88,6 +93,12 @@ final class SyncModel: ObservableObject {
 
     /// Start a pass when the glance allows one, then read status when it ends,
     /// so the glance shows whatever now waits.
+    /// The ending the last pass came to, nil while none has ended.
+    var ending: SyncEnding? {
+        if case .ended(let ending) = phase { return ending }
+        return nil
+    }
+
     func start(_ availability: SyncAvailability, status: StatusModel) {
         guard let pass = controller.start(availability) else { return }
         Task {
@@ -97,13 +108,19 @@ final class SyncModel: ObservableObject {
     }
 }
 
-/// The menu: the status lines, Sync, then Refresh and Quit.
+/// The menu: the status lines, a button per waiting gate, Sync, then
+/// Refresh and Quit.
 struct StatusMenuView: View {
     @ObservedObject var model: StatusModel
     @ObservedObject var sync: SyncModel
+    @ObservedObject var gate: GateModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         MenuLinesView(lines: model.lines)
+        ForEach(waitingGates, id: \.runId) { one in
+            Button("Answer \(one.verb) at \(one.gate)...") { show { gate.open(run: one.runId) } }
+        }
         Divider()
         let availability = SyncAvailability.of(model.state)
         Button(sync.phase.isRunning ? "Sync is running" : "Sync") {
@@ -114,6 +131,14 @@ struct StatusMenuView: View {
             Text(reason)
         }
         MenuLinesView(lines: sync.lines)
+        switch sync.ending {
+        case .some(.atGate(_, let run, _, _)):
+            Button("Answer the landing gate...") { show { gate.open(run: run) } }
+        case .some(.atAcknowledgment(_, _, let passRun)):
+            Button("Acknowledge the backup...") { show { gate.openAcknowledgment(passRun: passRun) } }
+        default:
+            EmptyView()
+        }
         Divider()
         Button("Refresh") {
             Task { await model.refresh() }
@@ -123,6 +148,24 @@ struct StatusMenuView: View {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")
+    }
+}
+
+extension StatusMenuView {
+    /// The gates the glance lists as waiting, each opened in the gate window.
+    var waitingGates: [WaitingGate] {
+        guard case .value(let items)? = model.state.current?.glance.gates else { return [] }
+        return items.compactMap { item in
+            if case .gate(let one) = item { return one }
+            return nil
+        }
+    }
+
+    /// Bring the gate window forward with `prepare` done.
+    func show(_ prepare: () -> Void) {
+        prepare()
+        openWindow(id: GateModel.windowId)
+        NSApplication.shared.activate(ignoringOtherApps: true)
     }
 }
 
