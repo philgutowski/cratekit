@@ -409,7 +409,7 @@ def test_apply_stops_at_the_gate_showing_the_digest_and_counts_and_writes_nothin
     assert shown["count"] == 1 and shown["rows"] == 1 and shown["decided"] == 0
     assert shown["values"] == {"vox": 1, "male vox": 1, "female vox": 0}
     assert shown["cut"] == 12.0
-    # Rows 1 and 2 of the fixture record files that are not there: named at the gate.
+    # Rows 1 and 2 of the fixture record files that are not there, counted at the gate.
     assert shown["collection"] == {"active": 3, "unresolved": 2, "unmapped": 0}, shown
     assert _carried(cfg, db_path) == set()
     assert session.records(cfg) == ()
@@ -543,10 +543,16 @@ def test_a_plan_whose_cut_alone_moved_is_stale_and_says_so():
     metadata_cli.assert_plan_unchanged(approved, {"digest": "aaaa", "items": []})
 
 
-def test_without_an_acknowledgment_apply_refuses_before_the_gate(ready):
+def test_without_an_acknowledgment_apply_refuses_before_the_gate(ready, monkeypatch):
     cfg, _audio, db_path = ready
     session.ack_path(cfg).unlink()
+    walked: list[int] = []
+    real = metadata_cli._survey
+    monkeypatch.setattr(metadata_cli, "_survey", lambda *a, **k: walked.append(1) or real(*a, **k))
     code, refused = drive(APPLY)
+    assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), refused
+    # Read before the plan is built, so no walk is spent on a refused apply.
+    assert walked == []
     assert refused["cause"]["reason"] == "backup-acknowledgment-missing", refused
     assert "gate" not in (refused["cause"].get("detail") or {})
     assert _carried(cfg, db_path) == set()
@@ -565,3 +571,27 @@ def test_a_hand_no_alone_adds_nothing_so_apply_asks_nothing(ready, monkeypatch):
     assert envelope["data"]["totals"]["written"] == 0
     assert gates.load(envelope["run_id"]).open_gate is None
     assert session.records(cfg) == ()
+
+
+def test_a_hand_no_beside_a_valued_row_still_asks_and_writes_only_the_value(ready, monkeypatch):
+    """The ordinary shape of a library with phone answers: one row decided No, one tagged."""
+    from cratekit.vocals import mytags
+
+    cfg, audio, db_path = ready
+    other = audio.with_name("other.flac")
+    shutil.copy2(audio, other)
+    engine = create_engine(f"sqlite:///{db_path}")
+    with Session(engine) as db_session:
+        db_session.add(
+            _row(tables.DjmdContent, ID="4", Title="other.flac", rb_local_deleted=0,
+                 FolderPath=locations.location_url(other))
+        )
+        db_session.commit()
+    engine.dispose()
+    monkeypatch.setattr(mytags, "hand_answers", lambda cfg, db: {"3": metadata_cli.HAND_NO})
+    shown = gated()["cause"]["detail"]["shown"]
+    assert shown["count"] == 2 and shown["decided"] == 1
+    code, applied = through_gate()
+    assert code == int(ExitCode.OK), applied
+    assert applied["data"]["totals"]["written"] == 2
+    assert _carried(cfg, db_path) == set()

@@ -521,8 +521,9 @@ def _facts(plan: Mapping[str, Any]) -> dict[str, Any]:
         "decided": totals["decided"],
         "cut": totals["cut"],
         "values": {name: values.get(name, 0) for name in (VALUE_VOX, VALUE_MALE, VALUE_FEMALE)},
-        # WHAT THE WALK COULD NOT READ is shown at the gate too, as ``analyze adopt``
-        # shows it, so a plan over part of the collection is never approved as whole.
+        # The rows the walk could not resolve to a file are counted at the gate too, as
+        # ``analyze adopt`` shows its unread rows; a file whose tags read as nothing
+        # is in no count (the tag readers fold a failed read into None).
         "collection": {key: totals[key] for key in ("active", "unresolved", "unmapped")},
     }
 
@@ -578,7 +579,7 @@ def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
 
     U1030, THE ORDER IS ``analyze adopt``'S: with ``--apply``, the backup
     acknowledgment first (R-733); the plan on a handle closed before the gate; a
-    plan that adds no value writes nothing and asks nothing; ``--apply`` stops at
+    plan that names no value writes nothing and asks nothing; ``--apply`` stops at
     :data:`CONFIRM_GATE`, explicit, so it takes no inline answer and is answered
     by ``crate run decide``, its digest the plan's; ``abort`` writes nothing;
     ``apply`` opens the database to write, takes the plan again on that handle
@@ -588,8 +589,9 @@ def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
     writing = bool(getattr(ctx.args, "apply", False))
     spec = confirm_gate(ctx.entry, CONFIRM_GATE, origin=_ORIGIN) if writing else None
     if writing:
-        # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE, so an approval is never
-        # asked for a write the session gates would refuse (R-733).
+        # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE, so a lapsed acknowledgment is
+        # met before an approval is asked (R-733); the session gates' other checks
+        # are still met after it.
         session.assert_backup_acknowledged(cfg)
     # Opened as the write will be, so a running rekordbox refuses before the gate.
     db = _open(cfg, writing=writing)
@@ -600,7 +602,7 @@ def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
     # A majority unmapped refuses plan and apply alike, before the gate (R-372).
     if refused is not None:
         return _refused_plan(ctx, plan, refused)
-    # A plan whose items add no value (a hand No alone) writes nothing: no gate.
+    # A plan whose items name no value (a hand No alone) writes nothing, so no gate.
     if spec is None or not any(item["values"] for item in plan["items"]):
         return ctx.envelope(data=plan, outcome=Outcome.OK)
     if ctx.gate.require(spec, plan=plan, context=_facts(plan)) != "apply":

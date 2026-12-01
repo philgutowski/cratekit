@@ -2524,8 +2524,10 @@ crate metadata mytags-vocals [--apply]
   the plan's digest and counts and takes no inline answer. Answer it with
   `crate run decide RUN_ID metadata.mytags-vocals.confirm apply --actor NAME`
   (or `abort`), then run `crate --run RUN_ID metadata mytags-vocals --apply`,
-  which plans again and writes nothing if the digest moved. A plan that adds
-  no value, none at all or a No vocals answer alone, asks nothing. Without
+  which plans again and writes nothing if the digest moved. A plan that names
+  no value, none at all or a No vocals answer alone, asks nothing; values
+  already on their rows are still shown and asked, and the apply counts them
+  `already`. Without
   a current backup acknowledgment `--apply` refuses before the gate.
 
 ### Build a set, master a recording

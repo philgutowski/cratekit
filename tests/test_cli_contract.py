@@ -1568,8 +1568,8 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "(U288). Driven in tests/test_sync_removed.py."
         ),
         "metadata.mytags-vocals.confirm": (
-            "asked only by --apply over a plan with an item, which needs a row whose file "
-            "carries a vocal reading or a hand answer; the sample passes no flag, so the plan "
+            "asked only by --apply over a plan naming a value, which needs a row whose file "
+            "carries a vocal reading or a hand Yes; the sample passes no flag, so the plan "
             "alone, OK with no gate (U1030). Driven in tests/test_metadata_cli.py."
         ),
         "swipe.apply.confirm": (
