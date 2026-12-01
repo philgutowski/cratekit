@@ -438,31 +438,6 @@ final class StatusTests: XCTestCase {
         XCTAssertEqual(second.lastGood?.at, Self.noon)
         XCTAssertEqual(second.failedAt, Self.noon.addingTimeInterval(60))
     }
-}
-
-private actor Counter {
-    private(set) var calls: [VerbCall] = []
-    func add(_ call: VerbCall) { calls.append(call) }
-}
-
-private actor Answers {
-    private var queued: [VerbResult]
-    init(_ queued: [VerbResult]) { self.queued = queued }
-    func next() -> VerbResult { queued.removeFirst() }
-}
-
-/// A clock that moves a minute each time it is read.
-private final class Clock: @unchecked Sendable {
-    private let lock = NSLock()
-    private var now: Date
-    init(start: Date) { now = start }
-    func tick() -> Date {
-        lock.lock()
-        defer { lock.unlock() }
-        let read = now
-        now = now.addingTimeInterval(60)
-        return read
-    }
 
     // MARK: the swipe facts (U1009)
 
@@ -515,5 +490,30 @@ private final class Clock: @unchecked Sendable {
                 XCTAssertEqual($0 as? GlanceError, .missing("glance.swipe.\(key)"))
             }
         }
+    }
+}
+
+private actor Counter {
+    private(set) var calls: [VerbCall] = []
+    func add(_ call: VerbCall) { calls.append(call) }
+}
+
+private actor Answers {
+    private var queued: [VerbResult]
+    init(_ queued: [VerbResult]) { self.queued = queued }
+    func next() -> VerbResult { queued.removeFirst() }
+}
+
+/// A clock that moves a minute each time it is read.
+private final class Clock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var now: Date
+    init(start: Date) { now = start }
+    func tick() -> Date {
+        lock.lock()
+        defer { lock.unlock() }
+        let read = now
+        now = now.addingTimeInterval(60)
+        return read
     }
 }

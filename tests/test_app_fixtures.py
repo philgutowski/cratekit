@@ -166,9 +166,9 @@ RUNNING_JOB = "job-fixture-running"
 
 def _held_clock(patch: pytest.MonkeyPatch) -> None:
     """``crate status`` reads its clock in two places; both read :data:`STATUS_NOW`."""
-    from cratekit.cli import doctor
+    from cratekit.cli import status
 
-    patch.setattr(doctor, "_run_report", functools.partial(doctor._run_report, now=STATUS_NOW))
+    patch.setattr(status, "_run_report", functools.partial(status._run_report, now=STATUS_NOW))
     real = status_glance.glance
     patch.setattr(status_glance, "glance", lambda cfg, **kw: real(cfg, now=STATUS_NOW, **kw))
 
@@ -291,6 +291,34 @@ def status_fail(library: Path) -> dict[str, Any]:
     return document
 
 
+def status_swipes_waiting(library: Path) -> dict[str, Any]:
+    """A phone's answers held by an unattended apply that found rekordbox open (U1009)."""
+    import dataclasses
+
+    from cratekit.swipe import store as swipe_store
+    from tests.test_swipe_status import answer, applied
+
+    def prepare(patch: pytest.MonkeyPatch) -> None:
+        _backed_up()
+        cfg = config.load()
+        if not swipe_store.store_path(cfg).exists():
+            with swipe_store.open_store(cfg) as held:
+                done = answer(held, "phone-1", "dislike")
+                applied(held, done, "run-fixture-apply", at=(STATUS_NOW - DAY).isoformat())
+                for _ in range(2):
+                    answer(held, "phone-1", "dislike")
+                swipe_store.record_run(
+                    held, swipe_store.UnattendedRun(outcome="waiting", reason="rekordbox-running"))
+        real = status_glance.swipe
+        patch.setattr(status_glance, "swipe", lambda cfg: real(dataclasses.replace(
+            cfg, swipe=dataclasses.replace(cfg.swipe, auto_apply=True))))
+
+    document = status_of(prepare, status_glance.SWIPES_WAITING)
+    swipe = document["data"]["summary"]["glance"]["swipe"]
+    assert swipe["waiting"] == {"phone-1": 2} and swipe["last_apply"]["removed"] == 1, swipe
+    return document
+
+
 SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "doctor": doctor_on_a_green_machine,
     "gate_refusal": gate_refusal_with_its_screen,
@@ -299,6 +327,7 @@ SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "status_gate": status_gate,
     "status_running": status_running,
     "status_backup_due": status_backup_due,
+    "status_swipes_waiting": status_swipes_waiting,
     "status_fail": status_fail,
 }
 
