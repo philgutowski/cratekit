@@ -11,7 +11,9 @@ moves with the file when routing moves it and needs no store of its own.
 
 AN UNREADABLE MARK IS READ AS A MARK. A file whose tags cannot be read is not a
 file that holds none (``core.tags.TagReadFailed``), and a sweep that read the
-failure as absence would write over a value a person set.
+failure as absence would write over a value a person set. A writer may ask
+:func:`read_mark` instead, to tell the two apart: ``analyze restamp`` fails an
+unreadable file rather than report it set by hand (U1024), and writes neither.
 
 A later hand set field joins :data:`MARKS` and nothing else changes here. The
 energy level joined it with U1024: a phone's band answer applied by ``swipe
