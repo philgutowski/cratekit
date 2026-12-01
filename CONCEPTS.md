@@ -265,7 +265,9 @@ the account, its closed and resumable account jobs retired (R-2140). SURVIVES ro
   failing its items (`account_binding.parks`, which the outbound and label
   workers ask through `account_binding.parking`, which also parks a session
   the provider rejects at the open, or none stored, R-2163, and one it rejects
-  on a heart or an add after the open, R-2191).
+  as dead, a 401, on a heart or an add after the open, R-2191, where a 403
+  alone fails that item, R-2236, and a provider not reached at the open,
+  R-2192).
 - **Adopted**: the account state a library already held when it was bound,
   named in the record. Nothing proved it was that account's, so rebind may
   release an adopted binding over it, the way back from a wrong first login.

@@ -4541,3 +4541,89 @@ phone for two weeks. Not measured on a real library.
 
 **Closes when:** the phone keeps its loaded deck across a reload, or the
 service learns which dealt tracks a phone dropped unseen. Ledger only.
+
+---
+
+## R-2250. A login that fails for a reason that is not an answer from the provider now parks its job as an outage
+
+**Found:** at the review of #1172, R-2192, 2026-12-01.
+
+**The mechanism.** `provider_session._login` reads any login exception the
+provider did not answer as a rejection as `ProviderUnavailable`, so a defect
+in the client (a `TypeError`, say) becomes the run scoped
+`unavailable-transient` that R-2192 now parks. The job blocks with
+`retry-later` and a message saying the provider could not be reached; each
+resume spends one login and meets the same defect. Before R-2192 the same
+defect failed every item.
+
+**Measured cost.** Driven by the reviewer with a fake client raising
+`TypeError` from its login: BLOCKED, `retry-later`. No real client was
+driven to raise one.
+
+**Closes when:** `_login` tells an exception that carries no answer and no
+network failure from an outage, and reports it as an internal defect.
+Ledger only: the classification predates R-2192.
+
+---
+
+## R-2251. An outage on a heart or an add after the open fails each item for good, and the job cannot be retried
+
+**Found:** at the review of #1172, R-2192, 2026-12-01.
+
+**The mechanism.** `account.provider_failure` (`modules/outbound/account.py`)
+turns a provider failure on one item's write into an item scoped
+`unavailable-transient` with `retryable` left false, though its message says
+to resume the job to retry the item. A provider that goes down after the open
+fails every remaining item that way; the job ends failed with no evidence of
+success, and `jobs.retry` refuses it as `job-not-retryable`. R-2192 parks only
+the outage met at the open.
+
+**Measured cost.** Driven by the reviewer with a stub raising
+`provider_failure` on each of three hearts: every item failed and the retry
+was refused, the same on base. Not driven against a live outage.
+
+**Closes when:** an outage after the open either parks the job as R-2191
+parks a rejection, or marks the item retryable so the resume its message
+names can run it. Ledger only: a rare, base behaviour, outside this card.
+
+---
+
+## R-2252. A 403 on an export's batch add fails every track of that batch, not the one the provider refused
+
+**Found:** at the review of R-2236, #1183, 2026-12-01.
+
+**The mechanism.** The export worker adds a batch of up to 100 planned tracks
+in one `outbound_export.apply`, and a failure of that call is every planned
+track's outcome (`export/cli.py`, the batch's `except`). Since R-2236 a 403
+alone on the add fails rather than parks, so a 403 about one track in the
+batch fails the whole batch, as it did before R-2191; a 403 during a track's
+planning fails that track alone.
+
+**Measured cost.** Not driven against the real provider: whether it answers
+403 for a whole add because of one track is unknown. The fake account's add
+answering 403 every time fails all three tracks of a three track export.
+
+**Closes when:** a refused batch add is retried track by track, or the real
+provider is shown never to refuse a whole add for one track. Ledger only.
+
+---
+
+## R-2253. A write's 403 alone still says the session was rejected and costs the next item a login
+
+**Found:** at the review of R-2236, #1183, 2026-12-01.
+
+**The mechanism.** `account.provider_failure` keeps the reason
+`credential-missing`, the remedy `reauthenticate-provider` and the message
+"rejected the session" for a 403 alone, now marked `refused: item` and failed
+rather than parked, and still drops the held adapter, so the next item logs
+in again. The card's conservative call kept the cause's shape, so a 403 that
+really is a dead session still sends the person to renew it.
+
+**Measured cost.** A person whose one heart the provider refuses is told to
+renew a session that may not be dead, and resuming the job says it cannot
+succeed. Each refused item costs one extra login. Driven by the review with
+the fake account; the wording on the real provider was not.
+
+**Closes when:** a write's 403 alone carries its own reason and remedy (the
+item refused, nothing to renew) and keeps the held session, or the real
+provider's 403 on a write is shown to mean a dead session. Ledger only.
