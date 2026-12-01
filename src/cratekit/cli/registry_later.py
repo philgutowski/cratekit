@@ -1010,6 +1010,30 @@ LATER_VERBS: tuple[Entry, ...] = (
         doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
     ),
     Entry(
+        name="swipe.apply",
+        summary=(
+            "take each disliked track swipe plan offers out of the rekordbox collection, "
+            "its file into the Trash and its version tombstoned, rehearsed first and behind a gate"
+        ),
+        module="cratekit.swipe.apply_cli", builder="build_apply", handler_key="swipe.apply",
+        module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
+        #: U991. The collection, as ``sync removed`` writes it, then the files,
+        #: as ``delete review`` moves them: into the Trash, never unlinked.
+        writes=frozenset({"db_tree", "db_metadata", "files"}), destructive=True,
+        doctor_checks=(
+            "library.mounted", "library.identity", "library.trash", "rekordbox.closed",
+            "rekordbox.pins",
+        ),
+        gates=(
+            GateSpec(
+                name="swipe.apply.confirm", options=("apply", "abort"),
+                prompt="Take these disliked tracks out of the collection and into the Trash?",
+                #: Explicit (R34): a removal from the collection and a move to the Trash.
+                explicit=True, digest_source="plan",
+            ),
+        ),
+    ),
+    Entry(
         name="swipe.playlists",
         summary="list the library's playlist tree with live track counts, from a copy",
         module="cratekit.swipe.deal_cli", builder="build_playlists",

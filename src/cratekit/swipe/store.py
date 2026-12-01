@@ -71,6 +71,19 @@ _SCHEMA = (
         PRIMARY KEY (phone, content_id)
     )
     """,
+    # U991. Each version a dislike took out of the collection, to come off the
+    # account's playlists (U1001). Additive, so the store keeps schema 1.
+    """
+    CREATE TABLE IF NOT EXISTS off_account (
+        arrival INTEGER PRIMARY KEY REFERENCES answers (arrival),
+        content_id TEXT NOT NULL,
+        artist TEXT NOT NULL,
+        title TEXT NOT NULL,
+        location TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        recorded_at TEXT NOT NULL
+    )
+    """,
 )
 
 #: What a reply says of each answer in a batch.
@@ -358,6 +371,61 @@ def settle(store: AnswerStore, arrivals: Iterable[int], state: State, reason: st
     """
     with store.immediate() as conn:
         _move(conn, arrivals, State(state), reason)
+
+
+@dataclass(frozen=True, slots=True)
+class OffAccount:
+    """One version a dislike took out of the collection, to come off the account's playlists (U991).
+
+    Written beside the answer's move to ``applied``, in one transaction, and
+    read by the step of the sync pass that takes it off the account (U1001).
+    ``session_id`` is the removal's record, which names every column of the row.
+    """
+
+    arrival: int
+    content_id: str
+    artist: str
+    title: str
+    location: str
+    session_id: str
+
+
+def settle_pass(
+    store: AnswerStore,
+    *,
+    applied: Sequence[OffAccount],
+    settled: Sequence[tuple[int, State, str]],
+    now: str,
+) -> None:
+    """Settle one ``swipe apply`` pass whole: each applied answer with its version's record,
+    each other with its state and reason. All or none, so a stopped pass settles nothing."""
+    with store.immediate() as conn:
+        _move(conn, (one.arrival for one in applied), State.APPLIED, "")
+        for arrival, state, reason in settled:
+            _move(conn, (arrival,), state, reason)
+        conn.executemany(
+            "INSERT INTO off_account (arrival, content_id, artist, title, location, session_id, "
+            "recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                (one.arrival, one.content_id, one.artist, one.title, one.location, one.session_id, now)
+                for one in applied
+            ],
+        )
+
+
+def off_account(store: AnswerStore) -> tuple[OffAccount, ...]:
+    """Every version a dislike took out of the collection, in arrival order."""
+    rows = store.conn.execute(
+        "SELECT arrival, content_id, artist, title, location, session_id FROM off_account "
+        "ORDER BY arrival"
+    )
+    return tuple(
+        OffAccount(
+            arrival=int(row["arrival"]), content_id=row["content_id"], artist=row["artist"],
+            title=row["title"], location=row["location"], session_id=row["session_id"],
+        )
+        for row in rows
+    )
 
 
 def _dealt(conn: sqlite3.Connection) -> tuple[deck.Dealt, ...]:

@@ -939,13 +939,7 @@ def apply_removed(
     names every row removed, so ``restore list`` names them and ``crate delete
     review`` offers their files (R-1037).
     """
-    watched = [Path(root) for root in analysis_roots]
-    if not watched:
-        raise ValueError(
-            "analysis_roots is empty, so the analysis-file watch would watch nothing "
-            "and this session would report itself clean whatever happened to the "
-            "library's grids; name the roots this write could touch"
-        )
+    watched = watched_roots(analysis_roots)
     again = plan_removed(
         cfg,
         db,
@@ -968,7 +962,6 @@ def apply_removed(
     offered = plan.offered
     if not offered:
         return Removed(session_id="", rows=(), deleted={}, sequence=None)
-    convergence.assert_tree_writable(cfg, db, declared.intake.id, registry)
     about = {
         one.content_id: {
             "artist": one.artist,
@@ -978,14 +971,60 @@ def apply_removed(
         }
         for one in offered
     }
+    done = commit_removal(
+        cfg,
+        db,
+        [one.content_id for one in offered],
+        about=about,
+        workflow=WORKFLOW,
+        intake_tree=declared.intake.id,
+        registry=registry,
+        analysis_roots=watched,
+    )
+    return replace(done, rows=offered)
+
+
+def watched_roots(analysis_roots: Iterable[Path | str]) -> list[Path]:
+    """The analysis roots a removal's session watches, refusing none."""
+    watched = [Path(root) for root in analysis_roots]
+    if not watched:
+        raise ValueError(
+            "analysis_roots is empty, so the analysis-file watch would watch nothing "
+            "and this session would report itself clean whatever happened to the "
+            "library's grids; name the roots this write could touch"
+        )
+    return watched
+
+
+def commit_removal(
+    cfg: config.Config,
+    db: Any,
+    content_ids: Sequence[str],
+    *,
+    about: Mapping[str, Mapping[str, Any]],
+    workflow: str,
+    intake_tree: str,
+    registry: tree_registry.Registry,
+    analysis_roots: Iterable[Path | str],
+) -> Removed:
+    """Take the named rows out of the collection in one guarded commit, and read it back.
+
+    THE ONE REMOVAL PATH, shared by ``sync removed`` and ``swipe apply`` (U991):
+    the session gates, the capture, rekordbox's own Remove from Collection, the
+    deletion pass's first position, the record under ``workflow`` naming every
+    row with what ``about`` says of it, and the read back from SQL. The caller
+    has already planned again on this handle. ``rows`` is the caller's to fill.
+    """
+    watched = watched_roots(analysis_roots)
+    convergence.assert_tree_writable(cfg, db, intake_tree, registry)
     with (
         session.assert_gates(
-            cfg, workflow=WORKFLOW, analysis_roots=watched, keep=session.Keep.RECORD
+            cfg, workflow=workflow, analysis_roots=watched, keep=session.Keep.RECORD
         ) as gates,
         rb_writer.commit_witness(db) as witness,
     ):
         record, capture = trees.attached_capture(gates, cfg, db)
-        removal = rb_writer.CollectionRemoval.prepare(db, [one.content_id for one in offered])
+        removal = rb_writer.CollectionRemoval.prepare(db, list(content_ids))
         first = _first_deletion_position(cfg, db)
         try:
             removal.commit()
@@ -1012,7 +1051,7 @@ def apply_removed(
         session_id = record.session_id
     return Removed(
         session_id=session_id,
-        rows=offered,
+        rows=(),
         deleted=dict(removal.deleted),
         sequence=sequence,
         renumbered=len(removal.renumbered),
@@ -1081,7 +1120,7 @@ __all__ = [
     "COLLECTION", "EMPTY", "GONE", "HEARTS", "HELD_BEFORE", "IN_YOURS", "KEPT", "LEFT",
     "NOT_THIS_PASS", "OFFERED", "ON_ANOTHER", "PARTIAL_READ", "READ", "SHORT", "UNMEASURED",
     "UNREADABLE", "Answer", "Downloaded", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
-    "account_listing", "apply_removed", "downloaded", "identity", "in_yours", "job_playlists",
+    "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists",
     "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording",
-    "recorded_twins", "removals", "synced", "tree_nodes"
+    "recorded_twins", "removals", "synced", "tree_nodes", "watched_roots"
 ]

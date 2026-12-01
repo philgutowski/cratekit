@@ -1,0 +1,366 @@
+"""What ``crate swipe apply`` does with each row's standing dislike, in the order that makes a stopped run safe (U991).
+
+THE PLAN IS ``swipe plan``'s (U990), with one more answer: a dislike whose row a
+recorded ``swipe apply`` removal took out FOR THAT VERY ANSWER is to FINISH,
+since a run that stopped after its removal committed owes the rest. One digest
+covers both, and the gate binds it.
+
+THE ORDER, each step one the next run can tell it reached:
+
+1. the offered rows leave the collection through ``sync removed``'s guarded
+   commit (:func:`cratekit.sync.removed.commit_removal`), its session record
+   naming each row with the answer that removed it;
+2. each removed or finishing row's file goes to its volume's Trash and its
+   version is tombstoned, through the deletion pass's own plan and checks
+   (:func:`cratekit.deletion.run.finish_removed`); a file the move refuses stays
+   where it is and is said, and ``delete review`` offers it as any removed row's;
+3. the answers are settled in one transaction: each applied one with the record
+   of its version to come off the account's playlists, each kept or no effect
+   one with its reason. A ``left`` answer stays waiting.
+
+A run that stops after step 1 or 2 plans again, finds those rows gone and
+named, and finishes them. NOTHING IS UNLINKED, by any path here.
+
+THE REHEARSAL (:func:`rehearse`) applies the removal to a scratch area's copy of
+the database first, the library state redirected, and refuses unless the plan
+made there equals the live one; the live database is witnessed untouched before
+and after.
+
+Layer: modules. The verb hands :func:`plan_apply` a read only copy and
+:func:`apply` a handle opened to write.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any
+
+from cratekit.cli.output import digest_of, timestamp
+from cratekit.core import config, rb_writer, session, taxonomy, tree_registry
+from cratekit.core.cause import CratekitError, refuse
+from cratekit.intake import rehearsal
+from cratekit.swipe import answers, plan, store
+from cratekit.sync import removed
+
+_ORIGIN = ("swipe", "apply")
+
+#: The workflow a removal's session record names, read back by :func:`removed_by_swipe`.
+WORKFLOW = "swipe-apply"
+
+#: The action a row a stopped run removed gets, and why.
+FINISH = "finish"
+STOPPED = "removed by a swipe apply that stopped before it finished"
+
+#: Who the deletion pass's records and the tombstones name.
+ACTOR = "swipe-apply"
+
+
+@dataclass(frozen=True, slots=True)
+class ApplyPlan:
+    """The swipe plan, the rows a stopped run left to finish, and one digest over both."""
+
+    swiped: plan.SwipePlan = field(default_factory=plan.SwipePlan)
+    finishing: tuple[plan.Planned, ...] = ()
+    #: The removal session that took each finishing row, by arrival.
+    sessions: Mapping[int, str] = field(default_factory=dict)
+    digest: str = ""
+
+    @property
+    def offered(self) -> tuple[plan.Planned, ...]:
+        return self.swiped.offered
+
+    @property
+    def settled(self) -> tuple[plan.Planned, ...]:
+        """The kept and no effect answers settled with their reason, finishing rows apart."""
+        finishing = {one.arrival for one in self.finishing}
+        return tuple(
+            one
+            for one in self.swiped.answers
+            if one.answer in (plan.KEPT, plan.NO_EFFECT) and one.arrival not in finishing
+        )
+
+    @property
+    def anything(self) -> bool:
+        """Whether a row leaves the collection or a removed one is finished: all a pass writes for."""
+        return bool(self.offered or self.finishing)
+
+    def action(self, one: plan.Planned) -> str:
+        """The answer as the screen shows it."""
+        return FINISH if one.arrival in self.sessions else one.answer
+
+
+def identity(planned: ApplyPlan) -> dict[str, Any]:
+    """What the digest covers: the swipe plan's own, and each finishing answer with its session."""
+    return {
+        "kind": "swipe-apply",
+        "plan": plan.identity(planned.swiped),
+        "finishing": [
+            {"arrival": one.arrival, "content_id": one.content_id, "session": planned.sessions[one.arrival]}
+            for one in planned.finishing
+        ],
+    }
+
+
+def removed_by_swipe(records: Iterable[session.SessionRecord]) -> dict[int, tuple[str, str]]:
+    """Each answer a recorded ``swipe apply`` removal took a row out for: arrival to (row, session).
+
+    Only a removal that landed is recorded under the key, so a refused one names nothing.
+    """
+    named: dict[int, tuple[str, str]] = {}
+    for record in records:
+        if record.workflow != WORKFLOW:
+            continue
+        recorded = record.detail.get(rb_writer.RECORDED_REMOVALS_KEY) or {}
+        for row in recorded.get("rows") or ():
+            arrival = row.get("arrival")
+            if isinstance(arrival, int) and row.get("content_id"):
+                named[arrival] = (str(row["content_id"]), record.session_id)
+    return named
+
+
+def plan_apply(
+    cfg: config.Config,
+    db: Any,
+    *,
+    declared: taxonomy.Taxonomy,
+    registry: tree_registry.Registry,
+    records: Sequence[session.SessionRecord],
+    dislikes: Sequence[answers.Recorded],
+) -> ApplyPlan:
+    """The swipe plan, and each no effect answer a stopped run's removal names, to finish. Reads only."""
+    swiped = plan.plan_swipe(
+        cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes
+    )
+    named = removed_by_swipe(records)
+    finishing = tuple(
+        one
+        for one in swiped.answers
+        if one.answer == plan.NO_EFFECT and named.get(one.arrival, ("",))[0] == one.content_id
+    )
+    unsigned = ApplyPlan(
+        swiped=swiped,
+        finishing=finishing,
+        sessions={one.arrival: named[one.arrival][1] for one in finishing},
+    )
+    return replace(unsigned, digest=digest_of(identity(unsigned)))
+
+
+def _remove(
+    cfg: config.Config,
+    db: Any,
+    planned: ApplyPlan,
+    *,
+    declared: taxonomy.Taxonomy,
+    registry: tree_registry.Registry,
+    analysis_roots: Iterable[Path | str],
+) -> removed.Removed:
+    """Step 1: the offered rows out of the collection, each named with the answer that removed it."""
+    about = {
+        one.content_id: {
+            "artist": one.dealt.artist,
+            "title": one.dealt.title,
+            "file": one.dealt.location,
+            "arrival": one.arrival,
+            "phone": one.dealt.phone,
+            "answer": one.dealt.answer_id,
+        }
+        for one in planned.offered
+    }
+    return removed.commit_removal(
+        cfg,
+        db,
+        list(about),
+        about=about,
+        workflow=WORKFLOW,
+        intake_tree=declared.intake.id,
+        registry=registry,
+        analysis_roots=analysis_roots,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Applied:
+    """What one pass did: the removal, the files, and the answers it settled."""
+
+    removal: removed.Removed | None = None
+    #: The deletion pass's account of each removed row's file.
+    files: Any = None
+    applied: tuple[plan.Planned, ...] = ()
+    settled: tuple[plan.Planned, ...] = ()
+
+
+def _reason(one: plan.Planned) -> str:
+    return f"{one.why}: {', '.join(one.kept_by)}" if one.kept_by else one.why
+
+
+def apply(
+    cfg: config.Config,
+    db: Any,
+    approved: str,
+    *,
+    held: store.AnswerStore,
+    declared: taxonomy.Taxonomy,
+    registry: tree_registry.Registry,
+    records: Sequence[session.SessionRecord],
+    dislikes: Sequence[answers.Recorded],
+    analysis_roots: Iterable[Path | str],
+    home: Path | None = None,
+) -> Applied:
+    """Plan again on this handle, refuse a moved digest, then remove, finish the files, and settle.
+
+    THE PLAN IS TAKEN AGAIN ON THE WRITE HANDLE, since the approved one was read
+    on a copy: a moved digest refuses with nothing written. With nothing to
+    remove or finish, nothing is written, the answers included.
+    """
+    again = plan_apply(
+        cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes
+    )
+    if again.digest != approved:
+        raise refuse(
+            "decision-stale",
+            "the collection, its playlists or the phones' answers are not as the approved "
+            "plan read them, so nothing was written; run it again and approve what it shows now",
+            origin=_ORIGIN,
+            detail={"approved": approved, "now": again.digest},
+        )
+    if not again.anything:
+        return Applied()
+    removal = (
+        _remove(cfg, db, again, declared=declared, registry=registry, analysis_roots=analysis_roots)
+        if again.offered
+        else None
+    )
+    from cratekit.deletion import run as deletion_run
+
+    done = (*again.offered, *again.finishing)
+    files = deletion_run.finish_removed(
+        cfg, db, [one.content_id for one in done], actor=ACTOR, home=home
+    )
+    sessions = {
+        **again.sessions,
+        **{one.arrival: removal.session_id for one in again.offered if removal is not None},
+    }
+    store.settle_pass(
+        held,
+        applied=[
+            store.OffAccount(
+                arrival=one.arrival,
+                content_id=one.content_id,
+                artist=one.dealt.artist,
+                title=one.dealt.title,
+                location=one.dealt.location,
+                session_id=sessions[one.arrival],
+            )
+            for one in done
+        ],
+        settled=[(one.arrival, answers.State(one.answer), _reason(one)) for one in again.settled],
+        now=timestamp(),
+    )
+    return Applied(removal=removal, files=files, applied=done, settled=again.settled)
+
+
+# The rehearsal
+
+
+def _rehearse_in(
+    cfg: config.Config,
+    area: rehearsal.Area,
+    live: ApplyPlan,
+    *,
+    declared: taxonomy.Taxonomy,
+    registry: tree_registry.Registry,
+    records: Sequence[session.SessionRecord],
+    dislikes: Sequence[answers.Recorded],
+    analysis_roots: Iterable[Path | str],
+) -> dict[str, Any]:
+    """Plan on the area's copy, compare, remove there with the state redirected, check the copy."""
+    db = rb_writer.open_db(area.database, require_closed=True, cfg=area.cfg)
+    try:
+        # THE LIVE CONFIGURATION PLANS, so the two plans differ only in the database.
+        there = plan_apply(
+            cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes
+        )
+        if there.digest != live.digest:
+            differ = rehearsal.differing(
+                rehearsal.lines(identity(there)), rehearsal.lines(identity(live))
+            )
+            raise refuse(
+                "decision-stale",
+                f"the plan made on the rehearsal's copy of the database is not the live plan "
+                f"in {len(differ)} line(s), so nothing was applied there or to the library; a "
+                f"line only the copy's plan has is marked -, one only the live plan has +: "
+                + "; ".join(differ[:5]),
+                origin=_ORIGIN,
+                detail={"live": live.digest, "rehearsed": there.digest, "differs": differ},
+            )
+        with rehearsal.redirected(area):
+            done = _remove(
+                area.cfg, db, there, declared=declared, registry=registry,
+                analysis_roots=analysis_roots,
+            )
+    finally:
+        rb_writer.close_db(db)
+    if not rb_writer.integrity_ok(area.database):
+        raise refuse(
+            "snapshot-integrity-failed",
+            f"the database copy {area.database} fails SQLite's integrity check after the "
+            f"rehearsal's removal, so nothing was written to the library",
+            origin=_ORIGIN,
+            detail={"database": str(area.database)},
+        )
+    return {
+        "run": area.run_id,
+        "digest": there.digest,
+        "removed": len(there.offered),
+        "rows deleted": sum(done.deleted.values()),
+        "memberships renumbered": done.renumbered,
+        "integrity": "ok",
+    }
+
+
+def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -> dict[str, Any]:
+    """Apply the live plan's removal to a scratch area's copy first; any failure or difference refuses.
+
+    NOTHING LIVE IS WRITTEN, witnessed before and after. A pass that removes no
+    row has nothing to rehearse and says so. A failure keeps the area and names it.
+    """
+    if not live.offered:
+        return {"rehearsed": False, "why": "no row leaves the collection on this pass"}
+    before = rehearsal.witness(cfg, ())
+    area = rehearsal.open_area(cfg, run_id)
+    kept = [str(path) for path in area.paths]
+    try:
+        facts = _rehearse_in(cfg, area, live, **planned)
+    except CratekitError as exc:
+        rehearsal.assert_untouched(before, kept=area.paths)
+        inner = exc.cause
+        raise refuse(
+            inner.reason,
+            f"{inner.message}; the rehearsal stopped before anything live was written, and "
+            f"its area is kept at {', '.join(kept)}",
+            remedy=inner.remediation.remedy,
+            steps=inner.remediation.steps,
+            origin=_ORIGIN,
+            detail={**dict(inner.detail), "rehearsal_area": kept},
+            inner=inner,
+        ) from exc
+    except Exception as exc:
+        rehearsal.assert_untouched(before, kept=area.paths)
+        raise refuse(
+            "internal-error",
+            f"the rehearsal failed ({exc}) before anything live was written; its area is "
+            f"kept at {', '.join(kept)}",
+            origin=_ORIGIN,
+            detail={"rehearsal_area": kept},
+        ) from exc
+    rehearsal.assert_untouched(before, kept=area.paths)
+    rehearsal.remove(area)
+    return {"rehearsed": True, **facts, "area removed": True}
+
+
+__all__ = [
+    "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "identity",
+    "plan_apply", "rehearse", "removed_by_swipe",
+]
