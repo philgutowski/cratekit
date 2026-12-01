@@ -1,0 +1,94 @@
+name = "u987"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_intro_guard"
+description = "_drop_frame: take a dip before the intro holds full as the breakdown"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''        if first < intro_end or past - first < dip_min:'''
+new = '''        if past - first < dip_min:'''
+
+[[rows]]
+id = "M2_dip_length_guard"
+description = "_drop_frame: take a short drop out as a breakdown"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''        if first < intro_end or past - first < dip_min:'''
+new = '''        if first < intro_end:'''
+
+[[rows]]
+id = "M3_hold_guard"
+description = "_held: count any run near full as held, however short"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''        if first >= after and (past - first >= frames or past == total):'''
+new = '''        if first >= after:'''
+
+[[rows]]
+id = "M4_lead_direction"
+description = "clip_start: start the clip ten seconds after the drop rather than before"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''        start = _clamped(drop * FRAME_SECONDS - LEAD_SECONDS, duration)'''
+new = '''        start = _clamped(drop * FRAME_SECONDS + LEAD_SECONDS, duration)'''
+
+[[rows]]
+id = "M5_clamp_end"
+description = "_clamped: let a clip run past the track's end"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''    return float(min(max(start, 0.0), duration - CLIP_SECONDS))'''
+new = '''    return float(max(start, 0.0))'''
+
+[[rows]]
+id = "M6_whole_guard"
+description = "clip_start: drop the whole track answer for a track no longer than a clip"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''    if duration <= CLIP_SECONDS:
+        return ClipStart(start=0.0, length=duration, rule=RULE_WHOLE)'''
+new = '''    if False:
+        return ClipStart(start=0.0, length=duration, rule=RULE_WHOLE)'''
+
+[[rows]]
+id = "M7_loudest_middle"
+description = "_loudest_start: let the loudest window start anywhere from the track's start"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''    lowest = int(np.ceil(LOUDEST_FROM * duration / FRAME_SECONDS))'''
+new = '''    lowest = 0'''
+
+[[rows]]
+id = "M8_low_weight"
+description = "energy_curve: weigh the low end like the rest of the spectrum"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''    weights = np.where(freqs < LOW_CUTOFF_HZ, LOW_WEIGHT, 1.0)'''
+new = '''    weights = np.where(freqs < LOW_CUTOFF_HZ, 1.0, 1.0)'''
+
+[[rows]]
+id = "M9_drop_step_back"
+description = "_drop_frame: leave the drop where the smoothed curve found it, up to a second late"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''        while drop > 0 and level[drop - 1] >= full - FULL_DB:'''
+new = '''        while False:'''
+
+[[rows]]
+id = "M10_channels_last"
+description = "_mono: read channels last audio as thousands of one sample channels"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''    if y.ndim == 2 and y.shape[0] > y.shape[1]:'''
+new = '''    if False:'''
