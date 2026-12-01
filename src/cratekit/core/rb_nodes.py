@@ -497,15 +497,19 @@ def ensure_my_tag_value(db: Any, category_name: str, value_name: str) -> Any:
 
 
 def add_my_tag(db: Any, value_row: Any, content_id: str) -> bool:
-    """Associate a track with a tag value when absent. True when it inserted."""
+    """Associate a track with a tag value when absent. True when it inserted.
+
+    AN ASSOCIATION MARKED REMOVED IS NOT PRESENT (R-2277, as R-758 says of a
+    membership): it reads the marker as :mod:`cratekit.write.vox_tag` reads it,
+    so a tag :func:`remove_my_tags` took off comes back when asked for, as a
+    fresh row, the marked one left as it is. A row that cannot say refuses.
+    """
     from uuid import uuid4
 
     from pyrekordbox.db6 import tables
 
-    existing = db.get_my_tag_songs(
-        MyTagID=str(value_row.ID), ContentID=str(content_id)
-    ).first()
-    if existing is not None:
+    existing = db.get_my_tag_songs(MyTagID=str(value_row.ID), ContentID=str(content_id))
+    if any(not _writer().my_tag_link_removed(row) for row in existing):
         return False
     db.add(
         tables.DjmdSongMyTag.create(
@@ -517,3 +521,26 @@ def add_my_tag(db: Any, value_row: Any, content_id: str) -> bool:
         )
     )
     return True
+
+
+def remove_my_tags(db: Any, value_rows: Iterable[Any], content_id: str) -> list[str]:
+    """Mark each live association of one track with the given tag values removed. Returns their ids.
+
+    THE ONE REMOVAL OF A MY TAG, AND IT IS A SOFT DELETE (R-2277), as a
+    membership's is (R-758): the marker set and ``updated_at`` now, the row
+    kept. A value the track does not carry is skipped. DOES NOT COMMIT: the
+    caller commits through :func:`commit_guarded` naming the link table in
+    ``untags``, and only the vocal My Tag write does.
+    """
+    from datetime import datetime
+
+    now = datetime.now()
+    removed: list[str] = []
+    for value in value_rows:
+        for row in list(db.get_my_tag_songs(MyTagID=str(value.ID), ContentID=str(content_id))):
+            if _writer().my_tag_link_removed(row):
+                continue
+            setattr(row, _writer().SOFT_DELETE_COLUMN, 1)
+            row.updated_at = now
+            removed.append(str(row.ID))
+    return removed
