@@ -89,7 +89,8 @@ def test_the_answers_body_is_the_batch_parse_batch_reads() -> None:
     batch = [{**base, "id": f"a{i}", "kind": kind, **({"value": value} if value else {})}
              for i, (kind, value) in enumerate([
                  ("like", ""), ("dislike", ""), ("skip", ""), ("favorite", ""),
-                 ("vocals", "yes"), ("vocals", "no"), ("genre", "verified"), ("genre", "Techno")])]
+                 ("vocals", "yes"), ("vocals", "no"), ("genre", "verified"), ("genre", "Techno"),
+                 ("energy", "low"), ("energy", "medium"), ("energy", "high")])]
     assert all(set(one) <= fields for one in batch)
     read = answers.parse_batch(json.dumps({"version": CONTRACT["version"], "answers": batch}),
                                lambda genre: genre == "Techno")
@@ -100,7 +101,7 @@ def test_the_deal_item_is_the_deal_verbs_item_plus_its_addresses() -> None:
     item = set(CONTRACT["routes"]["deal"]["reply"]["tracks"][0])
     verb = (ROOT / "src" / "cratekit" / "swipe" / "deal_cli.py").read_text(encoding="utf-8")
     facts = set(re.findall(r'"(\w+)": str\(getattr\(row', verb))
-    extra = set(re.findall(r'^\s+"(\w+)": (?:_model_vocals|hand\.|content_id in)', verb, re.M))
+    extra = set(re.findall(r'^\s+"(\w+)": (?:_model_vocals|hand\.|content_id in|band,|split,)', verb, re.M))
     assert facts and extra
     assert item == {"content_id"} | facts | extra | {"clip", "cover"}
 
@@ -218,9 +219,87 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U996: the pack offline and the read back.
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
         "cleared_pack", "two_phones", "rapid_swipes",
+        # U1021: Keep and Delete, the quick undo, and pause.
+        "keep_delete_words", "quick_undo", "quick_undo_guards", "quick_undo_expires", "quick_undo_next_swipe",
+        "pause_holds", "hidden_pauses", "lock_screen_pause",
+        # U1022: packing for a flight.
+        "flight_pack", "fill_stops", "genres_offline", "source_kept_offline",
+        "long_flight_lands", "pack_upgrade",
         # U1009: the Mac's status line.
         "mac_status",
         # U1020: the top bar below Safari's status area.
         "top_inset",
+        # U1028: the clip's waveform, its playhead and seeking.
+        "waveform_draws", "waveform_seeks", "waveform_playhead", "waveform_offline", "waveform_undecodable",
+        # U1023: the energy answer.
+        "energy_answer", "energy_hand_answer_shown", "energy_no_split", "energy_offline_undo",
+        "energy_pack_before_update", "energy_no_split_shows_no_marks", "energy_undo_a_correction",
     }
 
+
+
+def test_the_quick_undo_shows_inside_the_hold() -> None:
+    """U1021: a Delete's quick Undo is gone before its answer may be sent."""
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    hold = int(re.search(r"export const HOLD_MS = (\d+);", outbox).group(1))
+    quick = int(re.search(r"export const QUICK_UNDO_MS = (\d+);", outbox).group(1))
+    assert quick == 5000
+    assert quick < hold
+
+
+def test_the_phone_says_keep_and_delete_and_stores_the_kinds_as_before() -> None:
+    """U1021: the words change on the phone only; the kinds it sends do not."""
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    assert '<span class="stamp" data-kind="like">Keep</span>' in page
+    assert '<span class="stamp" data-kind="dislike">Delete</span>' in page
+    assert 'data-kind="like" aria-label="Keep"' in page
+    assert 'data-kind="dislike" aria-label="Delete"' in page
+    assert "Dislike" not in page and "Like<" not in page
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    assert 'export const SWIPES = ["like", "dislike", "skip", "favorite"];' in outbox
+
+
+def test_the_cache_version_moved_for_u1021() -> None:
+    """The installed app takes the new files only when the worker's cache name changes."""
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 5
+
+
+def _pack_constant(name: str) -> str:
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    return re.search(rf"export const {name} = (.+?);", pack).group(1)
+
+
+def test_fill_now_deals_no_more_than_the_service_allows() -> None:
+    """U1022: Fill now's deal is the contract's largest, never past it."""
+    assert int(_pack_constant("FILL_DEAL_SIZE")) == service.DEAL_MAX
+    assert int(_pack_constant("DEAL_SIZE")) == service.DEAL_DEFAULT
+
+
+def test_the_pack_sizes_offered_are_the_ones_the_sheet_shows() -> None:
+    """U1022: the History sheet's buttons are exactly the sizes, the default among them."""
+    sizes = [int(n) for n in re.findall(r"\d+", _pack_constant("PACK_SIZES"))]
+    assert int(_pack_constant("PACK_SIZE")) in sizes and max(sizes) == 1000
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert [int(n) for n in re.findall(r'data-size="(\d+)"', html)] == sizes
+
+
+def test_another_source_is_chosen_only_with_the_mac_in_reach() -> None:
+    """U1022: choosing a source lets the old pack go, so it waits for the Mac."""
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    choose = app[app.index("async function choose(id, name) {"):]
+    guard = choose.index("if (!reachable || navigator.onLine === false)")
+    asked = choose.index("await api.playlists();")
+    assert guard < asked < choose.index("queue.reset(id);")
+
+def test_the_waveform_reads_only_the_bytes_the_phone_holds() -> None:
+    """U1028: the peaks come from the clip in memory, so the strip draws offline;
+    the strip sits outside the card, so a touch on it never starts a swipe."""
+    wave = (WEB / "wave.js").read_text(encoding="utf-8")
+    assert not re.search(r"\b(fetch\s*\(|XMLHttpRequest|import\s*\()", wave)
+    assert "decodeAudioData" in wave
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    card = page[page.index('<article id="card" '):page.index("</article>", page.index('<article id="card" '))]
+    assert 'id="wave"' in page and 'id="wave"' not in card
+    assert "clipBlob: clip," in (WEB / "pack.js").read_text(encoding="utf-8")

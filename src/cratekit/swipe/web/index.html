@@ -22,6 +22,7 @@
     <header class="topbar">
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5"/></svg></span>
       <button id="source-button" class="source" type="button" aria-label="Choose where tracks come from"><span id="source-name">Whole library</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+      <button id="pause-button" class="icon" type="button" aria-label="Pause" data-paused="false"><svg class="when-playing" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="when-paused" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
       <button id="history-button" class="icon" type="button" aria-label="History"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/></svg><span id="pending-count" class="badge" hidden>0</span></button>
     </header>
 
@@ -44,7 +45,7 @@
       <button id="start-button" class="start" type="button">
         <span class="start-disc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
         <span id="start-title" class="display">Tap to listen</span>
-        <span class="lede">Swipe right to like, left to dislike, down to skip, up to favourite.</span>
+        <span class="lede">Swipe right to keep, left to delete, down to skip, up to favourite.</span>
       </button>
     </section>
 
@@ -57,13 +58,14 @@
         </article>
         <article id="card" class="card top" aria-live="polite">
           <div class="cover-wrap"><img class="cover" alt=""><div class="cover-fallback"></div>
-            <span class="stamp" data-kind="like">Like</span>
-            <span class="stamp" data-kind="dislike">Dislike</span>
+            <span class="stamp" data-kind="like">Keep</span>
+            <span class="stamp" data-kind="dislike">Delete</span>
             <span class="stamp" data-kind="skip">Skip</span>
             <span class="stamp" data-kind="favorite">Favourite</span>
           </div>
           <div class="meta"><p class="artist"></p><p class="title"></p></div>
         </article>
+        <div id="quick-undo" class="quick-undo" role="status" hidden><span>Deleted</span><button id="quick-undo-button" type="button">Undo</button></div>
         <div id="deck-loading" class="deck-note" hidden><span class="spinner" aria-hidden="true"></span><p>Loading the next tracks</p><p id="deck-error" class="quiet"></p></div>
         <div id="deck-empty" class="deck-note" hidden>
           <p class="display small">Nothing left here</p>
@@ -72,10 +74,21 @@
         </div>
       </div>
 
+      <div class="timeline">
+        <span class="wave-elapsed" aria-hidden="true"></span>
+        <div id="wave" class="wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><canvas aria-hidden="true"></canvas></div>
+        <span class="wave-left" aria-hidden="true"></span>
+      </div>
+
       <div class="judge" id="judge">
         <div class="vocals" role="group" aria-label="Vocals">
           <button id="vocals-yes" class="big" type="button" data-value="yes"><span>Vocals</span><small class="tag"></small></button>
           <button id="vocals-no" class="big" type="button" data-value="no"><span>No vocals</span><small class="tag"></small></button>
+        </div>
+        <div class="energy" role="group" aria-label="Energy">
+          <button id="energy-low" class="big" type="button" data-value="low"><span>Low</span><small class="tag"></small></button>
+          <button id="energy-medium" class="big" type="button" data-value="medium"><span>Med</span><small class="tag"></small></button>
+          <button id="energy-high" class="big" type="button" data-value="high"><span>High</span><small class="tag"></small></button>
         </div>
         <div class="genre" role="group" aria-label="Genre">
           <button id="genre-verify" class="big genre-name" type="button"><span id="genre-label">No genre</span><small class="tag"></small></button>
@@ -84,16 +97,17 @@
       </div>
 
       <nav class="actions" aria-label="Answer">
-        <button class="act dislike" type="button" data-kind="dislike" aria-label="Dislike"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button class="act dislike" type="button" data-kind="dislike" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         <button class="act skip" type="button" data-kind="skip" aria-label="Skip"><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button>
-        <button class="act favorite" type="button" data-kind="favorite" aria-label="Favourite"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
-        <button class="act like" type="button" data-kind="like" aria-label="Like"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg></button>
+        <button class="act favorite" type="button" data-kind="favorite" aria-label="Favourite"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg></button>
+        <button class="act like" type="button" data-kind="like" aria-label="Keep"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
       </nav>
     </section>
 
     <section id="screen-source" class="screen sheet" aria-labelledby="source-title">
       <header class="sheet-head"><h2 id="source-title">Where tracks come from</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
       <div class="sheet-body">
+        <p id="loaded-note" class="quiet loaded" role="status"></p>
         <button class="choice" type="button" data-playlist=""><strong>Whole library</strong><small>At random, never judged first</small></button>
         <p class="section-label">Playlists</p>
         <ul id="tree" class="tree"></ul>
@@ -104,9 +118,18 @@
     <section id="screen-history" class="screen sheet" aria-labelledby="history-title">
       <header class="sheet-head"><h2 id="history-title">History</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
       <div class="sheet-body">
+        <p class="section-label">Tracks to carry offline</p>
+        <div id="pack-sizes" class="sizes" role="group" aria-label="Tracks to carry offline">
+          <button type="button" data-size="100">100</button>
+          <button type="button" data-size="300">300</button>
+          <button type="button" data-size="600">600</button>
+          <button type="button" data-size="1000">1000</button>
+        </div>
+        <button id="pack-fill" class="choice" type="button"><strong>Fill now</strong><small>Keep the app open until Packing gives way to Ready offline</small></button>
+        <p id="storage-note" class="quiet" role="status"></p>
+        <p class="section-label">Answers</p>
         <ul id="history-list" class="history"></ul>
         <p id="history-note" class="quiet"></p>
-        <p id="storage-note" class="quiet"></p>
       </div>
     </section>
 

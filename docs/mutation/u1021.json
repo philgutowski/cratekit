@@ -1,0 +1,79 @@
+{
+ "M10_words": {
+  "deaths": [
+   "keep_delete_words",
+   "test_the_phone_says_keep_and_delete_and_stores_the_kinds_as_before"
+  ],
+  "description": "index.html: the left stamp reads Dislike again"
+ },
+ "M11_cache_version": {
+  "deaths": [
+   "test_the_cache_version_moved_for_u1021"
+  ],
+  "description": "sw.js: the cache name stays sift-shell-1, so the installed app keeps the old files"
+ },
+ "M1_delete_offers_undo": {
+  "deaths": [
+   "quick_undo",
+   "quick_undo_guards",
+   "quick_undo_next_swipe"
+  ],
+  "description": "app.js answer: no quick Undo after a Delete"
+ },
+ "M2_next_swipe_dismisses": {
+  "deaths": [
+   "quick_undo_next_swipe"
+  ],
+  "description": "app.js answer: the next swipe leaves the Undo showing"
+ },
+ "M3_restore_on_top": {
+  "deaths": [
+   "quick_undo",
+   "quick_undo_next_swipe"
+  ],
+  "description": "queue.js restore: always refuse, so the undone track goes to the back of the deck"
+ },
+ "M4_last_card_kept_loaded": {
+  "deaths": [
+   "quick_undo"
+  ],
+  "description": "queue.js advance: release the card that just left after a second, so an undone card has no clip"
+ },
+ "M5_undo_inside_hold": {
+  "deaths": [
+   "quick_undo_expires",
+   "test_the_quick_undo_shows_inside_the_hold"
+  ],
+  "description": "outbox.js QUICK_UNDO_MS: fifteen seconds, past the hold"
+ },
+ "M6_leaving_card_left_alone": {
+  "deaths": [
+   "quick_undo_guards"
+  ],
+  "description": "app.js quick undo: act on a tap while a card flies off"
+ },
+ "M7_pause_holds_across_tracks": {
+  "deaths": [
+   "pause_holds",
+   "hidden_pauses",
+   "lock_screen_pause"
+  ],
+  "description": "app.js renderDeck: a new track plays even when paused"
+ },
+ "M8_hidden_pauses": {
+  "deaths": [
+   "hidden_pauses"
+  ],
+  "description": "app.js visibilitychange: putting the app away leaves the clip playing"
+ },
+ "M9_hand_pause_kept_on_return": {
+  "deaths": [
+   "hidden_pauses"
+  ],
+  "description": "app.js resume: a return to the app plays even when paused by hand"
+ },
+ "null": {
+  "deaths": [],
+  "passed": 40
+ }
+}

@@ -32,6 +32,18 @@ function silentWav(samples = 800) {
   return buffer;
 }
 
+/** A tone that swells from near silence to full over its length (U1028), so its peaks rise. */
+function toneWav(seconds = 12) {
+  const rate = 8000;
+  const samples = rate * seconds;
+  const buffer = silentWav(samples);
+  for (let i = 0; i < samples; i += 1) {
+    const level = 0.04 + 0.96 * (i / samples);
+    buffer[44 + i] = 128 + Math.round(127 * level * Math.sin((2 * Math.PI * 440 * i) / rate));
+  }
+  return buffer;
+}
+
 function cover(id) {
   const hue = (Number(id) * 47) % 360;
   return Buffer.from(
@@ -57,9 +69,11 @@ const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
   constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false, failAnswers = [],
-    loseReplies = 0, clipBytes = 800, css = null } = {}) {
+    loseReplies = 0, clipBytes = 800, refuseDeal = "", css = null, tone = false } = {}) {
     this.css = css;
+    this.tone = tone;
     this.total = total;
+    this.refuseDeal = refuseDeal;
     this.clipBytes = clipBytes;
     this.loseReplies = loseReplies;
     this.offline = false;
@@ -80,6 +94,7 @@ class Fake {
       content_id: String(n), artist: `Artist ${n}`, title: `Track number ${n}`,
       genre: n % 2 ? "Deep House" : "Techno", location: `/fixture/${n}.mp3`,
       vocals: n % 3 === 0 ? "yes" : "no", hand_vocals: null, favorite: false,
+      energy_band: ["low", "medium", "high"][n % 3], energy_split: true, hand_energy: null,
       clip: `/api/v1/clip/${n}`, cover: n % 5 === 0 ? null : `/api/v1/cover/${n}`,
       ...(this.address ? this.address(n) : {}),
     };
@@ -111,6 +126,8 @@ class Fake {
       await new Promise((resolve) => setTimeout(resolve, this.delay));
     }
     if (url.pathname === "/api/v1/deal") {
+      // As the service answers while rekordbox runs: 503 with its reason.
+      if (this.refuseDeal) return json(503, { version: 1, error: { code: "swipe-rekordbox-running", message: this.refuseDeal } });
       const count = Number(url.searchParams.get("count"));
       const tracks = [];
       while (tracks.length < count && this.next <= this.total) tracks.push(this.track(this.next++));
@@ -118,11 +135,12 @@ class Fake {
     }
     let match = url.pathname.match(/^\/api\/v1\/clip\/(\d+)$/);
     if (match && this.clipFails) return refuse(500, "clip-unreadable");
-    if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: silentWav(this.clipBytes) });
+    if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: this.tone ? toneWav() : silentWav(this.clipBytes) });
     match = url.pathname.match(/^\/api\/v1\/cover\/(\d+)$/);
     if (match) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: cover(match[1]) });
     if (url.pathname === "/api/v1/genres") return json(200, { version: 1, taxonomy: "house", genres: GENRES });
     if (url.pathname === "/api/v1/playlists") {
+      if (this.treeDelay) await new Promise((resolve) => setTimeout(resolve, this.treeDelay));
       return json(200, { version: 1, items: [
         { id: "10", name: "Sets", kind: "folder", tracks: null, children: [
           { id: "11", name: "Warm up", kind: "playlist", tracks: 24, children: [] },
@@ -207,7 +225,8 @@ async function controlled(page) {
 /** The pack's rows as the phone holds them: content id and the answer each waits on. */
 function packRows(page) {
   return page.evaluate(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open("swipe-pack", 1);
+    // No version: the pack's own, whichever it is.
+    const request = indexedDB.open("swipe-pack");
     request.onupgradeneeded = () => request.result.createObjectStore("tracks", { keyPath: "content_id" });
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
@@ -239,6 +258,39 @@ async function startDeck(page) {
   await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
   return shownId(page);
 }
+
+/** The waveform strip's state, waited for: loading, ready, flat (U1028). */
+async function waveState(page, state) {
+  await page.waitForFunction((s) => document.querySelector("#wave").dataset.state === s, state);
+  await page.clock.runFor(50);
+}
+
+/** Each bar's height above the floor line, in canvas pixels, read off the strip. */
+const barHeights = (page) => page.evaluate(() => {
+  const canvas = document.querySelector("#wave canvas");
+  const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+  const ratio = canvas.width / canvas.clientWidth;
+  const count = 72;
+  const gap = canvas.clientWidth / count > 4 ? 2 : 1;
+  const bar = (canvas.clientWidth - gap * (count - 1)) / count;
+  const floor = Math.round(canvas.clientHeight * 0.68) * ratio;
+  const heights = [];
+  for (let i = 0; i < count; i += 1) {
+    const x = Math.round((i * (bar + gap) + bar / 2) * ratio);
+    let tall = 0;
+    for (let y = 0; y < floor; y += 1) if (data[(y * canvas.width + x) * 4 + 3] > 20) tall += 1;
+    heights.push(tall);
+  }
+  return heights;
+});
+
+/** Where the playhead stands, in canvas pixels: the one opaque column along the strip's bottom row. */
+const playhead = (page) => page.evaluate(() => {
+  const canvas = document.querySelector("#wave canvas");
+  const row = canvas.getContext("2d").getImageData(0, canvas.height - 1, canvas.width, 1).data;
+  for (let x = 0; x < canvas.width; x += 1) if (row[x * 4 + 3] > 240) return x;
+  return -1;
+});
 
 const shownId = (page) => page.$eval("#card", (el) => (el.hidden ? "" : el.dataset.id));
 const outbox = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]"));
@@ -293,9 +345,286 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 }
 
+/** The app put away or brought back, as iOS reports it. */
+async function visibility(page, state) {
+  await page.evaluate((s) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}
+
+const clipPaused = (page) => page.$eval("#clip", (a) => a.paused);
+const undoShown = (page) => page.$eval("#quick-undo", (el) => !el.hidden);
+/** The pack's unanswered rows of one source. */
+function sourceRows(page, source) {
+  return page.evaluate((wanted) => new Promise((resolve, reject) => {
+    const request = indexedDB.open("swipe-pack");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const all = db.transaction("tracks").objectStore("tracks").getAll();
+      all.onsuccess = () => { db.close(); resolve(all.result.filter((row) => row.source === wanted && !row.answer).length); };
+      all.onerror = () => reject(all.error);
+    };
+  }), source);
+}
+
+/** Open History and press Fill now, keeping every line the storage note showed. */
+async function fillNow(page, size = 0) {
+  await page.click("#history-button");
+  if (size) await page.click(`#pack-sizes button[data-size="${size}"]`);
+  await page.evaluate(() => {
+    window.notes = [];
+    new MutationObserver(() => window.notes.push(document.querySelector("#storage-note").textContent))
+      .observe(document.querySelector("#storage-note"), { childList: true, characterData: true, subtree: true });
+  });
+  await page.click("#pack-fill");
+}
+
+/** Wait until the storage note matches, a fill being allowed a minute. */
+async function noted(page, pattern) {
+  await page.waitForFunction((source) => new RegExp(source).test(document.querySelector("#storage-note").textContent)
+    && !document.querySelector("#pack-fill").disabled, pattern.source, { timeout: 90000 });
+  return page.textContent("#storage-note");
+}
+
 const statusText = (page) => page.$eval("#mac-status", (el) => (el.hidden ? "" : el.textContent));
 
 const scenarios = {
+  // U1022: packing for a flight, the genres and the source kept offline.
+
+  async flight_pack(browser) {
+    // Six hundred chosen and filled at once, in deals of fifty, stopping at the size.
+    const fake = new Fake({ total: 700 });
+    const page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    await page.click("#history-button");
+    assert.equal(await page.getAttribute('#pack-sizes button[data-size="100"]', "aria-pressed"), "true", "100 is the default");
+    await page.click("#screen-history [data-close]");
+    fake.delay = 30;
+    await fillNow(page, 600);
+    assert.equal(await page.evaluate(() => localStorage.getItem("swipe.packSize")), "600");
+    // Mid fill, a tap on a size and History opened again still read Packing.
+    await page.waitForFunction(() => /^Packing [1-9]\d* of 600$/.test(document.querySelector("#storage-note").textContent));
+    await page.click('#pack-sizes button[data-size="600"]');
+    assert.match(await page.textContent("#storage-note"), /^Packing \d+ of 600$/);
+    await page.click("#screen-history [data-close]");
+    await page.click("#history-button");
+    await page.waitForTimeout(300);
+    assert.match(await page.textContent("#storage-note"), /^Packing \d+ of 600$/, "never Ready offline before the fill ends");
+    fake.delay = 0;
+    assert.equal(await page.getAttribute('#pack-sizes button[data-size="600"]', "aria-pressed"), "true");
+    const text = await noted(page, /^Ready offline: 60[0-5] tracks/);
+    assert.match(text, /MB, /);
+    const held = await sourceRows(page, "");
+    assert.ok(held >= 600 && held < 606, `the pack stops at its size, past it by less than one ordinary deal: ${held}`);
+    const counts = fake.log.filter((r) => r.path === "/api/v1/deal").map((r) => Number(new URLSearchParams(r.query).get("count")));
+    assert.ok(counts.every((n) => n >= 1 && n <= 50), "no deal asks for more than the contract's fifty");
+    assert.ok(counts.filter((n) => n === 50).length >= 8, "Fill now deals in fifties");
+    assert.ok(counts.length < 40, `${counts.length} deals, not a hundred`);
+    const notes = await page.evaluate(() => window.notes);
+    assert.ok(notes.some((n) => /^Packing \d+ of 600$/.test(n)), "progress is shown");
+    const packingAt = notes.map((n) => /^Packing/.test(n));
+    const during = notes.slice(packingAt.indexOf(true), packingAt.lastIndexOf(true));
+    assert.ok(!during.some((n) => /Ready offline/.test(n)), "Ready offline is said only at the end");
+    const shown = Number(/(\d+\.\d) MB/.exec(text)[1]);
+    assert.ok(shown > 0.4 && shown < 0.7, `the size counts the clips stored: ${shown} MB`);
+    return page;
+  },
+
+  async fill_stops(browser) {
+    // Each way a fill can end is said, and what was stored stays.
+    let fake = new Fake({ total: 30 });
+    let page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    await fillNow(page);
+    assert.match(await noted(page, /Ready offline/), /^The Mac has no more tracks for this source\. Ready offline: 30 tracks/);
+    // The Mac cut more clips since: a press asks it again.
+    fake.total = 60;
+    await page.click("#pack-fill");
+    assert.match(await noted(page, /Ready offline: 60 tracks/), /^The Mac has no more tracks for this source\. Ready offline: 60 tracks/);
+    await page.close();
+
+    // A deck emptied, then filled again: the deck plays what came.
+    fake = new Fake({ total: 3 });
+    page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    for (let i = 0; i < 2; i += 1) await swipe(page, "skip");
+    await page.click('.act[data-kind="skip"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "empty");
+    fake.total = 20;
+    await fillNow(page);
+    await noted(page, /Ready offline/);
+    await page.click("#screen-history [data-close]");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await page.close();
+
+    fake = new Fake({ total: 40 });
+    page = await open(browser, fake, { origin: SECURE, quota: 8 });
+    await startDeck(page);
+    await packed(page, 8);
+    await fillNow(page, 300);
+    assert.match(await noted(page, /Ready offline/), /refused more space, so the pack holds 8/);
+    await page.close();
+
+    // A plane's Wi Fi: the browser says online, and nothing answers.
+    fake = new Fake({ total: 400 });
+    page = await open(browser, fake, { origin: SECURE, packSize: 12 });
+    await startDeck(page);
+    await packed(page, 12);
+    fake.offline = true;
+    await fillNow(page, 300);
+    assert.match(await noted(page, /Ready offline/), /^The Mac could not be reached\. (The genre list could not be kept, so choosing a genre needs the Mac\. )?Ready offline: 12 tracks/);
+    fake.offline = false;
+    fake.refuseDeal = "Quit rekordbox and its agent, then deal again.";
+    await page.click("#pack-fill");
+    assert.match(await noted(page, /Ready offline/), /^Quit rekordbox and its agent, then deal again\. Ready offline: 12 tracks/);
+    assert.equal(await sourceRows(page, ""), 12, "a refused fill keeps what was stored");
+    return page;
+  },
+
+  async genres_offline(browser) {
+    // Fill now keeps the genres, so the sheet offers them with no connection.
+    const fake = new Fake({ total: 40 });
+    const page = await open(browser, fake, { origin: SECURE, packSize: 12 });
+    await controlled(page);
+    await startDeck(page);
+    await fillNow(page);
+    await noted(page, /^Ready offline: 12 tracks/);
+    await page.click("#screen-history [data-close]");
+    await offline(page, true);
+    await page.click("#genre-change");
+    await page.waitForSelector("#genre-list button");
+    assert.deepEqual(await page.$$eval("#genre-list button", (b) => b.map((x) => x.textContent)), GENRES);
+    assert.match(await page.textContent("#genres-note"), /cannot be reached/);
+    const id = await shownId(page);
+    await page.click('#genre-list button:text-is("Minimal")');
+    const held = await outbox(page);
+    assert.ok(held.some((one) => one.answer.kind === "genre" && one.answer.value === "Minimal" && one.answer.content_id === id),
+      "a genre chosen offline waits in the outbox");
+    // Online again, a fresh list replaces the kept one.
+    await offline(page, false);
+    await page.click("#genre-change");
+    await page.waitForFunction(() => /taxonomy/.test(document.querySelector("#genres-note").textContent));
+    return page;
+  },
+
+  async long_flight_lands(browser) {
+    // A flight's answers, more than one send may carry, all reach the Mac in sends of 200.
+    const fake = new Fake();
+    const answers = [];
+    for (let n = 1; n <= 450; n += 1) {
+      answers.push({ answer: { phone: PHONE, id: `a-${n}`, content_id: String(n), artist: `Artist ${n}`, title: `Track number ${n}`,
+        location: `/fixture/${n}.mp3`, kind: "like", phone_time: new Date(Date.UTC(2026, 11, 4, 10, 0, n)).toISOString() },
+      queuedAt: 0, sent: false });
+    }
+    const page = await open(browser, fake, { origin: SECURE, packSize: 12 });
+    await page.evaluate((held) => { localStorage.setItem("swipe.outbox", JSON.stringify(held)); }, answers);
+    await page.reload();
+    await startDeck(page);
+    for (let i = 0; i < 400 && fake.recorded.length < 450; i += 1) await page.waitForTimeout(25);
+    assert.equal(fake.recorded.length, 450, "every answer is recorded");
+    assert.ok(fake.batches.every((b) => b.answers.length <= 200), "no send carries more than 200");
+    assert.equal((await outbox(page)).length, 0, "the phone holds none once read back");
+    return page;
+  },
+
+  async pack_upgrade(browser) {
+    // A pack held before the clips had their own store is moved across, and plays offline.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE, paired: true });
+    await controlled(page);
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const gone = indexedDB.deleteDatabase("swipe-pack");
+      gone.onerror = () => reject(gone.error);
+      gone.onsuccess = () => resolve();
+    }));
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open("swipe-pack", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("tracks", { keyPath: "content_id" });
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("tracks", "readwrite");
+        const header = new Uint8Array([82, 73, 70, 70]);
+        for (let n = 901; n <= 905; n += 1) {
+          tx.objectStore("tracks").put({ content_id: String(n), track: { content_id: String(n), artist: "Old", title: `Kept ${n}`, genre: "Techno" },
+            clip: { bytes: header.buffer.slice(0), type: "audio/wav" }, cover: null, source: "", seq: n, answer: "" });
+        }
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    }));
+    fake.offline = true;
+    await page.reload();
+    await page.click("#start-button");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    assert.equal(await shownId(page), "901", "the oldest track held before the upgrade is shown");
+    assert.equal(await sourceRows(page, ""), 5);
+    return page;
+  },
+
+  async source_kept_offline(browser) {
+    // With the Mac out of reach the source sheet names what is loaded and cannot
+    // let it go; with the Mac back, another source is chosen as before.
+    const fake = new Fake();
+    const page = await open(browser, fake, { packSize: 12 });
+    await startDeck(page);
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    for (let i = 0; i < 200 && (await sourceRows(page, "11")) < 12; i += 1) await page.waitForTimeout(25);
+    assert.equal(await sourceRows(page, "11"), 12);
+    fake.offline = true;
+    await page.click("#source-button");
+    await page.waitForFunction(() => /needs the Mac/.test(document.querySelector("#tree-note").textContent));
+    await page.waitForFunction(() => /On this phone: Warm up, 12 tracks ready offline/.test(document.querySelector("#loaded-note").textContent));
+    assert.ok(await page.$eval("#screen-source .choice", (b) => b.disabled), "Whole library cannot be chosen");
+    assert.ok(await page.$eval('#tree button[data-playlist="13"]', (b) => b.disabled), "nor another playlist");
+    assert.match(await page.textContent('#tree button[data-playlist="11"] small'), /12 loaded/);
+    // Even a press the button lets through changes nothing.
+    await page.$eval("#screen-source .choice", (b) => { b.disabled = false; b.click(); });
+    assert.equal(await page.textContent("#source-name"), "Warm up");
+    assert.equal(await sourceRows(page, "11"), 12, "the pack is kept");
+    await page.click("#screen-source [data-close]");
+    fake.offline = false;
+    await page.click("#source-button");
+    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
+    assert.match(await page.textContent('#tree button[data-playlist="13"] small'), /^80 tracks, not loaded$/);
+    assert.match(await page.textContent('#tree button[data-playlist="11"] small'), /^24 tracks, 12 loaded$/);
+    // A choice backed out of while the Mac is asked: the late answer changes nothing.
+    fake.treeDelay = 600;
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="13"]');
+    await page.waitForFunction(() => /Asking the Mac/.test(document.querySelector("#tree-note").textContent));
+    await page.click("#screen-source [data-close]");
+    await page.waitForTimeout(1200);
+    assert.equal(await page.textContent("#source-name"), "Warm up");
+    assert.equal(await sourceRows(page, "11"), 12, "a choice backed out of keeps the pack");
+    fake.treeDelay = 0;
+    await page.click("#source-button");
+    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
+    // The tree answered, then the Mac went: the choice asks again and keeps the pack.
+    fake.offline = true;
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="13"]');
+    await page.waitForFunction(() => /needs the Mac/.test(document.querySelector("#tree-note").textContent));
+    assert.equal(await page.textContent("#source-name"), "Warm up");
+    assert.equal(await sourceRows(page, "11"), 12, "the pack is kept when the Mac went after the tree came");
+    fake.offline = false;
+    await page.click("#screen-source [data-close]");
+    await page.click("#source-button");
+    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="13"]');
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Digging");
+    for (let i = 0; i < 200 && (await sourceRows(page, "11")) > 0; i += 1) await page.waitForTimeout(25);
+    assert.equal(await sourceRows(page, "11"), 0, "online, the old source's tracks go as before");
+    return page;
+  },
+
   async mac_status(browser) {
     // U1009: one line about the Mac, read at start and after each sync; offline,
     // the last line read and how long ago. Reading it asks the Mac by GET only.
@@ -357,6 +686,131 @@ const scenarios = {
       assert.ok(cached.includes(file), `${file} is kept for offline`);
     }
     assert.ok(!cached.some((p) => p.startsWith("/api/")), "no route of the Mac's is kept by the worker");
+    return page;
+  },
+
+  // U1028: the clip as a waveform with a playhead, and a tap or drag on it seeks.
+
+  async waveform_draws(browser) {
+    // A clip with sound draws bars of its peaks, louder toward its end.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake, { scheme: "dark" });
+    await startDeck(page);
+    await waveState(page, "ready");
+    const bars = await barHeights(page);
+    assert.ok(bars.length > 20, "the strip draws its bars");
+    assert.ok(bars.at(-1) > bars[2] * 2, "the bars follow the clip's peaks, quiet at its start and loud at its end");
+    assert.equal(await page.$eval("#wave", (el) => el.closest("#card")), null, "the strip is outside the card");
+    assert.equal(await page.$eval("#wave", (el) => el.getAttribute("role")), "slider");
+    await shot(page, "waveform-dark");
+    assert.deepEqual(page.errors, []);
+    return page;
+  },
+
+  async waveform_seeks(browser) {
+    // A tap at three quarters moves playback there; a drag scrubs and seeks on
+    // release, and never answers the card; the arrow keys step five seconds.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake);
+    const first = await startDeck(page);
+    await waveState(page, "ready");
+    await page.waitForFunction(() => document.querySelector("#clip").duration > 0);
+    const duration = await page.$eval("#clip", (a) => a.duration);
+    const box = await page.locator("#wave").boundingBox();
+    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+    let at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(Math.abs(at - duration * 0.75) < duration * 0.06, `a tap seeks to three quarters, not ${at} of ${duration}`);
+    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.move(box.x - 60, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.up();
+    at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(at < duration * 0.06, `a drag past the start seeks to the start, not ${at}`);
+    assert.equal(await shownId(page), first, "a drag on the strip never answers the card");
+    assert.deepEqual(await outbox(page), [], "nothing is answered");
+    // A tap gives the strip the focus, so the arrows step five seconds after it.
+    await page.mouse.click(box.x + 2, box.y + box.height / 2);
+    await page.keyboard.press("ArrowRight");
+    at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(at >= 4.5 && at <= 5.6, `the right arrow steps five seconds, not ${at}`);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(at >= 4.5 && at <= 5.6, `the left arrow steps back five seconds, not ${at}`);
+    await page.$eval("#clip", (a) => a.pause());
+    await page.$eval("#clip", (a) => { a.currentTime = 9; });
+    await page.waitForFunction(() => document.querySelector(".wave-elapsed").textContent === "0:09");
+    assert.equal(await page.$eval(".wave-left", (el) => el.textContent), "-0:03", "the time left reads on the right");
+    assert.equal(await page.$eval("#wave", (el) => el.getAttribute("aria-valuenow")), "9");
+    assert.equal(await page.$eval("#wave", (el) => getComputedStyle(el).touchAction), "none", "a drag on a phone seeks, never scrolls");
+    assert.equal(await page.$eval("#wave", (el) => el.getAttribute("aria-valuemax")), String(Math.round(duration)));
+    assert.deepEqual(page.errors, []);
+    return page;
+  },
+
+  async waveform_playhead(browser) {
+    // The playhead follows playback, a frame at a time, while the clip plays.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await waveState(page, "ready");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    const before = await playhead(page);
+    await page.waitForFunction(() => document.querySelector("#clip").currentTime > 1.2, null, { timeout: 6000 });
+    await page.clock.runFor(100);
+    const after = await playhead(page);
+    assert.ok(after > before + 3, `the playhead moves with playback, from ${before} to ${after}`);
+    const shades = await page.evaluate(() => {
+      // The bar's middle, a little above the floor: solid once played, faint ahead.
+      const canvas = document.querySelector("#wave canvas");
+      const y = Math.round(canvas.height * 0.6);
+      const alpha = (x) => canvas.getContext("2d").getImageData(x, y, 1, 1).data[3];
+      return [alpha(Math.round(canvas.width * 0.03)), alpha(canvas.width - 3)];
+    });
+    assert.ok(shades[0] > 200 && shades[1] < 120, `the part played is drawn solid and the rest faint, not ${shades}`);
+    await shot(page, "waveform");
+    assert.deepEqual(page.errors, []);
+    return page;
+  },
+
+  async waveform_offline(browser) {
+    // Offline, from the pack, the strip still reads its peaks and draws.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 6);
+    await offline(page, true);
+    await page.reload();
+    await startDeck(page);
+    await waveState(page, "ready");
+    const bars = await barHeights(page);
+    assert.ok(bars.at(-1) > bars[2] * 2, "the bars are the clip's peaks with no connection");
+    assert.deepEqual(page.errors, []);
+    return page;
+  },
+
+  async waveform_undecodable(browser) {
+    // A clip the decoder refuses gets flat bars, and the strip still seeks.
+    const fake = new Fake({ tone: true });
+    const page = await open(browser, fake);
+    await page.addInitScript(() => {
+      OfflineAudioContext.prototype.decodeAudioData = () => Promise.reject(new DOMException("no", "EncodingError"));
+    });
+    await page.reload();
+    await startDeck(page);
+    await waveState(page, "flat");
+    // The first bar sits under the playhead at the start, so it is left out.
+    const bars = (await barHeights(page)).slice(2);
+    assert.ok(bars[0] > 0 && Math.max(...bars) - Math.min(...bars) <= 1, "the bars are flat");
+    await page.waitForFunction(() => document.querySelector("#clip").duration > 0);
+    const duration = await page.$eval("#clip", (a) => a.duration);
+    const box = await page.locator("#wave").boundingBox();
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
+    const at = await page.$eval("#clip", (a) => a.currentTime);
+    assert.ok(Math.abs(at - duration * 0.5) < duration * 0.06, `the flat strip still seeks, to ${at} of ${duration}`);
+    assert.deepEqual(page.errors, []);
     return page;
   },
 
@@ -897,6 +1351,140 @@ const scenarios = {
     return page;
   },
 
+  async energy_answer(browser) {
+    // U1023: Low, Med and High beside Vocals, the model's band marked; a tap keeps the card.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    const band = fake.track(Number(id)).energy_band;
+    const marks = () => page.evaluate(() => ["low", "medium", "high"].map((v) => {
+      const b = document.querySelector(`#energy-${v}`);
+      return [v, b.classList.contains("model"), b.classList.contains("chosen"), b.disabled];
+    }));
+    assert.deepEqual(await marks(), ["low", "medium", "high"].map((v) => [v, v === band, false, false]),
+      "the model's band is marked and nothing is chosen");
+    await page.click("#energy-high");
+    assert.equal(await shownId(page), id, "an energy tap does not move the card on");
+    assert.ok(await page.$eval("#energy-high", (b) => b.classList.contains("chosen")));
+    await page.click("#energy-low");
+    const held = (await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind, o.answer.value]);
+    assert.deepEqual(held, [[id, "energy", "low"]], "a second energy answer replaces the unsent first");
+    assert.ok(!(await page.$eval("#energy-high", (b) => b.classList.contains("chosen"))));
+    await send(page);
+    await settle(page, fake, 1);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind, a.value]), held);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]").length === 0);
+    await page.click("#history-button");
+    await page.waitForFunction(() => /Energy: Low/.test(document.querySelector("#history-list").textContent));
+    return page;
+  },
+
+  async energy_hand_answer_shown(browser) {
+    // The standing hand answer the Mac holds is shown chosen, by hand.
+    const fake = new Fake({ address: () => ({ hand_energy: "high" }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    assert.ok(await page.$eval("#energy-high", (b) => b.classList.contains("chosen")));
+    assert.match(await page.textContent("#energy-high .tag"), /by hand/);
+    return page;
+  },
+
+  async energy_no_split(browser) {
+    // A bucket with no energy split disables the buttons, with a note.
+    const fake = new Fake({ address: () => ({ energy_split: false, energy_band: null }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    const disabled = await page.evaluate(() => ["low", "medium", "high"].map((v) => document.querySelector(`#energy-${v}`).disabled));
+    assert.deepEqual(disabled, [true, true, true]);
+    assert.match(await page.textContent("#energy-medium .tag"), /no split/);
+    await page.click("#energy-low", { force: true });
+    assert.deepEqual(await outbox(page), [], "a disabled button records nothing");
+    return page;
+  },
+
+  async energy_pack_before_update(browser) {
+    // A track dealt with no word on the split (a pack from before U1023, or a
+    // taxonomy the Mac could not read) takes an energy answer, with no mark.
+    const fake = new Fake({ address: () => ({ energy_split: undefined, energy_band: undefined, hand_energy: undefined }) });
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    const state = await page.evaluate(() => ["low", "medium", "high"].map((v) => {
+      const b = document.querySelector(`#energy-${v}`);
+      return [b.disabled, b.classList.contains("model"), b.querySelector(".tag").textContent];
+    }));
+    assert.deepEqual(state, [[false, false, ""], [false, false, ""], [false, false, ""]]);
+    await page.click("#energy-medium");
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind, o.answer.value]),
+      [[id, "energy", "medium"]]);
+    return page;
+  },
+
+  async energy_no_split_shows_no_marks(browser) {
+    // A bucket with no split shows neither the model's band nor a hand answer as given.
+    const fake = new Fake({ address: () => ({ energy_split: false, energy_band: "high", hand_energy: "low" }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    const marks = await page.evaluate(() => ["low", "medium", "high"].map((v) => {
+      const b = document.querySelector(`#energy-${v}`);
+      return [b.classList.contains("model"), b.classList.contains("chosen")];
+    }));
+    assert.deepEqual(marks, [[false, false], [false, false], [false, false]]);
+    return page;
+  },
+
+  async energy_undo_a_correction(browser) {
+    // Undoing an energy correction puts back the answer the Mac already holds.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await page.click("#energy-high");
+    await send(page);
+    await settle(page, fake, 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]").length === 0);
+    await page.click("#energy-low");
+    await page.click("#history-button");
+    await page.waitForSelector("#history-list .undo");
+    await page.click("#history-list .undo >> nth=0");
+    await page.click("#screen-history [data-close]");
+    const marks = await page.evaluate(() => [
+      document.querySelector("#energy-high").classList.contains("chosen"),
+      document.querySelector("#energy-low").classList.contains("chosen"),
+      document.querySelector("#energy-high .tag").textContent,
+    ]);
+    assert.ok(marks[0] && !marks[1], "the answer the Mac holds is shown again");
+    assert.match(marks[2], /you/);
+    return page;
+  },
+
+  async energy_offline_undo(browser) {
+    // An energy answer given offline is held and undoable, and sent on return.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    await loaded(page, fake, 3);
+    await offline(page, true);
+    await page.click("#energy-medium");
+    await page.click("#vocals-yes");
+    await send(page);
+    await page.waitForTimeout(200);
+    assert.deepEqual(fake.sent(), [], "nothing is sent with no connection");
+    await page.click("#history-button");
+    await page.waitForSelector("#history-list .undo");
+    assert.match(await page.textContent("#history-list"), /Energy: Medium/);
+    const energyId = (await outbox(page)).find((o) => o.answer.kind === "energy").answer.id;
+    await page.click(`#history-list li[data-id="${energyId}"] .undo`);
+    await page.click("#screen-history [data-close]");
+    assert.ok(!(await page.$eval("#energy-medium", (b) => b.classList.contains("chosen"))), "the undone mark is gone");
+    await page.click("#energy-high");
+    await offline(page, false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await send(page);
+    await settle(page, fake, 2);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind, a.value]).sort(),
+      [[id, "energy", "high"], [id, "vocals", "yes"]], "sent on return, the undone one never");
+    return page;
+  },
+
   async genre_verify(browser) {
     const fake = new Fake();
     const page = await open(browser, fake);
@@ -929,6 +1517,233 @@ const scenarios = {
     await page.waitForFunction(() => document.querySelectorAll("#history-list li").length === 1
       && !document.querySelector("#history-list .undo"));
     assert.match(await page.textContent("#history-list li"), /waiting/);
+    return page;
+  },
+
+  // U1021: the words Keep and Delete, the quick undo after a Delete, and pause.
+
+  async keep_delete_words(browser) {
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    assert.match(await page.textContent("#screen-start .lede"), /right to keep, left to delete, down to skip, up to favourite/);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    const stamps = await page.$$eval("#card .stamp", (els) => els.map((el) => [el.dataset.kind, el.textContent]));
+    assert.deepEqual(stamps, [["like", "Keep"], ["dislike", "Delete"], ["skip", "Skip"], ["favorite", "Favourite"]]);
+    const buttons = await page.$$eval(".act", (els) => els.map((el) => [el.dataset.kind, el.getAttribute("aria-label")]));
+    assert.deepEqual(buttons, [["dislike", "Delete"], ["skip", "Skip"], ["favorite", "Favourite"], ["like", "Keep"]]);
+    const shape = (kind) => page.$eval(`.act[data-kind="${kind}"] path`, (el) => el.getAttribute("d"));
+    assert.match(await shape("favorite"), /^M12 20s/, "Favourite is the heart");
+    assert.match(await shape("like"), /^m5 12\.5/, "Keep is the check mark");
+    const kept = await swipe(page, "like");
+    const deleted = await swipe(page, "dislike");
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]),
+      [[kept, "like"], [deleted, "dislike"]], "the stored kinds are unchanged");
+    await page.click("#history-button");
+    await page.waitForFunction(() => document.querySelectorAll("#history-list .kind").length === 2);
+    assert.deepEqual(await page.$$eval("#history-list .kind", (els) => els.map((el) => el.textContent)), ["Deleted", "Kept"]);
+    return page;
+  },
+
+  async quick_undo(browser) {
+    // Delete, then Undo inside five seconds: the same track is back on top and nothing is sent.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    assert.equal(await undoShown(page), false);
+    const deleted = await swipe(page, "dislike");
+    const next = await shownId(page);
+    assert.equal(await undoShown(page), true, "a Delete offers Undo");
+    await page.clock.fastForward(4000);
+    await page.click("#quick-undo-button");
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, deleted);
+    assert.equal(await page.$eval("#clip", (a) => a.dataset.id), deleted, "its clip is loaded again");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    assert.equal(await page.$eval("#clip", (a) => a.error && a.error.code), null, "its clip is still in memory");
+    assert.ok(await page.$eval("#card .cover", (img) => img.hidden || img.naturalWidth > 0), "its cover is still in memory");
+    assert.equal(await page.$eval("#card-next", (el) => el.dataset.id), next, "the card it uncovered waits behind it");
+    assert.equal(await undoShown(page), false);
+    assert.deepEqual(await outbox(page), []);
+    await send(page);
+    await page.waitForTimeout(200);
+    assert.deepEqual(fake.sent(), [], "the undone Delete never reaches the Mac");
+    assert.equal((await packRows(page)).find((r) => r.content_id === deleted).answer, "", "the pack holds it unanswered");
+    // The deck goes on from it, with nothing dealt twice.
+    assert.equal(await swipe(page, "like"), deleted);
+    assert.equal(await shownId(page), next);
+    return page;
+  },
+
+  async quick_undo_guards(browser) {
+    // The Undo covers no other button, goes when a sheet opens or the next card
+    // starts to fly, and does nothing to a card already leaving.
+    const fake = new Fake();
+    const page = await open(browser, fake, { width: 320, height: 568 });
+    await startDeck(page);
+    await loaded(page, fake, 5);
+    const a = await swipe(page, "dislike");
+    const bar = await page.locator("#quick-undo").boundingBox();
+    for (const other of ["#vocals-yes", "#vocals-no", "#genre-verify", "#genre-change", ".act >> nth=0", ".act >> nth=3", "#pause-button", "#history-button"]) {
+      const box = await page.locator(other).boundingBox();
+      const apart = bar.y + bar.height <= box.y || box.y + box.height <= bar.y || bar.x + bar.width <= box.x || box.x + box.width <= bar.x;
+      assert.ok(apart, `the Undo does not cover ${other}`);
+    }
+    await page.click("#genre-change");
+    assert.equal(await undoShown(page), false, "a sheet dismisses the Undo");
+    await page.click("#screen-genres [data-close]");
+    const b = await swipe(page, "dislike");
+    // A tap on Favourite starts the next card's fly off; an Undo in that moment is ignored.
+    const c = await shownId(page);
+    await page.evaluate(() => {
+      document.querySelector('.act[data-kind="favorite"]').click();
+      document.querySelector("#quick-undo-button").click();
+    });
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, c);
+    assert.equal(await undoShown(page), false, "the next answer dismisses the Undo as it starts");
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]),
+      [[a, "dislike"], [b, "dislike"], [c, "favorite"]], "each answer is for the card it was given to");
+    // The same after a drag: the card is leaving, so the Undo leaves it alone.
+    const e = await swipe(page, "dislike");
+    const f = await shownId(page);
+    const box = await page.locator("#card").boundingBox();
+    await drag(page, box.width * 0.6, 0);
+    await page.evaluate(() => document.querySelector("#quick-undo-button").click());
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, f);
+    const given = (await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]);
+    assert.deepEqual(given.slice(-2), [[e, "dislike"], [f, "like"]], "the Keep is for the card dragged");
+    // An Undo from History takes the bar with it.
+    const d = await swipe(page, "dislike");
+    await page.click("#history-button");
+    const target = (await outbox(page)).find((o) => o.answer.content_id === d).answer.id;
+    await page.click(`#history-list li[data-id="${target}"] .undo`);
+    assert.equal(await undoShown(page), false);
+    return page;
+  },
+
+  async quick_undo_expires(browser) {
+    // Delete, then five seconds: the Undo goes and the Delete is sent when its hold ends.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    const deleted = await swipe(page, "dislike");
+    await page.clock.fastForward(5100);
+    assert.equal(await undoShown(page), false, "the Undo goes after five seconds");
+    assert.deepEqual(fake.sent(), [], "nothing is sent while the Undo shows");
+    await send(page);
+    await settle(page, fake, 1);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind]), [[deleted, "dislike"]]);
+    return page;
+  },
+
+  async quick_undo_next_swipe(browser) {
+    // A new swipe dismisses the Undo and its Delete goes; a second Delete offers its own.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 5);
+    const first = await swipe(page, "dislike");
+    const kept = await swipe(page, "like");
+    assert.equal(await undoShown(page), false, "the next swipe dismisses the Undo");
+    const second = await swipe(page, "dislike");
+    const third = await swipe(page, "dislike");
+    await page.click("#quick-undo-button");
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, third);
+    assert.deepEqual((await outbox(page)).map((o) => o.answer.content_id), [first, kept, second],
+      "only the last Delete is taken back");
+    await send(page);
+    await settle(page, fake, 3);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind]), [[first, "dislike"], [kept, "like"], [second, "dislike"]]);
+    return page;
+  },
+
+  async pause_holds(browser) {
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Pause");
+    await page.click("#pause-button");
+    assert.equal(await clipPaused(page), true, "pause stops the clip");
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Play");
+    const left = await swipe(page, "like");
+    assert.notEqual(await page.$eval("#clip", (a) => a.dataset.id), left, "the next clip is loaded");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "the next track stays silent while paused");
+    await page.click("#pause-button");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Pause");
+    await swipe(page, "skip");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    return page;
+  },
+
+  async hidden_pauses(browser) {
+    // Put away, the clip pauses; back, it plays only if it was not paused by hand.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await visibility(page, "hidden");
+    assert.equal(await clipPaused(page), true, "put away, the clip pauses");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    assert.equal(await clipPaused(page), true, "pagehide pauses it too");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    // A card that arrives while the app is put away stays silent until it is back.
+    await visibility(page, "hidden");
+    const before = await shownId(page);
+    await page.evaluate(() => document.querySelector('.act[data-kind="like"]').click());
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id !== id, before);
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "a card that arrives hidden is silent");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await page.click("#pause-button");
+    await visibility(page, "hidden");
+    await visibility(page, "visible");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "paused by hand, it stays paused on return");
+    // Away from the deck, a return plays nothing.
+    await page.click("#pause-button");
+    await page.evaluate(() => { document.querySelector("#clip").pause(); document.querySelector("#app").dataset.screen = "pair"; });
+    await visibility(page, "hidden");
+    await visibility(page, "visible");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "no clip plays on the pairing screen");
+    return page;
+  },
+
+  async lock_screen_pause(browser) {
+    // The lock screen's pause and play reach the same flag as the button.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await page.context().addInitScript(() => {
+      window.__media = {};
+      navigator.mediaSession.setActionHandler = (action, handler) => { window.__media[action] = handler; };
+    });
+    await page.reload();
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    await page.evaluate(() => window.__media.pause());
+    assert.equal(await clipPaused(page), true);
+    assert.equal(await page.getAttribute("#pause-button", "aria-label"), "Play");
+    await swipe(page, "like");
+    await page.waitForTimeout(150);
+    assert.equal(await clipPaused(page), true, "a lock screen pause holds across tracks");
+    await page.evaluate(() => window.__media.play());
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
+    // From the lock screen, with the app put away, play plays.
+    await page.evaluate(() => window.__media.pause());
+    await visibility(page, "hidden");
+    await page.evaluate(() => window.__media.play());
+    await page.waitForFunction(() => !document.querySelector("#clip").paused);
     return page;
   },
 
@@ -983,8 +1798,9 @@ const scenarios = {
     assert.ok(await page.$eval('#tree button[data-playlist="12"]', (b) => b.disabled), "a smart playlist cannot be dealt from");
     await shot(page, "source");
     await page.click('#tree button[data-playlist="11"]');
+    // The choice asks the Mac once more before the old source's pack goes (U1022).
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Warm up");
     await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
-    assert.equal(await page.textContent("#source-name"), "Warm up");
     const deals = fake.log.filter((r) => r.path === "/api/v1/deal");
     assert.match(deals[deals.length - 1].query, /playlist=11/);
     assert.ok(!/playlist=/.test(deals[0].query), "the whole library is the default");
@@ -1001,7 +1817,8 @@ const scenarios = {
       const report = await page.evaluate(() => {
         const box = (s) => document.querySelector(s).getBoundingClientRect();
         const inside = (r) => r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5;
-        const parts = ["#card", "#vocals-yes", "#vocals-no", "#genre-verify", "#genre-change",
+        const parts = ["#card", "#vocals-yes", "#vocals-no", "#energy-low", "#energy-medium", "#energy-high",
+          "#genre-verify", "#genre-change",
           '.act[data-kind="like"]', '.act[data-kind="dislike"]', '.act[data-kind="skip"]', '.act[data-kind="favorite"]', "#source-button", "#history-button"];
         return {
           overflow: document.documentElement.scrollWidth - innerWidth,
@@ -1065,7 +1882,7 @@ const scenarios = {
     await page.waitForTimeout(300);
     const report = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const parts = ["#card", "#vocals-yes", "#genre-verify", '.act[data-kind="like"]', "#source-button"];
+      const parts = ["#card", "#vocals-yes", "#energy-low", "#energy-high", "#genre-verify", '.act[data-kind="like"]', "#source-button"];
       return { bar: box(".topbar"), outside: parts.filter((p) => box(p).bottom > innerHeight + 0.5),
         cardOverJudge: box("#card").bottom - box("#judge").top, cover: box("#card .cover-wrap").width };
     });

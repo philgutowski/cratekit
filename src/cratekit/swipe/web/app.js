@@ -2,25 +2,34 @@
 
 import * as api from "./api.js";
 import { bindDrag, flyOff } from "./gesture.js";
-import { Outbox, SWIPES } from "./outbox.js";
-import { Pack } from "./pack.js";
+import { Outbox, QUICK_UNDO_MS, SWIPES } from "./outbox.js";
+import { PACK_SIZES, Pack, SIZE_KEY, wantedSize } from "./pack.js";
 import { TrackQueue } from "./queue.js";
+import { Wave } from "./wave.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const app = $("#app");
 const audio = $("#clip");
 const card = $("#card");
 const under = $("#card-next");
+const wave = new Wave($("#wave"), audio);
 const SOURCE_KEY = "swipe.source";
+/** The genres the Mac last gave, kept so the genre sheet works with no connection. */
+const GENRES_KEY = "swipe.genres";
 
 const KIND_LABEL = {
-  like: "Liked", dislike: "Disliked", skip: "Skipped", favorite: "Favourited",
-  vocals: "Vocals", genre: "Genre", undo: "Undone",
+  like: "Kept", dislike: "Deleted", skip: "Skipped", favorite: "Favourited",
+  vocals: "Vocals", genre: "Genre", energy: "Energy", undo: "Undone",
 };
+// An energy answer in words, as the history shows it.
+const ENERGY_WORDS = { low: "Low", medium: "Medium", high: "High" };
+const ENERGY = ["low", "medium", "high"];
 
 let source = readSource();
 let busy = false;
 let sheetReturn = "deck";
+// Paused by hand: holds across tracks until play is tapped.
+let paused = false;
 
 // The pack and the outbox are separate stores: a clip leaves the phone only when
 // the Mac's reply to the answers names its answer as recorded.
@@ -74,6 +83,7 @@ $("#pair-form").addEventListener("submit", async (event) => {
 });
 
 api.onUnpaired(() => {
+  dismissUndo();
   audio.pause();
   show("pair");
 });
@@ -169,6 +179,27 @@ function renderJudge(track) {
     $(".tag", button).textContent = tags.join(" · ");
     button.disabled = !track;
   }
+  // Energy (U1023): the model's band marked, the hand answer chosen. A track whose
+  // bucket the Mac says does not split by energy takes none; one dealt with no
+  // word on the split (a pack from before U1023, a taxonomy the Mac could not
+  // read) takes one, with no model mark, since the Mac records it either way.
+  const split = Boolean(track) && track.energy_split !== false;
+  for (const value of ENERGY) {
+    const button = $(`#energy-${value}`);
+    if (!button) continue;
+    const hand = track ? (track.energyLocal || track.hand_energy) : null;
+    const model = split && track.energy_band === value;
+    button.classList.toggle("chosen", split && hand === value);
+    button.classList.toggle("model", model);
+    const tags = [];
+    if (model) tags.push("model");
+    if (split && hand === value) tags.push(track.energyLocal ? "you" : "by hand");
+    if (track && !split && value === "medium") tags.push("no split");
+    $(".tag", button).textContent = tags.join(" · ");
+    button.disabled = !split;
+  }
+  const group = $(".energy");
+  if (group) group.title = track && !split ? "This genre is not sorted by energy" : "";
   const genre = track ? (track.genreLocal || track.genre) : "";
   $("#genre-label").textContent = genre || "No genre";
   const verify = $("#genre-verify");
@@ -196,13 +227,14 @@ function renderDeck() {
   if (track && audio.dataset.id !== track.content_id) {
     audio.src = track.clipUrl;
     audio.dataset.id = track.content_id;
-    audio.play().catch(() => {});
+    if (!paused && document.visibilityState !== "hidden") audio.play().catch(() => {});
     glowFrom(track);
   }
   if (!track) {
     audio.pause();
     audio.dataset.id = "";
   }
+  wave.show(track);
 }
 
 function renderBadge() {
@@ -212,12 +244,76 @@ function renderBadge() {
   badge.hidden = count === 0;
 }
 
+// Pause and play, by hand, from the lock screen, and when the app is put away.
+
+const DECK_SCREENS = new Set(["deck", "source", "history", "genres"]);
+
+/** Play the shown card's clip, unless paused by hand, the app is put away (the
+ * lock screen's play aside), or no deck is on the screen. */
+function resume({ hidden = false } = {}) {
+  const track = queue.current;
+  if (paused || (!hidden && document.visibilityState === "hidden") || !DECK_SCREENS.has(app.dataset.screen)
+      || !track || audio.dataset.id !== track.content_id) return;
+  audio.play().catch(() => {});
+}
+
+function setPaused(on, { hidden = false } = {}) {
+  paused = on;
+  const button = $("#pause-button");
+  button.dataset.paused = String(on);
+  button.setAttribute("aria-label", on ? "Play" : "Pause");
+  if (on) audio.pause(); else resume({ hidden });
+}
+
+$("#pause-button").addEventListener("click", () => setPaused(!paused));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") audio.pause(); else resume();
+});
+window.addEventListener("pagehide", () => audio.pause());
+if ("mediaSession" in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler("pause", () => setPaused(true));
+    navigator.mediaSession.setActionHandler("play", () => setPaused(false, { hidden: true }));
+  } catch { /* no lock screen controls */ }
+}
+
+// The quick Undo after a Delete. It shows inside the outbox's hold, so the answer
+// is still the phone's while it shows; the next swipe, its time ending or a sheet
+// opening dismisses it.
+
+let quick = null;
+
+function dismissUndo() {
+  if (quick) clearTimeout(quick.timer);
+  quick = null;
+  $("#quick-undo").hidden = true;
+}
+
+function offerUndo(given) {
+  dismissUndo();
+  quick = { answer: given, timer: setTimeout(dismissUndo, QUICK_UNDO_MS) };
+  $("#quick-undo").hidden = false;
+}
+
+$("#quick-undo-button").addEventListener("click", () => {
+  // While the next card flies off, the answer it is about to give is for the card shown.
+  if (busy || card.classList.contains("leaving")) return;
+  const given = quick && quick.answer;
+  dismissUndo();
+  if (!given) return;
+  if (!outbox.undo(given.id)) { toast("Already sent to the Mac."); return; }
+  if (queue.restore(given.content_id)) pack.unanswer(given.id).catch(() => 0);
+  else putBack(given);
+});
+
 /** Answer the card shown with a swipe kind, after it has left the screen. */
 function answer(kind) {
   const track = queue.current;
   if (!track) return;
+  dismissUndo();
   const given = outbox.add(track, kind);
   pack.answered(track.content_id, given.id).catch(() => 0);
+  if (kind === "dislike") offerUndo(given);
   // The card is reused: it returns to the middle with no transition, the style
   // flushed before the transition is put back, or it would slide back in view.
   card.classList.add("arriving");
@@ -244,6 +340,7 @@ for (const button of document.querySelectorAll(".act")) {
     const kind = button.dataset.kind;
     if (busy || card.classList.contains("leaving") || !queue.current || !SWIPES.includes(kind)) return;
     busy = true;
+    dismissUndo();
     stamp(kind, 1);
     flyOff(card, kind).then(() => { stamp("", 0); answer(kind); });
   });
@@ -256,6 +353,19 @@ for (const button of [$("#vocals-yes"), $("#vocals-no")]) {
     remember(track, "vocals");
     outbox.add(track, "vocals", button.dataset.value);
     track.handLocal = button.dataset.value;
+    renderJudge(track);
+  });
+}
+
+for (const value of ENERGY) {
+  const button = $(`#energy-${value}`);
+  // A shell cached from before U1023 has no energy buttons; the next load brings them.
+  if (button) button.addEventListener("click", () => {
+    const track = queue.current;
+    if (!track || track.energy_split === false) return;
+    remember(track, "energy");
+    outbox.add(track, "energy", value);
+    track.energyLocal = value;
     renderJudge(track);
   });
 }
@@ -278,6 +388,7 @@ $("#empty-source").addEventListener("click", () => openSheet("source"));
 // Sheets.
 
 function openSheet(name) {
+  dismissUndo();
   if (app.dataset.screen === "deck") sheetReturn = "deck";
   show(name);
   if (name === "source") loadTree();
@@ -296,7 +407,40 @@ $("#history-button").addEventListener("click", () => {
   if (app.dataset.screen === "deck") openSheet("history");
 });
 
-function choose(id, name) {
+// Whether the Mac answered the playlist tree in this opening of the source sheet:
+// only then may another source be chosen, since choosing one lets the pack of the
+// old one go, and a plane's Wi Fi can read online with no Mac behind it.
+let reachable = false;
+const KEEP_NOTE = "Loading another source needs the Mac. The tracks on this phone stay.";
+
+let choosing = false;
+// Each tap's number: a choice whose ask comes back after another tap, or after the
+// sheet closed, is dropped, so a person who backed out keeps the pack.
+let choiceSeq = 0;
+
+async function choose(id, name) {
+  const mine = ++choiceSeq;
+  if (id !== source.id) {
+    if (choosing) { choiceSeq -= 1; return; }
+    if (!reachable || navigator.onLine === false) { $("#tree-note").textContent = KEEP_NOTE; return; }
+    // The tree may have answered minutes ago: ask the Mac again, since the pack of
+    // this source goes the moment another is chosen.
+    choosing = true;
+    $("#tree-note").textContent = "Asking the Mac";
+    try {
+      await api.playlists();
+    } catch (failure) {
+      reachable = false;
+      $("#tree-note").textContent = `${failure.message} ${KEEP_NOTE}`;
+      showLoaded(false);
+      return;
+    } finally {
+      choosing = false;
+    }
+    if (mine !== choiceSeq || app.dataset.screen !== "source") return;
+    $("#tree-note").textContent = "";
+  }
+  dismissUndo();
   source = { id, name };
   try { localStorage.setItem(SOURCE_KEY, JSON.stringify(source)); } catch { /* this page only */ }
   $("#source-name").textContent = name;
@@ -327,7 +471,8 @@ function treeItem(node) {
   const count = document.createElement("small");
   button.append(name, count);
   if (node.kind === "playlist") {
-    count.textContent = node.tracks == null ? "" : String(node.tracks);
+    count.dataset.tracks = node.tracks == null ? "" : String(node.tracks);
+    count.textContent = count.dataset.tracks;
     button.addEventListener("click", () => choose(node.id, node.name));
   } else {
     button.disabled = true;
@@ -341,55 +486,103 @@ function treeItem(node) {
 async function loadTree() {
   const tree = $("#tree");
   const note = $("#tree-note");
+  reachable = false;
   note.textContent = "Loading playlists";
   try {
     const reply = await api.playlists();
     tree.replaceChildren(...(reply.items || []).map(treeItem));
     note.textContent = (reply.items || []).length ? "" : "The library has no playlists.";
+    reachable = navigator.onLine !== false;
   } catch (failure) {
-    note.textContent = failure.message;
+    note.textContent = `${failure.message} ${KEEP_NOTE}`;
+  }
+  showLoaded(reachable);
+}
+
+/** Which source the phone carries and how many of its tracks are ready to play,
+ * at the top of the source sheet and on that source's row; with the Mac out of
+ * reach every other source is shown as one that cannot be loaded now. */
+async function showLoaded(open) {
+  const held = await pack.unanswered(source.id).catch(() => 0);
+  $("#loaded-note").textContent = `On this phone: ${source.name}, ${held} tracks ready offline`;
+  const whole = $("#screen-source .choice");
+  whole.classList.toggle("current", source.id === "");
+  whole.disabled = !open && source.id !== "";
+  for (const leaf of document.querySelectorAll("#tree button.leaf")) {
+    const mine = leaf.dataset.playlist === source.id;
+    const count = $("small", leaf);
+    leaf.classList.toggle("current", mine);
+    if (count.dataset.tracks !== undefined) {
+      const total = count.dataset.tracks ? `${count.dataset.tracks} tracks, ` : "";
+      count.textContent = `${total}${mine ? `${held} loaded` : "not loaded"}`;
+    }
+    if (!open && !mine) leaf.disabled = true;
   }
 }
 
 async function loadGenres() {
   const list = $("#genre-list");
   const note = $("#genres-note");
-  const track = queue.current;
+  list.replaceChildren();
+  note.textContent = "Loading genres";
+  let reply;
   try {
     // Asked each time the sheet opens, so a genre the Mac no longer declares is never offered.
-    list.replaceChildren();
-    note.textContent = "Loading genres";
-    const genreCache = await api.genres();
-    note.textContent = genreCache.taxonomy ? `From the ${genreCache.taxonomy} taxonomy` : "";
-    const held = track ? (track.genreLocal || track.genre) : "";
-    list.replaceChildren(...(genreCache.genres || []).map((genre) => {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = genre;
-      button.classList.toggle("current", genre === held);
-      button.addEventListener("click", () => {
-        const now = queue.current;
-        if (now) {
-          remember(now, "genre");
-          outbox.add(now, "genre", genre);
-          now.genreLocal = genre;
-          now.genreAnswered = true;
-        }
-        show("deck");
-        renderJudge(queue.current);
-      });
-      item.append(button);
-      return item;
-    }));
+    reply = await keepGenres();
+    note.textContent = reply.taxonomy ? `From the ${reply.taxonomy} taxonomy` : "";
   } catch (failure) {
-    note.textContent = failure.message;
+    reply = keptGenres();
+    if (!reply) { note.textContent = failure.message; return; }
+    // The Mac still checks each genre when the answer reaches it.
+    note.textContent = failure.status === 0
+      ? "The Mac cannot be reached: these are the genres it gave last time."
+      : `${failure.message} These are the genres the Mac gave last time.`;
+  }
+  const track = queue.current;
+  const held = track ? (track.genreLocal || track.genre) : "";
+  list.replaceChildren(...(reply.genres || []).map((genre) => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = genre;
+    button.classList.toggle("current", genre === held);
+    button.addEventListener("click", () => {
+      const now = queue.current;
+      if (now) {
+        remember(now, "genre");
+        outbox.add(now, "genre", genre);
+        now.genreLocal = genre;
+        now.genreAnswered = true;
+      }
+      show("deck");
+      renderJudge(queue.current);
+    });
+    item.append(button);
+    return item;
+  }));
+}
+
+/** Ask the Mac for its genres and keep the answer for a time with no connection. */
+async function keepGenres() {
+  const reply = await api.genres();
+  try {
+    localStorage.setItem(GENRES_KEY, JSON.stringify({ taxonomy: reply.taxonomy || "", genres: reply.genres || [] }));
+  } catch { /* shown this time only */ }
+  return reply;
+}
+
+function keptGenres() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(GENRES_KEY) || "null");
+    return kept && Array.isArray(kept.genres) && kept.genres.length ? kept : null;
+  } catch {
+    return null;
   }
 }
 
-const MARKS = { vocals: ["handLocal"], genre: ["genreLocal", "genreAnswered"] };
+const MARKS = { vocals: ["handLocal"], genre: ["genreLocal", "genreAnswered"], energy: ["energyLocal"] };
 
-/** Keep the card's vocals or genre mark as it stood before the phone's unsent
+/** Keep the card's vocals, energy or genre mark as it stood before the phone's unsent
  * answer of that kind, the mark the Mac holds, so an undo can put it back. */
 function remember(track, kind) {
   if (outbox.hasUnsent(track.content_id, kind)) return;
@@ -397,7 +590,7 @@ function remember(track, kind) {
   track.base[kind] = Object.fromEntries(MARKS[kind].map((field) => [field, track[field]]));
 }
 
-/** Put back on the card the mark an undone vocals or genre answer replaced. */
+/** Put back on the card the mark an undone vocals, energy or genre answer replaced. */
 function forget(entry) {
   const track = queue.current;
   const marks = MARKS[entry.kind];
@@ -429,7 +622,8 @@ function historyRow(entry, { undoable = false, refused = "" } = {}) {
   state.className = "state";
   const kind = document.createElement("span");
   kind.className = `kind ${entry.kind}`;
-  kind.textContent = KIND_LABEL[entry.kind] + (entry.value ? `: ${entry.value}` : "");
+  const value = entry.kind === "energy" ? (ENERGY_WORDS[entry.value] || entry.value) : entry.value;
+  kind.textContent = (KIND_LABEL[entry.kind] || entry.kind) + (value ? `: ${value}` : "");
   const where = document.createElement("small");
   where.textContent = refused ? `refused by the Mac: ${refused}`
     : undoable ? "on this phone" : [entry.state, entry.reason].filter(Boolean).join(", ");
@@ -441,6 +635,7 @@ function historyRow(entry, { undoable = false, refused = "" } = {}) {
     undo.className = "undo";
     undo.textContent = "Undo";
     undo.addEventListener("click", () => {
+      if (quick && quick.answer.id === entry.id) dismissUndo();
       if (outbox.undo(entry.id)) {
         item.remove();
         forget(entry);
@@ -485,21 +680,70 @@ async function loadHistory() {
   }
 }
 
-/** What the phone carries, and whether the browser keeps it, under the history. */
-async function showStorage() {
+/** What the phone carries, and whether the browser keeps it, under the pack controls. */
+// While Fill now runs, how far it has come, so nothing else writes Ready offline early.
+let packing = null;
+
+async function showStorage(lead = "") {
   const line = $("#storage-note");
+  for (const button of document.querySelectorAll("#pack-sizes button")) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.size) === wantedSize()));
+  }
+  if (packing) { line.textContent = `Packing ${Math.min(packing.held, wantedSize())} of ${wantedSize()}`; return; }
   try {
-    const held = await pack.usage();
-    const megabytes = (held.bytes / 1e6).toFixed(1);
-    line.textContent = `This phone carries ${held.tracks} tracks to answer`
-      + (held.waiting ? ` and ${held.waiting} answered, kept until the Mac reads them back` : "")
-      + `, ${megabytes} MB. `
-      + (held.refused ? `The browser refused more space, so the pack holds ${held.size}. ` : "")
-      + (held.kept ? "The browser keeps it." : "The browser may clear it when space runs short; it is fetched again.");
+    line.textContent = lead + readyLine(await pack.usage());
   } catch {
-    line.textContent = "";
+    line.textContent = lead;
   }
 }
+
+function readyLine(held) {
+  const megabytes = (held.bytes / 1e6).toFixed(1);
+  return `Ready offline: ${held.tracks} tracks, ${megabytes} MB, `
+    + (held.kept ? "kept by the browser." : "may be cleared by the browser when space runs short; it is fetched again.")
+    + (held.waiting ? ` ${held.waiting} answered, kept until the Mac reads them back.` : "")
+    + (held.refused ? ` The browser refused more space, so the pack holds ${held.size}.` : "");
+}
+
+for (const button of document.querySelectorAll("#pack-sizes button")) {
+  if (!PACK_SIZES.includes(Number(button.dataset.size))) continue;
+  button.addEventListener("click", () => {
+    try { localStorage.setItem(SIZE_KEY, button.dataset.size); } catch { /* the default stands */ }
+    showStorage();
+  });
+}
+
+const STOPPED = {
+  full: "",
+  exhausted: "The Mac has no more tracks for this source. ",
+  refused: "",
+};
+
+$("#pack-fill").addEventListener("click", async () => {
+  const fill = $("#pack-fill");
+  if (fill.disabled) return;
+  fill.disabled = true;
+  packing = { held: 0 };
+  showStorage();
+  // The genre sheet's list, kept for the flight even if the sheet is never opened.
+  // Never held past a few seconds after the fill: a genres call left hanging ends the wait.
+  const genres = keepGenres().then(() => true, () => false);
+  const genresOrLate = () => Promise.race([genres, new Promise((resolve) => setTimeout(() => resolve(false), 5000))]);
+  try {
+    const done = await pack.fill(source.id, (held) => { packing = { held }; showStorage(); });
+    let lead = STOPPED[done.stop] || "";
+    if (done.stop === "error") {
+      lead = done.error && done.error.status === 0 ? "The Mac could not be reached. " : `${(done.error && done.error.message) || "The fill stopped."} `;
+    }
+    if (done.held) queue.revive();
+    if (!(await genresOrLate()) && !keptGenres()) lead += "The genre list could not be kept, so choosing a genre needs the Mac. ";
+    packing = null;
+    await showStorage(lead);
+  } finally {
+    packing = null;
+    fill.disabled = false;
+  }
+});
 
 // The Mac's status (U1009): one line, read at start, after each sync and back
 // online, and kept, so offline it shows the last line read and how long ago.

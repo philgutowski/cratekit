@@ -1062,3 +1062,297 @@ Ledger only.
 **Measured cost.** None today: each behaviour is right at the merge, driven.
 
 **Closes when:** a later unit touching these verbs binds each. Ledger only.
+
+---
+
+## R-2346. Ready offline counts the pack but never reads whether the app's own files are kept, so it can say ready where the app cannot open
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** `readyLine` in `swipe/web/app.js` reads the pack and the browser's persistence, never whether the service worker installed and holds the shell. On a plain `http` origin, where no worker registers, a fill ends `Ready offline: 12 tracks` and the offline reload fails.
+
+**Measured cost.** Driven on `http://sift.test` in Chromium. The one producer checked, the service, binds loopback only, so a phone arrives by Tailscale's HTTPS front and the worker registers; a worker that failed to install on https was not driven.
+
+**Closes when:** the line also reads `navigator.serviceWorker.controller` and the shell cache, and says when the app itself would not open offline. Ledger only.
+
+---
+
+## R-2347. A deal or playlists call that never answers has no time limit, so Fill now stays on Packing and the source sheet shows no loaded line
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** `api.call` in `swipe/web/api.js` sets no timeout, and `showLoaded` in `app.js` runs only after the playlists call settles. A request the network holds open leaves Fill now disabled and the source sheet empty of its loaded line.
+
+**Measured cost.** Driven in Chromium with the fake holding the deal, and then playlists, open: Packing at 1, 10, 30 and 60 seconds; Loading playlists for 30 seconds. What iOS Safari's own timeout does on a captive plane network is unmeasured.
+
+**Closes when:** the phone's JSON calls carry a time limit that ends as no answer (status 0), and the loaded line is drawn before the tree is asked for. Ledger only.
+
+---
+
+## R-2348. A connection lost in the middle of a deal of fifty leaves up to 49 dealt tracks unstored and held back by the Mac for its wait
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** The Mac records a track as dealt when it answers the deal (`swipe.unanswered_days`, fourteen as shipped), and the phone stores it only once its clip is fetched. Fill now deals fifty at a time, so a connection lost mid deal strands up to 49, where a deal of six stranded at most five.
+
+**Measured cost.** Driven: the Mac dealt 112, the phone stored 72, 40 held back; the phone said so honestly (`The Mac could not be reached. Ready offline: 72 tracks`). The cost is those tracks coming round two weeks later, nothing lost.
+
+**Closes when:** a deal the phone could not store is released on the Mac, or the wait counts only tracks whose clip was fetched. Ledger only.
+
+---
+
+## R-2349. A pack upgrade the browser refuses for space leaves the deck loading for ever while History reads Ready offline with no tracks
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** Version 2 of the phone's pack (`swipe/web/pack.js`, `upgrade`) moves each clip into its own store inside the upgrade transaction, which needs room for a second copy while it runs. A refusal aborts the upgrade, every later open fails, and `usage` reads an empty pack as `Ready offline: 0 tracks, 0.0 MB` over rows it could not read; the deck asks for no deal.
+
+**Measured cost.** Driven by making `put` throw QuotaExceededError inside the upgrade over a version 1 pack of five. The browser's own refusal was not produced, so reachability is unmeasured; the candidate is a phone already at its space cap when the new version arrives.
+
+**Closes when:** a failed open says so on the deck and in History, and offers to clear the pack (the answers are kept apart and lose nothing). Ledger only.
+
+---
+
+## R-2350. Several guards of the flight pack are held by no browser scenario, so removing one passes the suite
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** Round two removed each guard of the fix alone and ran all 38 scenarios: the clip's delete beside its row in `Pack.update`, `take`'s missing clip guard, the upgrade's delete of a clipless row and its `bytes`, `if (choosing)`, the reset of `reachable` after a failed choice, the outbox's immediate follow on after a full send of 200, the genre list's lead line and the non zero status genres note each survived. Under the first, a read back leaves the clip held (11 rows, 12 clips).
+
+**Measured cost.** None at the head; a later change can drop any of them unseen. The browser's real quota refusal over two stores was also not produced (Chromium's quota override did not take), only the scripted one.
+
+**Closes when:** scenarios open the `media` store beside the rows and time the follow on sends. Ledger only.
+
+---
+
+## R-2351. The Sift waveform strip takes its height from the cover on small phones
+
+**Found:** at the review of #1254, U1028, 2026-12-01.
+
+**The mechanism.** The strip sits in the deck's column between the card and the vocals and genre buttons, and the card's cover is sized from what height is left, so the strip's 50px (30px under the short phone rule) and the column's gap come out of the cover.
+
+**Measured cost.** Cover width, main against the branch: 243 to 195px at 320 by 568, 297 to 249px at 375 by 667, unchanged at 338px at 390 by 844 (review round one). `layout_narrow`'s 150px and `top_inset`'s 120px floors hold, the latter after the short phone rule was given its 30px strip.
+
+**Closes when:** Phillip says the smaller cover on a small phone is fine, or the strip moves over the foot of the cover. Ledger only.
+
+---
+
+## R-2352. Six of the Sift waveform's guards are reached by no browser scenario
+
+**Found:** at the review of #1254, U1028, 2026-12-01.
+
+**The mechanism.** `src/cratekit/swipe/web/wave.js` guards a late decode drawing over the next card (`if (this.track !== track) return;` after the decode), a second frame loop (`if (this.frame) return;` in `run`), the playhead following a held drag (`this.scrub` in `at`), the loop stopping on pause, the end clamp `duration - 0.01`, and the `pointercancel` reset; `app.css` hides `.timeline` with no card. Review round one removed each and every scenario still passed; it drove the first four by probe and saw each change behaviour (card 2 wearing card 1's bars when card 1 decoded late, 819 draws a second, a playhead stuck at 0 under a drag, 63 draws a second while paused). Rows 1 to 15 of `docs/mutation/u1028.md` are killed; row 16, the late decode, survives.
+
+**Measured cost.** None at this head: every guard holds. A later change can break any of them under a green run.
+
+**Closes when:** a scenario holds each, for the late decode with a decode slowed by an init script so it lands after a swipe. Ledger only.
+
+---
+
+## R-2353. The menu bar app's minute refresh keeps a run record for every crate status call, and status slows as they grow
+
+**Found:** at the plan of #1085, U966, 2026-11-25.
+
+**The mechanism.** The brief asks the app to refresh every minute and when
+its menu opens, and the app runs `crate --output json status` to do it. The
+dispatcher saves a run record for every verb that finishes, `status`
+included (`cli/__init__.py`, `gates.save(state)` after the handler), and run
+records are never pruned (`cli/gates.py`). `crate status` then lists and
+loads every record twice, once for its own run lines and once for the glance
+(R-2084). So the app grows the directory it reads by one record a call, and
+each call reads all of them.
+
+**Measured cost.** Driven on this container with the real `crate` over a
+synthetic installation: three `crate --output json status` calls left three
+new run records of 259 bytes each. At one call a minute that is 1,440 records
+a day, about 370 KB of text and one file each. U960's review measured the
+verb at 0.40 to 0.69 seconds with 200 records and 1.39 to 1.54 seconds with
+20,000, which the minute refresh reaches in about two weeks. Past that the
+time is unmeasured; if it keeps growing in step, the app's 30 second timeout
+is reached in months, and from then on every refresh fails and the icon reads
+`fail` for a reason that is the app's own. `crate run show` and anything else
+that lists runs carries the same records. Not measured on a Mac.
+
+**Closes when:** a polling read keeps no run record (the dispatcher skips the
+save for a verb the registry declares as a read with no gate, or `status`
+takes a flag the app passes), and `crate status` loads the records once
+(R-2084). An engine card, outside the app's files. It earns an issue because
+the app as specified produces it, and a status that the app can no longer
+read in time is a workflow that cannot finish.
+
+---
+
+## R-2354. The menu bar app's minute tick and menu open refresh are reached by no test
+
+**Found:** at review round one of #1085, U966, 2026-11-25.
+
+**The mechanism.** `StatusModel` in `app/Sources/CratekitBar/CratekitBarApp.swift`
+starts the minute loop and observes `NSMenu.didBeginTrackingNotification` to
+refresh when the menu opens. `CratekitBar` is an executable target no test
+imports, so only the constants (`StatusRefresher.interval`, the call's
+timeout) and the refresher are tested; removing the loop or the observer
+fails nothing. The observer is registered for every menu (`object: nil`), so a
+later card that adds another menu also starts a status call when it opens.
+Whether a menu style `MenuBarExtra` redraws a menu that is already open when
+the refresh lands is unmeasured; the menu's last line says when its reading
+was taken, so an old one is seen as old.
+
+**Measured cost.** Not driven: no Swift runs on this container, and the
+runner has no menu bar to open. A person would see a status that stops
+refreshing only by reading the time on the menu's last line.
+
+**Closes when:** the install card (#1088) reads the refresh on the Mac (the
+time on the last line moves each minute and on opening), or the wiring moves
+into a tested type in `CrateEngine`. Ledger only: nothing is lost or
+misreported, and the time is shown.
+
+---
+
+## R-2355. The menu bar app reads only one of the glance's two unreadable shapes under a key it does not know, and some failure paths have no test
+
+**Found:** at review round two of #1085, U966, 2026-11-25.
+
+**The mechanism.** `Glance.otherUnreadable` (`app/Sources/CrateEngine/Glance.swift`)
+says a key this app does not know when its value is `{"unreadable": ...}`,
+but not when it is a list holding such an item, the other shape
+`status_glance._anything_unreadable` counts; such a glance reads `fail` with
+no line naming the source. An unknown key whose `unreadable` member is not a
+string fails the whole reading rather than being passed over. The `signalled`
+case's standard error clause and the sort of the unknown keys are reached by
+no test, and a failure line that carries a long standard error can be about
+540 characters wide in a menu row that does not wrap.
+
+**Measured cost.** Driven by review round two through a Python port of the
+Swift (no Swift runs here) on glances written by hand: a newer engine adding
+a list key at version 1 would give a `fail` icon and heading with no line
+naming what failed. The producer, a newer engine, does not exist; the
+current `status_glance.glance` builds a fixed key set, so the one candidate
+driven does not produce it. The menu row's width was not measured on a Mac.
+
+**Closes when:** the decoder reads both unreadable shapes under an unknown
+key and passes over a malformed one, a test drives a signalled call with
+standard error and two unknown keys, and the install card (#1088) reads a
+long failure line on the Mac. Ledger only: maintainer facing until a newer
+engine adds a key at the same version.
+
+---
+
+## R-2356. The swipe reason is worded as what the last apply found, and none promises a sync that a genre or vocals answer does not get
+
+**Found:** at review round three of #1085, U966, 2026-12-01.
+
+**The mechanism.** `cratekit.swipe.status.reason` reads the latest
+unattended run (`unattended_runs`), not the latest apply (`applied_by`).
+`docs/GUIDE.md`'s status section and `CONCEPTS.md`'s glance entry say
+`swipes-waiting` means the last unattended *apply* found rekordbox open or a
+backup stale, so beside the glance's `last_apply`, an apply that succeeded,
+the wording pins the hold on the wrong run. And `reason` answers `none` when
+any waiting kind is one an unattended run applies, so a dislike and a genre
+waiting together read `none`, which its docstring calls "the next sync
+applies them", although the genre answer waits for a person.
+
+**Driven.** `status.reason(['dislike', 'genre'], None, on=True)` returns
+`none`. The `status_swipes_waiting` fixture holds an apply on 2025-12-31 and a
+later run that waited on rekordbox.
+
+**What this card did.** The menu bar app says "the last unattended run
+found", and for `none` "Nothing recorded holds them", promising no sync. The
+engine's wording and the `none` code are U1009's, left for its module.
+
+**Cost.** Wording only: nothing is applied or held differently.
+
+---
+
+## R-2357. The energy buttons describe the dealt genre after the genre is changed on the card
+
+**Found:** at the review of #1242, U1023, 2026-12-01.
+
+**The mechanism.** The deal reads `energy_split` and `energy_band` from the row's genre in the library. Choosing another genre on the phone changes the card's genre label but not those two fields, so a Chill / Ambient card changed to Deep House keeps the buttons greyed, and a Deep House card changed to Disco keeps the model's band from the old bucket.
+
+**Measured cost.** Driven both ways by the review. Nothing is written from an energy answer until U1024, so no library state is wrong; the phone shows a stale mark, and a card whose genre is corrected into a split folder cannot take an energy answer until it is dealt again.
+
+**Closes when:** U1024, which applies energy answers, decides the band against the genre that will stand, or the deal sends the split per genre. Ledger only.
+
+---
+
+## R-2358. A phone that loads one shell file old and the other new can show energy buttons that record nothing
+
+**Found:** at the review of #1242, U1023, 2026-12-01.
+
+**The mechanism.** The service worker races each shell file against the Mac for three seconds and falls back to its cache per file, so the first load after an update can pair an old file with a new one. `app.js` null checks the energy buttons, so an old `index.html` with the new `app.js` runs without them. The reverse, the new `index.html` with the old `app.js`, shows three live energy buttons with no handler: a tap records nothing.
+
+**Measured cost.** Driven by the review with a harness serving the mix; the race that produces it in the field was reasoned from `sw.js` and not driven. The next load, with both files fresh, cures it. The three null checks kill no browser scenario, since none serves an old shell.
+
+**Closes when:** the worker fetches the shell as one versioned set, or a scenario serves each mix. Ledger only.
+
+---
+
+## R-2359. A replaced energy answer stays waiting, so swipe verdicts counts every energy tap as unresolved
+
+**Found:** at the review of #1242, U1023, 2026-12-01.
+
+**The mechanism.** Low then High on one row records two energy answers, both `waiting`. A replaced vocals answer is settled `no effect` by `swipe apply`; nothing settles an energy answer until U1024, so `crate swipe verdicts` lists both and its `unresolved` counts both.
+
+**Measured cost.** Driven by the review: `unresolved` 2 for one row. `swipe plan`, `swipe apply` and the unattended run are each a no op and leave them waiting, as the brief asks. A count, not a wrong write.
+
+**Closes when:** U1024 settles a replaced energy answer `no effect` as `swipe/vocals.py` does for vocals. Ledger only.
+
+---
+
+## R-2360. An unsent vocals or energy mark disappears from the card when the app is reopened
+
+**Found:** at the review of #1242, U1023, 2026-12-01.
+
+**The mechanism.** The card's mark for an answer not yet sent lives on the track object in memory (`handLocal`, `energyLocal`). Reopened offline, the same track comes back from the pack without it, while the outbox still holds the answer and sends it later. Vocals behaved so before U1023; energy mirrors it.
+
+**Measured cost.** Driven by the review: tap High offline, reload, the card shows nothing chosen; the answer is still sent and recorded. The person may tap again, which replaces the unsent answer with the same value.
+
+**Closes when:** `renderJudge` reads an unsent answer for the row from the outbox. Ledger only.
+
+---
+
+## R-2361. The phone says Delete for a dislike that a phone capped to mark only marks
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** U1021 labels the `dislike` answer Delete on the phone, as Phillip asked. A phone whose cap, or a library whose `swipe.dislike` setting, says `mark` never removes the track: `crate swipe apply` puts it in Disliked and reads `kept`. The deal's `swipes.dislike` already tells the phone which it is, and the app does not read it (the ledger's U1003 entry, the phone app does not show what its swipes do).
+
+**Measured cost.** Read, not driven. On a phone capped to mark, the word overstates what the Mac will do; nothing is removed that the word did not promise.
+
+**Closes when:** the app reads `swipes.dislike` and labels the answer Delete only when it removes, or Phillip says Delete stays the word either way. Ledger only.
+
+---
+
+## R-2362. A quick Undo tapped while the next card is held mid drag answers the restored track
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** The quick Undo's click is ignored while a card is `busy` or `leaving`, not while it is held by a drag. Delete track 1, hold track 2 past the Keep threshold, tap Undo with another finger, let go: track 1 is back on top and takes the Keep, and track 2 is never answered. Also, on phones 667 points tall and shorter, the bar covers part of the next card's Keep and Delete stamps for its five seconds.
+
+**Measured cost.** Driven with a mouse held and a programmatic click; two touch sequences through Chromium's touch pipeline did not deliver the click, and iOS Safari was not measured. The stamps were measured by screenshot at 375x667 and 320x568.
+
+**Closes when:** `gesture.js` exposes a drag in progress and the click guard reads it, and the bar sits clear of the stamps on short phones. Ledger only.
+
+---
+
+## R-2363. Quick Undo and pause guards that kill no browser scenario
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** Reverting any of these passes every scenario in `tests/browser/swipe_app.cjs` (both review rounds measured them): the fallback to `putBack` when `TrackQueue.restore` refuses, which Delete on the last card, Look again, Undo reaches every time; `reset` releasing and clearing the card kept for a quick undo; the CSS rule that swaps the pause and play icons; the toast when the quick Undo finds its answer already sent; the bar's `z-index`, which a real tap on a short phone needs; the dismissals in `api.onUnpaired`, `choose`, the History row and the button handler, each covered by another; the `busy` half of the click guard; the visibility test inside `resume`, dead since the one hidden caller passes `hidden`; `resume` ignoring which clip is loaded; `offerUndo` clearing the old timer; `restore` checking the id. Two assertions in `quick_undo_guards` (the next answer dismissing the bar, History taking it) run after the bar is already gone for another reason.
+
+**Measured cost.** None driven today; each is a claim no test holds.
+
+**Closes when:** a scenario drives each, or a guard shown unreachable is removed; the `putBack` fallback is reachable and stays. Ledger only.
+
+---
+
+## R-2364. The quick Undo's five seconds are a timer, the hold is the wall clock
+
+**Found:** at the review of #1236, U1021, 2026-12-01.
+
+**The mechanism.** The quick Undo after a Delete lives for `QUICK_UNDO_MS` on a `setTimeout`; the outbox's hold is measured from `queuedAt` on the wall clock. If the phone suspends the page's timers for longer than the hold and an `online` event then sends what is due, the Delete can be sent while the bar still shows. The tap then says "Already sent to the Mac." (added in the fix round) and the track does not return.
+
+**Measured cost.** Driven only with a simulated clock (`clock.setSystemTime` with timers held); whether iOS holds a page's timers through a suspension this way was not measured. With ordinary clocks no path sent the Delete while the bar showed.
+
+**Closes when:** the bar's life is measured from the answer's `queuedAt` against the wall clock, or a scenario on an iPhone shows timers are not held. Ledger only.

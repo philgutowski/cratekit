@@ -33,6 +33,12 @@ exactly. `contract.json` beside this file is the same contract as data, and
 | `GET /api/v1/history?limit=N` | `{answers}`, this phone's, newest first, each with its `state` (`waiting`, `applied`, `kept` or `no effect`) and `reason`: for a waiting answer why it waits, for an applied one who applied it, on which run and when (U994) |
 | `GET /api/v1/status` | `{reason, last_apply, waiting, applying}` (U1009): `reason` why answers wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`; `last_apply` null or `{at, run_id, actor, removed, favourited, genres}`; `waiting` how many of this phone's answers wait; `applying` true while an unattended run is under way, the phone reading again until it is false. Read only, from `swipe/status.py`'s `facts`, which `crate status`'s glance reads too |
 
+Energy (U1023): an answer's `kind` may be `energy`, its `value` `low`,
+`medium` or `high`, and a deal item carries `energy_band`, `energy_split` and
+`hand_energy`. The version stays 1: an older phone ignores the fields and never
+sends the kind. An energy answer is kept, the latest standing per row, and
+waits; nothing applies it until U1024.
+
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its
 undo has, then sends it, and keeps it until a result for its id comes back,
@@ -40,11 +46,17 @@ sending it again with the same id until one does. A batch refused with a 400
 is sent again one answer at a time, and an answer refused
 alone is parked, shown in the history with the Mac's message, and never sent
 again. An undo on the phone takes
-back only an answer not yet sent, so it is never sent as an `undo` kind.
+back only an answer not yet sent, so it is never sent as an `undo` kind; the
+quick Undo a Delete offers for five seconds (U1021) is the same undo, inside
+the hold. The phone's words Keep and Delete are its labels for `like` and
+`dislike`; the kinds sent are unchanged.
 
 Offline (U996): nothing is sent while the browser says it is offline, so an
 answer given then stays unsent and undoable. The phone carries a pack of
-dealt tracks with their clip and cover bytes, and deletes a track's only when
+dealt tracks with their clip and cover bytes, 100 unless the phone's setting
+says 300, 600 or 1000 (U1022), filled on demand by deals of up to the
+contract's 50, keeps the last `genres` reply for a time it cannot reach the
+Mac, sends its answers at most 200 to a batch, well under the body limit, and deletes a track's only when
 an `answers` reply names that track's swipe `recorded` or `already recorded`.
 `sw.js`, the service worker, keeps the app's own files and never answers or
 keeps a route under `/api/`. The app's files, `sw.js` among them, are served
