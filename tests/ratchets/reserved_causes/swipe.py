@@ -23,7 +23,9 @@ KEBAB_LITERALS = {
         'snapshot-integrity-failed',
         'swipe-apply',
     ],
-    'swipe/apply_cli.py': ['swipe-apply-applied', 'swipe-apply-files-stayed'],
+    'swipe/apply_cli.py': [
+        'swipe-apply-applied', 'swipe-apply-files-stayed', 'swipe-apply-records-unreadable',
+    ],
     # 2026-12-01, U988: the clip cutter and its verb joined.
     'swipe/clips.py': ['utf-8'],
     'swipe/clips_cli.py': ['encoder-missing', 'playlist-empty'],
