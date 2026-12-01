@@ -1645,7 +1645,7 @@ const scenarios = {
     await page.waitForTimeout(300);
     const report = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const parts = ["#card", "#vocals-yes", "#genre-verify", '.act[data-kind="like"]', "#source-button"];
+      const parts = ["#card", "#vocals-yes", "#energy-low", "#energy-high", "#genre-verify", '.act[data-kind="like"]', "#source-button"];
       return { bar: box(".topbar"), outside: parts.filter((p) => box(p).bottom > innerHeight + 0.5),
         cardOverJudge: box("#card").bottom - box("#judge").top, cover: box("#card .cover-wrap").width };
     });

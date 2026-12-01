@@ -452,12 +452,23 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 /* Short phones: tighter, so the card keeps most of the height. */
 @media (max-height: 640px) {
   .topbar { height: 44px; }
-  .big { min-height: 48px; font-size: 16px; }
+  /* Three rows of answers (U1023): tighter, and an empty tag takes no line. */
+  .judge, .vocals, .energy, .genre { gap: 6px; }
+  .big { min-height: 40px; padding: 2px 8px; font-size: 16px; }
+  .big .tag { min-height: 0; }
   .act { width: 52px; height: 52px; }
   .act.skip, .act.favorite { width: 44px; height: 44px; }
   .meta { padding: 6px 6px 10px; }
   .title { font-size: 18px; }
   .wave { height: 30px; }
+}
+
+/* The shortest phones wide enough (a Safari tab on an SE): Vocals and energy
+   share one row, so the card keeps its cover (U1023). */
+@media (max-height: 560px) and (min-width: 360px) {
+  .judge { grid-template-columns: 1fr 1fr; }
+  .genre { grid-column: 1 / -1; }
+  .judge .big { font-size: 14px; padding: 2px 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
