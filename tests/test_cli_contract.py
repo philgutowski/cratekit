@@ -983,6 +983,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "review.import": [str(library / "no-such-export.json")],
         "converge": [],  # U36. Read only, it opens the database only for a native tree: OK.
         "tombstone.list": [],  # U24. An empty store is not a failure.
+        # U985. An empty store lists nothing; an absent batch refuses from the vocabulary.
+        "swipe.verdicts": [], "swipe.record": [str(library / "no-such-batch.json")],
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
         "match.run": [no_list],  # U16. An absent path, refused from the vocabulary.
         # U42. Download freezes an absent list unread and audit reads an empty music folder: OK.

@@ -93,7 +93,7 @@ MODULE_PACKAGES = frozenset(
     {
         "acquire", "intake", "analysis", "vocals", "label", "favorites",
         "setbuilder", "reports", "backup", "web", "desktop", "sync",
-        "maintenance", "tagging", "master", "deletion", "export", "outbound",
+        "maintenance", "tagging", "master", "deletion", "export", "outbound", "swipe",
         # U23. Adoption is always available (R5), which makes a dynamic import of it
         # from below more likely, not less.
         "adopt",

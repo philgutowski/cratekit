@@ -11,9 +11,9 @@
       "prompt": "Apply this change to module membership?",
       "run_id": "run-fixture",
       "shown": {
-        "count": 16,
-        "digest": "3495413ea8954656",
-        "disabling": 16,
+        "count": 17,
+        "digest": "c769f493620e9486",
+        "disabling": 17,
         "enabling": 0,
         "items": [
           {
@@ -71,6 +71,10 @@
           {
             "change": "off",
             "module": "skills"
+          },
+          {
+            "change": "off",
+            "module": "swipe"
           },
           {
             "change": "off",
