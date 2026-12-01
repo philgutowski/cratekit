@@ -199,7 +199,10 @@ class Marked:
     removed: int = 0
 
 
-def _record(record: session.SessionRecord, cfg: config.Config, *, added: int, removed: int) -> None:
+def _record_marks_commit(
+    record: session.SessionRecord, cfg: config.Config, *, added: int, removed: int
+) -> None:
+    """Record one commit on the session, when it wrote anything."""
     if added <= 0 and removed <= 0:
         return
     session.record_commit(
@@ -222,22 +225,11 @@ def _playlist(db: Any, mirror: Mirror) -> Any:
     return row
 
 
-def _add(
-    cfg: config.Config, db: Any, planned: MarkPlan, record: session.SessionRecord,
-    made: Callable[[str, str], None] | None,
-) -> tuple[dict[str, str], int]:
-    """The additions, the playlists made among them, in one commit. Each playlist made is
-    told to ``made`` and the commit recorded once it landed, even when it then raised."""
-    created: dict[str, str] = {}
+def _add(db: Any, planned: MarkPlan, created: dict[str, str], landed: Callable[[int], None]) -> int:
+    """The additions, the playlists made among them in ``created``, in one commit; ``landed`` is
+    told how many once the commit landed, even when it then raised."""
     added = 0
-
-    def landed() -> None:
-        for role, playlist_id in created.items():
-            if made is not None:
-                made(role, playlist_id)
-        _record(record, cfg, added=added, removed=0)
-
-    with spine.witnessed(db, landed):
+    with spine.witnessed(db, lambda: landed(added)):
         for mirror in planned.mirrors:
             if not mirror.adds:
                 continue
@@ -248,17 +240,13 @@ def _add(
                 created[mirror.role] = str(playlist.ID)
             added += len(rb_writer.add_memberships(db, playlist, mirror.adds))
         rb_writer.commit_guarded(db)
-    return created, added
+    return added
 
 
-def _remove(cfg: config.Config, db: Any, planned: MarkPlan, record: session.SessionRecord) -> int:
+def _remove(db: Any, planned: MarkPlan, landed: Callable[[int], None]) -> int:
     """The removals, behind the additions, in a commit of their own."""
     removed = 0
-
-    def landed() -> None:
-        _record(record, cfg, added=0, removed=removed)
-
-    with spine.witnessed(db, landed):
+    with spine.witnessed(db, lambda: landed(removed)):
         for mirror in planned.mirrors:
             if mirror.removes:
                 removed += len(rb_writer.remove_memberships(db, _playlist(db, mirror), mirror.removes))
@@ -283,9 +271,21 @@ def apply_marks(
     ) as gates:
         # The record is what makes the capture an undo (R-375).
         record, _capture = trees.attached_capture(gates, cfg, db)
-        created, added = _add(cfg, db, planned, record, made)
+        created: dict[str, str] = {}
+
+        def added_landed(count: int) -> None:
+            # Each playlist made is told before the commit is recorded, so its id is kept.
+            for role, playlist_id in created.items():
+                if made is not None:
+                    made(role, playlist_id)
+            _record_marks_commit(record, cfg, added=count, removed=0)
+
+        def removed_landed(count: int) -> None:
+            _record_marks_commit(record, cfg, added=0, removed=count)
+
+        added = _add(db, planned, created, added_landed)
         removed = (
-            _remove(cfg, db, planned, record) if any(one.removes for one in planned.mirrors) else 0
+            _remove(db, planned, removed_landed) if any(one.removes for one in planned.mirrors) else 0
         )
     wrong = []
     for mirror in planned.mirrors:
