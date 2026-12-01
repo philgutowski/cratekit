@@ -4,7 +4,7 @@ found: at the review of #1203, U1008, 2026-12-01.
 issue: no
 ---
 
-**The mechanism.** `login_item._boot_out` reads any `launchctl print` code but
+**The mechanism.** `cli/swipe_login.py: _boot_out`, through `schedule.loaded`, reads any `launchctl print` code but
 0 and 113 as unknown and refuses, as the night schedule does, so with launchd
 unreadable `crate swipe serve` with the uninstall flag keeps the plist.
 

@@ -516,8 +516,7 @@ def test_serve_takes_no_option_to_listen_anywhere_else():
     parser = argparse.ArgumentParser()
     serve_cli.build_serve(parser, None)
     flags = {flag for action in parser._actions for flag in action.option_strings}
-    # U1008's login item flags take no address; the agent runs ``--port`` alone.
-    assert flags == {"-h", "--help", "--port", "--install", "--uninstall", "--installed"}
+    assert flags == {"-h", "--help", "--port"}
     with pytest.raises(SystemExit):
         parser.parse_args(["--host", "0.0.0.0"])
     tree = ast.parse(Path(service.__file__).read_text(encoding="utf-8"))

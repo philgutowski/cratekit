@@ -41,11 +41,6 @@ KEBAB_LITERALS = {
     # 2026-12-01, U993: pairing, the service and its verbs joined. The service's
     # error codes travel in a reply's JSON, never as a cause, but for the two a
     # refusal from an engine carries.
-    # 2026-12-01, U1008: the swipe service's login item and its refusals.
-    'swipe/login_item.py': [
-        'refused-by-policy', 'swipe-login-launchctl-failed', 'swipe-login-unsupported',
-        'swipe-login-unwritten',
-    ],
     'swipe/phones.py': ['swipe-phone-unknown', 'utf-8'],
     'swipe/serve_cli.py': ['swipe-serve-unavailable'],
     'swipe/service.py': [
@@ -79,11 +74,6 @@ LITERAL_HOLDERS = {
     'swipe/clips_cli.py': ['encoder-missing'],
     'swipe/deal_cli.py': [  # 2026-12-01, U986: the deal verbs joined.
         'swipe-playlist-unknown',
-    ],
-    # 2026-12-01, U1008: the swipe service's login item and its refusals.
-    'swipe/login_item.py': [
-        'refused-by-policy', 'swipe-login-launchctl-failed', 'swipe-login-unsupported',
-        'swipe-login-unwritten',
     ],
     # 2026-12-01, U993: pairing, the service and its verbs joined.
     'swipe/phones.py': ['swipe-phone-unknown'],

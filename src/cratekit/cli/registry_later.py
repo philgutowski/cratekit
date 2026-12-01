@@ -1118,7 +1118,7 @@ LATER_VERBS: tuple[Entry, ...] = (
             "serve the phone app and its routes to paired phones on the loopback address, "
             "for Tailscale's HTTPS front, until stopped"
         ),
-        module="cratekit.swipe.serve_cli", builder="build_serve", handler_key="swipe.serve",
+        module="cratekit.cli.swipe_login", builder="build_serve", handler_key="swipe.serve",
         module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
         #: Only the module's own store, and with the login item flags one
         #: launchd agent and its log (U1008); the database is read through a

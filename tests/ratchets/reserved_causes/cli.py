@@ -190,6 +190,11 @@ KEBAB_LITERALS = {
         'utf-8',
     ],
     # 2026-11-21, U295: the night pass's schedule joined.
+    # 2026-12-01, U1008: the swipe service's login item and its refusals.
+    'cli/swipe_login.py': [
+        'refused-by-policy', 'swipe-login-launchctl-failed', 'swipe-login-unsupported',
+        'swipe-login-unwritten',
+    ],
     'cli/schedule.py': [
         'refused-by-policy',  # 2026-11-21, U295 review round one: root is refused.
         'schedule-agent-unusable',
@@ -425,6 +430,11 @@ LITERAL_HOLDERS = {
     'cli/reports.py': ['report-as-of-invalid'],
     'cli/review.py': ['review-file-unusable', 'review-selection-invalid'],
     # 2026-11-21, U295: the night pass's schedule joined.
+    # 2026-12-01, U1008: the swipe service's login item and its refusals.
+    'cli/swipe_login.py': [
+        'refused-by-policy', 'swipe-login-launchctl-failed', 'swipe-login-unsupported',
+        'swipe-login-unwritten',
+    ],
     'cli/schedule.py': [
         'refused-by-policy',  # 2026-11-21, U295 review round one: root is refused.
         'schedule-agent-unusable',

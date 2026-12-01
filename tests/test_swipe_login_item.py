@@ -16,9 +16,11 @@ from typing import Any
 
 import pytest
 
+from cratekit.cli import schedule
+from cratekit.cli import swipe_login as login_item
 from cratekit.core import config
 from cratekit.core.exit_codes import ExitCode
-from cratekit.swipe import login_item, service
+from cratekit.swipe import service
 from tests.test_swipe_deck import _drive, library  # noqa: F401 - the swipe module on
 
 UID = 501
@@ -79,11 +81,11 @@ def mac(monkeypatch, tmp_path, agents, library) -> Launchd:  # noqa: F811 - the 
     crate.write_text("#!/bin/sh\n")
     crate.chmod(0o755)
     launchd = Launchd()
-    monkeypatch.setattr(login_item, "platform", lambda: login_item.MACOS)
-    monkeypatch.setattr(login_item, "launchctl", launchd)
-    monkeypatch.setattr(login_item, "uid", lambda: UID)
-    monkeypatch.setattr(login_item, "launch_agents_dir", lambda: agents)
-    monkeypatch.setattr(login_item, "crate_path", lambda: crate)
+    monkeypatch.setattr(schedule, "platform", lambda: schedule.MACOS)
+    monkeypatch.setattr(schedule, "launchctl", launchd)
+    monkeypatch.setattr(schedule, "uid", lambda: UID)
+    monkeypatch.setattr(schedule, "launch_agents_dir", lambda: agents)
+    monkeypatch.setattr(schedule, "crate_path", lambda: crate)
     monkeypatch.setattr(login_item, "answering", lambda port: False)
     return launchd
 
@@ -191,7 +193,7 @@ def test_the_plist_names_no_repository_path_and_no_credential(mac, agents, monke
 
 
 def test_a_crate_that_is_not_executable_refuses_and_writes_nothing(mac, agents, tmp_path, monkeypatch):
-    monkeypatch.setattr(login_item, "crate_path", lambda: tmp_path / "nowhere" / "crate")
+    monkeypatch.setattr(schedule, "crate_path", lambda: tmp_path / "nowhere" / "crate")
     code, document = _run("--install")
     assert code == int(ExitCode.PRECONDITION)
     assert document["cause"]["reason"] == "swipe-login-unwritten"
@@ -295,7 +297,7 @@ def test_the_probe_reads_a_closed_port_as_silent():
 
 @pytest.mark.parametrize("flag", ["--install", "--uninstall", "--installed"])
 def test_each_flag_refuses_off_macos_and_touches_nothing(flag, library, agents, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(login_item, "launch_agents_dir", lambda: agents)
+    monkeypatch.setattr(schedule, "launch_agents_dir", lambda: agents)
     code, document = _run(flag)
     assert code == int(ExitCode.PRECONDITION)
     assert document["cause"]["reason"] == "swipe-login-unsupported"
@@ -304,7 +306,7 @@ def test_each_flag_refuses_off_macos_and_touches_nothing(flag, library, agents, 
 
 @pytest.mark.parametrize("flag", ["--install", "--uninstall", "--installed"])
 def test_each_flag_refuses_root(flag, mac, agents, monkeypatch):
-    monkeypatch.setattr(login_item, "uid", lambda: 0)
+    monkeypatch.setattr(schedule, "uid", lambda: 0)
     code, document = _run(flag)
     assert code != int(ExitCode.OK) and document["cause"]["reason"] == "refused-by-policy"
     assert mac.calls == [] and not agents.exists()
@@ -316,12 +318,13 @@ def test_the_flags_are_exclusive(mac):
     assert mac.calls == []
 
 
-def test_the_suite_stands_launchd_in_for_every_test(_no_live_launchd):
+def test_the_login_item_reads_launchd_through_the_schedules_one_seam(_no_live_launchd):
     with pytest.raises(AssertionError, match="launchctl"):
-        login_item.launchctl("print", SERVICE)
+        login_item.installed_port and schedule.launchctl("print", SERVICE)
     assert _no_live_launchd == [f"print {SERVICE}"]
     _no_live_launchd.clear()
-    assert login_item.platform() != login_item.MACOS
+    source = Path(login_item.__file__).read_text(encoding="utf-8")
+    assert "subprocess" not in source
 
 
 # ── review round one (U1008) ─────────────────────────────────────────────────
@@ -424,7 +427,7 @@ def test_a_bootstrap_launchd_does_not_read_loaded_refuses_and_removes_the_plist(
             return login_item.Answer(0, "")
         return real(*args)
 
-    monkeypatch.setattr(login_item, "launchctl", silent_bootstrap)
+    monkeypatch.setattr(schedule, "launchctl", silent_bootstrap)
     code, document = _run("--install")
     assert code == int(ExitCode.PRECONDITION)
     assert document["cause"]["reason"] == "swipe-login-launchctl-failed"
@@ -442,7 +445,7 @@ def test_a_failed_load_launchd_still_holds_keeps_the_plist(mac, agents, monkeypa
             return login_item.Answer(5, "Bootstrap failed: 5: Input/output error")
         return real(*args)
 
-    monkeypatch.setattr(login_item, "launchctl", half_loaded)
+    monkeypatch.setattr(schedule, "launchctl", half_loaded)
     code, document = _run("--install")
     assert code == int(ExitCode.PRECONDITION)
     assert "plist is kept" in document["cause"]["message"]

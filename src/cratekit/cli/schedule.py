@@ -193,13 +193,13 @@ NOT_LOADED = "not loaded"
 UNKNOWN = "unknown"
 
 
-def loaded() -> tuple[str, Answer]:
-    """Whether launchd holds the agent: loaded, not loaded, or unknown.
+def loaded(service: str | None = None) -> tuple[str, Answer]:
+    """Whether launchd holds the agent, or ``service`` when named (U1008).
 
-    Only ``launchctl print``'s not found code reads as not loaded; any other
-    failure is unknown, never absent.
+    Loaded, not loaded, or unknown: only ``launchctl print``'s not found code
+    reads as not loaded; any other failure is unknown, never absent.
     """
-    answer = launchctl("print", _service())
+    answer = launchctl("print", service or _service())
     if answer.ok:
         return LOADED, answer
     if answer.code == NOT_LOADED_CODE:
