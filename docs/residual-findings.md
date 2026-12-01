@@ -1803,3 +1803,91 @@ suite's fakes; the gate window reads the verdict off `run show`, not off it.
 **Measured cost.** None today: every gate in the registry ends in one of the three (measured over `registry.ENTRIES`). A new word costs one extra confirmation, never an answer without one.
 
 **Closes when:** `run show` carries which option answers no, read from the registry. Ledger only.
+
+---
+
+## R-2399. crate status prints a run id that crate run show refuses, since status keeps no run record
+
+**Found:** at review round one of #1265, R-2353, 2026-12-01.
+
+**The mechanism.** Since R-2353 `crate status` keeps no run record of a call
+that answers, but its envelope and its human render still carry a run id
+(`cli/render.py`, the `run:` line). `crate run show <that id>` answers
+blocked, "no run recorded with the identifier", and points at `run decide`.
+
+**Measured cost.** Driven: on main the same id answers `run.show: ok`. Nothing
+false is said and nothing needed is refused; every failed run already has the
+same shape.
+
+**Closes when:** the status envelope says its run is not recorded, or `run
+show` names a verb that keeps none. Ledger only.
+
+---
+
+## R-2400. status's own glob loader is reached only from tests, and still lets a record that is not a CratekitError escape
+
+**Found:** at review round one of #1265, R-2353, 2026-12-01.
+
+**The mechanism.** `crate status` always hands `_run_report` the records
+`status_glance.read_runs` loaded, so `status._globbed_runs`, the fallback
+when none are handed in, is reached only by `_run_findings` in
+`tests/test_doctor.py` (two tests named for the verb). It catches only a
+`CratekitError`, while `read_runs` keeps any exception, so the two loaders
+disagree: `_run_findings()` over a record of `{"version": 1}` raises
+`KeyError`. The new FAIL line's exception name and text are also asserted by
+no test.
+
+**Measured cost.** None to a person: no verb reaches the fallback. Driven in
+review rounds one and two.
+
+**Closes when:** the fallback reads through `read_runs` (moving the two doctor
+tests onto the verb), or is removed. Ledger only.
+
+---
+
+## R-2401. The registry's plain read rule for a verb that keeps no run record admits verbs that write installation state
+
+**Found:** at review round one of #1265, R-2353, 2026-12-01.
+
+**The mechanism.** `Entry.__post_init__` refuses `records_run=False` only on a
+verb with gates, a decision, a queued job, a destructive flag or a declared
+write surface. Forty eight of 149 entries pass, among them `run.decide`,
+`login`, `setup` and `swipe.record`, which write installation state the
+write surfaces do not name.
+
+**Measured cost.** None today: only `status` opts out, pinned by
+`test_status_is_the_only_verb_that_keeps_no_run_record`, so a second verb
+opting out fails that test.
+
+**Closes when:** the registry can say a verb writes installation state, and the
+rule reads it. Ledger only.
+
+---
+
+## R-2402. crate status fails whole on a run record that loads but whose verb is not a name, at the old gate fold
+
+**Found:** at review round two of #1265, R-2353, 2026-12-01.
+
+**The mechanism.** `_run_report` in `cli/status.py` calls `gates.old_gate`
+outside any handler; a record that loads with `"verb": ["x"]`, an open gate,
+and an age past the retire threshold raises `TypeError` there. The glance's
+`gate_runs` wraps the same step. The comment at the load failure line, "never a
+crash that hides the runs beside it", holds for a load failure only.
+
+**Measured cost.** Driven with a hand written record: exit 1,
+`internal-error`, no checks, no glance. The same on main. No producer was
+driven; no verb writes a list as a verb, so reachability is unmeasured.
+
+**Closes when:** the fold's step is wrapped as `gate_runs` wraps it. Ledger only.
+
+---
+
+## R-2403. The swipe service's unattended removal cannot reach the volume's Trash, so a removed row's file stays in its folder
+
+**Found:** at sitting 114, U998 (#1162), 2026-12-01.
+
+**The mechanism.** `crate swipe serve`, started by its launchd login item, ran `crate swipe apply --unattended`, which took the disliked throwaway out of the collection and tombstoned it, then refused to move its file: `deletion/trash.py` found the volume's `.Trashes/501` not writable by this account (`os.access` false) and, by design, did not unlink. The same interpreter from an interactive shell reads the folder as writable. macOS guards Trash folders by its privacy controls, so the login item's process, which has no such grant, is refused there though it writes the database on the same volume.
+
+**Measured cost.** One file left in its batch folder with its row gone, waiting for `crate delete review`. U998 stopped by its own rule, `swipe.auto_apply` turned off.
+
+**Closes when:** U1032 (#1280, filed at the sitting) lands and U998 shows the service's removal moving the file to the volume's Trash.
