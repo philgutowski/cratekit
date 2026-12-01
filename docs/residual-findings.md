@@ -4711,3 +4711,223 @@ provider's 403 on a write is shown to mean a dead session. Ledger only.
 **Measured cost.** It errs on the keeping side: no row is removed that should stay, but a disliked favourite in such a month is never offered, and the screen names the month as yours. How many months of the real library carry no record was not measured.
 
 **Closes when:** the months a library already holds can be proved Cratekit's, for example by a one time adoption a person approves, listing each unrecorded dated month beside All Favorites, or Phillip accepts the keeping. Ledger only: it removes nothing.
+
+---
+
+## R-2261. A batch carrying a five thousand digit integer answers 500, not 400, from the answers parser
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** `answers.parse_batch` (U985) lets Python's integer limit raise inside its own error handling: a 5000 digit integer in a batch raises `AttributeError("'ValueError' object has no attribute 'msg'")`, and the service answers 500 `swipe-service-failed` with a line on standard error. Deep nesting is now answered 400.
+
+**Measured cost.** Driven through `App.handle` with a valid token. U995's outbox builds flat answers with string fields and does not produce it; nothing is recorded either way.
+
+**Closes when:** `parse_batch` refuses any input `json.loads` cannot read as `swipe-batch-invalid`. Ledger only.
+
+---
+
+## R-2262. The genres reply names the configured template while its genres come from the active copy, and the pairing limit is not exact under load
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** `taxonomy` in the genres reply is `cfg.taxonomy.template` while the genres come from the active copy on the volume (`service.py`, `_genres`). The pairing limit counts failures after the store is read, so concurrent wrong posts pass the count before it is reached: of 96 concurrent wrong posts on 16 threads, 25 answered 403 before 429 began.
+
+**Measured cost.** None measured: the phone shows the name only, and the store's five tries per code held, one phone paired from 96 posts of the right code.
+
+**Closes when:** the genres reply names the copy it read, and the limit is taken before the store is read. Ledger only.
+
+---
+
+## R-2263. Every deal and playlist request copies the whole database and filters every row for a clip
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** `/deal` and `/playlists` each open `rb_writer.read_only_copy`, a copy of the database, per request; the deal's clip filter resolves every scoped row's clip file.
+
+**Measured cost.** The filter alone took 1.23, 1.40 and 1.36 s for 20,000 clip rows on this container, a fixture; the copy was not timed and no real library was measured.
+
+**Closes when:** a deal on the real library is timed at the first attended card (#1161), and the copy is held between requests if it is slow. Ledger only.
+
+---
+
+## R-2264. With an ordinary library root gone, the service and the phones verbs make a fresh empty answers store and say a paired phone is not paired
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** `store.open_store` makes its directory, so a library root that is an ordinary folder and has moved away gets a fresh `answers.db`: a valid token answers 401 "pair it again", `swipe phones` lists nothing as ok, `swipe pair` mints a code into it. The store's behaviour is U985's; this card adds its consumers. A root under an absent mount slot is refused `library-volume-not-mounted` by U982's guard, before the token is read, and that refusal names the library folder to an unpaired caller.
+
+**Measured cost.** Driven with the root moved away under the running service. The documented setup, a root on a mounted volume, is refused, not reset.
+
+**Closes when:** the store refuses to create itself under a root that held one before, or the service checks the root before reading a token. Ledger only.
+
+---
+
+## R-2265. Four guards of the swipe service kill no test, each covered by another layer
+
+**Found:** at the mutation table of #1157, U993, 2026-12-01.
+
+**The mechanism.** Measured in `docs/mutation/u993.md`, each removed alone over the whole suite: the `Bearer` scheme check (M3, any scheme's last word read as the token), the eight digit check on a code (M10), the plain row id check on a clip address (M24), and the parent check on the app's own files (M17). The other path guards are held by the composite, `docs/mutation/u993-composite.md`. No test sends a live token under another scheme, a code of another length that is a live code's digits, or a link out of the app folder; a row id that is not plain finds no index entry.
+
+**Measured cost.** None driven: the round one reviewer found a link out of the app folder answered 404 at head, and 20 header shapes over the socket let only a live token after `Bearer` through.
+
+**Closes when:** a test drives each guard alone. Ledger only.
+
+---
+
+## R-2266. A phone's label can carry text that reads as another field in the terminal listing
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** `crate swipe phones` at a terminal prints each phone as `key=value` pairs joined by commas (`render.py`, `_review_item_line`), quoting nothing, and a label is the phone's own text. Pairing with the label `old, revoked_at=2026-12-01T00:00:00.000000Z` prints a live phone with a revoked time before its real one.
+
+**Measured cost.** Driven. It needs a live pairing code, so only a phone the owner paired can do it; the JSON output is exact.
+
+**Closes when:** the human listing quotes a value holding a comma or an equals sign. Ledger only.
+
+---
+
+## R-2267. Any page in a browser on the Mac, or any tailnet device, can stop pairing for ten minutes without a code
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** The pairing route reads neither `Origin`, `Host` nor `Content-Type` (`src/cratekit/swipe/service.py`, `_pair`). Five wrong posts spend the live code and ten refuse every pairing for ten minutes; the in memory limit is global, not per caller.
+
+**Measured cost.** Driven with cross site `text/plain` posts over loopback, not in a browser: five posts and the shown code answered 403, ten and a fresh code answered 429. Guessing stays bounded at five tries per code. A person pays a ten minute wait and a new code; nothing is paired or recorded.
+
+**Closes when:** the pairing route refuses a request whose `Origin` is not the page's own, or the limit is kept per caller. Ledger only.
+
+---
+
+## R-2268. crate swipe playlists at a terminal prints each top level name alone, hiding the id a deal needs
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** `_review_item_line` prints an item's `name` alone when it has one, so `crate swipe playlists` at a terminal shows `Crates` with no id, kind, count or child; the id `swipe deal --playlist` takes is in the JSON output only. Main's since U986; this card moved the function only, and fixed the same shape for `swipe phones` by naming the key `label`.
+
+**Measured cost.** Driven at a terminal. The JSON output carries every id, so a person can still find it.
+
+**Closes when:** the review set listing shows an item's id beside its name. Ledger only.
+
+---
+
+## R-2269. A request method the service does not route answers the standard library's HTML 501, not the contract's JSON error
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** `_Handler` defines only `do_GET` and `do_POST`, so HEAD, PUT, DELETE, OPTIONS, PATCH, TRACE and CONNECT answer `http.server`'s HTML 501. A lone surrogate in an answer's title answered 500 with nothing recorded.
+
+**Measured cost.** Driven with raw sockets. U995's client sends only GET and POST, so no phone sees it.
+
+**Closes when:** every method answers the contract's error shape. Ledger only.
+
+---
+
+## R-2270. A revoked phone's waiting answers still stand and would be applied
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** Revoking a phone refuses it on every route from then on, but its answers already recorded and `waiting` stay in the store, and `crate swipe verdicts --state waiting` lists them.
+
+**Measured cost.** Driven: revoke, then `swipe verdicts`. `crate swipe apply` (#1155) landed beside this unit and reads every waiting answer, so a dislike made on a phone before it was revoked as lost can still remove a track at the next apply; not driven through `apply`.
+
+**Closes when:** a revoked phone's waiting answers are settled `kept` with a reason at the revoke, or the applier skips them, with a test through `swipe apply`. It earns an issue: rows and files can be lost (board bar a), before #1158 applies answers with nobody at the gate.
+
+---
+
+## R-2271. Three service tests prove less than their names say
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** `test_the_service_touches_no_rekordbox_and_no_outside_service` reads the imports of three files, while the database is reached through `deal_cli`, held by U986's own test. `test_phones_lists_and_revokes` asserts `"revoked_at=2" in` the terminal listing, which a label carrying that text would also pass. No test drives a second live service on the port.
+
+**Measured cost.** None: the reviewer drove 39 requests across every route with the live database's bytes unchanged, `answers.db` the only file changed, no temporary copy left, and an audit hook saw no connect, lookup or process start.
+
+**Closes when:** each test asserts what its name says. Ledger only.
+
+---
+
+## R-2272. Two services on one port are refused on Linux only by the kernel, unmeasured on macOS
+
+**Found:** at the review of #1157, U993, 2026-12-01.
+
+**The mechanism.** The server keeps the standard library's reuse of an address in TIME_WAIT, so a restart binds at once. On Linux a second live `crate swipe serve` on the same port is refused `swipe-serve-unavailable`, "Address already in use"; no test drives it, and BSD's rule on the Mac was not measured.
+
+**Measured cost.** None on Linux. On the Mac a second service on the port would answer some requests, both over one store, which serialises its writes.
+
+**Closes when:** the first attended card (#1161) starts the service twice on the Mac. Ledger only.
+
+---
+
+## R-2273. Tracks the phone's pack lets go of unanswered are held back by the Mac for fourteen days
+
+**Found:** at the build of #1160, U996, 2026-12-01.
+
+**The mechanism.** The pack deals up to 100 tracks ahead (`swipe/web/pack.js`),
+and the Mac records each as dealt, holding it back from that phone for fourteen
+days unless it is swiped. Choosing another source deletes the unanswered tracks
+dealt from the old one (`Pack.switchTo`), and storage the browser clears loses
+them too; neither tells the Mac, so those tracks are not dealt to that phone
+again until the hold lapses.
+
+**Measured cost.** Not driven against the service. Read from the deck's rules
+in `docs/GUIDE.md`: a phone that switches source after filling its pack waits
+up to two weeks to see those tracks again. Nothing is lost or written.
+
+**Closes when:** the phone keeps another source's unanswered tracks, or the
+service gains a route that releases a deal, a contract change for a later
+card. Ledger only.
+
+---
+
+## R-2274. Every read of the phone's pack loads every clip and cover it holds
+
+**Found:** at the review of #1160, U996, 2026-12-01.
+
+**The mechanism.** `Pack.rows` in `swipe/web/pack.js` is a `getAll` of the one
+store, which holds each track's clip and cover bytes beside its facts, and it
+runs several times a swipe (the mark, the take, the top up, the read back).
+
+**Measured cost.** On desktop Chromium with 100 tracks of real sized clips, a
+read took 108 to 150 ms and materialised about 36 MB. On a phone both are
+unmeasured; a slow read was what widened the race review round one found,
+which is now closed by a mark kept in memory.
+
+**Closes when:** the facts and the bytes live in separate stores, or reads go
+through a cursor that leaves the bytes behind. Ledger only.
+
+---
+
+## R-2275. The phone's startup prune of answered rows its outbox no longer holds is held by no test
+
+**Found:** at the review of #1160, U996, 2026-12-01.
+
+**The mechanism.** At startup `app.js` calls `pack.prune` with the outbox's
+answer ids, deleting a pack row marked with an answer the outbox lost (its
+`localStorage` cleared while IndexedDB was kept). Replacing the call with a
+resolved promise passes every browser scenario.
+
+**Measured cost.** None driven. Without it such a row stays on the phone and
+counts against a refused space cap.
+
+**Closes when:** a browser scenario clears the outbox alone and reads the pack.
+Ledger only.
+
+---
+
+## R-2276. No browser scenario holds the phone app's shell unanswered, so the worker's three second wait is held by no test
+
+**Found:** at the review of #1160, U996, 2026-12-01.
+
+**The mechanism.** `sw.js` serves the cached shell when the Mac has not
+answered in three seconds, and keeps the late answer for next time. The
+scenarios reach the cache only through an offline browser, which fails at
+once, so reverting the wait passes every one of them.
+
+**Measured cost.** Round two drove a hang: with the wait the app opened from
+its cache in about nine seconds, each module import level waiting again;
+without it, not at all within twenty. Not driven on a phone over a slow
+tailnet.
+
+**Closes when:** a scenario holds every shell request unanswered and reads the
+app open, and one level of waiting serves the rest of that load from the cache.
+Ledger only.

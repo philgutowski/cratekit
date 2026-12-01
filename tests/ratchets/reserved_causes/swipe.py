@@ -33,6 +33,16 @@ KEBAB_LITERALS = {
     'swipe/deal_cli.py': [  # 2026-12-01, U986: the deal verbs joined.
         'swipe-playlist-unknown',
     ],
+    # 2026-12-01, U993: pairing, the service and its verbs joined. The service's
+    # error codes travel in a reply's JSON, never as a cause, but for the two a
+    # refusal from an engine carries.
+    'swipe/phones.py': ['swipe-phone-unknown', 'utf-8'],
+    'swipe/serve_cli.py': ['swipe-serve-unavailable'],
+    'swipe/service.py': [
+        'no-referrer', 'no-store', 'swipe-batch-invalid', 'swipe-not-found',
+        'swipe-pair-limited', 'swipe-pair-refused', 'swipe-playlist-unknown',
+        'swipe-request-invalid', 'swipe-service-failed', 'swipe-token-refused', 'utf-8',
+    ],
     'swipe/store.py': [
         'swipe-batch-invalid',
         'swipe-store-unusable',
@@ -60,6 +70,10 @@ LITERAL_HOLDERS = {
     'swipe/deal_cli.py': [  # 2026-12-01, U986: the deal verbs joined.
         'swipe-playlist-unknown',
     ],
+    # 2026-12-01, U993: pairing, the service and its verbs joined.
+    'swipe/phones.py': ['swipe-phone-unknown'],
+    'swipe/serve_cli.py': ['swipe-serve-unavailable'],
+    'swipe/service.py': ['swipe-batch-invalid', 'swipe-playlist-unknown'],
     'swipe/store.py': [
         'swipe-batch-invalid',
         'swipe-store-unusable',
@@ -80,4 +94,6 @@ NAMED_WITH_OWN = {
 
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'swipe/deal_cli.py',  # 2026-12-01, U986: the deal's default count beside its refusal.
+    'swipe/phones.py',  # 2026-12-01, U993: the code's length and life beside a refusal.
+    'swipe/service.py',  # 2026-12-01, U993: the routes' bounds and statuses.
 })

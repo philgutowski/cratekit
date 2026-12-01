@@ -716,6 +716,10 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "swipe-plan-incomplete": ExitCode.PRECONDITION,
         # U986. A deal named a playlist id that is not a live plain playlist.
         "swipe-playlist-unknown": ExitCode.PRECONDITION,
+        # U993. A revoke named a phone never paired with this library.
+        "swipe-phone-unknown": ExitCode.PRECONDITION,
+        # U993. The loopback port could not be listened on.
+        "swipe-serve-unavailable": ExitCode.PRECONDITION,
         "backup-acknowledgment-missing": ExitCode.ACK_REQUIRED,
         # U8. No controlling terminal to mint the acknowledgment; that caller is
         # the one R34 forbids from satisfying this gate.

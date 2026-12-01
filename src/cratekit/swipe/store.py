@@ -3,11 +3,11 @@
 One SQLite store in the declared ``swipe_answers`` directory, opened through
 ``core.private_store`` (by way of ``core.review``) on the review queue's
 pragmas: owner only, ``synchronous=FULL``, every write one immediate
-transaction, so a batch is recorded whole or not at all. A row is never deleted
-and its answer never edited. A state moves from ``waiting`` only: through
-:func:`settle` or, for a whole ``swipe apply`` pass, :func:`settle_pass`, the
-functions an applier calls, or by an undo retracting a waiting swipe, all
-passing the same guard.
+transaction, so a batch is recorded whole or not at all. An answer's row is never
+deleted and its answer never edited; a pairing code's row is (U993). A state
+moves from ``waiting`` only: through :func:`settle` or, for a whole ``swipe
+apply`` pass, :func:`settle_pass`, the functions an applier calls, or by an
+undo retracting a waiting swipe, all passing the same guard.
 
 Layer: modules. It opens no rekordbox database and writes nothing outside its
 own directory.
@@ -70,6 +70,26 @@ _SCHEMA = (
         dealt_at TEXT NOT NULL,
         after_arrival INTEGER NOT NULL,
         PRIMARY KEY (phone, content_id)
+    )
+    """,
+    # U993. The paired phones, each token kept only as its SHA-256, and the
+    # pairing codes, each kept only as its digest. Additive, as ``dealt`` is.
+    """
+    CREATE TABLE IF NOT EXISTS phones (
+        phone TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        paired_at TEXT NOT NULL,
+        revoked_at TEXT
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS pair_codes (
+        code_hash TEXT PRIMARY KEY,
+        made_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        used TEXT,
+        tries INTEGER NOT NULL DEFAULT 0
     )
     """,
     # U991. Each version a dislike took out of the collection, to come off the
@@ -203,6 +223,13 @@ def history(store: AnswerStore, *, state: State | None = None) -> tuple[Recorded
     else:
         rows = store.conn.execute(
             "SELECT * FROM answers WHERE state = ? ORDER BY arrival", (str(state),))
+    return tuple(_recorded(row) for row in rows)
+
+
+def phone_history(store: AnswerStore, phone: str, limit: int) -> tuple[Recorded, ...]:
+    """One phone's answers, the latest arrival first, at most ``limit`` (U993)."""
+    rows = store.conn.execute(
+        "SELECT * FROM answers WHERE phone = ? ORDER BY arrival DESC LIMIT ?", (phone, limit))
     return tuple(_recorded(row) for row in rows)
 
 
@@ -484,6 +511,7 @@ def deal(
 
 __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "SCHEMA_VERSION",
-    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply", "deal", "dealt", "history",
+    "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore", "Reply",
+    "deal", "dealt", "history", "phone_history",
     "open_store", "record", "settle", "standing", "store_path",
 ]

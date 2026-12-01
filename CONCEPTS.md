@@ -1416,6 +1416,13 @@ read from that phone's own standing swipe; a track dealt and not swiped there
 is held back for `swipe.unanswered_days`. What was dealt is kept beside the
 answers.
 
+### Paired phone
+A phone that exchanged a pairing code from `crate swipe pair` for its own id
+and token (U993). The code is eight digits, lives five minutes and is spent
+once; the token is kept only as a digest, and every route of `crate swipe
+serve` but pairing and the app's own files needs it. A revoked phone is
+refused on every route; each answer a phone sends carries its id.
+
 ## Findings
 
 ### Residual finding
