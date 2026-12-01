@@ -32,7 +32,8 @@ record.
 
 `_dispatched` in `src/cratekit/cli/__init__.py` calls `gates.save(state)` in two
 places only: after the handler returns an envelope, and when a refusal's code is
-a gate code. A refusal of any other kind (a failed step, an internal error) and
+a gate code. Since R-2353 the first is skipped for a verb whose registry entry
+says `records_run=False`, a plain read an app polls (`crate status`). A refusal of any other kind (a failed step, an internal error) and
 an interrupt write nothing, so a field set on `ctx.run` before such an ending is
 lost, and the run's id continues nothing. That is exactly the run a person most
 needs to continue.
