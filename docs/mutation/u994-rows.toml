@@ -186,8 +186,8 @@ description = "said: a vocals answer or a genre said to wait for the next sync t
 file = "src/cratekit/swipe/auto_apply.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py"]
-old = '''    if not on or found not in UNATTENDED_KINDS:'''
-new = '''    if not on:'''
+old = '''    if not on or found not in UNATTENDED_KINDS or (last is not None and last.outcome == OFF):'''
+new = '''    if not on or (last is not None and last.outcome == OFF):'''
 
 [[rows]]
 id = "E1_kinds_include_vocals"
