@@ -1260,3 +1260,51 @@ found", and for `none` "Nothing recorded holds them", promising no sync. The
 engine's wording and the `none` code are U1009's, left for its module.
 
 **Cost.** Wording only: nothing is applied or held differently.
+
+---
+
+## R-2357. The energy buttons describe the dealt genre after the genre is changed on the card
+
+**Found:** at the review of #1242, U1023, 2026-12-01.
+
+**The mechanism.** The deal reads `energy_split` and `energy_band` from the row's genre in the library. Choosing another genre on the phone changes the card's genre label but not those two fields, so a Chill / Ambient card changed to Deep House keeps the buttons greyed, and a Deep House card changed to Disco keeps the model's band from the old bucket.
+
+**Measured cost.** Driven both ways by the review. Nothing is written from an energy answer until U1024, so no library state is wrong; the phone shows a stale mark, and a card whose genre is corrected into a split folder cannot take an energy answer until it is dealt again.
+
+**Closes when:** U1024, which applies energy answers, decides the band against the genre that will stand, or the deal sends the split per genre. Ledger only.
+
+---
+
+## R-2358. A phone that loads one shell file old and the other new can show energy buttons that record nothing
+
+**Found:** at the review of #1242, U1023, 2026-12-01.
+
+**The mechanism.** The service worker races each shell file against the Mac for three seconds and falls back to its cache per file, so the first load after an update can pair an old file with a new one. `app.js` null checks the energy buttons, so an old `index.html` with the new `app.js` runs without them. The reverse, the new `index.html` with the old `app.js`, shows three live energy buttons with no handler: a tap records nothing.
+
+**Measured cost.** Driven by the review with a harness serving the mix; the race that produces it in the field was reasoned from `sw.js` and not driven. The next load, with both files fresh, cures it. The three null checks kill no browser scenario, since none serves an old shell.
+
+**Closes when:** the worker fetches the shell as one versioned set, or a scenario serves each mix. Ledger only.
+
+---
+
+## R-2359. A replaced energy answer stays waiting, so swipe verdicts counts every energy tap as unresolved
+
+**Found:** at the review of #1242, U1023, 2026-12-01.
+
+**The mechanism.** Low then High on one row records two energy answers, both `waiting`. A replaced vocals answer is settled `no effect` by `swipe apply`; nothing settles an energy answer until U1024, so `crate swipe verdicts` lists both and its `unresolved` counts both.
+
+**Measured cost.** Driven by the review: `unresolved` 2 for one row. `swipe plan`, `swipe apply` and the unattended run are each a no op and leave them waiting, as the brief asks. A count, not a wrong write.
+
+**Closes when:** U1024 settles a replaced energy answer `no effect` as `swipe/vocals.py` does for vocals. Ledger only.
+
+---
+
+## R-2360. An unsent vocals or energy mark disappears from the card when the app is reopened
+
+**Found:** at the review of #1242, U1023, 2026-12-01.
+
+**The mechanism.** The card's mark for an answer not yet sent lives on the track object in memory (`handLocal`, `energyLocal`). Reopened offline, the same track comes back from the pack without it, while the outbox still holds the answer and sends it later. Vocals behaved so before U1023; energy mirrors it.
+
+**Measured cost.** Driven by the review: tap High offline, reload, the card shows nothing chosen; the answer is still sent and recorded. The person may tap again, which replaces the unsent answer with the same value.
+
+**Closes when:** `renderJudge` reads an unsent answer for the row from the outbox. Ledger only.

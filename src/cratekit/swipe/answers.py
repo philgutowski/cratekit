@@ -4,8 +4,8 @@ Pure: no store, no clock, no file. ``parse_batch`` turns the versioned batch a
 phone sends into answers, refusing the whole batch on the first malformed one,
 so nothing is ever half recorded. ``latest`` is decision 10 of idea #1148 as a
 function over the history: per row, the latest swipe by the phone's own time
-wins across every phone, a tie going to the later arrival, and vocals and genre
-each keep their own latest beside it.
+wins across every phone, a tie going to the later arrival, and vocals, genre and
+energy each keep their own latest beside it.
 
 Layer: modules.
 """
@@ -37,6 +37,8 @@ class Kind(StrEnum):
     UNDO = "undo"
     VOCALS = "vocals"
     GENRE = "genre"
+    #: U1023: the energy band a person hears, recorded and not yet applied (U1024).
+    ENERGY = "energy"
 
 
 #: The four swipes, the ones the latest wins rule ranks against each other.
@@ -44,6 +46,13 @@ SWIPES: frozenset[Kind] = frozenset({Kind.LIKE, Kind.DISLIKE, Kind.SKIP, Kind.FA
 
 #: The two vocals answers.
 VOCALS_VALUES: frozenset[str] = frozenset({"yes", "no"})
+
+#: The three energy answers, lowest first: Low, Med and High on the phone, each
+#: the band of that place in the active taxonomy's three way split.
+ENERGY_VALUES: tuple[str, ...] = ("low", "medium", "high")
+
+#: The answers that carry a value.
+_VALUED: frozenset[Kind] = frozenset({Kind.VOCALS, Kind.GENRE, Kind.ENERGY})
 
 #: The genre answer that confirms the genre the track already has.
 GENRE_VERIFIED = "verified"
@@ -70,7 +79,8 @@ class Answer:
     title: str
     location: str
     kind: Kind
-    #: ``yes`` or ``no`` for vocals, ``verified`` or a genre for genre, else empty.
+    #: ``yes`` or ``no`` for vocals, ``verified`` or a genre for genre, ``low``,
+    #: ``medium`` or ``high`` for energy, else empty.
     value: str
     #: The phone's time, as a UTC instant in a fixed width that sorts as text.
     phone_time: str
@@ -107,6 +117,7 @@ class Latest:
     swipe: Recorded | None
     vocals: Recorded | None
     genre: Recorded | None
+    energy: Recorded | None = None
 
 
 def _invalid(message: str, index: int | None, detail: Mapping[str, Any] | None = None):
@@ -165,15 +176,18 @@ def _answer(raw: Any, index: int, is_genre: Callable[[str], bool]) -> Answer:
             f"its kind {kind_text!r} is not one of {', '.join(k.value for k in Kind)}",
             index, {"kind": kind_text},
         ) from None
-    value = _text(raw, "value", index, required=kind in (Kind.VOCALS, Kind.GENRE))
+    value = _text(raw, "value", index, required=kind in _VALUED)
     if kind is Kind.VOCALS and value not in VOCALS_VALUES:
         raise _invalid(f"its vocals answer {value!r} is not yes or no", index, {"value": value})
+    if kind is Kind.ENERGY and value not in ENERGY_VALUES:
+        raise _invalid(f"its energy answer {value!r} is not low, medium or high",
+                       index, {"value": value})
     if kind is Kind.GENRE and value != GENRE_VERIFIED and not is_genre(value):
         raise _invalid(
             f"its genre {value!r} is not a genre the active taxonomy declares",
             index, {"genre": value},
         )
-    if kind not in (Kind.VOCALS, Kind.GENRE) and value:
+    if kind not in _VALUED and value:
         raise _invalid(f"a {kind} answer carries no value, and this one carries {value!r}",
                        index, {"value": value})
     return Answer(
@@ -236,7 +250,7 @@ def _rank(recorded: Recorded) -> tuple[str, int]:
 
 
 def latest(history: Iterable[Recorded]) -> dict[str, Latest]:
-    """Per row, the swipe, the vocals answer and the genre answer that stand.
+    """Per row, the swipe, the vocals answer, the genre answer and the energy answer that stand.
 
     A swipe an undo retracted never stands. History is read, never changed.
     """
@@ -254,13 +268,13 @@ def latest(history: Iterable[Recorded]) -> dict[str, Latest]:
     return {
         content_id: Latest(
             content_id=content_id, swipe=held.get("swipe"),
-            vocals=held.get("vocals"), genre=held.get("genre"),
+            vocals=held.get("vocals"), genre=held.get("genre"), energy=held.get("energy"),
         )
         for content_id, held in best.items()
     }
 
 
 __all__ = [
-    "BATCH_VERSION", "GENRE_VERIFIED", "SWIPES", "VOCALS_VALUES", "Answer", "Kind",
+    "BATCH_VERSION", "ENERGY_VALUES", "GENRE_VERIFIED", "SWIPES", "VOCALS_VALUES", "Answer", "Kind",
     "Latest", "Recorded", "State", "genres_named", "latest", "parse_batch", "phone_instant",
 ]

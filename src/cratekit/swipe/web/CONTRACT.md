@@ -35,6 +35,12 @@ exactly. `contract.json` beside this file is the same contract as data, and
 | `GET /api/v1/approval` | `{waiting, digest, counts}` (U1010): whether anything waits at the swipe apply gate, the digest of the plan `crate swipe apply` would offer now, and `counts` `{remove, favourite, genres, vocals}`, nothing else of the plan; read only, on a read only copy, 503 while rekordbox is open |
 | `POST /api/v1/approve` | `{digest}` gives `{outcome, run_id}` (U1010): the plan applied as this phone, under the Mac's rules with no override. 409 `approval-stale` when the plan changed since the counts were read, 409 `approval-nothing-waits`, 403 `approval-not-allowed` for a phone paired as never removes while the plan removes, 409 `approval-waits` when rekordbox, a backup, the volume or the rehearsal refused, nothing written (or, refused after rows had left, kept as partly applied, the rest finished by the next apply), its reply carrying `reason`, the status code that says why (`rekordbox_open`, `backup_stale` or `needs_person`) |
 
+Energy (U1023): an answer's `kind` may be `energy`, its `value` `low`,
+`medium` or `high`, and a deal item carries `energy_band`, `energy_split` and
+`hand_energy`. The version stays 1: an older phone ignores the fields and never
+sends the kind. An energy answer is kept, the latest standing per row, and
+waits; nothing applies it until U1024.
+
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its
 undo has, then sends it, and keeps it until a result for its id comes back,
