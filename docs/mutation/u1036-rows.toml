@@ -1,0 +1,189 @@
+name = "u1036"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_reachable_usable_shortcut"
+description = "reachable: answer every probe as it stands, an absent Trash never asked further"
+file = "src/cratekit/deletion/trash.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''        if status.usable or not status.absent or status.layout is None:
+            return status'''
+new = '''        if True:
+            return status'''
+
+[[rows]]
+id = "M2_reachable_dangling_link"
+description = "reachable: drop the refusal of a link to nothing where the Trash goes"
+file = "src/cratekit/deletion/trash.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''        if os.path.lexists(files):
+            # A link'''
+new = '''        if False:
+            # A link'''
+
+[[rows]]
+id = "M3_reachable_ancestor_writable"
+description = "reachable: an absent Trash passes whatever its ancestor's mode"
+file = "src/cratekit/deletion/trash.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''        if not (above.is_dir() and os.access(above, os.W_OK | os.X_OK)):'''
+new = '''        if not above.is_dir():'''
+
+[[rows]]
+id = "M4_reachable_same_device"
+description = "reachable: drop the check that an absent Trash would be made on the file's filesystem"
+file = "src/cratekit/deletion/trash.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''        if stat(str(above)).st_dev != stat(str(volume_root(path))).st_dev:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M5_reachable_oserror"
+description = "reachable: let an OSError from the probe escape"
+file = "src/cratekit/deletion/trash.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''    except OSError as exc:
+        # A folder on the way'''
+new = '''    except ZeroDivisionError as exc:
+        # A folder on the way'''
+
+[[rows]]
+id = "M6_check_skipped_without_ids"
+description = "assert_files_answerable: never ask the Trash"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''    wanted = {str(one) for one in content_ids}
+    if wanted:
+        rows = (*seen.active, *seen.removed)'''
+new = '''    wanted = {str(one) for one in content_ids}
+    if False:
+        rows = (*seen.active, *seen.removed)'''
+
+[[rows]]
+id = "M7_finishing_rows_unread"
+description = "assert_files_answerable: drop the recorded removals, so a stopped pass's row is never asked"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''        if wanted - held:
+            # A row a stopped'''
+new = '''        if False:
+            # A row a stopped'''
+
+[[rows]]
+id = "M8_usable_ignored"
+description = "_assert_trash_reachable: treat every Trash as usable"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''        status = trash.reachable(resolved.path, home=home)
+        if status.usable:
+            continue'''
+new = '''        status = trash.reachable(resolved.path, home=home)
+        if True:
+            continue'''
+
+[[rows]]
+id = "M9_missing_file_asked"
+description = "_assert_trash_reachable: a row with no file on disk still asks its Trash"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''        if resolved.path is None or not os.path.lexists(resolved.path):'''
+new = '''        if resolved.path is None:'''
+
+[[rows]]
+id = "M10_copy_check_without_ids"
+description = "apply_cli: the check before the gate asks no Trash"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''                content_ids=[one.content_id for one in (*planned.offered, *planned.finishing)],'''
+new = '''                content_ids=[],'''
+
+[[rows]]
+id = "M11_copy_check_without_finishing"
+description = "apply_cli: the check before the gate leaves out the rows to finish"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''                content_ids=[one.content_id for one in (*planned.offered, *planned.finishing)],'''
+new = '''                content_ids=[one.content_id for one in planned.offered],'''
+
+[[rows]]
+id = "M12_handle_check_without_ids"
+description = "apply: the write handle's check asks no Trash"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''            cfg, db, content_ids=[one.content_id for one in done], home=home'''
+new = '''            cfg, db, content_ids=[], home=home'''
+
+[[rows]]
+id = "M13_wait_reason_unmapped"
+description = "auto_apply: a Trash refusal read as a refused plan"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply.py", "tests/test_deletion.py"]
+old = '''    "trash-unavailable": TRASH,
+'''
+new = '''    "trash-unavailable-x": TRASH,
+'''
+
+[[rows]]
+id = "M14_installed_warns_never"
+description = "trash_row: a refusal with no apply since reads as past"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_login_item.py", "tests/test_app_fixtures.py", "tests/test_swipe_status.py"]
+old = '''    if applied_since:
+'''
+new = '''    if True:
+'''
+
+[[rows]]
+id = "M15_installed_any_outcome_lifts"
+description = "trash_refusal: any later run lifts the warning, a wait included"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_login_item.py", "tests/test_app_fixtures.py", "tests/test_swipe_status.py"]
+old = '''            "SELECT 1 FROM unattended_runs WHERE number > ? AND outcome = ? LIMIT 1",
+            (int(row[0]), APPLIED),'''
+new = '''            "SELECT 1 FROM unattended_runs WHERE number > ? AND outcome != ? LIMIT 1",
+            (int(row[0]), APPLIED),'''
+
+[[rows]]
+id = "M16_installed_oldest_refusal"
+description = "trash_refusal: read the oldest refusal instead of the latest"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_login_item.py", "tests/test_app_fixtures.py", "tests/test_swipe_status.py"]
+old = '''            "ORDER BY number DESC LIMIT 1",
+            (reason,),'''
+new = '''            "ORDER BY number ASC LIMIT 1",
+            (reason,),'''
+
+[[rows]]
+id = "M17_installed_row_omitted"
+description = "installed: the verb leaves the Trash row out"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_login_item.py", "tests/test_app_fixtures.py", "tests/test_swipe_status.py"]
+old = '''    rows.append(trash_row())
+'''
+new = ''''''
+
+[[rows]]
+id = "M18_status_schema_unchecked"
+description = "_read_only: read a store at a schema this build does not know"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_trash_reach.py", "tests/test_swipe_login_item.py", "tests/test_app_fixtures.py", "tests/test_swipe_status.py"]
+old = '''        if row is None or int(row[0]) != store.SCHEMA_VERSION:'''
+new = '''        if row is None:'''
