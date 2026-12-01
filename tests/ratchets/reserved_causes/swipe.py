@@ -59,6 +59,8 @@ KEBAB_LITERALS = {
         'swipe-store-unusable',
     ],
     # 2026-12-01, U1001: swipe unlist joined, its step actions and its one refusal.
+    # 2026-12-01, U1002: swipe unheart joined, its one refusal.
+    'swipe/unheart.py': ['internal-error'],
     'swipe/unlist.py': ['internal-error', 'left-alone', 'take-off'],
     # 2026-12-01, U994: the unattended apply joined, the refusals it classes as
     # waits, its wait reasons and its thread's name.
@@ -96,6 +98,8 @@ LITERAL_HOLDERS = {
         'swipe-batch-invalid',
         'swipe-store-unusable',
     ],
+    # 2026-12-01, U1002: an account answer that does not say a heart came off.
+    'swipe/unheart.py': ['internal-error'],
     # 2026-12-01, U1001: an account answer that does not say a track came off.
     'swipe/unlist.py': ['internal-error'],
     # 2026-12-01, U999: a vocal My Tag that does not read back after its commit.

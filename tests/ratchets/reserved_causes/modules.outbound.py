@@ -63,7 +63,9 @@ KEBAB_LITERALS = {
     # 2026-10-13, U143: the account root removals' five refusal problems joined.
     # 2026-11-05, U220: an order's first reading that never agrees, read-differs,
     # and an order whose moves never reach it, no-progress, which left with U231's blind moves.
+    # 2026-12-01, U1002: a heart removal no dislike holds reserved.
     'modules/outbound/tidal_account.py': [
+        'heart-not-reserved',
         'internal-error',
         'ledger-claimed',
         'not-a-legacy-folder',

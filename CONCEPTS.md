@@ -561,7 +561,9 @@ means nothing is coloured and a warning.
 A heart on a track the library already held, reported `owned`. A native landing
 given `--pass` places it into All Favorites and its month like a landed heart.
 Both sides only add: dropping a favourite is un-hearting on the account and
-removing from All Favorites by hand.
+removing from All Favorites by hand. The one exception is a favourite a
+dislike takes out of the collection, whose heart `swipe unheart` takes off
+(U1002).
 
 ### Withheld
 A track the provider counts in a collection but leaves off every page (usually
