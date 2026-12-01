@@ -185,3 +185,134 @@ def test_parking_parks_only_the_bindings_own_refusals():
 
     with pytest.raises(ValueError), account_binding.parking():
         raise ValueError("not a refusal")
+
+
+# ── R-2163: a session rejected at the open, or none stored ──────────────────
+
+
+class _Rejected(binding.Client):
+    """A client whose login the provider answers by rejecting the stored session."""
+
+    def load_oauth_session(self, *args, **kwargs) -> bool:
+        super().load_oauth_session(*args, **kwargs)
+        return False
+
+
+class _RejectingFactory(binding.Factory):
+    def __call__(self) -> binding.Client:
+        self.built.append(_Rejected(self.account))
+        return self.built[-1]
+
+
+def _rejected(monkeypatch) -> binding.Factory:
+    signed_in(monkeypatch, MINE)  # stores the session the provider then rejects
+    rejecting = _RejectingFactory(MINE)
+    monkeypatch.setattr(binding.provider_session, "CLIENT_FACTORY", rejecting)
+    return rejecting
+
+
+def _unstored(monkeypatch) -> binding.Factory:
+    factory = binding.Factory(MINE)
+    monkeypatch.setattr(binding.provider_session, "CLIENT_FACTORY", factory)
+    return factory
+
+
+JOBS = [
+    ("sync.favorites", _stub_hearts),
+    ("export.playlist", _stub_exports),
+    ("label.import", _stub_label_sweep),
+    ("sync.labels", _stub_label_sweep),
+]
+TWO = ("one", "two")
+
+
+@pytest.mark.parametrize(("key", "stub"), JOBS)
+@pytest.mark.parametrize(("session", "logins"), [(_rejected, 1), (_unstored, 0)])
+def test_a_job_on_a_rejected_or_missing_session_parks_and_a_renewed_one_resumes_it(
+    cfg, queue, monkeypatch, key, stub, session, logins
+):
+    store, root = queue
+    bind(cfg, MINE)
+    done = stub(monkeypatch)
+    dead = session(monkeypatch)
+    job = jobs.enqueue(store, handler_key=key, payload={}, cfg=cfg, item_ids=list(TWO))
+
+    first = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert first.job.state is jobs.JobState.BLOCKED
+    assert first.job.cause.reason == "credential-missing"
+    assert _states(store, job) == dict.fromkeys(TWO, jobs.ItemState.PENDING)
+    # One login on a rejected session and none with none stored, not one per item.
+    assert len(dead.built) == logins
+    assert done == []
+
+    renewed = signed_in(monkeypatch, MINE)
+    second = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert second.job.state is jobs.JobState.SUCCEEDED
+    assert _states(store, job) == dict.fromkeys(TWO, jobs.ItemState.DONE)
+    assert len(renewed.built) == 1
+    assert len(done) == len(TWO)
+
+
+def test_one_export_item_on_a_rejected_session_parks_too(cfg, queue, monkeypatch):
+    """The export's single item worker, beside the batch one ``run_job`` drives."""
+    store, root = queue
+    bind(cfg, MINE)
+    monkeypatch.setattr(export_cli, "run_export_item", lambda *_a: {})
+    _rejected(monkeypatch)
+    job = jobs.enqueue(
+        store, handler_key="export.playlist", payload={}, cfg=cfg, item_ids=list(TWO)
+    )
+
+    result = jobs.drive(store, job.job_id, lambda job, item: export_cli.handle(job, item, cfg),
+                        root=root)
+
+    assert result.job.state is jobs.JobState.BLOCKED
+    assert _states(store, job) == dict.fromkeys(TWO, jobs.ItemState.PENDING)
+
+
+def _item_rejected() -> CratekitError:
+    return refuse("credential-missing", "rejected on this heart", scope=Scope.ITEM)
+
+
+def test_a_rejection_on_one_item_fails_only_that_item(cfg, queue, monkeypatch):
+    store, root = queue
+    bind(cfg, MINE)
+    hearted: list[str] = []
+
+    def heart(_payload, track_id, _cfg, _remote):
+        if track_id == "two":
+            raise _item_rejected()
+        hearted.append(track_id)
+        return {}
+
+    monkeypatch.setattr(favorites_cli, "run_heart_item", heart)
+    signed_in(monkeypatch, MINE)
+    job = jobs.enqueue(store, handler_key="sync.favorites", payload={}, cfg=cfg,
+                       item_ids=list(ITEMS))
+
+    result = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
+
+    assert result.job.state is not jobs.JobState.BLOCKED
+    assert _states(store, job) == {
+        "one": jobs.ItemState.DONE, "two": jobs.ItemState.FAILED, "three": jobs.ItemState.DONE,
+    }
+    assert hearted == ["one", "three"]
+
+
+def test_parking_parks_a_run_scoped_session_refusal_and_never_an_item_scoped_one():
+    run = refuse("credential-missing", "x", scope=Scope.RUN, origin=("label", "catalogue"))
+    with pytest.raises(jobs.Parked) as parked, account_binding.parking():
+        raise run
+    assert parked.value.cause.reason == "credential-missing"
+    assert parked.value.__cause__ is run
+
+    for other in (
+        _item_rejected(),
+        refuse("unavailable-transient", "x", scope=Scope.RUN, origin=("outbound", "account")),
+    ):
+        with pytest.raises(CratekitError) as passed, account_binding.parking():
+            raise other
+        assert passed.value is other
+        assert not isinstance(passed.value, jobs.Parked)
