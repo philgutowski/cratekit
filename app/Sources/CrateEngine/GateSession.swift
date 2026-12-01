@@ -166,18 +166,23 @@ public final class GateSession: @unchecked Sendable {
         changed(.loading(run: runId))
         return Task {
             let phase = await self.shown(runId, note: nil)
-            // ONLY THE LATEST OPEN IS SHOWN: a slower earlier load never
-            // replaces the screen a person is answering (U968 round one).
-            self.lock.lock()
-            guard load == self.loads, case .loading = self.current else {
-                self.lock.unlock()
-                return phase
-            }
-            self.current = phase
-            self.lock.unlock()
-            self.changed(phase)
+            self.settle(phase, load: load)
             return phase
         }
+    }
+
+    /// Show `phase` only when its load is the latest open and nothing has
+    /// replaced its loading since: a slower earlier load never replaces the
+    /// screen a person is answering (U968 round one).
+    private func settle(_ phase: GatePhase, load: Int) {
+        lock.lock()
+        guard load == loads, case .loading = current else {
+            lock.unlock()
+            return
+        }
+        current = phase
+        lock.unlock()
+        changed(phase)
     }
 
     private func shown(_ runId: String, note: String?) async -> GatePhase {
