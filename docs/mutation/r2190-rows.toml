@@ -1,0 +1,74 @@
+name = "r2190"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_declined_counts_landed"
+description = "drive: count an earlier declined row as landed, so a resume over a skipped item is never refused"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_jobs.py", "tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py"]
+old = '''        landed_earlier = sum(1 for item in prior if item.state is ItemState.DONE)'''
+new = '''        landed_earlier = sum(1 for item in prior if item.state in (ItemState.DONE, ItemState.SKIPPED))'''
+
+[[rows]]
+id = "M2_earlier_landed_ignored"
+description = "drive: a track an earlier run landed is not evidence of success, so a resume after it is told nothing succeeded"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_jobs.py", "tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py"]
+old = '''                succeeded=landed_earlier,'''
+new = '''                succeeded=0,'''
+
+[[rows]]
+id = "M3_retryable_this_run_only"
+description = "drive: the refusal's retryability reads this run's failures alone, so an earlier retryable failure is lost"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_jobs.py", "tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py"]
+old = '''                retryable=verdict.retryable,'''
+new = '''                retryable=any(cause.retryable for cause in failed_causes),'''
+
+[[rows]]
+id = "M4_landed_counts_failed"
+description = "drive: count the earlier failed rows as landed, so a resume over failures is never refused"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_jobs.py", "tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py"]
+old = '''        landed_earlier = sum(1 for item in prior if item.state is ItemState.DONE)'''
+new = '''        landed_earlier = sum(1 for item in prior if item.state is not ItemState.PENDING)'''
+
+[[rows]]
+id = "M5_failed_count_this_run"
+description = "_partial_failure_cause: the recorded failed count is this run's alone"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_jobs.py", "tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py"]
+old = '''        "failed": total,'''
+new = '''        "failed": result.failed,'''
+
+[[rows]]
+id = "M6_message_total_this_run"
+description = "_partial_failure_cause: the message says this run's failures alone"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_jobs.py", "tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py"]
+old = '''    total = result.failed + earlier'''
+new = '''    total = result.failed'''
+
+[[rows]]
+id = "M7_message_earlier_clause_dropped"
+description = "_partial_failure_cause: the message no longer says how many failed on an earlier run"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_jobs.py", "tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py"]
+old = '''        message += f"; {earlier} of them failed on an earlier run of this job"'''
+new = '''        pass'''
+
+[[rows]]
+id = "M8_refusal_skipped_on_resume"
+description = "drive: a resume over earlier failures never raises the total failure refusal"
+file = "src/cratekit/core/jobs_drive.py"
+surface = "user"
+tests = ["tests/test_jobs.py", "tests/test_account_binding_jobs.py", "tests/test_outbound_workers.py"]
+old = '''        if not result.processed and result.failed and verdict is not None:'''
+new = '''        if not result.processed and result.failed and verdict is not None and not earlier:'''
