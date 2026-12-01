@@ -359,6 +359,18 @@ nothing to import and analysis left to rekordbox. `ingest.intake_medium` chooses
 for both `intake land` and `intake file`. Staged files read as missing until
 landed.
 
+### Rehearsal verdict
+What a live native landing's gate says of the newest rehearsal of the same
+folder and batch (`intake land --rehearse`), as `rehearsal_verdict` on its
+screen and `summary.rehearsal` of `crate sync land` (U964,
+`land_cli.rehearsal_verdict`): `equal` when the digests are,
+`differs-in-paths` when every differing line is in the **path set**
+(`REHEARSAL_PATH_FIELDS`, the fields a scratch path is mapped back in) with its
+other side present, `differs-in-writes` for any other difference, `none` when
+no rehearsal was kept, and in a pass's summary `failed` for a rehearsal that
+ended it. An answer recorded as `app` applies only over `equal` or
+`differs-in-paths`.
+
 ### Drift
 How far a track's tempo moves over its length, as a percent, written by
 `analyze run` as the `driftlevel` and `drift` tags. Never a tempo. Verdict `steady`,
