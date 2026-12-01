@@ -300,13 +300,21 @@ def test_a_rehearsal_that_fails_stops_with_nothing_live_written(tree, db, on, tm
     cfg = on
     _ready(tree, db, tmp_path, cfg)
     before = _database(cfg)
-    real = rb_writer.integrity_ok
+    real, opened = rb_writer.integrity_ok, rehearsal.open_area
+    areas: list[Path] = []
+
+    def remembered(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        areas.append(Path(area.database))
+        return area
 
     def unsound(target, *args, **kwargs):
-        if "rehearsal" in str(target):
+        # Only the area's own database after the removal, not the capture's snapshot of it.
+        if areas and Path(target) == areas[0]:
             return False
         return real(target, *args, **kwargs)
 
+    monkeypatch.setattr(rehearsal, "open_area", remembered)
     monkeypatch.setattr(rb_writer, "integrity_ok", unsound)
     code, out = drive(VERB)
     assert out["cause"]["reason"] == "snapshot-integrity-failed", out
