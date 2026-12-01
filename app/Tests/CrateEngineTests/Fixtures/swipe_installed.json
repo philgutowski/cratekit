@@ -31,6 +31,13 @@
         "title": "port"
       },
       {
+        "detail": "no run of the service has been refused by the library volume's Trash; each run that removes a track asks it first",
+        "key": "swipe.trash",
+        "remedy": null,
+        "status": "info",
+        "title": "Trash"
+      },
+      {
         "detail": "https://fixture-mac.example.ts.net",
         "key": "swipe.tailscale",
         "remedy": null,

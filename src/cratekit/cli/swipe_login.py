@@ -4,11 +4,11 @@ A login item keeps the swipe service running, so the phone always finds the
 Mac: ``--install`` writes one launchd agent of the person's own that runs the
 absolute ``crate swipe serve --port N`` at login and again whenever it exits,
 and bootstraps it into ``gui/<uid>``; ``--uninstall`` boots it out and deletes
-its plist; ``--installed`` reads the plist, launchd, the port and the Mac's
-Tailscale address back and writes nothing. ``--apply-waiting`` runs the waiting answers'
-unattended apply once and exits (U1012, :func:`swipe_serve.apply_waiting`). With none of
-them, ``crate swipe serve`` serves in the terminal as it always did
-(:mod:`cratekit.cli.swipe_serve`).
+its plist; ``--installed`` reads the plist, launchd, the port, the Mac's
+Tailscale address and the service's Trash refusals (U1036) back and writes nothing.
+``--apply-waiting`` runs the waiting answers' unattended apply once and exits (U1012,
+:func:`swipe_serve.apply_waiting`). With none of them, ``crate swipe serve`` serves in
+the terminal as it always did (:mod:`cratekit.cli.swipe_serve`).
 
 The plist lives in the person's LaunchAgents, never in the repository, and
 carries the night schedule's environment (:func:`schedule.environment`):
@@ -190,8 +190,9 @@ def build_serve(parser: argparse.ArgumentParser, entry: Any) -> None:
     )
     chosen.add_argument(
         "--installed", action="store_true",
-        help="show whether the login item is installed, loaded and answering, and the "
-        "Mac's Tailscale address, writing nothing",
+        help="show whether the login item is installed, loaded and answering, the "
+        "Mac's Tailscale address, and whether the service's runs were refused by the "
+        "library volume's Trash, writing nothing",
     )
     chosen.add_argument(
         "--apply-waiting", action="store_true",
@@ -440,9 +441,44 @@ def _read(data: bytes) -> tuple[list[str], int | None, list[str]]:
     return program, port, problems
 
 
+#: The wait reason the service's run keeps when a leaving file's Trash refused it
+#: (U1036), as :mod:`cratekit.swipe.auto_apply` names it; tests pin the two equal.
+TRASH_REASON = "trash-unreachable"
+
+
+def trash_row() -> dict[str, Any]:
+    """Whether the service's own runs were refused by the library volume's Trash (U1036).
+
+    Read off the runs the service kept, never probed here: macOS judges a Trash
+    folder by the process asking, so this terminal's answer would say nothing of
+    the service's. The latest such refusal warns, with its fix, until a run
+    applies after it; it never says ok, since a run that removed nothing never
+    asked the Trash.
+    """
+    from cratekit.swipe import status as swipe_status  # noqa: PLC0415 - the seam, crossed here
+
+    title = "Trash"
+    try:
+        found = swipe_status.trash_refusal(config.load(), TRASH_REASON)
+    except Exception as exc:  # noqa: BLE001 - said, as every other row is
+        return _row("swipe.trash", title, f"the service's runs could not be read ({exc})", "warn")
+    if found is None:
+        return _row("swipe.trash", title, "no run of the service has been refused by the library "
+                    "volume's Trash; each run that removes a track asks it first")
+    message, at, applied_since = found
+    if applied_since:
+        return _row("swipe.trash", title, f"refused at {at}, and a run has applied since; the next "
+                    "removal asks the Trash again")
+    # Said as what that run met, since a Terminal apply since is never kept as a
+    # service run: the warning stands until the service itself applies.
+    return _row("swipe.trash", title, f"the service's run at {at} could not reach it, and no run "
+                f"of the service has applied since (an apply from Terminal is not counted): "
+                f"{message}", "warn")
+
+
 def installed(ctx: Context) -> Envelope:
-    """Read the login item, launchd, the port and the Tailscale address back, and
-    write nothing."""
+    """Read the login item, launchd, the port, the Tailscale address and the service's
+    Trash refusals back, and write nothing."""
     _launchd_only(ctx)
     target = plist_path()
     data = _on_disk(target)
@@ -474,6 +510,7 @@ def installed(ctx: Context) -> Envelope:
         "argv": program, "port": asked, "problems": problems, "loaded": state,
         "answering": answering,
     }
+    rows.append(trash_row())
     tailscale = tailscale_address()
     rows.append(_row("swipe.tailscale", "tailscale",
                      tailscale["address"] or f"no address: {tailscale['said']}",
@@ -484,6 +521,7 @@ def installed(ctx: Context) -> Envelope:
 
 
 __all__ = [
-    "LABEL", "PLIST_KEYS", "SERVE_ARGV", "agent", "build_serve", "install", "installed",
-    "plist_path", "probe", "serve", "tailscale_address", "tailscale_status", "uninstall",
+    "LABEL", "PLIST_KEYS", "SERVE_ARGV", "TRASH_REASON", "agent", "build_serve", "install", "installed",
+    "plist_path", "probe", "serve", "tailscale_address", "tailscale_status", "trash_row",
+    "uninstall",
 ]

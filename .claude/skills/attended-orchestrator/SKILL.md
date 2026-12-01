@@ -126,9 +126,12 @@ prompt nobody saw).
 - **For a phone card, the way in.** Tailscale running on the Mac and
   `tailscale serve status` showing the front before `crate swipe serve`; at
   sitting 114 it had stopped and the phone said only "Loading what the mac
-  recorded". Until a card gives it access, the swipe service's own process
-  cannot reach the library volume's Trash, so an unattended removal leaves
-  its file; read the board for that card's state.
+  recorded". The swipe service's own process reaches the library
+  volume's Trash only once the Python that runs Cratekit has Full Disk
+  Access; without it an unattended removal refuses before any row leaves,
+  naming the fix and that Python's path, and `crate swipe serve
+  --installed` repeats it once the service has been refused. Grant it and
+  restart the service before a phone card's check.
 
 **2. Triage every open attended card by what it waits on.** For each card
 not runnable now, name the one thing it waits on, then decide whether this

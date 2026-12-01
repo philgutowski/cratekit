@@ -2276,3 +2276,87 @@ next continues without reading a held playlist again.
 **Closes when:** an attended pass compares a held read past six hours against
 a fresh read of the same playlists and finds them equal, or a difference
 shortens the bound. Ledger only: it closes at an attended sitting.
+
+---
+
+## R-2432. A Trash refused before the write is answered with the Full Disk Access steps whatever is wrong with it
+
+**Found:** at the review of #1280, U1036, 2026-12-01.
+
+**The mechanism.** `deletion.run._assert_trash_reachable` attaches `TRASH_ACCESS_STEPS` and `grant-path-access` to every unusable status `trash.reachable` returns, so a Trash path that is a regular file, a link to nothing or on another filesystem is answered with the privacy grant, which cannot fix it, and a person already at Terminal is told to apply from Terminal.
+
+**Measured cost.** Driven at the round one review with the Trash path a regular file: the wrong remedy, nothing written. Not driven on a Mac.
+
+**Closes when:** `TrashStatus` carries whether the fault is a denial, and only a denial names Full Disk Access.
+
+---
+
+## R-2433. The Trash check refuses a whole swipe pass over a file the deletion pass would have left in place
+
+**Found:** at the review of #1280, U1036, 2026-12-01.
+
+**The mechanism.** The check asks the Trash of every leaving row's file on disk, not only those the deletion pass's categoriser would call deletable, so a row whose size the pass cannot prove, plus an unreachable Trash, refuses the pass, favourites included, though nothing would move.
+
+**Measured cost.** Driven at the round one review (a NULL FileSize): a pass blocked with a fix named, nothing lost. Conservative by design; GUIDE says the check is over every file on disk.
+
+**Closes when:** the check reads the categoriser's verdict, or this is kept as the conservative call.
+
+---
+
+## R-2434. The read only answers store reads leave a wal and shm file beside the store
+
+**Found:** at the review of #1280, U1036, 2026-12-01.
+
+**The mechanism.** `swipe.status._read_only` opens the store with `mode=ro`; the store is in WAL mode, so SQLite makes `answers.db-shm` and `answers.db-wal` beside it. `crate swipe serve --installed` says it writes nothing, and `crate status`'s swipe read (U1009) has the same shape.
+
+**Measured cost.** Driven: two sidecar files, no data written. No user cost found.
+
+**Closes when:** the reads use a form that makes no sidecar, or the wording says what is made.
+
+---
+
+## R-2435. A Trash that passes the swipe check and refuses the move leaves the row out, and the installed row clean
+
+**Found:** at the review of #1280, U1036, 2026-12-01.
+
+**The mechanism.** `trash.reachable` handles a link to nothing at the Trash folder itself but walks past one higher up (`_nearest_existing` follows the link to a writable folder), and a Trash sealed between the write handle's check and the move is not asked again. Either way the row leaves, the move refuses, the file stays (as before U1036, named in the report), the run is kept `applied`, and `--installed` reads no Trash refusal, since it reads only kept refusals.
+
+**Measured cost.** Both planted by hand at the round two review; no producer on a Mac driven.
+
+**Closes when:** `reachable` refuses a dangling link on any component, and a refusal at the move is kept where `--installed` reads it.
+
+---
+
+## R-2436. After a stopped pass, a Trash wait tells History nothing was removed beside a dislike whose row already left
+
+**Found:** at the review of #1280, U1036, 2026-12-01.
+
+**The mechanism.** A run kept `partly applied` is followed by a run the Trash check refuses; History's words for each waiting answer become the Trash wait's "so nothing was removed", true of that run but not of the row the stopped pass already took out.
+
+**Measured cost.** Driven with the suite's planted stop at the round two review: a false sentence on the phone, nothing lost, the file still in place for the next run.
+
+**Closes when:** the Trash wait's words say what that run did rather than what the library holds, or the partly applied words are kept while rows wait to finish.
+
+---
+
+## R-2437. Any applied service run lifts the installed Trash warning, a favourites only one included
+
+**Found:** at the review of #1280, U1036, 2026-12-01.
+
+**The mechanism.** `swipe.status.trash_refusal` reads a Trash refusal as past once any later service run is kept `applied`; a run that only placed favourites never asked the Trash.
+
+**Measured cost.** Driven at the round two review: the row turns to info ("a run has applied since; the next removal asks the Trash again"), which is true, while the service still cannot write the Trash; the fix pointer is gone until the next removal refuses.
+
+**Closes when:** the service keeps whether a run asked the Trash, and only such a run lifts the warning.
+
+---
+
+## R-2438. Three U1036 guards no test kills, the write handle's check for a finishing row, one probe per Trash and the unreadable row's warning
+
+**Found:** at the review of #1280, U1036, 2026-12-01.
+
+**The mechanism.** The round two review's mutants survived the suite: the write handle's check built from the offered rows only (the finishing test stops before the gate, so only the copy's check is pinned), skipping every Trash after the first (no test has leaving rows on two Trashes), and `--installed`'s "could not be read" row without its warn status.
+
+**Measured cost.** None today; each was driven to the right answer on the head. A regression in any would ship green.
+
+**Closes when:** a test drives each: a finishing row with the Trash sealed between the copy's check and the write, two Trashes with the second sealed, and a store at an unknown schema read by `--installed`.
