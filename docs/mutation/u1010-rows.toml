@@ -1,0 +1,236 @@
+name = "u1010"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_by_ages_drops_phone"
+description = "by_ages: a phone id no longer takes the ages rule, so its mint takes the terminal rule"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    return actor in AGES_ACTORS or is_phone_actor(actor)'''
+new = '''    return actor in AGES_ACTORS'''
+
+[[rows]]
+id = "M02_phone_actor_prefix_only"
+description = "is_phone_actor: match the prefix only, so any string beginning phone- is a phone"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''_PHONE_ACTOR.fullmatch(actor) is not None'''
+new = '''_PHONE_ACTOR.match(actor) is not None'''
+
+[[rows]]
+id = "M03_mint_reads_ages_actors"
+description = "record_acknowledgment: judge by the old ages actors, so a phone mints by the terminal rule"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if by_ages(decided_by):'''
+new = '''    if decided_by in AGES_ACTORS:'''
+
+[[rows]]
+id = "M04_phone_answer_unbound"
+description = "run decide: a phone's answer is no longer bound, so it may answer a plan blind"
+file = "src/cratekit/cli/verbs/runs.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''        bound=actor == APP_ACTOR or session.is_phone_actor(actor),'''
+new = '''        bound=actor == APP_ACTOR,'''
+
+[[rows]]
+id = "M05_no_lock"
+description = "approve: run without the one apply lock, so two approvals may run together"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    with lock:
+        return _approve(cfg, phone, digest, wiring)'''
+new = '''    return _approve(cfg, phone, digest, wiring)'''
+
+[[rows]]
+id = "M06_revoked_inside_the_lock"
+description = "approve: drop the check that the phone is still paired once the lock is held"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if not live:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "M07_nothing_waits"
+description = "approve: drop the nothing waits answer"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if not planned.anything:
+        return Approval(NOTHING_WAITS'''
+new = '''    if False:
+        return Approval(NOTHING_WAITS'''
+
+[[rows]]
+id = "M08_stale_precheck"
+description = "approve: drop the digest compare before minting, so a stale Approve mints the acknowledgment"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if planned.digest != digest:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M09_never_removes_cap"
+description = "approve: drop the never removes refusal"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if cap != rules.REMOVE and counts(planned)["remove"]:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M10_finishing_is_a_removal"
+description = "counts: a stopped pass's rows to finish are not counted as removals"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''        "remove": totals[plan.OFFERED] + totals[engine.FINISH],'''
+new = '''        "remove": totals[plan.OFFERED],'''
+
+[[rows]]
+id = "M11_full_verb"
+description = "approve: drive the unattended verb, which leaves vocals and genres waiting"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''VERB: tuple[str, ...] = ("swipe", "apply")'''
+new = '''VERB: tuple[str, ...] = ("swipe", "apply", "--unattended")'''
+
+[[rows]]
+id = "M12_actor_is_the_phone"
+description = "approve: answer and mint as the app, not the phone"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''dataclasses.replace(wiring, actor=phone)'''
+new = '''wiring'''
+
+[[rows]]
+id = "M13_bound_to_the_phones_digest"
+description = "approve: answer over the run's own offer, not the digest the phone showed"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''verb=VERB, expect=digest)'''
+new = '''verb=VERB, expect=None)'''
+
+[[rows]]
+id = "M14_stale_kept_as_stale"
+description = "approve: a run refused as changed answers as a wait, not as stale"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if done.reason == auto_apply.STALE:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M15_mismatch_reads_stale"
+description = "classify: the bound answer's refusal reads as a refused plan"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    "decision-digest-mismatch": STALE,
+'''
+new = ''
+
+[[rows]]
+id = "M16_runner_holds_guard"
+description = "Runner: run without holding the guard"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''                with self.guard:
+                    self.run(self.cfg)'''
+new = '''                self.run(self.cfg)'''
+
+[[rows]]
+id = "M17_one_lock_shared"
+description = "App: an approval takes a lock of its own, not the runner's"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''self._one_apply = self.runner.guard if self.runner is not None else threading.Lock()'''
+new = '''self._one_apply = threading.Lock()'''
+
+[[rows]]
+id = "M18_no_dispatcher"
+description = "service: drop the refusal when no dispatcher is wired"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''        if self.wiring is None:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M19_waits_answered_409"
+description = "service: an Approve the Mac's rules refused answers 200"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''        if done.outcome in (auto_apply.WAITED, auto_apply.PARTLY) and found is not None:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M20_approving_said"
+description = "status route: an approval holding the lock is not said as applying"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = ''' or self._one_apply.locked(),'''
+new = ''','''
+
+[[rows]]
+id = "M21_wait_said_setting_off"
+description = "status.reason: a rekordbox or backup wait is said only with the setting on"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if last is not None and last[0] == WAITED and last[1] in _BY_RUN_REASON:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M22_counts_from_every_kind"
+description = "waiting_plan: plan the unattended kinds only, so vocals and genres are not counted"
+file = "src/cratekit/swipe/apply_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    history, context, records, _unreadable_records = _waiting(cfg, only_swipes=False)'''
+new = '''    history, context, records, _unreadable_records = _waiting(cfg, only_swipes=True)'''
+
+[[rows]]
+id = "M23_body_is_an_object"
+description = "service: drop the refusal of a body that is not an object"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''        if not isinstance(sent, dict):
+            raise _bad("an approval is an object'''
+new = '''        if False:
+            raise _bad("an approval is an object'''
+
+[[rows]]
+id = "S01_gate_other_than_its_own"
+description = "sample, U994: a gate other than swipe.apply.confirm is answered"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if asked.exit_code != ExitCode.DECISION_REQUIRED or _gate_of(asked) != GATE:'''
+new = '''    if asked.exit_code != ExitCode.DECISION_REQUIRED:'''
+
+[[rows]]
+id = "S02_app_answer_bound"
+description = "sample, U962: the app's answer is no longer bound"
+file = "src/cratekit/cli/verbs/runs.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_service.py", "tests/test_session_ack_by_app.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''        bound=actor == APP_ACTOR or session.is_phone_actor(actor),'''
+new = '''        bound=session.is_phone_actor(actor),'''
