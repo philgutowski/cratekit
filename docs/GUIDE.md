@@ -1396,14 +1396,15 @@ set by hand is never overwritten. Nothing un-hearts or un-colours.
 The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
 recorded, and listed by where each stands, and a phone is dealt its next
-tracks. Nothing yet applies an answer, so recording one changes nothing in
-rekordbox. The module is on in
+tracks. Recording an answer changes nothing in rekordbox; only `crate swipe
+apply`, behind its gate, acts on a dislike. The module is on in
 the `full` profile, or set `modules.swipe = true` in the configuration.
 
 ```bash
 crate swipe record batch.json
 crate swipe verdicts --state waiting
 crate swipe plan
+crate swipe apply
 ```
 
 - **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
@@ -1445,6 +1446,28 @@ crate swipe plan
   `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be
   shown whole. No service is called, and like the other two verbs it makes
   the answers store when there is none.
+- **Applying the dislikes.** `crate swipe apply` (U991) takes what `swipe
+  plan` offers and, behind the explicit gate `swipe.apply.confirm`, takes each
+  offered row out of the collection exactly as `sync removed` does, moves its
+  file into its own volume's Trash under every check `delete review` makes,
+  and tombstones that version so no sync acquires it again. Nothing is ever
+  deleted. Before the gate it asks for the volume and a valid backup
+  acknowledgment, refuses while rekordbox or its agent runs, and REHEARSES:
+  the removal is applied first to a copy of the database with the library
+  state redirected, and unless the plan made there is the live plan, and the
+  copy reads back sound, it stops with nothing written. The screen lists every
+  offered, kept and left row with its reason; the menu bar app answers only
+  over the digest it was shown. On `apply` the plan is made again on the
+  database opened to write and refuses `decision-stale` if anything moved.
+  Then each applied answer reads `applied`, beside a record that its version
+  is to come off the account's playlists (read by a later step of the sync
+  pass), and each kept or `no effect` answer reads its reason; a `left` one
+  stays waiting. A file the Trash refuses, or one the deletion pass cannot
+  prove is the row's, stays where it is, is named in the report, and `crate
+  delete review` offers it later as it offers any removed row's file. A run
+  stopped part way shows the rows it removed as `finish` on the next run and
+  completes them. With nothing offered and nothing to finish it writes
+  nothing, the answers included.
 
 ```bash
 crate swipe playlists
@@ -2385,6 +2408,7 @@ without one; the menu bar app answers as `app`.
 | `inbox.refill.approve` | apply | `inbox refill` |
 | `sync.removed.confirm` | apply | `sync removed` |
 | `sync.removed.retire` | retire | `sync removed --retire` |
+| `swipe.apply.confirm` | apply | `swipe apply` |
 | `inbox.analyzed.approve` | apply | `inbox analyzed` |
 | `favorites.backfill.approve` | approve | `favorites backfill` |
 | `favorites.add.approve` | approve | `favorites add` |

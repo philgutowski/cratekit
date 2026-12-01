@@ -112,13 +112,13 @@ def _sized(cfg) -> None:
         conn.commit()
 
 
-def _ready(tree, db, tmp_path, cfg) -> None:
+def _ready(tree, db, tmp_path, cfg, *more: tuple[str, str]) -> None:
     """Row 1 only in its genre folder, row 2 also in a playlist of yours; both disliked."""
     tree.playlist(DEEP, "Med", "1", "2")
     _hand_made(db, "Warmup", "2")
     _closed(db)
     _sized(cfg)
-    _record(tmp_path, cfg, ("1", "dislike"), ("2", "dislike"))
+    _record(tmp_path, cfg, ("1", "dislike"), ("2", "dislike"), *more)
 
 
 # The scenarios the brief names
@@ -416,3 +416,84 @@ def test_a_whole_pass_unlinks_no_music_file(tree, db, on, tmp_path, offline, mon
     code, out = _answer(_gated())
     assert code == int(ExitCode.OK), out
     assert reached == [] and len(_trashed(tmp_path, cfg, "1")) == 1
+
+
+def test_an_answer_of_abort_writes_nothing(tree, db, on, tmp_path, offline):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    refused = _gated()
+    before = _database(cfg)
+    code, out = _answer(refused, "abort")
+    assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
+    _untouched(cfg, before)
+
+
+def test_the_engine_with_nothing_to_remove_or_finish_writes_nothing(tree, db, on, tmp_path, offline):
+    cfg = on
+    tree.playlist(DEEP, "Med", "2")
+    _hand_made(db, "Warmup", "2")
+    _closed(db)
+    _record(tmp_path, cfg, ("2", "dislike"))
+    before = _database(cfg)
+    digest = drive(VERB)[1]["data"]["digest"]
+    done = _engine(cfg, digest)
+    assert done == engine.Applied()
+    _untouched(cfg, before)
+
+
+def test_a_stale_acknowledgment_leaves_no_rehearsal_behind(tree, db, on, tmp_path, offline):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    session.ack_path(cfg).unlink()
+    drive(VERB)
+    area = rehearsal.volume_root(cfg)
+    assert not area.exists() or not any(area.iterdir())
+
+
+def test_a_dislike_of_a_row_already_gone_reads_no_effect_beside_an_applied_one(
+    tree, db, on, tmp_path, offline
+):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg, ("9", "dislike"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    states = _states(cfg)
+    assert states["9"] == (str(answers.State.NO_EFFECT), plan.ALREADY_REMOVED)
+    assert states["1"][0] == str(answers.State.APPLIED)
+    with store.open_store(cfg) as held:
+        assert [one.content_id for one in store.off_account(held)] == ["1"]
+
+
+def test_a_file_the_deletion_pass_cannot_prove_stays_and_is_reported(tree, db, on, tmp_path, offline):
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET FileSize = NULL WHERE ID = '1'")
+        conn.commit()
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert "1" not in _rows(cfg) and _file(cfg, "1").exists()
+    (stayed,) = [w for w in out["warnings"] if w["code"] == apply_cli.STAYED]
+    assert "size" in stayed["message"]
+    assert [one.payload["content_id"] for one in stores.list_tombstones(cfg)] == ["1"]
+
+
+def test_the_files_finished_are_only_the_rows_it_was_named(tree, db, on, tmp_path, offline):
+    """A removal the deletion pass holds open from before is left to delete review."""
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    handle = rb_writer.open_db(Path(cfg.library.db_path), unlock=False, cfg=cfg)
+    try:
+        deletion_run.plan(cfg, handle, actor="cli")
+    finally:
+        rb_writer.close_db(handle)
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        usn = conn.execute("SELECT MAX(rb_local_usn) FROM djmdContent").fetchone()[0] or 0
+        conn.execute(
+            "UPDATE djmdContent SET rb_local_deleted = 1, rb_local_usn = ? WHERE ID = '3'", (usn + 5,)
+        )
+        conn.commit()
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert _file(cfg, "3").exists() and not _file(cfg, "1").exists()
+    assert [one.payload["content_id"] for one in stores.list_tombstones(cfg)] == ["1"]
