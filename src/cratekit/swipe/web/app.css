@@ -37,6 +37,18 @@
   }
 }
 
+/* A Safari tab on an iPhone draws the page under its blurred status area and
+   reports no top inset there, so the top bar keeps below a floor as tall as the
+   tallest Dynamic Island inset. The Home Screen app and browsers outside
+   WebKit keep a floor of nothing; other iOS browsers run WebKit and take it
+   too (U1020). */
+:root { --top-floor: 0px; }
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: browser) {
+    :root { --top-floor: 62px; }
+  }
+}
+
 * { box-sizing: border-box; }
 
 html, body {
@@ -62,14 +74,16 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   height: 100dvh;
   max-width: 520px;
   margin: 0 auto;
-  padding: env(safe-area-inset-top) max(14px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px, env(safe-area-inset-left));
+  padding: max(env(safe-area-inset-top), var(--top-floor)) max(14px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px, env(safe-area-inset-left));
   overflow: hidden;
   isolation: isolate;
 }
 
+/* Absolute, not fixed: Safari tints its top bar from a fixed element at the top
+   edge, and this blurred glow read there as a grey band (U1020). */
 #app::before {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: -20% -20% 40% -20%;
   z-index: -1;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 38%, transparent), transparent);

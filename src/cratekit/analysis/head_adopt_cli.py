@@ -8,9 +8,13 @@ the backup acknowledgment first; the plan on a read handle closed before the
 gate; the explicit gate over the digest, taking no inline answer, AN EMPTY PLAN
 STILL ASKS; only ``apply`` over a plan that writes opens the database to write,
 takes the plan again on that handle and refuses ``decision-stale`` if it moved.
-``--leave`` holds a row out, in the plan and its digest. Every path says how
+``--leave`` holds a row out, in the plan and its digest. ``--library`` takes every
+active row of the collection as the scope (U1018), beside ``--pass`` and
+``--session`` and never with either, and the screen counts what each action
+changes before the gate. Every path says how
 many rows were left and why, a partial apply's refusal included. An intake
-tree that cannot be read refuses before the gate with its own reason.
+tree that cannot be read refuses before the gate with its own reason, over
+INBOX / Analyze, the default scope; ``--library`` reads no intake tree.
 
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
@@ -27,6 +31,7 @@ from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome, refuse
 from cratekit.core.naming import NameTemplate
+from cratekit.intake import rekordbox_check as rc
 from cratekit.intake.check_cli import template_of
 from cratekit.tagging import plan_verbs
 from cratekit.tagging.plan_verbs import counted, named, warning
@@ -45,6 +50,9 @@ HALF_READ = "adopt-answer-half-read"
 LEAVE_UNMATCHED = "adopt-leave-unmatched"
 SCOPE_EMPTY = "adopt-scope-empty"
 RECORDS_UNREAD = "adopt-records-unread"
+#: Rows the library scope could not read, said beside the rows it planned (U1018),
+#: never as the empty scope's warning, which a reader takes for nothing planned.
+ROWS_UNREAD = "adopt-rows-unread"
 
 #: The refusal over the files that did not take, after the rest landed.
 UNWRITTEN = "analyze-adopt-unwritten"
@@ -56,7 +64,8 @@ _ORIGIN = ("analysis", "head_adopt_cli")
 
 
 def build(parser, entry) -> None:
-    """Declare the verb: a pass or a landing's session may name the rows, never both."""
+    """Declare the verb: a pass, a landing's session or the whole library may name the
+    rows, never two of them."""
     del entry
     named_scope = parser.add_mutually_exclusive_group()
     named_scope.add_argument(
@@ -70,6 +79,15 @@ def build(parser, entry) -> None:
         dest="session_id",
         default=None,
         help="adopt rekordbox's key and tempo on the rows one closed landing filed",
+    )
+    named_scope.add_argument(
+        "--library",
+        action="store_true",
+        default=False,
+        help=(
+            "adopt rekordbox's key and tempo on every analysed row of the collection, "
+            "for a title audit of the whole library"
+        ),
     )
     parser.add_argument(
         "--leave",
@@ -94,7 +112,13 @@ def _payload(plan: ha.AdoptPlan) -> dict[str, Any]:
         outcomes=dict(plan.counts),
         notes=dict(plan.notes),
         key_agreement=plan.relations(),
+        changes=_changes(plan),
     )
+
+
+def _changes(plan: ha.AdoptPlan) -> dict[str, Any]:
+    """What the write changes, by action, and the rows left by reason (U1018)."""
+    return {**plan.changes, "left": dict(plan.changes.get("left", {}))}
 
 
 def _facts(plan: ha.AdoptPlan) -> dict[str, Any]:
@@ -105,6 +129,8 @@ def _facts(plan: ha.AdoptPlan) -> dict[str, Any]:
         "outcomes": dict(plan.counts),
         "notes": dict(plan.notes),
         "key_agreement": plan.relations(),
+        # THE SIZE OF THE WRITE, read before it is approved (U1018).
+        "changes": _changes(plan),
     }
     if plan.leave_unmatched:
         facts["leave_unmatched"] = list(plan.leave_unmatched)
@@ -168,7 +194,13 @@ def _unread(plan: ha.AdoptPlan) -> list[dict[str, str]]:
     says what it stands on."""
     said = []
     passed = "; ".join(why for why in plan.scope.passed_over if why)
-    if passed:
+    if passed and plan.scope.kind == rc.SCOPE_LIBRARY:
+        # THE LIBRARY'S OWN WORDS: the empty scope's code only when nothing was planned.
+        if plan.rows:
+            said.append(warning(ROWS_UNREAD, f"{passed}, so they are not in this plan"))
+        else:
+            said.append(warning(SCOPE_EMPTY, f"{passed}, so no row was planned"))
+    elif passed:
         said.append(warning(
             SCOPE_EMPTY,
             f"{passed}, so no row was planned; a landing already cleared from it is "
@@ -270,6 +302,7 @@ def scope_and_plan(
         registry=tree_registry.read(cfg),
         pass_name=getattr(args, "pass_name", None),
         session_id=getattr(args, "session_id", None),
+        library=bool(getattr(args, "library", False)),
     )
     leave = list(getattr(args, "leave", None) or ())
     return ha.plan_adopt(cfg, db, scope, template=template, leave=leave)
@@ -347,6 +380,6 @@ def analyze_adopt(ctx) -> Envelope:
 
 __all__ = [
     "CONFIRM_GATE", "HALF_READ", "HEADS_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
-    "RECORDS_UNREAD", "ROWS_LEFT", "SCOPE_EMPTY", "UNWRITTEN", "analyze_adopt", "apply_plan",
-    "build", "read_plan", "scope_and_plan",
+    "RECORDS_UNREAD", "ROWS_LEFT", "ROWS_UNREAD", "SCOPE_EMPTY", "UNWRITTEN", "analyze_adopt",
+    "apply_plan", "build", "read_plan", "scope_and_plan",
 ]

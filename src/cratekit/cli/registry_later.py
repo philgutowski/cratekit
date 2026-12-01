@@ -487,8 +487,8 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "after the rekordbox visit, give each landed title whose key or tempo "
             "differs rekordbox's, and each with no head one built from them, in the "
-            "row's title, the file's title tag and its key tag; never a key column, a "
-            "tempo field or a file name"
+            "row's title, the file's title tag and its key tag, or over the whole "
+            "library with --library; never a key column, a tempo field or a file name"
         ),
         module="cratekit.analysis.head_adopt_cli", builder="build",
         handler_key="analyze.adopt",

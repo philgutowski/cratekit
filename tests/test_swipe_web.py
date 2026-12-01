@@ -220,5 +220,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         "cleared_pack", "two_phones", "rapid_swipes",
         # U1009: the Mac's status line.
         "mac_status",
+        # U1020: the top bar below Safari's status area.
+        "top_inset",
     }
 
