@@ -3363,6 +3363,16 @@ macOS battery green at d3ac8a05a4857e7f3fdb280217b29b503fc947fc: 25356 passed, 1
 
 The 799 far key changes of A248 are listed by artist and title in `docs/restart/a248.md`.
 
+
+**Sitting 114, its close, from 20:22Z.**
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| U998, the file | Phillip ran `crate delete review` in a terminal and answered `trash` | the one file offered was the metronome's, confirmed by `crate review show` since the gate showed only a count (U1035, #1286); it is in the volume's Trash, read back, so a terminal reaches the Trash the service could not (U1032) | done |
+| A247, the unlist | `crate swipe unlist` with `--calls 3000 --calls-per-hour 10000`, at Phillip's word not to wait for the hour, run `20:29:07Z-94e1` | finished in five minutes, digest `d6612b22724c53ad`: queued 1, take off 0, settles 0. The version was not matched on CK throwaway, its headed title standing in for its download identity, and the 14 playlists the account no longer lists block every settle | not held |
+| A247, the unheart | `crate swipe unheart`, run `20:34:41Z-dc5c` | the hearts left alone as short, the provider listing fewer than it counts | not held |
+| Filed | | U1033 (#1281), the unlist's whole read on every run; U1034 (#1285), the match, the settle and the short hearts, now on A247's dependency line | filed |
+
 ## Next sitting
 
 **Later the same night, on `d6e7597f`, after U320, R-1037 and U324 landed.** **Met and closed:** A201 (#924), A194 (#906), A179 (#842), A197 (#912), A200 (#922). **Filed:** R-1830's card (#925), R-1844's card (#926). **Progress only, left open:** A190 (#897), Auto Analysis on, the visit waiting for a landing; A129 (#711), a removal of a track landed after `f3dc078`, so the next landing's; A183 (#879), the night. **Decided by the session under Phillip's instruction of 2026-11-21**, each on its card: `--retire` answered at its gate rather than waiting a day for the second sighting, since it writes only Cratekit's record; the first offer of two tracks aborted so A197 takes one; the budget's hour waited out rather than raised; `delete review` run from the session and its offered set read through the planner before `trash`; Cotonete, Parribean Disco left in the Trash and off its TIDAL playlist, since trashing it was the card's proof (put back from the volume's Trash and re-added on TIDAL if wanted); Auto Analysis turned on at this visit, last, so the throwaways were not analysed.
