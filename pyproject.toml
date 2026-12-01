@@ -39,7 +39,7 @@ authors = [{ name = "Cratekit contributors" }]
 dependencies = [
     "platformdirs>=4.0",   # cross-platform config/state directory resolution (KTD6)
     "tomli-w>=1.0",        # TOML writing; reading uses the stdlib tomllib on 3.12+
-    "keyring>=24.0",       # OS keychain for service credentials, never the plain config (R4)
+    "keyring>=25.0",       # OS keychain (R4); 25 builds the macOS queries U1013 reuses
     "psutil>=5.9",         # process liveness for lock holders, memory probe for worker sizing (KTD10)
     "mutagen>=1.47,<2",    # container-correct audio tag read/write (R18); also vendored-tree
     "rapidfuzz>=3.0",      # three-state match scoring (R11)
