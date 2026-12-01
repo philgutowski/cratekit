@@ -25,8 +25,9 @@ SRC = Path(__file__).resolve().parent.parent / "src"
 DECLARED_UNFOLLOWED = {
     (
         "cratekit.write.metadata_cli:_open",
-        "cratekit.write.metadata_cli:mytags_vocals",
-    ): "opens with require_closed=writing, the --apply flag, and commits only under it",
+        "cratekit.write.metadata_cli:commit_vocal_tags",
+    ): "opens with require_closed=writing, the --apply flag, and commits only under it, through "
+    "commit_vocal_tags, which swipe apply also calls on its own write handle (U999)",
     (
         "cratekit.favorites.order:apply",
         "cratekit.favorites.order:apply",

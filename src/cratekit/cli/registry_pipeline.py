@@ -389,7 +389,7 @@ PIPELINE_VERBS: tuple[Entry, ...] = (
     Entry(
         name="metadata.mytags-vocals",
         summary="mirror vocal scores into library tag categories on existing rows",
-        module="cratekit.write.metadata_cli", builder="build_mytags_vocals",
+        module="cratekit.vocals.mytags", builder="build_mytags_vocals",
         handler_key="metadata.mytags-vocals", feature_rows=(10,),
         source_scripts=("dj-vocal-mytags",), module_id="vocals", emits=frozenset({"plan"}),
         output_schema="plan/1", writes=frozenset({"db_metadata"}), destructive=True,

@@ -1485,8 +1485,24 @@ crate swipe unlist
   dislike itself was undone on the phone: then the run, and every run after,
   names the row and the session whose restore brings it back, and does
   nothing more to it. An undo that lands while a pass runs is told the same
-  way. With nothing offered and nothing to finish it writes
-  nothing, the answers included.
+  way. With nothing offered, nothing to finish and no vocals answer to
+  apply it writes nothing, the answers included.
+- **Applying a vocals answer.** A person's Vocals or No vocals outranks the
+  model (U999). `crate swipe apply` plans each row's latest waiting vocals
+  answer into the same plan, digest and gate: Vocals adds the `vox` My Tag,
+  with the gender the model's file tag names, whatever the score; No vocals
+  adds none. The tags are added first, through the same guarded commit
+  `metadata mytags-vocals` uses, rehearsed on the copy and read back, and the
+  answer reads `applied`. The model's score in the file is never written. An
+  answer on a row that is gone, leaves on this pass, or is no longer the track
+  the phone was shown reads `no effect`, and so does an earlier waiting answer
+  a later one replaced. A No vocals answer on a row that already carries
+  `vox` or a gender tag stays waiting and is shown as `left`: Cratekit's
+  guarded writer adds My Tags and never removes one, so take the tag off by
+  hand in rekordbox. From then on `metadata mytags-vocals` reads the hand
+  answer before the score, so it never adds `vox` back over a No, and its
+  plan marks each decided row with `decided`. Where the row files follows the
+  tag through the verbs that already read it, `route resort` among them.
 - **Taking a disliked track off the account.** `crate swipe unlist` (U1001)
   reads the versions `swipe apply` recorded as taken out of the collection
   and takes each one off the account's playlists the library syncs (the
@@ -1610,7 +1626,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   and a short drag springs back and answers nothing. Four buttons give the
   same answers.
 - **Vocals and genre.** Two large buttons, Vocals and No vocals, mark the
-  model's answer and any hand answer. The genre button verifies the genre with
+  model's answer and any hand answer; a hand answer outranks the model from
+  the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens the active taxonomy's genres to choose
   another. Neither moves the card on.
 - **Always a track ready.** At least three tracks wait with their clips and
@@ -2171,8 +2188,9 @@ crate metadata mytags-vocals [--apply]
   fit samples 500 tracks at an even stride (`--sample N`); `--vocal-cut`
   sets the vocal cut by hand. `analyze restamp` carries a new calibration
   across the catalogue.
-- `metadata mytags-vocals` plans My Tags from vocal scores; `--apply` writes
-  them.
+- `metadata mytags-vocals` plans My Tags from vocal scores, a person's
+  Vocals or No vocals answer from the phone read first and marked `decided`;
+  `--apply` writes them.
 
 ### Build a set, master a recording
 

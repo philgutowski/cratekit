@@ -1,0 +1,237 @@
+name = "u999"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_hand_no_gives_none"
+description = "vocal_tag_values: ignore a hand no, so a high score is tagged over it"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''    if hand == HAND_NO:
+        return []'''
+new = '''    if False:
+        return []'''
+
+[[rows]]
+id = "M2_hand_yes_outranks_the_cut"
+description = "vocal_tag_values: ignore a hand yes, so a low score stays untagged"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''    if hand != HAND_YES and (voxlevel is None or voxlevel < cut):'''
+new = '''    if (voxlevel is None or voxlevel < cut):'''
+
+[[rows]]
+id = "M3_decided_row_is_an_item"
+description = "_plan_from: list only rows that gain values, so a hand no is not on the screen"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        if values or answer is not None:'''
+new = '''        if values:'''
+
+[[rows]]
+id = "M4_decided_is_marked"
+description = "_plan_from: drop the decided mark, so the screen does not say who decided"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''            if answer is not None:
+                item["decided"] = answer'''
+new = '''            if False:
+                item["decided"] = answer'''
+
+[[rows]]
+id = "M5_hand_read_only_on_the_track_shown"
+description = "hand_answers: read an answer on a row removed or no longer the track shown"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        if row is None or trees.soft_delete_marker(row) or not plan._shown(one.answer, row):'''
+new = '''        if row is None:'''
+
+[[rows]]
+id = "M6_verb_reads_hand"
+description = "mytags_vocals: read no hand answers, so the verb plans from scores alone"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        answers = hand(cfg, db) if hand is not None else {}'''
+new = '''        answers = {}'''
+
+[[rows]]
+id = "M7_no_effect_stands_for_nothing"
+description = "hand_answers: let an answer settled as of no effect stand"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        if one is None or one.state is answers.State.NO_EFFECT:'''
+new = '''        if one is None:'''
+
+[[rows]]
+id = "M8_no_store_is_not_made"
+description = "hand_answers: open the store when it is missing, which creates it"
+file = "src/cratekit/vocals/mytags.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''    if not path.is_file():
+        return {}'''
+new = '''    if False:
+        return {}'''
+
+[[rows]]
+id = "M9_handler_is_wired"
+description = "build_mytags_vocals: leave the write layer's handler, so the verb reads no hand answer"
+file = "src/cratekit/vocals/mytags.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''    parser.set_defaults(_handler=mytags_vocals)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M10_only_waiting_answers_planned"
+description = "standing: plan a vocals answer already settled again"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''(one for one in held if one is not None and one.state is answers.State.WAITING)'''
+new = '''(one for one in held if one is not None)'''
+
+[[rows]]
+id = "M11_replaced_are_only_superseded"
+description = "replaced: settle the standing answer as replaced too"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        and one.arrival not in stands'''
+new = '''        and True'''
+
+[[rows]]
+id = "M12_removed_row_no_effect"
+description = "plan_vocals: read a row marked removed as live"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        if row is None or trees.soft_delete_marker(row):'''
+new = '''        if row is None:'''
+
+[[rows]]
+id = "M13_row_leaving_on_this_pass"
+description = "plan_vocals: tag a row this pass removes"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        elif one.content_id in leaving:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "M14_not_the_track_shown"
+description = "plan_vocals: apply an answer to a row no longer the track the phone was shown"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        elif not plan._shown(one.dealt, row):'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "M15_no_on_a_tagged_row_is_left"
+description = "plan_vocals: apply a hand no on a row already tagged as if done"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''                if now:
+                    answered'''
+new = '''                if False:
+                    answered'''
+
+[[rows]]
+id = "M16_only_missing_values_added"
+description = "plan_vocals: add every value, the ones the row carries included"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''            missing = tuple(value for value in wanted if value not in now)'''
+new = '''            missing = tuple(wanted)'''
+
+[[rows]]
+id = "M17_no_template_is_left"
+description = "plan_vocals: promise a tag in a library where none can be made"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''            if not writable:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M18_gender_is_the_models"
+description = "plan_vocals: drop the model's gender on a hand yes"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''            gender = _gender(resolve((one.dealt.location,)), one.content_id)'''
+new = '''            gender = None'''
+
+[[rows]]
+id = "M19_tags_read_back"
+description = "apply_tags: skip the read back, so a tag that did not land is reported applied"
+file = "src/cratekit/swipe/vocals.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''    missing = {key: value for key, value in missing.items() if value}'''
+new = '''    missing = {}'''
+
+[[rows]]
+id = "M20_vocals_alone_is_a_pass"
+description = "ApplyPlan.anything: a pass of vocals answers alone writes nothing"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        return bool(self.offered or self.finishing or self.voiced.applied)'''
+new = '''        return bool(self.offered or self.finishing)'''
+
+[[rows]]
+id = "M21_vocals_in_the_digest"
+description = "identity: leave the vocals plan out of the digest"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        "vocals": vocals.identity(planned.voiced),
+'''
+new = ''''''
+
+[[rows]]
+id = "M22_removal_rows_named"
+description = "plan_apply: tell the vocals planner of no row this pass removes"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''        removing=[one.content_id for one in (*swiped.offered, *finishing)],'''
+new = '''        removing=[],'''
+
+[[rows]]
+id = "M23_applied_answers_settled"
+description = "apply: leave each applied vocals answer waiting"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''            *((one.arrival, answers.State.APPLIED, "") for one in again.voiced.applied),
+'''
+new = ''''''
+
+[[rows]]
+id = "M24_vocals_wait_for_a_pass"
+description = "waiting_work: read a waiting vocals answer as nothing to do"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''    return bool(plan.waiting_dislikes(history) or vocals.standing(history)) or any('''
+new = '''    return bool(plan.waiting_dislikes(history)) or any('''
+
+[[rows]]
+id = "M25_tags_are_rehearsed"
+description = "rehearse: skip the rehearsal of a pass that only adds tags"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_vocals.py", "tests/test_metadata_cli.py", "tests/test_swipe_apply.py"]
+old = '''    if not live.offered and not live.voiced.writes:'''
+new = '''    if not live.offered:'''
