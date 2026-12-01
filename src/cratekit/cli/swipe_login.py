@@ -122,7 +122,8 @@ def build_serve(parser: argparse.ArgumentParser, entry: Any) -> None:
     chosen.add_argument(
         "--install", action="store_true",
         help="install a launchd login item on macOS that keeps crate swipe serve running on "
-        "--port, restarting it whenever it exits; installing it again changes nothing",
+        "--port, restarting it whenever it exits; installing it again from the same "
+        "environment on the same port changes nothing",
     )
     chosen.add_argument(
         "--uninstall", action="store_true",
@@ -154,10 +155,11 @@ def serve(ctx: Context) -> Envelope:
 
 
 def _flag(ctx: Context) -> str:
+    """How the person asked, for the refusal's words: a swipe flag or the core verb."""
     for name in ("install", "uninstall", "installed"):
-        if getattr(ctx.args, name):
-            return f"--{name}"
-    return ""
+        if getattr(ctx.args, name, False):
+            return f"swipe serve --{name}"
+    return f"schedule {ctx.entry.name.rsplit('.', 1)[-1]} --swipe-serve"
 
 
 def _launchd_only(ctx: Context) -> None:
@@ -167,7 +169,7 @@ def _launchd_only(ctx: Context) -> None:
     if running != schedule.MACOS:
         raise refuse(
             "swipe-login-item-unsupported",
-            f"crate swipe serve {flag} needs launchd, which is macOS's; this is {running}, "
+            f"crate {flag} needs launchd, which is macOS's; this is {running}, "
             "so there is no login item here",
             steps=("run crate swipe serve in a terminal, or from this platform's own service manager",),
             origin=_ORIGIN,
@@ -176,17 +178,22 @@ def _launchd_only(ctx: Context) -> None:
     if schedule.uid() == 0:
         raise refuse(
             "refused-by-policy",
-            f"crate swipe serve {flag} runs as you, never as root, so the login item is yours",
-            steps=(f"run crate swipe serve {flag} again as yourself, not as root",),
+            f"crate {flag} runs as you, never as root, so the login item is yours",
+            steps=(f"run crate {flag} again as yourself, not as root",),
             origin=_ORIGIN,
             detail={"uid": 0},
         )
 
 
-def _launchctl_failed(what: str, answer: schedule.Answer) -> Exception:
+def _launchctl_failed(what: str, answer: schedule.Answer | None) -> Exception:
+    if answer is None:
+        said = "launchd still holds the login item after launchctl answered its bootout"
+        answer = schedule.Answer(code=0, words="")
+    else:
+        said = f"launchctl answered {answer.code}, {answer.words or 'nothing'}"
     return refuse(
         "swipe-login-item-launchctl-failed",
-        f"{what}: launchctl answered {answer.code}, {answer.words or 'nothing'}",
+        f"{what}: {said}",
         steps=("read crate swipe serve --installed, then run the verb again",),
         origin=_ORIGIN,
         detail={"launchctl_code": answer.code, "launchctl_words": answer.words},
@@ -216,7 +223,10 @@ def _boot_out(what: str) -> None:
     out = schedule.launchctl("bootout", schedule._service(LABEL))
     after, check = schedule.loaded(LABEL)
     if after != schedule.NOT_LOADED:
-        raise _launchctl_failed(what, check if out.ok else out)
+        said: schedule.Answer | None = out
+        if out.ok:
+            said = None if after == schedule.LOADED else check
+        raise _launchctl_failed(what, said)
 
 
 def _unlink(path: Path) -> None:
@@ -280,7 +290,8 @@ def install(ctx: Context) -> Envelope:
                             "changed": False}}}, outcome=Outcome.NO_OP)
     replaced = state == schedule.LOADED
     if replaced:
-        _boot_out("the login item already loaded could not be booted out, so it is unchanged")
+        _boot_out("the login item already loaded could not be booted out, so its plist is "
+                  "unchanged")
     try:
         config.mkdir_private(log.parent)
         config.mkdir_mounted(target.parent)
@@ -298,8 +309,9 @@ def install(ctx: Context) -> Envelope:
                 "the login item could not be loaded, and launchd may still hold it, so its "
                 "plist is kept; crate swipe serve --uninstall takes it away", failed)
         _unlink(target)
-        raise _launchctl_failed("the login item could not be loaded, so nothing is installed",
-                                failed)
+        earlier = "; the login item loaded before it is off and removed too" if replaced else ""
+        raise _launchctl_failed(
+            f"the login item could not be loaded, so nothing is installed{earlier}", failed)
     rows = [
         _row("swipe.login_item", "login item", f"{target}, loaded into {schedule._domain()}", "ok"),
         _row("swipe.runs", "runs", " ".join(argv) + ", at login and whenever it exits"),
@@ -350,7 +362,7 @@ def _read(data: bytes) -> tuple[list[str], int | None, list[str]]:
     program = [str(part) for part in raw] if isinstance(raw, list) else []
     port: int | None = None
     tail = program[1:]
-    if len(tail) == len(SERVE_ARGV) + 1 and tuple(tail[:-1]) == SERVE_ARGV and tail[-1].isdigit():
+    if len(tail) == len(SERVE_ARGV) + 1 and tuple(tail[:-1]) == SERVE_ARGV and tail[-1].isascii() and tail[-1].isdigit():
         port = int(tail[-1])
     if port is None or not 0 < port <= 65535 or Path(program[0]).name != "crate":
         port = None
@@ -369,7 +381,7 @@ def installed(ctx: Context) -> Envelope:
     data = _on_disk(target)
     program, port, problems = _read(data) if data is not None else ([], None, [])
     state, answer = schedule.loaded(LABEL)
-    asked = port if port is not None else ctx.args.port
+    asked = port if port is not None else getattr(ctx.args, "port", DEFAULT_PORT)
     answering = probe(asked) if asked else False
     rows = []
     if data is None:

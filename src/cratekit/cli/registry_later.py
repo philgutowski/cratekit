@@ -1117,12 +1117,13 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "serve the phone app and its routes to paired phones on the loopback address, "
             "for Tailscale's HTTPS front, until stopped; or, on macOS, install, uninstall or "
-            "show a launchd login item that keeps it running (U1008)"
+            "show a launchd login item that keeps it running"
         ),
         module="cratekit.cli.swipe_login", builder="build_serve", handler_key="swipe.serve",
         module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
         #: Only the module's own store; the database is read through a copy and
-        #: the clip cache read only.
+        #: the clip cache read only. The login item flags (U1008) write only the
+        #: person's own LaunchAgents plist and its log, as schedule install does.
         writes=frozenset(),
         doctor_checks=("library.mounted", "rekordbox.closed"),
     ),

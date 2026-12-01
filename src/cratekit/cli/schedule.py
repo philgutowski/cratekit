@@ -432,13 +432,23 @@ def build_install(parser: argparse.ArgumentParser, entry: registry.Entry) -> Non
     parser.set_defaults(_handler=install)
 
 
+def _swipe_serve_flag(parser: argparse.ArgumentParser, verb: str) -> None:
+    parser.add_argument(
+        "--swipe-serve", action="store_true",
+        help=f"{verb} the swipe service's login item instead of the night's, which works "
+        "with the swipe module switched off",
+    )
+
+
 def build_show(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
     del entry
+    _swipe_serve_flag(parser, "show")
     parser.set_defaults(_handler=show)
 
 
 def build_remove(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
     del entry
+    _swipe_serve_flag(parser, "remove")
     parser.set_defaults(_handler=remove)
 
 
@@ -638,6 +648,10 @@ def _night_line(found: Installed | None) -> tuple[str, str]:
 
 def show(ctx: Context) -> Envelope:
     """Read the schedule back, and write nothing. See the module docstring."""
+    if ctx.args.swipe_serve:
+        from cratekit.cli import swipe_login  # noqa: PLC0415 - it imports this module
+
+        return swipe_login.installed(ctx)
     _macos_only("show")
     _as_the_person("show")
     target = plist_path()
@@ -732,6 +746,10 @@ def show(ctx: Context) -> Envelope:
 
 def remove(ctx: Context) -> Envelope:
     """Boot the agent out and delete its plist. See the module docstring."""
+    if ctx.args.swipe_serve:
+        from cratekit.cli import swipe_login  # noqa: PLC0415 - it imports this module
+
+        return swipe_login.uninstall(ctx)
     _macos_only("remove")
     _as_the_person("remove")
     target = plist_path()

@@ -9,6 +9,7 @@ answered by the test, so nothing reaches the real launchd or a real port.
 
 from __future__ import annotations
 
+import argparse
 import plistlib
 from pathlib import Path
 from typing import Any
@@ -116,6 +117,12 @@ def test_serve_carries_the_three_flags_and_writes_no_library():
     entry = registry.entry("swipe.serve")
     assert entry.module == "cratekit.cli.swipe_login" and entry.builder == "build_serve"
     assert entry.writes == frozenset() and not entry.destructive and entry.gates == ()
+    parser = argparse.ArgumentParser()
+    swipe_login.build_serve(parser, entry)
+    assert {"--install", "--uninstall", "--installed", "--port"} <= set(
+        parser._option_string_actions)
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--install", "--uninstall"])
 
 
 def test_install_writes_one_agent_kept_alive_from_login_and_loads_it(mac, agents, crate):
@@ -367,3 +374,109 @@ def test_the_login_item_names_the_service_port_and_address():
 def test_the_night_schedule_still_names_its_own_agent():
     assert schedule._service().endswith("/" + schedule.LABEL)
     assert schedule._service(swipe_login.LABEL).endswith("/cratekit.swipe-serve")
+
+
+def test_uninstall_boots_out_an_item_launchd_holds_with_no_plist(mac, agents):
+    mac.agents[swipe_login.LABEL] = {}
+
+    envelope = exited(drive(["swipe", "serve", "--uninstall"]))
+
+    assert mac.words() == ["print", "bootout", "print"] and swipe_login.LABEL not in mac.agents
+    assert _summary(envelope)["booted_out"] is True and _summary(envelope)["deleted"] is False
+
+
+def test_a_bootout_that_does_not_take_says_launchd_still_holds_it(mac, agents):
+    exited(drive(["swipe", "serve", "--install"]))
+    mac.held = True
+
+    envelope = exited(drive(["swipe", "serve", "--install", "--port", "9004"]),
+                      ExitCode.PRECONDITION)
+
+    assert "launchd still holds the login item" in envelope["cause"]["message"]
+    assert _plist(agents)["ProgramArguments"][-1] == str(service.DEFAULT_PORT)
+
+
+def test_a_replace_that_fails_to_load_says_the_earlier_item_is_gone(mac, agents):
+    exited(drive(["swipe", "serve", "--install"]))
+    mac.answers["bootstrap"] = schedule.Answer(5, "Bootstrap failed")
+
+    envelope = exited(drive(["swipe", "serve", "--install", "--port", "9005"]),
+                      ExitCode.PRECONDITION)
+
+    assert "loaded before it is off and removed too" in envelope["cause"]["message"]
+    assert not (agents / swipe_login.PLIST_NAME).exists()
+    assert mac.words()[-2:] == ["bootout", "print"], "the failed load was not booted out"
+
+
+def test_a_plist_that_cannot_be_written_is_refused(mac, agents):
+    (agents / swipe_login.PLIST_NAME).mkdir(parents=True)
+
+    envelope = exited(drive(["swipe", "serve", "--install"]), ExitCode.PRECONDITION)
+
+    assert _reason(envelope) == "swipe-login-item-unwritten"
+    assert "bootstrap" not in mac.words()
+
+
+def test_a_plist_that_cannot_be_removed_is_refused(mac, agents):
+    (agents / swipe_login.PLIST_NAME / "inside").mkdir(parents=True)
+    envelope = exited(drive(["swipe", "serve", "--uninstall"]), ExitCode.PRECONDITION)
+    assert _reason(envelope) == "swipe-login-item-unwritten"
+
+
+@pytest.mark.parametrize(("edit", "words"), [
+    (lambda d: d.update(Label="cratekit.other"), "keys differ"),
+    (lambda d: d.update(Extra=True), "keys differ"),
+    (lambda d: d.update(RunAtLoad=False), "not kept running"),
+    (lambda d: d["ProgramArguments"].__setitem__(-1, "70000"), "not crate swipe serve"),
+    (lambda d: d["ProgramArguments"].__setitem__(-1, "\u00b2"), "not crate swipe serve"),
+    (lambda d: d["ProgramArguments"].__setitem__(0, "/bin/sh"), "not crate swipe serve"),
+    (lambda d: d["ProgramArguments"].__setitem__(0, "/nowhere/crate"), "not an executable"),
+])
+def test_installed_names_each_way_a_plist_differs(edit, words, mac, agents):
+    exited(drive(["swipe", "serve", "--install"]))
+    document = _plist(agents)
+    edit(document)
+    (agents / swipe_login.PLIST_NAME).write_bytes(plistlib.dumps(document))
+
+    envelope = exited(drive(["swipe", "serve", "--installed"]))
+
+    assert any(words in p for p in _summary(envelope)["problems"]), _summary(envelope)
+    row = next(r for r in envelope["data"]["checks"] if r["key"] == "swipe.login_item")
+    assert row["status"] == "warn"
+
+
+def test_installed_reads_a_list_that_is_not_a_plist_document(mac, agents):
+    agents.mkdir(parents=True)
+    (agents / swipe_login.PLIST_NAME).write_bytes(plistlib.dumps(["not", "a", "dict"]))
+    envelope = exited(drive(["swipe", "serve", "--installed"]))
+    assert _summary(envelope)["problems"] == ["the plist is not a property list"]
+
+
+def test_installed_warns_when_the_plist_is_there_and_not_loaded(mac, agents):
+    exited(drive(["swipe", "serve", "--install"]))
+    del mac.agents[swipe_login.LABEL]
+    envelope = exited(drive(["swipe", "serve", "--installed"]))
+    row = next(r for r in envelope["data"]["checks"] if r["key"] == "swipe.loaded")
+    assert row["status"] == "warn" and row["detail"] == "not loaded"
+
+
+@pytest.mark.parametrize(("verb", "flag"), [("show", "--installed"), ("remove", "--uninstall")])
+def test_the_core_schedule_verbs_reach_the_login_item_with_the_module_off(verb, flag, mac,
+                                                                           agents):
+    exited(drive(["swipe", "serve", "--install"]))
+    mac.said.clear()
+
+    envelope = exited(drive(["schedule", verb, "--swipe-serve"]))
+
+    assert envelope["data"]["summary"]["login_item"]["label"] == swipe_login.LABEL
+    if verb == "remove":
+        assert not (agents / swipe_login.PLIST_NAME).exists()
+        assert swipe_login.LABEL not in mac.agents
+    else:
+        assert _summary(envelope)["installed"] is True and mac.words() == ["print"]
+
+
+def test_the_core_verb_names_itself_in_a_refusal(monkeypatch, probed):
+    envelope = exited(drive(["schedule", "remove", "--swipe-serve"]), ExitCode.PRECONDITION)
+    assert _reason(envelope) == "swipe-login-item-unsupported"
+    assert "crate schedule remove --swipe-serve" in envelope["cause"]["message"]
