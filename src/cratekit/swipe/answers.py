@@ -1,0 +1,262 @@
+"""What a phone answered about a track, read from its batch, and which answer wins.
+
+Pure: no store, no clock, no file. ``parse_batch`` turns the versioned batch a
+phone sends into answers, refusing the whole batch on the first malformed one,
+so nothing is ever half recorded. ``latest`` is decision 10 of idea #1148 as a
+function over the history: per row, the latest swipe by the phone's own time
+wins across every phone, a tie going to the later arrival, and vocals and genre
+each keep their own latest beside it.
+
+Layer: modules.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from enum import StrEnum
+from typing import Any
+
+from cratekit.core.cause import refuse
+
+#: The batch format this build reads. Another version refuses, never guessed at.
+BATCH_VERSION = 1
+
+_ORIGIN = ("swipe", "answers")
+
+
+class Kind(StrEnum):
+    """What a phone can answer about one track."""
+
+    LIKE = "like"
+    DISLIKE = "dislike"
+    SKIP = "skip"
+    FAVORITE = "favorite"
+    UNDO = "undo"
+    VOCALS = "vocals"
+    GENRE = "genre"
+
+
+#: The four swipes, the ones the latest wins rule ranks against each other.
+SWIPES: frozenset[Kind] = frozenset({Kind.LIKE, Kind.DISLIKE, Kind.SKIP, Kind.FAVORITE})
+
+#: The two vocals answers.
+VOCALS_VALUES: frozenset[str] = frozenset({"yes", "no"})
+
+#: The genre answer that confirms the genre the track already has.
+GENRE_VERIFIED = "verified"
+
+
+class State(StrEnum):
+    """Where an answer stands. Only ``store.settle`` moves one, from waiting."""
+
+    WAITING = "waiting"
+    APPLIED = "applied"
+    KEPT = "kept"
+    NO_EFFECT = "no effect"
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """One answer as the phone sent it."""
+
+    phone: str
+    answer_id: str
+    content_id: str
+    artist: str
+    title: str
+    location: str
+    kind: Kind
+    #: ``yes`` or ``no`` for vocals, ``verified`` or a genre for genre, else empty.
+    value: str
+    #: The phone's time, as a UTC instant in a fixed width that sorts as text.
+    phone_time: str
+
+    def content(self) -> dict[str, str]:
+        """Everything but the identity, to tell a resent answer from a reused id."""
+        return {
+            "content_id": self.content_id, "artist": self.artist, "title": self.title,
+            "location": self.location, "kind": str(self.kind), "value": self.value,
+            "phone_time": self.phone_time,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class Recorded:
+    """One answer in the history: what was sent, when it arrived, and where it stands."""
+
+    arrival: int
+    answer: Answer
+    state: State
+    reason: str = ""
+    #: The arrival this undo retracted, or None.
+    retracts: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Latest:
+    """The answers that stand for one row."""
+
+    content_id: str
+    swipe: Recorded | None
+    vocals: Recorded | None
+    genre: Recorded | None
+
+
+def _invalid(message: str, index: int | None, detail: Mapping[str, Any] | None = None):
+    where = "the batch" if index is None else f"answer {index}"
+    return refuse(
+        "swipe-batch-invalid",
+        f"{where}: {message}, so the whole batch was refused and nothing in it was recorded",
+        steps=("send the batch again from the phone once it is corrected",),
+        origin=_ORIGIN,
+        detail={"answer": index, **(detail or {})},
+    )
+
+
+def phone_instant(raw: Any, index: int | None = None) -> str:
+    """The phone's time as a UTC instant of fixed width, or a refusal.
+
+    An instant with no offset is refused rather than read as this machine's
+    zone: two phones in two zones would otherwise rank each other wrongly.
+    """
+    if not isinstance(raw, str) or not raw.strip():
+        raise _invalid("it carries no phone_time", index)
+    try:
+        moment = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise _invalid(f"its phone_time {raw!r} is not an ISO 8601 instant", index) from None
+    if moment.tzinfo is None or moment.utcoffset() is None:
+        raise _invalid(f"its phone_time {raw!r} carries no offset", index)
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _text(raw: Mapping[str, Any], field: str, index: int, *, required: bool) -> str:
+    value = raw.get(field)
+    if value is None:
+        if required:
+            raise _invalid(f"it carries no {field}", index, {"field": field})
+        return ""
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        raise _invalid(f"its {field} is not text", index, {"field": field})
+    text = str(value).strip()
+    if required and not text:
+        raise _invalid(f"it carries no {field}", index, {"field": field})
+    return text
+
+
+def _answer(raw: Any, index: int, is_genre: Callable[[str], bool]) -> Answer:
+    if not isinstance(raw, Mapping):
+        raise _invalid("it is not an object", index)
+    phone = _text(raw, "phone", index, required=True)
+    answer_id = _text(raw, "id", index, required=True)
+    content_id = _text(raw, "content_id", index, required=True)
+    kind_text = _text(raw, "kind", index, required=True)
+    try:
+        kind = Kind(kind_text)
+    except ValueError:
+        raise _invalid(
+            f"its kind {kind_text!r} is not one of {', '.join(k.value for k in Kind)}",
+            index, {"kind": kind_text},
+        ) from None
+    value = _text(raw, "value", index, required=kind in (Kind.VOCALS, Kind.GENRE))
+    if kind is Kind.VOCALS and value not in VOCALS_VALUES:
+        raise _invalid(f"its vocals answer {value!r} is not yes or no", index, {"value": value})
+    if kind is Kind.GENRE and value != GENRE_VERIFIED and not is_genre(value):
+        raise _invalid(
+            f"its genre {value!r} is not a genre the active taxonomy declares",
+            index, {"genre": value},
+        )
+    if kind not in (Kind.VOCALS, Kind.GENRE) and value:
+        raise _invalid(f"a {kind} answer carries no value, and this one carries {value!r}",
+                       index, {"value": value})
+    return Answer(
+        phone=phone, answer_id=answer_id, content_id=content_id,
+        artist=_text(raw, "artist", index, required=False),
+        title=_text(raw, "title", index, required=False),
+        location=_text(raw, "location", index, required=True),
+        kind=kind, value=value, phone_time=phone_instant(raw.get("phone_time"), index),
+    )
+
+
+def genres_named(text: str) -> bool:
+    """Whether a batch names a genre other than ``verified``, so the caller loads
+    the taxonomy only when one is there to judge. False for a batch that does not
+    parse, which ``parse_batch`` then refuses on its own terms."""
+    try:
+        document = json.loads(text)
+        return any(
+            isinstance(raw, Mapping) and raw.get("kind") == Kind.GENRE
+            and raw.get("value") != GENRE_VERIFIED
+            for raw in document.get("answers") or ()
+        )
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+def parse_batch(text: str, is_genre: Callable[[str], bool]) -> tuple[Answer, ...]:
+    """Every answer of a batch, in its order, or a refusal of the whole batch."""
+    try:
+        document = json.loads(text)
+    except ValueError as exc:
+        raise _invalid(f"it is not JSON ({exc.msg})", None) from None
+    if not isinstance(document, Mapping):
+        raise _invalid("it is not a JSON object", None)
+    version = document.get("version")
+    if version != BATCH_VERSION or isinstance(version, bool):
+        raise _invalid(
+            f"its version {version!r} is not {BATCH_VERSION}, the one this build reads",
+            None, {"version": version},
+        )
+    raws = document.get("answers")
+    if not isinstance(raws, list):
+        raise _invalid("it carries no list of answers", None)
+    answers = tuple(_answer(raw, index, is_genre) for index, raw in enumerate(raws))
+    seen: dict[tuple[str, str], Answer] = {}
+    for index, answer in enumerate(answers):
+        key = (answer.phone, answer.answer_id)
+        if key in seen and seen[key] != answer:
+            raise _invalid(
+                f"its id {answer.answer_id!r} names two different answers from one phone",
+                index, {"id": answer.answer_id},
+            )
+        seen[key] = answer
+    return answers
+
+
+def _rank(recorded: Recorded) -> tuple[str, int]:
+    """Later phone time first, then later arrival: decision 10's order."""
+    return (recorded.answer.phone_time, recorded.arrival)
+
+
+def latest(history: Iterable[Recorded]) -> dict[str, Latest]:
+    """Per row, the swipe, the vocals answer and the genre answer that stand.
+
+    A swipe an undo retracted never stands. History is read, never changed.
+    """
+    rows = list(history)
+    retracted = {r.retracts for r in rows if r.retracts is not None}
+    best: dict[str, dict[str, Recorded]] = {}
+    for recorded in rows:
+        kind = recorded.answer.kind
+        if kind is Kind.UNDO or recorded.arrival in retracted:
+            continue
+        slot = "swipe" if kind in SWIPES else str(kind)
+        held = best.setdefault(recorded.answer.content_id, {})
+        if slot not in held or _rank(recorded) > _rank(held[slot]):
+            held[slot] = recorded
+    return {
+        content_id: Latest(
+            content_id=content_id, swipe=held.get("swipe"),
+            vocals=held.get("vocals"), genre=held.get("genre"),
+        )
+        for content_id, held in best.items()
+    }
+
+
+__all__ = [
+    "BATCH_VERSION", "GENRE_VERIFIED", "SWIPES", "VOCALS_VALUES", "Answer", "Kind",
+    "Latest", "Recorded", "State", "genres_named", "latest", "parse_batch", "phone_instant",
+]

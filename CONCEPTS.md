@@ -1368,6 +1368,14 @@ that digest for the gate now (U962). The menu bar app answers as the actor
 `app`, always bound on a gate that shows a plan, and mints the backup
 acknowledgment only by the ages rule a session's answer takes.
 
+### Swipe answer
+What one paired phone said about one row (U985): a like, dislike, skip,
+favorite or undo, a vocals answer or a genre answer, with the phone's own time
+and an id the phone made. For the four swipes the latest phone time stands per
+row across every phone, a tie to the later arrival; vocals and genre each keep
+their own latest. Its state is `waiting` until an applier settles it as
+`applied`, `kept` or `no effect`; history is never rewritten.
+
 ## Findings
 
 ### Residual finding

@@ -1365,6 +1365,38 @@ crate favorites order
 A landing that places a heart colours it Pink in the same write. A colour you
 set by hand is never overwritten. Nothing un-hearts or un-colours.
 
+### Answers from a phone
+
+The swipe app (idea #1148) is being built. Its first piece is where the
+answers land: with the `swipe` module on, a batch of answers a phone gave is
+recorded, and listed by where each stands. Nothing yet deals a deck or applies
+an answer, so recording one changes nothing in rekordbox. The module is on in
+the `full` profile, or set `modules.swipe = true` in the configuration.
+
+```bash
+crate swipe record batch.json
+crate swipe verdicts --state waiting
+```
+
+- **What a batch holds.** A JSON file, `{"version": 1, "answers": [...]}`,
+  each answer naming its `phone`, an `id` the phone made, the row it was shown
+  (`content_id`, `artist`, `title`, `location`), its `kind` and the
+  `phone_time` with its offset. Kinds are `like`, `dislike`, `skip`,
+  `favorite`, `undo`, `vocals` with a `value` of `yes` or `no`, and `genre`
+  with `verified` or a genre the active taxonomy declares.
+- **Whole or not at all.** One malformed answer, an unknown kind, an unknown
+  genre or an answer with no phone refuses the whole batch and records
+  nothing. A batch sent twice is recorded once.
+- **Which answer stands.** For the four swipes, the latest by the phone's own
+  time wins on a row across every phone, a tie going to the one that arrived
+  later. Vocals and genre each keep their own latest. Every answer stays in
+  the history.
+- **Undo.** Retracts that phone's last swipe on the row while it waits; one
+  already applied is not undone, and the reply says so.
+- **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
+  its reason. The answers live in `.cratekit/swipe/` and a fork starts
+  without them.
+
 ### Organize
 
 ```bash
@@ -2135,7 +2167,7 @@ crate fork --target /path/to/second-drive --drive-name source
   a carried record stores are moved onto the new drive.
 - **What it leaves.** Nothing of the first person's accounts: no playlist
   pairs, outbound record, source or label watermarks, mark record, favorites
-  state, review queue or Bandcamp record. Nothing of this drive's history or
+  state, review queue, phone answers or Bandcamp record. Nothing of this drive's history or
   backups either: no session log, snapshots, backup facts or
   acknowledgment, undo logs or caches. Nothing from this Mac's configuration
   or keychain. Each state entry declares which of the three it is, travels,
