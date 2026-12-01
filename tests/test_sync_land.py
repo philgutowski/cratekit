@@ -684,16 +684,49 @@ class _HeartsDown(FakeCatalogue):
         raise RuntimeError("the favourites listing failed")
 
 
-def test_nothing_new_with_another_source_failing_beside_the_unasked_write_still_stops(
-    tmp_path, monkeypatch, tail
+class _AccountDown(FakeCatalogue):
+    """An account whose own playlists cannot be listed, so the playlists source refuses."""
+
+    def account_playlists(self):
+        raise RuntimeError("the account listing failed")
+
+
+@pytest.mark.parametrize(
+    ("fake", "source"),
+    [(_HeartsDown(hearts=[]), "favourites listing"), (_AccountDown(hearts=[]), "account listing")],
+    ids=["hearts-down", "account-down"],
+)
+def test_nothing_new_with_another_source_refusing_stops_naming_that_source(
+    tmp_path, monkeypatch, tail, fake, source
 ):
-    _nothing_new(tmp_path, monkeypatch, _HeartsDown(hearts=[]))
+    """U1014: what remains decides the step, so the stop is the other source's, not the export."""
+    _nothing_new(tmp_path, monkeypatch, fake)
 
     envelope = failed(drive(["sync", "land"]))
 
-    assert envelope["outcome"] == "failed", envelope
-    assert "the favourites listing failed" in json.dumps(envelope)
+    cause = envelope["cause"]
+    assert cause["reason"] != sync_land.OUTBOUND_UNASKED, cause
+    assert f"the {source} failed" in cause["message"], cause["message"]
+    assert not any(EXPORT_STEP in step for step in cause["remediation"]["steps"])
+    rows = cause["detail"]["sync_land"]["checks"]
+    (row,) = [c for c in rows if c["key"] == "sync.land.sync"]
+    assert row["status"] == "fail" and f"the {source} failed" in row["detail"]
     assert tail.calls == [["sync", "all"]]
+
+
+def test_nothing_new_beside_the_unasked_write_keeps_sync_alls_warnings(
+    tmp_path, monkeypatch, tail
+):
+    """U1014: a playlist the account could not list is still said on a pass with nothing new."""
+    _machine(tmp_path, monkeypatch, "full")
+    fake = bind_playlists(monkeypatch, (_playlist("pl-gone", "Deleted Meanwhile"), None))
+    fake.hearts = []
+
+    envelope = exited(drive(["sync", "land"]))
+
+    assert envelope["outcome"] == "no_op", envelope
+    assert "sync-playlists-unreadable" in {w["code"] for w in envelope["warnings"]}
+    assert EXPORT_STEP not in json.dumps(envelope)
 
 
 def test_a_step_with_no_readable_envelope_is_a_defect_not_a_success(machine, monkeypatch):
