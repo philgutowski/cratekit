@@ -1,0 +1,314 @@
+import Foundation
+
+/// The night record's outcome that leaves a pass begun to be continued:
+/// `sync_night.WAITING_ACK`. A pass waiting at its gate shows in `gates`,
+/// which makes Sync unavailable on its own.
+public let nightWaitingAtAcknowledgment = "waiting-at-acknowledgment"
+
+/// The backup age past which a portion is due, `status_glance.BACKUP_DUE_AGE`.
+public let backupDueSeconds = 5 * 24 * 60 * 60
+
+/// The call a pass is (U967): the one verb a person would type, with the
+/// pass to continue when one is named.
+public enum SyncCall {
+    public static let verb = ["--progress", "json", "sync", "land"]
+
+    public static func call(passRun: String?) -> VerbCall {
+        // The timeout is not read: a pass runs as long as its downloads do.
+        VerbCall(verb + (passRun.map { ["--pass-run", $0] } ?? []), timeout: .infinity)
+    }
+}
+
+/// Whether Sync may start now, and if not, why. The engine's own refusals
+/// stay the authority; this only spares a start the glance says is doomed.
+public enum SyncAvailability: Equatable, Sendable {
+    /// Sync may start, continuing `passRun` when one is named.
+    case available(passRun: String?)
+    case unavailable(String)
+
+    public static func of(_ state: StatusState) -> SyncAvailability {
+        guard let reading = state.current else {
+            return .unavailable("Sync waits until crate status has been read")
+        }
+        let glance = reading.glance
+        switch glance.jobsRunning {
+        case .unreadable(let message):
+            return .unavailable("Sync waits: the running jobs could not be read: \(message)")
+        case .value(let jobs) where !jobs.isEmpty:
+            let named = jobs.map { "\($0.verb) \($0.jobId)" }.joined(separator: ", ")
+            return .unavailable("Sync waits: a job is running: \(named)")
+        case .value:
+            break
+        }
+        switch glance.gates {
+        case .unreadable(let message):
+            return .unavailable("Sync waits: the waiting gates could not be read: \(message)")
+        case .value(let items) where !items.isEmpty:
+            return .unavailable("Sync waits: a gate is waiting; answer it first")
+        case .value:
+            break
+        }
+        switch glance.rekordbox {
+        case .value(.closed):
+            break
+        case .value(.open):
+            return .unavailable("Sync waits: rekordbox is open; quit it first")
+        case .value(.unknown):
+            return .unavailable("Sync waits: whether rekordbox is open could not be told")
+        case .value(.unrecognised(let word)):
+            return .unavailable("Sync waits: rekordbox is said to be \(word)")
+        case .unreadable(let message):
+            return .unavailable("Sync waits: whether rekordbox is open could not be read: \(message)")
+        }
+        switch glance.backup {
+        case .unreadable(let message):
+            return .unavailable("Sync waits: the backup ages could not be read: \(message)")
+        case .value(let ages):
+            for (name, portion) in [("files", ages.files), ("database", ages.database)] {
+                guard portion.state == .known, let age = portion.ageSeconds, age < backupDueSeconds
+                else {
+                    return .unavailable("Sync waits: a backup is due (\(name)); run one first")
+                }
+            }
+        }
+        return .available(passRun: passToContinue(glance.night))
+    }
+
+    /// The pass the night record leaves waiting at the acknowledgment, if any.
+    static func passToContinue(_ night: Readable<NightPass>?) -> String? {
+        guard case .value(let pass)? = night, pass.outcome == nightWaitingAtAcknowledgment,
+            let run = pass.passRun, !run.isEmpty
+        else { return nil }
+        return run
+    }
+
+    /// Why Sync is unavailable, or nil when it is not.
+    public var reason: String? {
+        if case .unavailable(let reason) = self { return reason }
+        return nil
+    }
+}
+
+/// Where a pass stopped, read off its envelope by `data.summary.stopped_at`
+/// and its exit code. Every case is a message the menu shows.
+public enum SyncEnding: Equatable, Sendable {
+    /// Stopped at the landing's gate, the run waiting there; the rehearsal's
+    /// verdict when the summary names one.
+    case atGate(gate: String, run: String, rehearsal: String?)
+    /// Stopped at the backup acknowledgment the landing reads.
+    case atAcknowledgment(summary: String)
+    /// Ended with nothing to land, at the step named.
+    case nothingToLand(step: String?)
+    /// Several earlier passes hold open jobs; each is named.
+    case openPasses([String])
+    /// Stopped for a person at another step, with what it says to do.
+    case waiting(stoppedAt: String?, summary: String, steps: [String])
+    /// Refused or failed, with the cause's message and its steps.
+    case refused(message: String, steps: [String], status: Int32)
+    /// No envelope, or none that says the pass succeeded: never a success.
+    case failed(String)
+
+    /// The summary key `sync_land.py` records where the pass stopped.
+    public static let stoppedAtKey = "stopped_at"
+    /// `tail.ACK_STOP`, the stop at the backup acknowledgment.
+    public static let acknowledgmentStop = "backup-acknowledgment-missing"
+
+    public init(_ result: VerbResult, progress: SyncProgress = SyncProgress()) {
+        let last = progress.last.map { "; its last event was \($0.text)" } ?? "; it wrote no event"
+        switch result {
+        case .envelope(let envelope, let status, let stderr):
+            self = Self.reading(envelope, status: status, stderr: stderr, last: last)
+        case .setup(let setup):
+            self = .failed(setup.summary)
+        case .launchFailed(let reason):
+            self = .failed("crate sync land could not be started: \(reason)")
+        case .timedOut(let after, let stderr):
+            self = .failed(
+                "crate sync land was stopped after \(after) seconds" + last
+                    + StatusFailure.said(stderr))
+        case .signalled(let signal, _):
+            self = .failed("crate sync land was ended by signal \(signal)" + last)
+        case .undecodable(let status, _, let reason, _):
+            self = .failed(
+                "crate sync land exited with status \(status) and printed no envelope (\(reason))"
+                    + last)
+        }
+    }
+
+    /// The pass's summary: in `data`, or under a refusal's `detail.sync_land`.
+    static func summary(_ envelope: Envelope) -> JSONValue? {
+        envelope.cause?.detail["sync_land"]?["summary"] ?? envelope.data["summary"]
+    }
+
+    private static func reading(
+        _ envelope: Envelope, status: Int32, stderr: String, last: String
+    ) -> SyncEnding {
+        let summary = summary(envelope)
+        let stoppedAt = summary?[stoppedAtKey]?.stringValue
+        let pending = envelope.pendingHumanAction
+        if envelope.outcome == .pending, let pending, Int(status) == envelope.exitCode {
+            if let run = summary?["gate_run"]?.stringValue, let gate = stoppedAt {
+                return .atGate(
+                    gate: gate, run: run,
+                    rehearsal: summary?["rehearsal"]?["verdict"]?.stringValue)
+            }
+            if stoppedAt == acknowledgmentStop {
+                return .atAcknowledgment(summary: pending.summary)
+            }
+            if let open = summary?["open_passes"]?.arrayValue, !open.isEmpty {
+                return .openPasses(open.compactMap { $0.stringValue })
+            }
+            return .waiting(stoppedAt: stoppedAt, summary: pending.summary, steps: pending.steps)
+        }
+        if envelope.outcome.succeeded && status == 0 && envelope.cause == nil {
+            return .nothingToLand(step: stoppedAt)
+        }
+        if let cause = envelope.cause, !envelope.outcome.succeeded {
+            var steps = cause.remediation.steps
+            if steps.isEmpty, let remedy = cause.remediation.remedy {
+                steps = ["remedy: \(remedy)"]
+            }
+            return .refused(message: cause.message, steps: steps, status: status)
+        }
+        return .failed(
+            "crate sync land ended \(envelope.outcome.rawValue) with status \(status), which this app"
+                + " does not read as a finished pass" + last + StatusFailure.said(stderr))
+    }
+
+    /// The menu's lines for this ending. Each that leaves something waiting
+    /// points at the glance, which shows it.
+    public var lines: [MenuLine] {
+        switch self {
+        case .atGate(let gate, let run, let rehearsal):
+            var made = [
+                MenuLine(.heading, "Sync stopped at the landing gate"),
+                MenuLine(.item, "run \(run) waits on \(gate)"),
+            ]
+            if let rehearsal { made.append(MenuLine(.item, "the rehearsal's verdict: \(rehearsal)")) }
+            return made
+        case .atAcknowledgment(let summary):
+            return [
+                MenuLine(.heading, "Sync stopped at the backup acknowledgment"),
+                MenuLine(.item, summary),
+            ]
+        case .nothingToLand(let step):
+            return [
+                MenuLine(.heading, "Sync found nothing to land"),
+                MenuLine(.item, "the pass ended at its \(step ?? "last") step"),
+            ]
+        case .openPasses(let runs):
+            return [MenuLine(.heading, "Sync stopped: several earlier passes are open")]
+                + runs.map { MenuLine(.item, "pass \($0)") }
+        case .waiting(let stoppedAt, let summary, let steps):
+            return [MenuLine(.heading, "Sync stopped at \(stoppedAt ?? "a step") for a person"),
+                    MenuLine(.item, summary)]
+                + steps.map { MenuLine(.item, $0) }
+        case .refused(let message, let steps, let status):
+            return [MenuLine(.problem, "Sync was refused (exit \(status)): \(message)")]
+                + steps.map { MenuLine(.item, $0) }
+        case .failed(let message):
+            return [MenuLine(.problem, "Sync failed: \(message)")]
+        }
+    }
+}
+
+/// Where the Sync item is: nothing run yet, a pass running, or how the last
+/// one ended.
+public enum SyncPhase: Equatable, Sendable {
+    case idle
+    case running(SyncProgress)
+    case ended(SyncEnding)
+
+    public var isRunning: Bool {
+        if case .running = self { return true }
+        return false
+    }
+}
+
+/// Runs a pass, one at a time, and keeps its progress and its ending.
+public final class SyncController: @unchecked Sendable {
+    /// Runs one pass, handing each line of standard error on as it arrives.
+    public typealias Run = @Sendable (VerbCall, @escaping @Sendable (String) -> Void) async -> VerbResult
+
+    private let lock = NSLock()
+    private let run: Run
+    private let changed: @Sendable (SyncPhase) -> Void
+    private var current = SyncPhase.idle
+    private var started = 0
+
+    public init(run: @escaping Run, changed: @escaping @Sendable (SyncPhase) -> Void = { _ in }) {
+        self.run = run
+        self.changed = changed
+    }
+
+    /// A controller that runs crate at the path the settings hold.
+    public static func live(changed: @escaping @Sendable (SyncPhase) -> Void) -> SyncController {
+        SyncController(
+            run: { call, onLine in
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let runner = CrateRunner(path: CrateSettings.cratePath())
+                        continuation.resume(returning: runner.runPass(call, onLine: onLine))
+                    }
+                }
+            }, changed: changed)
+    }
+
+    public var phase: SyncPhase {
+        lock.lock()
+        defer { lock.unlock() }
+        return current
+    }
+
+    /// How many passes this controller has started.
+    public var passesStarted: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return started
+    }
+
+    /// Start a pass when `availability` allows one and none is running.
+    /// Returns the task that ends with its ending, or nil when nothing started.
+    @discardableResult
+    public func start(_ availability: SyncAvailability) -> Task<SyncEnding, Never>? {
+        guard case .available(let passRun) = availability else { return nil }
+        lock.lock()
+        // ONE PASS AT A TIME: a second click while one runs starts nothing.
+        if current.isRunning {
+            lock.unlock()
+            return nil
+        }
+        current = .running(SyncProgress())
+        started += 1
+        lock.unlock()
+        changed(.running(SyncProgress()))
+        let call = SyncCall.call(passRun: passRun)
+        return Task {
+            let result = await self.run(call) { line in self.read(line) }
+            return self.finish(result)
+        }
+    }
+
+    private func read(_ line: String) {
+        lock.lock()
+        guard case .running(var progress) = current else {
+            lock.unlock()
+            return
+        }
+        progress.read(line)
+        current = .running(progress)
+        lock.unlock()
+        changed(.running(progress))
+    }
+
+    private func finish(_ result: VerbResult) -> SyncEnding {
+        lock.lock()
+        let progress: SyncProgress
+        if case .running(let read) = current { progress = read } else { progress = SyncProgress() }
+        let ending = SyncEnding(result, progress: progress)
+        current = .ended(ending)
+        lock.unlock()
+        changed(.ended(ending))
+        return ending
+    }
+}
