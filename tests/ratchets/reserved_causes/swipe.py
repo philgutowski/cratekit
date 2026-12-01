@@ -25,6 +25,7 @@ KEBAB_LITERALS = {
     ],
     'swipe/apply_cli.py': [
         'swipe-apply-applied', 'swipe-apply-files-stayed', 'swipe-apply-genre-skipped',
+        'swipe-apply-genre-waits',  # 2026-12-01, U1000: a genre chosen whose file did not take.
         'swipe-apply-records-unreadable', 'swipe-apply-undone-after-removal',
     ],
     # 2026-12-01, U999: the vocals answers' planner, its workflow and its read back refusal.
