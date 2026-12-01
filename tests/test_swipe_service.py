@@ -18,7 +18,7 @@ import pytest
 
 from cratekit.core import config
 from cratekit.core.exit_codes import ExitCode
-from cratekit.swipe import clips, phones, serve_cli, service, store
+from cratekit.swipe import answers, clips, phones, serve_cli, service, store
 from tests.test_swipe_deck import _drive, library  # noqa: F401 - the disposable library
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
@@ -226,6 +226,47 @@ def test_a_revoked_phone_cannot_record_answers(served):
     assert _post(served, f"{API}/answers", _batch(_answer(phone, "a")), token).status == 401
     with store.open_store(served.cfg) as held:
         assert store.history(held) == ()
+
+
+def test_a_revoke_keeps_that_phones_waiting_answers_and_no_others(served):
+    """R-2270: a revoked phone's waiting answers are kept with the revoke's reason,
+    its answer applied before the revoke stays applied, another phone's stay waiting."""
+    lost, lost_token = _pair(served, "lost")
+    other, other_token = _pair(served, "other")
+    sent = _batch(_answer(lost, "a", "dislike"), _answer(lost, "b", "like", content_id="2"),
+                  _answer(lost, "c", "dislike", content_id="3"))
+    assert _post(served, f"{API}/answers", sent, lost_token).status == 200
+    assert _post(served, f"{API}/answers", _batch(_answer(other, "a", "dislike")),
+                 other_token).status == 200
+    with store.open_store(served.cfg) as held:
+        first = {one.answer.answer_id: one.arrival for one in store.history(held)
+                 if one.answer.phone == lost}
+        store.settle(held, (first["a"],), store.State.APPLIED)
+        phones.revoke(held, lost, NOW)
+        shown = {(one.answer.phone, one.answer.answer_id): (one.state, one.reason)
+                 for one in store.history(held)}
+        assert shown[(lost, "a")] == (store.State.APPLIED, "")
+        assert shown[(lost, "b")] == (store.State.KEPT, phones.REVOKED)
+        assert shown[(lost, "c")] == (store.State.KEPT, phones.REVOKED)
+        assert shown[(other, "a")] == (store.State.WAITING, "")
+        # A second revoke changes nothing.
+        phones.revoke(held, lost, NOW + timedelta(minutes=1))
+        assert {(one.answer.phone, one.answer.answer_id): (one.state, one.reason)
+                for one in store.history(held)} == shown
+
+
+def test_an_answer_recorded_after_its_phones_revoke_is_kept(served):
+    """R-2270: a batch naming a revoked phone that reaches ``swipe record`` later is kept."""
+    lost, _token = _pair(served, "lost")
+    other, _kept = _pair(served, "other")
+    with store.open_store(served.cfg) as held:
+        phones.revoke(held, lost, NOW)
+        sent = json.dumps(_batch(_answer(lost, "a", "dislike"), _answer(other, "a", "dislike")))
+        replies = store.record(held, answers.parse_batch(sent, lambda _genre: False),
+                               now="2026-12-01T12:01:00Z")
+        assert [reply.detail for reply in replies] == [store.REVOKED, ""]
+        shown = {one.answer.phone: (one.state, one.reason) for one in store.history(held)}
+    assert shown == {lost: (store.State.KEPT, store.REVOKED), other: (store.State.WAITING, "")}
 
 
 def test_the_header_name_is_read_in_any_case(served):
@@ -546,7 +587,7 @@ def test_the_service_touches_no_rekordbox_and_no_outside_service():
 # ── the verbs ────────────────────────────────────────────────────────────────
 
 def test_pair_shows_a_code_a_phone_can_spend(library):  # noqa: F811
-    code, out, err = _drive(["swipe", "pair"])
+    code, out, err = _drive(["swipe", "pair", "--cap", "remove"])
     assert code == int(ExitCode.OK), err or out
     summary = json.loads(out)["data"]["summary"]
     assert len(summary["code"]) == phones.CODE_DIGITS and summary["code"].isdigit()

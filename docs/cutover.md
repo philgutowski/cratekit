@@ -3186,6 +3186,119 @@ U980's and U984's failures are gone. The six are U983's (#1122), closed at `7740
 
 **Met and closed:** A241 (#1068). **Filed:** #1167, R-2167, ready for the cloud. **Progress, open:** A183 (#879), steps 1 and 2 of U982's check met, step 3 and a night with new music owed. **Waiting, unchanged:** A243 (#1101) on a pass with new music; A246 (#1125) on a rekordbox update past 7.2.20, still the installed version; A129 (#711) and A202 (#929) on a removal Phillip chooses; A245 (#1108) and A5 (#178) lines 8 and 9 on hardware; A72, A160, U969, U970 and A244 on the cloud.
 
+**Continued 2026-12-01, from 13:30Z, at Phillip's word to keep working until the attended cards are finished; a fresh orchestrator took over at about 14:00Z.**
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| A183, the night of 2026-11-30 | the scheduled `crate sync night` on the night's own interpreter (v0.19.0), the drive attached, read with `crate sync night --last` | **Sat five hours on a macOS keychain prompt.** Started 08:17:03Z (03:17 local), ended 13:31:59Z, seconds after Phillip approved about six prompts; the provider session's keychain item was rewritten at 13:31:41Z. Three interpreters (the installed copy, the checkout's, the night's) read the same five credentials, and each token refresh saves the session by a delete and an add, leaving only the refresher approved. Then **stopped on `outbound-export-required`**, 40 provider calls, 72 of the night's 1,200: with nothing new, the favourites write half refuses with no collection export and the pass stops on it rather than saying nothing new; the 21:00Z run the evening before did the same | read |
+| The keychain, by hand | the attended-orchestrator skill's keychain touch, every recorded credential read once, first at 13:4xZ with the checkout's and the installed copy's interpreters, then at 14:00Z with all three, the night's first | 5 of 5 read on each, 15 reads, no error; names only were printed | done |
+
+**Filed:** U1013 (#1208, P1), a save that updates a credential in place so every interpreter keeps its approval, and an unattended read that fails at once with `keychain-approval-needed` rather than wait on a prompt; a cloud session took it at 13:39Z. U1014 (#1209, P2), a pass with nothing new stops on the export refusal. **Changed:** the attended-orchestrator skill (#1212, merged `b86f901d`) now checks the drive and raises every keychain prompt at a sitting's start, treats a silent account command as a prompt after two minutes, and touches the keychain with the night's interpreter at the end. **Decided by the session under Phillip's instruction of 2026-11-21:** U1013 is left with the cloud session that holds it rather than built here as well, since two builds of one card collide on its branch, and its live proof is an attended card once it lands.
+
+macOS battery red at 8ad4a478fe2d0b3d347e34068966d0bfc225514a: 1 failed, 24939 passed, 1 skipped of 24941; `tests/test_swipe_clip_start.py::test_the_loudest_window_is_the_loud_stretch_of_the_middle` (68.5 obtained, 60 expected), failing alone as well; ruff and scan clean
+
+R-2167's six mastering tests are green, so its fix holds on the Mac. The new failure is U987's loudest window: the loud stretch holds several equally loud windows, the code takes the first by exact equality, and the Mac's rounding makes a later one the larger. Filed as U1016 (#1215).
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| The pass | `crate sync land` on the development checkout at `8ad4a478`, pass run `2026-12-01T13:58:41Z-97d444ea9d21ef25`, 32 provider calls | **Nothing to land.** Two new tracks, both refused for good as `lossy-refused`, the provider offering them only lossy: Calvin Harris, Satisfy and Dennis Ferrer, Son Of Raw. The favourites half queued nothing with no collection export named | nothing |
+| Marks | `crate organize --only marks`, run `2026-12-01T13:59:42Z-0d6a95756de7a0d2`, answered apply as session | 13 passes, nothing to mark: every playlist already marked or holding tracks still outstanding | no op |
+| Filing | `crate organize --only file`, run `2026-12-01T14:00:50Z-e4f2157ed82bf94e`, answered apply as session | nothing moved; 5 playlists kept at the root by rule, a set playlist and four working custom playlists | no op |
+| `sync removed` | first at the 500 call ceiling, then with `--calls 1000` to the hour's read line at 1,125, then `--calls 1000 --calls-per-hour 2400` to 1,800, then on the tripled limits below | **Offered nothing**, 1,314 calls on its last run and no rate limit; 331 of 739 synced playlists from reads held from the earlier runs; 13 retired playlists hold nothing; the account's hearts read whole, 370 declared, 361 listed, 9 withheld | nothing |
+| `swipe unlist` | the development checkout | nothing waiting, nothing read | nothing |
+| The provider limits | Phillip's word at about 14:20Z, "triple the limits going forward"; the Mac's configuration, not the repository | calls a command 500 to 1,500, calls an hour 1,500 to 4,500, the night's calls 1,200 to 3,600, the night's hour 1,800 to 5,400; `crate doctor` reads the configuration valid | done |
+| The keychain, to the night | the keychain touch again after the sitting's last account call, with the night's and the installed copy's interpreters | one prompt, answered by Phillip; then 5 of 5 read on each | done |
+
+**Decided by the session under Phillip's instruction of 2026-11-21:** A202's step 2 is not run again, since sitting 104 read it column by column and U955 landed on what it found; U1015 (#1213), which Phillip asked this session to follow, is held by the building project's coordinator, so this session follows its rule (no other builder's hold is withdrawn, and a cloud card is taken only after a Started) and builds nothing of it. **Filed:** U1016 (#1215). **Waiting:** A243 (#1101) on a pass that lands new music; A202 (#929) step 1 on the next real removal `sync removed` offers; A183 (#879) on a night with new music and no keychain prompt, the drive attached; the rest as above.
+
+## Sitting 112, 2026-12-01, driven by the attended-orchestrator skill, on the development checkout at `9081bf97`
+
+From 14:28Z, after Phillip made a playlist on the account so a pass would have new music. Every verb ran on the development checkout, since U971, U972 and U1001 landed after v0.19.0. No worker tabs: one pass and its visit, with no sweep or diff to run beside them. The macOS battery is sitting 111's, at `8ad4a478`, under an hour earlier; nothing under `src` moved before this pass started.
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| The pass | `crate sync land`, pass run `2026-12-01T14:28:58Z-d3a657f491e6dfb4`, stopped at the backup acknowledgment; `crate session ack --as session` (both ages 0 days); continued with `--pass-run` to its gate | 8 downloaded, tagged and named; 3 refused for good as `lossy-refused` (Calvin Harris, Satisfy; Dennis Ferrer, Son Of Raw; Talitha Gabrielle, Love With You); beatport refused both of its searches with a bot check | at gate |
+| The landing | `intake land --rehearse`, digest `8ef3bc880dd4b1f3`, then the live plan on run `2026-12-01T14:34:56Z-89b0286f3077ea6f`, rehearsal **equal**, answered apply as session | 8 added and filed into the genre and energy tree, 7 `vox`, 5 `dyn`, the account's `Daily 12_1_26` written into INBOX with its custom playlist twin; Nightmares on Wax, You Wish (Abbey Road Fuzz Gospel Version) named as neither owned nor landed | done |
+| The visit, before | `crate analyze check` | scope `analyze`, 8 rows, 0 analysed, 8 not, 5 `dyn` | read |
+| The visit, launch | rekordbox opened by desktop control, brought to the front | the Auto Analysis dialog showed BPM / Grid on (dimmed), High precision off, Analysis Mode Normal, BPM Range 78-155, KEY on, Phrase on, **Vocal on**, CUE(Manual) off, every field the standard: **the preference's Vocal on, set at sitting 109, reaches the launch dialog**. OK pressed | equal |
+| The Auto Analysis run | 8 rows, Normal, Vocal on | **8 of 8 in about 13 seconds, about 1.6 seconds a row**, against 3.1 without Vocal at sitting 93. Each row's `.2EX` carries the same second's stamp as its `.DAT`, so the wait counting `.DAT` does not end before the vocal section is written (R-2125) | done |
+| The Dynamic run | the 5 `dyn` rows, selected in the collection view by a click and four Command clicks, Analyze Tracks with every field the standard but Dynamic, read back | 5 of 5 in about 6 seconds | done |
+| The closing Normal run | Want You In My Soul alone, every field the standard, read back | 1 of 1; the shared mode left on Normal | done |
+| Quit | Command Q | both processes gone within 5 seconds | done |
+| The check | `crate analyze check` | **exit 0**: 8 analysed, 8 keys filled, 0 titles differing, 8 without a head; grids 3 constant, 5 variable, every variable one a `dyn` row; rekordbox's vocal reading `read` on 8 of 8, none absent, missing or unreadable | done |
+| The adopt | rehearsed to its gate on a disposable copy with library state redirected, digest `6f2f033626607060`, aborted; live plan **equal**, answered apply as session | 8 stamped with rekordbox's key and tempo, read back from the files and the database | done |
+| The clear | `crate inbox analyzed` rehearsed on a copy taken after the adopt, digest `f7179282e06c7f93`, aborted; live **equal**, applied as session | 8 left INBOX / Analyze, which holds 0 | done |
+| Marks and filing | `organize --only marks`, then `--only file`, each answered apply as session | `Daily 12_1_26` held back, 2 tracks not in the library; nothing else to mark or move | no op |
+| `sync removed` | the development checkout | stopped at the hour's read line, 3,540 calls in the hour on the tripled budget, frees 15:02Z; sitting 111's full read 25 minutes earlier offered nothing and its reads are held 6 hours | owed |
+| `swipe unlist` | the development checkout | nothing waiting | nothing |
+
+**A243, the vocal trial, by row**, sorted by rekordbox's share at strength 1; shares at strengths 1, 2, 3 and 4 and above, in percent:
+
+| Track | rekordbox 1 / 2 / 3 / 4 | `voxlevel` | `vox` | Disagree |
+|---|---|---|---|---|
+| Sylvia Striplin, You Can't Turn Me Away (Mixed) | 97.6 / 93.2 / 87.5 / 77.0 | 17 | yes | |
+| Camille Yarbrough, Take Yo' Praise | 92.8 / 85.4 / 77.6 / 66.7 | 17 | yes | |
+| The Womack Sisters, If I Let You | 75.8 / 68.0 / 59.9 / 51.8 | 53 | yes | |
+| Millie Jackson, We Got to Hit It Off | 74.5 / 64.6 / 55.9 / 45.7 | 18 | yes | |
+| Meshell Ndegeocello, Cat Power, Don't You Want Me | 67.0 / 61.4 / 56.7 / 49.4 | 7 | yes | |
+| Teddy Pendergrass, Close the Door | 59.0 / 50.5 / 45.4 / 39.4 | 24 | yes | |
+| Tortured Soul, Enjoy It Now | 51.5 / 46.0 / 41.2 / 36.9 | 0 | no | **yes** |
+| Lovebirds, Stee Downes, Want You In My Soul | 50.9 / 47.5 / 44.3 / 39.7 | 11 | yes | |
+
+At the card's starting line, 10 percent at strength 1, rekordbox calls all 8 vocal; Cratekit calls 7. The one disagreement, Tortured Soul's Enjoy It Now, is put to Phillip on the card. Every row here reads above 50 percent, so this batch cannot place a floor: rows with no vocal at all are needed for that, and the 19 rows of sitting 52 (six at zero) are the card's other source. **Decided by the session under Phillip's instruction of 2026-11-21:** the trial stays open for his answer and for a pass that lands rows without a vocal; `sync removed`'s rerun is left to the next pass rather than waited on, since its full read 25 minutes earlier offered nothing.
+
+**Phillip's answer, by ear, the same afternoon:** Tortured Soul, Enjoy It Now **has a vocal**. On this batch rekordbox's reading gets 0 of 8 wrong and Cratekit's model 1 of 8 (Enjoy It Now, voxlevel 0, no `vox`), so any rekordbox floor at or below 50.9 percent at strength 1 parts these 8 correctly. No row here is without a vocal, so the floor's lower bound and the verdict wait on rows that are; the lean is toward go.
+
+## Sitting 113, 2026-12-01, driven by the attended-orchestrator skill, on the development checkout at `70063656`
+
+From 15:15Z. Every verb ran on the development checkout, since U971, U972, U996 and U1008 landed after v0.19.0. The sitting opened with readiness, asking Phillip one step at a time: desktop control was granted for rekordbox, and refused by policy for the streaming app, so account playlist edits are his by hand. The library drive was mounted, the Mac on mains power, both backups 0 days old, and the keychain read 5 of 5 credentials on each of the installed copy's, the checkout's and the night's interpreters with no prompt. Phillip noted that this changes with U1013 (#1208); until it lands the start touch and the hand off to the night stay. Workers ran the battery, the U29 reading, A243's earlier rows and A129's search.
+
+macOS battery red at 700636565ab6f0a3a00a53c17c8d63141483842a: 9 failed, 25018 passed, 1 skipped of 25028; tests/test_swipe_clip_start.py::test_the_loudest_window_is_the_loud_stretch_of_the_middle fails alone too, 68.5 against 60, U1016 (#1215); eight tests in tests/test_attended_orchestrator_skill.py (test_every_crate_command_it_names_parses, test_it_points_to_the_skills_that_own_their_steps, test_the_worker_rules_ship_beside_it_and_are_copied_into_the_state_folder, test_the_docs_name_it_as_how_a_whole_sitting_runs, test_each_kickoff_line_goes_to_the_clipboard_one_at_a_time, test_copies_go_on_the_library_volume_and_never_in_the_state_folder, test_a_worker_reads_a_database_copy_and_never_the_live_file, test_ask_nothing_departs_from_the_stop_and_nothing_else) fail alone too, text pins the skill rewrite in #1227 and #1228 outran, U1019 (#1232); ruff and scan clean
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| U997, the private network | Tailscale installed on the Mac by the session from the vendor's notarized zip (the package asks for an administrator password), on Phillip's yes; he allowed its network configuration, signed in, joined the iPhone and turned on HTTPS certificates | the Mac on the tailnet, MagicDNS on, a certificate domain, the iPhone online | done |
+| U997, the service | `swipe.auto_apply` read false; `crate swipe serve --install` (U1008), then the HTTPS front put before it, tailnet only | login item installed, loaded and answering on its port | done |
+| U997, the clips | `crate swipe clips` for Phillip's playlist deep and soulful 2, run `2026-12-01T15:31:49Z-29e58b39` | 42 cut, 0 failed, in 27 seconds; sources unchanged: no file on the library volume newer than the run, and a second run read 42 current and cut none | done |
+| U997, pairing | a code in Safari, then a second inside the Home Screen app, which keeps its own storage; the Safari pairing revoked | one live phone | done |
+| U997, the source switch | the first deal, under Whole library, dealt all 42 rows that had a clip; choosing deep and soulful 2 then read "nothing left here", since the phone let the 42 go and the Mac holds a dealt, unanswered row back from that phone for fourteen days | filed as U1027 (#1247); clips cut for a second playlist of his, minimal - SXM 26 Phil (31 cut, one shared, 6 with no cover), dealt 31 | filed |
+| U997, the swipes | Phillip answered from 15:46 to 15:59Z | 64 answers on 31 tracks: 27 skips, 1 like, 1 dislike, 2 favourites, 19 vocals answers, 14 genre answers, all waiting, none applied; the next card was always there | done |
+| U997, offline | read from the answer store | **not offline**: every answer's `recorded_at` is its `phone_time` plus ten seconds, the undo window, so the phone stayed online (Wi-Fi stays on under airplane mode). Phillip declined a second run then; a stand in through iPhone Mirroring with the HTTPS front taken down is set for later | not reached |
+| U997, the clip starts | by Phillip's ear | every clip started before the drop ("they all started before the drop i think"); by rule 26 `drop` and 5 `loudest` | read |
+| U997, the plan | `crate swipe plan`, digest `eab746f047eb38f5` | the one dislike, Mihai Popoviciu, Focus, reads kept, naming minimal - SXM 26 Phil and minimal_late_60min - antigua 26 Phil; offered 0. A disliked favourite in no hand made playlist was not reachable: every row dealt sits on one | held |
+| The pass | `crate sync land`, pass run `2026-12-01T15:52:00Z-78f28cf2c6c10d1c`, on Phillip's new account playlist Instrumental Tracks | its intake job read 6 of 6, every one already owned, so nothing was downloaded or landed; 2 refused for good as `lossy-refused` (Calvin Harris, Satisfy; Dennis Ferrer, Son Of Raw), as at sitting 112; 35 calls | nothing to land |
+| The six owned rows | rekordbox's vocal reading, read through a disposable copy | `absent` on each, analysed before Vocal was on. **Decided by the session under Phillip's instruction of 2026-11-21:** no analysis again of tracks he plays, since a run can overwrite a grid set by hand | read |
+| `sync removed` | run `2026-12-01T16:03:04Z-faaf76985be31d2b` | 728 playlists read, 686 from reads held from sitting 112, 244 calls; offered 0, left 1, 13 retired playlists named | nothing |
+| A129 | a worker's read of the outbound ledger, the job queue and the session records, through disposable copies | no label year track landed after R-1037's fix: 0 of 436 entries over 18 downloads since, 0 of 165 rows created since by title, crawled artist or Label field | waits |
+| U29 | a worker's reading of the Feature Inventory against sittings 111 and 112 | no workflow newly proven live: 21 proven live, 8 in part, 5 never, 3 cut or deferred | read |
+| A5 line 8 | Phillip's word: "skip this test and just do album art the way we always have becasue it works" | line 8 closed on his word that repaired art shows on his player, an XDJ-RX3 reading a stick exported by rekordbox | closed |
+
+**A243, sitting 52's rows, read again.** Read only, through `rekordbox_check.read_vocal` and the check's own row reader on a disposable copy of the database; the live database read the same sha256 before and after. Of every row in the collection, 30 carry rekordbox's vocal section: the 19 sitting 52 analysed with Vocal on, 3 from sitting 109 and sitting 112's 8. No reading is unreadable. The 19 match U971's card exactly. Shares at strengths 1, 2, 3 and 4 and above, in percent:
+
+| Track | rekordbox 1 / 2 / 3 / 4 | `voxlevel` | `vox` | Disagree |
+|---|---|---|---|---|
+| Sama (US), EY | 51.7 / 42.7 / 27.5 / 16.8 | 0 | no | **yes** |
+| Rene Amesz, Big (Original Mix) | 38.9 / 29.6 / 24.1 / 18.7 | 0 | no | **yes** |
+| Richard Grey, Lissat, Welcome To My House | 31.5 / 27.9 / 25.2 / 21.5 | 10 | yes | |
+| Alex Kaminski, Fluss | 24.1 / 19.8 / 14.7 / 11.2 | 0 | no | **yes** |
+| Moeaike, SOMMERS (UK), I'm For Real | 14.2 / 8.4 / 5.0 / 1.9 | 0 | no | **yes** |
+| Alex Kaminski, Väter und Söhne | 11.9 / 9.0 / 6.2 / 2.7 | 0 | no | **yes** |
+| Alex Kaminski, Periskop (Sangeet Remix) | 5.9 / 4.1 / 3.0 / 1.2 | 0 | no | |
+| David Hohme, Soft Landing (Jody Wisternoff & James Grant Remix) | 5.3 / 2.5 / 0.1 / 0.0 | 2 | no | |
+| Alex Kaminski, Morast | 3.4 / 1.4 / 0.5 / 0.0 | 0 | no | |
+| Marcelo Berges, Alex Kaminski, La Danza Del Sol (Alex Kaminski Remix) | 1.7 / 0.2 / 0.1 / 0.0 | 0 | no | |
+| Alex Kaminski, Agape | 0.8 / 0.2 / 0.1 / 0.0 | 0 | no | |
+| Alex Kaminski, Wüste | 0.7 / 0.1 / 0.0 / 0.0 | 0 | no | |
+| Alex Dante, Nocturne No. 1 in F Minor, Op. 55 | 0.2 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Myrrik, Nachtflug (feat. Alex Kaminski) | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| MOSHIC, Love Made Me Do It (Guy J Remix) | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Alex Kaminski, Bagaluten | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Alex Kaminski, Picapiedra | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Alex Kaminski, Mayham Melodies | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+| Alex Kaminski, Wüste (Adisyn Remix) | 0.0 / 0.0 / 0.0 / 0.0 | 0 | no | |
+
+At 10 percent at strength 1 rekordbox calls 6 of 19 vocal and Cratekit 1; the 5 that disagree are each rekordbox vocal and Cratekit not. With sitting 112's 8, all vocal by Phillip's ear, and the 13 rows both detectors call instrumental taken as instrumental, the floor at strength 1 lies above 5.9 and at or below 31.5 (50.9 if Welcome To My House, which both call vocal, is left out). The five sit inside that range, so they went to Phillip as one question on A243's card. EY reads 51.7, above the lowest vocal row's 50.9: if it has no vocal, no floor at strength 1 parts it, though strength 4 could (16.8 against 36.9 and up). The verdict waits on his answers and on rows that land with no vocal.
+
 ## Next sitting
 
 **Later the same night, on `d6e7597f`, after U320, R-1037 and U324 landed.** **Met and closed:** A201 (#924), A194 (#906), A179 (#842), A197 (#912), A200 (#922). **Filed:** R-1830's card (#925), R-1844's card (#926). **Progress only, left open:** A190 (#897), Auto Analysis on, the visit waiting for a landing; A129 (#711), a removal of a track landed after `f3dc078`, so the next landing's; A183 (#879), the night. **Decided by the session under Phillip's instruction of 2026-11-21**, each on its card: `--retire` answered at its gate rather than waiting a day for the second sighting, since it writes only Cratekit's record; the first offer of two tracks aborted so A197 takes one; the budget's hour waited out rather than raised; `delete review` run from the session and its offered set read through the planner before `trash`; Cotonete, Parribean Disco left in the Trash and off its TIDAL playlist, since trashing it was the card's proof (put back from the volume's Trash and re-added on TIDAL if wanted); Auto Analysis turned on at this visit, last, so the throwaways were not analysed.

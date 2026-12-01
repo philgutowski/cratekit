@@ -25,12 +25,12 @@ exactly. `contract.json` beside this file is the same contract as data, and
 |---|---|
 | `POST /api/v1/pair` | `{code, name}` gives `{phone, token}`; 403 for a wrong, used or expired code, 429 for too many tries |
 | `GET /api/v1/playlists` | `{items}`, the tree `crate swipe playlists` gives; only a `playlist` node is dealt from |
-| `GET /api/v1/deal?count=N[&playlist=ID]` | `{left, tracks}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover); 404 for an unknown playlist |
+| `GET /api/v1/deal?count=N[&playlist=ID]` | `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
 | `GET /api/v1/clip/{content_id}` | the clip's bytes |
 | `GET /api/v1/cover/{content_id}` | the cover's bytes |
 | `GET /api/v1/genres` | `{taxonomy, genres}`: exactly the names an answer's genre may carry, each passing `suggest.suggestable` over the active taxonomy, the test `parse_batch` is given |
 | `POST /api/v1/answers` | the body is exactly the batch `cratekit.swipe.answers.parse_batch` reads, every answer's `phone` the token's phone; the reply is `{results}`, one `store.Reply.to_json()`, `{phone, id, outcome, detail}`, per answer; 400 refuses the whole batch |
-| `GET /api/v1/history?limit=N` | `{answers}`, this phone's, newest first, each with its `state` (`waiting`, `applied`, `kept` or `no effect`) and `reason` |
+| `GET /api/v1/history?limit=N` | `{answers}`, this phone's, newest first, each with its `state` (`waiting`, `applied`, `kept` or `no effect`) and `reason`: for a waiting answer why it waits, for an applied one who applied it, on which run and when (U994) |
 
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its

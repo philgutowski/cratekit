@@ -21,7 +21,7 @@ venv --python 3.12 .venv` and `uv pip install --python .venv/bin/python -e
 `repos/<owner>/<repo>/...` or the GitHub MCP tools. `scripts/board.py cloud`
 is the queue, `show N` the brief, `closing --since origin/main` the closing
 check, `residuals --land` the numbering, `audit --labels-only` the audit.
-About 170 tests fail here for the machine's reasons, read off the base by
+About 180 tests fail here for the machine's reasons, read off the base by
 `scripts/cloud_battery.py` and `scripts/mutate.py --known-failures`. Never
 edit the calibration file, never skip, deselect or mark a test.
 
@@ -103,10 +103,16 @@ number (`git ls-remote --heads origin 'grok/*'`) and a comment of that
 builder's on the card. If every lane is held, or nothing is takeable, say so
 in one line, tell the coordinator, and stop.
 
-**Post `Started` on the card at once**, before reading anything else, then run
-`board.py cloud` again. If it now says more cards are held than there are
-lanes, it names the ones that held first; if yours is not among them, post
-`Withdrawn` and stop. A `Brainstorm` or `Needs the machine` posted later
+Other builders share the board (METHOD's Sharing the board): before posting,
+read the card's comments, and if a `Started` or `Resumed` from another session
+is still live (no later `Withdrawn`, `Landed` or `Needs the machine`, under
+eight hours old), pass over the card. **Then post `Started` on the card at
+once**, before reading anything else, and run `board.py cloud` again. If it now says
+more cards are held than there are lanes, it names the ones that held first;
+if yours is not among them, post `Withdrawn` and stop. If it names your card
+HELD TWICE and another session's `Started` is earlier than yours, post
+`Withdrawn` and stop; if yours is the earlier, keep building. Never withdraw,
+nudge or comment on another session's hold. A `Brainstorm` or `Needs the machine` posted later
 replaces the hold. Take the card in its state:
 
 - `answered`: Phillip replied. If a `Progress` comment or a pushed

@@ -69,6 +69,28 @@ crate login NAME --from-file PATH
 | `cyanite-key` | Optional. An integration access token from your Cyanite account's integrations section, for the Cyanite trial below and nothing else. Doctor reports it and never fails on it; setup does not offer it. |
 | `discogs-token` | Optional. A personal access token from your Discogs account's developer settings. With it, `tag folder`, `tag retag`, `tag suggest --catalogue`, `tag backlog --catalogue` and `tag campaign --catalogue` ask Discogs first, and Beatport only when Discogs gives no genre; without it Discogs is recorded as not asked on every file that needs a genre and Beatport is asked as before, a file Beatport misses stays askable rather than `no-hit`, and the sweep's summary and a warning say how many files Discogs was not asked about. A token Discogs refuses does not stop Beatport being asked: a file Beatport settles is tagged as before, a file it cannot settle fails with the token's refusal while the sweep goes on, and the sweep warns how many files Discogs was not read for because it refused the token. Setup links it as its own step, checking the token with Discogs before storing it (above); doctor reports it and never fails on it. |
 
+On macOS each keychain item keeps a list of the programs allowed to read it,
+and every Python that runs Cratekit (an installed copy, a checkout, the night's
+own) is a separate program. Saving a credential again updates the item in
+place, so every program you allowed stays allowed. A run with no controlling
+terminal (a job's worker, which runs in a session of its own, or the night
+pass under launchd) never waits on a keychain prompt: a read that would ask
+stops at once as `keychain-approval-needed`, naming the item and the Python,
+and `crate sync night --last` and doctor carry it. A job that meets it blocks
+with its items queued, so `crate job resume` runs them once the Python is
+allowed. A command typed at a terminal may still ask, even under `nohup`. Doctor's
+`keychain.approval` row reads every recorded item without a prompt and says
+which need approval for the Python running it. To answer them all at once, at
+the start of a sitting, run the `crate` beside the Python that needs them:
+
+```bash
+crate keychain allow
+```
+
+Answer Always Allow to each prompt it raises. It prints each recorded item's
+name with readable, needs-approval (nobody at a terminal was asked), denied,
+absent or unreadable, and never a value.
+
 A provider that rejects the stored session is reported as rejected, with the
 sign in step. A hearts sweep, an export or a label import job whose stored
 session the provider rejects when it signs in, whose session the keychain
@@ -554,6 +576,8 @@ on launchd, so it runs overnight without being typed:
     crate schedule install --at 02:40 # another time, HH:MM on the 24 hour clock
     crate schedule show               # installed or not, the time, the crate, loaded, last night
     crate schedule remove             # unload it and delete it
+    crate schedule show --swipe-serve   # the swipe service's login item instead
+    crate schedule remove --swipe-serve # (crate swipe serve --install)
 
 - `install` writes one launchd agent, `cratekit.sync-night.plist`, in your own
   `Library/LaunchAgents` and loads it for your login with `launchctl
@@ -1402,9 +1426,9 @@ The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
 recorded, and listed by where each stands, and a phone is dealt its next
 tracks. Recording an answer changes nothing in rekordbox; only `crate swipe
-apply`, behind its gate, acts on a dislike, a favorite or a genre chosen. The
-module is on in the `full` profile, or set `modules.swipe = true` in the
-configuration.
+apply`, behind its gate, acts on a dislike, a favorite, a genre chosen, or a
+like when `swipe.like` says `playlist`. The module is on in the `full`
+profile, or set `modules.swipe = true` in the configuration.
 
 ```bash
 crate swipe record batch.json
@@ -1444,7 +1468,7 @@ crate swipe unlist
   and otherwise `offered` for removal. A playlist counts as Cratekit's, and
   protects nothing, when it is in the intake tree or the routing tree (genre
   Favorites included, and anything under either root), is a recorded twin,
-  or is All Favorites or a playlist beside it named by date (a month,
+  is Liked or Disliked (U1003), or is All Favorites or a playlist beside it named by date (a month,
   `Undated`, a quarter) that a favourites placement recorded making; so a
   favourite can be offered, and a playlist of your own made under one of
   those trees does not protect a track. A dated playlist beside All Favorites
@@ -1488,8 +1512,29 @@ crate swipe unlist
   names the row and the session whose restore brings it back, and does
   nothing more to it. An undo that lands while a pass runs is told the same
   way. With nothing offered, nothing to finish, no favorite or vocals answer
-  to apply and no genre chosen to write it writes nothing, the answers
-  included.
+  to apply, no genre chosen to write, no dislike to mark and nothing for
+  Liked or Disliked, it writes nothing, the answers included.
+- **What a like and a dislike do** (U1003). Each answer is decided when the
+  pass plans, from `swipe.like`, `swipe.dislike` and the cap of the phone that
+  sent it, the weaker of the setting and the cap deciding a dislike: with the
+  shipped `keep` and `remove` and a phone capped `remove`, nothing differs
+  from the above. A dislike that only marks is shown `marked`, removes
+  nothing, puts the track in Disliked and reads `kept` with the marked reason;
+  with `swipe.like` at `playlist`, a like puts the track in Liked. Each
+  playlist mirrors the standing answers: when a row's latest swipe changes,
+  it leaves, so a like after a marked dislike moves it from Disliked to
+  Liked, and a later skip takes it out of Liked. Cratekit makes each at the
+  playlist root the first time it has a track for it and finds it by its row
+  ever after, never by name, so either may be renamed; one recorded and gone
+  (deleted in rekordbox, or taken back by `crate restore run`), with tracks
+  to hold, refuses the pass by name (`swipe-playlist-missing`), and `crate
+  swipe apply --remake-missing` makes it again with the tracks the answers
+  now give it; two live ones recorded for one role refuse it
+  (`swipe-playlist-doubled`). The
+  memberships are planned in the same plan and digest, rehearsed, behind the
+  same gate, the additions in one commit and the departures in a second.
+  Neither playlist protects a track: one in Liked and in no playlist of yours
+  is still offered when a later dislike removes.
 - **Applying the favorites.** In the same pass, in the same plan and digest
   and behind the same gate (U992), each row's standing favorite is made a
   favourite exactly as `crate favorites add` makes one: All Favorites, the
@@ -1515,16 +1560,19 @@ crate swipe unlist
   model (U999). `crate swipe apply` plans each row's latest waiting vocals
   answer into the same plan, digest and gate: Vocals adds the `vox` My Tag,
   with the gender the model's file tag names, whatever the score; No vocals
-  adds none. The tags are added first, before the favourites, the genres
+  adds none, and takes `vox`, `male vox` and `female vox` off a row that
+  already carries them (R-2277), the gate saying `takes off` and naming each.
+  The tags are added or taken off first, before the favourites, the genres
   and the removals, through the same guarded commit
   `metadata mytags-vocals` uses, rehearsed on the copy and read back, and the
-  answer reads `applied`. The model's score in the file is never written. An
+  answer reads `applied`. A tag taken off is marked removed and its row kept
+  (whether rekordbox marks one it takes off the same way is read at the
+  first real phone sync), and the guard admits that in the My Tag link
+  table alone and for this write alone; a later Vocals answer adds it back.
+  The model's score in the file is never written. An
   answer on a row that is gone, leaves on this pass, or is no longer the track
   the phone was shown reads `no effect`, and so does an earlier waiting answer
-  a later one replaced. A No vocals answer on a row that already carries
-  `vox` or a gender tag stays waiting and is shown as `left`: Cratekit's
-  guarded writer adds My Tags and never removes one, so take the tag off by
-  hand in rekordbox. From then on `metadata mytags-vocals` reads the hand
+  a later one replaced. From then on `metadata mytags-vocals` reads the hand
   answer before the score, so it never adds `vox` back over a No, and its
   plan marks each decided row with `decided`. Where the row files follows the
   tag through the verbs that already read it, `route resort` among them.
@@ -1586,7 +1634,7 @@ crate swipe deal phone-a --count 20 --playlist 1234
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
   `--seed` repeats a shuffle.
 - **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
-  was kept 365, counted from the phone's own time of the swipe; a vocals or
+  was kept or marked 365, counted from the phone's own time of the swipe; a vocals or
   genre answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
@@ -1619,8 +1667,12 @@ crate swipe clips --all --prune
 
 ```bash
 crate swipe serve
-crate swipe pair
+crate swipe serve --install
+crate swipe serve --installed
+crate swipe serve --uninstall
+crate swipe pair --cap mark
 crate swipe phones
+crate swipe phones --cap phone-1a2b3c4d5e6f remove
 crate swipe phones --revoke phone-1a2b3c4d5e6f
 ```
 
@@ -1629,24 +1681,77 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   listens on the loopback address, port 8473 unless `--port` names another, and
   on nothing else: there is no option to listen anywhere else. It reads the
   database only through a copy, reads the clip cache, and writes only the
-  answers store; it opens rekordbox for nothing and calls no outside service.
+  answers store, unless `swipe.auto_apply` is on (below); it opens rekordbox
+  for nothing and calls no outside service.
   A phone is dealt only tracks that have a clip, so run `swipe clips` first.
   While rekordbox or its background agent runs, a deal and the playlist tree
   are refused and the phone shows why; quit rekordbox and the next deal
   answers. Answers, clips and the history are served either way.
-- **Pairing.** `swipe pair` shows a code of eight digits that lives five
-  minutes. The phone sends it once, with a label of its own, and gets its id
+- **Keeping it running.** On macOS, `swipe serve --install` writes a launchd
+  login item of your own, `cratekit.swipe-serve` in your LaunchAgents, that
+  runs `crate swipe serve` on the port `--port` names (8473 unless it names
+  another, never 0) at every login and starts it again whenever it exits, so
+  the phone finds the Mac after a restart or a crash with no terminal open.
+  Installing it again on the same port from the same environment changes
+  nothing; another port, or a location override set or cleared since, replaces
+  it and restarts the service. Its output goes to `schedule/swipe-serve.log` in the state
+  folder. `--installed` says, writing nothing, whether it is installed,
+  whether launchd has it loaded (or that launchd could not be read) and
+  whether the port answers; `--uninstall` unloads it and deletes it, and with
+  nothing installed does nothing. All three refuse on a platform without
+  launchd and as root. `crate schedule show --swipe-serve` and `crate schedule
+  remove --swipe-serve` do what `--installed` and `--uninstall` do and work with
+  the swipe module switched off, so uninstall it before switching the module off,
+  or remove it this way after. Stop it with `--uninstall`, not Ctrl-C or a kill,
+  which launchd answers by starting it again. The menu bar app will show and
+  manage this login item later; until then these flags are how.
+- **Pairing.** `swipe pair --cap remove` or `--cap mark` shows a code of
+  eight digits that lives five minutes, and the phone it pairs gets that cap
+  (U1003). The cap is required and has no default, so no phone may remove a
+  track without someone saying so: a phone capped `mark` never removes, its
+  dislikes only marking, whatever `swipe.dislike` says, and one capped
+  `remove` removes only when `swipe.dislike` says `remove` too. A phone paired
+  before caps existed reads as `mark`. The deal tells the phone what its like
+  and dislike do now, and no route of the service changes a cap or a
+  setting. The phone sends it once, with a label of its own, and gets its id
   and a token; the code is spent, a newer code ends an older one, and five
   wrong codes spend a live one. Ten wrong codes in ten minutes and the service
   refuses every pairing until the ten minutes pass. Only a digest of each
   token is kept, beside the answers, so a restore leaves the paired phones as
   they are and a fork pairs its own. `swipe phones` lists every phone paired
-  by its id, its label and when it was paired or revoked, never a token;
-  `--revoke` refuses that phone on every route from then on, and pairing again
-  gives it a new id. Every route but pairing and the app's own files needs the
-  token. A batch naming any phone but the one sending it is refused whole and
+  by its id, its label, its cap and when it was paired or revoked, never a
+  token; `--cap PHONE remove|mark` changes a cap, which governs every answer
+  applied after, those still waiting included; `--revoke` refuses that phone
+  on every route from then on, and pairing again gives it a new id. Every
+  answer of that phone still waiting is kept at the revoke, its reason naming
+  the revoke, and one `swipe record` brings in naming it later is kept the
+  same way, so `swipe apply` applies none of them; an answer applied before
+  the revoke stays applied. Every route but pairing and the app's own files
+  needs the token. A batch naming any phone but the one sending it is refused whole and
   nothing in it is recorded; the phone then sends each answer alone, so an
   answer held under an old pairing stays in its History with the Mac's reason.
+- **Applying on its own.** With `swipe.auto_apply = true` under `[swipe]`
+  (off as shipped, read when `swipe serve` starts and again before each run), each batch a phone sends
+  starts one `crate swipe apply --unattended` run once it is recorded, with
+  nobody at the gate: the dislikes and the favourites only, since a vocals
+  answer and a genre chosen wait for a person to run `crate swipe apply`. A
+  dislike that only marks (U1003) is settled `kept` there, but Liked and
+  Disliked are written only by a run with a person at the gate, which gives
+  them their rows. The
+  service mints the backup acknowledgment as `app` by the ages rule and
+  answers the gate as `app`, bound to the digest the run showed, so every
+  check the verb makes at a terminal still runs, the rehearsal included. One
+  run at a time; a batch that arrives during one is applied by the run after
+  it. It waits, writing nothing, while rekordbox or its agent runs, while
+  either backup is five days old or its age is unknown, while the library's
+  volume is away, when the rehearsal fails or differs, or when the plan
+  refuses; the phone's History names the reason beside each waiting
+  dislike and favourite, and the next batch tries again. Should one of those
+  happen in the seconds after rows have left, the run is kept as partly
+  applied, History says so, and the next run finishes the rest. It never starts or quits rekordbox. Each
+  applied answer records its run, who answered (`app`) and when: History
+  says so, and `crate swipe verdicts --state applied` gives it as
+  `applied_by`, beside `waits` on each waiting answer.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
@@ -1657,8 +1762,17 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   tailscale serve status
   ```
 
+  With Tailscale's Mac app rather than its command line install, the
+  `tailscale` command is the one inside the app,
+  `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
+
   `status` prints the Mac's private HTTPS address. Open it in the phone's
-  browser, type the code `swipe pair` shows, and the phone is paired. Never use
+  browser and add it to the Home Screen (Share, Add to Home Screen) first,
+  then open the app from the Home Screen, type the code `swipe pair` shows,
+  and the phone is paired. On an iPhone the Home Screen app keeps its own
+  storage, apart from Safari's, so a pairing made in Safari does not carry
+  over and the app asks for a code of its own; `swipe phones --revoke` then
+  takes away the Safari pairing nobody uses. Never use
   `tailscale funnel`, which would put the service on the public internet.
   `tailscale serve reset` takes the front down.
 
@@ -1680,7 +1794,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   covers already loaded, so the next card is there the moment you swipe. When
   the network is slow you keep swiping through those; when they run out the
   screen says it is loading, and an empty source says so with its own screen.
-- **A pack, offline.** Added to the Home Screen (Share, Add to Home Screen),
+- **A pack, offline.** Airplane mode leaves Wi-Fi on when it was on before,
+  so to swipe offline turn Wi-Fi off as well. Added to the Home Screen (Share, Add to Home Screen),
   the app opens with no connection: its own files are kept by a service
   worker, and the phone carries a pack of 100 tracks with their clips and
   covers in the browser's own storage, topped up in deals of six whenever it
@@ -1871,8 +1986,9 @@ crate inbox rotate
   a difference but not a leftover: `route resort`'s gate counts it under
   `vocal untagged`, apart from `left behind`, and a driven `rebuild` or
   `route resort` warns `vocal-membership-untagged`, naming each. Settle one by
-  tagging it, `crate metadata mytags-vocals --apply` for a row that never
-  carried the tag or in rekordbox for one whose tag was taken off, or by
+  tagging it, `crate metadata mytags-vocals --apply`, which since R-2277 also
+  tags a row whose tag was taken off and so reads marked removed, unless a hand
+  No stands for it, or in rekordbox, or by
   taking it out of the playlist; then `converge` again. A track moved on the
   account keeps or joins its new folder's `with vox` by its tag and leaves
   the old one, so the next `route resort` adds nothing back; an `untagged`
@@ -2758,6 +2874,11 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `schedule-agent-unwritten` | The night pass's plist could not be written or removed, the reason in the message. On a replace, the earlier schedule is booted out and its plist kept until the next login. Make your `Library/LaunchAgents` writable and install again. |
 | `schedule-platform-unsupported` | `crate schedule install`, `show` and `remove` need launchd, which is macOS's. Run `crate sync night` from this platform's own scheduler, or by hand. |
 | `schedule-crate-unresolved` | The `crate` an install would schedule is not an executable file. Run `crate schedule install` from the `crate` you installed. |
+| `swipe-login-item-launchctl-failed` | launchctl refused to load or unload the swipe service's login item, or launchd could not be read; its own words are in the message, which says whether the plist was kept. Read `crate schedule show --swipe-serve`, then run the verb again. |
+| `swipe-login-item-unwritten` | The login item's plist could not be read, written or removed, the reason in the message. Grant the path, or remove what stands in its way. |
+| `swipe-login-item-unsupported` | `crate swipe serve --install`, `--uninstall` and `--installed`, and `crate schedule show` and `remove` with `--swipe-serve`, need launchd, which is macOS's. Run `crate swipe serve` by hand or from this platform's own service manager. |
+| `swipe-login-item-port-unfixed` | A login item needs a fixed port, so `--install` refuses `--port 0`. Leave `--port` out for 8473, or name one. |
+| `swipe-login-item-crate-unresolved` | The `crate` an install would keep running is not an executable file. Run `crate swipe serve --install` from the crate you installed. |
 | `app-version-pin-drift` | rekordbox updated and no database fingerprint is recorded to judge it by. `crate rekordbox accept` with rekordbox quit ([When rekordbox updates itself](#when-rekordbox-updates-itself)). |
 | `app-version-probe-refused` | rekordbox updated and a check failed, on a copy or, for a version accepted earlier, on the open database; the message names the check. A changed fingerprint: read it, then `crate rekordbox accept`. A changed schema version or key: update Cratekit. A failed integrity check or canary read: the database's own trouble, `crate doctor` first. |
 | `rekordbox-absence-unconfirmed` | A process the check could not read, usually one still exiting. Wait, then continue with the printed `crate --run RUN_ID ...`. Inspect with `ps -p PID -o pid,stat,comm`. |
@@ -2864,8 +2985,13 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.favorite_days` | 365 |
 | `swipe.dislike_kept_days` | 365 |
 | `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
+| `swipe.like` | "keep" (a like records only; "playlist" also puts the track in Liked) |
+| `swipe.dislike` | "remove" (a dislike removes as `swipe apply` does; "mark" removes nothing and puts the track in Disliked) |
+| `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate after each batch, U994) |
 
-Each `swipe` wait is a whole number of days from 1 to 3650.
+Each `swipe` wait is a whole number of days from 1 to 3650. `swipe.like` is
+`keep` or `playlist`, `swipe.dislike` is `remove` or `mark`, and a phone's cap
+can only weaken the dislike (see Pairing).
 
 An ISRC answer is shared by every verb, so a rehearsal and the live run pay
 for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point

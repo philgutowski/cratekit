@@ -198,6 +198,15 @@ KEBAB_LITERALS = {
         'schedule-launchctl-failed',
         'schedule-platform-unsupported',
     ],
+    # 2026-12-01, U1008: the swipe service's login item joined.
+    'cli/swipe_login.py': [
+        'refused-by-policy',
+        'swipe-login-item-crate-unresolved',
+        'swipe-login-item-launchctl-failed',
+        'swipe-login-item-port-unfixed',
+        'swipe-login-item-unsupported',
+        'swipe-login-item-unwritten',
+    ],
     'cli/setup.py': [
         'config-unusable',
         'library-database-not-rekordbox',
@@ -433,6 +442,15 @@ LITERAL_HOLDERS = {
         'schedule-launchctl-failed',
         'schedule-platform-unsupported',
     ],
+    # 2026-12-01, U1008: the swipe service's login item joined.
+    'cli/swipe_login.py': [
+        'refused-by-policy',
+        'swipe-login-item-crate-unresolved',
+        'swipe-login-item-launchctl-failed',
+        'swipe-login-item-port-unfixed',
+        'swipe-login-item-unsupported',
+        'swipe-login-item-unwritten',
+    ],
     'cli/setup.py': [
         'config-unusable',
         'library-database-not-rekordbox',
@@ -458,8 +476,8 @@ LITERAL_HOLDERS = {
     ],
 }
 
+# 2026-12-01, U1004: cli/doctor.py left the set when crate status moved out of it.
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
-    'cli/doctor.py',
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
     'cli/fork.py',  # 2026-11-30, U981: a volume name's length limits.
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.

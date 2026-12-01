@@ -27,7 +27,10 @@ reads `board.py cloud` instead, which never offers an attended card.
 
 That refuses if the unit is blocked, if the working tree is dirty, or if you
 are not on `main`. Otherwise it branches, marks the issue In Progress, and
-prints the closing trailer to use.
+prints the closing trailer to use. Cloud builders share the board and read
+only a card's comments (METHOD's Sharing the board), so a local session that
+takes a card which is not attended first checks its comments carry no live
+`Started` from a cloud session, then posts `Started` on it itself.
 
 `board.py show 11` reads the brief; CLAUDE.md's board section has the rest.
 
@@ -43,6 +46,17 @@ left waiting; since U138 the verb accepts that answer with no controlling
 terminal and itself refuses unless both ages are under five days. Until the
 installed copy carries U184, use the gate; until it carries U138, run it
 under `script -q /dev/null`. Answer as `session` either way.
+
+**What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
+`crate swipe serve` runs `crate swipe apply --unattended` after each batch a
+phone sends, and answers its gate as `app`. A sitting reads it before opening
+rekordbox: `crate swipe verdicts --state applied` lists each answer applied,
+its `applied_by` naming the run, the actor (`app` for the service) and the
+time; `crate swipe verdicts --state waiting` gives each waiting answer's
+`waits`, the reason the last unattended run waited; `crate run show RUN`
+reads that run's gate, `recorded by app`. A removal is undone as one a person
+approved: `crate restore list` names its session, and `crate restore run`
+takes that session back.
 
 ## The board stays true on its own
 
@@ -125,7 +139,7 @@ labelled `attended`, so the cloud never offers it. `board.py local` lists
 them, ready first, and a local Claude Code session shows that list when it
 starts. A cloud worker files one card per live check its landing owes, rather
 than leaving it in a comment. A whole attended sitting, every open attended
-card at once with worker sessions Phillip starts, runs by the project's
+card at once with worker sessions the orchestrator launches itself, runs by the project's
 `attended-orchestrator` skill (U316), which closes each card by the steps
 below.
 
@@ -162,4 +176,20 @@ attended card is ever filed for the battery itself (the `cloud-unit` skill's
 rules for filing attended cards). A card still open from before this rule
 whose only owed step is the battery is closed against the line that covers
 its merge; one with a live step keeps the live step only.
+
+**The nightly macOS run** (`.github/workflows/macos-battery.yml`, U1005)
+runs the same three commands on a GitHub macOS runner against `main` every
+night, and on demand from its Actions page, with ffmpeg and rclone
+installed, and writes the line above into its job log, its run summary and its
+`macos-battery-<sha>` artifact. It installs the dev extras only, so the
+analysis tests that need the `analysis` extra skip there (12 on its first
+run, against the Mac's 1). It settles the rest of what a clean macOS
+settles. It cannot settle what reads this Mac (the
+timing calibration pinned to it, whose test fails on a runner by design, the
+library volume, the live account, rekordbox, the keychain). Its first run
+read red on nine ids bound to the runner, each filed as a residual by U1005, so a red line from
+it is read failure by failure against the ledger, never filed whole. A sitting reads its last
+verdict on the Actions page and runs the standing battery for what it leaves. Whether a green
+nightly verdict stands in for the standing battery on a merge is Phillip's
+call at the next sitting; until then the standing battery is still run.
 

@@ -119,6 +119,7 @@ KEBAB_LITERALS = {
         'job-not-retryable',
         'job-schema-mismatch',
         'job-unknown',
+        'keychain-approval-needed',  # 2026-12-01, U1013
         'label-catalogue-unbound',
         'label-heard-ambiguous',
         'label-heard-invalid',
@@ -261,8 +262,16 @@ KEBAB_LITERALS = {
         'source-unsupported',
         'staging-held',  # 2026-11-21, U293
         'swipe-batch-invalid',  # 2026-12-01, U985
+        'swipe-cap-invalid',  # 2026-12-01, U1003
+        'swipe-login-item-crate-unresolved',  # 2026-12-01, U1008
+        'swipe-login-item-launchctl-failed',  # 2026-12-01, U1008
+        'swipe-login-item-port-unfixed',  # 2026-12-01, U1008
+        'swipe-login-item-unsupported',  # 2026-12-01, U1008
+        'swipe-login-item-unwritten',  # 2026-12-01, U1008
         'swipe-phone-unknown',  # 2026-12-01, U993
         'swipe-plan-incomplete',  # 2026-12-01, U990
+        'swipe-playlist-doubled',  # 2026-12-01, U1003
+        'swipe-playlist-missing',  # 2026-12-01, U1003
         'swipe-playlist-unknown',  # 2026-12-01, U986
         'swipe-serve-unavailable',  # 2026-12-01, U993
         'swipe-store-unusable',  # 2026-12-01, U985
@@ -334,6 +343,7 @@ KEBAB_LITERALS = {
     'core/exit_codes.py': [
         'accept-rekordbox-version',  # 2026-11-30, U978
         'acknowledge-backup',
+        'allow-keychain-access',  # 2026-12-01, U1013
         'answer-decision',
         'authenticate-provider',
         'change-policy-or-input',
@@ -518,6 +528,8 @@ KEBAB_LITERALS = {
         'identify-key',
         'identify-signing-key',
         'install-keychain-backend',
+        'keychain-approval-needed',  # 2026-12-01, U1013
+        'needs-approval',  # 2026-12-01, U1013
         'provider-session',
         'repair-credential-store',
         'set-credential',
@@ -638,6 +650,8 @@ NAMED_WITHOUT_OWN = {
     # 2026-11-21, U293: the staging lock joined.
     'core/staging_lock.py': ['staging-held'],
     'core/session.py': ['awaiting-import'],
+    # 2026-12-01, U1013: the keychain read that would prompt with nobody here.
+    'core/secrets.py': ['keychain-approval-needed'],
     # 2026-11-30, U978: the probe's refusal, named once as a constant.
     'core/rb_versions.py': ['app-version-probe-refused'],
 }
@@ -708,7 +722,13 @@ NAMED_WITH_OWN = {
     ],
     # 2026-11-22, U301: core/review.py's entry left with the surfaces table.
     'core/routing.py': ['not-judged'],
-    'core/secrets.py': ['install-keychain-backend', 'repair-credential-store', 'set-credential'],
+    'core/secrets.py': [
+        'install-keychain-backend',
+        'keychain-approval-needed',  # 2026-12-01, U1013
+        'needs-approval',  # 2026-12-01, U1013
+        'repair-credential-store',
+        'set-credential',
+    ],
     'core/state_files.py': [  # 2026-11-22, U299
         'downloaded-file',
         'left-behind',  # 2026-11-30, U975
@@ -838,7 +858,7 @@ LITERAL_HOLDERS = {
     # 2026-11-22, U301: the exchange and the grouping moved to modules of their own.
     'core/review_exchange.py': ['review-file-unusable'],
     'core/review_groups.py': ['review-selection-invalid'],
-    'core/secrets.py': ['credential-index-unreadable'],
+    'core/secrets.py': ['credential-index-unreadable', 'keychain-approval-needed'],  # 2026-12-01, U1013
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/session.py': ['awaiting-import', 'internal-error', 'session-committed-unverified'],
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.

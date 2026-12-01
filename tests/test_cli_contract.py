@@ -988,7 +988,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U986. Both read a copy of the database; with none there they refuse from the vocabulary.
         "swipe.playlists": [], "swipe.deal": ["phone-a"],
         # U993. A code and the phones list are the store alone; serve's sample is lazy.
-        "swipe.pair": [], "swipe.phones": [], "swipe.serve": _swipe_serve_stopped_at_once,
+        # U1003. A code takes the phone's cap, with no default.
+        "swipe.pair": ["--cap", "mark"], "swipe.phones": [], "swipe.serve": _swipe_serve_stopped_at_once,
         "swipe.plan": [],  # U990. An empty store plans nothing and opens no database: OK.
         "swipe.apply": [],  # U991. An empty store applies nothing and opens no database: OK.
         "swipe.unlist": [],  # U1001. An empty store plans nothing and reads no account: OK.
@@ -1027,6 +1028,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U27. The wizard answers everything from the recorded file and reaches no prompt.
         "setup": [], "doctor": [], "status": [],
         "login": ["provider-session"],  # A credential is never an argument: the refusal.
+        "keychain.allow": [],  # U1013. Off the macOS keychain: nothing to allow.
         # U37. Identify refuses a missing recording before any paid call; set (U129) is lazy.
         "intake.set": _intake_set_reaching_account_gate,
         "intake.identify": [str(library / "no-such-set.mp3")],

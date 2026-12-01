@@ -122,3 +122,603 @@ is not had is a rehearsal of the `GenreID` write itself on the copy.
 
 **Closes when:** `tag set`'s row write can be rehearsed on a copy without its
 file, or a decision says the plan's equality is enough. Ledger only.
+
+---
+
+## R-2287. A synced playlist the account no longer lists keeps every disliked version from settling
+
+**Found:** at the review of #1165, U1001, 2026-12-01.
+
+**The mechanism.** `swipe unlist` leaves a synced playlist the account no
+longer lists, as `unlisted`. While any synced playlist is left, no version
+settles (`swipe/unlist.py`, `read` and `plan`). So a playlist deleted on the
+account, still named by the sweep cursor or the taken record, keeps every
+recorded dislike queued, and every pass reads every synced playlist again.
+
+**Measured cost.** Driven by the reviewer: the queue never drains. Nothing
+is lost and the report names the playlist each time, so the cost is reads
+and a repeated line.
+
+**Closes when:** the read reuses `sync removed`'s not found sighting and
+retirement (U320), so a retired playlist no longer stops a settlement.
+Ledger only.
+
+---
+
+## R-2288. A disliked version left on a playlist as a doubt is settled and never asked about again
+
+**Found:** at the build of #1165, U1001, 2026-12-01.
+
+**The mechanism.** Two listed tracks carrying the version's ISRC, or its
+folded artist and full title, are a doubt. The track stays and the plan says
+so. Once every synced playlist read whole, the version settles anyway
+(`swipe/unlist.py`, `plan`). That was the conservative call, so a doubt is
+not repeated on every pass.
+
+**Measured cost.** By design. A doubt is shown once on the gate screen and
+in the report, and a person takes the track off by hand.
+
+**Closes when:** Phillip asks for doubts to stay queued, or for a verb that
+lists them. Ledger only.
+
+---
+
+## R-2289. swipe unlist takes the identity of the first download report naming a file, where sync removed leaves a file two rows claim
+
+**Found:** at the review of #1165, U1001, 2026-12-01.
+
+**The mechanism.** `versions` (`swipe/unlist.py`) keeps the first report row
+whose resolved paths name the disliked file. If two reports name one file
+with different provider ids, the second is never matched.
+
+**Measured cost.** Not driven. At worst a version stays on a playlist under
+the second id, which errs toward keeping.
+
+**Closes when:** a file two reports name is matched by every id they carry,
+or is said. Ledger only.
+
+---
+
+## R-2290. A dislike's reservation in the outbound ledger vouches for taking tracks off a playlist the product did not make
+
+**Found:** at the build of #1165, U1001, 2026-12-01.
+
+**The mechanism.** The client's `remove_tracks` refused every playlist that
+is neither product made nor half of a pair (R-836, U130). Nearly every
+playlist the library syncs is one of Phillip's own, so U1001 could not take
+a disliked version off one through the existing write. Decision 4 on #1148
+asks for exactly that removal, so U1001 added a third voucher, taken as the
+conservative way to honour it. It applies to `remove_tracks` alone, never
+`order_tracks`, and only for the very tracks a removal in the ledger's
+`dislikes` map holds reserved on that playlist. `swipe unlist` writes the
+reservation just before the call and releases it after, in a `finally`. A
+pass releases any reservation a killed run left before it plans, and a
+settlement clears its own (`modules/outbound/ledger_dislikes.py`,
+`TidalAccount._vouched`).
+
+**Measured cost.** None measured. The review drove a killed run, then the
+real client removing an unreserved track while the reservation stood. The
+fix round closed that: the voucher now names its tracks, and stale
+reservations are released. The four other callers of `remove_tracks` were
+read, not driven, toward a reserved playlist.
+
+**Closes when:** Phillip confirms the widening at the first live run (the
+attended card this unit files), or asks for a narrower route. Ledger only.
+
+---
+
+## R-2291. swipe unlist does not say when session records could not be read, and a version then matches by name alone
+
+**Found:** at the review of #1165, U1001, 2026-12-01.
+
+**The mechanism.** `swipe_unlist` drops the unreadable records
+`session.scan_log` returns (`swipe/unlist_cli.py`). A version whose download
+report sat in one is matched by its artist and full title only, where
+`sync removed` warns with its records unreadable cause.
+
+**Measured cost.** Not driven. With no provider id or ISRC, the version can
+be left as a doubt, or missed where the account spells its title
+differently, and then settle with a clean report.
+
+**Closes when:** the verb warns, as `sync removed` does, and settles nothing
+while a record is unreadable. Ledger only.
+
+---
+
+## R-2292. A revoke that lands while `swipe apply` runs leaves a removed track's answer kept, with a false reason and no off account record
+
+**Found:** at the review of #1193, R-2270, 2026-12-01.
+
+**The mechanism.** `crate swipe phones --revoke` takes no lock that `crate swipe apply` holds. If the revoke commits after the apply pass has removed a row and before `store.settle_pass` moves its answer (`swipe/apply.py`), the revoke keeps the answer with `REVOKED` as its reason, `settle_pass` then reads it as settled, the off account record U991 writes beside an applied answer is never written, and every later `swipe apply` warns that the dislike was undone on the phone afterwards.
+
+**Measured cost.** Driven only by a monkeypatch that runs the revoke inside `settle_pass`; two real processes were not raced. A person pays a false verdict and warning, and the track stays on the account's playlists. A revoke between the gate and the approval, or during the rehearsal, was driven and is safe (no op, or a stale decision with nothing written).
+
+**Closes when:** `settle_pass` treats an answer kept with `REVOKED` after its removal as applied, or the revoke and the apply pass share a store lock, with a test of the interleaving. Ledger only: no row or file is lost, the removal itself was approved at the gate.
+
+---
+
+## R-2293. The unattended apply is one run at a time within one service process, not across processes
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `swipe/auto_apply.py`'s `Runner` holds its one run at a
+time with an in process lock. A second `crate swipe serve` on another port, or
+a person running `crate swipe apply` at a terminal while the app's run is
+under way, is not held back by it, and the app does not read the sibling run
+warning that approving both would race two writes.
+
+**Measured cost.** Not driven with two processes. The write handle replans and
+refuses a moved digest (`decision-stale`), and the destructive session's own
+lock stands between two writers, so the second is refused rather than racing;
+the cost expected is a wait said as plan refused.
+
+**Closes when:** a library scoped file lock is held around `run_once`, or a
+test with two processes shows the second refused with nothing written. Ledger
+only.
+
+---
+
+## R-2294. The unattended run's rehearsal redirects the process environment while the service's routes keep answering
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `crate swipe serve` now dispatches `swipe apply` in its own
+process, on the runner's thread. The rehearsal (`intake/rehearsal.py`,
+`redirected`) sets the configuration and state directories in `os.environ` and
+resets the configuration cache for the whole process, while the HTTP threads
+keep answering phones.
+
+**Measured cost.** None found: the routes read the clip folder, the answers
+store and the taxonomy from paths fixed when the service started. Not driven
+with a request landing inside a rehearsal.
+
+**Closes when:** the run is dispatched in a child process, or the routes pause
+while a run rehearses, or a test lands a request inside a rehearsal and reads
+the right store. Ledger only.
+
+---
+
+## R-2295. A swipe serve killed by SIGTERM or SIGHUP stops an unattended run wherever it is
+
+**Found:** at the review of #1158, U994, 2026-12-01.
+
+**The mechanism.** `swipe/serve_cli.py` joins the runner when the service
+stops on Ctrl-C, and the runner's thread is not a daemon, so a normal stop
+lets a run under way finish. A SIGTERM or SIGHUP (a terminal window closed, a
+launch agent stopped) has no handler and ends the process mid run.
+
+**Measured cost.** Not driven. A run cut after rows left the collection is
+finished by the next run, as a stopped `swipe apply` is (U991's finishing
+path); a run cut inside the database write is the write handle's own
+transaction.
+
+**Closes when:** `swipe serve` turns SIGTERM and SIGHUP into the same stop as
+Ctrl-C, or a test kills a run mid pass and the next run finishes it. Ledger
+only.
+
+---
+
+## R-2296. An unattended run that waits at its gate leaves its run record open
+
+**Found:** building #1158, U994, 2026-12-01.
+
+**The mechanism.** Every unattended run asks `swipe apply --unattended`,
+which records a run at its gate; when the answer as `app` is then refused (the
+plan moved, rekordbox opened), the run keeps its recorded answer and is never
+continued. The next batch starts a new run, so these accumulate under the
+runs directory.
+
+**Measured cost.** Not driven over time. Each is a small file; an answer bound
+to its digest cannot apply a moved plan, and `crate run retire` takes old
+gates away.
+
+**Closes when:** the service retires the runs it leaves, or a sitting's
+`crate run retire` is shown to take them. Ledger only.
+
+---
+
+## R-2297. A swipe login item's bootout that launchd settles late is read as a failure, and --installed exits 0 with problems
+
+**Found:** at the review of #1203, U1008, 2026-12-01.
+
+**The mechanism.** `cli/swipe_login.py: _boot_out` reads `launchctl print` once right after `bootout`. Real launchd can answer the bootout before the service has gone, so a replace or an uninstall may refuse with "launchd still holds the login item" while it is still leaving, as `crate schedule` does for the night's agent. Separately, `--installed` exits 0 with outcome no op whatever its `problems` list holds, where `crate schedule show` fails; the summary carries every problem as data for the menu bar app that will read it.
+
+**Measured cost.** Not driven against real launchd, which a cloud container cannot run; on the fake the refusal is correct and running the verb again succeeds. No consumer reads `--installed`'s exit code yet.
+
+**Closes when:** the bootout is read again for a bounded few seconds before refusing, and the menu bar card that shows the login item (filed behind the menu bar hold) decides whether problems fail the verb. Ledger only.
+
+---
+
+## R-2298. An installed swipe login item is reported ok while its service cannot start, and the probe accepts any page on the port
+
+**Found:** at the review of #1203, U1008, 2026-12-01.
+
+**The mechanism.** `crate swipe serve --install` proves only that launchd loaded the agent, not that `crate swipe serve` starts under it: with no configuration file, or with the port already held by another process, the agent exits with `config-unusable` or `swipe-serve-unavailable` and launchd starts it again about every ten seconds, appending each refusal to `schedule/swipe-serve.log`. `--installed` then reads loaded, and its probe (`cli/swipe_login.py: probe`) reads any 200 on `GET /` as the swipe service answering, so a foreign server on the port shows every row ok.
+
+**Measured cost.** Driven by the round one reviewer on fakes: 247 and 332 bytes a start, about 2.9 MB a day at launchd's documented throttle (the rate not measured). The likely producer, a terminal `crate swipe serve` left open at install, ends well when it closes. A plain `http.server` stood in for the foreign server.
+
+**Closes when:** install loads the configuration and checks the port before bootstrap, reads the probe again shortly after it, and the probe asks a route only the swipe service answers. Ledger only: the status says loaded truly, and the log is the place a person reads why.
+
+---
+
+## R-2299. Whether rekordbox reads a My Tag link marked removed as taken off is unmeasured, and mytags-vocals now tags such a row again
+
+**Found:** at the build of #1196, R-2277, 2026-12-01.
+
+**The mechanism.** A No vocals answer on a tagged track takes the vocal My Tags off by setting `rb_local_deleted` on each `djmdSongMyTag` link and keeping the row (`rb_nodes.remove_my_tags`, through the guard's `untags` admission). Every Cratekit reader (`write/vox_tag.py`) reads a marked link as no tag, so routing follows it. Whether rekordbox's own My Tag view and its export read the marker the same way, and whether rekordbox marks a link it takes off by hand or deletes it, was not measured: the container has no rekordbox. Since `add_my_tag` now reads the marker as the reader does (the mechanism of R-2063), `metadata mytags-vocals --apply` tags a row again whose link reads marked removed, unless a hand No stands for it; on base it reported that link `already`.
+
+**Measured cost.** None driven. If rekordbox ignores the marker, a track a No took `vox` off still shows `vox` in rekordbox while Cratekit files it outside `with vox`. If rekordbox marks a link a person takes off by hand, `mytags-vocals --apply` puts the tag back when the file's score clears the cut and no hand No stands.
+
+**Closes when:** the first real phone sync (#1162) reads, on a throwaway track, what rekordbox shows after a No took its `vox` off, and a My Tag taken off by hand in rekordbox is read back from the copy. Ledger only: it closes at an attended sitting.
+
+---
+
+## R-2300. ensure_my_tag_value mints a djmdMyTag id as an int, the shape the link table's fix removed
+
+**Found:** at review round two of #1196, R-2277, 2026-12-01.
+
+**The mechanism.** `rb_nodes.ensure_my_tag_value` creates a `djmdMyTag` row with `ID=db.generate_unused_id(..., is_28_bit=True)`, an int, while every row read back carries a text id. Round one of R-2277 found the same shape in `add_my_tag`, where an int link id beside a marked link in one flush made the commit raise `Could not sort objects by primary key`, and fixed it there with `str()`. A clash in `djmdMyTag` needs an existing text keyed row of that table dirtied in the same flush, and no writer in `src` modifies an existing `djmdMyTag` row.
+
+**Measured cost.** None. Two mixed passes that create int keyed values beside marked links were driven and neither produces it; reachability is otherwise unmeasured.
+
+**Closes when:** the id is coerced to text at its source, `ID=str(...)`, as `docs/solutions/database-writes` prescribes for a minted content id, with a test. Ledger only.
+
+---
+
+## R-2301. A building session's Paused comment reads as a dead hold, so the queue offers paused work as resume
+
+**Found:** at the review of #1202, U1007, 2026-12-01.
+
+**The mechanism.** `cloud_state` in `scripts/board.py` reads any session heading it does not know as a hold. #1083 and #1085 each end on a building session's `**Paused.**` of 2026-11-30, so after eight hours `board.py cloud` lists both as `resume ... the session is gone` and offers them first.
+
+**Measured cost.** On 2026-12-01 the queue offered both paused cards to new threads; the review replayed their real comments on base and branch alike. Whether a pause meant "do not take" was not asked.
+
+**Closes when:** a pause is carried by the `on-hold` label U1015 added, which the queue already honours, or the skill's heading table names `Paused` with its meaning and the reader honours it, or building sessions stop posting it. Ledger only: it needs a decision on what a pause means before it is a card.
+
+---
+
+## R-2302. A swipe apply stopped between making Liked or Disliked and recording its id leaves a playlist that reads as a person's
+
+**Found:** at the build of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `marks._add` makes the playlist inside the additions
+commit, and its id reaches the answers store only once that commit has landed
+(the witness calls `made` even when the commit then raises). A process killed
+between the two leaves a live playlist named Liked or Disliked that the store
+does not record: the next pass makes another, and the first, being nobody's
+record, counts as a playlist of yours, so it keeps its rows from removal.
+
+**Measured cost.** The review of round one forced the store's write to fail
+after the commit (by patching it, so the producer is not driven): the pass
+ends in an internal error, the Liked it made is never recorded, and a later
+dislike of that row is kept with `kept_by` naming Liked, against the brief's
+rule that neither playlist protects a track; the next pass makes another.
+A process dying in the same window does the same. The cost leans safe, a row
+kept rather than removed, and a duplicate playlist a person can delete.
+
+**Closes when:** the playlist's id is recorded before its commit (an id chosen
+first) or a pass adopts an unrecorded Cratekit playlist from its session
+record. Ledger only.
+
+---
+
+## R-2303. Once Liked or Disliked is recorded, a swipe apply with nothing to do opens a copy and refuses while rekordbox runs
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `apply.waiting_work` says there is work whenever a Liked or
+Disliked is recorded, since a setting changed back may owe it removals, so the
+pass opens a read only copy of the database to plan. With nothing waiting on
+`main` before this card it opened none.
+
+**Measured cost.** Driven at review: after a marked pass, a second run is a no
+op; with rekordbox running the same run exits `rekordbox-running` instead.
+Nothing would have been written either way.
+
+**Closes when:** the no op is decided from the store alone where it can be, or
+the refusal reads as a no op when the plan would write nothing. Ledger only.
+
+---
+
+## R-2304. Liked and Disliked drop a track whose title, artist or file path changes after its answer
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `marks._live` admits a row only while it is still the track
+the phone was shown (`plan._shown`), as every other swipe answer is judged, so
+a title edited in rekordbox takes the row out of Liked or Disliked at the next
+pass, said on the gate as taken out.
+
+**Measured cost.** Driven at review with a title changed by hand. No Cratekit
+verb writes a title, artist or path after landing, so the producer is
+rekordbox, not driven.
+
+**Closes when:** a membership is kept for a row whose identity holds by row id
+and the change is a tag edit, or the gate says why. Ledger only.
+
+---
+
+## R-2305. sync removed counts Liked and Disliked as playlists of yours, so a marked track in Disliked is kept from it
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `swipe plan` counts the recorded Liked and Disliked as
+Cratekit's own, but `sync removed` has its own set, the intake and routing
+trees with the twin, and does not read the answers store, so either playlist
+keeps a track from `sync removed` as a playlist of yours.
+
+**Measured cost.** Read from `sync/removed.py`, not driven. It errs safe: a
+track kept, not removed.
+
+**Closes when:** `sync removed` reads the recorded playlists too, or the
+difference is a decision. Ledger only.
+
+---
+
+## R-2306. The gate's memberships renumbered is too low when Liked gains a row after one the same pass removes
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** The plan counts the memberships the removal renumbers before
+anything is written, and the Liked and Disliked commit lands before the
+removal, so a row Liked gains after a member the removal takes is renumbered
+too and was not counted.
+
+**Measured cost.** Driven at review: rows 1 and 2 liked, then row 1 disliked
+and row 3 liked; the plan says 3 renumbered, the rehearsal and the live pass
+renumber 4. The rehearsal's true figure is on the same gate.
+
+**Closes when:** the plan counts the renumbering over the memberships as the
+marks will leave them. Ledger only.
+
+---
+
+## R-2307. The phone app does not yet show what its like and dislike do, though the deal now says
+
+**Found:** at the build of #1168, U1003, 2026-12-01.
+
+**The mechanism.** The deal reply carries `swipes`, what this phone's like and
+dislike do now under the weaker of the library's setting and its cap, so the
+app can say on the card whether a dislike removes. `src/cratekit/swipe/web/`
+does not read it yet, so a phone capped `mark` still looks the same as one
+that removes.
+
+**Measured cost.** A person swiping left on a phone capped `mark` is not told
+on the card that nothing will be removed; the History shows `kept` with the
+marked reason once the pass runs.
+
+**Closes when:** the app reads `swipes` and words the card and the left swipe
+from it, with a browser scenario. Ledger only.
+
+---
+
+## R-2308. Three calls U1003 made without Phillip, a phone paired before caps marks, an unpaired phone id is uncapped, Liked and Disliked sit at the root
+
+**Found:** at the build of #1168, U1003, 2026-12-01.
+
+**The mechanism.** The brief left three things open, and the conservative call
+was taken for each. A phone paired before this card carries no cap, and
+`store.read_context` reads it as `mark`, so its dislikes stop removing until
+`crate swipe phones --cap PHONE remove` says otherwise; the other way would
+let a phone remove without anyone saying so. An answer from a phone id that no
+pairing holds can only come from `crate swipe record` on the Mac, run by the
+library's owner, so no cap weakens it and the library's setting alone decides;
+this is also what keeps every existing swipe test unchanged, as the brief
+requires. Liked and Disliked are made at the playlist root, outside every tree
+Cratekit owns, so no tree's convergence reads them.
+
+**Measured cost.** None driven: each is the behaviour the tests in
+`tests/test_swipe_settings.py` hold. A DJ who paired a phone before this card
+sees its dislikes mark instead of remove until the cap is set.
+
+**Closes when:** Phillip confirms or reverses any of the three. Ledger only.
+
+---
+
+## R-2309. A marked dislike is known only by its reason text, and the no route test reads the contract rather than the service's routes
+
+**Found:** at the review of #1168, U1003, 2026-12-01.
+
+**The mechanism.** `marks.marked_before` knows a dislike was marked by its
+settled reason equalling `plan.MARKED_WHY` exactly, so rewording that sentence
+would take every earlier marked track out of Disliked. And
+`test_no_route_changes_a_cap_or_a_setting_and_the_deal_says_what_swipes_do`
+walks the routes in `web/contract.json`, a list kept by hand, rather than the
+service's own route table; all eight served routes are in it today.
+
+**Measured cost.** Maintainer facing, not driven.
+
+**Closes when:** the marked state has its own column or state, and the route
+walk reads the service's table. Ledger only.
+
+---
+
+## R-2310. The cloud container has no rclone, so about 130 backup and restore tests stay machine bound on Linux
+
+**Found:** at the census of #1201, U1006, 2026-12-01.
+
+**The mechanism.** `tests/test_backup_quick.py`, `tests/test_backup_unproven_root.py`, `tests/test_backup_comparison.py`, and most failures in `tests/test_restore_cli.py`, `tests/test_restore.py` and `tests/test_backup_cli.py` drive the real `rclone`, a declared binary of the backup module, and the container has none. A fake would stop proving the transfer, so U1006 left them. Installing rclone in the session was refused by the container's permission rules, so the remedy is the cloud environment's own setup installing a pinned rclone, after which `cloud_battery.py baseline` should lose this group.
+
+**Measured cost.** Maintainer facing: every cloud battery carries the group, and a real backup or restore failure inside it is invisible on Linux. No user pays.
+
+**Closes when:** the cloud environment provides rclone and a baseline measured there no longer lists the group. Ledger only.
+
+---
+
+## R-2311. The Linux machine bound groups U1006 did not take, besides rclone
+
+**Found:** at the census of #1201, U1006, 2026-12-01.
+
+**The mechanism.** After U1006 the Linux baseline still holds, besides the rclone group, small groups bound to the Mac for real: `hdiutil` volume proofs (`tests/test_hardware_fixtures.py`, `tests/test_adoption_hardware.py`, part of `tests/test_doctor.py`), `chflags`, a read only system volume, the timing calibration pinned to one Mac and the CPU count (`tests/test_analysis_workers.py`, `tests/test_pool_sizing.py`), pyrekordbox refusing Linux, and tests whose refusal happens in a child process root launches, which regains its overrides at `execve`. The record of U1006 counts each.
+
+**Measured cost.** Maintainer facing: each stays in every cloud baseline, read against the base.
+
+**Closes when:** a card takes a group by giving its tests what they need without a skip. Ledger only.
+
+---
+
+## R-2312. U1006's mutation row A2, the write probe's mode bit check, kills no test on Linux
+
+**Found:** at the review of #1201, U1006, 2026-12-01.
+
+**The mechanism.** Row `A2_write_probe_mode_bits` in `docs/mutation/u1006.md` drops the `os.access` write check in `core/cause.py`'s write probe. The one test that pins it, `tests/test_doctor.py::test_the_write_probe_classifies_every_way_a_write_is_refused`, still fails on Linux because it runs `chflags`, which only macOS has, so the row is a zero on Linux.
+
+**Measured cost.** Maintainer facing: the guard is pinned on the Mac, not in the cloud. The reviewer drove the mutation against the three named files and the seventeen files holding every converted test, and none fails.
+
+**Closes when:** the test's `chflags` step has a Linux counterpart or the macOS table reads the row killed. Ledger only.
+
+---
+
+## R-2313. On a GitHub macOS runner the backup comparison checks a file a test says it skips
+
+**Found:** by the nightly macOS run's first full run on the U1005 branch, 2026-12-01.
+
+**The mechanism.** `tests/test_backup_comparison.py::test_nothing_changed_sends_nothing_and_says_so` (fast and full) and `::test_the_resumed_verb_says_what_the_comparison_did` fail on macos-15: the first pass reports `checked` 1 where the test expects 0. They are machine bound on Linux. The Mac recorded red lines in this file under U980 (#1116); whether they are the same ids was not measured.
+
+**Measured cost.** Three failing ids in every nightly verdict, run https://github.com/philgutowski/cratekit/actions/runs/46663587985. Not driven further.
+
+**Closes when:** the comparison or the test is read on a runner and the difference is named and fixed. Ledger only.
+
+---
+
+## R-2314. On a GitHub macOS runner the loudest window of the clip start lands at 68.5 seconds, not 60
+
+**Found:** by the nightly macOS run's first full run on the U1005 branch, 2026-12-01.
+
+**The mechanism.** `tests/test_swipe_clip_start.py::test_the_loudest_window_is_the_loud_stretch_of_the_middle` reads 68.5 where it expects 60 plus or minus 1. The runner had ffmpeg 9.0.2_1 from Homebrew; why it differs from the Mac was not measured.
+
+**Measured cost.** One failing id in every nightly verdict, run https://github.com/philgutowski/cratekit/actions/runs/46663587985. Not driven further.
+
+**Closes when:** the fixture or the window search is read against the runner's ffmpeg and the difference named. Ledger only.
+
+---
+
+## R-2315. On a GitHub macOS runner git's maintenance lock breaks the mutation driver's template copies
+
+**Found:** by the nightly macOS run's first full run on the U1005 branch, 2026-12-01.
+
+**The mechanism.** Four tests in `tests/test_mutation_driver.py` error in setup: `shutil.copytree` of a template repository meets `.git/objects/maintenance.lock` and fails on a file gone mid walk. The runner had git 2.56.1; what creates the lock, and whether the Mac's git does, was not measured.
+
+**Measured cost.** Four error ids in every nightly verdict, run https://github.com/philgutowski/cratekit/actions/runs/46663587985. 
+
+**Closes when:** the fixture makes its template repository with background maintenance off, or copies ignoring that lock. Ledger only.
+
+---
+
+## R-2316. The nightly macOS run's verdict reads red on a test bound to Phillip's Mac
+
+**Found:** at the review of #1200, U1005, 2026-12-01.
+
+**The mechanism.** `tests/test_hardware_fixtures.py::test_committed_calibration_loads` reads the timing calibration captured on Phillip's Mac (11 CPUs) and fails on a GitHub macOS runner (3 CPUs) by design. The workflow may add no skip, so `.github/workflows/macos-battery.yml` reads red on every night until that test answers a machine that is not the calibrated one.
+
+**Measured cost.** One failing id in every nightly line, read off run 46660859121 on the branch. A reader must read the line failure by failure, as METHOD-local now says, rather than take its colour.
+
+**Closes when:** the calibration test tells a machine with no calibration of its own from a broken calibration, or Phillip decides at a sitting that the nightly verdict does not stand in for the standing battery. Ledger only: the line names the failure and nothing is decided by its colour yet.
+
+---
+
+## R-2317. The nightly macOS verdict's counts and ids are junit's, not pytest's
+
+**Found:** at the review of #1200, U1005, 2026-12-01.
+
+**The mechanism.** `scripts/macos_battery_summary.py` counts the junit report: an error folds into failed, an xfail into skipped, an xpass into passed, a test failing then erroring in teardown is listed twice, and an id is `classname::name`, which pytest does not accept as a path.
+
+**Measured cost.** On a 14 item scratch suite pytest printed `6 failed, 4 passed, 1 skipped, 1 xfailed, 1 xpassed, 4 errors` and the script `4 passed, 10 failed, 2 skipped`. No decision reads the counts yet; the docstring says what they are.
+
+**Closes when:** the script reads pytest's own terminal summary or maps a junit id back to its node id. Ledger only.
+
+---
+
+## R-2318. The macOS battery workflow's text tests let some mutations of the workflow live
+
+**Found:** at the review of #1200, U1005, 2026-12-01.
+
+**The mechanism.** `tests/test_macos_battery_workflow.py` reads the workflow as YAML and its text. Round one's review killed 10 of 35 mutations; the fix round pinned the verdict lines, the summary's environment, continue on error on the three checks and the upload path. Round two drove 9 more and 8 lived: `mkdir -p "$OUT"` dropped, the save step's cache hit condition dropped, continue on error on the Verdict step or the job, `|| true` after the brew install, the Tools step moved after the suite, the summary handed another report path, and `OUT` moved back inside the checkout. A deselect through `PYTEST_ADDOPTS` in a step's environment, or a `-k` written attached, also lives. A step failing before the checks (brew, the install) leaves no verdict line in the log.
+
+**Measured cost.** No input reaches a wrong verdict today; it was measured by mutation, not by a run.
+
+**Closes when:** the no skip test reads the suite step's environment and every pytest argument, or the run itself is checked against the count of collected tests. Ledger only.
+
+---
+
+## R-2319. The nightly macOS run installs no analysis extra, so it skips the analysis tests the Mac runs
+
+**Found:** at the review of #1200, U1005, 2026-12-01.
+
+**The mechanism.** `.github/workflows/macos-battery.yml` installs `.[dev]`, as the brief asked, so librosa, scipy and soundfile are absent and eight analysis test files skip.
+
+**Measured cost.** 13 skipped on the runner against the Mac's 1; the 12 extra are those files, six of them whole modules. METHOD and METHOD-local now say so. The cache hit path of the venv cache has not run on a runner yet either.
+
+**Closes when:** the workflow installs `.[dev,analysis]` and a run reads the skips down to the Mac's, or Phillip decides the nightly run need not cover analysis. Ledger only.
+
+---
+
+## R-2320. crate status still loads the write and catalogue packages while a night pass waits at its gate
+
+**Found:** at the review of #1199, U1004, 2026-12-01.
+
+**The mechanism.** The glance settles a waiting night record through `sync_night.settle`, whose `_landed` imports `cratekit.intake.native` to ask whether the pass has landed. That import brings in `cratekit.acquire` and `cratekit.write`, 24 modules and `keyring`. In the `waiting-at-gate` and `waiting-at-acknowledgment` states, `crate status` loads 128 Cratekit modules against 65 in every other state.
+
+**Measured cost.** Time only, driven with a night record planted through the verb's own writer: warm medians of about 430 ms against about 230 ms with no waiting record. U1004's guard covers the states with no waiting pass.
+
+**Closes when:** the landing check reads `landings_of_pass` from a module that does not import the write package, and the probe in `tests/test_cli_lazy.py` plants a waiting record. Ledger only, since the cost is time.
+
+---
+
+## R-2321. A job run under nohup from a shell with a terminal is decided attended, so its keychain read may still prompt
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `secrets.attended` is the gates' controlling terminal test (`core/terminal.py`). A command started under `nohup` from a terminal keeps that terminal, so it reads the keychain with prompts allowed; the brief named such a job as unattended. A worker the job engine spawns runs in a new session and is decided unattended, as is the launchd night.
+
+**Measured cost.** Driven in a pty under `nohup` with standard input null: the read was made with interaction allowed. Whether a sitting's own shells hold a terminal on the Mac was not measured; a person at that terminal can answer the prompt, so the cost is a wait, not a wrong answer. The guide says a command typed at a terminal may still ask, even under `nohup`.
+
+**Closes when:** a run can say it is unattended (a flag or an environment variable the night and the job engine set) and the keychain read honours it. Ledger only.
+
+---
+
+## R-2322. crate keychain allow exits 0 with outcome ok while a row says an item is still closed, and its human output drops why nothing was asked
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `cli/verbs/keychain.py` returns an ok envelope whatever the rows say; a `needs-approval` or `denied` row is a `fail` row under an ok headline. `summary.said`, `interpreter` and `asked` are not rendered for a person.
+
+**Measured cost.** Driven: unattended, the human output reads `keychain.allow: ok` above `[FAIL] keychain.provider-session: needs-approval`, exit 0; with Deny the same. Each row tells the truth, so nobody is told something false, only something mixed.
+
+**Closes when:** the verb ends with a warning, or a non zero code, when any row is not readable, and the human rendering says who was asked. Ledger only.
+
+---
+
+## R-2323. A keychain save macOS admits whose read back it then refuses says nothing was read or changed, after changing the item
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `secrets._mac_save` updates in place, then reads the value back with the same interaction rule. If macOS admits the update and refuses the read, `_approval_needed(name, "read")` says "Nothing was read or changed", and the index is not told the name.
+
+**Measured cost.** Driven only over a double that admits any update: exit 30 `keychain-approval-needed`, the false sentence, the item holding the new value. Whether macOS gates update and read differently for one program was not measured.
+
+**Closes when:** the read back's refusal after a successful update says the value was saved and only its read back was refused, or the Mac shows the two are gated alike. Ledger only.
+
+---
+
+## R-2324. The keychain seam is chosen only for keyring's macOS backend, so a chainer backend or a seam that cannot load falls back to delete and add without a word
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** `secrets._security` returns the seam only when `keyring.get_keyring()` is `keyring.backends.macOS.Keyring`, and None on any exception. A keyring configured with its chainer backend on the Mac, or a framework that fails to load, uses keyring's save, which deletes and adds, and doctor's `keychain.approval` reads "not asserted: this keychain backend keeps no list".
+
+**Measured cost.** Driven with the chainer backend: the seam is not chosen and doctor says not asserted. Whether any of the three interpreters on the Mac resolves a chainer was not measured; the default resolves the macOS backend.
+
+**Closes when:** on macOS the seam is chosen whenever the Security framework loads, or doctor fails when it is not chosen on Darwin. Ledger only.
+
+---
+
+## R-2325. A locked login keychain answers the same status as an item needing approval, so the unattended refusal may name Always Allow where unlocking is the remedy
+
+**Found:** at the review of #1208, U1013, 2026-12-01.
+
+**The mechanism.** With interaction not allowed, macOS answers `errSecInteractionNotAllowed` (-25308) both when an item's access list would prompt and when the keychain is locked. `secrets._mac_read` maps that status to `keychain-approval-needed`, whose step is `crate keychain allow`.
+
+**Measured cost.** Not driven: the container has no keychain. On the Mac, a night run while the login keychain is locked would be told to allow the program, and running the allow command at a terminal would prompt to unlock, which also clears it, so the remedy still works by another road.
+
+**Closes when:** the refusal reads the keychain's lock state (`SecKeychainGetStatus`) and names unlocking when it is locked, proven at an attended sitting. Ledger only.

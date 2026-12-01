@@ -9,12 +9,13 @@ import argparse
 import contextlib
 import importlib
 import io
+import json
 
 import pytest
 
 from cratekit import cli
 from cratekit.cli import registry
-from cratekit.core import profiles
+from cratekit.core import config, profiles
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules import extras
 from tests import _import_probe
@@ -23,7 +24,9 @@ from tests import _import_probe
 #: 58 at U248 against 301 before; the margin is for the doctor's own closure growing.
 #: 2026-11-23, U328: the registry's table went into five parts, which load with it at every
 #: start, so the ceiling rose by those five (86 to 91 on the base it was measured on, 4d1ff8b9).
-DOCTOR_HELP_CEILING = 95
+#: 2026-12-01, U1004: the finding types moved to ``cli.findings`` so ``crate status`` loads no
+#: doctor module, one more module in the doctor's closure (94 to 95 on 77912b47), so 96.
+DOCTOR_HELP_CEILING = 96
 
 #: Two verb modules with large closures of their own, which ``doctor --help`` must not load.
 NOT_DOCTORS = ("cratekit.organize.cli", "cratekit.intake.land_cli")
@@ -106,6 +109,91 @@ def test_a_group_help_loads_no_verb_module_when_none_of_its_verbs_declares_an_ex
     for entry in members:
         assert entry.path[1] in result["printed"]
     assert result["verbs"] == [], result["verbs"]
+
+
+#: What ``crate status`` never needs (U1004): the doctor's checks, the write package and the
+#: catalogue clients the doctor's key checks reach. Prefixes, so a new doctor part is counted.
+HEAVY_FOR_STATUS = ("cratekit.cli.doctor", "cratekit.write", "cratekit.tagging", "cratekit.acquire")
+
+
+@pytest.fixture
+def configured(tmp_path, monkeypatch):
+    """The smallest configuration that validates, saved where the probe's interpreter reads it."""
+    root = tmp_path / "library"
+    (root / "Music").mkdir(parents=True)
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(root))
+    config.save(config.from_dict({
+        "schema_version": config.CURRENT_SCHEMA_VERSION,
+        "library": {"root": str(root), "volume_id": "V", "db_path": str(root / "db" / "master.db")},
+        "paths": {"download_staging": str(tmp_path / "staging")},
+        "profile": {"name": "full"},
+    }))
+    config.reset_cache()
+
+
+def _loaded(argv: list[str]) -> dict:
+    """Run ``crate ARGV`` in a fresh interpreter and name every Cratekit module it loaded."""
+    return _import_probe.run_probe(
+        f"""
+        import contextlib, io, json, sys
+        from cratekit import cli
+        from cratekit.core import profiles
+
+        cli._membership = lambda: profiles.resolve("full")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.run({argv!r}, stdout=out, stderr=err)
+        loaded = sorted(name for name in sys.modules if name.startswith("cratekit"))
+        print(json.dumps({{"code": code, "printed": out.getvalue(), "loaded": loaded}}))
+        """
+    )
+
+
+def _heavy(loaded: list[str]) -> list[str]:
+    return [name for name in loaded if name.startswith(HEAVY_FOR_STATUS)]
+
+
+@pytest.mark.parametrize(
+    "argv", [["--output", "json", "status"], ["status"], ["status", "--help"], ["--help"]],
+    ids=["status-json", "status", "status-help", "help"])
+def test_status_and_the_top_level_help_load_none_of_the_doctor_write_or_catalogue_modules(
+    argv, configured
+):
+    """The menu bar app's frequent call pays only for what it reports from (U1004).
+
+    Configured, so ``status`` runs to its glance and is measured whole, not at a refusal.
+    """
+    result = _loaded(argv)
+    assert result["code"] == 0, result["printed"]
+    if argv[0] == "--output":
+        assert json.loads(result["printed"])["data"]["summary"]["glance"], result["printed"]
+    assert _heavy(result["loaded"]) == [], f"crate {' '.join(argv)} loaded {_heavy(result['loaded'])}"
+
+
+def test_status_help_loads_none_of_what_the_glance_reads():
+    """``status.py`` imports the glance and the watermarks inside the verb, not at module scope."""
+    loaded = _loaded(["status", "--help"])["loaded"]
+    for name in ("cratekit.cli.status_glance", "cratekit.sync.watermarks"):
+        assert name not in loaded, f"crate status --help loaded {name}"
+
+
+def test_the_reports_load_no_doctor_module():
+    """``cli.reports`` takes the finding types from ``cli.findings``, never from the doctor."""
+    loaded = _import_probe.run_probe(
+        """
+        import importlib, json, sys
+        importlib.import_module("cratekit.cli.reports")
+        print(json.dumps({"loaded": sorted(n for n in sys.modules if n.startswith("cratekit"))}))
+        """
+    )["loaded"]
+    assert _heavy(loaded) == [], _heavy(loaded)
+
+
+def test_the_heavy_names_are_real_modules_the_doctor_still_loads():
+    """Each prefix names modules ``crate doctor`` loads, so the guard above can fail."""
+    loaded = _loaded(["doctor", "--help"])["loaded"]
+    for prefix in HEAVY_FOR_STATUS:
+        assert any(name.startswith(prefix) for name in loaded), f"crate doctor loaded no {prefix}"
 
 
 # ═══ 2. Nothing a person reads changed: lazy against eager ═════════════════
