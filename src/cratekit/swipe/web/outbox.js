@@ -51,7 +51,7 @@ export class Outbox {
       phone_time: new Date().toISOString(),
     };
     if (value) answer.value = value;
-    // A second vocals or genre answer for the row replaces an unsent one.
+    // A second vocals, energy or genre answer for the row replaces an unsent one.
     if (!SWIPES.includes(kind)) {
       this.items = this.items.filter((item) =>
         item.sent || item.answer.content_id !== track.content_id || item.answer.kind !== kind);

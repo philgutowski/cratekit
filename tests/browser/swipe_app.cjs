@@ -94,6 +94,7 @@ class Fake {
       content_id: String(n), artist: `Artist ${n}`, title: `Track number ${n}`,
       genre: n % 2 ? "Deep House" : "Techno", location: `/fixture/${n}.mp3`,
       vocals: n % 3 === 0 ? "yes" : "no", hand_vocals: null, favorite: false,
+      energy_band: ["low", "medium", "high"][n % 3], energy_split: true, hand_energy: null,
       clip: `/api/v1/clip/${n}`, cover: n % 5 === 0 ? null : `/api/v1/cover/${n}`,
       ...(this.address ? this.address(n) : {}),
     };
@@ -1350,6 +1351,140 @@ const scenarios = {
     return page;
   },
 
+  async energy_answer(browser) {
+    // U1023: Low, Med and High beside Vocals, the model's band marked; a tap keeps the card.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    const band = fake.track(Number(id)).energy_band;
+    const marks = () => page.evaluate(() => ["low", "medium", "high"].map((v) => {
+      const b = document.querySelector(`#energy-${v}`);
+      return [v, b.classList.contains("model"), b.classList.contains("chosen"), b.disabled];
+    }));
+    assert.deepEqual(await marks(), ["low", "medium", "high"].map((v) => [v, v === band, false, false]),
+      "the model's band is marked and nothing is chosen");
+    await page.click("#energy-high");
+    assert.equal(await shownId(page), id, "an energy tap does not move the card on");
+    assert.ok(await page.$eval("#energy-high", (b) => b.classList.contains("chosen")));
+    await page.click("#energy-low");
+    const held = (await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind, o.answer.value]);
+    assert.deepEqual(held, [[id, "energy", "low"]], "a second energy answer replaces the unsent first");
+    assert.ok(!(await page.$eval("#energy-high", (b) => b.classList.contains("chosen"))));
+    await send(page);
+    await settle(page, fake, 1);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind, a.value]), held);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]").length === 0);
+    await page.click("#history-button");
+    await page.waitForFunction(() => /Energy: Low/.test(document.querySelector("#history-list").textContent));
+    return page;
+  },
+
+  async energy_hand_answer_shown(browser) {
+    // The standing hand answer the Mac holds is shown chosen, by hand.
+    const fake = new Fake({ address: () => ({ hand_energy: "high" }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    assert.ok(await page.$eval("#energy-high", (b) => b.classList.contains("chosen")));
+    assert.match(await page.textContent("#energy-high .tag"), /by hand/);
+    return page;
+  },
+
+  async energy_no_split(browser) {
+    // A bucket with no energy split disables the buttons, with a note.
+    const fake = new Fake({ address: () => ({ energy_split: false, energy_band: null }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    const disabled = await page.evaluate(() => ["low", "medium", "high"].map((v) => document.querySelector(`#energy-${v}`).disabled));
+    assert.deepEqual(disabled, [true, true, true]);
+    assert.match(await page.textContent("#energy-medium .tag"), /no split/);
+    await page.click("#energy-low", { force: true });
+    assert.deepEqual(await outbox(page), [], "a disabled button records nothing");
+    return page;
+  },
+
+  async energy_pack_before_update(browser) {
+    // A track dealt with no word on the split (a pack from before U1023, or a
+    // taxonomy the Mac could not read) takes an energy answer, with no mark.
+    const fake = new Fake({ address: () => ({ energy_split: undefined, energy_band: undefined, hand_energy: undefined }) });
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    const state = await page.evaluate(() => ["low", "medium", "high"].map((v) => {
+      const b = document.querySelector(`#energy-${v}`);
+      return [b.disabled, b.classList.contains("model"), b.querySelector(".tag").textContent];
+    }));
+    assert.deepEqual(state, [[false, false, ""], [false, false, ""], [false, false, ""]]);
+    await page.click("#energy-medium");
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind, o.answer.value]),
+      [[id, "energy", "medium"]]);
+    return page;
+  },
+
+  async energy_no_split_shows_no_marks(browser) {
+    // A bucket with no split shows neither the model's band nor a hand answer as given.
+    const fake = new Fake({ address: () => ({ energy_split: false, energy_band: "high", hand_energy: "low" }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    const marks = await page.evaluate(() => ["low", "medium", "high"].map((v) => {
+      const b = document.querySelector(`#energy-${v}`);
+      return [b.classList.contains("model"), b.classList.contains("chosen")];
+    }));
+    assert.deepEqual(marks, [[false, false], [false, false], [false, false]]);
+    return page;
+  },
+
+  async energy_undo_a_correction(browser) {
+    // Undoing an energy correction puts back the answer the Mac already holds.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await page.click("#energy-high");
+    await send(page);
+    await settle(page, fake, 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("swipe.outbox") || "[]").length === 0);
+    await page.click("#energy-low");
+    await page.click("#history-button");
+    await page.waitForSelector("#history-list .undo");
+    await page.click("#history-list .undo >> nth=0");
+    await page.click("#screen-history [data-close]");
+    const marks = await page.evaluate(() => [
+      document.querySelector("#energy-high").classList.contains("chosen"),
+      document.querySelector("#energy-low").classList.contains("chosen"),
+      document.querySelector("#energy-high .tag").textContent,
+    ]);
+    assert.ok(marks[0] && !marks[1], "the answer the Mac holds is shown again");
+    assert.match(marks[2], /you/);
+    return page;
+  },
+
+  async energy_offline_undo(browser) {
+    // An energy answer given offline is held and undoable, and sent on return.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    await loaded(page, fake, 3);
+    await offline(page, true);
+    await page.click("#energy-medium");
+    await page.click("#vocals-yes");
+    await send(page);
+    await page.waitForTimeout(200);
+    assert.deepEqual(fake.sent(), [], "nothing is sent with no connection");
+    await page.click("#history-button");
+    await page.waitForSelector("#history-list .undo");
+    assert.match(await page.textContent("#history-list"), /Energy: Medium/);
+    const energyId = (await outbox(page)).find((o) => o.answer.kind === "energy").answer.id;
+    await page.click(`#history-list li[data-id="${energyId}"] .undo`);
+    await page.click("#screen-history [data-close]");
+    assert.ok(!(await page.$eval("#energy-medium", (b) => b.classList.contains("chosen"))), "the undone mark is gone");
+    await page.click("#energy-high");
+    await offline(page, false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await send(page);
+    await settle(page, fake, 2);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind, a.value]).sort(),
+      [[id, "energy", "high"], [id, "vocals", "yes"]], "sent on return, the undone one never");
+    return page;
+  },
+
   async genre_verify(browser) {
     const fake = new Fake();
     const page = await open(browser, fake);
@@ -1682,7 +1817,8 @@ const scenarios = {
       const report = await page.evaluate(() => {
         const box = (s) => document.querySelector(s).getBoundingClientRect();
         const inside = (r) => r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5;
-        const parts = ["#card", "#vocals-yes", "#vocals-no", "#genre-verify", "#genre-change",
+        const parts = ["#card", "#vocals-yes", "#vocals-no", "#energy-low", "#energy-medium", "#energy-high",
+          "#genre-verify", "#genre-change",
           '.act[data-kind="like"]', '.act[data-kind="dislike"]', '.act[data-kind="skip"]', '.act[data-kind="favorite"]', "#source-button", "#history-button"];
         return {
           overflow: document.documentElement.scrollWidth - innerWidth,
@@ -1746,7 +1882,7 @@ const scenarios = {
     await page.waitForTimeout(300);
     const report = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const parts = ["#card", "#vocals-yes", "#genre-verify", '.act[data-kind="like"]', "#source-button"];
+      const parts = ["#card", "#vocals-yes", "#energy-low", "#energy-high", "#genre-verify", '.act[data-kind="like"]', "#source-button"];
       return { bar: box(".topbar"), outside: parts.filter((p) => box(p).bottom > innerHeight + 0.5),
         cardOverJudge: box("#card").bottom - box("#judge").top, cover: box("#card .cover-wrap").width };
     });

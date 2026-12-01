@@ -233,7 +233,8 @@ def test_deal_gives_every_live_row_once_with_its_facts(library):
     assert by_id["1"]["favorite"] is True and by_id["2"]["favorite"] is False
     assert by_id["1"]["title"] == "a track" and by_id["1"]["hand_vocals"] is None
     assert set(by_id["1"]) == {"content_id", "artist", "title", "genre", "location",
-                               "vocals", "hand_vocals", "favorite"}
+                               "vocals", "hand_vocals", "energy_band", "energy_split",
+                               "hand_energy", "favorite"}
     code, out, _err = _drive(["swipe", "deal", "phone-a"])
     assert json.loads(out)["data"]["items"] == []
     code, out, _err = _drive(["swipe", "deal", "phone-b", "--count", "1"])

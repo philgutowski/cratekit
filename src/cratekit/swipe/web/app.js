@@ -19,8 +19,11 @@ const GENRES_KEY = "swipe.genres";
 
 const KIND_LABEL = {
   like: "Kept", dislike: "Deleted", skip: "Skipped", favorite: "Favourited",
-  vocals: "Vocals", genre: "Genre", undo: "Undone",
+  vocals: "Vocals", genre: "Genre", energy: "Energy", undo: "Undone",
 };
+// An energy answer in words, as the history shows it.
+const ENERGY_WORDS = { low: "Low", medium: "Medium", high: "High" };
+const ENERGY = ["low", "medium", "high"];
 
 let source = readSource();
 let busy = false;
@@ -176,6 +179,27 @@ function renderJudge(track) {
     $(".tag", button).textContent = tags.join(" · ");
     button.disabled = !track;
   }
+  // Energy (U1023): the model's band marked, the hand answer chosen. A track whose
+  // bucket the Mac says does not split by energy takes none; one dealt with no
+  // word on the split (a pack from before U1023, a taxonomy the Mac could not
+  // read) takes one, with no model mark, since the Mac records it either way.
+  const split = Boolean(track) && track.energy_split !== false;
+  for (const value of ENERGY) {
+    const button = $(`#energy-${value}`);
+    if (!button) continue;
+    const hand = track ? (track.energyLocal || track.hand_energy) : null;
+    const model = split && track.energy_band === value;
+    button.classList.toggle("chosen", split && hand === value);
+    button.classList.toggle("model", model);
+    const tags = [];
+    if (model) tags.push("model");
+    if (split && hand === value) tags.push(track.energyLocal ? "you" : "by hand");
+    if (track && !split && value === "medium") tags.push("no split");
+    $(".tag", button).textContent = tags.join(" · ");
+    button.disabled = !split;
+  }
+  const group = $(".energy");
+  if (group) group.title = track && !split ? "This genre is not sorted by energy" : "";
   const genre = track ? (track.genreLocal || track.genre) : "";
   $("#genre-label").textContent = genre || "No genre";
   const verify = $("#genre-verify");
@@ -329,6 +353,19 @@ for (const button of [$("#vocals-yes"), $("#vocals-no")]) {
     remember(track, "vocals");
     outbox.add(track, "vocals", button.dataset.value);
     track.handLocal = button.dataset.value;
+    renderJudge(track);
+  });
+}
+
+for (const value of ENERGY) {
+  const button = $(`#energy-${value}`);
+  // A shell cached from before U1023 has no energy buttons; the next load brings them.
+  if (button) button.addEventListener("click", () => {
+    const track = queue.current;
+    if (!track || track.energy_split === false) return;
+    remember(track, "energy");
+    outbox.add(track, "energy", value);
+    track.energyLocal = value;
     renderJudge(track);
   });
 }
@@ -543,9 +580,9 @@ function keptGenres() {
   }
 }
 
-const MARKS = { vocals: ["handLocal"], genre: ["genreLocal", "genreAnswered"] };
+const MARKS = { vocals: ["handLocal"], genre: ["genreLocal", "genreAnswered"], energy: ["energyLocal"] };
 
-/** Keep the card's vocals or genre mark as it stood before the phone's unsent
+/** Keep the card's vocals, energy or genre mark as it stood before the phone's unsent
  * answer of that kind, the mark the Mac holds, so an undo can put it back. */
 function remember(track, kind) {
   if (outbox.hasUnsent(track.content_id, kind)) return;
@@ -553,7 +590,7 @@ function remember(track, kind) {
   track.base[kind] = Object.fromEntries(MARKS[kind].map((field) => [field, track[field]]));
 }
 
-/** Put back on the card the mark an undone vocals or genre answer replaced. */
+/** Put back on the card the mark an undone vocals, energy or genre answer replaced. */
 function forget(entry) {
   const track = queue.current;
   const marks = MARKS[entry.kind];
@@ -585,7 +622,8 @@ function historyRow(entry, { undoable = false, refused = "" } = {}) {
   state.className = "state";
   const kind = document.createElement("span");
   kind.className = `kind ${entry.kind}`;
-  kind.textContent = KIND_LABEL[entry.kind] + (entry.value ? `: ${entry.value}` : "");
+  const value = entry.kind === "energy" ? (ENERGY_WORDS[entry.value] || entry.value) : entry.value;
+  kind.textContent = (KIND_LABEL[entry.kind] || entry.kind) + (value ? `: ${value}` : "");
   const where = document.createElement("small");
   where.textContent = refused ? `refused by the Mac: ${refused}`
     : undoable ? "on this phone" : [entry.state, entry.reason].filter(Boolean).join(", ");
