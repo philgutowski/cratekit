@@ -327,7 +327,7 @@ def test_a_pass_that_adds_a_tag_to_one_row_and_takes_one_off_another_applies_bot
 
 
 def test_a_no_takes_off_only_the_vocals_category_and_marks_no_row_twice(tree, db, on, tmp_path, offline):
-    """A vox value under another category stays, and a link already marked is not marked again."""
+    """A vox value under another category stays, and a value already taken off is not asked for."""
     cfg = on
     tree.playlist(DEEP, "Med", "1", "2", "3")
     _tag(db, "2", "vox", "male vox")
@@ -357,6 +357,33 @@ def test_a_no_takes_off_only_the_vocals_category_and_marks_no_row_twice(tree, db
         )
     assert [row[:3] for row in rows] == [("Mood", "vox", 0), ("Vocals", "male vox", 1), ("Vocals", "vox", 1)]
     assert rows[1][3].startswith("2020-01-01"), rows
+
+
+def test_a_no_after_a_yes_after_a_no_marks_only_the_live_link(tree, db, on, tmp_path, offline):
+    """Review round two: the link the first No marked keeps its stamp and is not counted again."""
+    cfg = on
+    _library(tree, db, cfg, ("2", "vox"))
+    for index, answer in enumerate(("no", "yes", "no")):
+        batch = Path(_vocals_batch(tmp_path, cfg, ("2", "vocals", answer)))
+        text = batch.read_text(encoding="utf-8").replace('"b0"', f'"n{index}"')
+        batch.write_text(text.replace("10:00:00Z", f"1{index}:00:00Z"), encoding="utf-8")
+        assert drive(["swipe", "record", str(batch)])[0] == int(ExitCode.OK)
+        refused = _gated()
+        if index == 2:
+            assert refused["cause"]["detail"]["shown"]["rehearsal"]["vocal tags taken off"] == 1
+        code, out = _answer(refused)
+        assert code == int(ExitCode.OK), out
+        if index == 0:
+            with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+                conn.execute("UPDATE djmdSongMyTag SET updated_at = '2020-01-01' WHERE ContentID = '2'")
+                conn.commit()
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        stamps = sorted(
+            str(one[0]) for one in conn.execute("SELECT updated_at FROM djmdSongMyTag WHERE ContentID = '2'")
+        )
+    assert _links(cfg.library.db_path, "2") == [("vox", 1), ("vox", 1)]
+    assert stamps[0].startswith("2020-01-01"), stamps
+    assert "1 taken off" in json.dumps(out["warnings"]), out["warnings"]
 
 
 def test_a_tag_taken_off_that_still_reads_back_refuses_by_name_and_the_answer_waits(
