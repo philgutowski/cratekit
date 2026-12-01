@@ -93,16 +93,18 @@ public enum SyncAvailability: Equatable, Sendable {
 /// and its exit code. Every case is a message the menu shows.
 public enum SyncEnding: Equatable, Sendable {
     /// Stopped at the landing's gate, the run waiting there; the rehearsal's
-    /// verdict when the summary names one.
-    case atGate(gate: String, run: String, rehearsal: String?)
-    /// Stopped at the backup acknowledgment the landing reads.
-    case atAcknowledgment(summary: String)
+    /// verdict when the summary names one, and the steps that answer it.
+    case atGate(gate: String, run: String, rehearsal: String?, steps: [String])
+    /// Stopped at the backup acknowledgment the landing reads, the pass to
+    /// continue once it is minted, and the steps that say how.
+    case atAcknowledgment(summary: String, steps: [String], passRun: String?)
     /// Ended with nothing to land, at the step named.
     case nothingToLand(step: String?)
     /// Several earlier passes hold open jobs; each is named.
     case openPasses([String])
-    /// Stopped for a person at another step, with what it says to do.
-    case waiting(stoppedAt: String?, summary: String, steps: [String])
+    /// Stopped for a person at another step, another step's gate among them,
+    /// with what it says to do and the pass to continue after.
+    case waiting(stoppedAt: String?, summary: String, steps: [String], passRun: String?)
     /// Refused or failed, with the cause's message and its steps.
     case refused(message: String, steps: [String], status: Int32)
     /// No envelope, or none that says the pass succeeded: never a success.
@@ -112,6 +114,9 @@ public enum SyncEnding: Equatable, Sendable {
     public static let stoppedAtKey = "stopped_at"
     /// `tail.ACK_STOP`, the stop at the backup acknowledgment.
     public static let acknowledgmentStop = "backup-acknowledgment-missing"
+    /// `tail.LAND_GATE`, the landing's own gate. A gate at any other step is
+    /// that step's, and the pass continues after it is answered.
+    public static let landingGate = "intake.land.native"
 
     public init(_ result: VerbResult, progress: SyncProgress = SyncProgress()) {
         let last = progress.last.map { "; its last event was \($0.text)" } ?? "; it wrote no event"
@@ -147,18 +152,21 @@ public enum SyncEnding: Equatable, Sendable {
         let stoppedAt = summary?[stoppedAtKey]?.stringValue
         let pending = envelope.pendingHumanAction
         if envelope.outcome == .pending, let pending, Int(status) == envelope.exitCode {
-            if let run = summary?["gate_run"]?.stringValue, let gate = stoppedAt {
+            let passRun = summary?["pass_run"]?.stringValue
+            if let run = summary?["gate_run"]?.stringValue, stoppedAt == landingGate {
                 return .atGate(
-                    gate: gate, run: run,
-                    rehearsal: summary?["rehearsal"]?["verdict"]?.stringValue)
+                    gate: landingGate, run: run,
+                    rehearsal: summary?["rehearsal"]?["verdict"]?.stringValue,
+                    steps: pending.steps)
             }
             if stoppedAt == acknowledgmentStop {
-                return .atAcknowledgment(summary: pending.summary)
+                return .atAcknowledgment(summary: pending.summary, steps: pending.steps, passRun: passRun)
             }
             if let open = summary?["open_passes"]?.arrayValue, !open.isEmpty {
                 return .openPasses(open.compactMap { $0.stringValue })
             }
-            return .waiting(stoppedAt: stoppedAt, summary: pending.summary, steps: pending.steps)
+            return .waiting(
+                stoppedAt: stoppedAt, summary: pending.summary, steps: pending.steps, passRun: passRun)
         }
         if envelope.outcome.succeeded && status == 0 && envelope.cause == nil {
             return .nothingToLand(step: stoppedAt)
@@ -175,22 +183,34 @@ public enum SyncEnding: Equatable, Sendable {
                 + " does not read as a finished pass" + last + StatusFailure.said(stderr))
     }
 
+    /// The pass this ending leaves to be continued by the next Sync: one
+    /// stopped at the acknowledgment or at another step's gate. Never one at
+    /// the landing's gate, which the landing's own apply finishes.
+    public var passToContinue: String? {
+        switch self {
+        case .atAcknowledgment(_, _, let passRun), .waiting(_, _, _, let passRun):
+            return passRun
+        default:
+            return nil
+        }
+    }
+
     /// The menu's lines for this ending. Each that leaves something waiting
     /// points at the glance, which shows it.
     public var lines: [MenuLine] {
         switch self {
-        case .atGate(let gate, let run, let rehearsal):
+        case .atGate(let gate, let run, let rehearsal, let steps):
             var made = [
                 MenuLine(.heading, "Sync stopped at the landing gate"),
                 MenuLine(.item, "run \(run) waits on \(gate)"),
             ]
             if let rehearsal { made.append(MenuLine(.item, "the rehearsal's verdict: \(rehearsal)")) }
-            return made
-        case .atAcknowledgment(let summary):
+            return made + steps.map { MenuLine(.item, $0) }
+        case .atAcknowledgment(let summary, let steps, _):
             return [
                 MenuLine(.heading, "Sync stopped at the backup acknowledgment"),
                 MenuLine(.item, summary),
-            ]
+            ] + steps.map { MenuLine(.item, $0) }
         case .nothingToLand(let step):
             return [
                 MenuLine(.heading, "Sync found nothing to land"),
@@ -199,7 +219,7 @@ public enum SyncEnding: Equatable, Sendable {
         case .openPasses(let runs):
             return [MenuLine(.heading, "Sync stopped: several earlier passes are open")]
                 + runs.map { MenuLine(.item, "pass \($0)") }
-        case .waiting(let stoppedAt, let summary, let steps):
+        case .waiting(let stoppedAt, let summary, let steps, _):
             return [MenuLine(.heading, "Sync stopped at \(stoppedAt ?? "a step") for a person"),
                     MenuLine(.item, summary)]
                 + steps.map { MenuLine(.item, $0) }
@@ -271,13 +291,17 @@ public final class SyncController: @unchecked Sendable {
     /// Returns the task that ends with its ending, or nil when nothing started.
     @discardableResult
     public func start(_ availability: SyncAvailability) -> Task<SyncEnding, Never>? {
-        guard case .available(let passRun) = availability else { return nil }
+        guard case .available(let named) = availability else { return nil }
         lock.lock()
         // ONE PASS AT A TIME: a second click while one runs starts nothing.
         if current.isRunning {
             lock.unlock()
             return nil
         }
+        // A PASS THIS APP LEFT WAITING IS CONTINUED, not started again, since
+        // a pass writes no night record (the night record's own comes first).
+        var passRun = named
+        if passRun == nil, case .ended(let last) = current { passRun = last.passToContinue }
         current = .running(SyncProgress())
         started += 1
         lock.unlock()

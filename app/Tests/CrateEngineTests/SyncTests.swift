@@ -87,12 +87,14 @@ final class SyncTests: XCTestCase {
 
         let args = try String(contentsOfFile: path("args.txt"), encoding: .utf8)
         XCTAssertEqual(args, "--output\njson\n--progress\njson\nsync\nland\n")
-        guard case .atGate(let gate, let run, _) = ended else {
+        guard case .atGate(let gate, let run, _, let steps) = ended else {
             return XCTFail("not the gate: \(ended)")
         }
         XCTAssertEqual(gate, "intake.land.native")
         XCTAssertEqual(run, "land-run")
         XCTAssertEqual(ended.lines.first?.text, "Sync stopped at the landing gate")
+        XCTAssertTrue(steps.first?.contains("crate run decide land-run") == true, "\(steps)")
+        XCTAssertNil(ended.passToContinue, "a landing gate's pass was left to continue")
 
         let shown = seen.progress.compactMap { $0.step?.index }
         XCTAssertEqual(shown, shown.sorted(), "steps went backwards")
@@ -172,13 +174,18 @@ final class SyncTests: XCTestCase {
     // MARK: the endings
 
     func testEachEndingEnvelopeMapsToItsMessage() throws {
-        XCTAssertEqual(
-            try ending("sync_land_gate"),
-            .atGate(gate: "intake.land.native", run: "land-run", rehearsal: nil))
-        guard case .atAcknowledgment(let summary) = try ending("sync_land_acknowledgment") else {
+        guard case .atGate("intake.land.native", "land-run", nil, _) = try ending("sync_land_gate") else {
+            return XCTFail("the landing gate was not read")
+        }
+        let acknowledgment = try ending("sync_land_acknowledgment")
+        guard case .atAcknowledgment(let summary, let ackSteps, let passRun) = acknowledgment else {
             return XCTFail("the acknowledgment was not read")
         }
         XCTAssertTrue(summary.contains("backup acknowledgment"), summary)
+        XCTAssertFalse(ackSteps.isEmpty)
+        XCTAssertTrue(acknowledgment.lines.contains { $0.text == ackSteps[0] }, "its steps are not shown")
+        XCTAssertNotNil(passRun)
+        XCTAssertEqual(acknowledgment.passToContinue, passRun)
         XCTAssertEqual(try ending("sync_land_nothing"), .nothingToLand(step: "missing"))
         XCTAssertEqual(
             try ending("sync_land_open_passes"), .openPasses(["run-fixture-one", "run-fixture-two"]))
@@ -203,17 +210,58 @@ final class SyncTests: XCTestCase {
     }
 
     func testTheRehearsalsVerdictIsNamedWhenTheSummaryCarriesOne() throws {
+        let ended = SyncEnding(CrateRunner.read(
+            try gateFixture { $0["rehearsal"] = ["verdict": "matched"] }, status: 12, stderr: ""))
+        guard case .atGate(_, _, "matched"?, _) = ended else { return XCTFail("\(ended)") }
+        XCTAssertTrue(ended.lines.contains { $0.text == "the rehearsal's verdict: matched" })
+    }
+
+    /// The gate fixture with its summary changed by `change`.
+    private func gateFixture(_ change: (inout [String: Any]) -> Void) throws -> Data {
         var document = try XCTUnwrap(
             JSONSerialization.jsonObject(with: Fixtures.data("sync_land_gate")) as? [String: Any])
         var data = try XCTUnwrap(document["data"] as? [String: Any])
         var summary = try XCTUnwrap(data["summary"] as? [String: Any])
-        summary["rehearsal"] = ["verdict": "matched"]
+        change(&summary)
         data["summary"] = summary
         document["data"] = data
-        let bytes = try JSONSerialization.data(withJSONObject: document)
+        return try JSONSerialization.data(withJSONObject: document)
+    }
+
+    func testAnEarlierStepsGateIsThatStepsWithItsStepsNeverTheLandingGate() throws {
+        let bytes = try gateFixture {
+            $0["stopped_at"] = "write.cloudsync.unreadable"
+            $0["gate_run"] = "restamp-run"
+        }
         let ended = SyncEnding(CrateRunner.read(bytes, status: 12, stderr: ""))
-        XCTAssertEqual(ended, .atGate(gate: "intake.land.native", run: "land-run", rehearsal: "matched"))
-        XCTAssertTrue(ended.lines.contains { $0.text == "the rehearsal's verdict: matched" })
+        guard case .waiting("write.cloudsync.unreadable"?, _, let steps, let passRun) = ended else {
+            return XCTFail("read as \(ended)")
+        }
+        XCTAssertFalse(steps.isEmpty)
+        XCTAssertNotNil(passRun)
+        XCTAssertEqual(ended.passToContinue, passRun)
+        XCTAssertFalse(ended.lines.contains { $0.text.contains("landing gate") })
+    }
+
+    func testThePassAnAcknowledgmentStopLeftIsContinuedByTheNextSync() async throws {
+        let ack = try ending("sync_land_acknowledgment")
+        let passRun = try XCTUnwrap(ack.passToContinue)
+        let crate = try fake(
+            """
+            printf '%s\n' "$@" >> "$DIR/args.txt"
+            if [ -f "$DIR/acked" ]; then cat '\(Fixtures.url("sync_land_nothing").path)'; exit 0; fi
+            touch "$DIR/acked"
+            cat '\(Fixtures.url("sync_land_acknowledgment").path)'
+            exit 12
+            """)
+        let sync = controller(crate, seen: Seen())
+        let firstPass = try XCTUnwrap(sync.start(.available(passRun: nil)))
+        let first = await firstPass.value
+        XCTAssertEqual(first, ack)
+        let secondPass = try XCTUnwrap(sync.start(.available(passRun: nil)))
+        _ = await secondPass.value
+        let args = try String(contentsOfFile: path("args.txt"), encoding: .utf8)
+        XCTAssertTrue(args.hasSuffix("sync\nland\n--pass-run\n\(passRun)\n"), args)
     }
 
     func testASuccessfulEnvelopeWithAnotherExitStatusIsNeverASuccess() throws {

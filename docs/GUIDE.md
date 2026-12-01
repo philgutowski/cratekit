@@ -342,14 +342,15 @@ last good reading under the time it was read, never as the current one. Each
 call keeps a run record, as every verb does.
 
 Its **Sync** item runs a sync pass, the one verb a person would type: `crate
---output json --progress json sync land`, with `--pass-run` and the night's
-pass when the night record waits at the backup acknowledgment, so a pass
-already begun is continued (U967). While the pass runs the menu shows `step N
+--output json --progress json sync land`, with `--pass-run` and the pass to
+continue when the night record waits at the backup acknowledgment, or else
+when the app's own last pass stopped at the acknowledgment or at an earlier
+step's gate, so a pass already begun is continued (U967). While the pass runs the menu shows `step N
 of M, name` and the counts of the job the step drives; a line of progress it
 cannot read is counted, never shown as a step. The pass ends on its envelope:
 stopped at the landing gate with the run waiting there and the rehearsal's
-verdict when the pass names one, stopped at the backup acknowledgment, nothing
-to land, several earlier passes open with each named, or refused or failed
+verdict when the pass names one, stopped at the backup acknowledgment or at
+another step's gate, each with the steps the pass names, nothing to land, several earlier passes open with each named, or refused or failed
 with the cause's message and its steps; a `crate` that exits without an
 envelope is a failure with its exit status and its last event, never a
 success. Status is read again when it ends, so the glance shows what waits.
