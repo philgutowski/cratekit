@@ -676,6 +676,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # The ``core.secrets`` presence sidecar is unreadable: no answer, unlike
         # ``credential-missing`` (R-116). An OS refusal reclassifies it.
         "credential-index-unreadable": ExitCode.PRECONDITION,
+        # U1013. macOS would ask a person before this program reads or saves a
+        # keychain item, and none is here, so the run stopped instead of waiting.
+        "keychain-approval-needed": ExitCode.PRECONDITION,
         # U10. A job not in the queue, or a queue from another build. Not USAGE,
         # which is argparse's; steps, since neither fix is a command.
         "job-unknown": ExitCode.PRECONDITION,
@@ -720,6 +723,18 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "swipe-phone-unknown": ExitCode.PRECONDITION,
         # U993. The loopback port could not be listened on.
         "swipe-serve-unavailable": ExitCode.PRECONDITION,
+        # U1003. A playlist Cratekit made to mirror the answers is gone while it
+        # has rows to hold, or two are recorded for one role.
+        "swipe-playlist-missing": ExitCode.PRECONDITION,
+        "swipe-playlist-doubled": ExitCode.PRECONDITION,
+        # U1003. A phone's cap named neither remove nor mark.
+        "swipe-cap-invalid": ExitCode.PRECONDITION,
+        # U1008: the login item that keeps crate swipe serve running.
+        "swipe-login-item-unsupported": ExitCode.PRECONDITION,
+        "swipe-login-item-port-unfixed": ExitCode.PRECONDITION,
+        "swipe-login-item-crate-unresolved": ExitCode.PRECONDITION,
+        "swipe-login-item-launchctl-failed": ExitCode.PRECONDITION,
+        "swipe-login-item-unwritten": ExitCode.PRECONDITION,
         "backup-acknowledgment-missing": ExitCode.ACK_REQUIRED,
         # U8. No controlling terminal to mint the acknowledgment; that caller is
         # the one R34 forbids from satisfying this gate.

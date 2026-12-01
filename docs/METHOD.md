@@ -255,7 +255,12 @@ blaming the platform for a red run, drive it. **The menu bar app's Swift is
 built and tested by `.github/workflows/app.yml`** on a macOS runner (U965), the
 one gate a Swift change has, since no container compiles Swift: it runs when
 `app/`, `tests/test_app_fixtures.py` or itself changes, a pull request touching
-them merges only on its green run, and its every step must be able to pass.
+them merges only on its green run, and its every step must be able to pass. **The whole battery runs on a macOS runner nightly against `main`** and on
+demand, never on a pull request, by `.github/workflows/macos-battery.yml`
+(U1005): it fails on the commit it ran on without blocking anything, and its
+job log carries the standing battery's one line verdict (a cloud session
+reads it over REST, `actions/jobs/<id>/logs`; the artifact `macos-battery-<sha>`
+with the junit report is out of the container's reach).
 
 ## Committing and merging
 
@@ -350,6 +355,11 @@ comment carrying the steps; a card labelled `attended` is never offered.
 `board.py cloud` off each card's comments over REST, which carry the skill's
 headings; a session writes no label and no status. Phillip's answer is any
 comment without the session footer after a question, or `Answer from Phillip`.
+An orchestrator or coordinator explaining a card, such as a changed Depends on
+line, posts under `Sequenced` (`Sequenced after #1171`), `Resequenced`,
+`Orchestrator note` or `Coordinator note` (`ORCHESTRATOR_NOTES`): the queue
+reads such a note as absent, never a hold and never a refresh of one, while
+any other heading it does not know is a hold (U1007).
 **Twenty lanes across the board, and each builder caps its own threads**,
 Phillip's decision of 2026-12-01 (U1015, `CLOUD_LANES`), raised from the ten
 of 2026-11-21 when a second cloud builder began working beside the building
@@ -381,9 +391,10 @@ pull request; only a usage limit refusal allows it. No follow up Fable pass is
 owed, decided by Phillip on 2026-11-12, unless the session judges the Opus
 review missed something, and then it files a residual naming what to look at.
 
-**The battery on Linux is read against the base's own failures**, about 170
-tests bound to the machine (root reads every directory, no `hdiutil`, the
-timing calibration pinned to one Mac, darwin paths): `cloud_battery.py
+**The battery on Linux is read against the base's own failures**, about 180
+tests bound to the machine (no `rclone`, no `hdiutil`, the timing calibration
+pinned to one Mac, darwin paths); root no longer reads every directory, since
+each test's thread meets the mode bits an ordinary account does (U1006): `cloud_battery.py
 baseline` measures them on the base before the first edit, `compare` reads the
 branch against them, and `mutate.py --known-failures` subtracts them, so the
 driver's baseline is green net of them and its table says so. Both need the
@@ -395,7 +406,9 @@ branch's, and one that fails only under a parallel run on ext4 is rerun alone
 before it is called either. The macOS battery is owed by `main`, never by a
 unit: a record's OWED paragraph names it, no card is filed for it, and
 METHOD-local's standing battery settles every merge before the commit it
-runs on (decided by Phillip on 2026-11-24).
+runs on (decided by Phillip on 2026-11-24). The nightly macOS run's verdict
+shows the suite on a clean macOS without the analysis extra; whether it replaces the standing battery for
+a merge is Phillip's call (U1005), so until he makes it the OWED line stands.
 
 **GitHub GraphQL is refused on the container**: `gh issue`, `gh repo`,
 `gh project` and `gh api --paginate` fail, `board.py` reads issues over REST,

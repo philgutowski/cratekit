@@ -561,7 +561,9 @@ means nothing is coloured and a warning.
 A heart on a track the library already held, reported `owned`. A native landing
 given `--pass` places it into All Favorites and its month like a landed heart.
 Both sides only add: dropping a favourite is un-hearting on the account and
-removing from All Favorites by hand.
+removing from All Favorites by hand. The one exception is a favourite a
+dislike takes out of the collection, whose heart `swipe unheart` takes off
+(U1002).
 
 ### Withheld
 A track the provider counts in a collection but leaves off every page (usually
@@ -1037,8 +1039,9 @@ A membership in a bucket's vocal sub whose file clears the vocal cut and whose
 row carries no `vox` My Tag (R-2056). The tag files the vocal sub (U127), so
 the declaration does not place it, yet it is not left behind: `converge` names
 it `untagged:` and counts it a difference. Tagging it settles it, by `metadata
-mytags-vocals` for a row that never carried the tag or in rekordbox for one
-whose tag was taken off, as taking it out of the playlist does.
+mytags-vocals`, which also tags a row whose tag reads marked removed unless a
+hand No stands for it (R-2277), or in rekordbox, as taking it out of the
+playlist does.
 
 ### Driver
 The job driver: claims items, runs the handler, takes the driver lock, releases
@@ -1383,7 +1386,7 @@ acknowledgment only by the ages rule a session's answer takes.
 A live playlist membership that keeps a row from removal because Cratekit
 cannot show it made the playlist. For `swipe plan` (U990) it is any playlist
 outside the intake tree, the routing tree with everything under it, every
-recorded twin of an account playlist, and the playlist All Favorites with the
+recorded twin of an account playlist, Liked and Disliked (U1003), and the playlist All Favorites with the
 playlists beside it whose names file by date (a month, `Undated`, a quarter),
 so a playlist made by hand under one of those trees, or named like a month
 beside All Favorites, counts as Cratekit's. For `sync removed` it is narrower
@@ -1411,20 +1414,43 @@ goes to its volume's Trash through `delete review`'s own checks, its version is
 tombstoned, and its answer reads `applied` beside a record that the version is
 to come off the account's playlists. Rehearsed on a copy first. A row a
 stopped pass removed is shown as `finish` and completed by the next, unless
-its dislike was undone since; that row is named with the session to restore.
+its dislike was undone since; that row is named with the session to restore. A dislike its settings or its phone's cap only
+let mark removes nothing (U1003, see Phone cap).
 In the same plan, digest and gate (U992), each row's standing favorite is
 placed as `favorites add` places one, dated by the month of its swipe, before
 any row is removed; a favourite that cannot be placed refuses the whole pass.
 Each genre chosen on the phone (U1000) is written there too, by `tag set`'s own
 planner and writer, after the favourites and before any row leaves; a
-`verified` genre answer is a record only.
+`verified` genre answer is a record only. With `swipe.auto_apply` on (U994),
+`swipe serve` runs it `--unattended` after each batch a phone sends, the
+dislikes and favourites only, answering its gate as `app`; see Unattended
+apply.
+
+### Unattended apply
+The one write to the live database with no person at its gate (U994):
+`crate swipe apply --unattended`, started by `swipe serve` after a phone's
+batch when `swipe.auto_apply` is on. It mints the backup acknowledgment as
+`app` by the ages rule, answers `swipe.apply.confirm` as `app` bound to the
+digest its run offered, and waits, writing nothing, on any refusal before
+the write; the reason is said on the phone's History. Each applied answer
+keeps its run, actor and time (`applied_by`).
+
+### Phone cap
+What one paired phone's dislikes may do (U1003): `remove` or `mark`, set on the
+Mac by `swipe pair --cap` and changed by `swipe phones --cap`, never by the
+phone. A dislike removes only when both `swipe.dislike` and its phone's cap say
+`remove`; the weaker decides, read when the pass plans. A marked dislike
+removes nothing, puts the track in Disliked and reads `kept`. Liked and
+Disliked are Cratekit's own playlists, found by recorded row, mirroring the
+standing answers, and protect nothing.
 
 ### Hand vocals answer
 A phone's Vocals or No vocals for a row (U999), the latest standing across
 phones. It outranks the model's score everywhere the vocal My Tags are
 derived: `metadata mytags-vocals` reads it first, and `swipe apply` adds `vox`
-for a Vocals answer, with the model's gender. The score in the file stays the
-model's. A No on a row already tagged waits, since no My Tag is removed.
+for a Vocals answer, with the model's gender, and takes all three vocal values
+off for a No (R-2277), each association marked removed through the guard's one
+untagging admission. The score in the file stays the model's.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,

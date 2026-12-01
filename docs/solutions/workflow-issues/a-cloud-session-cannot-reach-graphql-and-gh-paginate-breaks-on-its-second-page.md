@@ -37,11 +37,12 @@ Two more, found the same afternoon. `scripts/scan_repo.py` reads the names of
 mounted volumes as the author's identity, and the container mounts the
 harness's fixtures at the mount root under names such as `skills` and
 `attach`, so the scan flagged nine test files and the vendored licence for
-containing an English word. And the suite carries about 170 failures on the
-container that are the machine's: the session runs as root, which reads a
+containing an English word. And the suite carried about 170 failures on the
+container that were the machine's: the session runs as root, which read a
 directory whose mode says it cannot, so every "unreadable directory" test in
 `tests/test_doctor.py`, the backup and restore suites and `tests/test_adoption.py`
-fails; there is no `hdiutil`; the timing calibration is pinned to one Mac.
+failed, until U1006 held each test's thread to an ordinary account's mode bits;
+there is no `hdiutil` and no `rclone`; the timing calibration is pinned to one Mac.
 
 ## The resolution
 

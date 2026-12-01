@@ -1,0 +1,74 @@
+name = "u1005"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_unreadable_report_reads_counts"
+description = "read_report: a parse error escapes instead of reading as no report"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    except (OSError, ET.ParseError):'''
+new = '''    except OSError:'''
+
+[[rows]]
+id = "M2_error_not_a_failure"
+description = "read_report: an errored test is not counted as failing"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''        if case.find("failure") is not None or case.find("error") is not None:'''
+new = '''        if case.find("failure") is not None:'''
+
+[[rows]]
+id = "M3_failing_tests_ignored_by_green"
+description = "summary: green whatever the report's failures"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    green = (ruff, suite, scan) == ("success",) * 3 and not failing and counts["tests"] > 0'''
+new = '''    green = (ruff, suite, scan) == ("success",) * 3 and counts["tests"] > 0'''
+
+[[rows]]
+id = "M4_empty_report_reads_green"
+description = "summary: a report with no tests reads green"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    green = (ruff, suite, scan) == ("success",) * 3 and not failing and counts["tests"] > 0'''
+new = '''    green = (ruff, suite, scan) == ("success",) * 3 and not failing'''
+
+[[rows]]
+id = "M5_scan_outcome_ignored"
+description = "summary: the scan's outcome is not read"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    green = (ruff, suite, scan) == ("success",) * 3 and not failing and counts["tests"] > 0'''
+new = '''    green = (ruff, suite) == ("success",) * 2 and not failing and counts["tests"] > 0'''
+
+[[rows]]
+id = "M6_failing_ids_dropped"
+description = "summary: the red line names no failing id"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    lines += [f"  {test_id}" for test_id in failing]'''
+new = '''    lines += []'''
+
+[[rows]]
+id = "M7_skip_counted_as_pass"
+description = "read_report: a skipped test counts as passed"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''        elif case.find("skipped") is not None:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "M8_missing_report_reads_counts"
+description = "summary: a missing report is not called out"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    if read is None:'''
+new = '''    if read is None and False:'''
