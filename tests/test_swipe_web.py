@@ -289,6 +289,18 @@ def test_the_cache_version_moved_for_u1021() -> None:
     assert version >= 5
 
 
+def test_the_frame_takes_the_screen_only_in_the_home_screen_app() -> None:
+    """U1032: the frame keeps 100dvh unless app.js finds the Home Screen app short."""
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    assert "height: var(--frame-height, 100dvh);" in css
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert 'window.matchMedia("(display-mode: standalone)").matches' in script
+    assert "short > 0 && short <= STATUS_BAR_MAX" in script
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 6
+
+
 def _pack_constant(name: str) -> str:
     pack = (WEB / "pack.js").read_text(encoding="utf-8")
     return re.search(rf"export const {name} = (.+?);", pack).group(1)

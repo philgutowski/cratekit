@@ -13,6 +13,25 @@ const audio = $("#clip");
 const card = $("#card");
 const under = $("#card-next");
 const wave = new Wave($("#wave"), audio);
+
+// The Home Screen app on some iOS versions reports a viewport shorter than its
+// screen by about the status bar, so a frame of 100dvh left a band of empty
+// paper below the four buttons (U1032). There, in portrait and short by no more
+// than a status bar, the frame takes the screen's height; a Safari tab, a
+// window in a split and every other browser keep 100dvh.
+const STATUS_BAR_MAX = 80;
+function fitFrame() {
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const short = screen.height - window.innerHeight;
+  const portrait = window.innerHeight > window.innerWidth;
+  if (standalone && portrait && short > 0 && short <= STATUS_BAR_MAX) {
+    app.style.setProperty("--frame-height", `${screen.height}px`);
+  } else {
+    app.style.removeProperty("--frame-height");
+  }
+}
+fitFrame();
+window.addEventListener("resize", fitFrame);
 const SOURCE_KEY = "swipe.source";
 /** The genres the Mac last gave, kept so the genre sheet works with no connection. */
 const GENRES_KEY = "swipe.genres";

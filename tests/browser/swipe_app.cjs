@@ -194,8 +194,20 @@ class Fake {
 }
 
 async function open(browser, fake, { paired = true, width = 390, height = 844, scheme = "light", token = TOKEN,
-  origin = ORIGIN, packSize = 0, quota = 0, phone = PHONE, insetTop = null } = {}) {
+  origin = ORIGIN, packSize = 0, quota = 0, phone = PHONE, insetTop = null, standalone = false, screenHeight = 0 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: false });
+  if (standalone || screenHeight) {
+    // The Home Screen app as iOS reports it (U1032): standalone, and a screen
+    // taller than the viewport it hands the page.
+    await context.addInitScript(([on, tall]) => {
+      if (on) {
+        const real = window.matchMedia.bind(window);
+        window.matchMedia = (query) => (query === "(display-mode: standalone)"
+          ? { matches: true, media: query, addEventListener() {}, removeEventListener() {} } : real(query));
+      }
+      if (tall) Object.defineProperty(Object.getPrototypeOf(screen), "height", { get: () => tall, configurable: true });
+    }, [standalone, screenHeight]);
+  }
   await context.route(`${origin}/**`, (route) => fake.handle(route));
   await context.route((url) => !url.href.startsWith(origin) && !url.protocol.startsWith("blob") && !url.protocol.startsWith("data"),
     (route) => { fake.outside = (fake.outside || []).concat(route.request().url()); return route.abort(); });
@@ -1940,6 +1952,60 @@ const scenarios = {
       const [r] = report.background.match(/\d+/g).map(Number);
       assert.equal(r < 80, dark, `the ${scheme} theme is applied, ${report.background}`);
       await shot(page, `deck-320-${scheme}`);
+      await page.close();
+    }
+    return null;
+  },
+
+  async spacing(browser) {
+    // U1032: the deck shares the height, with the four buttons near the bottom,
+    // on a small, a common and a tall iPhone.
+    for (const [width, height] of [[375, 667], [393, 852], [430, 932]]) {
+      const fake = new Fake();
+      const page = await open(browser, fake, { width, height });
+      await startDeck(page);
+      await loaded(page, fake, 3);
+      await page.waitForTimeout(300);
+      const report = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        return {
+          below: innerHeight - box(".actions").bottom,
+          cardToWave: box("#wave").top - box("#card").bottom,
+          waveToJudge: box("#judge").top - box("#wave").bottom,
+          rowGap: box("#energy-low").top - box("#vocals-yes").bottom,
+          judgeToActions: box(".act.like").top - box("#judge").bottom,
+          cover: box("#card .cover-wrap").width,
+        };
+      });
+      const label = `${width}x${height}`;
+      assert.ok(report.below <= 16, `the buttons sit near the bottom at ${label}, ${report.below}`);
+      assert.ok(report.cardToWave >= 12, `the waveform keeps clear of the card at ${label}, ${report.cardToWave}`);
+      assert.ok(report.waveToJudge >= 10, `the answers keep clear of the waveform at ${label}, ${report.waveToJudge}`);
+      assert.ok(report.rowGap >= 8, `the answer rows breathe at ${label}, ${report.rowGap}`);
+      assert.ok(report.judgeToActions >= 12, `the buttons keep clear of the answers at ${label}, ${report.judgeToActions}`);
+      assert.ok(report.cover >= 160, `the cover stays large at ${label}, ${report.cover}`);
+      await shot(page, `spacing-${width}x${height}`);
+      await page.close();
+    }
+    return null;
+  },
+
+  async frame_standalone(browser) {
+    // U1032: a Home Screen app that reports a viewport shorter than its screen
+    // by a status bar takes the screen's height; anything else keeps 100dvh.
+    const cases = [
+      { standalone: true, screenHeight: 852, height: 793, frame: 852 },
+      { standalone: true, screenHeight: 852, height: 852, frame: 852 },
+      { standalone: false, screenHeight: 852, height: 793, frame: 793 },
+      { standalone: true, screenHeight: 852, height: 500, frame: 500 },
+    ];
+    for (const one of cases) {
+      const fake = new Fake();
+      const page = await open(browser, fake, { width: 393, height: one.height, standalone: one.standalone, screenHeight: one.screenHeight });
+      await startDeck(page);
+      await loaded(page, fake, 3);
+      const frame = await page.evaluate(() => document.querySelector("#app").getBoundingClientRect().height);
+      assert.equal(Math.round(frame), one.frame, `the frame is ${one.frame} tall for ${JSON.stringify(one)}`);
       await page.close();
     }
     return null;
