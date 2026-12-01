@@ -362,3 +362,11 @@ def test_a_rule_onto_a_link_to_the_root_is_inside(tmp_path):
     found = ha._resolved(cfg, SimpleNamespace(FolderPath="/Old/Drive/a.flac"), rules)
 
     assert found == (link / "a.flac", "")
+
+
+def test_the_template_says_where_a_head_it_cannot_read_sits():
+    """The one parser's home answers the shape, so no module carries its own (U1018)."""
+    assert TEMPLATE.unread_head("13A - 124 - Alpha") == "front"
+    assert TEMPLATE.unread_head("Type-2B-10") == "end"
+    assert TEMPLATE.unread_head("06A - 124 - Alpha") == "front"
+    assert TEMPLATE.unread_head("Alpha") == ""

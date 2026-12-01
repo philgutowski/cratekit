@@ -95,37 +95,37 @@ new = '''        unread = unread_head(title, template=template)
 
 [[rows]]
 id = "M10_leading_upper_only"
-description = "_shapes: the leading key letter read in lower case too"
-file = "src/cratekit/analysis/head_adopt.py"
+description = "_unread_head_res: the leading key letter read in lower case too"
+file = "src/cratekit/core/naming.py"
 surface = "user"
-tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
-old = '''    written = rf"\d{{1,2}}[AB]{re.escape(sep)}\d{{2,3}}"'''
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
+old = '''    written = rf"\d{{1,2}}{_CAMELOT_LETTER}{re.escape(sep)}\d{{2,3}}"'''
 new = '''    written = rf"\d{{1,2}}[ABab]{re.escape(sep)}\d{{2,3}}"'''
 
 [[rows]]
 id = "M11_leading_tempo_width"
-description = "_shapes: a one digit tempo read as a head"
-file = "src/cratekit/analysis/head_adopt.py"
+description = "_unread_head_res: a one digit tempo read as a head"
+file = "src/cratekit/core/naming.py"
 surface = "user"
-tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
-old = '''    written = rf"\d{{1,2}}[AB]{re.escape(sep)}\d{{2,3}}"'''
-new = '''    written = rf"\d{{1,2}}[AB]{re.escape(sep)}\d{{1,3}}"'''
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
+old = '''    written = rf"\d{{1,2}}{_CAMELOT_LETTER}{re.escape(sep)}\d{{2,3}}"'''
+new = '''    written = rf"\d{{1,2}}{_CAMELOT_LETTER}{re.escape(sep)}\d{{1,3}}"'''
 
 [[rows]]
 id = "M12_leading_marker"
-description = "_shapes: a head behind the bracketed marker not read"
-file = "src/cratekit/analysis/head_adopt.py"
+description = "_unread_head_res: a head behind the bracketed marker not read"
+file = "src/cratekit/core/naming.py"
 surface = "user"
-tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
 old = '''        re.compile(rf"^(?:\[[^\]]*\]\s*)?{written}(?:{re.escape(sep)}|$)"),'''
 new = '''        re.compile(rf"^{written}(?:{re.escape(sep)}|$)"),'''
 
 [[rows]]
 id = "M13_leading_alone"
-description = "_shapes: a head with nothing after it not read"
-file = "src/cratekit/analysis/head_adopt.py"
+description = "_unread_head_res: a head with nothing after it not read"
+file = "src/cratekit/core/naming.py"
 surface = "user"
-tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
 old = '''        re.compile(rf"^(?:\[[^\]]*\]\s*)?{written}(?:{re.escape(sep)}|$)"),'''
 new = '''        re.compile(rf"^(?:\[[^\]]*\]\s*)?{written}(?:{re.escape(sep)})"),'''
 
@@ -140,10 +140,10 @@ new = '''        why = NO_HEAD'''
 
 [[rows]]
 id = "M15_trailing_case"
-description = "_shapes: the trailing letter read in upper case only"
-file = "src/cratekit/analysis/head_adopt.py"
+description = "_unread_head_res: the trailing letter read in upper case only"
+file = "src/cratekit/core/naming.py"
 surface = "user"
-tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_restore_tags.py"]
+tests = ["tests/test_analyze_adopt_library.py", "tests/test_analyze_adopt.py", "tests/test_naming.py"]
 old = '''        re.compile(rf"{loose}\s*\d{{1,3}}[ABab]\s*{loose}\s*\d{{1,3}}\s*$"),'''
 new = '''        re.compile(rf"{loose}\s*\d{{1,3}}[AB]\s*{loose}\s*\d{{1,3}}\s*$"),'''
 

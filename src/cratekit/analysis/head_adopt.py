@@ -46,7 +46,6 @@ Layer: modules. It opens no database of its own and names no verb.
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -152,26 +151,13 @@ tempo_differs = rc.tempo_differs
 # The answer, pure.
 
 
-def _shapes(template: NameTemplate) -> tuple[re.Pattern[str], re.Pattern[str]]:
-    """A key and a tempo at a title's front, in the spaced form this engine writes,
-    after any bracketed marker; and one at its end, read loosely, spaced or not."""
-    sep = template.head_sep
-    loose = re.escape(sep.strip() or sep)
-    written = rf"\d{{1,2}}[AB]{re.escape(sep)}\d{{2,3}}"
-    return (
-        re.compile(rf"^(?:\[[^\]]*\]\s*)?{written}(?:{re.escape(sep)}|$)"),
-        re.compile(rf"{loose}\s*\d{{1,3}}[ABab]\s*{loose}\s*\d{{1,3}}\s*$"),
-    )
-
-
 def unread_head(title: str, *, template: NameTemplate) -> str:
     """``head-unread`` for a title :func:`parse_head` reads no head in that begins,
     after any bracketed marker, with a key and a tempo spaced as this engine
     writes them, off the wheel, alone, or behind the marker (R-1986); else empty.
     Asked before stamping, so such a title is never given a second head this way.
     """
-    leading, _trailing = _shapes(template)
-    return HEAD_UNREAD if leading.match(title) else ""
+    return HEAD_UNREAD if template.unread_head(title) == "front" else ""
 
 
 def refused_stamp(title: str, *, template: NameTemplate) -> str:
@@ -179,8 +165,7 @@ def refused_stamp(title: str, *, template: NameTemplate) -> str:
     title ends like a head, read loosely, the usual cause (R-1989), else
     ``no-head``. Names a refusal already made, never decides one, so a title
     refused for another cause that also ends like a head reads ``head-at-end``."""
-    _leading, trailing = _shapes(template)
-    return HEAD_AT_END if trailing.search(title) else NO_HEAD
+    return HEAD_AT_END if template.unread_head(title) == "end" else NO_HEAD
 
 
 def reference_key(key_id: Any, scale_name: str | None) -> tuple[str | None, str]:
