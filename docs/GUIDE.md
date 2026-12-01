@@ -1442,9 +1442,11 @@ crate swipe plan
   protects nothing, when it is in the intake tree or the routing tree (genre
   Favorites included, and anything under either root), is a recorded twin,
   or is All Favorites or a playlist beside it named by date (a month,
-  `Undated`, a quarter); so a favourite can be offered, and a playlist of your
-  own made under one of those trees or named like a month beside All
-  Favorites does not protect a track. A playlist Cratekit cannot prove its own
+  `Undated`, a quarter) that a favourites placement recorded making; so a
+  favourite can be offered, and a playlist of your own made under one of
+  those trees does not protect a track. A dated playlist beside All Favorites
+  that no placement recorded making, one you named `2019-06` yourself say, is
+  yours and keeps the row. A playlist Cratekit cannot prove its own
   keeps the row, and a label year playlist still does. The plan carries a
   digest and the count of memberships a removal would renumber; it refuses,
   `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be

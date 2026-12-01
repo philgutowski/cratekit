@@ -13,8 +13,11 @@ the first answer that holds:
 
 A PLAYLIST OF YOURS is a live membership outside every tree Cratekit made: the
 intake tree, the routing tree with its genre folders and their Favorites, every
-recorded twin of an account playlist, and the favourites home with its dated
-playlists, named by the favourites module's own chooser. The first three are
+recorded twin of an account playlist, and the favourites home with the dated
+playlists beside it that a favourites placement recorded making (R-2239). A
+playlist beside All Favorites named like a month, ``Undated`` or a quarter that
+no session record says Cratekit made is a person's: the name alone proves
+nothing, since a person may name a playlist alike. The first three are
 ``sync removed``'s, through the functions both planners call. EVERY DOUBT KEEPS
 THE ROW: a bridge tree, an unanchored root or a favourites home that cannot be
 resolved names nothing, and a membership whose playlist row is missing is a
@@ -136,14 +139,46 @@ def waiting_dislikes(history: Iterable[answers.Recorded]) -> tuple[answers.Recor
     )
 
 
-def _favourites_nodes(db: Any, declared: taxonomy.Taxonomy) -> frozenset[str]:
-    """All Favorites and the dated playlists beside it, or nothing when the home cannot be resolved."""
+def recorded_months(records: Iterable[session.SessionRecord]) -> frozenset[str]:
+    """Every dated playlist a favourites placement recorded making, by id.
+
+    Read from ``favorites_placed``, which a placement writes on its session only
+    once its commit is witnessed: each month it wrote to, by name and row, and the
+    names it made. ONLY A MADE ONE COUNTS: a month the placement found live and
+    filed into may be one a person made first. An entry that cannot be read names
+    nothing, so it keeps.
+    """
+    found: set[str] = set()
+    for record in records:
+        placed = record.detail.get(placement.PLACED_KEY)
+        if not isinstance(placed, Mapping):
+            continue
+        created = placed.get("created")
+        months = placed.get("months")
+        if not isinstance(created, list) or not isinstance(months, list):
+            continue
+        made = {str(name) for name in created}
+        for month in months:
+            if isinstance(month, Mapping) and month.get("id") and str(month.get("name", "")) in made:
+                found.add(str(month["id"]))
+    return frozenset(found)
+
+
+def _favourites_nodes(
+    db: Any, declared: taxonomy.Taxonomy, records: Sequence[session.SessionRecord]
+) -> frozenset[str]:
+    """All Favorites and the dated playlists beside it a placement recorded making, or nothing
+    when the home cannot be resolved."""
     try:
         home = placement.resolve_home(db, placement.source_name(declared))
     except CratekitError:
         return frozenset()
+    made = recorded_months(records)
     return frozenset(
-        {home.source_id, *(row for name, row in home.present.items() if placeholders.is_filing(name))}
+        {
+            home.source_id,
+            *(row for name, row in home.present.items() if placeholders.is_filing(name) and row in made),
+        }
     )
 
 
@@ -159,7 +194,7 @@ def own_nodes(
         removed.tree_nodes(db, declared.intake.id, registry),
         removed.tree_nodes(db, declared.tree.id, registry),
         *removed.recorded_twins(records).values(),
-        _favourites_nodes(db, declared),
+        _favourites_nodes(db, declared, records),
     )
 
 
