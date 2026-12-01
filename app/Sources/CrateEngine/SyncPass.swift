@@ -65,7 +65,7 @@ public enum SyncAvailability: Equatable, Sendable {
             return .unavailable("Sync waits: the backup ages could not be read: \(message)")
         case .value(let ages):
             for (name, portion) in [("files", ages.files), ("database", ages.database)] {
-                guard portion.state == .known, let age = portion.ageSeconds, age < backupDueSeconds
+                guard portion.state == .known, let age = portion.ageSeconds, age <= backupDueSeconds
                 else {
                     return .unavailable("Sync waits: a backup is due (\(name)); run one first")
                 }
