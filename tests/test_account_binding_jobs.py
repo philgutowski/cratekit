@@ -343,10 +343,15 @@ def test_a_writes_403_alone_fails_its_item_and_a_dead_session_parks():
     assert passed.value is item
     account_binding.park_refused(item)
 
-    dead = account.provider_failure(HTTPFailure(401), "heart two")
-    assert "refused" not in dead.cause.detail
-    with pytest.raises(jobs.Parked), account_binding.parking():
-        raise dead
+    class AuthenticationError(Exception):
+        """Named as the provider client names a refused token refresh, no status on it."""
+
+    for failure in (HTTPFailure(401), AuthenticationError("the refresh was refused")):
+        dead = account.provider_failure(failure, "heart two")
+        assert dead.cause.reason == "credential-missing"
+        assert "refused" not in dead.cause.detail
+        with pytest.raises(jobs.Parked), account_binding.parking():
+            raise dead
 
 
 def test_park_refused_leaves_a_park_a_foreign_error_and_a_tracks_refusal_alone():
