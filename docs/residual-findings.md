@@ -982,3 +982,75 @@ Ledger only.
 **Measured cost.** None. Round two drove seven states and nine doctored details through it; every one ends as the stop naming the export or the right named stop, never a clean report. No composite was measured.
 
 **Closes when:** a test drives each guard alone, or the redundant ones are folded into one. Ledger only.
+
+---
+
+## R-2340. crate audit vocals ends with internal-error when the swipe answers store is not a database
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `vocals.mytags.hand_answers` opens the store with no guard for a file that is not SQLite, so garbage bytes there raise past both `metadata mytags-vocals` and the new `audit vocals`, exit 1, where a refusal naming the store belongs. A wrong schema version already refuses as `swipe-store-unusable`.
+
+**Measured cost.** Driven at review round one by writing garbage over a real store; no producer known.
+
+**Closes when:** `swipe.store.open_store` refuses an unreadable file under `swipe-store-unusable`, for every caller. Ledger only.
+
+---
+
+## R-2341. A whole library audit refused over a majority of unmapped rows still prints a counts line of zeros
+
+**Found:** at review round two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `modules/audit_listing.py`, `payload`, always closes the checks with a counts line, and both verbs build the payload before reading the refusal, so a refused run prints `titles.counts: agrees 0, differs 0, ...` under the `library-paths-majority-unresolved` cause over rows it never read.
+
+**Measured cost.** Driven at review round two over five rows under an unmapped prefix. The refusal above the line is plain, so no one is shown a clean report.
+
+**Closes when:** the refused payload carries no counts line, or one saying no row was read. Ledger only.
+
+---
+
+## R-2342. crate audit titles notes near-head on a plain title ending in a key and a number, and misses a head written with en dashes or a key only head
+
+**Found:** at review rounds one and two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `analysis/title_audit.py`, `near_head`, asks the naming engine's parser at every position of a title with a body after it. So `Boeing 747B-8` (read as `7B-8`) and `Catch 2B-22` carry the note, while a head written with en dashes in place of its hyphens and `08A - Alpha` do not. The note is only a hint on a listed `no-head` row; the row's kind is right either way.
+
+**Measured cost.** Driven over 26 titles at review round one and 11 at round two, on the head that merged; no live count.
+
+**Closes when:** the attended title sweep reports the note's live hits and misses, and the rule is narrowed to what it finds. Ledger only.
+
+---
+
+## R-2343. crate audit vocals sorts a file whose voxlevel tag is not a number as no-level, the reason a level that is absent gets
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `tags.read_vox_from_file` answers None for a present value that is not a whole number, as the tagger reads it, so a `voxlevel` of `loud` is sorted `no-level` with the detail that the file carries no vocal level. The audit keeps the tagger's read on purpose, so the two never parse a level apart.
+
+**Measured cost.** Driven at review round one with a written `loud`. No producer of such a tag is known; every Cratekit writer stamps an integer.
+
+**Closes when:** a reader of the level distinguishes a malformed value (`tags.read_energy_checked` is the pattern) and both the tagger and the audit name it. Ledger only.
+
+---
+
+## R-2344. crate audit vocals lists a row whose vox association rekordbox marked removed as untagged-vocal, and the tagger writes nothing for it
+
+**Found:** at review round one of #1219, U1017, 2026-12-01.
+
+**The mechanism.** `vocals/audit.py` reads the tag through `vox_tag.vox_tagged`, which skips an association whose `rb_local_deleted` is set, while `rb_writer.add_my_tag` counts that row as already tagged. A level 80 row with a removed association is listed `untagged-vocal`, the apply reports `written 0, already 1`, and the next audit lists it again. Its detail says the apply tags a row that never carried the tag, so the wording no longer claims it, but the row stays listed.
+
+**Measured cost.** Driven at review round one on a disposable database. Whether rekordbox leaves a removed My Tag as a soft deleted association is unmeasured (R-2063), so no live row is known.
+
+**Closes when:** R-2063 is measured; if rekordbox does keep such rows, the audit names them as removed in rekordbox, or R-2277 gives the tagger a way to settle them. Ledger only.
+
+---
+
+## R-2345. Several behaviours of crate audit titles and crate audit vocals are bound by no test
+
+**Found:** at review rounds one and two of #1219, U1017, 2026-12-01.
+
+**The mechanism.** Round one's mutations of the new code left survivors in `tests/test_crate_audit.py`: the soft delete filter in `vocals/audit.py`, the `no_op` outcome of `audit vocals`, the `untagged-vocal` and `tagged-under-cut` wording, the kinds' listing order past the first two, the tag in the `tag-differs` detail, and `rekordbox.closed` among `audit.titles`' doctor checks. The fix round bound the unreadable file, the title soft delete filter and `no_op`, the negative limit, the fitted cut, the track name in the detail and the order within a kind. Round two's 22 mutations of the fix left eleven more: an `unchecked` row or a hand answered row with an unreadable file, the artist half of a listed line (no test row has an artist), the content id fallback of the name, the counts line's text, the `tag-unread` and vocal `file-unreadable` wording, the listing order of `tag-unread` and of the vocal kinds, and the old adopt claim in the `no-head` detail. `test_a_title_is_sorted_by_adopt_s_own_agreement` never calls adopt, though the reviewer drove 207,900 heads through both with no disagreement.
+
+**Measured cost.** None today: each behaviour is right at the merge, driven.
+
+**Closes when:** a later unit touching these verbs binds each. Ledger only.
