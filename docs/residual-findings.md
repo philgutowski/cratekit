@@ -2047,3 +2047,39 @@ driven; no verb writes a list as a verb, so reachability is unmeasured.
 **Measured cost.** Driven with `convergence.mark_unconverged` on a disposable library: exit 24 after approval, nothing written. The real producer, a restore made before a cutover (`restore_perform`), was not driven, so reachability is unmeasured.
 
 **Closes when:** the plan asks the tree's convergence for an energy band and leaves the band `left` with that reason, so the rest of the pass applies. Ledger only.
+
+---
+
+## R-2417. A phone paired as never removes is offered an Approve and "your OK" for a plan that removes, which the Mac refuses each time
+
+**Found:** at the review of #1278, U1033, 2026-12-01.
+
+**The mechanism.** The approval route offers the counts and Approve to any paired phone; one capped `mark` is refused with a 403 on a plan that removes, the toast says so, and the next status read offers the same Approve and "waiting for your OK" again.
+
+**Measured cost.** Driven by the review on the real service: each tap a 403, the same line back. Nothing is written.
+
+**Closes when:** the approval route tells a phone capped `mark` that a removal is in the plan, and the phone offers no Approve for it. Ledger only.
+
+---
+
+## R-2418. Sift's rule that hides the empty notice kills no scenario
+
+**Found:** at the review of #1278, U1033, 2026-12-01.
+
+**The mechanism.** `.notice` is hidden by `:has()` while both the line and the approval are hidden, which is only before the first status read; every scenario measures after it.
+
+**Measured cost.** The review measured the stage 13.5px shorter without the rule, before the first read only.
+
+**Closes when:** a scenario measures the deck before the status answers. Ledger only.
+
+---
+
+## R-2419. Sift's notice card rests on :has() and display: contents, read only in Chromium
+
+**Found:** at the review of #1278, U1033, 2026-12-01.
+
+**The mechanism.** The card's look, and hiding the empty notice, use `:has()` (Safari 15.4) and `display: contents` on the approval group; Sift already needs Safari 16.2 for `color-mix()`. In Chromium the status role, the counts and the button keep their accessibility through `display: contents`.
+
+**Measured cost.** Not driven in WebKit; only Chromium is in the container.
+
+**Closes when:** the card reads right on Phillip's iPhone. Ledger only.
