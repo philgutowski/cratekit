@@ -218,9 +218,52 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U996: the pack offline and the read back.
         "installable", "offline_swipes", "back_online", "lost_reply", "storage_refused",
         "cleared_pack", "two_phones", "rapid_swipes",
+        # U1022: packing for a flight.
+        "flight_pack", "fill_stops", "genres_offline", "source_kept_offline",
+        "long_flight_lands", "pack_upgrade",
         # U1009: the Mac's status line.
         "mac_status",
         # U1020: the top bar below Safari's status area.
         "top_inset",
+        # U1028: the clip's waveform, its playhead and seeking.
+        "waveform_draws", "waveform_seeks", "waveform_playhead", "waveform_offline", "waveform_undecodable",
     }
 
+
+def _pack_constant(name: str) -> str:
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    return re.search(rf"export const {name} = (.+?);", pack).group(1)
+
+
+def test_fill_now_deals_no_more_than_the_service_allows() -> None:
+    """U1022: Fill now's deal is the contract's largest, never past it."""
+    assert int(_pack_constant("FILL_DEAL_SIZE")) == service.DEAL_MAX
+    assert int(_pack_constant("DEAL_SIZE")) == service.DEAL_DEFAULT
+
+
+def test_the_pack_sizes_offered_are_the_ones_the_sheet_shows() -> None:
+    """U1022: the History sheet's buttons are exactly the sizes, the default among them."""
+    sizes = [int(n) for n in re.findall(r"\d+", _pack_constant("PACK_SIZES"))]
+    assert int(_pack_constant("PACK_SIZE")) in sizes and max(sizes) == 1000
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert [int(n) for n in re.findall(r'data-size="(\d+)"', html)] == sizes
+
+
+def test_another_source_is_chosen_only_with_the_mac_in_reach() -> None:
+    """U1022: choosing a source lets the old pack go, so it waits for the Mac."""
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    choose = app[app.index("async function choose(id, name) {"):]
+    guard = choose.index("if (!reachable || navigator.onLine === false)")
+    asked = choose.index("await api.playlists();")
+    assert guard < asked < choose.index("queue.reset(id);")
+
+def test_the_waveform_reads_only_the_bytes_the_phone_holds() -> None:
+    """U1028: the peaks come from the clip in memory, so the strip draws offline;
+    the strip sits outside the card, so a touch on it never starts a swipe."""
+    wave = (WEB / "wave.js").read_text(encoding="utf-8")
+    assert not re.search(r"\b(fetch\s*\(|XMLHttpRequest|import\s*\()", wave)
+    assert "decodeAudioData" in wave
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    card = page[page.index('<article id="card" '):page.index("</article>", page.index('<article id="card" '))]
+    assert 'id="wave"' in page and 'id="wave"' not in card
+    assert "clipBlob: clip," in (WEB / "pack.js").read_text(encoding="utf-8")

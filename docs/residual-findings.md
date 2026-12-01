@@ -1062,3 +1062,87 @@ Ledger only.
 **Measured cost.** None today: each behaviour is right at the merge, driven.
 
 **Closes when:** a later unit touching these verbs binds each. Ledger only.
+
+---
+
+## R-2346. Ready offline counts the pack but never reads whether the app's own files are kept, so it can say ready where the app cannot open
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** `readyLine` in `swipe/web/app.js` reads the pack and the browser's persistence, never whether the service worker installed and holds the shell. On a plain `http` origin, where no worker registers, a fill ends `Ready offline: 12 tracks` and the offline reload fails.
+
+**Measured cost.** Driven on `http://sift.test` in Chromium. The one producer checked, the service, binds loopback only, so a phone arrives by Tailscale's HTTPS front and the worker registers; a worker that failed to install on https was not driven.
+
+**Closes when:** the line also reads `navigator.serviceWorker.controller` and the shell cache, and says when the app itself would not open offline. Ledger only.
+
+---
+
+## R-2347. A deal or playlists call that never answers has no time limit, so Fill now stays on Packing and the source sheet shows no loaded line
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** `api.call` in `swipe/web/api.js` sets no timeout, and `showLoaded` in `app.js` runs only after the playlists call settles. A request the network holds open leaves Fill now disabled and the source sheet empty of its loaded line.
+
+**Measured cost.** Driven in Chromium with the fake holding the deal, and then playlists, open: Packing at 1, 10, 30 and 60 seconds; Loading playlists for 30 seconds. What iOS Safari's own timeout does on a captive plane network is unmeasured.
+
+**Closes when:** the phone's JSON calls carry a time limit that ends as no answer (status 0), and the loaded line is drawn before the tree is asked for. Ledger only.
+
+---
+
+## R-2348. A connection lost in the middle of a deal of fifty leaves up to 49 dealt tracks unstored and held back by the Mac for its wait
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** The Mac records a track as dealt when it answers the deal (`swipe.unanswered_days`, fourteen as shipped), and the phone stores it only once its clip is fetched. Fill now deals fifty at a time, so a connection lost mid deal strands up to 49, where a deal of six stranded at most five.
+
+**Measured cost.** Driven: the Mac dealt 112, the phone stored 72, 40 held back; the phone said so honestly (`The Mac could not be reached. Ready offline: 72 tracks`). The cost is those tracks coming round two weeks later, nothing lost.
+
+**Closes when:** a deal the phone could not store is released on the Mac, or the wait counts only tracks whose clip was fetched. Ledger only.
+
+---
+
+## R-2349. A pack upgrade the browser refuses for space leaves the deck loading for ever while History reads Ready offline with no tracks
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** Version 2 of the phone's pack (`swipe/web/pack.js`, `upgrade`) moves each clip into its own store inside the upgrade transaction, which needs room for a second copy while it runs. A refusal aborts the upgrade, every later open fails, and `usage` reads an empty pack as `Ready offline: 0 tracks, 0.0 MB` over rows it could not read; the deck asks for no deal.
+
+**Measured cost.** Driven by making `put` throw QuotaExceededError inside the upgrade over a version 1 pack of five. The browser's own refusal was not produced, so reachability is unmeasured; the candidate is a phone already at its space cap when the new version arrives.
+
+**Closes when:** a failed open says so on the deck and in History, and offers to clear the pack (the answers are kept apart and lose nothing). Ledger only.
+
+---
+
+## R-2350. Several guards of the flight pack are held by no browser scenario, so removing one passes the suite
+
+**Found:** at the review of #1238, U1022, 2026-12-01.
+
+**The mechanism.** Round two removed each guard of the fix alone and ran all 38 scenarios: the clip's delete beside its row in `Pack.update`, `take`'s missing clip guard, the upgrade's delete of a clipless row and its `bytes`, `if (choosing)`, the reset of `reachable` after a failed choice, the outbox's immediate follow on after a full send of 200, the genre list's lead line and the non zero status genres note each survived. Under the first, a read back leaves the clip held (11 rows, 12 clips).
+
+**Measured cost.** None at the head; a later change can drop any of them unseen. The browser's real quota refusal over two stores was also not produced (Chromium's quota override did not take), only the scripted one.
+
+**Closes when:** scenarios open the `media` store beside the rows and time the follow on sends. Ledger only.
+
+---
+
+## R-2351. The Sift waveform strip takes its height from the cover on small phones
+
+**Found:** at the review of #1254, U1028, 2026-12-01.
+
+**The mechanism.** The strip sits in the deck's column between the card and the vocals and genre buttons, and the card's cover is sized from what height is left, so the strip's 50px (30px under the short phone rule) and the column's gap come out of the cover.
+
+**Measured cost.** Cover width, main against the branch: 243 to 195px at 320 by 568, 297 to 249px at 375 by 667, unchanged at 338px at 390 by 844 (review round one). `layout_narrow`'s 150px and `top_inset`'s 120px floors hold, the latter after the short phone rule was given its 30px strip.
+
+**Closes when:** Phillip says the smaller cover on a small phone is fine, or the strip moves over the foot of the cover. Ledger only.
+
+---
+
+## R-2352. Six of the Sift waveform's guards are reached by no browser scenario
+
+**Found:** at the review of #1254, U1028, 2026-12-01.
+
+**The mechanism.** `src/cratekit/swipe/web/wave.js` guards a late decode drawing over the next card (`if (this.track !== track) return;` after the decode), a second frame loop (`if (this.frame) return;` in `run`), the playhead following a held drag (`this.scrub` in `at`), the loop stopping on pause, the end clamp `duration - 0.01`, and the `pointercancel` reset; `app.css` hides `.timeline` with no card. Review round one removed each and every scenario still passed; it drove the first four by probe and saw each change behaviour (card 2 wearing card 1's bars when card 1 decoded late, 819 draws a second, a playhead stuck at 0 under a drag, 63 draws a second while paused). Rows 1 to 15 of `docs/mutation/u1028.md` are killed; row 16, the late decode, survives.
+
+**Measured cost.** None at this head: every guard holds. A later change can break any of them under a green run.
+
+**Closes when:** a scenario holds each, for the late decode with a decode slowed by an init script so it lands after a swipe. Ledger only.

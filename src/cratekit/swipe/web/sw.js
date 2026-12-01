@@ -4,12 +4,12 @@
 // does not answer. The routes under /api/ are never touched here: answers and
 // the pack are the app's, held in its own storage.
 
-const CACHE = "sift-shell-1";
+const CACHE = "sift-shell-3";
 // A Mac asleep or off the tailnet may never answer: the cache is used after this.
 const WAIT_MS = 3000;
 const SHELL = [
   "./", "index.html", "app.css", "app.js", "api.js", "gesture.js", "outbox.js",
-  "pack.js", "queue.js", "manifest.webmanifest", "icon-180.png", "icon-512.png",
+  "pack.js", "queue.js", "wave.js", "manifest.webmanifest", "icon-180.png", "icon-512.png",
 ];
 
 self.addEventListener("install", (event) => {
