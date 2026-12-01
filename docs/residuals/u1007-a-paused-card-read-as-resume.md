@@ -8,4 +8,4 @@ issue: no
 
 **Measured cost.** On 2026-12-01 the queue offered both paused cards to new threads; the review replayed their real comments on base and branch alike. Whether a pause meant "do not take" was not asked.
 
-**Closes when:** the skill's heading table names `Paused` with its meaning and the reader honours it, or building sessions stop posting it. Ledger only: it needs a decision on what a pause means before it is a card.
+**Closes when:** a pause is carried by the `on-hold` label U1015 added, which the queue already honours, or the skill's heading table names `Paused` with its meaning and the reader honours it, or building sessions stop posting it. Ledger only: it needs a decision on what a pause means before it is a card.
