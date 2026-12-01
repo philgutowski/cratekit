@@ -2216,7 +2216,7 @@ cannot be placed still fails the whole pass.
 |---|---|
 | `tag backlog [--catalogue]` | Sorts every row adoption leaves under needs genre, and any such row whose file is outside the library root, by cause, names the verb that settles each and one question per genre word no folder takes; writes nothing. |
 | `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. |
-| `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree. |
+| `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. |
 | `tag suggest [--band] [--set ID=GENRE] [--catalogue]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues; writes file and row. |
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
 | `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
@@ -2262,8 +2262,22 @@ by choosing again, with `tag set` or the phone, which marks the new genre;
 an edit on the account that `organize` carries in, and a `taxonomy alias`
 that renames the word, are your own acts and still change it, and the mark
 stays, except that an unfile clears it. A genre you accept on a `tag retag`
-review question is not marked yet. A genre changed by hand in rekordbox itself carries no mark yet
-(#1245), and a `verified` tap on the phone marks nothing. A restore of a
+review question is not marked yet, and a `verified` tap on the phone marks nothing.
+
+**A genre or vox you change by hand in rekordbox stays changed (U1026).**
+Cratekit keeps a record of each row's genre and whether it carries `vox` as
+it last left or saw them. `tag rows` reads a row that now says another genre
+than that record, and another than its file, as changed by hand
+(`changed-by-hand`): it never writes over the row, and copies its genre to the
+file with the hand mark, so no later pass changes it either; a genre made blank
+by hand is only left. `metadata mytags-vocals` reads a `vox` taken off by hand
+as a No vocals answer and one put on as a Vocals answer, over the score and
+over an older phone answer. A row with no record yet, every row on the first
+run, is judged as before and counted as not judged (`unjudged`), and a
+database put back from an older copy by hand is judged the same way, since its
+rows would otherwise all read as changed. A restore of a Cratekit session puts
+the record back with the rows. An unreadable record refuses
+(`row-baseline-unreadable`); deleting it starts the record again. A restore of a
 `tag set` session puts each file's mark back as it was.
 When the library has no genre row for the word yet, as for a genre folder you
 have just added to the taxonomy, the gate shows `genre_row` as `mint`, a run whose gate was declined says so
@@ -2542,8 +2556,10 @@ crate metadata mytags-vocals [--apply]
   sets the vocal cut by hand. `analyze restamp` carries a new calibration
   across the catalogue.
 - `metadata mytags-vocals` plans My Tags from vocal scores, a person's
-  Vocals or No vocals answer from the phone read first and marked `decided`;
-  `--apply` writes them.
+  Vocals or No vocals answer from the phone, or a `vox` put on or taken off
+  by hand in rekordbox since the last run (U1026), read first and marked
+  `decided`; `--apply` writes them. Its totals count the rows it had no
+  record to judge a hand change by as `unjudged`.
 
 ### Build a set, master a recording
 

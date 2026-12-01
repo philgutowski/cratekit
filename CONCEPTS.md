@@ -1232,6 +1232,15 @@ Written by `tag set`, a `tag suggest --set` pick and a phone genre through
 `write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
 mark that cannot be read counts as a mark.
 
+### Row baseline
+`write.row_baseline`, the COUPLED state file `row_baseline.json` (U1026): each
+row's genre word and whether it carries `vox`, by content id, as Cratekit last
+left or saw them, with rekordbox's local update count. A row that now differs
+from it, with no Cratekit write since, was changed by hand in rekordbox:
+`tag rows` keeps it (`changed-by-hand`) and `metadata mytags-vocals` reads it
+as a hand vocals answer. No entry, or a count gone backward, is `unjudged`; an
+unreadable file refuses.
+
 ### Hand off
 `Gates.hand_off`: copies a digest compared decision from one run to a run of
 another verb that declares the same gate option, so its queued job can resume.
@@ -1463,7 +1472,9 @@ phones. It outranks the model's score everywhere the vocal My Tags are
 derived: `metadata mytags-vocals` reads it first, and `swipe apply` adds `vox`
 for a Vocals answer, with the model's gender, and takes all three vocal values
 off for a No (R-2277), each association marked removed through the guard's one
-untagging admission. The score in the file stays the model's.
+untagging admission. The score in the file stays the model's. A `vox` taken off
+or put on by hand in rekordbox since the Row baseline was recorded is a No or a
+Vocals answer too (U1026), outranking an older phone answer.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,
