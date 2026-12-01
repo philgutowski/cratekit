@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121014" media="(prefers-color-scheme: dark)">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Sift</title>
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main id="app" data-screen="boot">
+    <header class="topbar">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5"/></svg></span>
+      <button id="source-button" class="source" type="button" aria-label="Choose where tracks come from"><span id="source-name">Whole library</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+      <button id="history-button" class="icon" type="button" aria-label="History"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/></svg><span id="pending-count" class="badge" hidden>0</span></button>
+    </header>
+
+    <section id="screen-pair" class="screen pane" aria-labelledby="pair-title">
+      <div class="pane-body">
+        <h1 id="pair-title" class="display">Pair this phone</h1>
+        <p class="lede">On the Mac, run <code>crate swipe pair</code> and type the code it shows.</p>
+        <form id="pair-form" autocomplete="off">
+          <label class="field"><span>Code</span>
+            <input id="pair-code" name="code" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" required maxlength="32"></label>
+          <label class="field"><span>Name this phone</span>
+            <input id="pair-name" name="name" maxlength="40" value="iPhone"></label>
+          <p id="pair-error" class="error" role="alert" hidden></p>
+          <button id="pair-submit" class="primary" type="submit">Pair</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="screen-start" class="screen pane" aria-labelledby="start-title">
+      <button id="start-button" class="start" type="button">
+        <span class="start-disc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+        <span id="start-title" class="display">Tap to listen</span>
+        <span class="lede">Swipe right to like, left to dislike, down to skip, up to favourite.</span>
+      </button>
+    </section>
+
+    <section id="screen-deck" class="screen deck" aria-label="Track">
+      <div class="stage" id="stage">
+        <article id="card-next" class="card under" aria-hidden="true">
+          <div class="cover-wrap"><img class="cover" alt=""><div class="cover-fallback"></div></div>
+          <div class="meta"><p class="artist"></p><p class="title"></p></div>
+        </article>
+        <article id="card" class="card top" aria-live="polite">
+          <div class="cover-wrap"><img class="cover" alt=""><div class="cover-fallback"></div>
+            <span class="stamp" data-kind="like">Like</span>
+            <span class="stamp" data-kind="dislike">Dislike</span>
+            <span class="stamp" data-kind="skip">Skip</span>
+            <span class="stamp" data-kind="favorite">Favourite</span>
+          </div>
+          <div class="meta"><p class="artist"></p><p class="title"></p></div>
+        </article>
+        <div id="deck-loading" class="deck-note" hidden><span class="spinner" aria-hidden="true"></span><p>Loading the next tracks</p><p id="deck-error" class="quiet"></p></div>
+        <div id="deck-empty" class="deck-note" hidden>
+          <p class="display small">Nothing left here</p>
+          <p class="quiet">Every track from this source is answered or waiting.</p>
+          <div class="row"><button id="empty-again" class="ghost" type="button">Look again</button><button id="empty-source" class="primary" type="button">Change source</button></div>
+        </div>
+      </div>
+
+      <div class="judge" id="judge">
+        <div class="vocals" role="group" aria-label="Vocals">
+          <button id="vocals-yes" class="big" type="button" data-value="yes"><span>Vocals</span><small class="tag"></small></button>
+          <button id="vocals-no" class="big" type="button" data-value="no"><span>No vocals</span><small class="tag"></small></button>
+        </div>
+        <div class="genre" role="group" aria-label="Genre">
+          <button id="genre-verify" class="big genre-name" type="button"><span id="genre-label">No genre</span><small class="tag"></small></button>
+          <button id="genre-change" class="big genre-more" type="button" aria-label="Choose another genre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/><path d="m16 15 3 3 3-3"/></svg></button>
+        </div>
+      </div>
+
+      <nav class="actions" aria-label="Answer">
+        <button class="act dislike" type="button" data-kind="dislike" aria-label="Dislike"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button class="act skip" type="button" data-kind="skip" aria-label="Skip"><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button>
+        <button class="act favorite" type="button" data-kind="favorite" aria-label="Favourite"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
+        <button class="act like" type="button" data-kind="like" aria-label="Like"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg></button>
+      </nav>
+    </section>
+
+    <section id="screen-source" class="screen sheet" aria-labelledby="source-title">
+      <header class="sheet-head"><h2 id="source-title">Where tracks come from</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+      <div class="sheet-body">
+        <button class="choice" type="button" data-playlist=""><strong>Whole library</strong><small>At random, never judged first</small></button>
+        <p class="section-label">Playlists</p>
+        <ul id="tree" class="tree"></ul>
+        <p id="tree-note" class="quiet"></p>
+      </div>
+    </section>
+
+    <section id="screen-history" class="screen sheet" aria-labelledby="history-title">
+      <header class="sheet-head"><h2 id="history-title">History</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+      <div class="sheet-body">
+        <ul id="history-list" class="history"></ul>
+        <p id="history-note" class="quiet"></p>
+      </div>
+    </section>
+
+    <section id="screen-genres" class="screen sheet" aria-labelledby="genres-title">
+      <header class="sheet-head"><h2 id="genres-title">Genre</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+      <div class="sheet-body">
+        <ul id="genre-list" class="genres"></ul>
+        <p id="genres-note" class="quiet"></p>
+      </div>
+    </section>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+    <audio id="clip" loop playsinline preload="auto"></audio>
+  </main>
+</body>
+</html>
