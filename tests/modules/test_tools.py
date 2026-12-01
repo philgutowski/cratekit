@@ -957,7 +957,7 @@ def test_a_real_master_keeps_the_source_rate_and_depth(tmp_path, codec, fmt, bit
 
 
 def test_the_flac_block_size_is_the_one_level_8_picks_for_itself():
-    """R-2167: the size libavcodec chooses, so stating it changes no sample."""
+    """#1167: the size libavcodec chooses, so stating it changes no sample."""
     assert mastering.flac_block_size(44100) == 4608
     assert mastering.flac_block_size(48000) == 4608
     assert mastering.flac_block_size(88200) == 8192
@@ -973,7 +973,7 @@ def test_the_flac_block_size_is_the_one_level_8_picks_for_itself():
 @pytest.mark.parametrize("fmt", ["s16", "s32"])
 @pytest.mark.parametrize(("rate", "block"), [(44100, 4608), (48000, 4608), (96000, 8192)])
 def test_the_encode_states_the_flac_block_size_in_the_chain_and_the_encoder(fmt, rate, block):
-    """R-2167: ffmpeg 9 opened the encoder with the chain's first frame size."""
+    """#1167: ffmpeg 9 opened the encoder with the chain's first frame size."""
     probe = mastering.SourceProbe(sample_rate=rate, sample_fmt=fmt, size_bytes=1)
     encoder, conversion, _ = mastering.encoder_args(probe)
     assert encoder[encoder.index("-frame_size") + 1] == str(block)
@@ -1003,7 +1003,7 @@ def _samples(path: Path) -> int:
     (2, 48000, "pcm_s24le"), (61, 44100, "pcm_s16le"),
 ])
 def test_a_real_master_hands_flac_no_frame_over_the_block_size(tmp_path, seconds, rate, codec):
-    """R-2167: the chain the encoder is handed, run here, and the master's frames.
+    """#1167: the chain the encoder is handed, run here, and the master's frames.
 
     ffmpeg 6.1 cuts frames to the encoder's size itself, so the master alone
     would read clean here without the fix; the chain is read frame by frame too.

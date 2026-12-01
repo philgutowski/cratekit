@@ -318,7 +318,7 @@ def encoder_args(probe: SourceProbe) -> tuple[tuple[str, ...], str, str]:
     The conversion back to the source's rate and sample format is stated in the
     filter chain through ``aformat``, so nothing is left to negotiate (U983).
 
-    The FLAC block size is stated twice (R-2167): ``asetnsamples`` cuts every
+    The FLAC block size is stated twice (#1167): ``asetnsamples`` cuts every
     frame the chain hands the encoder to the block size, without padding the
     last, and ``-frame_size`` opens the encoder with it. loudnorm's linear mode
     hands out a first frame of about two seconds, 88184 samples at 44.1k and
