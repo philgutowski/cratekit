@@ -10,6 +10,10 @@ it: `macOS battery green at <sha>: N passed, N skipped, ruff and scan clean`,
 or `red`, its counts, each check's outcome and every failing test id. A check
 that did not succeed, or a report that is missing or unreadable, reads as red,
 never green. It always exits 0: the workflow's last step is the verdict.
+
+The counts and ids are junit's, not pytest's own summary: an error counts as a
+failure, an xfail as a skip and an xpass as a pass, and an id is the report's
+`classname::name`, which names the test but is not a path pytest accepts.
 """
 
 from __future__ import annotations

@@ -2,9 +2,13 @@ name: macOS battery
 
 # The whole battery on a GitHub macOS runner, nightly against main and on
 # demand (U1005), so the macOS verdict for a commit needs no sitting. It runs
-# CLAUDE.md's three commands exactly as a Mac does, uploads the junit report
-# and a one line summary named for the commit, and fails the run when any of
-# the three is red, which shows on the commit without blocking a pull request.
+# CLAUDE.md's three commands on a clean macOS with the tools the README names
+# (ffmpeg, rclone), prints the standing battery's one line verdict into the job
+# log, uploads it with the junit report as an artifact named for the commit,
+# and fails the run when any of the three is red, which shows on the commit
+# without blocking a pull request. The report is written OUTSIDE the checkout:
+# the scan reads untracked files, and pytest writes the runner's hostname into
+# every junit report, which the scan rightly calls a personal identifier.
 #
 # NEVER ON A PULL REQUEST: a full run on macOS is too slow and too costly to
 # pay per push, and ci.yml stays the pull request gate. It needs no secret, no
@@ -39,16 +43,27 @@ jobs:
           python-version: "3.12"
       # The repository has no lockfile, so the venv is keyed on the file that
       # declares the dependencies, and on the interpreter the venv links to.
-      - uses: actions/cache@v4
+      # Restore and save are separate steps so a red run still saves it.
+      - uses: actions/cache/restore@v4
+        id: venv
         with:
           path: .venv
           key: macos-battery-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('pyproject.toml') }}
+      # The tools the suite proves against; a test reads ffmpeg's absence as a
+      # failure on purpose (tests/_containers.py), so the runner must have it.
+      - name: Tools
+        run: brew install ffmpeg rclone
       # docs/DEVELOPING.md's Mac install, with the dev extras. The install runs
       # on a cache hit too, so the editable link names this checkout.
       - name: Install
         run: |
           [ -x .venv/bin/python ] || python3.12 -m venv .venv
           .venv/bin/pip install -e '.[dev]'
+      - uses: actions/cache/save@v4
+        if: steps.venv.outputs.cache-hit != 'true'
+        with:
+          path: .venv
+          key: ${{ steps.venv.outputs.cache-primary-key }}
       - name: Ruff
         id: ruff
         continue-on-error: true
@@ -57,8 +72,8 @@ jobs:
         id: suite
         continue-on-error: true
         run: |
-          mkdir -p macos-battery
-          .venv/bin/python -m pytest --tb=short --junitxml=macos-battery/junit.xml
+          mkdir -p "$RUNNER_TEMP/macos-battery"
+          .venv/bin/python -m pytest --tb=short --junitxml="$RUNNER_TEMP/macos-battery/junit.xml"
       - name: Scan
         id: scan
         continue-on-error: true
@@ -70,15 +85,21 @@ jobs:
           RUFF: ${{ steps.ruff.outcome }}
           SUITE: ${{ steps.suite.outcome }}
           SCAN: ${{ steps.scan.outcome }}
+        # The line goes to the job log as well, which a cloud session reads
+        # over REST (actions/jobs/<id>/logs) where the artifact is out of reach.
         run: |
-          .venv/bin/python scripts/macos_battery_summary.py macos-battery/junit.xml \
+          set -o pipefail
+          OUT="$RUNNER_TEMP/macos-battery"
+          mkdir -p "$OUT"
+          .venv/bin/python scripts/macos_battery_summary.py "$OUT/junit.xml" \
             --sha "$SHA" --ruff "$RUFF" --suite "$SUITE" --scan "$SCAN" \
-            | tee macos-battery/summary.txt >> "$GITHUB_STEP_SUMMARY"
+            | tee "$OUT/summary.txt"
+          cat "$OUT/summary.txt" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: macos-battery-${{ github.sha }}
-          path: macos-battery/
+          path: ${{ runner.temp }}/macos-battery/
           retention-days: 30
           if-no-files-found: warn
       - name: Verdict

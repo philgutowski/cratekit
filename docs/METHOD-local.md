@@ -165,12 +165,15 @@ its merge; one with a live step keeps the live step only.
 
 **The nightly macOS run** (`.github/workflows/macos-battery.yml`, U1005)
 runs the same three commands on a GitHub macOS runner against `main` every
-night, and on demand from its Actions page, and writes the line above into
-the run's summary and its `macos-battery-<sha>` artifact. It settles what a
-clean macOS settles: every test that needs no real machine. It cannot settle
-what reads this Mac (the timing calibration pinned to it, the library volume,
-the live account, rekordbox, the keychain), so a sitting reads its last verdict
-first and runs the standing battery for what it leaves. Whether a green
+night, and on demand from its Actions page, with ffmpeg and rclone
+installed, and writes the line above into its job log, its run summary and its
+`macos-battery-<sha>` artifact. It settles what a clean macOS settles: the
+tests that need no real machine. It cannot settle what reads this Mac (the
+timing calibration pinned to it, whose test fails on a runner by design, the
+library volume, the live account, rekordbox, the keychain), so its verdict
+reads red until that calibration test has its own answer, and a red line from
+it is read failure by failure, never filed whole. A sitting reads its last
+verdict on the Actions page and runs the standing battery for what it leaves. Whether a green
 nightly verdict stands in for the standing battery on a merge is Phillip's
 call at the next sitting; until then the standing battery is still run.
 

@@ -258,8 +258,9 @@ one gate a Swift change has, since no container compiles Swift: it runs when
 them merges only on its green run, and its every step must be able to pass. **The whole battery runs on a macOS runner nightly against `main`** and on
 demand, never on a pull request, by `.github/workflows/macos-battery.yml`
 (U1005): it fails on the commit it ran on without blocking anything, and its
-artifact `macos-battery-<sha>` holds the junit report and the standing
-battery's one line verdict, which a session reads instead of running it.
+job log carries the standing battery's one line verdict (a cloud session
+reads it over REST, `actions/jobs/<id>/logs`; the artifact `macos-battery-<sha>`
+with the junit report is out of the container's reach).
 
 ## Committing and merging
 

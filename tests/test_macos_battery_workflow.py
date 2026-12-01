@@ -57,15 +57,25 @@ def test_it_adds_no_skip_of_its_own(workflow):
 
 
 def test_it_reads_no_secret():
-    assert "secrets." not in WORKFLOW.read_text()
+    assert "secrets" not in WORKFLOW.read_text()
+
+
+def test_it_installs_the_tools_the_suite_proves_against(workflow):
+    runs = "\n".join(step.get("run", "") for step in _steps(workflow))
+    assert "brew install ffmpeg rclone" in runs
 
 
 def test_it_installs_the_dev_extras_and_caches_the_venv_by_dependency_digest(workflow):
     steps = _steps(workflow)
     assert any(".venv/bin/pip install -e '.[dev]'" in step.get("run", "") for step in steps)
-    cache = next(step for step in steps if step.get("uses", "").startswith("actions/cache@"))
-    assert cache["with"]["path"] == ".venv"
-    assert "hashFiles('pyproject.toml')" in cache["with"]["key"]
+    restore = next(s for s in steps if s.get("uses", "").startswith("actions/cache/restore@"))
+    assert restore["with"]["path"] == ".venv"
+    assert "hashFiles('pyproject.toml')" in restore["with"]["key"]
+    save = next(s for s in steps if s.get("uses", "").startswith("actions/cache/save@"))
+    assert save["with"]["path"] == ".venv"
+    assert save["with"]["key"] == "${{ steps.venv.outputs.cache-primary-key }}"
+    # Saved straight after the install, so a red battery still saves it.
+    assert steps.index(save) < next(i for i, s in enumerate(steps) if s.get("id") == "ruff")
 
 
 def test_it_uploads_the_report_and_summary_named_for_the_commit(workflow):
@@ -73,16 +83,40 @@ def test_it_uploads_the_report_and_summary_named_for_the_commit(workflow):
     upload = next(s for s in steps if s.get("uses", "").startswith("actions/upload-artifact@"))
     assert upload["if"] == "always()"
     assert "${{ github.sha }}" in upload["with"]["name"]
+    assert upload["with"]["path"] == "${{ runner.temp }}/macos-battery/"
     runs = "\n".join(step.get("run", "") for step in steps)
-    assert "--junitxml=macos-battery/junit.xml" in runs
-    assert "macos-battery/summary.txt" in runs
+    # Outside the checkout: the scan reads untracked files, and a junit report
+    # carries the runner's hostname.
+    assert '--junitxml="$RUNNER_TEMP/macos-battery/junit.xml"' in runs
+    summary = next(s for s in steps if s.get("name") == "Summary")
+    assert summary["if"] == "always()"
+    assert "set -o pipefail" in summary["run"]
+    assert '| tee "$OUT/summary.txt"' in summary["run"], "the line reaches the job log"
+    assert '>> "$GITHUB_STEP_SUMMARY"' in summary["run"]
+    assert '--sha "$SHA" --ruff "$RUFF" --suite "$SUITE" --scan "$SCAN"' in summary["run"]
+    assert summary["env"] == {
+        "SHA": "${{ github.sha }}",
+        "RUFF": "${{ steps.ruff.outcome }}",
+        "SUITE": "${{ steps.suite.outcome }}",
+        "SCAN": "${{ steps.scan.outcome }}",
+    }
+
+
+def test_each_check_runs_whatever_the_one_before_it_said(workflow):
+    checks = {
+        step["id"]: step for step in _steps(workflow) if step.get("id") in {"ruff", "suite", "scan"}
+    }
+    assert set(checks) == {"ruff", "suite", "scan"}
+    assert all(step["continue-on-error"] is True for step in checks.values())
 
 
 def test_a_red_check_fails_the_run(workflow):
     verdict = _steps(workflow)[-1]
     assert verdict["if"] == "always()"
-    for check in ("ruff", "suite", "scan"):
-        assert f'steps.{check}.outcome }}}}" = success' in verdict["run"]
+    expected = [
+        f'test "${{{{ steps.{check}.outcome }}}}" = success' for check in ("ruff", "suite", "scan")
+    ]
+    assert verdict["run"].strip().splitlines() == expected
 
 
 @pytest.fixture
