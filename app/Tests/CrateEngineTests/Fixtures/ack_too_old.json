@@ -1,0 +1,51 @@
+{
+  "cause": {
+    "code": 32,
+    "detail": {
+      "library": "/fixture/library",
+      "max_age_days": 5,
+      "portions": [
+        {
+          "age_seconds": 777600,
+          "completed_at": "2026-01-01T00:00:00+00:00",
+          "portion": "files",
+          "state": "known"
+        },
+        {
+          "age_seconds": 777600,
+          "completed_at": "2026-01-01T00:00:00+00:00",
+          "portion": "database",
+          "state": "known"
+        }
+      ]
+    },
+    "inner": null,
+    "message": "the app mints the backup acknowledgment only while every backup portion is under 5 days old, and the files portion is 9.0 days old; the database portion is 9.0 days old; run a backup first, or a person acknowledges from a terminal",
+    "origin": [
+      "cli"
+    ],
+    "reason": "backup-acknowledgment-backup-too-old",
+    "remediation": {
+      "doc": null,
+      "remedy": "run-backup",
+      "steps": []
+    },
+    "retryable": false,
+    "scope": "run"
+  },
+  "data": {
+    "checks": [],
+    "summary": {}
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 32,
+  "outcome": "failed",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "session.ack",
+  "warnings": []
+}

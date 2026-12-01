@@ -1,0 +1,46 @@
+{
+  "cause": {
+    "code": 30,
+    "detail": {
+      "actor": "app",
+      "expected": "digest-fixture-1",
+      "gate": "profile.set.apply",
+      "offered": "digest-fixture-2",
+      "run_id": "id-fixture-1",
+      "show": "crate run show id-fixture-1",
+      "verb": "profile.set"
+    },
+    "inner": null,
+    "message": "the answer to 'profile.set.apply' was given over the digest 'digest-fixture-1', and run id-fixture-1 offers 'digest-fixture-2', so the screen it answered is not the run's current one; nothing was recorded",
+    "origin": [
+      "gates",
+      "cli"
+    ],
+    "reason": "decision-digest-mismatch",
+    "remediation": {
+      "doc": null,
+      "remedy": null,
+      "steps": [
+        "show the gate's current screen: crate run show id-fixture-1",
+        "then answer over the digest it shows: crate run decide id-fixture-1 profile.set.apply <option> --actor app --expect-digest <digest>"
+      ]
+    },
+    "retryable": true,
+    "scope": "run"
+  },
+  "data": {
+    "checks": [],
+    "summary": {}
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 30,
+  "outcome": "failed",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "run.decide",
+  "warnings": []
+}

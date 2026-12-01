@@ -52,7 +52,8 @@ ROOT = "/fixture"
 STATE = "/fixture-state"
 
 REGENERATE_HINT = (
-    "regenerate it with REGEN=1 .venv/bin/python -m pytest tests/test_app_fixtures.py, "
+    "regenerate it with REGEN=1 .venv/bin/python -m pytest tests/test_app_fixtures.py "
+    "tests/test_app_gate_fixtures.py, "
     "read the diff, and let the app workflow read the new fixture on the pull request"
 )
 
@@ -591,6 +592,181 @@ def test_each_sync_ending_is_what_the_pass_emits(name, sync_machine, monkeypatch
         check(fixture, text, FIXTURES)
 
 
+# ---------------------------------------------------------------------------
+# The gate view (U968): ``crate run show`` on a gate of another verb, a cut
+# screen and a missing one, ``run decide --actor app`` refused because the
+# offer moved or the continued verb found it stale, and ``session ack --as
+# app`` minted and refused too old. The
+# landing at each verdict is ``tests/test_app_gate_fixtures.py``'s, since the
+# native landing's fixtures share this file's names.
+# ---------------------------------------------------------------------------
+
+#: A digest as a plan or a file is bound by: a plan's sixteen hex digits, a
+#: file's sixty four, either under ``sha256:``, put in fixed form in order.
+DIGEST = r"(?<![0-9a-f])(?:sha256:)?(?:[0-9a-f]{64}|[0-9a-f]{16})(?![0-9a-f])"
+DIGEST_FIXTURE = "digest-fixture-{}"
+#: The row a landing's playlist would be given, which rekordbox's ids make random.
+PLAYLIST_ROW = r"\(row [0-9]+\)"
+#: An instant as a verb writes one off the real clock: a record's, a screen's, an ack's.
+INSTANT_TEXT = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\+00:00|Z)"
+TO_SLIM = ["profile", "set", "slim"]
+
+
+def gate_fixed(document: dict[str, Any], places: dict[Path, str]) -> dict[str, Any]:
+    """``document`` in :func:`sync_fixed`'s form, its digests and every instant too.
+
+    An age is kept to the whole day, since the ages read the real clock.
+    """
+    import re
+
+    text = json.dumps(sync_fixed(document, document["run_id"], places))
+    seen: dict[str, str] = {}
+    for found in re.findall(DIGEST, text):
+        seen.setdefault(found, DIGEST_FIXTURE.format(len(seen) + 1))
+    for real, name in seen.items():
+        text = text.replace(real, name)
+    text = re.sub(INSTANT_TEXT, INSTANT, text)
+    # A playlist the plan would mint takes a random row id.
+    text = re.sub(PLAYLIST_ROW, "(row 1)", text)
+    text = re.sub(
+        r'"age_seconds": ([0-9.]+)',
+        lambda match: f'"age_seconds": {round(float(match.group(1)) / 86400) * 86400}', text)
+    return json.loads(text)
+
+
+def _profile_at_its_gate() -> str:
+    """``profile set slim`` left at its gate, its run id."""
+    document = emitted(TO_SLIM)
+    assert document["cause"]["reason"] == "decision-required", document
+    return document["run_id"]
+
+
+def _shown(run_id: str) -> dict[str, Any]:
+    document = emitted(["run", "show", run_id])
+    assert document["data"]["summary"]["gate"] is not None, document
+    return document
+
+
+def run_show_other_verb(library: Path) -> dict[str, Any]:
+    document = _shown(_profile_at_its_gate())
+    gate = document["data"]["summary"]["gate"]
+    assert (gate["name"], gate["explicit"], gate["writes_database"]) == (
+        "profile.set.apply", False, False), gate
+    return document
+
+
+def run_show_missing(library: Path) -> dict[str, Any]:
+    """A run kept before screens were, so ``run show`` names the command that shows it."""
+    run_id = _profile_at_its_gate()
+    record = json.loads(gates.run_path(run_id).read_text())
+    del record["screens"]
+    gates.run_path(run_id).write_text(json.dumps(record))
+    document = _shown(run_id)
+    assert document["data"]["summary"]["gate"]["screen_missing"], document
+    return document
+
+
+def run_show_cut(library: Path) -> dict[str, Any]:
+    """A database writer's run left at its gate over a plan past the screen's limit."""
+    from tests.test_run_show_gate import _saved_cut_run
+
+    run_id, _owner = _saved_cut_run()
+    document = _shown(run_id)
+    gate = document["data"]["summary"]["gate"]
+    assert gate["cut"] and gate["writes_database"] is True, gate
+    return document
+
+
+def decide_moved(library: Path) -> dict[str, Any]:
+    """The app's answer over a digest the run no longer offers: refused, nothing recorded."""
+    run_id = _profile_at_its_gate()
+    document = emitted([
+        "--progress", "json", "run", "decide", run_id, "profile.set.apply", "apply",
+        "--actor", "app", "--expect-digest", "sha256:" + "0" * 64, "--continue",
+    ])
+    assert document["cause"]["reason"] == "decision-digest-mismatch", document
+    assert not gates.load(run_id).decisions, "the refused answer was recorded"
+    return document
+
+
+def decide_stale(library: Path) -> dict[str, Any]:
+    """The app's answer over the digest shown, recorded, then the continued verb finds the plan moved."""
+    from tests.test_app_answers_a_gate import _switch_off_by_hand
+
+    before = config.load().to_toml_dict()
+    run_id = _profile_at_its_gate()
+    shown = _shown(run_id)["data"]["summary"]["gate"]["digest"]
+    _switch_off_by_hand("analysis")
+    document = emitted([
+        "--progress", "json", "run", "decide", run_id, "profile.set.apply", "apply",
+        "--actor", "app", "--expect-digest", shown, "--continue",
+    ])
+    # The machine as it was, so a second run moves the plan the same way.
+    config.save(config.from_dict(before))
+    config.reset_cache()
+    assert document["cause"]["reason"] == "decision-stale", document
+    return document
+
+
+def _ack(ages: timedelta) -> dict[str, Any]:
+    """``session ack --as app`` with both backups that old, on the library's volume."""
+    with pytest.MonkeyPatch.context() as patch:
+        _mounts.recorded_volume(patch, config.load().library.root, doctor_machines.VOLUME)
+        cfg = config.load()
+        from cratekit.core import session
+
+        # Each mint is a first one, never one that finds the last still valid.
+        session.ack_path(cfg).unlink(missing_ok=True)
+        now = datetime.now(timezone.utc)
+        for portion in (backup_facts.Portion.FILES, backup_facts.Portion.DATABASE):
+            backup_facts.record(
+                cfg, portion, completed_at=now - ages, destination="/backups/fixture")
+        return emitted(["session", "ack", "--as", "app"])
+
+
+def ack_minted(library: Path) -> dict[str, Any]:
+    document = _ack(DAY)
+    summary = document["data"]["summary"]
+    assert (summary["recorded"], summary["decided_by"]) == (True, "app"), document
+    return document
+
+
+def ack_too_old(library: Path) -> dict[str, Any]:
+    document = _ack(9 * DAY)
+    assert document["cause"]["reason"] == "backup-acknowledgment-backup-too-old", document
+    assert document["cause"]["remediation"]["remedy"] == "run-backup", document
+    return document
+
+
+GATE_SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
+    "run_show_other_verb": run_show_other_verb,
+    "run_show_missing": run_show_missing,
+    "run_show_cut": run_show_cut,
+    "decide_moved": decide_moved,
+    "decide_stale": decide_stale,
+    "ack_minted": ack_minted,
+    "ack_too_old": ack_too_old,
+}
+
+
+@pytest.mark.parametrize("name", sorted(GATE_SCENARIOS))
+def test_each_gate_fixture_is_what_its_verb_emits(name, machine, places):
+    text = text_of(gate_fixed(GATE_SCENARIOS[name](machine), places))
+    if os.environ.get("REGEN") == "1":
+        (FIXTURES / f"{name}.json").write_text(text, encoding="utf-8")
+    check(name, text, FIXTURES)
+
+
+@pytest.mark.parametrize("name", sorted(GATE_SCENARIOS))
+def test_a_gate_fixture_holds_no_value_that_differs_per_run(name, machine, places):
+    """Two runs give one text, naming no temporary root, so the fixed form is whole."""
+    first = text_of(gate_fixed(GATE_SCENARIOS[name](machine), places))
+    second = text_of(gate_fixed(GATE_SCENARIOS[name](machine), places))
+    assert first == second
+    for path in places:
+        assert str(path) not in first and str(path.resolve()) not in first, path
+
+
 def check(name: str, text: str, directory: Path) -> None:
     """Fail unless the fixture ``name`` in ``directory`` holds exactly ``text``."""
     path = directory / f"{name}.json"
@@ -616,7 +792,9 @@ def test_the_fixtures_are_the_scenarios_and_nothing_else():
     A hidden file, the .DS_Store Finder leaves, is no fixture and is passed over.
     """
     listed = [path for path in FIXTURES.iterdir() if not path.name.startswith(".")]
-    written = [*SCENARIOS, *SYNC_ENDINGS, SYNC_STREAM]
+    from tests.test_app_gate_fixtures import LANDINGS
+
+    written = [*SCENARIOS, *SYNC_ENDINGS, SYNC_STREAM, *GATE_SCENARIOS, *LANDINGS]
     assert sorted(path.stem for path in listed) == sorted(written), listed
     assert all(path.suffix == ".json" for path in listed), listed
 
