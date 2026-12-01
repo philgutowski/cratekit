@@ -1402,7 +1402,8 @@ The swipe app (idea #1148) is being built. Its first piece is where the
 answers land: with the `swipe` module on, a batch of answers a phone gave is
 recorded, and listed by where each stands, and a phone is dealt its next
 tracks. Recording an answer changes nothing in rekordbox; only `crate swipe
-apply`, behind its gate, acts on a dislike or a favorite. The module is on in
+apply`, behind its gate, acts on a dislike, a favorite or a genre chosen. The
+module is on in
 the `full` profile, or set `modules.swipe = true` in the configuration.
 
 ```bash
