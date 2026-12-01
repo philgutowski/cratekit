@@ -261,7 +261,9 @@ KEBAB_LITERALS = {
         'source-unsupported',
         'staging-held',  # 2026-11-21, U293
         'swipe-batch-invalid',  # 2026-12-01, U985
+        'swipe-phone-unknown',  # 2026-12-01, U993
         'swipe-playlist-unknown',  # 2026-12-01, U986
+        'swipe-serve-unavailable',  # 2026-12-01, U993
         'swipe-store-unusable',  # 2026-12-01, U985
         'sync-artifacts-unusable',
         'sync-mark-record-unusable',

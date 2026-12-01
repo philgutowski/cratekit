@@ -39,7 +39,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, quote, unquote, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from cratekit.cli.output import timestamp
 from cratekit.core import active_taxonomy, config
@@ -79,6 +79,10 @@ _WEB_TYPES = {
     ".svg": "image/svg+xml",
 }
 _MEDIA = {clips.CLIP_SUFFIX: "audio/mp4", clips.COVER_SUFFIX: "image/jpeg"}
+
+#: A row id a clip's address may carry, as rekordbox's are. A row whose id is
+#: anything else is not dealt, so no address is ever escaped or unescaped.
+_PLAIN_ROW = re.compile(r"[0-9A-Za-z_-]{1,64}")
 
 #: The error codes a reply carries; a refusal from an engine carries its own.
 TOKEN_REFUSED = "swipe-token-refused"
@@ -140,14 +144,19 @@ def _whole(query: Mapping[str, list[str]], name: str, default: int, top: int) ->
     return int(text)
 
 
-def cached(folder: Path, content_id: str, which: str) -> Path | None:
+def cached(folder: Path, content_id: str, which: str,
+           index: Mapping[str, Mapping[str, Any]] | None = None) -> Path | None:
     """The clip or cover the cache's index names for a row, or None.
 
     Only the file the index names, and only when it resolves to a file directly
     inside the cache folder: never a path made from the row or the address, and
-    never one a separator, a parent hop or a link takes anywhere else.
+    never one a separator, a parent hop or a link takes anywhere else. A row
+    whose id is not plain has none. ``index``, when given, is the index already
+    read, so a deal reads it once.
     """
-    entry = clips.read_index(folder).get(content_id)
+    if not _PLAIN_ROW.fullmatch(content_id):
+        return None
+    entry = (clips.read_index(folder) if index is None else index).get(content_id)
     named = entry.get(which) if entry else None
     if not isinstance(named, str) or not named or Path(named).name != named:
         return None
@@ -250,7 +259,7 @@ class App:
             if path.startswith(name):
                 if method != "GET":
                     return _error(405, REQUEST_INVALID, f"{name} takes GET only")
-                return self._file(unquote(path[len(name):]), which)
+                return self._file(path[len(name):], which)
         return _error(404, NOT_FOUND, f"there is no route {PREFIX}{path}")
 
     # ── the routes ───────────────────────────────────────────────────────────
@@ -285,18 +294,19 @@ class App:
         playlist = query.get("playlist", [None])[-1]
         if playlist is not None and not playlist.strip():
             raise _bad("playlist names a playlist id, or is left out")
+        index = clips.read_index(self.folder)
         items, left = deal_cli.deal_items(
             self.cfg, phone, count=count, playlist=playlist, seed=None,
-            keep=lambda content_id: cached(self.folder, content_id, "clip") is not None,
+            keep=lambda content_id: cached(self.folder, content_id, "clip", index) is not None,
         )
         tracks = []
         for item in items:
             row = item["content_id"]
-            cover = cached(self.folder, row, "cover")
+            cover = cached(self.folder, row, "cover", index)
             tracks.append({
                 **item,
-                "clip": f"{PREFIX}/clip/{quote(row, safe='')}",
-                "cover": f"{PREFIX}/cover/{quote(row, safe='')}" if cover else None,
+                "clip": f"{PREFIX}/clip/{row}",
+                "cover": f"{PREFIX}/cover/{row}" if cover else None,
             })
         return _reply(200, {"left": left, "tracks": tracks})
 
@@ -378,6 +388,9 @@ class _Handler(BaseHTTPRequestHandler):
 
     server_version = "cratekit"
     sys_version = ""
+    #: Seconds a connection may sit idle before it is dropped, so a client that
+    #: never finishes a request cannot hold a thread for ever.
+    timeout = 30
 
     def _dispatch(self, method: str) -> None:
         app: App = self.server.app  # type: ignore[attr-defined]

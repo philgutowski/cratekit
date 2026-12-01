@@ -240,7 +240,9 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'soft-delete-marker-unreadable',
     'staging-held',  # 2026-11-21, U293: one pass stages at a time.
     'swipe-batch-invalid',  # 2026-12-01, U985: a phone's batch refused whole.
+    'swipe-phone-unknown',  # 2026-12-01, U993: a revoke named no paired phone.
     'swipe-playlist-unknown',  # 2026-12-01, U986: a deal named no live playlist.
+    'swipe-serve-unavailable',  # 2026-12-01, U993: the loopback port was taken.
     'swipe-store-unusable',  # 2026-12-01, U985: the swipe answers store.
     'sync-artifacts-unusable',
     'sync-mark-record-unusable',
