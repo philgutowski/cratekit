@@ -22,6 +22,9 @@ final class SwipeModel: ObservableObject {
         Task { await refresh() }
     }
 
+    /// The service and the phones, as the menu's summary reads them.
+    var facts: PhoneFacts { PhoneFacts(service: state.service, phones: state.phones) }
+
     func refresh() async { state = await panel.refresh() }
     func install() async { state = await panel.install() }
     func restart() async { state = await panel.restart() }
@@ -63,7 +66,7 @@ struct SwipeMenuView: View {
             case .value(let phones):
                 if phones.isEmpty { Text("No phone paired") }
                 ForEach(phones, id: \.phone) { phone in
-                    Menu(PhoneList.line(phone, waiting: waiting)) {
+                    Menu(PhoneList.line(phone, waiting: waiting, now: Date())) {
                         Toggle("Never removes", isOn: Binding(
                             get: { phone.neverRemoves },
                             set: { on in Task { await model.setNeverRemoves(phone.phone, on) } }))

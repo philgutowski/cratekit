@@ -1,0 +1,617 @@
+import Foundation
+
+/// The menu as Phillip reads it at a glance (U1041): a plain verdict, up to
+/// three things that need him, one short line each for the library, sync and
+/// the phones, gates idle past the retire age in an Older submenu, and every
+/// detail one step away in the Cratekit window. No verb, gate, job or run id,
+/// phone id, ISO time or flag reaches a title here; the window keeps them.
+public struct MenuSummary: Equatable, Sendable {
+    /// How the verdict reads, which sets the icon.
+    public enum Tone: Equatable, Sendable {
+        case reading
+        case good
+        case working
+        case needsYou
+        case problem
+    }
+
+    public let verdict: String
+    public let tone: Tone
+    /// How many things wait on a person, the icon's count.
+    public let count: Int
+    /// Most urgent first, at most `MenuSummary.needsYouLimit`.
+    public let needsYou: [MenuAction]
+    public let library: String
+    public let sync: String
+    /// Whether the Sync item may start a pass.
+    public let syncEnabled: Bool
+    public let phones: String
+    /// The address a phone reaches the swipe service at, for Copy phone address.
+    public let phoneAddress: String?
+    /// The night pass's stop in words, nil unless it stopped or was refused.
+    public let night: MenuAction?
+    public let older: [OlderGate]
+
+    public static let needsYouLimit = 3
+    /// About 360 points of menu text, at the menu's 13 point system font.
+    public static let titleLimit = 56
+    /// What `Open Cratekit...`, Refresh and Quit add to the count of items.
+    static let fixedItems = 3
+
+    /// Every title the menu shows at its top level, in order, for the tests
+    /// that read the menu without a screen.
+    public var titles: [String] {
+        var made = [verdict] + needsYou.map(\.title) + [library, sync, phones]
+        if let night { made.append(night.title) }
+        if !older.isEmpty { made.append(Self.olderTitle(older.count)) }
+        return made
+    }
+
+    /// Top level items, the fixed ones counted.
+    public var itemCount: Int { titles.count + Self.fixedItems }
+
+    public static func olderTitle(_ count: Int) -> String { "Older (\(count))" }
+
+    /// The SF Symbol the menu bar draws for this summary, a shape per tone.
+    public var symbolName: String {
+        switch tone {
+        case .reading: return "ellipsis.circle"
+        case .good: return "checkmark.circle"
+        case .working: return "arrow.triangle.2.circlepath"
+        case .needsYou: return "hand.raised"
+        case .problem: return "xmark.octagon"
+        }
+    }
+
+    /// The count beside the icon, nil when nothing waits on a person.
+    public var badge: String? { count > 0 ? String(count) : nil }
+
+    /// What the icon says to a screen reader and in its tooltip.
+    public var label: String { "Cratekit: \(verdict)" }
+}
+
+/// What a menu item opens.
+public enum MenuTarget: Equatable, Sendable {
+    /// The gate window on this run's gate.
+    case gate(runId: String)
+    /// The backup acknowledgment a pass stopped at.
+    case acknowledgment(passRun: String?)
+    /// The Cratekit window, at a section.
+    case window(DetailSection)
+}
+
+/// One item that does something.
+public struct MenuAction: Equatable, Sendable {
+    public let title: String
+    public let target: MenuTarget
+
+    public init(_ title: String, _ target: MenuTarget) {
+        self.title = title
+        self.target = target
+    }
+}
+
+/// A gate idle past the retire age, in the Older submenu.
+public struct OlderGate: Equatable, Sendable {
+    public let runId: String
+    public let gate: String
+    /// Its plain name and how long it has waited, as the submenu shows it.
+    public let title: String
+    /// Its plain name alone.
+    public let name: String
+    /// How long it has waited, in words.
+    public let age: String
+    public let writesDatabase: Bool
+    /// Only a gate that offers `abort` is dismissed; another is only opened.
+    public let dismissable: Bool
+
+    /// The confirm's question, naming what is abandoned.
+    public var dismissQuestion: String { "Dismiss the \(name.lowercased())?" }
+
+    /// The confirm's detail.
+    public var dismissDetail: String {
+        let writes = writesDatabase
+            ? "Nothing it planned is written to the library."
+            : "Nothing it planned is written."
+        return "It has waited \(age). Dismissing answers abort as the app, so this run stops here. "
+            + writes + " A new run asks again."
+    }
+}
+
+/// The swipe service and the phones as the summary reads them, from the
+/// app's swipe panel. Nil fields are not read yet.
+public struct PhoneFacts: Equatable, Sendable {
+    public let service: Loaded<ServiceReading>
+    public let phones: Loaded<[PairedPhone]>
+
+    public init(service: Loaded<ServiceReading>, phones: Loaded<[PairedPhone]>) {
+        self.service = service
+        self.phones = phones
+    }
+
+    public static let notYet = PhoneFacts(service: .notYet, phones: .notYet)
+}
+
+extension MenuSummary {
+    /// The summary of what the app knows at `now`. `syncRunning` is the app's
+    /// own pass; `pending` is an action the app's last pass left, the backup
+    /// acknowledgment, put first.
+    public static func of(
+        _ state: StatusState,
+        phones: PhoneFacts = .notYet,
+        syncRunning: Bool = false,
+        pending: [MenuAction] = [],
+        now: Date = Date()
+    ) -> MenuSummary {
+        guard let reading = state.current else {
+            let failed = state.failure != nil
+            return MenuSummary(
+                verdict: failed ? "Status could not be read" : "Reading status",
+                tone: failed ? .problem : .reading,
+                count: 0,
+                needsYou: failed ? [MenuAction("Show the problem...", .window(.needsYou))] : [],
+                library: "Library: not read yet",
+                sync: syncRunning ? "Sync: running" : "Sync: waiting for status",
+                syncEnabled: false,
+                phones: phonesLine(phones),
+                phoneAddress: phones.service.value?.address,
+                night: nil,
+                older: [])
+        }
+        return of(reading.glance, phones: phones, syncRunning: syncRunning,
+                  pending: pending, availability: SyncAvailability.of(state), now: now)
+    }
+
+    static func of(
+        _ glance: Glance,
+        phones: PhoneFacts,
+        syncRunning: Bool,
+        pending: [MenuAction],
+        availability: SyncAvailability,
+        now: Date
+    ) -> MenuSummary {
+        var problems = unreadableCount(glance)
+        if case .unknown = glance.attention { problems += 1 }
+        if case .value(let ages) = glance.backup,
+           [ages.files, ages.database].contains(where: { $0.state == .recordedInTheFuture }) {
+            problems += 1
+        }
+        // A fail the summary cannot place is still a problem, never All good.
+        if glance.attention == .fail && problems == 0 { problems = 1 }
+
+        let swipes = swipesWaitingOnAPerson(glance.swipe)
+        let (recent, older) = gates(glance.gates, at: now)
+        // From the ages themselves, as Sync reads them: the glance ranks a gate
+        // or a running job above backup-due, and an old gate must not hide it.
+        let backupDue = isBackupDue(glance.backup)
+
+        var counts: [String] = []
+        if problems > 0 { counts.append(count(problems, "problem")) }
+        if let swipes { counts.append(count(swipes.count, "swipe")) }
+        if !recent.isEmpty { counts.append(count(recent.count, "approval")) }
+        if backupDue { counts.append("a backup") }
+        counts += pending.isEmpty ? [] : ["a backup acknowledgment"]
+
+        var actions = pending
+        if problems > 0 {
+            actions.append(MenuAction(
+                problems == 1 ? "Show the problem..." : "Show \(problems) problems...", .window(.needsYou)))
+        }
+        if let swipes { actions.append(MenuAction(swipes.title, .window(.phones))) }
+        actions += recent
+        if backupDue { actions.append(MenuAction(backupTitle(glance.backup), .window(.library))) }
+        actions = Array(distinct(actions.map { MenuAction(clip($0.title), $0.target) })
+            .prefix(needsYouLimit))
+
+        let waiting = problems + (swipes?.count ?? 0) + recent.count + (backupDue ? 1 : 0) + pending.count
+        let verdict: String
+        let tone: Tone
+        if !counts.isEmpty {
+            verdict = clip("Needs you: " + counts.joined(separator: ", "))
+            tone = problems > 0 ? .problem : .needsYou
+        } else if syncRunning || isJobRunning(glance.jobsRunning) {
+            verdict = "Working: a job is running"
+            tone = .working
+        } else {
+            verdict = "All good"
+            tone = .good
+        }
+
+        let (syncText, enabled) = syncLine(glance, availability: availability, running: syncRunning)
+        return MenuSummary(
+            verdict: verdict,
+            tone: tone,
+            count: waiting,
+            needsYou: actions,
+            library: clip(libraryLine(glance)),
+            sync: clip(syncText),
+            syncEnabled: enabled,
+            phones: clip(phonesLine(phones)),
+            phoneAddress: phones.service.value?.address,
+            night: nightAction(glance.night),
+            older: older)
+    }
+
+    // MARK: needs you
+
+    static func unreadableCount(_ glance: Glance) -> Int {
+        var found = glance.otherUnreadable.count
+        if case .unreadable = glance.backup { found += 1 }
+        if case .unreadable = glance.rekordbox { found += 1 }
+        if case .unreadable = glance.jobsRunning { found += 1 }
+        if case .unreadable = glance.gates { found += 1 }
+        if case .unreadable? = glance.night { found += 1 }
+        if case .unreadable = glance.swipe { found += 1 }
+        if case .value(let items) = glance.gates {
+            found += items.filter { if case .unreadable = $0 { return true } else { return false } }.count
+        }
+        return found
+    }
+
+    /// A phone's answers that wait on a person, and the action for them; nil
+    /// when none wait or the next sync applies them.
+    static func swipesWaitingOnAPerson(_ swipe: Readable<SwipeFacts>) -> (count: Int, title: String)? {
+        guard case .value(let facts) = swipe else { return nil }
+        let total = facts.waiting.values.reduce(0, +)
+        guard total > 0 else { return nil }
+        let some = count(total, "swipe")
+        switch facts.reason {
+        case .none:
+            return nil
+        case .needsPerson:
+            return (total, "Review \(some)...")
+        case .rekordboxOpen:
+            return (total, "Quit rekordbox to apply \(some)...")
+        case .backupStale:
+            return (total, "Back up to apply \(some)...")
+        case .unrecognised:
+            return (total, "See why \(some) wait...")
+        }
+    }
+
+    /// The waiting gates as actions, newest first, and those idle past the
+    /// retire age as older gates, oldest first.
+    static func gates(_ gates: Readable<[GateItem]>, at now: Date) -> ([MenuAction], [OlderGate]) {
+        guard case .value(let items) = gates else { return ([], []) }
+        let found = items.compactMap { item -> WaitingGate? in
+            if case .gate(let one) = item { return one }
+            return nil
+        }
+        let ages = Dictionary(found.map { ($0.runId, seconds(since: $0.since, at: now)) },
+                              uniquingKeysWith: { first, _ in first })
+        let byAge = { (gate: WaitingGate) -> Int in ages[gate.runId].flatMap { $0 } ?? 0 }
+        let recent = found.filter { !$0.old }.sorted { byAge($0) < byAge($1) }
+        let old = found.filter(\.old).sorted { byAge($0) > byAge($1) }
+        let actions = recent.map { gate -> MenuAction in
+            let age = ages[gate.runId].flatMap { $0 }.map { "started \(ago($0))" } ?? "waiting"
+            return MenuAction("\(gateName(gate)) (\(age))...", .gate(runId: gate.runId))
+        }
+        let titled = told(actions, recent)
+        let older = old.map { gate -> OlderGate in
+            let age = ages[gate.runId].flatMap { $0 }.map(span) ?? "an unknown time"
+            return OlderGate(
+                runId: gate.runId, gate: gate.gate,
+                title: clip("\(gateName(gate)), \(age)"), name: gateName(gate), age: age,
+                writesDatabase: gate.writesDatabase,
+                dismissable: gate.options.contains(dismissOption))
+        }
+        return (titled, distinctOlder(older))
+    }
+
+    /// The answer Dismiss sends.
+    public static let dismissOption = "abort"
+
+    /// A gate's plain name: the engine's, else a word that names no verb.
+    static func gateName(_ gate: WaitingGate) -> String {
+        guard let title = gate.title, !title.isEmpty else { return "Approval" }
+        return title
+    }
+
+    /// Gate actions whose titles would be alike, told apart by what they
+    /// would write.
+    static func told(_ actions: [MenuAction], _ gates: [WaitingGate]) -> [MenuAction] {
+        let titles = actions.map(\.title)
+        return zip(actions, gates).map { action, gate in
+            guard titles.filter({ $0 == action.title }).count > 1 else { return action }
+            let what = gate.writesDatabase ? ", writes library" : ", no writes"
+            let title = action.title.replacingOccurrences(of: ")...", with: "\(what))...")
+            return MenuAction(title, action.target)
+        }
+    }
+
+    /// Titles made unique: any still alike are numbered, so two items never read the same.
+    static func distinct(_ actions: [MenuAction]) -> [MenuAction] {
+        let unique = numbered(actions.map(\.title))
+        return zip(actions, unique).map { MenuAction($1, $0.target) }
+    }
+
+    static func distinctOlder(_ older: [OlderGate]) -> [OlderGate] {
+        let unique = numbered(older.map(\.title))
+        return zip(older, unique).map { gate, title in
+            OlderGate(runId: gate.runId, gate: gate.gate, title: title, name: gate.name,
+                      age: gate.age, writesDatabase: gate.writesDatabase, dismissable: gate.dismissable)
+        }
+    }
+
+    static func numbered(_ titles: [String]) -> [String] {
+        var seen: [String: Int] = [:]
+        return titles.map { title in
+            let times = titles.filter { $0 == title }.count
+            guard times > 1 else { return title }
+            seen[title, default: 0] += 1
+            let mark = " \(seen[title]!) of \(times)"
+            let opener = title.hasSuffix("...")
+            let body = opener ? String(title.dropLast(3)) : title
+            let room = titleLimit - mark.count - (opener ? 3 : 0)
+            return clip(body, limit: room) + mark + (opener ? "..." : "")
+        }
+    }
+
+    /// A job running, read from the jobs, since the glance ranks a gate above
+    /// one and an old gate must not hide it.
+    static func isJobRunning(_ jobs: Readable<[RunningJob]>) -> Bool {
+        if case .value(let found) = jobs { return !found.isEmpty }
+        return false
+    }
+
+    /// A backup five days old or more, or of an age not known, never one
+    /// recorded ahead of now, which is a problem of its own.
+    static func isBackupDue(_ backup: Readable<BackupAges>) -> Bool {
+        guard case .value(let ages) = backup else { return false }
+        return [ages.files, ages.database].contains { portion in
+            switch portion.state {
+            case .recordedInTheFuture: return false
+            case .known: return (portion.ageSeconds ?? backupDueSeconds) >= backupDueSeconds
+            default: return true
+            }
+        }
+    }
+
+    static func backupTitle(_ backup: Readable<BackupAges>) -> String {
+        guard case .value(let ages) = backup, let oldest = oldestAge(ages) else {
+            return "Make a backup..."
+        }
+        return "Make a backup (the last is \(MenuSummary.span(oldest)) old)..."
+    }
+
+    // MARK: status lines
+
+    static func oldestAge(_ ages: BackupAges) -> Int? {
+        let known = [ages.files, ages.database].compactMap { $0.state == .known ? $0.ageSeconds : nil }
+        return known.count == 2 ? known.max() : nil
+    }
+
+    static func libraryLine(_ glance: Glance) -> String {
+        let backups: String
+        switch glance.backup {
+        case .unreadable:
+            backups = "backups could not be read"
+        case .value(let ages):
+            if [ages.files, ages.database].contains(where: { $0.state == .neverRecorded }) {
+                backups = "no backup recorded"
+            } else if let oldest = oldestAge(ages) {
+                backups = "backups \(StatusMenu.days(oldest)) old"
+            } else {
+                backups = "backup age unknown"
+            }
+        }
+        let rekordbox: String
+        switch glance.rekordbox {
+        case .value(.closed): rekordbox = "rekordbox closed"
+        case .value(.open): rekordbox = "rekordbox open"
+        case .value(.unknown), .value(.unrecognised), .unreadable: rekordbox = "rekordbox unknown"
+        }
+        return "Library: \(backups), \(rekordbox)"
+    }
+
+    /// The Sync item: its words and whether it starts a pass. Its reason is
+    /// said in words; the window keeps the ids.
+    static func syncLine(_ glance: Glance, availability: SyncAvailability, running: Bool) -> (String, Bool) {
+        if running { return ("Sync: running", false) }
+        guard case .unavailable = availability else { return ("Sync now", true) }
+        // The order SyncAvailability.of checks in, so the words say its reason.
+        switch glance.jobsRunning {
+        case .unreadable: return ("Sync: waiting, the jobs could not be read", false)
+        case .value(let jobs) where !jobs.isEmpty:
+            let backup = jobs.contains { $0.verb.hasPrefix("backup") }
+            return (backup ? "Sync: waiting for the backup to finish" : "Sync: waiting for a job to finish", false)
+        case .value: break
+        }
+        switch glance.gates {
+        case .unreadable: return ("Sync: waiting, the gates could not be read", false)
+        case .value(let items) where !items.isEmpty: return ("Sync: waiting for an answer", false)
+        case .value: break
+        }
+        switch glance.rekordbox {
+        case .value(.open): return ("Sync: waiting for rekordbox to quit", false)
+        case .value(.closed): break
+        default: return ("Sync: waiting to know rekordbox is closed", false)
+        }
+        switch glance.backup {
+        case .unreadable: return ("Sync: waiting, the backups could not be read", false)
+        case .value: return ("Sync: waiting for a backup", false)
+        }
+    }
+
+    static func phonesLine(_ facts: PhoneFacts) -> String {
+        let service: String
+        switch facts.service {
+        case .notYet: service = "service not read yet"
+        case .problem: service = "service could not be read"
+        case .value(let reading):
+            switch reading.state {
+            case .answering: service = reading.problems.isEmpty ? "service on" : "service on, needs a reinstall"
+            case .stopped: service = "service stopped"
+            case .notInstalled: service = "service not installed"
+            }
+        }
+        switch facts.phones {
+        case .value(let phones): return "Phones: \(service), \(phones.count) paired"
+        case .problem: return "Phones: \(service), phones could not be read"
+        case .notYet: return "Phones: \(service)"
+        }
+    }
+
+    /// A night pass that stopped or was refused, in words, opening the window.
+    static func nightAction(_ night: Readable<NightPass>?) -> MenuAction? {
+        guard case .value(let pass)? = night,
+              pass.outcome == "stopped" || pass.outcome == "refused" else { return nil }
+        let verb = pass.outcome == "stopped" ? "stopped" : "was refused"
+        let cause = plainNight(pass.line).map { ": \($0)" } ?? ""
+        return MenuAction(clip("Night pass \(verb)\(cause)"), .window(.sync))
+    }
+
+    /// The cause in the night record's line, `night of <date>: stopped,
+    /// <reason>: <message>; <spend>; <next>`: its first clause's last part,
+    /// flags, ids and instants left out, lower cased at its start so it reads
+    /// after a colon.
+    static func plainNight(_ line: String) -> String? {
+        let clause = line.split(separator: ";", maxSplits: 1).first.map(String.init) ?? line
+        let message = clause.components(separatedBy: ": ").last ?? clause
+        // A cause is shown only when every word of it is plain: one that names a
+        // verb, an id, a flag or a value as code is left to the window.
+        let words = message.split(separator: " ").map(String.init)
+        let plain = !words.isEmpty && !words.contains(where: looksInternal)
+            && !message.contains("crate ") && message.rangeOfCharacter(from: CharacterSet(charactersIn: "()'\"`[]{}=")) == nil
+            && !["so", "and", "but", "or", "because"].contains(words[0].lowercased())
+        guard plain else { return nil }
+        var said = message
+        while let last = said.last, ",;:(".contains(last) { said.removeLast() }
+        guard let first = said.first else { return nil }
+        return first.lowercased() + said.dropFirst()
+    }
+
+    // MARK: words
+
+    /// Whether a word is an id, a flag, a path or an instant, which the menu never shows.
+    public static func looksInternal(_ word: String) -> Bool {
+        let bare = word.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:()\"'`"))
+        if bare.hasPrefix("-") && bare.count > 1 { return true }
+        if bare.contains("/") || bare.contains("_") { return true }
+        if bare.range(of: #"^\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil { return true }
+        if bare.range(of: #"^[a-z]+\.[a-z][a-z.-]*$"#, options: .regularExpression) != nil { return true }
+        // A run, job or phone id: letters and digits run together past a word's length.
+        if bare.range(of: #"^[A-Za-z]*-?[0-9a-f]{6,}"#, options: .regularExpression) != nil,
+           bare.rangeOfCharacter(from: .decimalDigits) != nil {
+            return true
+        }
+        return false
+    }
+
+    /// `text` within the title limit, cut at a word with an ellipsis; an
+    /// opener keeps its closing `...`.
+    public static func clip(_ text: String, limit: Int = titleLimit) -> String {
+        guard text.count > limit else { return text }
+        let opener = text.hasSuffix("...")
+        let body = opener ? String(text.dropLast(3)) : text
+        let room = limit - (opener ? 3 : 0) - 1
+        var cut = String(body.prefix(room))
+        if let space = cut.lastIndex(of: " ") { cut = String(cut[..<space]) }
+        while let last = cut.last, ",;:(".contains(last) { cut.removeLast() }
+        return cut + "\u{2026}" + (opener ? "..." : "")
+    }
+
+    static func count(_ number: Int, _ unit: String) -> String {
+        number == 1 ? "1 \(unit)" : "\(number) \(unit)s"
+    }
+
+    /// Seconds from an ISO instant to `now`, nil when it cannot be read.
+    public static func seconds(since: String, at now: Date) -> Int? {
+        // Any fraction of a second dropped first, since crate writes six digits.
+        let whole = since.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
+        guard let start = ISO8601DateFormatter().date(from: whole) else { return nil }
+        return max(0, Int(now.timeIntervalSince(start)))
+    }
+
+    /// A relative time, "2 h ago" or "just now".
+    public static func ago(_ seconds: Int) -> String {
+        seconds < 60 ? "just now" : "\(span(seconds)) ago"
+    }
+
+    /// A span of time in the menu's short form: "5 min", "2 h", "1 day", "31 days".
+    public static func span(_ seconds: Int) -> String {
+        if seconds < 60 { return "under a minute" }
+        if seconds < 3_600 { return "\(seconds / 60) min" }
+        if seconds < 86_400 { return "\(seconds / 3_600) h" }
+        return count(seconds / 86_400, "day")
+    }
+}
+
+/// The Cratekit window's sections, in order.
+public enum DetailSection: String, CaseIterable, Equatable, Sendable {
+    case needsYou = "Needs you"
+    case library = "Library"
+    case sync = "Sync and night pass"
+    case phones = "Phones and swipes"
+    case jobs = "Jobs"
+    case older = "Older gates"
+}
+
+/// One section of the window and its lines.
+public struct DetailBlock: Equatable, Sendable, Identifiable {
+    public let section: DetailSection
+    public let lines: [MenuLine]
+    public var id: DetailSection { section }
+
+    public init(_ section: DetailSection, _ lines: [MenuLine]) {
+        self.section = section
+        self.lines = lines
+    }
+}
+
+/// The window's detail: every line the old menu showed, ids and all, under
+/// its section, so nothing the menu now leaves out is lost.
+public enum DetailSections {
+    public static func of(_ state: StatusState, timeZone: TimeZone = .current) -> [DetailBlock] {
+        guard let reading = state.current else {
+            return [DetailBlock(.needsYou, StatusMenu.lines(for: state, timeZone: timeZone))]
+        }
+        let glance = reading.glance
+        var recent: [GateItem] = []
+        var older: [GateItem] = []
+        if case .value(let items) = glance.gates {
+            for item in items {
+                if case .gate(let one) = item, one.old { older.append(item) } else { recent.append(item) }
+            }
+        }
+        var needs = [StatusMenu.attentionLine(glance.attention)]
+        if case .unreadable = glance.gates {
+            needs += StatusMenu.gateLines(glance.gates, at: reading.at)
+        } else if recent.isEmpty {
+            needs.append(MenuLine(.item, "No gate waiting"))
+        } else {
+            needs += [MenuLine(.heading, "Gates waiting:")]
+                + recent.flatMap { gateDetail($0, at: reading.at) }
+        }
+        for (key, message) in glance.otherUnreadable.sorted(by: { $0.key < $1.key }) {
+            needs.append(MenuLine(.problem, "\(key) could not be read: \(message)"))
+        }
+        needs.append(MenuLine(.item, "Read at \(StatusMenu.stamp(reading.at, timeZone))"))
+        return [
+            DetailBlock(.needsYou, needs),
+            DetailBlock(.library, StatusMenu.backupLines(glance.backup) + [StatusMenu.rekordboxLine(glance.rekordbox)]),
+            DetailBlock(.sync, [syncReason(state), StatusMenu.nightLine(glance.night)]),
+            DetailBlock(.phones, StatusMenu.swipeLines(glance.swipe)),
+            DetailBlock(.jobs, StatusMenu.jobLines(glance.jobsRunning)),
+            DetailBlock(.older, older.isEmpty
+                ? [MenuLine(.item, "No older gate")]
+                : older.flatMap { gateDetail($0, at: reading.at) }),
+        ]
+    }
+
+    /// A gate's line as the old menu said it, then its run id for copying.
+    static func gateDetail(_ item: GateItem, at: Date) -> [MenuLine] {
+        var made = [StatusMenu.gateLine(item, at: at)]
+        if case .gate(let one) = item { made.append(MenuLine(.item, "Run \(one.runId)")) }
+        return made
+    }
+
+    static func syncReason(_ state: StatusState) -> MenuLine {
+        switch SyncAvailability.of(state) {
+        case .available(let passRun):
+            return MenuLine(.item, passRun.map { "Sync may start, continuing pass \($0)" } ?? "Sync may start")
+        case .unavailable(let reason):
+            return MenuLine(.item, reason)
+        }
+    }
+}

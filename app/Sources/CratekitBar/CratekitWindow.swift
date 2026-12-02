@@ -1,0 +1,176 @@
+import AppKit
+import CrateEngine
+import SwiftUI
+
+/// The Cratekit window's state (U1041): the section to show and Dismiss on
+/// an older gate, which reads the gate fresh, asks once, then answers abort.
+@MainActor
+final class DetailModel: ObservableObject {
+    static let windowId = "cratekit"
+
+    /// The section the window scrolls to when it opens.
+    @Published var section: DetailSection = .needsYou
+    /// What the last Dismiss came to, nil before one.
+    @Published private(set) var dismissal: String?
+
+    private let dismissing = GateDismissal.live()
+
+    /// Dismiss `older` after one confirm naming what is abandoned. Nothing is
+    /// answered unless the person chooses Dismiss in the alert.
+    func dismiss(_ older: OlderGate, status: StatusModel) {
+        Task {
+            let step = await dismissing.prepare(older)
+            guard case .confirm(let offer) = step else {
+                show(step)
+                return
+            }
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = offer.question
+            alert.informativeText = offer.detail
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "Dismiss")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            show(await dismissing.dismiss(offer))
+            await status.refresh()
+        }
+    }
+
+    private func show(_ step: DismissStep) {
+        switch step {
+        case .confirm: return
+        case .dismissed(let said): dismissal = said
+        case .failed(let problem):
+            dismissal = problem
+            let alert = NSAlert()
+            alert.messageText = "Not dismissed"
+            alert.informativeText = problem
+            alert.runModal()
+        }
+    }
+}
+
+/// The window: every section, with colour status, the full detail ids and
+/// all for copying, and the menu's actions.
+struct DetailView: View {
+    @ObservedObject var detail: DetailModel
+    @ObservedObject var status: StatusModel
+    @ObservedObject var sync: SyncModel
+    @ObservedObject var swipe: SwipeModel
+    @ObservedObject var stuck: SwipeStuckModel
+    @ObservedObject var gate: GateModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        let summary = status.summary(phones: swipe.facts, sync: sync)
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Label(summary.verdict, systemImage: summary.symbolName)
+                        .font(.title2)
+                        .foregroundStyle(colour(summary.tone))
+                    ForEach(blocks) { block in
+                        GroupBox(block.section.rawValue) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                actions(block.section, summary)
+                                DetailLines(lines: block.lines)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .id(block.section)
+                    }
+                }
+                .padding(20)
+                .textSelection(.enabled)
+            }
+            .onAppear { reader.scrollTo(detail.section, anchor: .top) }
+            .onChange(of: detail.section) { reader.scrollTo($0, anchor: .top) }
+        }
+        .frame(minWidth: 520, minHeight: 480)
+    }
+
+    /// The sections with what the app itself knows added: the pass's progress
+    /// or ending, the app's own apply, the swipe service and the last Dismiss.
+    var blocks: [DetailBlock] {
+        DetailSections.of(status.state).map { block -> DetailBlock in
+            switch block.section {
+            case .sync:
+                return DetailBlock(.sync, block.lines + sync.lines)
+            case .phones:
+                return DetailBlock(.phones, ServiceMenu.lines(swipe.state.service) + block.lines + stuck.lines)
+            case .older:
+                let said = detail.dismissal.map { [MenuLine(.item, "Last dismiss: \($0)")] } ?? []
+                return DetailBlock(.older, block.lines + said)
+            default:
+                return block
+            }
+        }
+    }
+
+    @ViewBuilder
+    func actions(_ section: DetailSection, _ summary: MenuSummary) -> some View {
+        switch section {
+        case .needsYou:
+            ForEach(Array(summary.needsYou.enumerated()), id: \.offset) { _, action in
+                Button(action.title) { act(action.target) }
+            }
+        case .sync:
+            Button(summary.sync) { sync.start(SyncAvailability.of(status.state), status: status) }
+                .disabled(!summary.syncEnabled || stuck.applying)
+        case .older:
+            ForEach(summary.older, id: \.runId) { older in
+                HStack {
+                    Text(older.title)
+                    Spacer()
+                    Button("Open...") { act(.gate(runId: older.runId)) }
+                    if older.dismissable {
+                        Button("Dismiss...") { detail.dismiss(older, status: status) }
+                    }
+                }
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    func act(_ target: MenuTarget) {
+        switch target {
+        case .gate(let run):
+            gate.open(run: run)
+            openWindow(id: GateModel.windowId)
+        case .acknowledgment(let passRun):
+            gate.openAcknowledgment(passRun: passRun)
+            openWindow(id: GateModel.windowId)
+        case .window(let section):
+            detail.section = section
+        }
+    }
+
+    func colour(_ tone: MenuSummary.Tone) -> Color {
+        switch tone {
+        case .good: return .green
+        case .needsYou: return .orange
+        case .problem: return .red
+        case .working, .reading: return .secondary
+        }
+    }
+}
+
+/// Lines in the window: a heading bold, a problem red with its mark.
+struct DetailLines: View {
+    let lines: [MenuLine]
+
+    var body: some View {
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+            switch line.kind {
+            case .heading:
+                Text(line.text).bold()
+            case .item:
+                Text(line.text)
+            case .problem:
+                Label(line.text, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            }
+        }
+    }
+}
