@@ -61,7 +61,7 @@ public struct GateDismissal: Sendable {
         } catch {
             return .failed(String(describing: error))
         }
-        guard screen.runId == older.runId, screen.name == older.gate else {
+        guard screen.runId == older.runId else {
             return .failed("\(older.name) no longer waits; it was answered or moved on")
         }
         guard screen.options.contains(MenuSummary.dismissOption) else {
