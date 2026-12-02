@@ -2629,3 +2629,27 @@ the Mac did not answer, and another playlist can be chosen from the sheet.
 
 **Closes when:** the deck says offline that this source has no more tracks on
 the phone and offers the source sheet. Ledger only.
+
+---
+
+## R-2460. An order chosen online first deals the tracks the pack already holds, in that order, before the library's own newest or oldest
+
+**Found:** at the review of #1312, U1046, 2026-12-02.
+
+**The mechanism.** Choosing Newest added or Oldest added calls `queue.reset`, which takes the deck from the pack at once, sorted by `added`, and the pack asks the Mac for a deal in the new order only once it is short of its size. So a full pack of shuffled tracks plays first, in date order among themselves, and the deals in the new order come after it. A pack held from before this unit carries no `added` on its rows, so those tracks sort as having no day, last, until they are answered and dealt again.
+
+**Measured cost.** Driven by the review on a scratch copy of the browser suite: a pack of 12 filled under Shuffle from 60 tracks, Newest chosen online; the first 12 cards were the pack's own, newest first, then the library's newest. Nothing false is said, and offline this is what the card asks. The order is right within what the phone holds, not across the library, until the pack turns over.
+
+**Closes when:** a change of order made where the Mac answers awaits one deal in the new order before the deck is taken again. Ledger only: no data lost, nothing false said, no workflow blocked.
+
+---
+
+## R-2461. A deal by date added orders the lapsed waits by day too, a call the card left open
+
+**Found:** at the build of #1312, U1046, 2026-12-02.
+
+**The mechanism.** The card keeps never judged rows first and lapsed waits after. It does not say how the lapsed group is ordered under Newest or Oldest. `deck.order` sorts both groups by the day added, so under a date order a lapsed row no longer comes in the order its wait lapsed. The shuffle keeps the longest lapsed first, unchanged.
+
+**Measured cost.** None driven. It is the conservative reading of "sort by date added", and the phone sorts what it holds by day anyway, so the two halves agree.
+
+**Closes when:** Phillip confirms it, or asks for the lapsed group to keep its lapse order. Ledger only.
