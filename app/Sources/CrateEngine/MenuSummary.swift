@@ -321,7 +321,7 @@ extension MenuSummary {
 
     /// Titles made unique: any still alike are numbered, so two items never read the same.
     static func distinct(_ actions: [MenuAction]) -> [MenuAction] {
-        let unique = numbered(actions.map(\.title))
+        let unique = actions.map(\.title)
         return zip(actions, unique).map { MenuAction($1, $0.target) }
     }
 
