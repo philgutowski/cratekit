@@ -84,7 +84,7 @@ def test_the_cap_cuts_so_many_and_counts_the_rest_then_a_full_cut_cuts_nothing(f
     assert (second.cut, second.remaining) == (["34"], 0)
     third = clips_cli.cut_for(full, four, cap=3)
     assert (third.cut, third.remaining, third.fields()) == (
-        [], 0, {"cut": 0, "failed": 0, "remaining": 0})
+        [], 0, {"cut": 0, "failed": 0, "missing": 0, "remaining": 0})
 
 
 def test_no_rows_given_reads_every_live_row(full, ready, four, monkeypatch):
@@ -96,6 +96,37 @@ def test_a_row_with_no_file_is_missing_and_not_counted_remaining(full, ready, fo
     gone = clips.Source("39", tmp_path / "gone.flac")
     done = clips_cli.cut_for(full, [gone, four[0]], cap=1)
     assert (done.cut, done.missing, done.remaining) == (["31"], ["39"], 0)
+    assert done.fields()["missing"] == 1 and "1 with no file found" in done.words()
+
+
+def test_a_row_the_system_will_not_stat_is_missing_and_the_rest_are_cut(
+    full, ready, four, monkeypatch
+):
+    real = clips.is_current
+
+    def refusing(entry, source, folder):
+        if source.name == "32.flac":
+            raise OSError(36, "File name too long")
+        return real(entry, source, folder)
+
+    monkeypatch.setattr(clips, "is_current", refusing)
+    done = clips_cli.cut_for(full, four)
+    assert (done.cut, done.missing, done.stopped) == (["31", "33", "34"], ["32"], None)
+
+
+def test_a_cut_beside_a_hand_run_cuts_nothing_and_says_why(full, ready, four):
+    with clips.holding(_folder(full)):
+        done = clips_cli.cut_for(full, four)
+    assert done.skipped == "another cut of the clips is running"
+    assert clips.read_index(_folder(full)) == {}
+    assert clips_cli.cut_for(full, four).cut == ["31", "32", "33", "34"]
+
+
+def test_a_hand_cut_waits_for_the_cache_and_the_lock_sits_beside_it(full, four, ffmpeg_path):
+    folder = _folder(full)
+    clips.cut_all(four[:1], folder, ffmpeg=ffmpeg_path)
+    assert sorted(p.name for p in folder.iterdir()) == ["31.jpg", "31.m4a", clips.INDEX_NAME]
+    assert folder.with_name(folder.name + clips.LOCK_SUFFIX).is_file()
 
 
 def test_a_cut_stopped_by_the_file_system_keeps_the_index_and_the_next_run_resumes(
@@ -112,8 +143,10 @@ def test_a_cut_stopped_by_the_file_system_keeps_the_index_and_the_next_run_resum
 
     monkeypatch.setattr(clips, "cut", stopping)
     done = clips_cli.cut_for(full, four)
-    assert done.stopped == "the volume went away" and done.remaining == 4
-    assert "stopped: the volume went away" in done.words()
+    assert done.stopped == "the volume went away"
+    assert (done.cut, done.remaining) == (["31"], 3)
+    assert "1 clip(s) cut for the phone, 3 left for the next night, stopped: the volume went away" \
+        == done.words()
     assert list(clips.read_index(_folder(full))) == ["31"]
     monkeypatch.setattr(clips, "cut", real)
     assert clips_cli.cut_for(full, four).cut == ["32", "33", "34"]
@@ -140,7 +173,7 @@ def test_no_encoder_cuts_nothing(full, four, monkeypatch):
         raise binaries.BinaryNotFound("no ffmpeg", binary=name, remedy=Remedy.INSTALL_BINARY)
 
     monkeypatch.setattr(binaries, "resolve", missing)
-    assert clips_cli.cut_for(full, four).skipped == "ffmpeg is not installed"
+    assert clips_cli.cut_for(full, four).skipped == "ffmpeg was not found"
 
 
 def test_no_volume_cuts_nothing(full, four, monkeypatch, ffmpeg_path):
@@ -153,7 +186,7 @@ def test_no_volume_cuts_nothing(full, four, monkeypatch, ffmpeg_path):
     monkeypatch.setattr(binaries, "resolve", lambda name: ffmpeg_path)
     monkeypatch.setattr(session, "assert_volume_identity", away)
     done = clips_cli.cut_for(full, four)
-    assert done.skipped == "the DJ volume is not mounted"
+    assert done.skipped == "the DJ volume could not be confirmed"
     assert not _folder(full).exists()
 
 
@@ -179,12 +212,34 @@ def test_a_landing_with_no_encoder_says_the_cut_was_skipped(full, four, monkeypa
     monkeypatch.setattr(binaries, "resolve", missing)
     warnings = land_cli._cut_landed(SimpleNamespace(progress=None), full, _added(four))
     assert [w["code"] for w in warnings] == [land_cli.CLIPS_WARNING]
-    assert "no clips cut: ffmpeg is not installed" in warnings[0]["message"]
+    assert "no clips cut: ffmpeg was not found" in warnings[0]["message"]
 
 
 def test_a_landing_with_the_swipe_feature_off_cuts_nothing_and_warns_of_nothing(plain, four):
     assert land_cli._cut_landed(SimpleNamespace(progress=None), plain, _added(four)) == []
     assert not _folder(plain).exists()
+
+
+def test_a_landing_whose_file_is_not_found_warns(full, ready, tmp_path):
+    warnings = land_cli._cut_landed(
+        SimpleNamespace(progress=None), full, _added([clips.Source("41", tmp_path / "gone.flac")]))
+    assert "1 with no file found" in warnings[0]["message"]
+
+
+def test_a_landing_whose_cut_raises_still_lands_with_a_warning(full, four, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("index unreadable")
+
+    monkeypatch.setattr(clips_cli, "cut_for", broken)
+    warnings = land_cli._cut_landed(SimpleNamespace(progress=None), full, _added(four))
+    assert "the cut failed: index unreadable" in warnings[0]["message"]
+
+
+def test_a_landing_whose_cut_stopped_warns(full, monkeypatch, four):
+    monkeypatch.setattr(clips_cli, "cut_for",
+                        lambda *a, **k: clips_cli.Unattended(cut=["31"], stopped="gone"))
+    warnings = land_cli._cut_landed(SimpleNamespace(progress=None), full, _added(four))
+    assert "stopped: gone" in warnings[0]["message"]
 
 
 def test_a_landing_that_added_nothing_cuts_nothing(full, monkeypatch):
@@ -223,8 +278,34 @@ def test_the_night_cuts_at_its_cap_and_says_what_remains(plain, one_pass, monkey
     drive(["sync", "night"])
     record = _status()
     assert asked == [plain.swipe.night_clips]
-    assert record["clips"] == {"cut": 2, "failed": 0, "remaining": 3}
+    assert record["clips"] == {"cut": 2, "failed": 0, "missing": 0, "remaining": 3}
     assert "2 clip(s) cut for the phone, 3 remain" in record["line"]
+
+
+def test_the_night_line_says_what_would_not_cut_was_missing_or_stopped(
+    plain, one_pass, monkeypatch
+):
+    monkeypatch.setattr(clips_cli, "cut_for", lambda *a, **k: clips_cli.Unattended(
+        cut=["1"], failed=[("2", "bad")], missing=["3", "4"], remaining=5, stopped="gone"))
+    drive(["sync", "night"])
+    assert ("1 clip(s) cut for the phone, 5 remain, 1 would not cut, 2 with no file found, "
+            "the cut stopped: gone") in _status()["line"]
+
+
+def test_the_night_writes_its_record_before_it_cuts(plain, one_pass, monkeypatch):
+    seen: list[dict] = []
+
+    def cut(*args, **kwargs):
+        from cratekit.cli import sync_night
+
+        seen.append(sync_night.read_status())
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(clips_cli, "cut_for", cut)
+    with pytest.raises(KeyboardInterrupt):
+        drive(["sync", "night"])
+    assert seen[0]["outcome"] == "nothing-new" and "clips" not in seen[0]
+    assert _status()["outcome"] == "nothing-new"
 
 
 def test_a_cut_that_raises_leaves_the_night_its_own_outcome(plain, one_pass, monkeypatch):
@@ -238,6 +319,15 @@ def test_a_cut_that_raises_leaves_the_night_its_own_outcome(plain, one_pass, mon
 
 
 # The configuration
+
+
+def test_the_night_cap_takes_its_bounds(tmp_path):
+    from cratekit.core import config_validate
+
+    for value in (1, 50_000):
+        data = valid_data(tmp_path, profile={"name": "full"})
+        data["swipe"] = {"night_clips": value}
+        assert config_validate._validate_swipe(data) == []
 
 
 @pytest.mark.parametrize("value", [0, -1, True, "500", 50_001])

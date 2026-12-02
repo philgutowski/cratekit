@@ -805,11 +805,14 @@ def _cut_landed(ctx, cfg: config.Config, added) -> list[dict[str, str]]:
     from cratekit.swipe import clips, clips_cli
 
     sources = [clips.Source(row.content_id, Path(row.target)) for row in added]
-    done = clips_cli.cut_for(cfg, sources, say=ctx.progress)
+    try:
+        done = clips_cli.cut_for(cfg, sources, say=ctx.progress)
+    except Exception as exc:  # noqa: BLE001 - the applied landing's outcome must stand
+        done = clips_cli.Unattended(skipped=f"the cut failed: {exc}")
     if done.skipped == clips_cli.MODULE_OFF:
         # No phone to deal to, so nothing owed and nothing to warn of.
         return []
-    if done.skipped is None and done.stopped is None and not done.failed:
+    if done.skipped is None and done.stopped is None and not done.failed and not done.missing:
         if ctx.progress is not None:
             ctx.progress(f"swipe clips: {done.words()}")
         return []

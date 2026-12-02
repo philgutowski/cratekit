@@ -228,6 +228,8 @@ def _clip_words(firing: _Firing) -> str:
     said = f"; {found.get('cut', 0)} clip(s) cut for the phone, {found.get('remaining', 0)} remain"
     if found.get("failed"):
         said += f", {found['failed']} would not cut"
+    if found.get("missing"):
+        said += f", {found['missing']} with no file found"
     if found.get("stopped"):
         said += f", the cut stopped: {found['stopped']}"
     return said
@@ -675,11 +677,17 @@ def sync_night(ctx: Context) -> Envelope:
                     calls=spent,
                     spent_tonight=None if spent is None else opened.spent_before + spent,
                 )
-            # THE PHONE'S CLIPS, after the pass and still alone beside a closed
-            # rekordbox (U1040): bounded, never fatal, said on the line.
-            firing.fields[CLIPS_KEY] = _cut_clips(cfg, ctx)
     except CratekitError as exc:
         raise _refused(firing, exc, last) from None
+    # THE RECORD FIRST, so a firing stopped while it cuts still leaves what the
+    # pass owes (U1040); then the phone's clips, bounded and never fatal, and
+    # the record written again saying them. The cut needs no staging lock: it
+    # reads the database through a copy and holds the clip cache's own lock.
+    try:
+        _ended(ctx, firing, code, envelope, continued=pass_run)
+    except CratekitError:
+        pass
+    firing.fields[CLIPS_KEY] = _cut_clips(cfg, ctx)
     return _ended(ctx, firing, code, envelope, continued=pass_run)
 
 

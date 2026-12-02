@@ -25,6 +25,8 @@ Layer: modules. numpy is imported inside the functions.
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -74,6 +76,36 @@ TIMEOUT_SECONDS = 600
 _COVER_DECODERS = ("mjpeg", "png", "bmp")
 #: A row identifier used as a file name as it is; anything else is digested.
 _PLAIN_ROW = re.compile(r"[0-9A-Za-z_-]{1,64}")
+
+
+#: The suffix of the lock one cutter holds on a library's cache while it cuts
+#: (U1040), so a landing's or a night's cut never shares part files or an index
+#: with a hand run. Beside the cache folder, never in it, so the folder holds
+#: only what the index names.
+LOCK_SUFFIX = ".cutting"
+
+
+class CacheBusy(RuntimeError):
+    """Another cutter holds this library's cache; nothing was cut."""
+
+
+@contextlib.contextmanager
+def holding(folder: Path, *, wait: bool = True):
+    """Hold the cache's cutting lock for the body, waiting for it unless told not to.
+
+    An advisory lock on a file in the cache, released by the kernel when the
+    holder exits however it ends, so a killed cutter never leaves it held.
+    """
+    config.mkdir_private(folder)
+    with open(folder.with_name(folder.name + LOCK_SUFFIX), "a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            raise CacheBusy("another cut of the clips is running") from None
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 class ClipFailed(RuntimeError):
@@ -323,13 +355,26 @@ def cut_all(
     *,
     ffmpeg: str,
     say: Callable[[str], None] | None = None,
+    wait: bool = True,
 ) -> Report:
     """Cut every source with no current clip, writing the index after each.
 
     A file that will not decode is reported and passed over; a row whose file
-    is not here is listed as missing. Nothing but ``folder`` is written.
+    is not here is listed as missing. Nothing but ``folder`` is written. The
+    cache's cutting lock is held throughout and the index is read under it;
+    ``wait`` False raises :class:`CacheBusy` rather than wait for another cutter.
     """
-    config.mkdir_private(folder)
+    with holding(folder, wait=wait):
+        return _cut_all(sources, folder, ffmpeg=ffmpeg, say=say)
+
+
+def _cut_all(
+    sources: Iterable[Source],
+    folder: Path,
+    *,
+    ffmpeg: str,
+    say: Callable[[str], None] | None,
+) -> Report:
     entries = read_index(folder)
     report = Report()
     for source in sources:
@@ -416,6 +461,11 @@ def prune(folder: Path, live: Iterable[str]) -> list[str]:
     Only rows the index names and ``live`` does not; a row still in the
     library keeps its clip whether or not it was asked for today.
     """
+    with holding(folder):
+        return _prune(folder, live)
+
+
+def _prune(folder: Path, live: Iterable[str]) -> list[str]:
     entries = read_index(folder)
     kept = set(live)
     gone = sorted(row for row in entries if row not in kept)
@@ -428,7 +478,7 @@ def prune(folder: Path, live: Iterable[str]) -> list[str]:
 
 
 __all__ = [
-    "CLIP_SUFFIX", "COVER_SUFFIX", "ClipFailed", "Cut", "Report", "Source", "cache_dir",
+    "CLIP_SUFFIX", "COVER_SUFFIX", "CacheBusy", "ClipFailed", "Cut", "Report", "Source", "cache_dir",
     "cut", "cut_all", "decode", "encode_argv", "fingerprint", "front_cover", "is_current",
-    "library_key", "prune", "read_index", "status", "stem", "write_index",
+    "holding", "library_key", "prune", "read_index", "status", "stem", "write_index",
 ]

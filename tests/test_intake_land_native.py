@@ -1253,3 +1253,25 @@ def test_a_decision_recorded_against_the_path_bearing_digest_is_stale_and_writes
     assert acted["cause"]["reason"] == "decision-stale", acted
     assert acted["cause"]["detail"]["expected"] == refused["cause"]["detail"]["shown"]["digest"]
     _nothing_landed(one_staged)
+
+
+def test_an_applied_landing_hands_its_added_rows_to_the_phone_clip_cut(
+        native_library, silence, monkeypatch):
+    """U1040: the rows the landing added, by id and landed file, and no others."""
+    from cratekit.swipe import clips_cli
+
+    cfg, _root_id = native_library
+    for name in ("One.flac", "Two.flac"):
+        _stage(cfg, silence, name)
+    asked: list[list[tuple[str, str]]] = []
+
+    def cut(cfg, sources=None, *, cap=None, say=None):
+        asked.append([(source.row, str(source.path)) for source in sources])
+        return clips_cli.Unattended(cut=[source.row for source in sources])
+
+    monkeypatch.setattr(clips_cli, "cut_for", cut)
+    code, acted, _refused = _two_acts(_land())
+    assert code == int(ExitCode.OK), acted
+    rows = _landed_rows(cfg)
+    assert asked == [[(str(row[0]), row[2]) for row in rows]]
+    assert land_cli.CLIPS_WARNING not in [w["code"] for w in acted["warnings"]]

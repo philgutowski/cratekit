@@ -252,7 +252,8 @@ standard error is the person's copy of a refusal, and a line that does not
 parse is not an event. `crate --progress json run decide ... --continue`
 continues its verb with events too, each carrying that verb's name and run.
 `crate sync night` runs its pass as a child verb and writes only its own
-`end`, as its human output shows none of the pass's steps; follow a pass with
+`end` and a `line` for each phone clip it cuts, as its human output shows
+none of the pass's steps; follow a pass with
 `sync land`. A
 reader that closes standard error never ends the run: what cannot be written
 is dropped, and the exit code stays the run's. Without the flag nothing
@@ -699,13 +700,16 @@ unattended run needs, each a refusal before any provider call:
   the line is not sent and the pass stops as `provider-night-budget`; the
   next firing continues it with `--pass-run`, as it does a pass the hour or a
   cooldown stopped.
-- After the pass, still alone beside a closed rekordbox, it cuts the phone's
-  clips for live rows that have none, at most `swipe.night_clips` (500) a
-  firing, by `swipe clips`'s own code, so a library never cut fills over a
-  few nights and new music reaches Sift with no hand run. With the swipe
-  feature off, ffmpeg missing or the drive away it cuts nothing and says why;
-  either way the firing's own outcome is unchanged. The line ends with how
-  many clips were cut and how many remain (`clips` in the record).
+- After the pass, its record written first, it cuts the phone's clips for
+  live rows that have none, at most `swipe.night_clips` (500) a firing, by
+  `swipe clips`'s own code, so new music reaches Sift with no hand run and a
+  library never cut fills 500 a night (a library of 11,000 tracks in about
+  three weeks; `crate swipe clips --all` fills it at once). A firing refused
+  before its pass cuts nothing. With the swipe feature off, ffmpeg missing,
+  the drive away or a hand `swipe clips` running it cuts nothing and says
+  why; either way the firing's own outcome is unchanged. The line ends with
+  how many clips were cut and how many remain, and any that would not cut or
+  had no file found (`clips` in the record).
 - Whatever the ending it leaves one line: `crate doctor` shows it as
   `sync.night`, and `crate sync night --last` prints the line and, a row
   each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
@@ -1940,7 +1944,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   clips of the rows it added, and each `crate sync night` cuts up to
   `swipe.night_clips` more of the library's, so run `swipe clips` by hand
   only to fill a library at once; a landing whose cut was skipped or left a
-  file uncut says so as `landing-clips`.
+  file uncut says so as `landing-clips`. One cut holds the clip cache at a
+  time: a hand run waits for a landing's or a night's cut to finish, and a
+  landing or a night beside a hand run cuts nothing and leaves it to the hand
+  run.
   While rekordbox or its background agent runs, a deal and the playlist tree
   are refused and the phone shows why; quit rekordbox and the next deal
   answers. Answers, clips and the history are served either way.

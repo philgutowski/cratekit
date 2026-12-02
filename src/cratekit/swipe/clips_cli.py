@@ -189,7 +189,8 @@ class Unattended:
         if self.skipped is not None:
             return {"skipped": self.skipped}
         found: dict[str, Any] = {
-            "cut": len(self.cut), "failed": len(self.failed), "remaining": self.remaining,
+            "cut": len(self.cut), "failed": len(self.failed), "missing": len(self.missing),
+            "remaining": self.remaining,
         }
         if self.stopped is not None:
             found["stopped"] = self.stopped
@@ -202,6 +203,8 @@ class Unattended:
         said = f"{len(self.cut)} clip(s) cut for the phone"
         if self.failed:
             said += f", {len(self.failed)} would not cut"
+        if self.missing:
+            said += f", {len(self.missing)} with no file found"
         if self.remaining:
             said += f", {self.remaining} left for the next night"
         if self.stopped is not None:
@@ -216,13 +219,13 @@ def _ready(cfg: config.Config) -> tuple[str | None, str]:
     try:
         ffmpeg = binaries.resolve(clips.ENCODER)
     except binaries.BinaryNotFound:
-        return f"{clips.ENCODER} is not installed", ""
+        return f"{clips.ENCODER} was not found", ""
     from cratekit.core import session
 
     try:
         session.assert_volume_identity(cfg)
     except CratekitError:
-        return "the DJ volume is not mounted", ""
+        return "the DJ volume could not be confirmed", ""
     return None, ffmpeg
 
 
@@ -231,11 +234,28 @@ def _uncut(sources: list[clips.Source], folder: Path) -> tuple[list[clips.Source
     entries = clips.read_index(folder)
     wanted, missing = [], []
     for source in sources:
-        if source.path is None or not source.path.is_file():
+        try:
+            if source.path is None or not source.path.is_file():
+                missing.append(source.row)
+            elif not clips.is_current(entries.get(source.row), source.path, folder):
+                wanted.append(source)
+        except OSError:
+            # One path the system will not stat is that row's, never the night's.
             missing.append(source.row)
-        elif not clips.is_current(entries.get(source.row), source.path, folder):
-            wanted.append(source)
     return wanted, missing
+
+
+def _now_cut(wanted: list[clips.Source], folder: Path) -> list[str]:
+    """The rows of ``wanted`` the index now holds, read after a cut that stopped."""
+    held = clips.read_index(folder)
+    cut = []
+    for source in wanted:
+        try:
+            if source.path is not None and clips.is_current(held.get(source.row), source.path, folder):
+                cut.append(source.row)
+        except OSError:
+            continue
+    return cut
 
 
 def cut_for(
@@ -266,13 +286,17 @@ def cut_for(
         wanted, done.missing = _uncut(list(sources), folder)
         taken = wanted if cap is None else wanted[:cap]
         done.remaining = len(wanted) - len(taken)
-        report = clips.cut_all(taken, folder, ffmpeg=ffmpeg, say=say)
+        report = clips.cut_all(taken, folder, ffmpeg=ffmpeg, say=say, wait=False)
+    except clips.CacheBusy:
+        # A hand run holds the cache and cuts these rows itself.
+        return Unattended(skipped="another cut of the clips is running")
     except (OSError, CratekitError) as exc:
         message = exc.cause.message if isinstance(exc, CratekitError) else str(exc)
-        done.stopped = message
-        # What the index holds now is what was cut; the rest waits for a run,
-        # so every row this cut was to reach is counted, an upper bound.
-        done.remaining = len(wanted)
+        # The first line only: a database's own error can run to many.
+        done.stopped = (message.strip().splitlines() or ["the cut failed"])[0]
+        # What the index holds now is what was cut; the rest waits for a run.
+        done.cut = _now_cut(wanted, folder)
+        done.remaining = len(wanted) - len(done.cut)
         return done
     done.cut, done.failed = report.cut, report.failed
     done.missing += report.missing
