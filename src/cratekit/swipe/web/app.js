@@ -925,7 +925,7 @@ function renderStatus(fresh = statusFresh) {
   statusFresh = fresh;
   const element = $("#mac-status");
   const held = heldStatus;
-  if (!held) { element.hidden = true; return; }
+  if (!held) { element.hidden = true; renderMacStats(); return; }
   const now = Date.now();
   element.textContent = statusLine(held.facts, now, fresh, Boolean(shownApproval)) + (fresh ? "" : `, as of ${ago(now - held.readAt)}`);
   element.dataset.waiting = String(Boolean(waitFor(held.facts.reason) && Number(held.facts.waiting))
@@ -965,7 +965,8 @@ async function loadStats() {
     renderRemovals({ remove, fresh: true });
   } catch (failure) {
     // The Mac's own words where it answered (rekordbox open, no database), else no answer.
-    const said = failure && failure.status && failure.message ? String(failure.message).replace(/\.$/, "") : "";
+    const said = failure && failure.status && failure.message
+      ? String(failure.message).replace(/\.$/, "").replace(/^\w/, (c) => c.toLowerCase()) : "";
     renderRemovals({ failed: said || "the Mac did not answer" });
   }
 }

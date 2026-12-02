@@ -2503,7 +2503,8 @@ const scenarios = {
     await page.waitForFunction(() => /unknown/.test(document.querySelector("#removal-mac").textContent));
     shown = await read();
     assert.match(shown.mac, /rekordbox is open on the Mac/);
-    assert.match(shown.total, /^(\d+\+|\?)$/, "an unknown Mac count is never shown as nothing");
+    const phoneNow = Number(shown.phone.split(" ")[0]);
+    assert.equal(shown.total, phoneNow ? `${phoneNow}+` : "?", "an unknown Mac count is never shown as nothing");
     // Any other refusal says the Mac's own words, never rekordbox.
     await page.click("#screen-stats .close");
     fake.approvalMessage = "there is no rekordbox database";
