@@ -129,10 +129,11 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   flex: none;
 }
 
-/* The veil (U1044): a soft blur from the screen's top edge to the controls'
-   foot, fading out downward, ending above the Mac's status line, so what passes under the status area and the
-   controls blurs as it does in iOS's own apps. Absolute, never fixed (U1020), and
-   the glow under it keeps no filter (U1043). */
+/* The veil (U1044, U1057): a soft blur from the screen's top edge, solid over
+   the status area and the controls and fading out over --veil-fade below them,
+   so what passes under the status area and the controls blurs as it does in
+   iOS's own apps. Absolute, never fixed (U1020), and the glow under it keeps no
+   filter (U1043). A sheet's first row starts below the fade. */
 .topbar::before, .sheet::before {
   content: "";
   position: absolute;
@@ -495,7 +496,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   font: 800 20px var(--display);
 }
 .close { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
-.sheet-body { flex: 1; overflow-y: auto; padding: calc(var(--top-edge) + var(--head)) 16px 24px; -webkit-overflow-scrolling: touch; }
+.sheet-body { flex: 1; overflow-y: auto; padding: calc(var(--top-edge) + var(--head) + var(--veil-fade)) 16px 24px; -webkit-overflow-scrolling: touch; }
 .section-label { margin: 20px 0 6px; font-size: 12px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.08em; }
 
 .choice, .leaf, .genres button {

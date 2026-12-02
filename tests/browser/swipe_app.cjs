@@ -3303,6 +3303,7 @@ const scenarios = {
         assert.ok(veil.fade >= 12, `the fade is a soft edge in ${label}, ${veil.fade}`);
         assert.ok(veil.bottom - veil.fade >= veil.barBottom - 0.5, `the veil is solid to the controls' foot in ${label}, ${veil.bottom - veil.fade} against ${veil.barBottom}`);
         assert.ok(veil.bottom > veil.barBottom + 10, `the fade is below the controls in ${label}`);
+        assert.ok(veil.bottom - veil.fade <= veil.barBottom + 1, `the solid part ends at the controls' foot in ${label}`);
         assert.ok(veil.cardTop < veil.bottom, `the card's top passes under the fade in ${label}, ${veil.cardTop} against ${veil.bottom}`);
         assert.equal(veil.pointer, "none", `the veil takes no touches in ${label}`);
 
@@ -3341,11 +3342,14 @@ const scenarios = {
           const veil = getComputedStyle(root, "::before");
           return { sheetTop: root.getBoundingClientRect().top, bodyTop: body.getBoundingClientRect().top,
             headTop: head.top, headBottom: head.bottom, firstTop: first.top,
-            veil: veil.backdropFilter || veil.webkitBackdropFilter || "none", veilPosition: veil.position };
+            veil: veil.backdropFilter || veil.webkitBackdropFilter || "none", veilPosition: veil.position,
+            veilBottom: root.getBoundingClientRect().top + parseFloat(veil.top) + parseFloat(veil.height) };
         });
         assert.equal(sheet.bodyTop, sheet.sheetTop, `the list scrolls from the sheet's top in ${label}`);
         assert.equal(sheet.headTop, one.top, `the sheet's head floats at the top inset in ${label}`);
         assert.ok(sheet.firstTop >= sheet.headBottom, `at rest the first row starts below the head in ${label}`);
+        // U1057: and below the veil's fade, so it is sharp at rest.
+        assert.ok(sheet.firstTop >= sheet.veilBottom - 0.5, `at rest the first row starts below the fade in ${label}, ${sheet.firstTop} against ${sheet.veilBottom}`);
         assert.match(sheet.veil, /blur\(/, `the sheet's veil blurs the list under it in ${label}`);
         assert.equal(sheet.veilPosition, "absolute", `the sheet's veil is absolute in ${label}`);
         if (one.label !== "Chromium") await shot(page, `glass-history-${one.label === "Safari tab" ? "tab" : "app"}-${scheme}`);
@@ -3376,9 +3380,10 @@ const scenarios = {
         const genres = await page.evaluate(() => {
           const root = document.querySelector("#screen-genres");
           return { headBottom: root.querySelector(".sheet-head").getBoundingClientRect().bottom,
-            firstTop: root.querySelector(".sheet-body").firstElementChild.getBoundingClientRect().top };
+            firstTop: root.querySelector(".sheet-body").firstElementChild.getBoundingClientRect().top,
+            fade: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--veil-fade")) };
         });
-        assert.ok(genres.firstTop >= genres.headBottom, `at rest the first genre starts below the head in ${label}`);
+        assert.ok(genres.firstTop >= genres.headBottom + genres.fade - 0.5, `at rest the first genre starts below the head and its fade in ${label}`);
         assert.deepEqual(page.errors, [], `no script error in ${label}`);
         await page.close();
       }
