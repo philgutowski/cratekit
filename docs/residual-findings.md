@@ -2432,3 +2432,39 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** Driven at the round one review with the title written to the row by SQL: the sequence printed raw. Whether rekordbox keeps an escape byte from a file's tag is unmeasured, and no file is trashed that the gate did not offer.
 
 **Closes when:** the gate screen renderer prints control characters in a carried value escaped, with a test driving an escape byte through it.
+
+---
+
+## R-2445. An undo neither of the phone's stores can save is sent to the Mac if Sift is left before it saves
+
+**Found:** at the review of #1304, U1042, 2026-12-02.
+
+**The mechanism.** With both of the phone's stores refusing writes, an undo, Remove or replaced answer is held in memory only. The deck stops, and its line says that leaving Sift before it saves sends the answer taken back. If the person leaves anyway, the next start reads the answer from the stores, which never learnt of the undo, and sends it after the hold. A Delete taken back can then reach the Mac and `crate swipe apply`.
+
+**Measured cost.** Driven by review round two on a stub that refuses every outbox write (`lsall,dbwrite`); whether both stores refuse together on a real iPhone is not measured. The person is told before it can happen.
+
+**Closes when:** an undo is refused outright while neither store can save it, leaving the answer as it was, or Phillip judges the warning enough. Ledger only.
+
+---
+
+## R-2446. The phone's list of gone answer ids is kept to the last two thousand
+
+**Found:** at the review of #1304, U1042, 2026-12-02.
+
+**The mechanism.** `outbox.js` keeps the ids of answers taken off the phone (read back, undone, removed, replaced) in both stores, so a store that lagged behind cannot bring one back at the next start. The list keeps the last `GONE_MAX`, 2000. If one store's writes keep failing while its reads still work, for more than two thousand removals in a row, an undone id falls off the list and that store's stale copy could bring the answer back.
+
+**Measured cost.** Not driven. It needs a store that reads but never writes for a whole flight's worth of answers, while the other store holds; the deck counts the failing store's lag nowhere, since one store saving is enough.
+
+**Closes when:** the gone list is pruned by what both stores have committed rather than by count, or a store that keeps failing its writes is said on the phone. Ledger only.
+
+---
+
+## R-2447. Sift's unsaved warning counts a removal as an answer
+
+**Found:** at the build of #1304, U1042, 2026-12-02.
+
+**The mechanism.** The deck's stop line, `Answers cannot be saved on this phone: N answers unsaved.`, counts an undo, Remove or replacement that neither store took as one unsaved answer, since a start would bring that answer back. The words say answer for both; the conservative call was one line and one count rather than a second sentence for removals.
+
+**Measured cost.** Words only: the count is right, and the deck stops either way.
+
+**Closes when:** the line names removals apart, if Phillip finds the single count unclear. Ledger only.
