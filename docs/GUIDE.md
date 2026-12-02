@@ -1205,10 +1205,12 @@ up one place for each removed track before them, as rekordbox numbers them,
 and each one that moves is stamped as rekordbox stamps it, with the removal's
 update count and its time, and nothing else on their rows changes. Nothing else in the database moves, which the verb reads back
 from the database after its commit, and it refuses with nothing written when
-the collection or the playlists moved since the gate. A track a My Tag (the
-landing's own `vox` and `dyn` included), a sampler slot, related tracks or any
-other table rekordbox was never measured on names is kept, with that table
-named, and never offered. It touches no file: run `crate delete review` next, which offers
+the collection or the playlists moved since the gate. A track's live My Tag
+links (the landing's own `vox` and `dyn` included) leave with it, deleted
+outright as rekordbox deletes them, the tag values left as they are; a link
+already marked removed stays where it is, and the record names each link that
+went. A track a sampler slot, related tracks or any other table rekordbox was
+never measured on names is kept, with that table named, and never offered. It touches no file: run `crate delete review` next, which offers
 each removed track's file to the Trash behind its own proofs and its own
 gate. `crate restore list` names the tracks a removal took out, and a restore
 of its session puts them back. `abort` writes nothing.
@@ -1227,8 +1229,8 @@ not been measured.
 - **Kept**: a track the library held before the pass, one whose file the pass
   did not bring, one still on another synced playlist (by its id, its ISRC,
   or its artist and title), one in any other playlist, All Favorites and
-  label year playlists included, and one a My Tag or another table rekordbox's
-  removal was never measured on names. Each is shown with what keeps it. A
+  label year playlists included, and one a table rekordbox's removal was
+  never measured on names (a sampler slot, say; a My Tag no longer keeps it). Each is shown with what keeps it. A
   synced playlist is one a pass swept, queued or took, one still titled
   with the old `DOWNLOADED ` prefix, a pair, or one a landing downloaded.
 - **Left**: a track no single row holds now: none does, two claim its file,
@@ -1677,7 +1679,8 @@ crate swipe unheart
   already gone, `left` when the row is no longer the track the phone was
   shown, two rows claim its file, or its file resolves to no row of its own
   (a file outside the library, say), `kept` when a playlist of yours holds it
-  (each named) or a table rekordbox's removal was never measured on names it,
+  (each named) or a table rekordbox's removal was never measured on names it
+  (a live My Tag does not: it leaves with the track),
   and otherwise `offered` for removal. A playlist counts as Cratekit's, and
   protects nothing, when it is in the intake tree or the routing tree (genre
   Favorites included, and anything under either root), is a recorded twin,

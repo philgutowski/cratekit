@@ -94,7 +94,7 @@ NOT_THIS_PASS = "not this pass's file"
 ON_ANOTHER = "on another synced playlist"
 IN_YOURS = "in a playlist of yours"
 PARTIAL_READ = "not offered while a synced playlist could not be read whole"
-#: U288. The removal would refuse such a row (a vox or dyn My Tag above all).
+#: U288. The removal would refuse such a row (a sampler slot, say; a live My Tag link no longer, U1051).
 UNMEASURED = "named by a table rekordbox's removal was never measured on"
 
 #: Why a removed track has no row to answer, beside the resolver's own reasons.

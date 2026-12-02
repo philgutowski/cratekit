@@ -261,9 +261,9 @@ answered as the session:
 
     crate run decide RUN_ID sync.removed.confirm apply --actor session --continue
 
-A track a My Tag or another table rekordbox's removal was never measured on
-names is answered kept with that table named, which is the ordinary answer
-for a `vox` or `dyn` track; report it. A plan the copy offers differently, or
+A track a table rekordbox's removal was never measured on names (a sampler
+slot, say) is answered kept with that table named; report it. A `vox` or
+`dyn` track is offered like any other, its My Tag links leaving with it. A plan the copy offers differently, or
 any refusal on the copy, stops this step: report it and answer nothing. A run
 that stops at the call ceiling or the hour's line holds each synced playlist it
 read whole for six hours, so run `crate --output json sync removed` again,

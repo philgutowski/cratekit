@@ -13,7 +13,7 @@ Each row's standing vocals answer still waiting gets the first answer that holds
 
 * ``no effect, already removed``: the row is gone or marked removed;
 * ``no effect, it leaves the collection on this pass``: a dislike on this pass
-  removes it, and a My Tag on it would be a table the removal never measured;
+  removes it, and its My Tag links with it (U1051), so a tag written now goes too;
 * ``no effect, not the track the phone was shown``: its artist, title or file
   differs, so the answer may be about another track;
 * ``left, no My Tag can be made here``: the library has no template to make the

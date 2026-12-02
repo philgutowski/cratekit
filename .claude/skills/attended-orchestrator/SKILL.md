@@ -145,10 +145,9 @@ sitting can supply it itself:
   the streaming site (below); a test track a card says Phillip chooses (a
   favourite, a kept track) where nothing of his is lost, picked by the
   session and named in the record, at his word at sitting 114 ("pick one
-  yourself for testing"). A throwaway a removal must take carries no My Tag:
-  no voice, or the landing tags it `vox`, and a steady tempo, or it is
-  marked `dyn`; a removal keeps every row a My Tag names (sitting 114). A metronome
-  track served at sitting 114 where a sung and a rubato one did not. Say exactly what the stand in proves, and count it
+  yourself for testing"). Since U1051 a removal takes a track its live My
+  Tags name (A252), so a throwaway tagged `vox` or `dyn` serves; before it, a
+  removal kept every such row (sitting 114) and a metronome track served. Say exactly what the stand in proves, and count it
   toward a card's Done when only where that Done when accepts it. A card
   that names a real track, a real removal, a real night or his ears is not
   met by a stand in, though a stand in may still settle a step of it, and
