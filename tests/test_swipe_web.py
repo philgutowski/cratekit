@@ -262,6 +262,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "mac_status",
         # U1020: the top bar below Safari's status area.
         "top_inset",
+        # U1043: the top bar above the glow.
+        "topbar_above_glow",
         # U1010: the counts and one Approve.
         "phone_approval",
         # U1027: a switch while a deal is in flight releases what it brought.
@@ -309,6 +311,20 @@ def test_the_cache_version_moved_for_u1021() -> None:
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 5
+
+
+def test_the_glow_is_unfiltered_and_the_cache_moved_for_u1043() -> None:
+    """U1043: no blur filter on the glow, the top bar layered, and the installed app updates.
+
+    The behaviour is held by the browser scenario ``topbar_above_glow``.
+    """
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    assert "blur(" not in css
+    bar = css.split("\n.topbar {", 1)[1].split("}", 1)[0]
+    assert "position: relative;" in bar and "z-index: 1;" in bar
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 9
 
 
 def test_the_frame_takes_the_screen_only_in_an_iphones_home_screen_app() -> None:
