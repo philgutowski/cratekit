@@ -458,11 +458,13 @@ def plan_row(
     template: NameTemplate,
     rules: Sequence[Any],
     floor: int | None = None,
+    vocal: bool = True,
 ) -> Item:
     """One row's item: its head left with why, agreeing, adopting, or stamped, and
-    rekordbox's vocal reading on an analysed row, its ``vox`` not yet judged (U973)."""
+    rekordbox's vocal reading on an analysed row, its ``vox`` not yet judged (U973).
+    ``vocal`` False reads no vocal reading, as over the whole library."""
     item = _plan_head(cfg, content_id, content, keys=keys, template=template, rules=rules)
-    if item.reason in (GONE, NOT_ANALYSED):
+    if not vocal or item.reason in (GONE, NOT_ANALYSED):
         return item
     vocal = head_vocal.read(
         cfg,
@@ -597,10 +599,13 @@ def plan_adopt(
     rules = locations.prefix_rules(cfg.resolved_prefix_map())
     floor = cfg.analysis.rekordbox_vocal_strength
     cut = head_vocal.cut_of(cfg)
+    # THE BACK CATALOGUE'S VOCAL LEVELS ARE NOT THIS VERB'S TO SCORE (U973, out of
+    # scope; review round one): ``--library`` audits titles, its rows' vocals untouched.
+    vocal = scope.kind != rc.SCOPE_LIBRARY
     items: list[Item] = [
         plan_row(
             cfg, content_id, rows.get(content_id), keys=keys, template=template, rules=rules,
-            floor=floor,
+            floor=floor, vocal=vocal,
         )
         for content_id in scope.content_ids
     ]
@@ -735,6 +740,8 @@ class Written(row_defaults.RowsWritten):
     #: The rows given the vox My Tag (U973), and those that do not read back carrying it.
     vox_written: int = 0
     vox_missing: tuple[str, ...] = ()
+    #: Why the vox My Tag could not be read back after the commit, empty when it was.
+    vox_unread: str = ""
 
 
 #: Every tag the apply reads back, in one container open.
@@ -882,12 +889,15 @@ def apply_adopt(
         convergence.record_fingerprint(cfg, db)
         after = row_defaults.read_columns(db, ids)
         vox_missing: tuple[str, ...] = ()
+        vox_unread = ""
         if voxed:
             # AFTER THE COMMIT AND THE CAPTURE, so a restore takes it back and
             # this write is never read as a hand change (U1026).
             metadata_cli.record_vocals(cfg, db, voxed)
-            carried, _why = rc.vox_marked(db)
-            vox_missing = tuple(one for one in voxed if one not in (carried or frozenset()))
+            carried, vox_unread = head_vocal.read_back_vox(db)
+            # A READ THAT FAILED IS NOT A TAG MISSING (review round one): it is said as unread.
+            if carried is not None:
+                vox_missing = tuple(one for one in voxed if one not in carried)
         session_id = record.session_id
     wrong, moved = judge(rowed, before, after)
     return Written(
@@ -899,6 +909,7 @@ def apply_adopt(
         files=files,
         vox_written=vox_written,
         vox_missing=vox_missing,
+        vox_unread=vox_unread,
     )
 
 

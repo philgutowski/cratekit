@@ -478,3 +478,195 @@ def test_a_batch_with_no_vocal_section_plans_as_before_and_reads_no_hand_answer(
 
     assert all(_vocal(cfg, stem) == (None, None) for stem in _items(acted))
     assert "row(s) gained the vox My Tag" in acted["warnings"][0]["message"]
+
+
+# 6. Review round one: what a partial apply says, and the guards no test killed
+
+
+def _warned(acted: dict) -> dict[str, str]:
+    return {warning["code"]: warning["message"] for warning in acted["warnings"]}
+
+
+def test_a_file_that_refuses_its_vocal_write_is_named_for_what_it_kept_and_gains_no_vox(
+    heard, monkeypatch
+):
+    cfg = heard
+    charlie = _file(cfg, "Charlie")
+    real = tags.write_tags
+    monkeypatch.setattr(
+        tags, "write_tags", lambda path, fields: False if path == charlie else real(path, fields)
+    )
+
+    code, acted, _refused = _two_acts()
+
+    assert code != int(ExitCode.OK)
+    assert acted["cause"]["reason"] == head_adopt_cli.UNWRITTEN
+    message = acted["cause"]["message"]
+    assert "Charlie (keeps its old vocal level and no new vox)" in message
+    assert "Alpha" not in message
+    assert _id(cfg, "Charlie") not in _vox_tagged(cfg)
+    assert _id(cfg, "Alpha") in _vox_tagged(cfg)
+    assert "Charlie" not in _warned(acted)[head_adopt_cli.VOX_TO_FILE]
+
+
+def test_a_file_whose_level_reads_back_otherwise_is_named(heard, monkeypatch):
+    cfg = heard
+    bravo = _file(cfg, "Bravo")
+    real = tags.write_tags
+
+    def wrong(path, fields):
+        if path == bravo and "voxlevel" in fields:
+            fields = {**fields, "voxlevel": "6"}
+        return real(path, fields)
+
+    monkeypatch.setattr(tags, "write_tags", wrong)
+    code, acted, _refused = _two_acts()
+    assert code != int(ExitCode.OK)
+    assert "do not read back as written: 01A - 124 - Bravo" in acted["cause"]["message"]
+
+
+def test_a_row_with_no_head_to_adopt_still_takes_its_vocal_answer(heard):
+    """Alpha with neither key nor tempo is left no-reference, its file still read back whole."""
+    cfg = heard
+    from tests.test_analyze_adopt import _execute
+
+    _execute(cfg, "UPDATE djmdContent SET KeyID = NULL, BPM = 0 WHERE ID = ?", (_id(cfg, "Alpha"),))
+
+    acted = _applied()
+
+    alpha = {i["content_id"]: i for i in acted["data"]["items"]}[_id(cfg, "Alpha")]
+    assert alpha["reason"] == ha.NO_REFERENCE
+    assert _vocal(cfg, "Alpha") == ("40", "rekordbox")
+    assert _id(cfg, "Alpha") in _vox_tagged(cfg)
+
+
+def test_leave_holds_a_row_whose_head_agrees(heard):
+    cfg = heard
+    acted = _applied([*VERB, "--leave", _id(cfg, "Charlie")])
+    assert _vocal(cfg, "Charlie") == (None, None)
+    held = {i["content_id"]: i for i in acted["data"]["items"]}[_id(cfg, "Charlie")]
+    assert held["reason"] == ha.HELD_OUT
+
+
+def test_an_unreadable_baseline_refuses_before_any_vox_is_written(heard, monkeypatch):
+    from cratekit.core.cause import refuse
+    from cratekit.write import row_baseline
+
+    def unreadable(cfg_):
+        raise refuse("row-baseline-unreadable", "the baseline is not JSON", origin=("test",))
+
+    monkeypatch.setattr(row_baseline, "assert_readable", unreadable)
+    cfg = heard
+    code, acted, _refused = _two_acts()
+    assert code != int(ExitCode.OK)
+    assert acted["cause"]["reason"] == "row-baseline-unreadable"
+    assert _vocal(cfg, "Alpha") == ("0", None)
+
+
+def test_the_vox_written_is_recorded_as_the_vocal_baseline_and_in_the_session(heard):
+    from cratekit.core import rb_writer
+    from cratekit.write import row_baseline
+
+    cfg = heard
+    _applied()
+    db = rb_writer.open_db(Path(cfg.library.db_path), cfg=cfg)
+    try:
+        held = row_baseline.read(cfg, db).values[row_baseline.VOCALS]
+    finally:
+        rb_writer.close_db(db)
+    assert tuple(held[_id(cfg, "Alpha")]) == ("vox",)
+    (record,) = [r for r in session.records(cfg) if r.workflow == ha.WORKFLOW]
+    trees = {entry.tree: entry.created for entry in record.change.trees}
+    assert trees[metadata_cli.CHANGE_KEY] == 2
+
+
+@pytest.mark.parametrize(
+    ("patch", "why"),
+    [
+        ("writable", head_vocal.NO_VOX_NO_CATEGORY),
+        ("tag-unread", head_vocal.NO_VOX_TAG_UNREAD),
+    ],
+)
+def test_a_vox_nobody_could_make_or_read_is_not_given(heard, monkeypatch, patch, why):
+    from cratekit.intake import rekordbox_check as rc
+
+    if patch == "writable":
+        monkeypatch.setattr(head_vocal.rb_writer, "my_tag_writable", lambda db: False)
+    else:
+        monkeypatch.setattr(rc, "vox_marked", lambda db: (None, "the tag could not be read"))
+    cfg = heard
+
+    acted = _applied()
+
+    assert f"Alpha ({why})" in _warned(acted)[head_adopt_cli.VOX_NOT_GAINED]
+    assert _vocal(cfg, "Alpha") == ("40", "rekordbox")
+
+
+@pytest.mark.parametrize("carried", ["missing", "unread"])
+def test_a_vox_that_does_not_read_back_is_said(heard, monkeypatch, carried):
+    answer = (frozenset(), "") if carried == "missing" else (None, "the tag could not be read")
+    monkeypatch.setattr(head_vocal, "read_back_vox", lambda db: answer)
+
+    acted = _applied()
+
+    said = _warned(acted)[head_adopt_cli.VOX_NOT_CARRIED]
+    assert ("do not read back carrying it" in said) is (carried == "missing")
+    assert ("could not be read back" in said) is (carried == "unread")
+
+
+def test_a_tagged_row_a_hand_answered_no_is_neither_under_the_cut_nor_not_gained(heard, monkeypatch):
+    from cratekit.vocals import mytags
+
+    cfg = heard
+    _hear(cfg, {"Delta": 60})
+    delta = _id(cfg, "Delta")
+    monkeypatch.setattr(
+        mytags, "standing_answers", lambda cfg_, db: metadata_cli.HandAnswers({delta: "no"})
+    )
+    with plan_handle(cfg) as plan:
+        vocal = {item.content_id: item.vocal for item in plan.items}[delta]
+    assert (vocal.under_cut, vocal.no_vox, vocal.gains_vox) == (False, "", False)
+
+
+def test_the_library_scope_reads_no_vocal_reading(heard):
+    cfg = heard
+    with plan_handle(cfg, library=True) as plan:
+        assert {item.vocal.action for item in plan.items} == {head_vocal.NOT_READ}
+
+
+def test_the_vocals_tagger_holds_a_level_to_its_detector_s_cut(tmp_path, silence, monkeypatch):
+    from types import SimpleNamespace
+
+    cfg = config.from_dict(valid_data(tmp_path / "library"))
+    monkeypatch.setattr(metadata_cli, "load_vocal_calibration", lambda cfg_: {"threshold": 3.0})
+    rows = []
+    for name, detector in (("model", None), ("rekordbox", "rekordbox")):
+        path = tmp_path / f"{name}.flac"
+        shutil.copyfile(silence, path)
+        assert tags.write_tags(path, {"voxlevel": "5", **({"voxdetector": detector} if detector else {})})
+        rows.append((SimpleNamespace(content_id=name), path))
+    survey = SimpleNamespace(resolved=rows, totals=SimpleNamespace(as_dict=dict))
+
+    plan = metadata_cli._plan_from(cfg, survey)
+
+    assert [item["content_id"] for item in plan["items"]] == ["model"]
+
+
+def test_the_set_builder_holds_the_level_named_to_the_model_and_rekordbox_s_to_its_own(tmp_path):
+    from cratekit.modules.tools import setbuilder
+
+    cfg = config.from_dict(valid_data(tmp_path / "library"))
+    cut = metadata_cli.with_rekordbox(cfg, 3.0)
+
+    def track(name: str, detector: str | None) -> setbuilder.Track:
+        return setbuilder.Track(artist=name, title=name, key="08A", bpm=124.0, genre="",
+                                energy=None, vox=5, voxgender=None, match=name,
+                                voxdetector=detector)
+
+    anchor = setbuilder.Anchor(key="08A", bpm=124.0, owned=True, track=track("a", None))
+    from cratekit.core import taxonomy
+
+    scored = setbuilder.rank([(track("m", None), "same"), (track("r", "rekordbox"), "same")],
+                             anchor, taxonomy=taxonomy.default_taxonomy(), vox_threshold=cut)
+    by = {one.track.match: one.score for one in scored}
+    assert by["r"] > by["m"], "the model's 5 stacks two vocals; rekordbox's 5 is under its 10"

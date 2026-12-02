@@ -227,7 +227,7 @@ def judge(vocal: Vocal, content_id: str, library: Library, cut: float) -> Vocal:
     no_vox = ""
     if wanted and not tagged:
         no_vox = _why_no_vox(content_id, tagged, library)
-    elif clears and not wanted:
+    elif clears and not wanted and not tagged:
         no_vox = NO_VOX_HAND
     gains = wanted and tagged is False and not no_vox
     judged = replace(
@@ -235,7 +235,8 @@ def judge(vocal: Vocal, content_id: str, library: Library, cut: float) -> Vocal:
         tagged=tagged,
         gains_vox=gains,
         no_vox=no_vox,
-        under_cut=bool(tagged) and not wanted,
+        # UNDER THE CUT IS THE READING'S, never a hand No's (review round one).
+        under_cut=bool(tagged) and not clears,
         hand=hand,
     )
     if not gains and judged.new_voxlevel == judged.voxlevel and judged.new_detector == judged.detector:
@@ -283,6 +284,11 @@ def before(vocal: Vocal) -> dict[str, Any]:
     }
 
 
+def read_back_vox(db: Any) -> tuple[frozenset[str] | None, str]:
+    """Every row carrying ``vox`` after the commit, as adoption reads it, or None and why."""
+    return rc.vox_marked(db)
+
+
 def tag_vox(cfg: config.Config, db: Any, content_ids: Sequence[str]) -> int:
     """Give each row the vox My Tag through the vocals verb's own writer, pending
     on ``db``. Answers how many associations were made."""
@@ -296,5 +302,5 @@ __all__: Sequence[str] = (
     "CARRIED", "DETECTOR", "FILE_UNREAD", "HELD", "NOT_READ", "NO_VOX_HAND", "NO_VOX_HAND_UNREAD",
     "NO_VOX_NO_CATEGORY", "NO_VOX_TAG_UNREAD", "NO_VOX_TAKEN_OFF", "RECORD_KEY", "UNREAD", "WRITE",
     "Library", "Vocal", "before", "cut_of", "fields", "judge", "level_of", "read", "read_library",
-    "reads_back", "tag_vox",
+    "read_back_vox", "reads_back", "tag_vox",
 )

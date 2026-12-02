@@ -735,13 +735,17 @@ row's level before and after and whether it gains `vox`; the digest covers the
 floor, the cut and every reading; `--leave` holds the vocal half out too. The
 session record keeps each file's old `voxlevel` and `voxdetector` (under
 `head_adopt_vocal_before`) and whether the row carried `vox`, the capture keeps
-the My Tags, and a restore puts both back.
+the My Tags, and a restore puts both back. A file that refuses its vocal write
+is named for what it kept, its old level and no new `vox`, and its row gains
+none. `--library` takes no vocal reading: scoring the back catalogue is a later
+decision, so over the whole library adopt writes titles alone.
 
 **One answer to whether a file has vocals.** A file whose `voxdetector` says
 `rekordbox` is held to rekordbox's cut, any other file to the model's
 calibrated cut, by every reader: the vocal My Tags, the landing's `vox`, the
 rebuild, `converge`, `route resort` and `route inbox`, the band moves, the
-vocals audit, the swipe deck's scored answer and the set builder. The model's
+vocals audit, the swipe deck's scored answer and the set builder, whose
+`--vox-threshold` is the model's cut, a level rekordbox scored held to its own. The model's
 cut is calibrated on the model's levels only, and `analyze vocals`, scoring a
 file again, takes `voxdetector` off, so its level is the model's; a later
 `analyze adopt` takes rekordbox's back.

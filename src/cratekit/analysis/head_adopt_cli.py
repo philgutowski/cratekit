@@ -230,8 +230,10 @@ def _unread(plan: ha.AdoptPlan) -> list[dict[str, str]]:
     return said
 
 
-def _vocals(plan: ha.AdoptPlan) -> list[dict[str, str]]:
-    """The vocal half's warnings (U973): what was not read, kept, not gained and owed."""
+def _vocals(plan: ha.AdoptPlan, written: ha.Written | None = None) -> list[dict[str, str]]:
+    """The vocal half's warnings (U973): what was not read, kept, not gained and owed.
+
+    After an apply, only a row whose file read back gained ``vox`` (review round one)."""
     said = []
     unread = [item for item in plan.items if item.vocal.action in head_vocal.UNREAD]
     if unread:
@@ -257,7 +259,12 @@ def _vocals(plan: ha.AdoptPlan) -> list[dict[str, str]]:
             f"{len(missed)} row(s) clear rekordbox's vocal cut and are not given the vox "
             f"My Tag: " + named([f"{_title(item)} ({item.vocal.no_vox})" for item in missed]),
         ))
-    gaining = [item for item in plan.items if item.vocal.writes and item.vocal.gains_vox]
+    landed = None if written is None else frozenset(written.files.read_back)
+    gaining = [
+        item
+        for item in plan.items
+        if item.vocal.writes and item.vocal.gains_vox and (landed is None or item.content_id in landed)
+    ]
     if gaining:
         said.append(warning(
             VOX_TO_FILE,
@@ -268,8 +275,10 @@ def _vocals(plan: ha.AdoptPlan) -> list[dict[str, str]]:
     return said
 
 
-def _advisories(plan: ha.AdoptPlan) -> list[dict[str, str]]:
-    return [*_unread(plan), *_left(plan), *_half(plan), *_unmatched(plan), *_vocals(plan)]
+def _advisories(plan: ha.AdoptPlan, written: ha.Written | None = None) -> list[dict[str, str]]:
+    return [
+        *_unread(plan), *_left(plan), *_half(plan), *_unmatched(plan), *_vocals(plan, written),
+    ]
 
 
 def _nothing(plan: ha.AdoptPlan) -> dict[str, str]:
@@ -308,9 +317,16 @@ def _written(plan: ha.AdoptPlan, written: ha.Written) -> dict[str, str]:
 
 def _not_carried(plan: ha.AdoptPlan, written: ha.Written) -> list[dict[str, str]]:
     """The rows given ``vox`` that the read back does not find carrying it."""
+    titles = {item.content_id: _title(item) for item in plan.items}
+    if written.vox_unread:
+        return [warning(
+            VOX_NOT_CARRIED,
+            f"the vox My Tag could not be read back after the commit, so whether the rows "
+            f"given it carry it is unknown ({written.vox_unread}); run crate analyze check "
+            f"to read it again",
+        )]
     if not written.vox_missing:
         return []
-    titles = {item.content_id: _title(item) for item in plan.items}
     return [warning(
         VOX_NOT_CARRIED,
         f"{len(written.vox_missing)} row(s) given the vox My Tag do not read back "
@@ -321,25 +337,43 @@ def _not_carried(plan: ha.AdoptPlan, written: ha.Written) -> list[dict[str, str]
 
 
 def _unwritten(plan: ha.AdoptPlan, written: ha.Written) -> str:
-    """The files that did not take, by title, as one clause, or empty."""
+    """The files that did not take, by title and by what each kept, as one clause, or empty.
+
+    A row whose head was to change keeps its old title; one whose vocal answer
+    was to be written keeps its old level and gains no ``vox`` (U973, review round one).
+    """
     files = written.files
-    titles = {item.content_id: _title(item) for item in plan.items}
+    items = {item.content_id: item for item in plan.items}
+
+    def shown(content_id: str) -> str:
+        item = items.get(content_id)
+        if item is None:
+            return content_id
+        kept = [
+            what
+            for what, writes in (
+                ("its old title", item.writes_title),
+                ("its old vocal level and no new vox", item.vocal.writes),
+            )
+            if writes
+        ]
+        return f"{_title(item)} (keeps {' and '.join(kept) or 'its file as it was'})"
+
     parts = []
     if files.failed:
         parts.append(
             f"{len(files.failed)} could not be written: "
-            + named([titles.get(one, one) for one in files.failed])
+            + named([shown(one) for one in files.failed])
         )
     if files.wrong:
         parts.append(
             f"{len(files.wrong)} do not read back as written: "
-            + named([titles.get(one, one) for one in files.wrong])
+            + named([shown(one) for one in files.wrong])
         )
     if not parts:
         return ""
-    return (
-        "these keep their old title in rekordbox, because their file did not take the "
-        "new one: " + "; ".join(parts)
+    return "these rows keep what rekordbox had, because their file did not take the new: " + (
+        "; ".join(parts)
     )
 
 
@@ -348,8 +382,9 @@ def _unwritten_refusal(plan: ha.AdoptPlan, written: ha.Written):
     files = written.files
     return refuse(
         UNWRITTEN,
-        f"{len(files.read_back)} file(s) and {written.written} row(s) took rekordbox's key "
-        f"and tempo, session {written.session_id}; " + _unwritten(plan, written),
+        f"{len(files.read_back)} file(s) took rekordbox's answer and {written.written} "
+        f"row(s) its key and tempo in their title, session {written.session_id}; "
+        + _unwritten(plan, written),
         steps=(
             "check each named file can be written and is not open elsewhere",
             "run the verb again, which plans what is left",
@@ -428,13 +463,13 @@ def analyze_adopt(ctx) -> Envelope:
         ctx,
         plan,
         data,
-        _advisories,
+        lambda planned: _advisories(planned, held.get("written")),
         nothing=_nothing,
         apply=apply,
         said=lambda written: _written(plan, written),
     )
     written = held.get("written")
-    if written is not None and written.vox_missing:
+    if written is not None and (written.vox_missing or written.vox_unread):
         answered = replace(answered, warnings=[*answered.warnings, *_not_carried(plan, written)])
     if written is None or not (written.files.failed or written.files.wrong):
         return answered
