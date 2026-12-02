@@ -192,7 +192,8 @@ class Fake {
     if (url.pathname === "/api/v1/approval") {
       // U1048: an approval read the Mac refuses, as with rekordbox open.
       if (this.approvalRefused) return json(this.approvalRefused, { version: 1, error: { code: "rekordbox-open", message: this.approvalMessage || "rekordbox is open on the Mac" } });
-      return json(200, { version: 1, ...this.approval });
+      // U1053: a phone that may remove unless a scenario says otherwise.
+      return json(200, { version: 1, may_remove: true, ...this.approval });
     }
     if (url.pathname === "/api/v1/approve") {
       this.approvals.push(request.postDataJSON());
@@ -543,6 +544,40 @@ async function noted(page, pattern) {
 }
 
 const statusText = (page) => page.$eval("#mac-status", (el) => (el.hidden ? "" : el.textContent));
+
+/** The Stats sheet opened, where the Approvals card lives (U1053), and closed. */
+async function openStats(page) {
+  await page.click("#stats-button");
+  await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "stats");
+}
+
+async function closeStats(page) {
+  await page.click("#screen-stats [data-close]");
+  await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "deck");
+}
+
+/** Approve automatically turned on, as a tap in Stats keeps it (U1053). */
+async function autoOn(page) {
+  await page.evaluate(() => localStorage.setItem("swipe.autoApprove", "on"));
+}
+
+/** U1053: nothing of the approval, and nothing of the Mac's line, has a box on the swipe screen. */
+async function deckShowsNoApproval(page, label) {
+  const shown = await page.evaluate(() => {
+    const parts = ["#notice", "#mac-status", "#approval", "#approval-counts", "#approve-button", "#auto-approve", "#approval-note"];
+    const deck = document.querySelector("#screen-deck");
+    return {
+      screen: document.querySelector("#app").dataset.screen,
+      inDeck: parts.filter((s) => deck.contains(document.querySelector(s)) && document.querySelector(s).getClientRects().length > 0),
+      anywhere: parts.filter((s) => document.querySelector(s).getClientRects().length > 0),
+      words: /approv|your OK/i.test(deck.innerText),
+    };
+  });
+  assert.equal(shown.screen, "deck", `the swipe screen is showing, ${label}`);
+  assert.deepEqual(shown.inDeck, [], `nothing of the approval on the swipe screen, ${label}`);
+  assert.deepEqual(shown.anywhere, [], `nothing of the approval drawn anywhere on the swipe screen, ${label}`);
+  assert.equal(shown.words, false, `no approval words on the swipe screen, ${label}`);
+}
 
 const scenarios = {
   // U1047: as many tracks as the phone can safely keep.
@@ -1259,7 +1294,8 @@ const scenarios = {
 
   async phone_approval(browser) {
     // U1010: while answers wait for a person, the counts and one Approve, bound to
-    // the digest the counts came with; a changed plan shows its new counts.
+    // the digest the counts came with; a changed plan shows its new counts. Since
+    // U1053 they are on the Stats sheet, by hand while Approve automatically is off.
     const fake = new Fake();
     const page = await open(browser, fake, { origin: SECURE });
     await controlled(page);
@@ -1273,8 +1309,13 @@ const scenarios = {
     await swipe(page, "dislike");
     await send(page);
     await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+    await deckShowsNoApproval(page, "with an Approve waiting by hand");
+    assert.equal(await page.$eval("#stats-button", (el) => el.dataset.waiting), "true", "the dot says the Mac waits");
+    await openStats(page);
+    assert.equal(await page.$eval("#auto-approve", (el) => el.checked), false, "Approve automatically is off until turned on");
     assert.equal(await page.$eval("#approval-counts", (el) => el.textContent),
       "Ready to apply: 2 to delete, 1 favourite, 1 vocal tag");
+    assert.equal(await page.$eval("#stats-mac", (el) => el.textContent), "2 answers waiting for your OK");
     await shot(page, "phone-approval");
     // The plan changed since: the Mac refuses, and the new counts are read.
     fake.approveReplies.push([409, "approval-stale"]);
@@ -1289,13 +1330,16 @@ const scenarios = {
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#mac-status").textContent
       === "2 answers waiting until rekordbox is closed" && document.querySelector("#approval").hidden);
+    assert.match(await page.$eval("#approval-note", (el) => el.textContent), /^Not approved: refused: approval-waits, just now$/);
     // U1048: the deck shows no line now, so the refusal's wait is a dot on the Stats button.
     assert.equal(await page.$eval("#stats-button", (el) => el.dataset.waiting), "true", "a refused Approve's wait keeps the dot");
     // The next sync reads the status and the counts again.
+    await closeStats(page);
     await swipe(page, "like");
     await send(page);
     await page.waitForFunction(() => !document.querySelector("#approval").hidden);
     assert.equal(await statusText(page), "2 answers waiting for your OK");
+    await openStats(page);
     // Nothing left to apply by the time it ran is said so, never as applied.
     fake.approveReplies.push([204, null]);
     await page.click("#approve-button");
@@ -1308,6 +1352,7 @@ const scenarios = {
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#approval").hidden
       && /^Applied just now: 3 deleted, 1 favourited, 2 genres$/.test(document.querySelector("#mac-status").textContent));
+    assert.equal(await page.$eval("#approval-note", (el) => el.textContent), "Approved: applied on the Mac, just now");
     assert.deepEqual(fake.approvals, [{ digest: "d1" }, { digest: "d2" }, { digest: "d2" }, { digest: "d2" }]);
     assert.ok(fake.log.filter((r) => r.path === "/api/v1/approve").every((r) => r.method === "POST"));
     return page;
@@ -1352,17 +1397,20 @@ const scenarios = {
       await swipe(page, "like");
       await send(page);
       await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+      // U1053: the swipe screen shows none of it; the Stats sheet holds the line,
+      // the counts and Approve, which fit a 320 wide phone.
+      await deckShowsNoApproval(page, `at 320 in ${scheme}`);
+      await openStats(page);
+      await page.$eval("#approve-button", (el) => el.scrollIntoView({ block: "center" }));
       const report = await page.evaluate(() => {
         const box = (s) => document.querySelector(s).getBoundingClientRect();
         const inside = (r) => r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5;
         return {
-          status: document.querySelector("#mac-status").textContent,
+          status: document.querySelector("#stats-mac").textContent,
           counts: document.querySelector("#approval-counts").textContent,
-          outside: ["#notice", "#approve-button", "#card", '.act[data-kind="like"]'].filter((p) => !inside(box(p))),
-          noticeOverCard: box("#notice").bottom - box("#card").top,
-          oneCard: box("#approve-button").top >= box("#notice").top && box("#approve-button").bottom <= box("#notice").bottom,
+          outside: ["#approval-counts", "#approve-button", "#auto-approve"].filter((p) => !inside(box(p))),
           sideBySide: box("#approve-button").left >= box("#approval-counts").right,
-          cut: ["#mac-status", "#approval-counts"].filter((s) => {
+          cut: ["#approval-counts", "#approve-button"].filter((s) => {
             const el = document.querySelector(s);
             return el.scrollWidth > el.clientWidth + 0.5;
           }),
@@ -1370,11 +1418,11 @@ const scenarios = {
       });
       assert.equal(report.status, "1 answer waiting for your OK");
       assert.equal(report.counts, "Ready to apply: 3 to delete, 1 favourite, 16 genres, 20 vocal tags");
-      assert.deepEqual(report.cut, [], `nothing on the card is cut in ${scheme}`);
-      assert.deepEqual(report.outside, [], `the notice and the deck fit in ${scheme}`);
-      assert.ok(report.noticeOverCard <= 0.5, `the notice does not cover the card in ${scheme}`);
-      assert.ok(report.oneCard && report.sideBySide, `the line, the counts and Approve share one card in ${scheme}`);
+      assert.deepEqual(report.cut, [], `nothing in the Approvals card is cut in ${scheme}`);
+      assert.deepEqual(report.outside, [], `the Approvals card fits in ${scheme}`);
+      assert.ok(report.sideBySide, `the counts and Approve share one row in ${scheme}`);
       await shot(page, `status-notice-320-${scheme}`);
+      await closeStats(page);
       // The next read offers no Approve: "your OK" goes with it.
       fake.approval = { waiting: false, digest: null, counts: { remove: 0, favourite: 0, genres: 0, vocals: 0 } };
       await swipe(page, "like");
@@ -1392,9 +1440,248 @@ const scenarios = {
       await page.waitForFunction(() => !document.querySelector("#approval").hidden);
       // The Mac refuses an Approve on a rule no OK lifts: "your OK" is no longer said.
       fake.approveReplies.push([409, "approval-waits", "needs_person"]);
+      await openStats(page);
       await page.click("#approve-button");
       await page.waitForFunction(() => document.querySelector("#approval").hidden
         && document.querySelector("#mac-status").textContent === "1 answer waiting on the Mac");
+      if (last) await last.close();
+      last = page;
+    }
+    return last;
+  },
+
+  // U1053: Sift approves on its own, and the swipe screen shows only the music.
+
+  async auto_approve(browser) {
+    // Off for a phone that never set it; turned on in Stats, kept across a reload,
+    // one Approve per digest with no tap; turned off, nothing is sent until a tap.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+    fake.approval = { waiting: true, digest: "d1", counts: { remove: 1, favourite: 0, genres: 0, vocals: 0, energy: 23 } };
+    await swipe(page, "dislike");
+    await send(page);
+    await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+    await page.waitForTimeout(200);
+    assert.deepEqual(fake.approvals, [], "nothing is approved before the setting is turned on");
+    await openStats(page);
+    assert.equal(await page.$eval("#auto-approve", (el) => el.checked), false, "off for a phone that never set it");
+    assert.equal(await page.$eval("#approve-button", (el) => el.hidden), false, "by hand, an Approve is offered");
+    await page.click("#auto-approve");
+    await page.waitForFunction(() => document.querySelector("#approval-note").textContent
+      === "Approved automatically: applied on the Mac, just now");
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }], "one Approve, naming the digest read");
+    assert.equal(await page.$eval("#approve-button", (el) => el.hidden), true, "no Approve to tap while it is on");
+    // The same digest offered again, after a sync and after a reload: never approved twice here.
+    await closeStats(page);
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForTimeout(300);
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }], "the same digest is not approved again");
+    await deckShowsNoApproval(page, "approving automatically");
+    await page.reload();
+    await startDeck(page);
+    await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+    await page.waitForTimeout(300);
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }], "nor after a reload");
+    await openStats(page);
+    assert.equal(await page.$eval("#auto-approve", (el) => el.checked), true, "the setting survives a reload");
+    assert.equal(await page.$eval("#approval-note", (el) => el.textContent), "Approved automatically: applied on the Mac, just now",
+      "the last outcome survives a reload");
+    await closeStats(page);
+    // A new plan: approved with no tap, and no toast on the swipe screen.
+    fake.approval = { waiting: true, digest: "d2", counts: { remove: 0, favourite: 2, genres: 0, vocals: 0 } };
+    await swipe(page, "favorite");
+    await send(page);
+    await page.waitForFunction(() => document.querySelectorAll("#toast:not([hidden])").length === 0);
+    for (let i = 0; i < 50 && fake.approvals.length < 2; i += 1) await page.waitForTimeout(20);
+    assert.ok(fake.approvals.some((a) => a.digest === "d2"), "a new digest is approved automatically");
+    await deckShowsNoApproval(page, "after an automatic Approve");
+    const sent = fake.approvals.length;
+    // Turned off: the counts and an Approve in Stats, and nothing sent until a tap.
+    await openStats(page);
+    await page.click("#auto-approve");
+    await closeStats(page);
+    fake.approval = { waiting: true, digest: "d3", counts: { remove: 2, favourite: 0, genres: 0, vocals: 0 } };
+    await swipe(page, "dislike");
+    await send(page);
+    await page.waitForFunction(() => document.querySelector("#approval-counts").textContent === "Ready to apply: 2 to delete");
+    await page.waitForTimeout(300);
+    assert.equal(fake.approvals.length, sent, "off, nothing is sent");
+    await openStats(page);
+    assert.equal(await page.$eval("#auto-approve", (el) => el.checked), false);
+    await page.click("#approve-button");
+    for (let i = 0; i < 50 && fake.approvals.length === sent; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(fake.approvals.slice(sent), [{ digest: "d3" }], "a tap sends it");
+    await shot(page, "auto-approve-stats");
+    return page;
+  },
+
+  async auto_approve_refused(browser) {
+    // Each refusal is shown in Stats in the Mac's words with the dot, and the digest
+    // is not sent again until a later status read offers it.
+    let last = null;
+    for (const [code, error, reason] of [[409, "approval-waits", "rekordbox_open"], [409, "approval-waits", "backup_stale"],
+      [409, "approval-stale", null]]) {
+      const fake = new Fake();
+      const page = await open(browser, fake, { origin: SECURE });
+      await autoOn(page);
+      await controlled(page);
+      await startDeck(page);
+      await packed(page, 40);
+      fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+      fake.approval = { waiting: true, digest: "d1", counts: { remove: 1, favourite: 0, genres: 0, vocals: 0 } };
+      fake.approveReplies.push([code, error, reason]);
+      await swipe(page, "dislike");
+      await send(page);
+      for (let i = 0; i < 100 && !fake.approvals.length; i += 1) await page.waitForTimeout(20);
+      await page.waitForFunction(() => /^Not approved: /.test(document.querySelector("#approval-note").textContent));
+      await page.waitForTimeout(400);
+      const label = reason || error;
+      assert.deepEqual(fake.approvals, [{ digest: "d1" }], `sent once, not again, for ${label}`);
+      assert.equal(await page.$eval("#stats-button", (el) => el.dataset.waiting), "true", `the dot stays for ${label}`);
+      await deckShowsNoApproval(page, `refused for ${label}`);
+      await openStats(page);
+      assert.equal(await page.$eval("#approval-note", (el) => el.textContent), `Not approved: refused: ${error}, just now`,
+        `the Mac's words for ${label}`);
+      if (reason === "rekordbox_open") {
+        assert.equal(await page.$eval("#stats-mac", (el) => el.textContent), "1 answer waiting until rekordbox is closed");
+      }
+      await shot(page, `auto-approve-refused-${label}`);
+      await closeStats(page);
+      // A later status read offers it again, and it goes once more.
+      await swipe(page, "like");
+      await send(page);
+      for (let i = 0; i < 100 && fake.approvals.length < 2; i += 1) await page.waitForTimeout(20);
+      assert.deepEqual(fake.approvals, [{ digest: "d1" }, { digest: "d1" }], `sent again from a later read for ${label}`);
+      await page.waitForTimeout(300);
+      assert.equal(fake.approvals.length, 2, `never in a loop for ${label}`);
+      if (last) await last.close();
+      last = page;
+    }
+    return last;
+  },
+
+  async auto_approve_never_removes(browser) {
+    // A phone paired as never removes sends nothing for a plan that deletes, by hand
+    // or on its own, and Stats says why; a plan with no removal it approves.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await autoOn(page);
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+    fake.approval = { waiting: true, digest: "d1", may_remove: false, counts: { remove: 2, favourite: 1, genres: 0, vocals: 0 } };
+    await swipe(page, "favorite");
+    await send(page);
+    await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+    await page.waitForTimeout(300);
+    assert.deepEqual(fake.approvals, [], "nothing sent for a plan that deletes");
+    await deckShowsNoApproval(page, "never removes");
+    await openStats(page);
+    assert.equal(await page.$eval("#approval-note", (el) => el.textContent), "Not approved: this phone is paired as never "
+      + "removes, and the plan deletes tracks. Approve from a phone that may delete, or at the Mac.");
+    assert.equal(await page.$eval("#approve-button", (el) => el.hidden), true, "no Approve to tap");
+    assert.notEqual(await page.$eval("#stats-mac", (el) => el.textContent), "1 answer waiting for your OK", "no OK is asked");
+    // Off, still no Approve for it (R-2417).
+    await page.click("#auto-approve");
+    assert.equal(await page.$eval("#approve-button", (el) => el.hidden), true, "by hand, no Approve for a plan that deletes");
+    await page.click("#auto-approve");
+    await shot(page, "auto-approve-never-removes");
+    await closeStats(page);
+    // No removal in the plan: approved on its own.
+    fake.approval = { waiting: true, digest: "d2", may_remove: false, counts: { remove: 0, favourite: 1, genres: 0, vocals: 0 } };
+    await swipe(page, "favorite");
+    await send(page);
+    for (let i = 0; i < 100 && !fake.approvals.length; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(fake.approvals, [{ digest: "d2" }]);
+    return page;
+  },
+
+  async auto_approve_offline(browser) {
+    // Offline nothing is sent and nothing shows; the Approve goes at the first read back online.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await autoOn(page);
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+    fake.approval = { waiting: true, digest: "d1", counts: { remove: 1, favourite: 0, genres: 0, vocals: 0 } };
+    await offline(page, true);
+    await swipe(page, "dislike");
+    await send(page);
+    await page.waitForTimeout(300);
+    assert.deepEqual(fake.approvals, [], "offline, nothing is sent");
+    await deckShowsNoApproval(page, "offline");
+    await offline(page, false);
+    for (let i = 0; i < 150 && !fake.approvals.length; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }], "sent at the first read back online");
+    await deckShowsNoApproval(page, "back online");
+    return page;
+  },
+
+  async cover_size(browser) {
+    // The cover takes the room the notice gave back: as wide as the deck at 390 by
+    // 844 with counts waiting, the gaps and the waveform giving way first on a
+    // shorter frame, and every answer and button on screen at 390 by 664.
+    const cases = [
+      { label: "390x844", width: 390, height: 844, full: true },
+      { label: "home-screen-393x852", width: 393, height: 793, standalone: "ios", screenHeight: 852, insetTop: 59 },
+      { label: "390x664", width: 390, height: 664 },
+    ];
+    let last = null;
+    for (const one of cases) {
+      const fake = new Fake();
+      const page = await open(browser, fake, { origin: SECURE, width: one.width, height: one.height,
+        standalone: one.standalone, screenHeight: one.screenHeight, insetTop: one.insetTop ?? null });
+      await controlled(page);
+      await startDeck(page);
+      await packed(page, 40);
+      fake.status = { reason: "needs_person", waiting: 2, last_apply: null, applying: false };
+      fake.approval = { waiting: true, digest: "d1", counts: { remove: 2, favourite: 0, genres: 0, vocals: 0, energy: 23 } };
+      await swipe(page, "like");
+      await send(page);
+      await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+      await page.waitForTimeout(400);
+      await deckShowsNoApproval(page, one.label);
+      const report = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        // The frame, which an iPhone's Home Screen app makes taller than the viewport it reports (U1032).
+        const bottom = Math.max(innerHeight, box("#app").bottom);
+        const inside = (r) => r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= bottom + 0.5;
+        const parts = ["#card", "#vocals-yes", "#vocals-no", "#energy-low", "#energy-medium", "#energy-high",
+          "#genre-verify", "#genre-change",
+          '.act[data-kind="like"]', '.act[data-kind="dislike"]', '.act[data-kind="skip"]', '.act[data-kind="favorite"]'];
+        const deck = document.querySelector("#screen-deck");
+        const style = getComputedStyle(deck);
+        return {
+          content: box("#stage").width,
+          card: box("#card").width,
+          cover: box("#card .cover-wrap").width,
+          cardOverWave: box("#card").bottom - box("#wave").top,
+          cardOverJudge: box("#card").bottom - box("#judge").top,
+          wave: box("#wave").height,
+          gap: parseFloat(style.rowGap),
+          outside: parts.filter((p) => !inside(box(p))),
+          scroll: document.scrollingElement.scrollHeight - bottom,
+        };
+      });
+      console.log(`  ${one.label}: card ${report.card.toFixed(1)} of ${report.content}, wave ${report.wave.toFixed(1)}, gap ${report.gap.toFixed(1)}`);
+      assert.deepEqual(report.outside, [], `every answer and button on screen at ${one.label}`);
+      assert.ok(report.scroll <= 0, `no scrolling at ${one.label}`);
+      assert.ok(report.cardOverWave <= 0.5 && report.cardOverJudge <= 0.5, `the card covers nothing at ${one.label}`);
+      if (one.full) {
+        assert.ok(report.content - report.card <= 3, `the card is as wide as the deck at ${one.label}, ${report.card} of ${report.content}`);
+      } else {
+        // The cover gives way only once the gaps and the waveform are at their floors.
+        assert.ok(report.wave <= 30.5 && report.gap <= 12.5, `the gaps and the waveform gave way first at ${one.label}`);
+      }
+      await shot(page, `cover-${one.label}`);
       if (last) await last.close();
       last = page;
     }

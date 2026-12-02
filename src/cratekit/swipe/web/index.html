@@ -53,10 +53,6 @@
     <section id="screen-deck" class="screen deck" aria-label="Track">
       <div id="notice" class="notice">
         <p id="mac-status" class="mac-status" role="status" hidden></p>
-        <div id="approval" class="approval" hidden>
-          <p id="approval-counts" class="approval-counts"></p>
-          <button id="approve-button" class="approve" type="button">Approve</button>
-        </div>
       </div>
       <div class="stage" id="stage">
         <article id="card-next" class="card under" aria-hidden="true">
@@ -177,6 +173,15 @@
           <p id="mac-title" class="stat-label">The Mac</p>
           <p id="stats-mac" class="stat-line strong"></p>
           <p id="stats-last" class="stat-line"></p>
+        </article>
+        <article class="stat-card approvals" aria-labelledby="approvals-title">
+          <p id="approvals-title" class="stat-label">Approvals</p>
+          <label class="setting" for="auto-approve"><span class="setting-words"><strong>Approve automatically</strong><small>Answers waiting at the Mac are approved with no tap, under every rule the Mac holds.</small></span><input id="auto-approve" class="switch" type="checkbox" role="switch"></label>
+          <div id="approval" class="approval" hidden>
+            <p id="approval-counts" class="approval-counts"></p>
+            <button id="approve-button" class="approve" type="button">Approve</button>
+          </div>
+          <p id="approval-note" class="stat-line" hidden></p>
         </article>
         <article class="stat-card" aria-labelledby="sifting-title">
           <p id="sifting-title" class="stat-label">Sifting</p>

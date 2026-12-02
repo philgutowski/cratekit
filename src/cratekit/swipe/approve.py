@@ -92,6 +92,13 @@ def shown(cfg: config.Config) -> dict[str, Any]:
     return {"waiting": True, "digest": planned.digest, "counts": counts(planned)}
 
 
+def may_remove(cfg: config.Config, phone: str) -> bool:
+    """Whether ``phone`` may approve a plan that removes, by the rule :func:`approve`
+    holds, so a phone paired as never removes is offered no Approve for one and its
+    automatic Approve is never sent (U1053, R-2417)."""
+    return _phone(cfg, phone)[1] == rules.REMOVE
+
+
 @dataclass(frozen=True, slots=True)
 class Approval:
     """What one Approve came to: ``outcome`` is one of this module's or a run's."""
@@ -168,4 +175,4 @@ HTTP: Mapping[str, tuple[int, str]] = {
 }
 
 
-__all__ = ["COUNTS", "HTTP", "NOTHING_WAITS", "NOT_ALLOWED", "REVOKED", "STALE", "VERB", "WAITS", "status_code", "Approval", "approve", "counts", "shown"]
+__all__ = ["COUNTS", "HTTP", "NOTHING_WAITS", "NOT_ALLOWED", "REVOKED", "STALE", "VERB", "WAITS", "status_code", "Approval", "approve", "counts", "may_remove", "shown"]
