@@ -1,8 +1,8 @@
 """Where a track's swipe clip starts: its first breakdown, played into the drop (U987).
 
 Decision 6 on the swipe app's idea (#1148): the clip is found from the audio
-alone, about ten seconds before the drop that ends the first breakdown and
-twenty after it. Where no breakdown is found it is the loudest thirty seconds
+alone, about fifteen seconds before the drop that ends the first breakdown and
+thirty after it (U1049; ten and twenty before). Where no breakdown is found it is the loudest 45 seconds
 of the middle, and a track no longer than a clip is the whole track.
 
 THE METHOD: half second frames, each frame's power from its spectrum with the
@@ -26,10 +26,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-#: The clip's length, in seconds (decision 6: ten before the drop, twenty after).
-CLIP_SECONDS = 30.0
+#: The clip's length, in seconds: fifteen before the drop, thirty after (U1049,
+#: raised from decision 6's thirty). A clip cut shorter before is kept until recut.
+CLIP_SECONDS = 45.0
 #: How far before the drop the clip starts, so the listener hears the breakdown end.
-LEAD_SECONDS = 10.0
+LEAD_SECONDS = 15.0
 
 #: One frame of the energy curve. Long enough that a single kick or snare does
 #: not make or break a frame, short enough to place the drop within a second.

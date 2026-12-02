@@ -1931,21 +1931,22 @@ crate swipe deal phone-a --count 20 --playlist 1234
   genre or energy answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
-  for 14 days, then dealt again, unless the phone let it go when its source
-  changed, which deals it again at once. Each wait is a setting under `[swipe]`.
+  for 14 days, then dealt again, unless the phone let it go, to make room for
+  another source or from a deal a switch stopped, which deals it again at once. Each wait is a setting under `[swipe]`.
 
 ```bash
 crate swipe clips --playlist 1234
 crate swipe clips --all
 crate swipe clips status
 crate swipe clips --all --prune
+crate swipe clips --all --recut
 ```
 
-- **Clips.** `swipe clips` cuts a thirty second clip and a cover for each row
+- **Clips.** `swipe clips` cuts a 45 second clip and a cover for each row
   of one playlist, named by its identifier, or of the whole library, so the
-  swipe app plays tracks without the DJ volume. The clip starts about ten
+  swipe app plays tracks without the DJ volume. The clip starts about fifteen
   seconds before the drop that ends the first breakdown (else the loudest
-  thirty seconds of the middle), fades in and out, and is AAC in an `.m4a` a
+  45 seconds of the middle), fades in and out, and is AAC in an `.m4a` a
   phone's browser plays; the cover is the file's embedded picture as a 600
   pixel JPEG, and a track with none is listed. Clips live in the
   installation's state folder, never on the DJ volume or in the library's
@@ -1957,7 +1958,12 @@ crate swipe clips --all --prune
   doctor's remedy. `status` counts the clips and covers and their sizes, and
   reads only the cache. `--prune` removes the clips of rows no longer in the
   library; otherwise a clip goes only when its file changed and then would not
-  cut, since it is the old file's.
+  cut, since it is the old file's. Clips were thirty seconds before U1049;
+  those already cut are kept and served, and the phone plays a thirty and a
+  45 second clip side by side, so nothing on a phone changes. `--recut` cuts
+  them again at 45 seconds (`status` counts them as `short`), about 630 KB a
+  track with its cover where a thirty second one was about 450 KB, so a pack
+  of 1,000 takes about 630 MB.
 
 ```bash
 crate swipe serve
@@ -2221,7 +2227,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the app opens with no connection: its own files are kept by a service
   worker, and the phone carries a pack of tracks with their clips and covers
   in the browser's own storage, 100 unless History's Tracks to carry offline
-  says 300, 600, 1000 (about 450 MB, several hours of swiping), 2000, 5000
+  says 300, 600, 1000 (about 450 MB of thirty second clips, about 630 MB of
+  45 second ones, several hours of swiping), 2000, 5000
   or As many as fit, topped up in deals of six whenever it reaches the Mac.
   Whatever the size, the pack stops while the browser's own estimate leaves
   less than the greater of 500 MB and a tenth of what it offers, so answers

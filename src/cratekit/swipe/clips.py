@@ -1,8 +1,8 @@
 """A short clip and a cover for each track, cut on the Mac and kept off the DJ volume (U988).
 
 Decision 1 on the swipe app's idea (#1148): the volume is needed when clips are
-cut, never while anyone swipes. :func:`cut` takes one source file to a thirty
-second clip a phone's browser plays and a phone sized cover, in a folder this
+cut, never while anyone swipes. :func:`cut` takes one source file to a clip of
+``clip_start.CLIP_SECONDS`` (45 seconds since U1049) a phone's browser plays and a phone sized cover, in a folder this
 module owns; :func:`cut_all` walks rows and keeps an index beside the clips,
 written after every track, so a run that stops resumes where it left off and a
 second run cuts nothing.
@@ -356,6 +356,16 @@ def is_current(entry: Mapping[str, Any] | None, source: Path, folder: Path) -> b
     return cover is None or (isinstance(cover, str) and (folder / cover).is_file())
 
 
+def is_short(entry: Mapping[str, Any] | None) -> bool:
+    """Whether the row's clip was cut shorter than a clip is cut now (U1049): a
+    thirty second clip from before the length was raised. A whole track shorter
+    than a clip is as long as it will ever be, so it is never short."""
+    if not entry or entry.get("rule") == placement.RULE_WHOLE:
+        return False
+    length = entry.get("length")
+    return isinstance(length, int | float) and length < placement.CLIP_SECONDS - 0.5
+
+
 def cut_all(
     sources: Iterable[Source],
     folder: Path,
@@ -363,6 +373,7 @@ def cut_all(
     ffmpeg: str,
     say: Callable[[str], None] | None = None,
     wait: bool = True,
+    recut: bool = False,
 ) -> Report:
     """Cut every source with no current clip, writing the index after each.
 
@@ -370,9 +381,11 @@ def cut_all(
     is not here is listed as missing. Nothing but ``folder`` is written. The
     cache's cutting lock is held throughout and the index is read under it;
     ``wait`` False raises :class:`CacheBusy` rather than wait for another cutter.
+    ``recut`` cuts again a current clip cut shorter than a clip is cut now
+    (:func:`is_short`); without it such a clip is kept and served (U1049).
     """
     with holding(folder, wait=wait, say=say):
-        return _cut_all(sources, folder, ffmpeg=ffmpeg, say=say)
+        return _cut_all(sources, folder, ffmpeg=ffmpeg, say=say, recut=recut)
 
 
 def _cut_all(
@@ -381,6 +394,7 @@ def _cut_all(
     *,
     ffmpeg: str,
     say: Callable[[str], None] | None,
+    recut: bool = False,
 ) -> Report:
     entries = read_index(folder)
     report = Report()
@@ -389,7 +403,8 @@ def _cut_all(
             report.missing.append(source.row)
             continue
         entry = entries.get(source.row)
-        if is_current(entry, source.path, folder):
+        current = is_current(entry, source.path, folder)
+        if current and not (recut and is_short(entry)):
             report.current.append(source.row)
             if entry and entry.get("cover") is None:
                 report.no_cover.append(source.row)
@@ -398,9 +413,10 @@ def _cut_all(
         try:
             made = cut(source.path, folder, stem(source.row), ffmpeg=ffmpeg)
         except ClipFailed as exc:
-            dropped = " Its earlier clip, of the file as it was, is removed." if entry else ""
+            # A recut that fails keeps the shorter clip: it is this very file's.
+            dropped = " Its earlier clip, of the file as it was, is removed." if entry and not current else ""
             report.failed.append((source.row, f"{exc}{dropped}"))
-            if entry is not None:
+            if entry is not None and not current:
                 # A CLIP OF THE FILE THAT WAS THERE BEFORE is not this file's:
                 # the row loses it rather than keep playing the old audio.
                 _forget(folder, entries, source.row)
@@ -459,6 +475,8 @@ def status(folder: Path) -> dict[str, int]:
         "no_cover": len(entries) - covers,
         "clip_bytes": clip_bytes,
         "cover_bytes": cover_bytes,
+        # Clips cut shorter than clips are cut now, which ``--recut`` cuts again (U1049).
+        "short": sum(1 for entry in entries.values() if is_short(entry)),
     }
 
 
@@ -486,6 +504,6 @@ def _prune(folder: Path, live: Iterable[str]) -> list[str]:
 
 __all__ = [
     "CLIP_SUFFIX", "COVER_SUFFIX", "CacheBusy", "ClipFailed", "Cut", "Report", "Source", "cache_dir",
-    "cut", "cut_all", "decode", "encode_argv", "fingerprint", "front_cover", "is_current",
+    "cut", "cut_all", "decode", "encode_argv", "fingerprint", "front_cover", "is_current", "is_short",
     "holding", "library_key", "prune", "read_index", "status", "stem", "write_index",
 ]

@@ -2741,3 +2741,20 @@ A deal at the margin that loaded tracks, stored none and made no room ends its r
 **Measured cost.** Measured by the review in the container's Chromium at 5000 rows: a take 3 to 5 ms, a Whole library count under 1 ms, a playlist count 162 to 177 ms, `short()` 122 to 186 ms per deal. Not measured on an iPhone; a fill of 5000 against the fake ran in under a minute.
 
 **Closes when:** a deal and a playlist count are measured slow on the phone, then the rows store gains a source index. Ledger only.
+
+---
+
+## R-2469. crate swipe clips status --recut is accepted, cuts nothing and says nothing of the flag
+
+**Found:** at the review of #1316, U1049, 2026-12-02.
+
+**The mechanism.** `clips_cli.build` takes `--recut` beside any scope, and
+`status` returns before any cut, so `crate swipe clips status --recut` exits 0
+with the counts and no word that the flag was ignored. `--prune` beside
+`status` behaves the same way by design.
+
+**Measured cost.** Driven in the review: exit 0, `held_short` 2, nothing recut,
+no warning. A person reads `held_short` and can run `--all --recut`; nothing
+is lost.
+
+**Closes when:** `status --recut` is refused or warns. Ledger only.

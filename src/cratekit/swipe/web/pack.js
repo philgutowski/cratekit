@@ -22,7 +22,8 @@ export const DEAL_SIZE = 6;
 export const RELEASED_MAX = 1000;
 /** How many one deal asks for while Fill now packs for a trip: the contract's largest. */
 export const FILL_DEAL_SIZE = 50;
-/** The sizes the History sheet offers; a thousand clips are about 450 MB. */
+/** The sizes the History sheet offers; a thousand clips are about 450 MB at
+ * thirty seconds, about 630 MB at 45 (U1049). */
 export const PACK_SIZES = [100, 300, 600, 1000, 2000, 5000];
 /** The setting that fills until the browser's estimate reaches the margin (U1047). */
 export const FIT = "fit";
@@ -48,7 +49,8 @@ export const READ_BACK = new Set(["recorded", "already recorded"]);
 const DB_NAME = "swipe-pack";
 const STORE = "tracks";
 // The clips and covers, apart from the rows (version 2, U1022): every count and
-// deal reads the rows, and a thousand clips read with them would be 450 MB.
+// deal reads the rows, and a thousand clips read with them would be 450 MB at
+// thirty seconds, 630 MB at 45 (U1049).
 const MEDIA = "media";
 // The unanswered rows in arrival order (version 3, U1047): a take walks it and
 // reads only the rows it returns, a count reads no row at all.
