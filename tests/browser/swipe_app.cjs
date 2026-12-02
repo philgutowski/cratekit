@@ -598,6 +598,38 @@ const scenarios = {
     return page;
   },
 
+  async margin_makes_room(browser) {
+    // A pack filled to the margin from Whole library, then a playlist chosen
+    // online: room is made outside it, as a full pack's is, and the deck deals.
+    for (const size of ["fit", 300]) {
+      const quota = 1e9;
+      const fake = new Fake({ total: 400, clipBytes: 450000 });
+      fake.noCovers = true;
+      const page = await open(browser, fake, { origin: SECURE, estimate: { quota, base: quota - 500e6 - 20 * 450044 } });
+      await startDeck(page);
+      await fillNow(page, size);
+      await noted(page, /^The pack stops here/);
+      await page.click("#screen-history [data-close]");
+      await page.click("#source-button");
+      await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+      await page.click("#tree summary");
+      await page.click('#tree button[data-playlist="11"]');
+      await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+      for (let i = 0; i < 400 && !fake.log.some((r) => r.path === "/api/v1/deal" && /playlist=11/.test(r.query)); i += 1) await page.waitForTimeout(25);
+      assert.ok(fake.log.some((r) => r.path === "/api/v1/deal" && /playlist=11/.test(r.query)), `a deal for the playlist, ${size}`);
+      for (let i = 0; i < 400 && !(await packRows(page)).some((r) => Number(r.content_id) > 20); i += 1) await page.waitForTimeout(25);
+      await page.waitForTimeout(500);
+      const rows = (await packRows(page)).filter((r) => !r.answer);
+      assert.ok(rows.some((r) => Number(r.content_id) > 20), `the playlist's new tracks are held, ${size}`);
+      assert.ok(rows.length <= 20, `room was made, not taken past the margin: ${rows.length}`);
+      const room = await page.evaluate(() => navigator.storage.estimate());
+      assert.ok(room.quota - room.usage >= 500e6, "the margin is kept");
+      if (size === 300) return page;
+      await page.close();
+    }
+    return null;
+  },
+
   async fit_refused_keeps(browser) {
     // As many as fit, and the browser refuses the space mid fill: what is held stays.
     const fake = new Fake({ total: 200 });
@@ -616,8 +648,20 @@ const scenarios = {
     const page = await open(browser, fake, { origin: SECURE, estimate: "none" });
     await startDeck(page);
     await fillNow(page, "fit");
-    const text = await noted(page, /^Ready offline: 100[0-5] tracks/);
+    const text = await noted(page, /Ready offline: 100[0-5] tracks/);
     assert.ok(!/the browser offers/.test(text), "no space is claimed the browser did not say");
+    // Another source filled after: 1000 in all, room made outside it.
+    await page.click("#screen-history [data-close]");
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await page.click("#history-button");
+    await page.click("#pack-fill");
+    await noted(page, /Ready offline/);
+    const rows = (await packRows(page)).filter((r) => !r.answer).length;
+    assert.ok(rows <= 1005, `as many as fit holds 1000 in all with no estimate: ${rows}`);
     return page;
   },
 

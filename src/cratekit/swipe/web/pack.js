@@ -8,8 +8,9 @@
 // One pack serves every source (U1045): a track belongs to Whole library always,
 // and to a playlist when it was dealt from it or the Mac's playlist tree names it
 // a member, so choosing a playlist offline shows the tracks of it the phone holds.
-// Choosing another source lets nothing go; only a deal for a full pack makes room,
-// letting go the oldest unanswered tracks outside the chosen source.
+// Choosing another source lets nothing go; only a deal for a full pack, or one at
+// the margin the pack leaves the answers (U1047), makes room, letting go the
+// oldest unanswered tracks outside the chosen source.
 
 import * as api from "./api.js";
 
@@ -101,6 +102,8 @@ export class Pack {
     this.atMargin = false;
     // Set when the room, not the size, bounds the next deal.
     this.roomBound = false;
+    // How many tracks the last reading of the room had space for, null with no reading.
+    this.roomFit = null;
     // Set by Stop while Fill now runs (U1047).
     this.halted = false;
     this.exhausted = new Set();
@@ -306,7 +309,9 @@ export class Pack {
     const all = await this.rows();
     const rows = all.filter((row) => !row.answer);
     // A refused browser counts every row it stores, answered ones too.
-    const over = Math.max(rows.length + count - this.size(), this.cap ? all.length + count - this.cap : 0);
+    // At the margin (U1047), the tracks that do not fit go too.
+    const tight = this.roomFit === null ? 0 : count - Math.max(0, this.roomFit);
+    const over = Math.max(rows.length + count - this.size(), this.cap ? all.length + count - this.cap : 0, tight);
     if (over <= 0) return 0;
     const shown = this.showing();
     const go = new Set(rows.filter((row) => !this.holds(source, row) && !shown.has(row.content_id))
@@ -415,25 +420,42 @@ export class Pack {
     if (this.cap && rows.length >= this.cap
       && (this.roomRefused || !rows.some((row) => !row.answer && !this.holds(source, row)))) return 0;
     const holding = rows.filter((row) => this.holds(source, row) && !row.answer).length;
-    return this.fits(Math.max(0, this.size() - holding), rows, holding);
+    return this.fits(source, Math.max(0, this.size() - holding), rows, holding);
   }
 
   /** At most `short`, and no more than the browser's estimate holds above the
    * margin, for every size: the answers keep their room (U1047). With no estimate
-   * as many as fit holds FIT_FALLBACK. */
-  async fits(short, rows, holding) {
+   * as many as fit holds FIT_FALLBACK in all. A pack at the margin still deals
+   * for a source holding less than an ordinary pack, making room as a full pack
+   * does (U1045), so another source never waits on a deal that cannot come. */
+  async fits(source, short, rows, holding) {
     this.atMargin = false;
     this.roomBound = false;
+    this.roomFit = null;
     if (!short) return 0;
     const space = await room();
-    if (!space) return wantedSetting() === FIT ? Math.min(short, Math.max(0, FIT_FALLBACK - holding)) : short;
-    const held = rows.filter((row) => row.bytes > 0);
-    const each = held.length ? held.reduce((sum, row) => sum + row.bytes, 0) / held.length : TRACK_BYTES;
-    const fit = Math.floor((space.quota - space.usage - space.margin) / Math.max(each, 1));
-    if (fit < 1) { this.atMargin = true; return 0; }
-    // Bound by the room, a deal asks for no more than fits, not an ordinary deal's six.
-    this.roomBound = fit < short;
-    return Math.min(short, fit);
+    let fit;
+    if (space) {
+      const held = rows.filter((row) => row.bytes > 0);
+      const each = held.length ? held.reduce((sum, row) => sum + row.bytes, 0) / held.length : TRACK_BYTES;
+      fit = Math.floor((space.quota - space.usage - space.margin) / Math.max(each, 1));
+    } else if (wantedSetting() === FIT) {
+      fit = FIT_FALLBACK - rows.filter((row) => !row.answer).length;
+    } else {
+      return short;
+    }
+    this.roomFit = fit;
+    if (fit >= 1) {
+      // Bound by the room, a deal asks for no more than fits, not an ordinary deal's six.
+      this.roomBound = fit < short;
+      return Math.min(short, fit);
+    }
+    const shown = this.showing();
+    const spare = rows.some((row) => !row.answer && !this.holds(source, row) && !shown.has(row.content_id));
+    const want = Math.max(0, (wantedSetting() === FIT ? PACK_SIZE : this.size()) - holding);
+    if (spare && want) return Math.min(short, want);
+    this.atMargin = true;
+    return 0;
   }
 
   async dealOnce(source, run, count) {
@@ -466,8 +488,10 @@ export class Pack {
     const before = (await this.rows()).length;
     let made = !run.stop && loaded.length && !this.cap ? await this.makeRoom(source, loaded.length) : 0;
     let added = 0;
+    // A deal reading the room stores no more than fits beside what was let go (U1047).
+    const fitting = this.roomFit === null || this.cap ? Infinity : Math.max(0, this.roomFit) + made;
     for (const [at, row] of loaded.entries()) {
-      if (run.stop) { this.released.add(row.row.content_id); continue; }
+      if (run.stop || added >= fitting) { this.released.add(row.row.content_id); continue; }
       this.released.delete(row.row.content_id);
       if (this.cap) made += await this.makeRoom(source, 1);
       try {
@@ -487,7 +511,9 @@ export class Pack {
       }
       added += 1;
     }
-    if (!added && !run.stop) {
+    // Nothing fitted and no room could be made: the run ends here, never dealing again for nothing.
+    if (!added && !run.stop && !fitting) { this.atMargin = true; run.stop = true; }
+    if (!added && !run.stop && fitting) {
       throw new api.ApiError(0, "clips", "The Mac dealt tracks whose clips would not load.");
     }
     return added;

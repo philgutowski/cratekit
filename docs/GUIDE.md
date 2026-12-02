@@ -2208,8 +2208,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   or As many as fit, topped up in deals of six whenever it reaches the Mac.
   Whatever the size, the pack stops while the browser's own estimate leaves
   less than the greater of 500 MB and a tenth of what it offers, so answers
-  always have room; As many as fit fills to that point, or holds 1000 where
-  the browser gives no estimate. Answers given offline wait on the phone, each undoable,
+  always have room; As many as fit fills to that point, or holds 1000 in
+  all where the browser gives no estimate. Answers given offline wait on the phone, each undoable,
   and are sent when it is back online. A track's clip and cover leave the
   phone only when the Mac's reply names its answer as recorded, never at the
   send, so a reply lost on the way keeps the clip and the answer is sent
@@ -2220,8 +2220,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   space the pack holds what it has. One pack serves every source: a playlist
   shows the tracks on the phone it holds, so a pack filled from Whole library
   sorts by genre playlist on a plane. Choosing another source lets nothing go,
-  online or offline; only a deal for a full pack makes room, letting go the
-  oldest tracks outside the chosen source. The source sheet says how many
+  online or offline; only a deal for a full pack, or for a source holding
+  fewer than the size (100 for As many as fit) once the pack has reached the room it leaves answers, makes
+  room, letting go the oldest tracks outside the chosen source. The source sheet says how many
   tracks the phone holds (`On this phone: 1000 tracks ready offline, 85 of
   them in Deep House`) and marks each playlist with how many of its tracks are
   on the phone. Offline it shows the playlists the Mac gave last time, and a

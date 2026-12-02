@@ -61,7 +61,8 @@ holds. A held track belongs to Whole library always, and to a playlist when it
 was dealt from it or that playlist's `members` name it. Choosing another
 source lets nothing go, online or offline; a deal still in flight for the old
 source stops, and what it brings is let go. When a deal for the chosen source
-reaches a full pack, the oldest unanswered tracks outside that source leave it
+reaches a full pack, or a pack at the margin it leaves the answers while the
+source holds fewer than the size, or than 100 for as many as fit (U1047), the oldest unanswered tracks outside that source leave it
 to make room, never a card the deck holds; once the browser refused space,
 every stored track counts against what it allowed, and a refusal after room
 was made stops further room making until the app opens again. The next deal names every track let go as `released`, once, so
