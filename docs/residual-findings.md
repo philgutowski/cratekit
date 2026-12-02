@@ -3039,3 +3039,22 @@ or keeps the two admissions and says why in the pin's docstring. Ledger only.
 **Measured cost.** Driven by the round two review with two pages in one browser context and the Mac's duplicate reply emulated: nothing written twice, one misleading outcome line. The producer is two Safari tabs sharing storage; the Home Screen app has storage of its own.
 
 **Closes when:** the outcome of a duplicate refused because the plan was already applied is not kept over an applied one, or the app holds one tab at a time. Ledger only.
+
+---
+
+## R-2488. The Tailscale order test's casefold assertion can never fail as written
+
+**Found:** at the review of #1332, U1056, 2026-12-02.
+
+**The mechanism.** `test_a_tailscale_on_path_comes_before_the_mac_apps_binary`
+asserts `str(on_path).casefold() != str(app).casefold()`, but the two fakes sit
+in folders whose names differ (`bin`, `Tailscale.app`), so the assertion holds
+whatever the file names are. The folder layout is what keeps them apart; the
+assertion only documents it, and removing it changes no test outcome.
+
+**Measured cost.** None to a person: maintainer facing, read by the review
+round, not driven further.
+
+**Closes when:** the assertion is dropped, or replaced by a suite guard that
+fails on any two fixture paths in one folder that differ only in letter case.
+Ledger only.
