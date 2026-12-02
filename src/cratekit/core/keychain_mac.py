@@ -7,7 +7,7 @@ the same items, so a refresh by one locked the other two out, and the
 unattended night sat for hours on a prompt nobody could answer.
 
 This module is the call boundary and nothing more: an item is updated in place
-(``SecItemUpdate``), which keeps its access list, added only when absent, its
+(``SecItemUpdate``), never deleted and added again, added only when absent, its
 value handed over as CFData (U1052), and
 read with user interaction allowed or not. On the Mac a data change through
 ``SecItemUpdate`` alone was measured to drop every other program from the
