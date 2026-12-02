@@ -25,6 +25,7 @@ from cratekit.core.rb_tables import (
     PERMITTED_ROW_TABLES,
     REMOVABLE_TABLES,
     UNINSPECTABLE,
+    UNLINKABLE_TABLES,
     UNTAGGABLE_TABLES,
     FieldPolicy,
     Ownership,
@@ -42,15 +43,18 @@ def guard_violations(
     creations: Iterable[str] = (),
     deletions: Iterable[str] = (),
     untags: Iterable[str] = (),
+    unlinks: Iterable[str] = (),
 ) -> list[str]:
     """Judge a pending session against the whitelist. Empty means allowed.
 
     ``removals`` (soft deletes), ``creations`` (beyond the whitelist, R-746),
-    ``deletions`` (hard deletes, U288) and ``untags`` (a My Tag link's soft
-    delete, R-2277) name the tables this one commit admits, each empty for every
+    ``deletions`` (hard deletes, U288), ``untags`` (a My Tag link's soft
+    delete, R-2277) and ``unlinks`` (a removed track's live My Tag links' hard
+    delete, U1051) name the tables this one commit admits, each empty for every
     writer but its few; a name outside :data:`REMOVABLE_TABLES`,
-    :data:`ADMITTABLE_ROW_TABLES`, :data:`DELETABLE_TABLES` or
-    :data:`UNTAGGABLE_TABLES` is itself a violation. An admitted content row is
+    :data:`ADMITTABLE_ROW_TABLES`, :data:`DELETABLE_TABLES`,
+    :data:`UNTAGGABLE_TABLES` or :data:`UNLINKABLE_TABLES` is itself a
+    violation. An unlinking admits no soft delete marker. An admitted content row is
     still judged against :data:`CONTENT_ROW_EMPTY_COLUMNS`; which rows a hard
     delete takes is judged from SQL by :func:`assert_collection_removal_confined`.
     PURE, so every branch is tested with literals. Returns EVERY violation.
@@ -67,6 +71,7 @@ def guard_violations(
         (creations, ADMITTABLE_ROW_TABLES, "create", "a creation beyond the whitelist is"),
         (deletions, DELETABLE_TABLES, "delete", "a delete is"),
         (untags, UNTAGGABLE_TABLES, "untag", "an untagging is"),
+        (unlinks, UNLINKABLE_TABLES, "unlink", "an unlinking is"),
     ):
         asked = frozenset(asked)
         for table in sorted(asked - allowed):
@@ -75,7 +80,7 @@ def guard_violations(
                 f"{sorted(allowed)} and nowhere else"
             )
         admissions.append(asked & allowed)
-    removable, creatable, deletable, untaggable = admissions
+    removable, creatable, deletable, untaggable, unlinkable = admissions
     # A soft delete marker is admitted where a removal or an untagging is.
     admitted = removable | untaggable
 
@@ -133,8 +138,9 @@ def guard_violations(
     for table in deleted:
         # Additive only keeps the snapshot a real safety net: a deletion's damage is
         # invisible. The soft delete arrives as a modification. THE ONE HARD DELETE
-        # (U288) is admitted only by ``deletions`` and judged from SQL before commit.
-        if table in deletable:
+        # (U288) is admitted only by ``deletions`` and judged from SQL before commit,
+        # and a removed track's live My Tag links by ``unlinks`` beside it (U1051).
+        if table in deletable or table in unlinkable:
             continue
         violations.append(f"deletes a row in {table!r}; writers are additive-only")
 

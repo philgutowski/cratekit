@@ -811,3 +811,33 @@ def test_a_twin_swiped_up_in_the_same_pass_keeps_the_heart(tree, db, on, tmp_pat
     with store.open_store(cfg) as held:
         recorded = {one.content_id: one.favourite for one in store.off_account(held)}
     assert recorded == {"1": False}
+
+
+def test_a_disliked_vox_track_leaves_with_its_link_and_the_value_row_is_untouched(
+    tree, db, on, tmp_path, offline
+):
+    """U1051: rehearsed on a copy to the same digest, then the link deleted outright as A252 measured."""
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn, conn:
+        conn.execute(
+            "INSERT INTO djmdMyTag (ID, Seq, Name, Attribute, ParentID, rb_local_deleted) "
+            "VALUES ('u1051-vox', 1, 'vox', 0, 'root', 0)"
+        )
+        conn.execute(
+            "INSERT INTO djmdSongMyTag (ID, MyTagID, ContentID, TrackNo, rb_local_deleted) "
+            "VALUES ('l-vox', 'u1051-vox', '1', 0, 0)"
+        )
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        values = conn.execute("SELECT * FROM djmdMyTag ORDER BY ID").fetchall()
+    refused = _gated()
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["offered"] == [f" - track 1: {_file(cfg, '1')}"], shown
+    assert shown["rehearsal"]["rehearsed"] is True and shown["rehearsal"]["integrity"] == "ok"
+    code, out = _answer(refused)
+    assert code == int(ExitCode.OK), out
+    assert "1" not in _rows(cfg)
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM djmdSongMyTag WHERE ContentID = '1'").fetchone() == (0,)
+        assert conn.execute("SELECT * FROM djmdMyTag ORDER BY ID").fetchall() == values
+    assert _states(cfg)["1"] == (str(answers.State.APPLIED), "")

@@ -1106,21 +1106,21 @@ def test_a_plan_that_moved_before_the_write_refuses_with_nothing_written(one_off
     assert _every_table(cfg) == seen["tables"]
 
 
-def test_a_row_a_my_tag_names_is_kept_and_never_offered_and_the_rest_is_removed(
+def test_a_row_an_unmeasured_table_names_is_kept_and_never_offered_and_the_rest_is_removed(
     five_landed, monkeypatch
 ):
-    """The landing's own vox My Tag would make the removal refuse, so the track keeps."""
+    """A sampler slot would make the removal refuse, so the track keeps (a My Tag no longer does, U1051)."""
     cfg = five_landed
     sunset(monkeypatch, "Held1", "Held2", "Held3")
     tagged, clean = _row(cfg, "New1"), _row(cfg, "New2")
-    _sql(cfg, 'INSERT INTO "djmdSongMyTag" (ID, ContentID) VALUES (?, ?)', "mt-1", tagged)
+    _sql(cfg, 'INSERT INTO "djmdSongSampler" (ID, ContentID) VALUES (?, ?)', "ss-1", tagged)
 
     acted, refused = _apply()
 
     answers = _by_title(acted)
     assert answers["New1"]["action"] == removed.KEPT
     assert answers["New1"]["why"] == removed.UNMEASURED
-    assert answers["New1"]["kept_by"] == ["djmdSongMyTag"]
+    assert answers["New1"]["kept_by"] == ["djmdSongSampler"]
     assert answers["New2"]["action"] == removed.OFFERED
     assert acted["data"]["totals"]["removed"] == 1
     assert _query(cfg, "SELECT COUNT(*) FROM djmdContent WHERE ID = ?", tagged) == [(1,)]

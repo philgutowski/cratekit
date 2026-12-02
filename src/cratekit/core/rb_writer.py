@@ -171,12 +171,15 @@ from cratekit.core.rb_tables import PERMITTED_ROW_TABLES as PERMITTED_ROW_TABLES
 from cratekit.core.rb_tables import PLAYLIST_TABLE as PLAYLIST_TABLE
 from cratekit.core.rb_tables import RECORDED_COLUMNS as RECORDED_COLUMNS
 from cratekit.core.rb_tables import REMOVABLE_TABLES as REMOVABLE_TABLES
+from cratekit.core.rb_tables import REMOVAL_LINK_TABLES as REMOVAL_LINK_TABLES
+from cratekit.core.rb_tables import REMOVAL_REACH as REMOVAL_REACH
 from cratekit.core.rb_tables import ROW_DEFAULTS_POLICY as ROW_DEFAULTS_POLICY
 from cratekit.core.rb_tables import ROW_PROBE_COLUMNS as ROW_PROBE_COLUMNS
 from cratekit.core.rb_tables import ROW_PROBE_OWNER as ROW_PROBE_OWNER
 from cratekit.core.rb_tables import SHELVE_POLICY as SHELVE_POLICY
 from cratekit.core.rb_tables import TRACK_COLOR_POLICY as TRACK_COLOR_POLICY
 from cratekit.core.rb_tables import UNINSPECTABLE as UNINSPECTABLE
+from cratekit.core.rb_tables import UNLINKABLE_TABLES as UNLINKABLE_TABLES
 from cratekit.core.rb_tables import UNTAGGABLE_TABLES as UNTAGGABLE_TABLES
 from cratekit.core.rb_tables import FieldPolicy as FieldPolicy
 from cratekit.core.rb_tables import Ownership as Ownership
@@ -1056,12 +1059,13 @@ def assert_session_whitelisted(
     creations: Iterable[str] = (),
     deletions: Iterable[str] = (),
     untags: Iterable[str] = (),
+    unlinks: Iterable[str] = (),
 ) -> None:
     """Raise unless the pending session touches only whitelisted tables and columns."""
     created, modified, removed = pending_changes(session, db)
     violations = guard_violations(
         created, modified, removed, removals=removals, creations=creations, deletions=deletions,
-        untags=untags,
+        untags=untags, unlinks=unlinks,
     )
     if violations:
         raise _unavailable(
@@ -1191,11 +1195,12 @@ def commit_guarded(
     creations: Iterable[str] = (),
     deletions: Iterable[str] = (),
     untags: Iterable[str] = (),
+    unlinks: Iterable[str] = (),
 ) -> None:
     """Commit only when it is still safe to, and roll back rather than leak.
 
-    ``removals`` (U111, U145), ``creations`` (R-746), ``deletions`` (U288) and
-    ``untags`` (R-2277) are empty for every writer but their few, held to their tables by the whitelist
+    ``removals`` (U111, U145), ``creations`` (R-746), ``deletions`` (U288),
+    ``untags`` (R-2277) and ``unlinks`` (U1051) are empty for every writer but their few, held to their tables by the whitelist
     and to their callers by source guards. RE-CHECKED AT COMMIT, UNCONDITIONALLY:
     rekordbox can launch mid-run, and the open-time refusal sits behind a flag. A
     GUARD FAILURE ROLLS THE SESSION BACK, so a refused write never lands later
@@ -1220,7 +1225,7 @@ def commit_guarded(
             # Reads the buffer too, so an autoflushed write is still judged (W2).
             assert_session_whitelisted(
                 db.session, db, removals=removals, creations=creations, deletions=deletions,
-                untags=untags,
+                untags=untags, unlinks=unlinks,
             )
             assert_created_rows_are_gridless(db)
             assert_foreign_untouched(db)
@@ -1294,6 +1299,8 @@ class CollectionRemoval:
         self.deleted: dict[str, int] = {}
         #: What :meth:`commit` stamped the renumbered rows with (U955), None before it.
         self.stamp: RenumberingStamp | None = None
+        #: Per removed row, each My Tag link :meth:`commit` deleted, its ID to its ``MyTagID`` (U1051).
+        self.links: dict[str, dict[str, str]] = {}
 
     @classmethod
     def prepare(cls, db: Any, content_ids: Iterable[str]) -> CollectionRemoval:
@@ -1348,15 +1355,23 @@ class CollectionRemoval:
         leave can be read off the binding's buffer (U955).
         """
         for content_id in self.content_ids:
-            for table, rows in remove_from_collection(self.db, content_id).items():
+            links: dict[str, str] = {}
+            for table, rows in remove_from_collection(
+                self.db, content_id, my_tag_links=links
+            ).items():
                 self.deleted[table] = self.deleted.get(table, 0) + len(rows)
+            if links:
+                self.links[content_id] = dict(sorted(links.items()))
         self.stamp = removal_stamp(self.db)
         renumber_memberships(self.db, self.renumbered, stamp=self.stamp)
         assert_collection_removal_confined(
             self.db, self.before, removed=self.content_ids, stamp=self.stamp
         )
         commit_guarded(
-            self.db, force_cloud_canary=force_cloud_canary, deletions=DELETABLE_TABLES
+            self.db,
+            force_cloud_canary=force_cloud_canary,
+            deletions=DELETABLE_TABLES,
+            unlinks=UNLINKABLE_TABLES,
         )
 
     def read_back(self) -> list[str]:
@@ -1379,7 +1394,8 @@ class CollectionRemoval:
         """Name every removed row in a session record's ``detail``, under :data:`RECORDED_REMOVALS_KEY`.
 
         ``about`` is the verb's description of each row. ``sequence`` None means the
-        deletion pass offers none of these files. Renumbered rows are named (R-1830).
+        deletion pass offers none of these files. Renumbered rows are named (R-1830),
+        and each row's deleted My Tag links by ID and ``MyTagID`` (U1051).
         """
         recorded: dict[str, Any] = {
             "database_identity": self.identity,
@@ -1390,6 +1406,17 @@ class CollectionRemoval:
                     "content_id": content_id,
                     **dict(about.get(content_id, {})),
                     "columns": dict(self.columns.get(content_id, {})),
+                    # Only when it had some, so other records read as before.
+                    **(
+                        {
+                            "my_tag_links": [
+                                {"id": key, "my_tag_id": value}
+                                for key, value in self.links[content_id].items()
+                            ]
+                        }
+                        if self.links.get(content_id)
+                        else {}
+                    ),
                 }
                 for content_id in self.content_ids
             ],

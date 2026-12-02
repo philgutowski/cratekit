@@ -135,6 +135,20 @@ COLLECTION_REMOVAL_TABLES: tuple[str, ...] = (
 #: The same tables as a set: what ``deletions`` may name. Static.
 DELETABLE_TABLES = frozenset(COLLECTION_REMOVAL_TABLES)
 
+#: The tables rekordbox's Remove from Collection also deletes a track's LIVE rows from
+#: outright, apart from :data:`COLLECTION_REMOVAL_TABLES` because a row there already marked
+#: ``rb_local_deleted`` is left in place, as rekordbox leaves a marked membership (A252,
+#: U1051): the My Tag link table alone, its ``djmdMyTag`` value rows never touched. Admitted
+#: only by ``unlinks``, which admits a hard delete and no marker change, so a removal cannot
+#: soft delete a link and an untagging (:data:`UNTAGGABLE_TABLES`) cannot hard delete one.
+REMOVAL_LINK_TABLES: tuple[str, ...] = (MYTAG_LINK_TABLE,)
+
+#: The same tables as a set: what ``unlinks`` may name. Static.
+UNLINKABLE_TABLES = frozenset(REMOVAL_LINK_TABLES)
+
+#: Every table a removal from the collection deletes a track's rows from: what it may reach.
+REMOVAL_REACH = DELETABLE_TABLES | UNLINKABLE_TABLES
+
 #: The column a row of another table names a content row by.
 CONTENT_REFERENCE_COLUMN = "ContentID"
 
