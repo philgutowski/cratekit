@@ -116,7 +116,8 @@ MYTAG_LINK_TABLE = "djmdSongMyTag"
 #: whole of them, by ``untags`` (R-2277): the My Tag link table alone, for the one removal a
 #: person's No vocals answer makes. Its own admission, apart from :data:`REMOVABLE_TABLES`, so
 #: the membership and playlist removals cannot reach a tag and this one cannot reach a playlist.
-#: A hard delete stays refused here as everywhere outside ``deletions``.
+#: A hard delete stays refused here as everywhere outside ``deletions`` and ``unlinks``, the
+#: removal from the collection's own (U1051).
 UNTAGGABLE_TABLES = frozenset({MYTAG_LINK_TABLE})
 
 #: The tables rekordbox's own Remove from Collection deletes a track's rows from OUTRIGHT,

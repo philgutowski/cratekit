@@ -236,7 +236,8 @@ def facts(
         "memberships renumbered": plan.renumbered,
         "writes": (
             "each offered row out of the rekordbox collection, with every membership, "
-            "cue, history entry, analysis file row and mixer row naming it, as "
+            "cue, history entry, analysis file row, mixer row and live My Tag link naming "
+            "it (the My Tag values and a link already marked removed left), as "
             "rekordbox's Remove from Collection does, and the tracks after it in each "
             "playlist it left moved up one place for each removed track before them, as "
             "rekordbox numbers them; no other "

@@ -18,7 +18,9 @@ link here is load-bearing. In firing order:
    empty (R-746, :data:`ADMITTABLE_ROW_TABLES`), and Remove from Collection,
    proven from SQL to reach nothing but the renumbered ``TrackNo`` after it,
    stamped with the removal's update count and time as rekordbox stamps it
-   (U288, R-1830, U955, :data:`DELETABLE_TABLES`, :func:`renumbered_positions`).
+   (U288, R-1830, U955, :data:`DELETABLE_TABLES`, :func:`renumbered_positions`), its
+   live My Tag links deleted beside it under their own admission (U1051,
+   :data:`UNLINKABLE_TABLES`).
    Every playlist a membership removal touched has its live rows numbered 1 to N
    at the commit, its marked rows at 0, proven from SQL (U958, :func:`close_gaps`).
 6. **A cross-process write-session lock**, held from snapshot through smoke test.

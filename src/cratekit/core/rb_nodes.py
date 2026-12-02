@@ -529,7 +529,7 @@ def add_my_tag(db: Any, value_row: Any, content_id: str) -> bool:
 def remove_my_tags(db: Any, value_rows: Iterable[Any], content_id: str) -> list[str]:
     """Mark each live association of one track with the given tag values removed. Returns their ids.
 
-    THE ONE REMOVAL OF A MY TAG, AND IT IS A SOFT DELETE (R-2277), as a
+    THE ONE UNTAGGING OF A LIVE TRACK, AND IT IS A SOFT DELETE (R-2277), as a
     membership's is (R-758): the marker set and ``updated_at`` now, the row
     kept. A value the track does not carry is skipped. DOES NOT COMMIT: the
     caller commits through :func:`commit_guarded` naming the link table in

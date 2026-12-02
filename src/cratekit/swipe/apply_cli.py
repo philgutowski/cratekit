@@ -211,7 +211,8 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
         "rehearsal": rehearsed,
         "writes": (
             "each offered row out of the rekordbox collection, with every membership, cue, "
-            "history entry, analysis file row and mixer row naming it, as rekordbox's Remove "
+            "history entry, analysis file row, mixer row and live My Tag link naming it (the "
+            "My Tag values and a link already marked removed left), as rekordbox's Remove "
             "from Collection does, the tracks after it in each playlist moved up; then each "
             "removed row's file moved into its own volume's Trash, never deleted, and its "
             "version tombstoned so no sync acquires it again; then each answer settled, an "
