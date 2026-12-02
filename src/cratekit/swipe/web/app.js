@@ -54,7 +54,7 @@ let paused = false;
 // The pack and the outbox are separate stores: a clip leaves the phone only when
 // the Mac's reply to the answers names its answer as recorded.
 const pack = new Pack({ onChange: () => queue.fill() });
-const outbox = new Outbox({ onChange: renderBadge, onReadBack: (results) => pack.readBack(results).catch(() => 0)
+const outbox = new Outbox({ onChange: renderSaved, onReadBack: (results) => pack.readBack(results).catch(() => 0)
   .finally(() => { refreshStatus(); }) });
 const queue = new TrackQueue({ pack, onChange: renderDeck, source: source.id });
 
@@ -65,6 +65,16 @@ function readSource() {
   } catch { /* the default */ }
   return { id: "", name: "Whole library" };
 }
+
+/** Whether Sift runs as the Home Screen app, where Safari's seven day clearing of a
+ * site's storage does not reach (U1042); in a browser tab it does. */
+function standalone() {
+  if (navigator.standalone === true) return true;
+  try { return window.matchMedia("(display-mode: standalone)").matches; } catch { return false; }
+}
+
+const TAB_LINE = "In a browser tab, the browser may clear answers not yet on the Mac. "
+  + "To keep them, add Sift to the Home Screen: tap Share, then Add to Home Screen.";
 
 function show(screen) {
   app.dataset.screen = screen;
@@ -232,8 +242,16 @@ function renderJudge(track) {
 function renderDeck() {
   if (app.dataset.screen !== "deck" && app.dataset.screen !== "source" && app.dataset.screen !== "history"
       && app.dataset.screen !== "genres") return;
-  const status = queue.status;
+  // An answer neither store took stops the deck: nothing more is answered until it is saved (U1042).
+  const unsaved = outbox.unsaved();
+  const status = unsaved ? "unsaved" : queue.status;
   const track = queue.current;
+  $("#deck-unsaved").hidden = !unsaved;
+  $("#unsaved-line").textContent = !unsaved ? ""
+    : outbox.saving() ? "Saving the answer on this phone."
+      : `Answers cannot be saved on this phone: ${plural(unsaved, "answer")} unsaved. Free some space or leave private browsing, then try again.`
+        + (outbox.unsavedRemovals() ? " Until it saves, leaving Sift sends an answer you took back." : "");
+  $("#unsaved-retry").hidden = !unsaved || outbox.saving();
   $("#deck-loading").hidden = status !== "loading";
   $("#deck-empty").hidden = status !== "empty";
   $("#deck-error").textContent = queue.error && queue.error.status !== 401 ? queue.error.message : "";
@@ -243,7 +261,7 @@ function renderDeck() {
     fillCard(under, queue.ready[0] || null);
   }
   renderJudge(track);
-  for (const button of document.querySelectorAll(".act")) button.disabled = !track;
+  for (const button of document.querySelectorAll(".act")) button.disabled = !track || Boolean(unsaved);
   if (track && audio.dataset.id !== track.content_id) {
     audio.src = track.clipUrl;
     audio.dataset.id = track.content_id;
@@ -258,11 +276,37 @@ function renderDeck() {
 }
 
 function renderBadge() {
-  const count = outbox.items.length;
+  const waiting = outbox.items.length;
   const badge = $("#pending-count");
-  badge.textContent = String(count);
-  badge.hidden = count === 0;
+  badge.textContent = String(waiting);
+  badge.hidden = waiting === 0;
 }
+
+// Whether the browser granted persistent storage, as the pack reads it; null until read.
+let kept = null;
+
+async function readKept() {
+  const storage = navigator.storage || {};
+  kept = storage.persisted ? Boolean(await storage.persisted().catch(() => false)) : false;
+  renderUnsent();
+}
+
+/** History's line: the answers not yet on the Mac, always, and whether the browser keeps them. */
+function renderUnsent() {
+  const unsaved = outbox.unsaved();
+  $("#unsent-note").textContent = `${plural(outbox.items.length, "answer")} not yet on the Mac`
+    + (unsaved ? `; ${plural(unsaved, "change")} not saved on this phone` : "") + ". "
+    + (kept === null ? "" : kept ? "The browser keeps Sift's storage." : "The browser may clear Sift's storage.");
+}
+
+/** The outbox changed or a store answered: the badge, History's line and the deck. */
+function renderSaved() {
+  renderBadge();
+  renderUnsent();
+  renderDeck();
+}
+
+$("#unsaved-retry").addEventListener("click", () => outbox.save());
 
 // Pause and play, by hand, from the lock screen, and when the app is put away.
 
@@ -686,6 +730,7 @@ async function loadHistory() {
   const note = $("#history-note");
   const local = outbox.items.slice().reverse();
   showStorage();
+  renderUnsent();
   const rows = local.map((one) => historyRow(one.answer, { undoable: !one.sent && !one.refused, refused: one.refused || "" }));
   list.replaceChildren(...rows);
   note.textContent = "Loading what the Mac recorded";
@@ -710,6 +755,7 @@ async function showStorage(lead = "") {
     button.setAttribute("aria-pressed", String(Number(button.dataset.size) === wantedSize()));
   }
   if (packing) { line.textContent = `Packing ${Math.min(packing.held, wantedSize())} of ${wantedSize()}`; return; }
+  readKept();
   try {
     line.textContent = lead + readyLine(await pack.usage());
   } catch {
@@ -743,6 +789,9 @@ $("#pack-fill").addEventListener("click", async () => {
   const fill = $("#pack-fill");
   if (fill.disabled) return;
   fill.disabled = true;
+  // In a tab the fill says first that the browser may clear the answers (U1042).
+  $("#fill-tab-note").textContent = standalone() ? "" : TAB_LINE;
+  $("#fill-tab-note").hidden = standalone();
   packing = { held: 0 };
   showStorage();
   // The genre sheet's list, kept for the flight even if the sheet is never opened.
@@ -949,7 +998,8 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => false);
-pack.prune(new Set(outbox.items.map((one) => one.answer.id))).catch(() => 0);
+// Pruned once both stores are read, so an answer only IndexedDB held keeps its clip.
+outbox.ready.then(() => pack.prune(new Set(outbox.items.map((one) => one.answer.id)))).catch(() => 0);
 window.addEventListener("online", () => {
   outbox.flush();
   refreshStatus();
@@ -960,4 +1010,8 @@ window.addEventListener("online", () => {
 
 $("#source-name").textContent = source.name;
 renderBadge();
+readKept();
+// Once per start, in a tab: the browser may clear the answers (U1042).
+$("#tab-note").textContent = standalone() ? "" : TAB_LINE;
+$("#tab-note").hidden = standalone();
 show(api.session.paired() ? "start" : "pair");

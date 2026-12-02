@@ -84,14 +84,21 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 }
 
 /* Absolute, not fixed: Safari tints its top bar from a fixed element at the top
-   edge, and this blurred glow read there as a grey band (U1020). */
+   edge, and the glow read there as a grey band (U1020). No filter either: WebKit
+   may rasterize a blurred layer at low resolution and composite the top bar
+   through it, so the gradient's own eased stops give the softness (U1043). */
 #app::before {
   content: "";
   position: absolute;
   inset: -20% -20% 40% -20%;
   z-index: -1;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 38%, transparent), transparent);
-  filter: blur(30px);
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--glow) 34%, transparent) 0%,
+    color-mix(in srgb, var(--glow) 27%, transparent) 30%,
+    color-mix(in srgb, var(--glow) 16%, transparent) 55%,
+    color-mix(in srgb, var(--glow) 7%, transparent) 75%,
+    color-mix(in srgb, var(--glow) 2%, transparent) 90%,
+    transparent 100%);
   transition: background 0.5s ease;
   pointer-events: none;
 }
@@ -100,7 +107,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 
 /* The top bar. */
 
+/* Its own layer above the glow, inside #app's isolated stacking context (U1043). */
 .topbar {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -155,6 +165,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #app[data-screen="genres"] #screen-genres { display: flex; }
 
 .pane { flex: 1; align-items: center; justify-content: center; }
+#screen-start { flex-direction: column; }
+.tab-note { max-width: 320px; padding: 0 24px; margin: 0; text-align: center; }
 .pane-body { width: 100%; max-width: 360px; }
 .pane h1 { font-size: 34px; margin: 0 0 8px; }
 .lede { color: var(--ink-2); margin: 0 0 24px; }
@@ -334,7 +346,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 .approve:disabled { opacity: 0.5; }
 .row { display: flex; gap: 10px; margin-top: 10px; }
 .row .primary { width: auto; }
-#app[data-deck="loading"] .card, #app[data-deck="empty"] .card { visibility: hidden; }
+#app[data-deck="loading"] .card, #app[data-deck="empty"] .card, #app[data-deck="unsaved"] .card { visibility: hidden; }
 
 .spinner {
   width: 34px; height: 34px; border-radius: 50%;
@@ -542,6 +554,6 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 }
 
 /* With no card, the answers have nothing to answer. */
-#app[data-deck="loading"] .judge, #app[data-deck="empty"] .judge,
-#app[data-deck="loading"] .actions, #app[data-deck="empty"] .actions,
-#app[data-deck="loading"] .timeline, #app[data-deck="empty"] .timeline { visibility: hidden; }
+#app[data-deck="loading"] .judge, #app[data-deck="empty"] .judge, #app[data-deck="unsaved"] .judge,
+#app[data-deck="loading"] .actions, #app[data-deck="empty"] .actions, #app[data-deck="unsaved"] .actions,
+#app[data-deck="loading"] .timeline, #app[data-deck="empty"] .timeline, #app[data-deck="unsaved"] .timeline { visibility: hidden; }

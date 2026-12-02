@@ -2432,3 +2432,99 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** Driven at the round one review with the title written to the row by SQL: the sequence printed raw. Whether rekordbox keeps an escape byte from a file's tag is unmeasured, and no file is trashed that the gate did not offer.
 
 **Closes when:** the gate screen renderer prints control characters in a carried value escaped, with a test driving an escape byte through it.
+
+---
+
+## R-2445. An undo neither of the phone's stores can save is sent to the Mac if Sift is left before it saves
+
+**Found:** at the review of #1304, U1042, 2026-12-02.
+
+**The mechanism.** With both of the phone's stores refusing writes, an undo, Remove or replaced answer is held in memory only. The deck stops, and its line says that leaving Sift before it saves sends the answer taken back. If the person leaves anyway, the next start reads the answer from the stores, which never learnt of the undo, and sends it after the hold. A Delete taken back can then reach the Mac and `crate swipe apply`.
+
+**Measured cost.** Driven by review round two on a stub that refuses every outbox write (`lsall,dbwrite`); whether both stores refuse together on a real iPhone is not measured. The person is told before it can happen.
+
+**Closes when:** an undo is refused outright while neither store can save it, leaving the answer as it was, or Phillip judges the warning enough. Ledger only.
+
+---
+
+## R-2446. The phone's list of gone answer ids is kept to the last two thousand
+
+**Found:** at the review of #1304, U1042, 2026-12-02.
+
+**The mechanism.** `outbox.js` keeps the ids of answers taken off the phone (read back, undone, removed, replaced) in both stores, so a store that lagged behind cannot bring one back at the next start. The list keeps the last `GONE_MAX`, 2000. If one store's writes keep failing while its reads still work, for more than two thousand removals in a row, an undone id falls off the list and that store's stale copy could bring the answer back.
+
+**Measured cost.** Not driven. It needs a store that reads but never writes for a whole flight's worth of answers, while the other store holds; the deck counts the failing store's lag nowhere, since one store saving is enough.
+
+**Closes when:** the gone list is pruned by what both stores have committed rather than by count, or a store that keeps failing its writes is said on the phone. Ledger only.
+
+---
+
+## R-2447. Sift's unsaved warning counts a removal as an answer
+
+**Found:** at the build of #1304, U1042, 2026-12-02.
+
+**The mechanism.** The deck's stop line, `Answers cannot be saved on this phone: N answers unsaved.`, counts an undo, Remove or replacement that neither store took as one unsaved answer, since a start would bring that answer back. The words say answer for both; the conservative call was one line and one count rather than a second sentence for removals.
+
+**Measured cost.** Words only: the count is right, and the deck stops either way.
+
+**Closes when:** the line names removals apart, if Phillip finds the single count unclear. Ledger only.
+
+---
+
+## R-2448. Dismiss is offered only on an older gate that offers abort, so the landing without vocals and both pairing gates can only be opened
+
+**Found:** at the build of #1303, U1041, 2026-12-02.
+
+**The mechanism.** The Older submenu's Dismiss answers `abort` (`MenuSummary.dismissOption`), and three declared gates offer none: `sync.land.without-vocals` (`go`, `stop`) and `sync.pair.account` and `sync.pair.rekordbox` (`apply`, `skip`). Answering `stop` or `skip` was not taken as the same abandonment, since `skip` on a pairing gate lets the run go on to its other side. So such a gate gets Open... only, and stays in Older until it is answered in the gate window or retired by `crate run retire`.
+
+**Measured cost.** An older gate of those three cannot be cleared from the menu in one step; it stays counted in `Older (N)`. Nothing is written or lost. Not driven on a real record.
+
+**Closes when:** each gate's declaration names its own no answer and Dismiss sends that one, or Phillip decides these three keep Open only. Ledger only.
+
+---
+
+## R-2449. The menu bar app still has three places where its words are not yet plain: the swipe service's problems, a night pass cause, and Review swipes
+
+**Found:** at the review of #1303, U1041, 2026-12-02.
+
+**The mechanism.** The Phones submenu still renders U1011's swipe menu: a problem reading the service names its verb (`crate swipe serve --installed could not be read`), and it nests a `Phones` submenu inside the `Phones:` line. A stopped night pass shows its cause only when the cause parsed from the night record's `line` reads as plain words (`MenuSummary.plainNight`); the glance carries no `reason` code, so a cause that names a command, a flag or a value is left to the window and the menu says only that the pass stopped. `Review N swipes...` opens the window's Phones and swipes section, which shows what waits and why but holds no apply action of its own; applying stays at the swipe apply gate or the phone.
+
+**Measured cost.** Words only: a problem line in a submenu names a verb, and a night stop's cause can be one click further. Nothing false is said. The night parse was driven on 17 real lines by the review.
+
+**Closes when:** the glance's `night` carries the stop's reason code and the app words each one from a table, as gates are, and the swipe menu's lines are given plain words. Ledger only.
+
+---
+
+## R-2450. Four branches holding U1041's Swift mutations are left on origin, because the cloud proxy refuses a branch delete
+
+**Found:** at the mutation table of #1303, U1041, 2026-12-02.
+
+**The mechanism.** A Swift guard's mutation is measured by a pushed commit and its App run (the cloud-unit skill, step 7). U1041 pushed its four as `cloud/1303-mut-s1` to `s4` so the unit branch never carried one. Deleting them was refused by the session's proxy both ways: `git push --delete` with HTTP 403, and `DELETE git/refs/heads/...` with "Write access to this GitHub API path is not permitted through this proxy".
+
+**Measured cost.** Four stale branches, each one commit off `cloud/1303-...` at `7fed95a`, each marked never to merge. Nothing reads them.
+
+**Closes when:** they are deleted from a session or a person that may delete a branch, and the skill says to measure a Swift row on a branch the unit's own merge removes, or that this proxy cannot delete one. Ledger only.
+
+---
+
+## R-2451. One run of the swipe app's browser suite failed one scenario the review did not capture
+
+**Found:** at the review of #1305, U1043, 2026-12-02.
+
+**The mechanism.** The review ran `node tests/browser/swipe_app.cjs --all` four times on the branch: 77 passed and 1 failed once, then 78 passed three times. The failing scenario's name was not captured, so it is not tied to U1043, whose change is a stylesheet and a scenario that only reads computed styles. The build's own run was 78 passed, 0 failed.
+
+**Measured cost.** One failure in four runs on a loaded container; the suite is run by hand, never in CI.
+
+**Closes when:** a run that fails names its scenario and the timing it lost is fixed, or forty runs pass in a row. Ledger only.
+
+---
+
+## R-2452. The swipe app's top bar may still read soft if Safari's own top blur reaches past U1020's floor
+
+**Found:** at the review of #1305, U1043, 2026-12-02.
+
+**The mechanism.** On `main` before U1043 the glow, `#app::before`, was already at `z-index: -1` inside `#app`, which isolates its stacking, so in Chromium the top bar already painted above it. U1043 gives the bar its own layer and removes the glow's `filter: blur(30px)`, the one change that alters rendering, on the reading that WebKit rasterizes a blurred layer at low resolution and composites the bar through it. Neither cause can be driven on Linux. If the bar still reads soft on Phillip's iPhone, a cause U1043 does not touch fits his report as well: Safari's own soft blur under its status area reaching further down than U1020's 62px floor, which would also explain sharp status icons over soft controls.
+
+**Measured cost.** None measured here; Chromium renders the bar sharp on `main` and on the branch.
+
+**Closes when:** Phillip reads the bar sharp in a Safari tab and the Home Screen app, or, if it is still soft, the next card measures how far Safari's top blur reaches and moves the floor. Ledger only.

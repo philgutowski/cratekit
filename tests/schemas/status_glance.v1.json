@@ -32,7 +32,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "run_id", "verb", "gate", "options", "explicit", "writes_database", "since", "old"
+        "run_id", "verb", "gate", "options", "explicit", "writes_database", "since", "old", "title"
       ],
       "properties": {
         "run_id": {"type": "string"},
@@ -42,7 +42,8 @@
         "explicit": {"type": ["boolean", "null"]},
         "writes_database": {"type": "boolean"},
         "since": {"type": "string"},
-        "old": {"type": "boolean"}
+        "old": {"type": "boolean"},
+        "title": {"type": ["string", "null"]}
       }
     },
     "unreadable_run": {

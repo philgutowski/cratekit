@@ -191,12 +191,26 @@ def test_only_the_read_back_drops_a_clip() -> None:
 
 
 def test_the_answers_and_the_clips_are_separate_stores() -> None:
-    """Clearing the clips loses no answer: the outbox is in localStorage, the pack
-    in IndexedDB, and neither file touches the other's."""
+    """Clearing the clips loses no answer: the outbox is in localStorage and its own
+    IndexedDB database (U1042), the pack in the swipe-pack database, and neither
+    file touches the other's."""
     outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
     pack = (WEB / "pack.js").read_text(encoding="utf-8")
-    assert "indexedDB" not in outbox and "localStorage.setItem(KEY" in outbox
-    assert "indexedDB.open(" in pack and "localStorage.setItem" not in pack
+    assert 'export const DB_NAME = "swipe-outbox";' in outbox and "swipe-pack" not in outbox
+    assert "localStorage.setItem(KEY" in outbox and "indexedDB.open(DB_NAME" in outbox
+    assert "indexedDB.open(" in pack and "localStorage.setItem" not in pack and "swipe-outbox" not in pack
+
+
+def test_every_save_writes_both_stores_and_the_start_merges_first() -> None:
+    """U1042: one save writes both stores, and every IndexedDB write waits behind
+    the start's read of it, so a write never overwrites answers not yet merged."""
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    save = outbox[outbox.index("  save() {"):outbox.index("  async merge() {")]
+    assert "localStorage.setItem(KEY" in save and "writeDb(this.db" in save
+    assert "this.ready = this.ready.then(" in save
+    assert "this.ready = this.merge();" in outbox
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "outbox.ready.then(() => pack.prune(" in app
 
 
 def test_nothing_is_sent_while_the_phone_is_offline() -> None:
@@ -248,6 +262,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "mac_status",
         # U1020: the top bar below Safari's status area.
         "top_inset",
+        # U1043: the top bar above the glow.
+        "topbar_above_glow",
         # U1010: the counts and one Approve.
         "phone_approval",
         # U1027: a switch while a deal is in flight releases what it brought.
@@ -261,6 +277,10 @@ def test_the_scenarios_cover_the_brief() -> None:
         "spacing", "frame_standalone",
         # U1033: the Mac's notice in plain words.
         "status_notice",
+        # U1042: an answer is never lost silently.
+        "unsaved_stops", "unsaved_one_store", "idb_missing", "one_store_cleared", "undone_stays_gone", "undo_unsaved_stops", "undo_one_store", "db_cleared_counts_again",
+        "prune_waits_for_merge", "db_closed_reopens", "tab_warning",
+        "persisted_shown",
     }
 
 
@@ -291,6 +311,21 @@ def test_the_cache_version_moved_for_u1021() -> None:
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 5
+
+
+def test_the_glow_is_unfiltered_and_the_cache_moved_for_u1043() -> None:
+    """U1043: no blur filter on the glow, the top bar layered, and the installed app updates.
+
+    The behaviour is held by the browser scenario ``topbar_above_glow``.
+    """
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    glow = css.split("\n#app::before {", 1)[1].split("}", 1)[0]
+    assert "filter" not in glow and "radial-gradient(" in glow
+    bar = css.split("\n.topbar {", 1)[1].split("}", 1)[0]
+    assert "position: relative;" in bar and "z-index: 1;" in bar
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 9
 
 
 def test_the_frame_takes_the_screen_only_in_an_iphones_home_screen_app() -> None:
