@@ -21,7 +21,8 @@ export const DEAL_SIZE = 6;
 export const RELEASED_MAX = 1000;
 /** How many one deal asks for while Fill now packs for a trip: the contract's largest. */
 export const FILL_DEAL_SIZE = 50;
-/** The sizes the History sheet offers; a thousand clips are about 450 MB. */
+/** The sizes the History sheet offers; a thousand clips are about 450 MB at
+ * thirty seconds, about 630 MB at 45 (U1049). */
 export const PACK_SIZES = [100, 300, 600, 1000];
 /** Where the chosen size is kept; app.js writes it, this file only reads it. */
 export const SIZE_KEY = "swipe.packSize";
