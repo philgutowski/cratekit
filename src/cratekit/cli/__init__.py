@@ -596,6 +596,35 @@ def _unstored() -> int:
     return 0 if module is None else len(module.unstored())
 
 
+def _access_lost_count() -> int:
+    """How many saves in this process kept a value but not its access list (U1054)."""
+    module = sys.modules.get("cratekit.core.secrets")
+    return 0 if module is None else len(module.access_not_kept())
+
+
+def _with_access_lost(envelope: Envelope, before: int) -> Envelope:
+    """The envelope with one line naming each item a save in this run stored
+    without its approved interpreters, so a locked item is never silent (U1054).
+
+    Names and Security statuses only, never a value.
+    """
+    module = sys.modules.get("cratekit.core.secrets")
+    if module is None:
+        return envelope
+    met = module.access_not_kept()[before:]
+    if not met:
+        return envelope
+    entry = {
+        "code": module.ACCESS_NOT_KEPT,
+        "message": (
+            f"the keychain took the new value but not its list of approved programs "
+            f"({', '.join(dict.fromkeys(met))}), so another Cratekit Python may now be "
+            f"asked before it reads it; run {module.allow_command()} from each one"
+        ),
+    }
+    return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry))
+
+
 def _bound_count() -> int:
     """How many libraries this process has bound to an account so far (U976).
 
@@ -901,6 +930,7 @@ def _dispatched_in_scope(
     spent_before = _provider_spend()
     looked_before = _isrc_lookups()
     unstored_before = _unstored()
+    access_lost_before = _access_lost_count()
     bound_before = _bound_count()
 
     try:
@@ -1029,6 +1059,7 @@ def _dispatched_in_scope(
     envelope = _with_provider_spend(envelope, spent_before)
     envelope = _with_isrc_lookups(envelope, looked_before)
     envelope = _with_unstored(envelope, unstored_before)
+    envelope = _with_access_lost(envelope, access_lost_before)
     envelope = _with_bound(envelope, bound_before)
     return envelope
 

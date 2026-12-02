@@ -9,7 +9,10 @@ unattended night sat for hours on a prompt nobody could answer.
 This module is the call boundary and nothing more: an item is updated in place
 (``SecItemUpdate``), which keeps its access list, added only when absent, its
 value handed over as CFData (U1052), and
-read with user interaction allowed or not. Each call returns the Security
+read with user interaction allowed or not. On the Mac a data change through
+``SecItemUpdate`` alone was measured to drop every other program from the
+access list (U1054), so a save also hands over an explicit access object
+naming every approved interpreter. Each call returns the Security
 status, so the policy lives in ``core.secrets`` and a test drives it through a
 double of :class:`Security`. It never logs or returns a value except the one
 read it was asked for.
@@ -18,6 +21,7 @@ read it was asked for.
 from __future__ import annotations
 
 import ctypes
+import os
 from contextlib import contextmanager
 from typing import Any, Iterator, Protocol
 
@@ -33,6 +37,17 @@ USER_CANCELED = -128
 #: CFString where Security wants CFData (U1052).
 PARAM = -50
 
+#: The description an access object carries, shown by Keychain Access.
+ACCESS_LABEL = "cratekit"
+
+
+class _AccessRefused(Exception):
+    """An access object the Security calls would not build, with their status."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(status)
+        self.status = status
+
 
 class Security(Protocol):
     """The three calls on one generic password item, each returning a status."""
@@ -40,11 +55,14 @@ class Security(Protocol):
     def read(self, service: str, account: str, *, interaction: bool) -> tuple[int, str | None]:
         """The item's value, or None, with the status of the read."""
 
-    def update(self, service: str, account: str, value: str, *, interaction: bool) -> int:
-        """Replace the value of an existing item, keeping its access list."""
+    def update(
+        self, service: str, account: str, value: str, *, interaction: bool,
+        programs: tuple[str, ...] = (),
+    ) -> int:
+        """Replace the value of an existing item; ``programs``, when given, its access list."""
 
-    def add(self, service: str, account: str, value: str) -> int:
-        """Add an item that does not exist yet."""
+    def add(self, service: str, account: str, value: str, *, programs: tuple[str, ...] = ()) -> int:
+        """Add an item that does not exist yet, trusting ``programs`` when given."""
 
 
 class MacSecurity:
@@ -66,6 +84,45 @@ class MacSecurity:
         self._data_create = api._found.CFDataCreate
         self._data_create.restype = ctypes.c_void_p
         self._data_create.argtypes = (ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long)
+        self._trusted = api._sec.SecTrustedApplicationCreateFromPath
+        self._trusted.restype = ctypes.c_int32
+        self._trusted.argtypes = (ctypes.c_char_p, ctypes.c_void_p)
+        self._access_create = api._sec.SecAccessCreate
+        self._access_create.restype = ctypes.c_int32
+        self._access_create.argtypes = (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
+        self._array_create = api._found.CFArrayCreate
+        self._array_create.restype = ctypes.c_void_p
+        self._array_create.argtypes = (
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long, ctypes.c_void_p,
+        )
+
+    def _access(self, programs: tuple[str, ...]) -> ctypes.c_void_p | None:
+        """An access object trusting each program that exists, or None for none given.
+
+        A program no longer on disk (a removed checkout) is left out, since
+        Security cannot trust a path it cannot read. Raises
+        :class:`_AccessRefused` with the status of a call that refused.
+        """
+        paths = [path for path in programs if os.path.exists(path)]
+        if not paths:
+            return None
+        apps: list[int | None] = []
+        for path in paths:
+            app = ctypes.c_void_p()
+            status = int(self._trusted(os.fsencode(path), ctypes.byref(app)))
+            if status != OK:
+                raise _AccessRefused(status)
+            apps.append(app.value)
+        found = self._api._found
+        array = self._array_create(
+            None, (ctypes.c_void_p * len(apps))(*apps), len(apps), found.kCFTypeArrayCallBacks,
+        )
+        access = ctypes.c_void_p()
+        label = self._api.create_cf(ACCESS_LABEL)
+        status = int(self._access_create(label, array, ctypes.byref(access)))
+        if status != OK:
+            raise _AccessRefused(status)
+        return access
 
     def _data(self, value: str) -> ctypes.c_void_p:
         """The value as CFData holding its UTF 8 bytes, what a saved value must be.
@@ -120,25 +177,41 @@ class MacSecurity:
             return status, None
         return status, api.cfstr_to_str(data)
 
-    def update(self, service: str, account: str, value: str, *, interaction: bool) -> int:
+    def update(
+        self, service: str, account: str, value: str, *, interaction: bool,
+        programs: tuple[str, ...] = (),
+    ) -> int:
         api = self._api
+        try:
+            access = self._access(programs)
+        except _AccessRefused as refused:
+            return refused.status
         query = self._query(service, account, interaction=interaction)
-        change = api.create_query(kSecValueData=self._data(value))
+        fields: dict[str, Any] = {"kSecValueData": self._data(value)}
+        if access is not None:
+            fields["kSecAttrAccess"] = access
+        change = api.create_query(**fields)
         with self._asking(interaction):
             return int(self._update(query, change))
 
-    def add(self, service: str, account: str, value: str) -> int:
+    def add(self, service: str, account: str, value: str, *, programs: tuple[str, ...] = ()) -> int:
         api = self._api
-        query = api.create_query(
-            kSecClass=api.k_("kSecClassGenericPassword"),
-            kSecAttrService=service,
-            kSecAttrAccount=account,
-            kSecValueData=self._data(value),
-        )
-        return int(api.SecItemAdd(query, None))
+        try:
+            access = self._access(programs)
+        except _AccessRefused as refused:
+            return refused.status
+        fields: dict[str, Any] = {
+            "kSecClass": api.k_("kSecClassGenericPassword"),
+            "kSecAttrService": service,
+            "kSecAttrAccount": account,
+            "kSecValueData": self._data(value),
+        }
+        if access is not None:
+            fields["kSecAttrAccess"] = access
+        return int(api.SecItemAdd(api.create_query(**fields), None))
 
 
 __all__ = [
-    "INTERACTION_NOT_ALLOWED", "ITEM_NOT_FOUND", "OK", "PARAM", "USER_CANCELED", "MacSecurity",
+    "ACCESS_LABEL", "INTERACTION_NOT_ALLOWED", "ITEM_NOT_FOUND", "OK", "PARAM", "USER_CANCELED", "MacSecurity",
     "Security",
 ]

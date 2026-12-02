@@ -493,6 +493,12 @@ STATE_FILES: tuple[StateFile, ...] = (
         "re-record a credential already held.",
     ),
     _installation(
+        "keychain_programs", "keychain_programs.json",
+        "U1054: the PATHS of the interpreters `crate keychain allow` approved, never a value, so "
+        "a save hands macOS an access list naming every one and a refresh by one interpreter "
+        "does not lock the other two out of the item.",
+    ),
+    _installation(
         "job_queue", "jobs",
         "KTD21: a detached job belongs to the machine running it. The queue is per install and a "
         "library per config, so a job record must NAME the library it targets, or a queue drained "

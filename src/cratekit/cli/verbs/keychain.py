@@ -4,7 +4,9 @@ macOS keeps a list per keychain item of the programs allowed to read it, and
 Cratekit runs under three interpreters on Phillip's Mac. Run from the
 interpreter an unattended run uses, at the start of a sitting, this reads
 every recorded item so each prompt that program would meet comes up now, and
-a person answers Always Allow once. With no person at a terminal it asks
+a person answers Always Allow once. When every item read without a refusal, it
+records this interpreter as approved, so each later save names it on the
+item's access list (U1054). With no person at a terminal it asks
 nobody and reports what would prompt. It prints names and outcomes only, never
 a value.
 """
@@ -33,6 +35,13 @@ def allow(ctx: Context) -> Envelope:
     asked = secrets.attended()
     answers = secrets.access(interaction=asked)
     program = secrets.interpreter()
+    approved = (
+        asked
+        and answers is not None
+        and all(answer in _STATUS for answer in answers.values())
+    )
+    if approved:
+        secrets.approve(program)
     if answers is None:
         checks = []
         said = "this keychain backend keeps no list of allowed programs; nothing to allow"
@@ -59,7 +68,9 @@ def allow(ctx: Context) -> Envelope:
     return ctx.envelope(
         data={
             "checks": checks,
-            "summary": {"interpreter": program, "asked": asked, "said": said},
+            "summary": {
+                "interpreter": program, "asked": asked, "approved": approved, "said": said,
+            },
         }
     )
 
