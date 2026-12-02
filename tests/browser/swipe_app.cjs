@@ -791,11 +791,17 @@ const scenarios = {
     const page = await open(browser, fake, { packSize: 40 });
     await startDeck(page);
     await packed(page, 30);
-    fake.total = 36;
     await page.click("#source-button");
     await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
     await page.click("#tree summary");
     await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Warm up");
+    // More for the Mac to deal only now, so it is Warm up's deal that brings them.
+    fake.total = 36;
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await fillNow(page);
+    await noted(page, /Ready offline/);
+    await page.click("#screen-history [data-close]");
     await packed(page, 36);
     await page.waitForTimeout(500);
     assert.equal((await packRows(page)).length, 36, "nothing was let go from a pack under its size");

@@ -238,8 +238,7 @@ export class Pack {
       .sort((a, b) => a.seq - b.seq).slice(0, over).map((row) => row.content_id));
     if (!go.size) return 0;
     const letGo = [];
-    const dropped = await this.update((row) => go.has(row.content_id) && !row.answer && !this.gone.has(row.content_id)
-      && !shown.has(row.content_id),
+    const dropped = await this.update((row) => go.has(row.content_id) && !row.answer && !this.gone.has(row.content_id),
       (row) => { letGo.push(String(row.content_id)); return null; });
     for (const id of letGo) this.released.add(id);
     return dropped;
