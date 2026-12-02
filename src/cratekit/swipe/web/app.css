@@ -52,7 +52,7 @@
    tallest Dynamic Island inset. The Home Screen app and browsers outside
    WebKit keep a floor of nothing; other iOS browsers run WebKit and take it
    too (U1020). */
-:root { --top-floor: 0px; --top-edge: max(env(safe-area-inset-top), var(--top-floor)); }
+:root { --veil-fade: 20px; --top-floor: 0px; --top-edge: max(env(safe-area-inset-top), var(--top-floor)); }
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: browser) {
     :root { --top-floor: 62px; }
@@ -129,10 +129,11 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   flex: none;
 }
 
-/* The veil (U1044): a soft blur from the screen's top edge to the controls'
-   foot, fading out downward, ending above the Mac's status line, so what passes under the status area and the
-   controls blurs as it does in iOS's own apps. Absolute, never fixed (U1020), and
-   the glow under it keeps no filter (U1043). */
+/* The veil (U1044, U1057): a soft blur from the screen's top edge, solid over
+   the status area and the controls and fading out over --veil-fade below them,
+   so what passes under the status area and the controls blurs as it does in
+   iOS's own apps. Absolute, never fixed (U1020), and the glow under it keeps no
+   filter (U1043). A sheet's first row starts below the fade. */
 .topbar::before, .sheet::before {
   content: "";
   position: absolute;
@@ -140,13 +141,17 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   background: var(--veil);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
-  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  /* Solid over the status area and the controls, fading out only below them
+     (U1057): the controls sit inside the frost, as in iOS's own apps, rather
+     than under a band that fades across them. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--veil-fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--veil-fade)), transparent);
   pointer-events: none;
 }
 .topbar::before {
   top: calc(-1 * var(--top-edge));
-  bottom: 0;
+  /* The card's top passes under the fade, so content runs under the glass. */
+  bottom: calc(-1 * var(--veil-fade));
   left: calc(-1 * max(14px, env(safe-area-inset-left)));
   right: calc(-1 * max(14px, env(safe-area-inset-right)));
 }
@@ -477,7 +482,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 /* The head floats over the list, which scrolls from the sheet's top edge under
    the veil and the glass (U1044); at rest the first row starts below the head. */
 .sheet { --head: 64px; }
-.sheet::before { top: 0; left: 0; right: 0; height: calc(var(--top-edge) + var(--head) + 16px); z-index: 1; }
+.sheet::before { top: 0; left: 0; right: 0; height: calc(var(--top-edge) + var(--head) + var(--veil-fade)); z-index: 1; }
 .sheet-head {
   position: absolute; z-index: 2;
   top: var(--top-edge); left: 0; right: 0;
@@ -491,7 +496,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   font: 800 20px var(--display);
 }
 .close { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
-.sheet-body { flex: 1; overflow-y: auto; padding: calc(var(--top-edge) + var(--head)) 16px 24px; -webkit-overflow-scrolling: touch; }
+.sheet-body { flex: 1; overflow-y: auto; padding: calc(var(--top-edge) + var(--head) + var(--veil-fade)) 16px 24px; -webkit-overflow-scrolling: touch; }
 .section-label { margin: 20px 0 6px; font-size: 12px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.08em; }
 
 .choice, .leaf, .genres button {

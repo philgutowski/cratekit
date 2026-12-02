@@ -355,6 +355,10 @@ def test_the_top_controls_are_glass_and_the_cache_moved_for_u1044() -> None:
     assert "backdrop-filter: blur(" in glass and "background: var(--glass);" in glass
     veil = css.split("\n.topbar::before, .sheet::before {", 1)[1].split("}", 1)[0]
     assert "position: absolute;" in veil and "fixed" not in veil and "pointer-events: none;" in veil
+    # U1057: solid to the controls' foot, fading only below them.
+    assert "#000 calc(100% - var(--veil-fade))" in veil
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', (WEB / "sw.js").read_text(encoding="utf-8")).group(1))
+    assert version >= 15
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 10
