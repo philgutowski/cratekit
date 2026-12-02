@@ -5,6 +5,7 @@ import { bindDrag, flyOff } from "./gesture.js";
 import { Outbox, QUICK_UNDO_MS, SWIPES } from "./outbox.js";
 import { PACK_SIZES, Pack, SIZE_KEY, wantedSize } from "./pack.js";
 import { TrackQueue } from "./queue.js";
+import * as stats from "./stats.js";
 import { Wave } from "./wave.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -366,16 +367,24 @@ $("#quick-undo-button").addEventListener("click", () => {
   dismissUndo();
   if (!given) return;
   if (!outbox.undo(given.id)) { toast("Already sent to the Mac."); return; }
+  stats.untake(given);
   if (queue.restore(given.content_id)) pack.unanswer(given.id).catch(() => 0);
   else putBack(given);
 });
+
+/** Record an answer and count it for the Stats sheet (U1048). */
+function give(track, kind, value = "") {
+  const given = outbox.add(track, kind, value);
+  stats.take(given, track);
+  return given;
+}
 
 /** Answer the card shown with a swipe kind, after it has left the screen. */
 function answer(kind) {
   const track = queue.current;
   if (!track) return;
   dismissUndo();
-  const given = outbox.add(track, kind);
+  const given = give(track, kind);
   pack.answered(track.content_id, given.id).catch(() => 0);
   if (kind === "dislike") offerUndo(given);
   // The card is reused: it returns to the middle with no transition, the style
@@ -415,7 +424,7 @@ for (const button of [$("#vocals-yes"), $("#vocals-no")]) {
     const track = queue.current;
     if (!track) return;
     remember(track, "vocals");
-    outbox.add(track, "vocals", button.dataset.value);
+    give(track, "vocals", button.dataset.value);
     track.handLocal = button.dataset.value;
     renderJudge(track);
   });
@@ -428,7 +437,7 @@ for (const value of ENERGY) {
     const track = queue.current;
     if (!track || track.energy_split === false) return;
     remember(track, "energy");
-    outbox.add(track, "energy", value);
+    give(track, "energy", value);
     track.energyLocal = value;
     renderJudge(track);
   });
@@ -438,8 +447,8 @@ $("#genre-verify").addEventListener("click", () => {
   const track = queue.current;
   if (!track || !(track.genreLocal || track.genre)) return;
   remember(track, "genre");
-  if (track.genreLocal) outbox.add(track, "genre", track.genreLocal);
-  else outbox.add(track, "genre", "verified");
+  if (track.genreLocal) give(track, "genre", track.genreLocal);
+  else give(track, "genre", "verified");
   track.genreAnswered = true;
   renderJudge(track);
 });
@@ -458,6 +467,7 @@ function openSheet(name) {
   if (name === "source") loadTree();
   if (name === "history") loadHistory();
   if (name === "genres") loadGenres();
+  if (name === "stats") loadStats();
 }
 
 for (const close of document.querySelectorAll("[data-close]")) {
@@ -469,6 +479,9 @@ $("#source-button").addEventListener("click", () => {
 });
 $("#history-button").addEventListener("click", () => {
   if (app.dataset.screen === "deck") openSheet("history");
+});
+$("#stats-button").addEventListener("click", () => {
+  if (app.dataset.screen === "deck") openSheet("stats");
 });
 
 // Whether the Mac answered the playlist tree in this opening of the source sheet:
@@ -614,7 +627,7 @@ async function loadGenres() {
       const now = queue.current;
       if (now) {
         remember(now, "genre");
-        outbox.add(now, "genre", genre);
+        give(now, "genre", genre);
         now.genreLocal = genre;
         now.genreAnswered = true;
       }
@@ -701,6 +714,7 @@ function historyRow(entry, { undoable = false, refused = "" } = {}) {
     undo.addEventListener("click", () => {
       if (quick && quick.answer.id === entry.id) dismissUndo();
       if (outbox.undo(entry.id)) {
+        stats.untake(entry);
         item.remove();
         forget(entry);
         putBack(entry);
@@ -718,7 +732,7 @@ function historyRow(entry, { undoable = false, refused = "" } = {}) {
     remove.className = "undo";
     remove.textContent = "Remove";
     remove.addEventListener("click", () => {
-      if (outbox.discard(entry.id)) { item.remove(); forget(entry); putBack(entry); }
+      if (outbox.discard(entry.id)) { stats.untake(entry); item.remove(); forget(entry); putBack(entry); }
     });
     item.append(remove);
   }
@@ -868,18 +882,21 @@ function statusLine(facts, now, fresh, asking = false) {
   if (wait && asking && wait.asking) return wait.asking(mine);
   if (wait && mine) return wait.mine(mine);
   if (wait && facts.refused) return wait.alone;
-  const last = facts.last_apply;
-  let line = "Nothing applied yet";
-  if (last) {
-    const at = Date.parse(last.at);
-    line = Number.isNaN(at) ? "Applied" : `Applied ${ago(now - at)}`;
-    const done = [];
-    if (last.removed) done.push(`${last.removed} deleted`);
-    if (last.favourited) done.push(`${last.favourited} favourited`);
-    if (last.genres) done.push(plural(Number(last.genres), "genre"));
-    if (done.length) line += `: ${done.join(", ")}`;
-  }
+  let line = lastLine(facts.last_apply, now);
   if (mine) line += `. ${answers(mine)} to apply at the next sync`;
+  return line;
+}
+
+/** What the last apply did, and when. */
+function lastLine(last, now) {
+  if (!last) return "Nothing applied yet";
+  const at = Date.parse(last.at);
+  let line = Number.isNaN(at) ? "Applied" : `Applied ${ago(now - at)}`;
+  const done = [];
+  if (last.removed) done.push(`${last.removed} deleted`);
+  if (last.favourited) done.push(`${last.favourited} favourited`);
+  if (last.genres) done.push(plural(Number(last.genres), "genre"));
+  if (done.length) line += `: ${done.join(", ")}`;
   return line;
 }
 
@@ -907,6 +924,118 @@ function renderStatus(fresh = statusFresh) {
   element.dataset.waiting = String(Boolean(waitFor(held.facts.reason) && Number(held.facts.waiting))
     && !applyingMine(held.facts, fresh));
   element.hidden = false;
+  renderMacStats();
+}
+
+// Stats (U1048): the sheet shows the Mac's line the deck no longer shows, and
+// the Stats button carries a dot while the Mac waits on something.
+function renderMacStats() {
+  const element = $("#mac-status");
+  $("#stats-button").dataset.waiting = element.hidden ? "false" : element.dataset.waiting;
+  $("#stats-mac").textContent = element.hidden ? "Not heard from yet" : element.textContent;
+  const last = heldStatus ? lastLine(heldStatus.facts.last_apply, Date.now()) : "";
+  $("#stats-last").textContent = last && !element.textContent.startsWith(last) ? `Last sync: ${last}` : "";
+}
+
+const MEGA = 1e6;
+function size(bytes) {
+  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${(bytes / MEGA).toFixed(bytes >= 1e8 ? 0 : 1)} MB`;
+}
+
+async function loadStats() {
+  renderMacStats();
+  renderSifting();
+  renderRemovals(null);
+  renderStorage();
+  try {
+    const reply = await api.approval();
+    const remove = Number(reply.counts && reply.counts.remove);
+    if (!Number.isInteger(remove) || remove < 0) throw new Error("no count");
+    stats.keepRemovals(remove, Date.now());
+    renderRemovals({ remove, fresh: true });
+  } catch (failure) {
+    renderRemovals({ failed: failure && failure.status === 503 ? "rekordbox is open on the Mac" : "the Mac did not answer" });
+  }
+}
+
+function renderSifting() {
+  const shown = stats.summary(stats.readTally());
+  const words = stats.WORDS;
+  $("#swipe-donut").replaceChildren(stats.donut(stats.SWIPE_KINDS.map((kind) => (
+    { kind, value: shown.kinds[kind], colour: words.colours[kind] })), String(shown.sifted), "sifted"));
+  $("#swipe-legend").replaceChildren(stats.legend(shown.kinds));
+  $("#swipe-days").replaceChildren(stats.dayBars(shown.days));
+  $("#swipe-pace").textContent = `${plural(shown.today, "swipe")} today, ${shown.average} a day on the days you sift.`;
+  $("#energy-meters").replaceChildren(...(Object.values(shown.energy).some(Boolean) ? [stats.meterRows(ENERGY.map((band, i) => (
+    { label: words.energy[band], value: shown.energy[band],
+      colour: `color-mix(in srgb, var(--accent) ${45 + i * 27}%, var(--card))` })))] : []));
+  $("#vocal-meters").replaceChildren(...(shown.vocals.yes || shown.vocals.no ? [stats.meterRows([
+    { label: words.vocals.yes, value: shown.vocals.yes, colour: "var(--favorite)" },
+    { label: words.vocals.no, value: shown.vocals.no, colour: "var(--skip)" }])] : []));
+  $("#genre-meters").replaceChildren(...(shown.topGenres.length ? [stats.meterRows(shown.topGenres.map(([genre, n]) => (
+    { label: genre, value: n, colour: "var(--like)" })))] : []));
+  const since = new Date(shown.since);
+  $("#stats-since").textContent = `Counted on this phone since ${Number.isNaN(since.getTime()) ? "it started" : since.toLocaleDateString()}.`;
+}
+
+/** The Deletes waiting: those still on the phone, and those at the Mac's gate. */
+function renderRemovals(read) {
+  const onPhone = outbox.pending().filter((one) => !one.sent && one.answer.kind === "dislike").length;
+  const kept = stats.readRemovals();
+  const atMac = read && read.fresh ? read.remove : kept ? kept.remove : null;
+  const box = $(".removal");
+  box.dataset.known = String(atMac !== null);
+  $("#removal-total").textContent = String(onPhone + (atMac || 0)) + (atMac === null ? "+" : "");
+  const whole = Math.max(1, onPhone + (atMac || 0));
+  $(".split-phone").style.flex = `${onPhone} 0 0`;
+  $(".split-mac").style.flex = `${atMac === null ? whole : atMac} 0 0`;
+  $("#removal-split").hidden = !onPhone && !atMac && atMac !== null;
+  $("#removal-phone").textContent = `${plural(onPhone, "Delete")} on this phone, not sent yet`;
+  let mac;
+  if (read && read.fresh) mac = `${atMac} at the Mac, removed at the next apply`;
+  else if (kept) mac = `${kept.remove} at the Mac as of ${ago(Date.now() - kept.readAt)}`
+    + (read && read.failed ? `, since ${read.failed}` : "");
+  else mac = read && read.failed ? `How many wait at the Mac is unknown: ${read.failed}` : "Asking the Mac";
+  $("#removal-mac").textContent = mac;
+}
+
+async function renderStorage() {
+  let held = null;
+  try { held = await pack.usage(); } catch { /* shown as unknown */ }
+  let estimate = null;
+  try { estimate = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; } catch { /* none */ }
+  const used = estimate && Number(estimate.usage) > 0 ? Number(estimate.usage) : null;
+  const quota = estimate && Number(estimate.quota) > 0 ? Number(estimate.quota) : null;
+  const ring = $("#storage-ring");
+  if (used !== null && quota !== null) {
+    const share = Math.min(1, used / quota);
+    const percent = share > 0 && share < 0.01 ? "<1%" : `${Math.round(share * 100)}%`;
+    ring.replaceChildren(stats.donut([{ value: used, colour: "var(--accent)" }, { value: Math.max(0, quota - used), colour: "transparent" }],
+      percent, "of allowed"));
+    ring.hidden = false;
+  } else {
+    ring.replaceChildren();
+    ring.hidden = true;
+  }
+  const lines = [];
+  const line = (strong, rest) => {
+    const p = document.createElement("p");
+    const b = document.createElement("strong");
+    b.textContent = strong;
+    p.append(b, rest);
+    lines.push(p);
+  };
+  if (held) {
+    line(size(held.bytes), " of clips and covers");
+    line(String(held.tracks), held.tracks === 1 ? " track ready offline" : " tracks ready offline");
+    if (held.waiting) line(String(held.waiting), " answered, kept until the Mac reads them back");
+  } else {
+    line("Unknown", ", the pack could not be read");
+  }
+  if (used !== null && quota !== null) line(size(used), ` used of ${size(quota)} the browser allows`);
+  if (held) lines.push(Object.assign(document.createElement("p"), {
+    textContent: held.kept ? "Kept by the browser." : "The browser may clear it when space runs short." }));
+  $("#storage-lines").replaceChildren(...lines);
 }
 
 async function refreshStatus() {
