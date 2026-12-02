@@ -436,3 +436,73 @@ def test_the_client_takes_off_a_reserved_heart_and_a_refused_answer_raises(insta
     adapter, favorites = _client(installed, "t1", answer=False)
     with pytest.raises(CratekitError):
         adapter.remove_heart("t1")
+
+
+# ── U1038: hearts short only by what the provider withholds read whole ───────
+
+
+def _served(count: int) -> list[Hearted]:
+    return [Hearted(f"t{at}", "Dusk" if at == 1 else f"Other {at}") for at in range(1, count + 1)]
+
+
+def _withholding(withheld: int, served: int) -> FakeCatalogue:
+    class Withholding(FakeCatalogue):
+        def favourite_tracks(self):
+            raise HeartsShortfall(_served(served), served + withheld)
+
+    return Withholding()
+
+
+def test_hearts_short_only_by_the_withheld_margin_read_whole_and_past_it_stay_short():
+    held = engine.read(_withholding(9, 340))
+    assert held.whole and "t1" in held.tracks and "read whole" in held.why
+    assert engine.read(_withholding(2, 20)).whole
+    assert engine.read(_withholding(3, 20)).state == unlist.SHORT
+    assert engine.read(_withholding(50, 1000)).state == unlist.SHORT
+    assert engine.read(_withholding(49, 1000)).whole
+    planned = engine.plan([version("Dusk", ref="t1")], engine.read(_withholding(9, 340)))
+    assert [one.heart for one in planned.takes] == ["t1"] and planned.settles == (1,)
+
+
+def _short_by(scene, monkeypatch, withheld: int) -> None:
+    """The provider serves the scene's hearts and declares ``withheld`` more."""
+    def listing():
+        scene.catalogue.heart_listings += 1
+        raise HeartsShortfall(list(scene.catalogue.hearts), len(scene.catalogue.hearts) + withheld)
+
+    monkeypatch.setattr(scene.catalogue, "favourite_tracks", listing)
+
+
+def test_the_verb_takes_the_heart_off_a_listing_short_by_the_withheld_margin(scene, monkeypatch):
+    scene.hearts(*_served(20))
+    _short_by(scene, monkeypatch, 1)
+    scene.disliked("Dusk")
+    code, out = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    code, out = _decide(out, "apply")
+    assert code == int(ExitCode.OK), out
+    assert scene.account.removed == ["t1"]
+    assert out["data"]["totals"]["applied"] == {"taken": ["t1"], "settled": [1]}
+
+
+def test_the_verb_leaves_a_listing_short_past_the_margin_and_settles_nothing(scene, monkeypatch):
+    scene.hearts(*_served(20))
+    _short_by(scene, monkeypatch, 3)
+    scene.disliked("Dusk")
+    code, out = drive(VERB)
+    assert code == int(ExitCode.OK), out
+    assert scene.account.removed == [] and out["data"]["totals"]["settles"] == 0
+
+
+def test_the_verb_finds_a_headed_favourite_by_its_landed_id_or_its_title_head_off(scene, monkeypatch):
+    from cratekit.organize import account_mirror  # noqa: PLC0415
+
+    monkeypatch.setattr(account_mirror, "landed_tracks", lambda cfg: {"11": "t1"})
+    scene.hearts(Hearted("t1", "Metronome Click"), Hearted("t2", "Basic Beat"), Hearted("t3", "Dawn"))
+    scene.disliked("03A - 120 - Metronome Click Two")
+    scene.disliked("04A - 121 - Basic Beat", arrival_of="12")
+    code, out = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    code, out = _decide(out, "apply")
+    assert code == int(ExitCode.OK), out
+    assert sorted(scene.account.removed) == ["t1", "t2"] and scene.account.hearts == {"t3"}
