@@ -113,7 +113,7 @@ class Fake {
       energy_band: ["low", "medium", "high"][n % 3], energy_split: true, hand_energy: null,
       // U1046: a day added out of dealing order, three rows sharing each day, and every seventh none.
       added: n % 7 === 0 ? null : `2026-${String(1 + ((n * 5) % 4)).padStart(2, "0")}-01`,
-      clip: `/api/v1/clip/${n}`, cover: n % 5 === 0 ? null : `/api/v1/cover/${n}`,
+      clip: `/api/v1/clip/${n}`, cover: this.noCovers || n % 5 === 0 ? null : `/api/v1/cover/${n}`,
       ...(this.address ? this.address(n) : {}),
     };
   }
@@ -213,7 +213,7 @@ class Fake {
 
 async function open(browser, fake, { paired = true, width = 390, height = 844, scheme = "light", token = TOKEN,
   origin = ORIGIN, packSize = 0, quota = 0, phone = PHONE, insetTop = null, standalone = false, screenHeight = 0,
-  persisted = null, liveQuota = 0 } = {}) {
+  persisted = null, liveQuota = 0, estimate = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: false });
   if (standalone || screenHeight) {
     // An installed app as the system reports it (U1032): "ios" sets iOS's own
@@ -290,6 +290,29 @@ async function open(browser, fake, { paired = true, width = 390, height = 844, s
         return del.call(this, key);
       };
     }, liveQuota);
+  }
+  if (estimate === "none") {
+    // A browser that gives no estimate of its space (U1047).
+    await context.addInitScript(() => { if (navigator.storage) navigator.storage.estimate = undefined; });
+  } else if (estimate) {
+    // The browser's estimate (U1047): `base` used before the pack, then the bytes
+    // of each clip and cover the pack stores, given back when one is deleted.
+    await context.addInitScript(({ quota: offered, base }) => {
+      const put = IDBObjectStore.prototype.put;
+      const del = IDBObjectStore.prototype.delete;
+      const held = new Map();
+      const size = (part) => (part && part.bytes ? part.bytes.byteLength : 0);
+      IDBObjectStore.prototype.put = function (value, ...rest) {
+        if (this.name === "media" && value && value.clip) held.set(String(value.content_id), size(value.clip) + size(value.cover));
+        return put.call(this, value, ...rest);
+      };
+      IDBObjectStore.prototype.delete = function (key) {
+        if (this.name === "media") held.delete(String(key));
+        return del.call(this, key);
+      };
+      navigator.storage.estimate = () => Promise.resolve({
+        quota: offered, usage: base + [...held.values()].reduce((sum, n) => sum + n, 0) });
+    }, estimate);
   }
   if (quota) {
     // The browser refuses the space for a track past the quota'th, as Safari does.
@@ -522,6 +545,312 @@ async function noted(page, pattern) {
 const statusText = (page) => page.$eval("#mac-status", (el) => (el.hidden ? "" : el.textContent));
 
 const scenarios = {
+  // U1047: as many tracks as the phone can safely keep.
+
+  async fill_5000(browser) {
+    // Fill now to 5000 against the fake: deals in fifties, stopping at the size.
+    const fake = new Fake({ total: 5100, clipBytes: 40 });
+    fake.noCovers = true;
+    const page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    await fillNow(page, 5000);
+    await page.waitForFunction(() => /^Packing [1-9]\d* of 5000$/.test(document.querySelector("#storage-note").textContent));
+    const text = await noted(page, /^Ready offline: 500[0-5] tracks/);
+    assert.match(text, / MB used of [\d.]+ [MG]B the browser offers\./, "the ready line says the space used and offered");
+    const held = await sourceRows(page, "");
+    assert.ok(held >= 5000 && held < 5006, `the pack stops at its size: ${held}`);
+    return page;
+  },
+
+  async fit_stops_at_margin(browser) {
+    // As many as fit: the fill stops where the browser's estimate leaves the
+    // greater of 500 MB and a tenth of its quota, so the answers keep their room.
+    for (const quota of [1e9, 1e10]) {
+      const margin = Math.max(500e6, quota / 10);
+      const fake = new Fake({ total: 400, clipBytes: 450000 });
+      fake.noCovers = true;
+      // Room for forty clips of about 450 KB above the margin.
+      const page = await open(browser, fake, { origin: SECURE, estimate: { quota, base: quota - margin - 40 * 450044 } });
+      await startDeck(page);
+      await fillNow(page, "fit");
+      assert.equal(await page.evaluate(() => localStorage.getItem("swipe.packSize")), "fit");
+      await page.waitForFunction(() => /^Packing \d+, as many as fit$/.test(document.querySelector("#storage-note").textContent));
+      const text = await noted(page, /Ready offline/);
+      assert.match(text, /^The pack stops here to leave room for your answers\. Ready offline: \d+ tracks/);
+      const held = await sourceRows(page, "");
+      assert.ok(held >= 35 && held <= 40, `the pack stops at the margin, ${quota}: ${held}`);
+      const room = await page.evaluate(() => navigator.storage.estimate());
+      assert.ok(room.quota - room.usage >= margin, "the margin is kept");
+      // A deal later adds nothing while the margin holds.
+      const deals = fake.log.filter((r) => r.path === "/api/v1/deal").length;
+      await page.click("#pack-fill");
+      await noted(page, /^The pack stops here/);
+      assert.equal(fake.log.filter((r) => r.path === "/api/v1/deal").length, deals, "no deal past the margin");
+      if (quota === 1e10) return page;
+      await page.close();
+    }
+    return null;
+  },
+
+  async margin_binds_every_size(browser) {
+    // A fixed size past what fits stops at the margin too.
+    const quota = 1e9;
+    const fake = new Fake({ total: 400, clipBytes: 450000 });
+    fake.noCovers = true;
+    const page = await open(browser, fake, { origin: SECURE, estimate: { quota, base: quota - 500e6 - 20 * 450044 } });
+    await startDeck(page);
+    await fillNow(page, 300);
+    assert.match(await noted(page, /Ready offline/), /^The pack stops here to leave room for your answers\./);
+    const held = await sourceRows(page, "");
+    assert.ok(held >= 15 && held <= 20, `a fixed size stops at the margin: ${held}`);
+    return page;
+  },
+
+  async margin_makes_room(browser) {
+    // A pack filled to the margin from Whole library, then a playlist chosen
+    // online: room is made outside it, as a full pack's is, and the deck deals.
+    for (const size of ["fit", 300]) {
+      const quota = 1e9;
+      const fake = new Fake({ total: 400, clipBytes: 450000 });
+      fake.noCovers = true;
+      const page = await open(browser, fake, { origin: SECURE, estimate: { quota, base: quota - 500e6 - 20 * 450044 } });
+      await startDeck(page);
+      await fillNow(page, size);
+      await noted(page, /^The pack stops here/);
+      await page.click("#screen-history [data-close]");
+      await page.click("#source-button");
+      await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+      await page.click("#tree summary");
+      await page.click('#tree button[data-playlist="11"]');
+      await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+      for (let i = 0; i < 400 && !fake.log.some((r) => r.path === "/api/v1/deal" && /playlist=11/.test(r.query)); i += 1) await page.waitForTimeout(25);
+      assert.ok(fake.log.some((r) => r.path === "/api/v1/deal" && /playlist=11/.test(r.query)), `a deal for the playlist, ${size}`);
+      for (let i = 0; i < 400 && !(await packRows(page)).some((r) => Number(r.content_id) > 20); i += 1) await page.waitForTimeout(25);
+      await page.waitForTimeout(500);
+      const rows = (await packRows(page)).filter((r) => !r.answer);
+      assert.ok(rows.some((r) => Number(r.content_id) > 20), `the playlist's new tracks are held, ${size}`);
+      assert.ok(rows.length <= 20, `room was made, not taken past the margin: ${rows.length}`);
+      const room = await page.evaluate(() => navigator.storage.estimate());
+      assert.ok(room.quota - room.usage >= 500e6, "the margin is kept");
+      if (size === 300) return page;
+      await page.close();
+    }
+    return null;
+  },
+
+  async margin_clips_fail(browser) {
+    // At the margin, a deal whose clips all fail is said as the error and tried
+    // again, never left on Loading.
+    const quota = 1e9;
+    const fake = new Fake({ total: 400, clipBytes: 450000 });
+    fake.noCovers = true;
+    const page = await open(browser, fake, { origin: SECURE, estimate: { quota, base: quota - 500e6 - 20 * 450044 } });
+    await startDeck(page);
+    await fillNow(page, 300);
+    await noted(page, /^The pack stops here/);
+    await page.click("#screen-history [data-close]");
+    fake.clipFails = true;
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="14"]', { state: "attached" });
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="14"]');
+    await page.waitForFunction(() => /clips would not load/.test(document.querySelector("#deck-error").textContent));
+    fake.clipFails = false;
+    await page.clock.fastForward(35000);
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    return page;
+  },
+
+  async margin_drained_refills(browser) {
+    // As many as fit to the margin, every track swiped offline, then online: the
+    // read back gives the room back and the deck deals again.
+    const quota = 1e9;
+    const fake = new Fake({ total: 400, clipBytes: 450000 });
+    fake.noCovers = true;
+    const page = await open(browser, fake, { origin: SECURE, estimate: { quota, base: quota - 500e6 - 20 * 450044 } });
+    await startDeck(page);
+    await fillNow(page, "fit");
+    await noted(page, /^The pack stops here/);
+    await page.click("#screen-history [data-close]");
+    await offline(page, true);
+    // The last swipe leaves no next card, which the helper waits for.
+    for (let i = 0; i < 60 && (await page.getAttribute("#app", "data-deck")) === "card"; i += 1) {
+      try { await swipe(page, "skip"); } catch { break; }
+    }
+    assert.notEqual(await page.getAttribute("#app", "data-deck"), "card", "the pack is drained");
+    const deals = fake.log.filter((r) => r.path === "/api/v1/deal").length;
+    await offline(page, false);
+    await page.clock.fastForward(11000);
+    for (let i = 0; i < 400 && (await page.getAttribute("#app", "data-deck")) !== "card"; i += 1) await page.waitForTimeout(25);
+    assert.equal(await page.getAttribute("#app", "data-deck"), "card", "the deck deals again once the answers are read back");
+    assert.ok(fake.log.filter((r) => r.path === "/api/v1/deal").length > deals);
+    return page;
+  },
+
+  async fit_refused_keeps(browser) {
+    // As many as fit, and the browser refuses the space mid fill: what is held stays.
+    const fake = new Fake({ total: 200 });
+    const page = await open(browser, fake, { origin: SECURE, quota: 70 });
+    await startDeck(page);
+    await fillNow(page, "fit");
+    assert.match(await noted(page, /Ready offline/), /refused more space, so the pack holds 70/);
+    assert.equal(await sourceRows(page, ""), 70, "a refusal keeps what was stored");
+    return page;
+  },
+
+  async no_estimate_fit(browser) {
+    // A browser with no estimate: as many as fit holds the old largest, 1000.
+    const fake = new Fake({ total: 1100, clipBytes: 40 });
+    fake.noCovers = true;
+    const page = await open(browser, fake, { origin: SECURE, estimate: "none" });
+    await startDeck(page);
+    await fillNow(page, "fit");
+    const text = await noted(page, /Ready offline: 100[0-5] tracks/);
+    assert.ok(!/the browser offers/.test(text), "no space is claimed the browser did not say");
+    // Another source filled after: 1000 in all, room made outside it.
+    await page.click("#screen-history [data-close]");
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await page.click("#history-button");
+    await page.click("#pack-fill");
+    await noted(page, /Ready offline/);
+    const rows = (await packRows(page)).filter((r) => !r.answer).length;
+    assert.ok(rows <= 1005, `as many as fit holds 1000 in all with no estimate: ${rows}`);
+    return page;
+  },
+
+  async fill_stop(browser) {
+    // Stop while Fill now runs: the fill ends at once, keeping what is held.
+    const fake = new Fake({ total: 700 });
+    const page = await open(browser, fake, { origin: SECURE });
+    await startDeck(page);
+    fake.delay = 30;
+    await fillNow(page, 600);
+    assert.equal(await page.isVisible("#pack-stop"), true, "Stop shows while the fill runs");
+    await page.waitForFunction(() => /^Packing ([6-9]\d|\d{3,}) of 600$/.test(document.querySelector("#storage-note").textContent));
+    await page.click("#pack-stop");
+    const text = await noted(page, /Ready offline/);
+    assert.match(text, /^Stopped\. Ready offline: \d+ tracks/);
+    assert.equal(await page.isVisible("#pack-stop"), false, "Stop hides once the fill ends");
+    const held = await sourceRows(page, "");
+    assert.ok(held >= 60 && held < 600, `what was held stays: ${held}`);
+    fake.delay = 0;
+    const deals = fake.log.filter((r) => r.path === "/api/v1/deal").length;
+    await page.waitForTimeout(600);
+    assert.equal(fake.log.filter((r) => r.path === "/api/v1/deal").length, deals, "no deal after Stop");
+    assert.equal(await sourceRows(page, ""), held);
+    return page;
+  },
+
+  async pack_upgrade_v2(browser) {
+    // A pack held under version 2 opens under version 3 with every row and clip,
+    // answered rows kept for their read back, and the order index in place.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE, paired: true });
+    await controlled(page);
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const gone = indexedDB.deleteDatabase("swipe-pack");
+      gone.onerror = () => reject(gone.error);
+      gone.onsuccess = () => resolve();
+    }));
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open("swipe-pack", 2);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore("tracks", { keyPath: "content_id" });
+        request.result.createObjectStore("media", { keyPath: "content_id" });
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction(["tracks", "media"], "readwrite");
+        const header = new Uint8Array([82, 73, 70, 70]);
+        for (let n = 901; n <= 908; n += 1) {
+          tx.objectStore("media").put({ content_id: String(n), clip: { bytes: header.buffer.slice(0), type: "audio/wav" }, cover: null });
+          tx.objectStore("tracks").put({ content_id: String(n), track: { content_id: String(n), artist: "Old", title: `Kept ${n}`, genre: "Techno" },
+            bytes: 4, source: "", seq: n, answer: n === 901 ? "a-old" : "" });
+        }
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    }));
+    // The answered row's answer waits in the outbox, so nothing prunes it.
+    await page.evaluate((phone) => localStorage.setItem("swipe.outbox", JSON.stringify([{ answer: { phone, id: "a-old",
+      content_id: "901", artist: "Old", title: "Kept 901", location: "/fixture/901.mp3", kind: "like",
+      phone_time: new Date(Date.UTC(2026, 11, 4, 10, 0, 0)).toISOString() }, queuedAt: 0, sent: false }])), PHONE);
+    fake.offline = true;
+    await page.reload();
+    await page.click("#start-button");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    assert.equal(await shownId(page), "902", "the oldest unanswered track held before the upgrade is shown");
+    const after = await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open("swipe-pack");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction(["tracks", "media"]);
+        const out = { version: db.version, indexes: [...tx.objectStore("tracks").indexNames] };
+        const rows = tx.objectStore("tracks").getAll();
+        const media = tx.objectStore("media").getAll();
+        tx.oncomplete = () => {
+          db.close();
+          resolve({ ...out, rows: rows.result.map((r) => [r.content_id, r.answer]), media: media.result.length });
+        };
+      };
+    }));
+    assert.equal(after.version, 3);
+    assert.deepEqual(after.indexes, ["order"]);
+    assert.equal(after.rows.length, 8, "every row is kept");
+    assert.deepEqual(after.rows.find((r) => r[0] === "901"), ["901", "a-old"], "an answered row keeps its wait");
+    assert.equal(after.media, 8, "every clip is kept");
+    return page;
+  },
+
+  async take_reads_few(browser) {
+    // A take at 5000 rows reads the rows it returns and no others: no getAll of
+    // the rows, and a cursor step for each row taken.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE, paired: true });
+    const read = await page.evaluate(async () => {
+      const { Pack } = await import("/pack.js");
+      const pack = new Pack();
+      const db = await pack.open();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(["tracks", "media"], "readwrite");
+        const header = new Uint8Array([82, 73, 70, 70]);
+        for (let n = 1; n <= 5000; n += 1) {
+          const id = String(100000 + n);
+          tx.objectStore("media").put({ content_id: id, clip: { bytes: header.buffer.slice(0), type: "audio/wav" }, cover: null });
+          tx.objectStore("tracks").put({ content_id: id, track: { content_id: id, artist: "A", title: `T ${n}` },
+            bytes: 4, source: "", seq: n, answer: n % 2 ? "" : `a-${n}` });
+        }
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      const counted = { getAll: 0, steps: 0 };
+      const getAll = IDBObjectStore.prototype.getAll;
+      const indexAll = IDBIndex.prototype.getAll;
+      const step = IDBCursor.prototype.continue;
+      IDBObjectStore.prototype.getAll = function (...args) { if (this.name === "tracks") counted.getAll += 1; return getAll.apply(this, args); };
+      IDBIndex.prototype.getAll = function (...args) { counted.getAll += 1; return indexAll.apply(this, args); };
+      // Only the index's cursors: the app's own pack walks the rows' store as it starts.
+      IDBCursor.prototype.continue = function (...args) { if (this.source instanceof IDBIndex) counted.steps += 1; return step.apply(this, args); };
+      const taken = await pack.take("", new Set(["100001"]), 6);
+      const total = await pack.counts([""]);
+      IDBObjectStore.prototype.getAll = getAll;
+      IDBIndex.prototype.getAll = indexAll;
+      IDBCursor.prototype.continue = step;
+      return { ids: taken.map((t) => t.content_id), counted, total: total.get("") };
+    });
+    assert.deepEqual(read.ids, ["100003", "100005", "100007", "100009", "100011", "100013"], "the oldest unanswered, the held one skipped");
+    assert.equal(read.counted.getAll, 0, "no take or count reads every row");
+    assert.ok(read.counted.steps <= 8, `a cursor step per row taken: ${read.counted.steps}`);
+    assert.equal(read.total, 2500, "the count reads the index");
+    return page;
+  },
+
   // U1022: packing for a flight, the genres and the source kept offline.
 
   async flight_pack(browser) {

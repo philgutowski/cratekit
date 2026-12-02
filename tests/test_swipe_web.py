@@ -235,7 +235,7 @@ def test_a_switch_names_what_it_let_go_on_the_next_deal() -> None:
     sent = once.index("reply = await api.deal(count, source, named, wantedOrder());")
     assert once.index("for (const id of named) this.released.delete(id);") < sent
     assert sent < once.index("for (const id of named) this.released.add(id);")
-    assert once.count("if (run.stop) {") == 2 and once.count("this.released.add(") == 4
+    assert once.count("if (run.stop") == 2 and once.count("this.released.add(") == 4
     # U1045: a refusal names what the deal brought and never stored.
     assert "for (const left of loaded.slice(at)) this.released.add(left.row.content_id);" in once
     client = (WEB / "api.js").read_text(encoding="utf-8")
@@ -291,6 +291,10 @@ def test_the_scenarios_cover_the_brief() -> None:
         "unsaved_stops", "unsaved_one_store", "idb_missing", "one_store_cleared", "undone_stays_gone", "undo_unsaved_stops", "undo_one_store", "db_cleared_counts_again",
         "prune_waits_for_merge", "db_closed_reopens", "tab_warning",
         "persisted_shown",
+        # U1047: as many tracks as the phone can safely keep.
+        "fill_5000", "fit_stops_at_margin", "margin_binds_every_size", "fit_refused_keeps", "no_estimate_fit",
+        "fill_stop", "pack_upgrade_v2", "take_reads_few", "margin_makes_room", "margin_clips_fail",
+        "margin_drained_refills",
     }
 
 
@@ -398,11 +402,24 @@ def test_fill_now_deals_no_more_than_the_service_allows() -> None:
 
 
 def test_the_pack_sizes_offered_are_the_ones_the_sheet_shows() -> None:
-    """U1022: the History sheet's buttons are exactly the sizes, the default among them."""
+    """U1022: the History sheet's buttons are exactly the sizes, the default among
+    them; U1047: up to 5000, then as many as fit."""
     sizes = [int(n) for n in re.findall(r"\d+", _pack_constant("PACK_SIZES"))]
-    assert int(_pack_constant("PACK_SIZE")) in sizes and max(sizes) == 1000
+    assert int(_pack_constant("PACK_SIZE")) in sizes and max(sizes) == 5000
     html = (WEB / "index.html").read_text(encoding="utf-8")
-    assert [int(n) for n in re.findall(r'data-size="(\d+)"', html)] == sizes
+    assert re.findall(r'data-size="(\w+)"', html) == [str(n) for n in sizes] + ["fit"]
+    assert _pack_constant("FIT") == '"fit"'
+
+
+def test_the_pack_leaves_the_answers_their_margin() -> None:
+    """U1047: the margin is the greater of 500 MB and a tenth of the quota, read
+    for every size, and the order index walks only the unanswered rows."""
+    assert float(_pack_constant("MARGIN_BYTES")) == 500e6
+    assert float(_pack_constant("MARGIN_SHARE")) == 0.1
+    pack = (WEB / "pack.js").read_text(encoding="utf-8")
+    assert "return this.fits(source, Math.max(0, this.size() - holding), rows, holding);" in pack
+    assert "const VERSION = 3;" in pack
+    assert 'store.createIndex(ORDER, ["answer", "seq"]);' in pack
 
 
 def test_choosing_a_source_needs_no_mac_and_lets_nothing_go() -> None:
