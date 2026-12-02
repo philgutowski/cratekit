@@ -2653,3 +2653,27 @@ the phone and offers the source sheet. Ledger only.
 **Measured cost.** None driven. It is the conservative reading of "sort by date added", and the phone sorts what it holds by day anyway, so the two halves agree.
 
 **Closes when:** Phillip confirms it, or asks for the lapsed group to keep its lapse order. Ledger only.
+
+---
+
+## R-2462. Sift's Stats count only what this phone gave since its storage was last cleared
+
+**Found:** at the build of #1315, U1048, 2026-12-02.
+
+**The mechanism.** The swipes, days and answers on the Stats sheet are a tally in the phone's local storage (`swipe.tally`, `src/cratekit/swipe/web/stats.js`), written as answers are given and taken back. Answers given on another phone, before this card landed, or before the browser cleared the app's storage are not in it; the sheet says since when it counts. A count from the Mac's own record (`crate swipe verdicts`) would need a new route.
+
+**Measured cost.** None false: the sheet names its start date. A DJ with two phones sees each phone's own share.
+
+**Closes when:** a route gives the Mac's counts by day and kind and Stats shows them beside the phone's, or Phillip says the phone's own counts are enough. Ledger only.
+
+---
+
+## R-2463. Four of the Stats sheet's guards kill no test, and the refused Remove path is not driven
+
+**Found:** at the review of #1315, U1048, 2026-12-02.
+
+**The mechanism.** In `src/cratekit/swipe/web/app.js` and `stats.js`, round two's reviewer reverted each guard against `stats_page`, `stats_tally`, `phone_approval`, `status_notice` and `mac_status`: `give()` taking a replaced unsent answer off the tally, the Stats dot following a refused Approve with none of this phone's answers waiting, `loadStats` reading the status afresh before the Mac card, and the summary counting a track's newest answer of a kind each survive. History's Remove of a refused answer taking it off the tally is not driven by any scenario either. The reviewer drove each by hand and each does what it says.
+
+**Measured cost.** None on the branch; a later change that breaks one would pass the suite, and Stats would then count a replaced answer, miss a wait's dot, show two times for one apply, or count an older answer.
+
+**Closes when:** `stats_page` or a new scenario drives replace then undo, a refusal with none of this phone's answers waiting, the clock moving before Stats opens, two sent answers of one kind, and a refused Remove. Ledger only.
