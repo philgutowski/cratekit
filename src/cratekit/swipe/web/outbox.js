@@ -17,7 +17,7 @@ export const HOLD_MS = 10000;
  * it offers to take back has not been sent while it shows. */
 export const QUICK_UNDO_MS = 5000;
 const KEY = "swipe.outbox";
-/** The outbox's own IndexedDB database, apart from the pack's swipe-pack. */
+/** The outbox's own IndexedDB database, apart from the pack's database. */
 export const DB_NAME = "swipe-outbox";
 const DB_STORE = "outbox";
 const DB_KEY = "items";

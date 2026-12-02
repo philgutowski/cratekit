@@ -191,12 +191,26 @@ def test_only_the_read_back_drops_a_clip() -> None:
 
 
 def test_the_answers_and_the_clips_are_separate_stores() -> None:
-    """Clearing the clips loses no answer: the outbox is in localStorage, the pack
-    in IndexedDB, and neither file touches the other's."""
+    """Clearing the clips loses no answer: the outbox is in localStorage and its own
+    IndexedDB database (U1042), the pack in the swipe-pack database, and neither
+    file touches the other's."""
     outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
     pack = (WEB / "pack.js").read_text(encoding="utf-8")
-    assert "indexedDB" not in outbox and "localStorage.setItem(KEY" in outbox
-    assert "indexedDB.open(" in pack and "localStorage.setItem" not in pack
+    assert 'export const DB_NAME = "swipe-outbox";' in outbox and "swipe-pack" not in outbox
+    assert "localStorage.setItem(KEY" in outbox and "indexedDB.open(DB_NAME" in outbox
+    assert "indexedDB.open(" in pack and "localStorage.setItem" not in pack and "swipe-outbox" not in pack
+
+
+def test_every_save_writes_both_stores_and_the_start_merges_first() -> None:
+    """U1042: one save writes both stores, and every IndexedDB write waits behind
+    the start's read of it, so a write never overwrites answers not yet merged."""
+    outbox = (WEB / "outbox.js").read_text(encoding="utf-8")
+    save = outbox[outbox.index("  save() {"):outbox.index("  async merge() {")]
+    assert "localStorage.setItem(KEY" in save and "writeDb(this.db" in save
+    assert "this.ready = this.ready.then(" in save
+    assert "this.ready = this.merge();" in outbox
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "outbox.ready.then(() => pack.prune(" in app
 
 
 def test_nothing_is_sent_while_the_phone_is_offline() -> None:
@@ -261,6 +275,9 @@ def test_the_scenarios_cover_the_brief() -> None:
         "spacing", "frame_standalone",
         # U1033: the Mac's notice in plain words.
         "status_notice",
+        # U1042: an answer is never lost silently.
+        "unsaved_stops", "unsaved_one_store", "idb_missing", "one_store_cleared", "tab_warning",
+        "persisted_shown",
     }
 
 
