@@ -76,7 +76,9 @@ const MEMBERS = {
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
   constructor({ total = 40, delay = 0, address = null, refuse = "", clipFails = false, failAnswers = [],
-    loseReplies = 0, clipBytes = 800, refuseDeal = "", css = null, tone = false } = {}) {
+    loseReplies = 0, clipBytes = 800, refuseDeal = "", css = null, tone = false, toneSeconds = null } = {}) {
+    // Each track's clip length in seconds, for a deck of mixed lengths (U1049).
+    this.toneSeconds = toneSeconds;
     this.css = css;
     this.tone = tone;
     this.total = total;
@@ -152,7 +154,7 @@ class Fake {
     }
     let match = url.pathname.match(/^\/api\/v1\/clip\/(\d+)$/);
     if (match && this.clipFails) return refuse(500, "clip-unreadable");
-    if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: this.tone ? toneWav() : silentWav(this.clipBytes) });
+    if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: this.tone ? toneWav(this.toneSeconds ? this.toneSeconds(Number(match[1])) : 12) : silentWav(this.clipBytes) });
     match = url.pathname.match(/^\/api\/v1\/cover\/(\d+)$/);
     if (match) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: cover(match[1]) });
     if (url.pathname === "/api/v1/genres") return json(200, { version: 1, taxonomy: "house", genres: GENRES });
@@ -1482,6 +1484,26 @@ const scenarios = {
     assert.equal(await page.$eval("#wave", (el) => getComputedStyle(el).touchAction), "none", "a drag on a phone seeks, never scrolls");
     assert.equal(await page.$eval("#wave", (el) => el.getAttribute("aria-valuemax")), String(Math.round(duration)));
     assert.deepEqual(page.errors, []);
+    return page;
+  },
+
+  async mixed_clip_lengths(browser) {
+    // U1049: a deck holding clips cut at the old length and at the new plays,
+    // seeks and draws each to its own length, never a fixed one.
+    const fake = new Fake({ tone: true, toneSeconds: (n) => (n % 2 ? 12 : 20) });
+    const page = await open(browser, fake);
+    for (const want of [12, 20]) {
+      if (want === 12) await startDeck(page);
+      await waveState(page, "ready");
+      await page.waitForFunction((w) => Math.abs(document.querySelector("#clip").duration - w) < 0.5, want);
+      assert.equal(await page.$eval("#wave", (el) => el.getAttribute("aria-valuemax")), String(want));
+      const box = await page.locator("#wave").boundingBox();
+      await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+      const at = await page.$eval("#clip", (a) => a.currentTime);
+      assert.ok(Math.abs(at - want * 0.75) < want * 0.06, `a tap seeks to three quarters of ${want}, not ${at}`);
+      assert.ok((await barHeights(page)).length > 20, "the strip draws its bars");
+      if (want === 12) await swipe(page, "skip");
+    }
     return page;
   },
 
