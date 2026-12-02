@@ -245,9 +245,8 @@ BEFORE_U1050 = "is2_5b356bbb451de9cc"
 
 def _consulted(cfg, *, artist=ARTIST, title=ORIGINAL, **listed):
     """The tombstone an acquisition pass finds over a listing, through the view every pass builds."""
-    suppresses, identify = match_cli.suppression_view(
-        review.DecisionStore(match_cli.TOMBSTONE_STORE, cfg), template=match_cli.library_template(cfg)
-    )
+    (cfg.library.root / cfg.library.music_dir).mkdir(parents=True, exist_ok=True)
+    _index, suppresses, identify = match_cli.library_view(cfg)
     return match.standing_tombstone(
         match.Wanted(artist=artist, title=title, **listed), suppresses=suppresses,
         suppression_id=identify,
@@ -286,19 +285,41 @@ def test_the_head_is_read_by_the_library_declared_shape_its_marker_included(cfg)
     assert record.identity == _identity(ORIGINAL)
 
 
-def test_a_head_and_a_version_column_compose_as_the_listing_spells_it(cfg):
+@pytest.mark.parametrize(
+    ("version", "kind", "listed"),
+    [
+        ("Extended Mix", library.VERSION_IS_A_DESIGNATION, f"{ORIGINAL} (Extended Mix)"),
+        ("Someone Else", library.VERSION_IS_AN_ARTIST, REMIX),
+    ],
+    ids=["a-designation", "a-remixer"],
+)
+def test_a_head_and_a_version_column_compose_as_the_listing_spells_it(cfg, version, kind, listed):
     record = stores.record_tombstone(
-        cfg, _row(title=HEADED, version="Extended Mix"), actor="cli"
+        cfg, _row(title=HEADED, version=version, version_kind=kind), actor="cli"
     )
-    assert record.identity == _identity(f"{ORIGINAL} (Extended Mix)")
-    assert _consulted(cfg, title=f"{ORIGINAL} (Extended Mix)") == record.suppression_id
+    assert record.identity == _identity(listed)
+    assert _consulted(cfg, title=listed) == record.suppression_id
     assert _consulted(cfg) is None
+
+
+def test_a_marked_head_is_read_off_for_the_companion_and_a_resumed_run_alike(cfg):
+    """Every reader of the row takes the head off by the same declared shape."""
+    marked = f"03A - 120 - {cfg.naming.lossy_marker} {ORIGINAL}"
+    row = _row(title=f"{marked} (feat. Someone)")
+    record = stores.record_tombstone(cfg, row, actor="cli")
+    assert record.payload[stores.UNCREDITED_ID_FIELD]
+    assert _consulted(cfg, spelled=ORIGINAL) == record.payload[stores.UNCREDITED_ID_FIELD]
+    assert stores.tombstone_predicate(cfg)(row)
+    assert stores.tombstone_predicate(cfg)(_row(content_id="2", recorded="/music/y.flac", title=row.title))
 
 
 @pytest.mark.parametrize(
     "title",
-    [ORIGINAL, "12 - Twelve", "03A - 120", f"{ORIGINAL} - 3A"],
-    ids=["no-head", "a-number-is-not-a-head", "a-head-alone-is-kept-whole", "not-a-whole-head"],
+    [ORIGINAL, "12 - Twelve", "03A - 120", "03A - 120 - ", f"{ORIGINAL} - 3A"],
+    ids=[
+        "no-head", "a-number-is-not-a-head", "a-head-alone-is-kept-whole",
+        "a-head-with-nothing-after-it-is-kept-whole", "not-a-whole-head",
+    ],
 )
 def test_a_title_with_no_head_to_read_off_is_recorded_as_it_is(cfg, title):
     record = stores.record_tombstone(cfg, _row(title=title), actor="cli")
@@ -314,6 +335,16 @@ def test_a_tombstone_recorded_with_its_head_before_u1050_still_suppresses(cfg, v
     assert _consulted(cfg, title=listed) == old.suppression_id
     assert _consulted(cfg, title=HEADED if not version else f"{HEADED} ({version})") == old.suppression_id
     assert _consulted(cfg, title=REMIX) is None
+
+
+@pytest.mark.parametrize(
+    "written",
+    [f"{ORIGINAL} - 03A - 120", "03A - 120 - {marker} " + ORIGINAL],
+    ids=["a-head-at-the-end", "a-marked-head"],
+)
+def test_an_old_record_of_another_head_shape_still_suppresses(cfg, written):
+    old = _recorded_before_u1050(cfg, written.format(marker=cfg.naming.lossy_marker))
+    assert _consulted(cfg) == old.suppression_id
 
 
 def test_an_old_credited_companion_folds_its_head_too(cfg):
