@@ -288,10 +288,21 @@ def test_a_routing_root_that_is_gone_keeps_the_row(tree):
 
 def test_a_row_a_table_the_removal_never_measured_names_is_kept(tree, cfg):
     tree.playlist(DEEP, "Med", "1")
-    _sql(cfg, 'INSERT INTO "djmdSongMyTag" (ID, ContentID) VALUES (?, ?)', "mt-1", "1")
+    _sql(cfg, 'INSERT INTO "djmdSongSampler" (ID, ContentID) VALUES (?, ?)', "ss-1", "1")
     answered = _one(tree)
     assert (answered.answer, answered.why) == (plan.KEPT, plan.UNMEASURED)
-    assert answered.kept_by == ("djmdSongMyTag",)
+    assert answered.kept_by == ("djmdSongSampler",)
+
+
+def test_a_row_its_live_my_tag_link_alone_names_is_offered(tree, cfg):
+    """U1051: rekordbox's removal deletes a live link outright (A252), so it keeps nothing."""
+    tree.playlist(DEEP, "Med", "1")
+    _sql(
+        cfg,
+        'INSERT INTO "djmdSongMyTag" (ID, MyTagID, ContentID, rb_local_deleted) VALUES (?, ?, ?, 0)',
+        "mt-1", "vox", "1",
+    )
+    assert _one(tree).answer == plan.OFFERED
 
 
 def test_a_playlist_marked_removed_keeps_nothing_and_a_missing_playlist_row_keeps(tree, db, cfg):

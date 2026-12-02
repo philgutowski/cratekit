@@ -24,8 +24,11 @@ from cratekit.core.rb_tables import (
     MEMBERSHIP_TABLE,
     PLAYLIST_REFERENCE_COLUMN,
     RECORDED_COLUMNS,
+    REMOVAL_LINK_TABLES,
+    REMOVAL_REACH,
     TARGET_REFERENCE_COLUMN,
     TRACK_NUMBER_COLUMN,
+    UNLINKABLE_TABLES,
 )
 
 #: The two columns rekordbox stamps on each membership row its Remove from
@@ -139,6 +142,9 @@ def content_references(db: Any, content_ids: Iterable[str]) -> dict[str, dict[st
     so an unmapped table is asked too (``uuidIDMap``'s ``CurrentID`` is not).
     ``{content id: {table: rows}}``. A table A178 and A185 did not measure may
     hold a row rekordbox deletes or keeps, so the caller refuses rather than guesses.
+    A My Tag link (:data:`UNLINKABLE_TABLES`, U1051) is asked only when its
+    marker cannot be read: whether it is live, and so whether rekordbox would
+    delete it or leave it, is not known.
     """
     from sqlalchemy import bindparam, text
 
@@ -150,13 +156,16 @@ def content_references(db: Any, content_ids: Iterable[str]) -> dict[str, dict[st
     for table in _tables(session):
         if table in DELETABLE_TABLES:
             continue
+        unread = (
+            f' AND "{_writer().SOFT_DELETE_COLUMN}" IS NULL' if table in UNLINKABLE_TABLES else ""
+        )
         names = {name for name, _pk in _columns(session, table)}
         for column in (CONTENT_REFERENCE_COLUMN, TARGET_REFERENCE_COLUMN):
             if column not in names:
                 continue
             statement = text(
                 f'SELECT {column}, COUNT(*) FROM "{table}" '
-                f"WHERE {column} IN :ids GROUP BY {column}"
+                f"WHERE {column} IN :ids{unread} GROUP BY {column}"
             ).bindparams(bindparam("ids", expanding=True))
             for content_id, count in session.execute(statement, {"ids": wanted}).fetchall():
                 held = found.setdefault(str(content_id), {})
@@ -195,17 +204,39 @@ def recorded_columns(row: Any) -> dict[str, Any]:
     return found
 
 
-def remove_from_collection(db: Any, content_id: str) -> dict[str, tuple[str, ...]]:
-    """Delete one live track's every row in :data:`COLLECTION_REMOVAL_TABLES`. Returns them by table.
+def _leave_marked_links(row: Any) -> None:
+    """Keep the binding from writing NULL into the ``ContentID`` of a marked link left in place.
+
+    The binding maps the content row's links as a one to many relationship that
+    nulls each child's reference when its parent is deleted, a change rekordbox
+    does not make (A252) and the confinement refuses. Every live link is already
+    deleted, so the collection is set empty, as committed, before the delete.
+    """
+    from sqlalchemy import inspect as sa_inspect
+    from sqlalchemy.orm.attributes import set_committed_value
+
+    for relation in sa_inspect(type(row)).relationships:
+        if relation.mapper.local_table.name in UNLINKABLE_TABLES:
+            set_committed_value(row, relation.key, [])
+
+
+def remove_from_collection(
+    db: Any, content_id: str, *, my_tag_links: dict[str, str] | None = None
+) -> dict[str, tuple[str, ...]]:
+    """Delete one live track's every row in :data:`REMOVAL_REACH`. Returns them by table.
 
     THE ONE HARD DELETE THIS PRODUCT MAKES, and it is rekordbox's own (A178,
-    A185): the content row and every row naming it in six tables, outright,
-    playlist and history list rows left. Following members are renumbered by
-    :class:`CollectionRemoval` (R-1830); history is not. THROUGH THE BINDING'S
-    OWN DELETE, children first, so the whitelist sees each row. REFUSED, WITH
-    NOTHING DELETED: no live row, or a row named outside the removal set
-    (:func:`content_references`). DOES NOT COMMIT: the caller commits with
-    ``deletions`` after :func:`assert_collection_removal_confined`.
+    A185, A252): the content row and every row naming it in six tables, and
+    every LIVE My Tag link naming it (U1051), outright, playlist and history list
+    rows and ``djmdMyTag`` value rows left. A link already marked
+    ``rb_local_deleted`` is left in place, as rekordbox leaves a marked
+    membership. Following members are renumbered by :class:`CollectionRemoval`
+    (R-1830); history is not. THROUGH THE BINDING'S OWN DELETE, children first,
+    so the whitelist sees each row; ``my_tag_links``, when given, takes each
+    deleted link's ID to its ``MyTagID``. REFUSED, WITH NOTHING DELETED: no live
+    row, or a row named outside the removal set (:func:`content_references`).
+    DOES NOT COMMIT: the caller commits with ``deletions`` and ``unlinks`` after
+    :func:`assert_collection_removal_confined`.
     """
     key = str(content_id)
     row = _writer()._live_collection_row(db, _mapped(CONTENT_TABLE), key)
@@ -228,9 +259,26 @@ def remove_from_collection(db: Any, content_id: str) -> dict[str, tuple[str, ...
         for child in found:
             db.delete(child)
         deleted[table] = tuple(sorted(str(child.ID) for child in found))
+    for table in REMOVAL_LINK_TABLES:
+        mapped = _mapped(table)
+        # LIVE LINKS ONLY: a marked one stays, and the confinement holds it unchanged.
+        # The writer's one read of a link's marker, which refuses one it cannot read.
+        found = [
+            child
+            for child in db.session.query(mapped).filter(
+                getattr(mapped, CONTENT_REFERENCE_COLUMN) == key
+            )
+            if not _writer().my_tag_link_removed(child)
+        ]
+        for child in found:
+            db.delete(child)
+            if my_tag_links is not None:
+                my_tag_links[str(child.ID)] = str(child.MyTagID)
+        deleted[table] = tuple(sorted(str(child.ID) for child in found))
+    _leave_marked_links(row)
     db.delete(row)
     deleted[CONTENT_TABLE] = (key,)
-    return {table: deleted[table] for table in COLLECTION_REMOVAL_TABLES}
+    return {table: deleted[table] for table in (*COLLECTION_REMOVAL_TABLES, *REMOVAL_LINK_TABLES)}
 
 
 def renumbered_positions(
@@ -352,7 +400,9 @@ class DatabaseReading:
     """Every table of the database as it stands, row by row, read from SQL.
 
     ``rows``: per table, primary key (or ``rowid``) to a row digest. ``named``:
-    for :data:`DELETABLE_TABLES`, the content row each names. ``counter``:
+    for :data:`REMOVAL_REACH`, the content row each names. ``marked``: for
+    :data:`UNLINKABLE_TABLES`, the rows whose marker reads removed, which a
+    removal leaves in place (U1051). ``counter``:
     ``localUpdateCount`` or None. ``positions``: per membership row its playlist,
     content, ``TrackNo``, liveness and a digest of the rest, the two stamp
     columns left out (R-1830, U955). ``stamps``: per membership row its
@@ -367,6 +417,7 @@ class DatabaseReading:
     positions: Mapping[str, tuple[str, str, int | None, bool, str]] = field(default_factory=dict)
     stamps: Mapping[str, tuple[Any, Any]] = field(default_factory=dict)
     read_at: str | None = None
+    marked: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
 
 def database_reading(db: Any) -> DatabaseReading:
@@ -381,6 +432,7 @@ def database_reading(db: Any) -> DatabaseReading:
     named: dict[str, dict[str, str]] = {}
     positions: dict[str, tuple[str, str, int | None, bool, str]] = {}
     stamps: dict[str, tuple[Any, Any]] = {}
+    marked: dict[str, frozenset[str]] = {}
     # A membership row's playlist, content, ``TrackNo`` and marker, in that order.
     placing = (
         PLAYLIST_REFERENCE_COLUMN,
@@ -413,12 +465,21 @@ def database_reading(db: Any) -> DatabaseReading:
         )
         found: dict[str, str] = {}
         naming: dict[str, str] = {}
+        marker = (
+            names.index(_writer().SOFT_DELETE_COLUMN)
+            if table in UNLINKABLE_TABLES and _writer().SOFT_DELETE_COLUMN in names
+            else None
+        )
+        flagged: set[str] = set()
         for row in result:
             values = tuple(row)
             key = "|".join(str(values[at]) for at in keyed)
             found[key] = hashlib.sha256(repr(values[: len(names)]).encode("utf-8")).hexdigest()
-            if table in DELETABLE_TABLES and reference is not None:
+            if table in REMOVAL_REACH and reference is not None:
                 naming[key] = str(values[reference])
+            # Only a marker that reads removed; NULL is not, and so is never left in place.
+            if marker is not None and values[marker] is not None and bool(values[marker]):
+                flagged.add(key)
             if placed is not None:
                 playlist_at, content_at, number_at, marker_at = placed
                 moving = {number_at, *(at for at in stamped if at is not None)}
@@ -435,14 +496,16 @@ def database_reading(db: Any) -> DatabaseReading:
                     hashlib.sha256(repr(rest).encode("utf-8")).hexdigest(),
                 )
         rows[table] = found
-        if table in DELETABLE_TABLES:
+        if table in REMOVAL_REACH:
             named[table] = naming
+        if marker is not None:
+            marked[table] = frozenset(flagged)
     counter = session.execute(
         text("SELECT int_1 FROM agentRegistry WHERE registry_id = :id"),
         {"id": LOCAL_UPDATE_COUNT},
     ).scalar() if "agentRegistry" in rows else None
     return DatabaseReading(
-        rows, named, None if counter is None else int(counter), positions, stamps, read_at
+        rows, named, None if counter is None else int(counter), positions, stamps, read_at, marked
     )
 
 
@@ -457,7 +520,8 @@ def collection_removal_violations(
     """Every difference between two readings the planned removal does not explain.
 
     PURE. Empty means confined AND made. It explains only: rows gone from
-    :data:`DELETABLE_TABLES` that named a ``removed`` row, EVERY such row gone and
+    :data:`REMOVAL_REACH` that named a ``removed`` row, EVERY such row gone but
+    a My Tag link marked removed before, which stays unchanged (U1051), and
     each removed row live before; no table or row added; no row changed but a
     planned renumbering to exactly :func:`renumbered_positions`'s number, every
     planned one made (R-1830), stamped with ``stamp`` as rekordbox stamps it,
@@ -485,9 +549,15 @@ def collection_removal_violations(
         for key in sorted(set(new) - set(old)):
             violations.append(f"an unplanned {table} row {key!r} was added")
         naming = before.named.get(table, {})
+        marked = before.marked.get(table, frozenset())
         for key in sorted(set(old) - set(new)):
-            if table not in DELETABLE_TABLES or naming.get(key) not in gone:
+            if table not in REMOVAL_REACH or naming.get(key) not in gone:
                 violations.append(f"the {table} row {key!r} disappeared, which no planned removal explains")
+            elif key in marked:
+                violations.append(
+                    f"the {table} row {key!r} was marked removed and is gone, and a removal "
+                    f"leaves a marked link in place"
+                )
         for key in sorted(set(old) & set(new)):
             if table == MEMBERSHIP_TABLE and key in planned:
                 violations.extend(
@@ -500,7 +570,7 @@ def collection_removal_violations(
                 continue
             violations.append(f"the {table} row {key!r} changed, and a removal changes no row")
         for key, names in sorted(naming.items()):
-            if names in gone and key in new:
+            if names in gone and key in new and key not in marked:
                 violations.append(
                     f"the {table} row {key!r} still names the removed {CONTENT_TABLE} row {names!r}"
                 )

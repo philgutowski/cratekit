@@ -91,8 +91,11 @@ from outright, deleting every live link naming the track and leaving the
 measured; a marked membership was left, so leaving a marked link is the
 reading that matches. Each renumbered playlist takes its own count, rising
 in the order rekordbox writes them, and the last equals `localUpdateCount`
-after. U1051 (#1321) carries this into
-`COLLECTION_REMOVAL_TABLES`.
+after. U1051 (#1321) carries this into the removal as `REMOVAL_LINK_TABLES`,
+beside `COLLECTION_REMOVAL_TABLES` and admitted apart by `unlinks`, since a
+marked link is left where every other table's rows all go; the binding's
+`DjmdContent.MyTags` relationship nulls a left link's `ContentID` when the
+content row is deleted, so the removal sets it empty before the delete.
 
 **Still unmeasured:** a track carrying a marked My Tag link, two My Tag links,
 a `dyn` link, and why the artist sweep did not run on 7.2.20. The removal as

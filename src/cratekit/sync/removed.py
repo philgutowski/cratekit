@@ -94,7 +94,7 @@ NOT_THIS_PASS = "not this pass's file"
 ON_ANOTHER = "on another synced playlist"
 IN_YOURS = "in a playlist of yours"
 PARTIAL_READ = "not offered while a synced playlist could not be read whole"
-#: U288. The removal would refuse such a row (a vox or dyn My Tag above all).
+#: U288. The removal would refuse such a row (a sampler slot, say; a live My Tag link no longer, U1051).
 UNMEASURED = "named by a table rekordbox's removal was never measured on"
 
 #: Why a removed track has no row to answer, beside the resolver's own reasons.
@@ -954,7 +954,8 @@ def apply_removed(
     read on a copy; a moved digest refuses with nothing written.
 
     WHAT IS WRITTEN IS REKORDBOX'S OWN REMOVE FROM COLLECTION (A178, A185): each
-    offered row and its rows in the six tables beside it, deleted outright, and
+    offered row and its rows in the six tables beside it and its live My Tag links
+    (A252, U1051; a link already marked removed is left), deleted outright, and
     later playlist members renumbered, each moved row's ``TrackNo``, ``rb_local_usn``
     and ``updated_at`` written as rekordbox writes them (A197, R-1830, A202, U955); history
     keeps its numbers, being unmeasured. A row any other table names refuses the
