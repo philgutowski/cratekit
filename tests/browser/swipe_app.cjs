@@ -2275,7 +2275,7 @@ const scenarios = {
     assert.ok(!(await page.isVisible("#card")), "no card is dealt while an answer is unsaved");
     assert.ok(await page.$eval('.act[data-kind="like"]', (b) => b.disabled), "the answer buttons are off");
     await page.click("#history-button");
-    assert.match(await page.textContent("#unsent-note"), /^1 answer not yet on the Mac, 1 not saved on this phone\./);
+    assert.match(await page.textContent("#unsent-note"), /^1 answer not yet on the Mac; 1 change not saved on this phone\./);
     await page.click("#screen-history [data-close]");
     await page.evaluate(() => sessionStorage.setItem("outbox-fail", "db"));
     await page.click("#unsaved-retry");
@@ -2389,7 +2389,8 @@ const scenarios = {
     await page.evaluate(() => sessionStorage.setItem("outbox-fail", "lsall,dbwrite"));
     await page.click("#quick-undo-button");
     await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "unsaved");
-    assert.match(await page.textContent("#unsaved-line"), /^Answers cannot be saved on this phone: 1 answer unsaved\./);
+    assert.match(await page.textContent("#unsaved-line"),
+      /^Answers cannot be saved on this phone: 1 answer unsaved\..*leaving Sift sends an answer you took back\.$/);
     await page.evaluate(() => sessionStorage.setItem("outbox-fail", ""));
     await page.click("#unsaved-retry");
     await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
@@ -2399,6 +2400,54 @@ const scenarios = {
     await page.clock.fastForward(11000);
     await page.waitForTimeout(300);
     assert.deepEqual(fake.sent(), [], "the undone dislike never reaches the Mac");
+    return page;
+  },
+
+  async undo_one_store(browser) {
+    // One store refusing: an undo the other took leaves the deck dealing, and the
+    // undone answer is never sent after a restart.
+    for (const cue of ["lsall", "dbwrite"]) {
+      const fake = new Fake();
+      const page = await open(browser, fake);
+      await startDeck(page);
+      await loaded(page, fake, 3);
+      await page.evaluate((c) => sessionStorage.setItem("outbox-fail", c), cue);
+      await swipe(page, "dislike");
+      await page.waitForTimeout(200);
+      await page.click("#quick-undo-button");
+      await page.waitForTimeout(300);
+      assert.equal(await deckState(page), "card", `the deck deals on with ${cue} refusing`);
+      await page.reload();
+      await page.waitForTimeout(300);
+      await page.clock.fastForward(11000);
+      await page.waitForTimeout(300);
+      assert.deepEqual(fake.sent(), [], `the undone answer is not sent with ${cue} refusing`);
+      assert.deepEqual(page.errors, []);
+      await page.close();
+    }
+    return null;
+  },
+
+  async db_cleared_counts_again(browser) {
+    // localStorage refusing, the browser clears the outbox's database: what it held
+    // is no longer counted as saved, and the reopened database takes every answer again.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 5);
+    await page.evaluate(() => sessionStorage.setItem("outbox-fail", "ls"));
+    await swipe(page, "skip");
+    await swipe(page, "like");
+    for (let i = 0; i < 100 && (await outboxDb(page)).length < 2; i += 1) await page.waitForTimeout(20);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Storage.clearDataForOrigin", { origin: await page.evaluate(() => location.origin), storageTypes: "indexeddb" });
+    for (let i = 0; i < 200 && (await outboxDb(page)).length < 2; i += 1) await page.clock.runFor(100);
+    assert.equal((await outboxDb(page)).length, 2, "the reopened database holds both answers again");
+    await swipe(page, "favorite");
+    for (let i = 0; i < 100 && (await outboxDb(page)).length < 3; i += 1) await page.waitForTimeout(20);
+    assert.equal(await deckState(page), "card");
+    await failStores(page, "");
+    assert.equal((await outbox(page)).length, 3, "a start finds every answer");
     return page;
   },
 
@@ -2456,11 +2505,12 @@ const scenarios = {
     assert.ok(await page.isVisible("#fill-tab-note"), "Fill now says it in a tab");
     assert.equal(await page.textContent("#fill-tab-note"), await page.textContent("#tab-note"));
     const home = await open(browser, new Fake({ total: 20 }), { standalone: "ios", packSize: 100 });
-    assert.ok(!(await home.isVisible("#tab-note")), "a Home Screen start does not");
+    assert.ok(await home.$eval("#tab-note", (el) => el.hidden), "a Home Screen start does not");
+    assert.ok(!(await page.$eval("#tab-note", (el) => el.hidden)));
     await startDeck(home);
     await fillNow(home);
     await noted(home, /Ready offline/);
-    assert.ok(!(await home.isVisible("#fill-tab-note")), "nor does its Fill now");
+    assert.ok(await home.$eval("#fill-tab-note", (el) => el.hidden), "nor does its Fill now");
     assert.deepEqual(home.errors, []);
     return page;
   },

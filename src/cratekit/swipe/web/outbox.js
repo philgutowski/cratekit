@@ -27,6 +27,9 @@ const GONE_KEY = "swipe.outbox.gone";
 const DB_GONE = "gone";
 /** How many gone ids are kept: far more than a store can lag behind by. */
 const GONE_MAX = 2000;
+/** How often, and how far apart, a lost database is opened again. */
+const REOPEN_TRIES = 5;
+const REOPEN_MS = 1000;
 const RETRY_MS = 5000;
 /** The most answers one send carries: a flight's worth sent whole would pass the
  * Mac's body limit, so the rest follow at once in sends of this size. */
@@ -56,7 +59,8 @@ export class Outbox {
     this.lsGoneSaved = new Set(this.gone);
     this.dbGoneSaved = new Set();
     this.dbWrites = 0;
-    this.reopen();
+    this.reopens = 0;
+    this.db = openDb(() => this.reopen());
     // The second store is read, and merged in, before anything is written to it.
     this.ready = this.merge();
     this.sending = null;
@@ -123,16 +127,29 @@ export class Outbox {
     this.gone = [...this.gone, ...going.map((one) => one.answer.id)].slice(-GONE_MAX);
   }
 
-  /** Open the database, and open it afresh when the browser closes it under us. */
+  /** The browser closed the database under us (its data cleared or deleted): what it
+   * held is no longer counted as saved, and the answers are written to it afresh once
+   * it opens again. An open refused while a clear runs is tried again, a few times. */
   reopen() {
+    this.dbSaved = new Set();
+    this.dbGoneSaved = new Set();
+    this.onChange();
     this.db = openDb(() => this.reopen());
+    this.db.then((db) => {
+      if (db) { this.reopens = 0; this.save(); return; }
+      if (this.reopens < REOPEN_TRIES) { this.reopens += 1; setTimeout(() => this.reopen(), REOPEN_MS); }
+    });
+  }
+
+  /** Removals neither store holds: a start would bring their answers back. */
+  unsavedRemovals() {
+    return this.gone.filter((id) => !this.lsGoneSaved.has(id) && !this.dbGoneSaved.has(id)).length;
   }
 
   /** Answers, and removals, neither store holds: while any is, nothing more may be answered. */
   unsaved() {
     const answers = this.items.filter((one) => !this.lsSaved.has(one.answer.id) && !this.dbSaved.has(one.answer.id));
-    const removals = this.gone.filter((id) => !this.lsGoneSaved.has(id) && !this.dbGoneSaved.has(id));
-    return answers.length + removals.length;
+    return answers.length + this.unsavedRemovals();
   }
 
   /** Whether an IndexedDB write is still under way, so an unsaved count may yet clear. */

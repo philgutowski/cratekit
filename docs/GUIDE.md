@@ -2173,7 +2173,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   nothing the other holds. When neither can save an answer (a full phone, a
   private tab) the deck stops dealing and says `Answers cannot be saved on
   this phone: 1 answer unsaved.`, with Try again, rather than carry on with
-  answers held only in memory. History always shows how many answers are not
+  answers held only in memory. It stops the same way when neither can save an
+  undo, a Remove or a replaced answer, and says that leaving Sift before it
+  saves sends the answer you took back. History always shows how many answers are not
   yet on the Mac and whether the browser keeps Sift's storage, so look there
   before deleting the app, clearing Safari's website data or resetting
   anything. Run Sift from the Home Screen: in a Safari tab Safari clears a

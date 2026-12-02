@@ -249,7 +249,8 @@ function renderDeck() {
   $("#deck-unsaved").hidden = !unsaved;
   $("#unsaved-line").textContent = !unsaved ? ""
     : outbox.saving() ? "Saving the answer on this phone."
-      : `Answers cannot be saved on this phone: ${plural(unsaved, "answer")} unsaved. Free some space or leave private browsing, then try again.`;
+      : `Answers cannot be saved on this phone: ${plural(unsaved, "answer")} unsaved. Free some space or leave private browsing, then try again.`
+        + (outbox.unsavedRemovals() ? " Until it saves, leaving Sift sends an answer you took back." : "");
   $("#unsaved-retry").hidden = !unsaved || outbox.saving();
   $("#deck-loading").hidden = status !== "loading";
   $("#deck-empty").hidden = status !== "empty";
@@ -294,7 +295,7 @@ async function readKept() {
 function renderUnsent() {
   const unsaved = outbox.unsaved();
   $("#unsent-note").textContent = `${plural(outbox.items.length, "answer")} not yet on the Mac`
-    + (unsaved ? `, ${unsaved} not saved on this phone` : "") + ". "
+    + (unsaved ? `; ${plural(unsaved, "change")} not saved on this phone` : "") + ". "
     + (kept === null ? "" : kept ? "The browser keeps Sift's storage." : "The browser may clear Sift's storage.");
 }
 
