@@ -24,8 +24,8 @@ exactly. `contract.json` beside this file is the same contract as data, and
 | route | what |
 |---|---|
 | `POST /api/v1/pair` | `{code, name}` gives `{phone, token}`; 403 for a wrong, used or expired code, 429 for too many tries |
-| `GET /api/v1/playlists` | `{items}`, the tree `crate swipe playlists` gives; only a `playlist` node is dealt from |
-| `GET /api/v1/deal?count=N[&playlist=ID][&released=ID,ID][&order=O]` | `order` is `shuffle` (the default), `newest` or `oldest` (U1046): never judged rows still come first and lapsed waits after, each group by the day the track was added to the library, a row with no day last, and anything else is refused with 400. `released` names the rows this phone let go unanswered when its source changed, at most 1000, and ends their unanswered hold on this phone before the deal (U1027); a row it answered keeps its wait, and a row never dealt to it changes nothing. `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
+| `GET /api/v1/playlists` | `{items}`, the tree `crate swipe playlists` gives, each `playlist` node also naming its live rows as `members` (U1045); only a `playlist` node is dealt from |
+| `GET /api/v1/deal?count=N[&playlist=ID][&released=ID,ID][&order=O]` | `order` is `shuffle` (the default), `newest` or `oldest` (U1046): never judged rows still come first and lapsed waits after, each group by the day the track was added to the library, a row with no day last, and anything else is refused with 400. `released` names the rows this phone let go unanswered, to make room for another source or from a deal stopped by a switch, at most 1000, and ends their unanswered hold on this phone before the deal (U1027); a row it answered keeps its wait, and a row never dealt to it changes nothing. `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
 | `GET /api/v1/clip/{content_id}` | the clip's bytes |
 | `GET /api/v1/cover/{content_id}` | the cover's bytes |
 | `GET /api/v1/genres` | `{taxonomy, genres}`: exactly the names an answer's genre may carry, each passing `suggest.suggestable` over the active taxonomy, the test `parse_batch` is given |
@@ -61,9 +61,17 @@ deal, and takes the deck from its pack in that order: by `added` for a date
 order, a day's tracks as they arrived and a track with no day last, so a change
 reorders the tracks already on the phone at once, with no connection.
 
-When another source is chosen, the tracks dealt from the old one and not
-answered leave the pack, as do those a deal still in flight brings, and the
-next deal names them as `released`, once, so
+One pack serves every source (U1045). The `playlists` reply names each plain
+playlist's live rows as `members`; the phone keeps that reply, so offline it
+shows the tree and, under each playlist, how many of its tracks the phone
+holds. A held track belongs to Whole library always, and to a playlist when it
+was dealt from it or that playlist's `members` name it. Choosing another
+source lets nothing go, online or offline; a deal still in flight for the old
+source stops, and what it brings is let go. When a deal for the chosen source
+reaches a full pack, the oldest unanswered tracks outside that source leave it
+to make room, never a card the deck holds; once the browser refused space,
+every stored track counts against what it allowed, and a refusal after room
+was made stops further room making until the app opens again. The next deal names every track let go as `released`, once, so
 the Mac may deal them again at once from any source (U1027). The list is kept
 in memory only, and sent again until a deal reply comes: a release lost to a
 reload leaves those rows held fourteen days, as before.

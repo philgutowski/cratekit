@@ -2564,3 +2564,68 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** Driven at the round one review with one file in staging: the line read the refusal and no cache was made. The choice keeps a refused firing to its refusal; cutover's record shows nights refused this way, during which the library does not fill.
 
 **Closes when:** a firing refused for staging held still cuts clips under the cache lock, or the refusal's line says the fill waits, with a test.
+
+---
+
+## R-2456. The floating glass scenario reads neither the short phone's control size nor the dark glass edge
+
+**Found:** at the review of #1310, U1044, 2026-12-02.
+
+**The mechanism.** `floating_glass` in `tests/browser/swipe_app.cjs` runs at 390 by 844 only, so the `max-height: 640px` rule that keeps the mark, pause and history at 40 px is never read; cutting them to 36 px survives. It reads the glass edge's style, never its colour, so dropping the dark `--glass-edge` (dark mode then takes the light, white at 0.7) survives too.
+
+**Measured cost.** None on the branch: the reviewer measured 40 by 40 at 375 by 553, and the dark edge is declared. Two guards that kill nothing.
+
+**Closes when:** the scenario adds a short phone case reading the controls' size and reads the edge colour in dark. Ledger only.
+
+---
+
+## R-2457. Whether WebKit masks the top veil's backdrop blur, and whether Safari tints its bar from it, is unmeasured
+
+**Found:** at the review of #1310, U1044, 2026-12-02.
+
+**The mechanism.** U1044's veil, `.topbar::before` and `.sheet::before` in `src/cratekit/swipe/web/app.css`, is an absolute element reaching the screen's top edge with a backdrop blur faded by `mask-image`. Chromium draws it as meant. Two WebKit behaviours cannot be driven on Linux: whether iPhone Safari applies the mask to the backdrop blur (if not, the blur ends in a hard edge at the controls' foot), and whether a Safari tab tints its own top bar from an absolute element at the top edge, which U1020 saw only for a fixed one. The same class as R-2452.
+
+**Measured cost.** Not driven; only Phillip's iPhone shows it.
+
+**Closes when:** Phillip reads the top of Sift in a Safari tab and the Home Screen app and the blur fades softly with no tinted band. Ledger only.
+
+---
+
+## R-2458. The tracks a full pack lets go to make room are named only on a later deal, so a reload before it leaves them held fourteen days
+
+**Found:** at the review of #1311, U1045, 2026-12-02.
+
+**The mechanism.** `Pack.makeRoom` (`swipe/web/pack.js`) lets go the oldest
+unanswered tracks outside the chosen source after a deal's clips load, and
+adds them to `released`, which only the next deal sends. The last room a top
+up or a Fill now makes waits in the page's memory until the deck asks again;
+an app iOS kills, or a reload, loses the list, and the Mac holds those rows
+for `swipe.unanswered_days`. On `main` before U1045 the first deal after a
+switch named them, so the window is now longer.
+
+**Measured cost.** Driven in the review (`r_lost_release`): two rows let go
+and never named. Those tracks are not dealt to that phone for fourteen days;
+nothing is lost.
+
+**Closes when:** the list is kept in the pack's database, or makeRoom runs
+before the deal that names it. Ledger only.
+
+---
+
+## R-2459. Offline, a playlist whose tracks on the phone are all swiped shows the Mac did not answer rather than an empty deck
+
+**Found:** at the review of #1311, U1045, 2026-12-02.
+
+**The mechanism.** The brief asked that a playlist with none of its tracks on
+the phone show an empty deck offline. The branch instead disables such a
+playlist in the source sheet while the Mac is out of reach, the conservative
+call, so it cannot be chosen. A playlist chosen with some tracks on the phone
+and swiped to its end offline asks the Mac, fails, and shows "Loading the next
+tracks" with "The Mac did not answer", as Whole library does on `main` when
+its pack runs out offline.
+
+**Measured cost.** Driven in the review (`r_offline_runout`): the deck says
+the Mac did not answer, and another playlist can be chosen from the sheet.
+
+**Closes when:** the deck says offline that this source has no more tracks on
+the phone and offers the source sheet. Ledger only.

@@ -8,4 +8,4 @@ issue: no
 
 **Measured cost.** Driven by the review on a scratch copy of the browser suite: a pack of 12 filled under Shuffle from 60 tracks, Newest chosen online; the first 12 cards were the pack's own, newest first, then the library's newest. Nothing false is said, and offline this is what the card asks. The order is right within what the phone holds, not across the library, until the pack turns over.
 
-**Closes when:** a change of order made where the Mac answers lets go of the pack's unanswered tracks, as a source switch does, or awaits one deal in the new order before the deck is taken again. Ledger only: no data lost, nothing false said, no workflow blocked.
+**Closes when:** a change of order made where the Mac answers awaits one deal in the new order before the deck is taken again. Ledger only: no data lost, nothing false said, no workflow blocked.

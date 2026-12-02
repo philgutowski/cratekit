@@ -464,6 +464,16 @@ def test_the_playlists_and_the_genres_are_versioned_json(served):
     assert genres["taxonomy"] == served.cfg.taxonomy.template
 
 
+def test_the_playlists_route_names_each_playlists_live_members(served):
+    """U1045: the phone filters the tracks it holds by playlist, so the route gives
+    each plain playlist its live rows; a folder names none."""
+    _phone, token = _pair(served)
+    items = _get(served, f"{API}/playlists", token).json()["items"]
+    crates = next(item for item in items if item["id"] == "20")
+    assert "members" not in crates
+    assert crates["children"][0]["members"] == ["2"]
+
+
 def test_a_route_with_the_wrong_method_is_refused(served):
     _phone, token = _pair(served)
     assert served.handle("POST", f"{API}/deal", _auth(token), b"{}").status == 405

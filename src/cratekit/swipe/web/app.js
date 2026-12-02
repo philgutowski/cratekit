@@ -36,6 +36,8 @@ window.addEventListener("resize", fitFrame);
 const SOURCE_KEY = "swipe.source";
 /** The genres the Mac last gave, kept so the genre sheet works with no connection. */
 const GENRES_KEY = "swipe.genres";
+// The Mac's playlist tree with each playlist's members, kept for offline (U1045).
+const TREE_KEY = "swipe.tree";
 
 const KIND_LABEL = {
   like: "Kept", dislike: "Deleted", skip: "Skipped", favorite: "Favourited",
@@ -54,6 +56,7 @@ let paused = false;
 // The pack and the outbox are separate stores: a clip leaves the phone only when
 // the Mac's reply to the answers names its answer as recorded.
 const pack = new Pack({ onChange: () => queue.fill() });
+pack.setMembers(keptTree() || []);
 const outbox = new Outbox({ onChange: renderSaved, onReadBack: (results) => pack.readBack(results).catch(() => 0)
   .finally(() => { refreshStatus(); }) });
 const queue = new TrackQueue({ pack, onChange: renderDeck, source: source.id });
@@ -471,45 +474,23 @@ $("#history-button").addEventListener("click", () => {
   if (app.dataset.screen === "deck") openSheet("history");
 });
 
-// Whether the Mac answered the playlist tree in this opening of the source sheet:
-// only then may another source be chosen, since choosing one lets the pack of the
-// old one go, and a plane's Wi Fi can read online with no Mac behind it.
+// Whether the Mac answered the playlist tree in this opening of the source sheet.
+// Offline, a source can still be chosen: one pack serves every source, so a choice
+// lets nothing go (U1045), and only a source with tracks on this phone is offered.
 let reachable = false;
-const KEEP_NOTE = "Loading another source needs the Mac. The tracks on this phone stay.";
+const KEPT_NOTE = "The Mac cannot be reached: these are the playlists it gave last time. "
+  + "A playlist with tracks on this phone can be chosen.";
+const KEPT_NOTE_REFUSED = "These are the playlists it gave last time.";
 
-let choosing = false;
-// Each tap's number: a choice whose ask comes back after another tap, or after the
-// sheet closed, is dropped, so a person who backed out keeps the pack.
-let choiceSeq = 0;
-
-async function choose(id, name) {
-  const mine = ++choiceSeq;
-  if (id !== source.id) {
-    if (choosing) { choiceSeq -= 1; return; }
-    if (!reachable || navigator.onLine === false) { $("#tree-note").textContent = KEEP_NOTE; return; }
-    // The tree may have answered minutes ago: ask the Mac again, since the pack of
-    // this source goes the moment another is chosen.
-    choosing = true;
-    $("#tree-note").textContent = "Asking the Mac";
-    try {
-      await api.playlists();
-    } catch (failure) {
-      reachable = false;
-      $("#tree-note").textContent = `${failure.message} ${KEEP_NOTE}`;
-      showLoaded(false);
-      return;
-    } finally {
-      choosing = false;
-    }
-    if (mine !== choiceSeq || app.dataset.screen !== "source") return;
-    $("#tree-note").textContent = "";
-  }
+function choose(id, name) {
   dismissUndo();
-  source = { id, name };
-  try { localStorage.setItem(SOURCE_KEY, JSON.stringify(source)); } catch { /* this page only */ }
-  $("#source-name").textContent = name;
+  if (id !== source.id) {
+    source = { id, name };
+    try { localStorage.setItem(SOURCE_KEY, JSON.stringify(source)); } catch { /* this page only */ }
+    $("#source-name").textContent = name;
+    queue.reset(id);
+  }
   show("deck");
-  queue.reset(id);
 }
 
 $("#screen-source .choice").addEventListener("click", () => choose("", "Whole library"));
@@ -574,34 +555,67 @@ async function loadTree() {
   reachable = false;
   note.textContent = "Loading playlists";
   try {
-    const reply = await api.playlists();
-    tree.replaceChildren(...(reply.items || []).map(treeItem));
-    note.textContent = (reply.items || []).length ? "" : "The library has no playlists.";
+    const items = await refreshTree();
+    tree.replaceChildren(...items.map(treeItem));
+    note.textContent = items.length ? "" : "The library has no playlists.";
     reachable = navigator.onLine !== false;
   } catch (failure) {
-    note.textContent = `${failure.message} ${KEEP_NOTE}`;
+    const kept = keptTree();
+    if (kept) {
+      tree.replaceChildren(...kept.map(treeItem));
+      note.textContent = failure.status === 0 ? KEPT_NOTE : `${failure.message} ${KEPT_NOTE_REFUSED}`;
+    } else {
+      note.textContent = `${failure.message} Only the tracks on this phone can be swiped.`;
+    }
   }
-  showLoaded(reachable);
+  if (app.dataset.screen === "source") showLoaded(reachable);
 }
 
-/** Which source the phone carries and how many of its tracks are ready to play,
- * at the top of the source sheet and on that source's row; with the Mac out of
- * reach every other source is shown as one that cannot be loaded now. */
+/** Ask the Mac for the tree, hand its members to the pack and keep it. */
+async function refreshTree() {
+  const reply = await api.playlists();
+  const items = reply.items || [];
+  pack.setMembers(items);
+  keepTree(items);
+  return items;
+}
+
+/** The tree as the Mac gave it, kept so the sheet and the pack read it offline. */
+function keepTree(items) {
+  try { localStorage.setItem(TREE_KEY, JSON.stringify(items)); } catch { /* read online only */ }
+}
+
+function keptTree() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(TREE_KEY) || "null");
+    return Array.isArray(kept) ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+/** How many tracks the phone holds, and how many of them each source holds, at
+ * the top of the source sheet and on each playlist's row (U1045); with the Mac out
+ * of reach a source with none of its tracks here cannot be chosen. */
 async function showLoaded(open) {
-  const held = await pack.unanswered(source.id).catch(() => 0);
-  $("#loaded-note").textContent = `On this phone: ${source.name}, ${held} tracks ready offline`;
+  const leaves = [...document.querySelectorAll("#tree button.leaf")]
+    .filter((leaf) => $("small", leaf).dataset.tracks !== undefined);
+  const ids = [...new Set(["", source.id, ...leaves.map((leaf) => leaf.dataset.playlist)])];
+  const held = await pack.counts(ids).catch(() => new Map());
+  const on = (id) => held.get(id) || 0;
+  $("#loaded-note").textContent = `On this phone: ${on("")} tracks ready offline`
+    + (source.id ? `, ${on(source.id)} of them in ${source.name}` : "");
   const whole = $("#screen-source .choice");
   whole.classList.toggle("current", source.id === "");
-  whole.disabled = !open && source.id !== "";
-  for (const leaf of document.querySelectorAll("#tree button.leaf")) {
-    const mine = leaf.dataset.playlist === source.id;
+  whole.disabled = !open && source.id !== "" && !on("");
+  for (const leaf of leaves) {
+    const id = leaf.dataset.playlist;
     const count = $("small", leaf);
-    leaf.classList.toggle("current", mine);
-    if (count.dataset.tracks !== undefined) {
-      const total = count.dataset.tracks ? `${count.dataset.tracks} tracks, ` : "";
-      count.textContent = `${total}${mine ? `${held} loaded` : "not loaded"}`;
-    }
-    if (!open && !mine) leaf.disabled = true;
+    leaf.classList.toggle("current", id === source.id);
+    const total = count.dataset.tracks ? `${count.dataset.tracks} ${count.dataset.tracks === "1" ? "track" : "tracks"}, ` : "";
+    count.textContent = `${total}${on(id) ? `${on(id)} on this phone` : "none on this phone"}`;
+    // Offline, a playlist with none of its tracks here has nothing to deal.
+    leaf.disabled = !open && id !== source.id && !on(id);
   }
 }
 
@@ -819,6 +833,9 @@ $("#pack-fill").addEventListener("click", async () => {
   // Never held past a few seconds after the fill: a genres call left hanging ends the wait.
   const genres = keepGenres().then(() => true, () => false);
   const genresOrLate = () => Promise.race([genres, new Promise((resolve) => setTimeout(() => resolve(false), 5000))]);
+  // The playlists and their members too (U1045), so a pack filled from Whole
+  // library sorts by playlist offline without the source sheet ever opened.
+  const playlists = refreshTree().then(() => true, () => false);
   try {
     const done = await pack.fill(source.id, (held) => { packing = { held }; showStorage(); });
     let lead = STOPPED[done.stop] || "";
@@ -827,6 +844,9 @@ $("#pack-fill").addEventListener("click", async () => {
     }
     if (done.held) queue.revive();
     if (!(await genresOrLate()) && !keptGenres()) lead += "The genre list could not be kept, so choosing a genre needs the Mac. ";
+    if (!(await Promise.race([playlists, new Promise((resolve) => setTimeout(() => resolve(false), 5000))])) && !keptTree()) {
+      lead += "The playlists could not be kept, so offline only Whole library can be chosen. ";
+    }
     packing = null;
     await showStorage(lead);
   } finally {

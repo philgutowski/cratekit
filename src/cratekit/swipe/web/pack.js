@@ -4,6 +4,12 @@
 // loses no answer. A track swiped stays in the pack, marked with its answer's id,
 // until the Mac's reply names that answer as recorded; only that read back
 // deletes its clip and cover, never the send.
+//
+// One pack serves every source (U1045): a track belongs to Whole library always,
+// and to a playlist when it was dealt from it or the Mac's playlist tree names it
+// a member, so choosing a playlist offline shows the tracks of it the phone holds.
+// Choosing another source lets nothing go; only a deal for a full pack makes room,
+// letting go the oldest unanswered tracks outside the chosen source.
 
 import * as api from "./api.js";
 
@@ -72,16 +78,47 @@ export class Pack {
     this.opening = null;
     // Set when the browser refused the space: the pack holds no more than it did.
     this.cap = 0;
+    // Set when the browser refused space even after room was made (U1045).
+    this.roomRefused = false;
     this.run = null;
     this.exhausted = new Set();
     this.seq = Date.now();
     // Tracks swiped whose mark is not yet written: kept out of the deck at once,
     // since the write is a read and a put the deck may otherwise take between.
     this.gone = new Set();
-    // Rows let go unanswered when the source changed, named on the next deal so
-    // the Mac drops their unanswered hold (U1027). Kept in memory only: a release
-    // lost to a reload leaves the row held as it was before.
+    // Rows let go unanswered to make room for another source, named on the next
+    // deal so the Mac drops their unanswered hold (U1027). Kept in memory only: a
+    // release lost to a reload leaves the row held as it was before.
     this.released = new Set();
+    // Each playlist's members by its id, from the Mac's tree (U1045); empty until read.
+    this.members = new Map();
+    // The ids the deck holds in memory, never let go to make room (U1045); the
+    // deck sets it, since a membership read later can move a shown card outside.
+    this.showing = () => new Set();
+  }
+
+  /** The playlists' members from the Mac's tree: every plain playlist node's
+   * `members`, replacing what was known, so a track the Mac no longer lists goes. */
+  setMembers(items) {
+    const members = new Map();
+    const walk = (nodes) => {
+      for (const node of nodes || []) {
+        if (node && node.kind === "playlist" && Array.isArray(node.members)) {
+          members.set(String(node.id), new Set(node.members.map(String)));
+        }
+        if (node && Array.isArray(node.children)) walk(node.children);
+      }
+    };
+    walk(items);
+    this.members = members;
+  }
+
+  /** Whether a held row belongs to this source: Whole library holds every row, a
+   * playlist the rows dealt from it and those its members name. */
+  holds(source, row) {
+    if (source === "" || row.source === source) return true;
+    const members = this.members.get(source);
+    return Boolean(members && members.has(row.content_id));
   }
 
   size() { return this.cap ? Math.min(this.cap, wantedSize()) : wantedSize(); }
@@ -144,7 +181,7 @@ export class Pack {
    * dealt first for the shuffle, not in `held`, with their media in memory. */
   async take(source, held, limit) {
     const rows = ordered((await this.rows())
-      .filter((row) => row.source === source && !row.answer && !held.has(row.content_id)
+      .filter((row) => this.holds(source, row) && !row.answer && !held.has(row.content_id)
         && !this.gone.has(row.content_id)), wantedOrder())
       .slice(0, limit);
     if (!rows.length) return [];
@@ -167,7 +204,13 @@ export class Pack {
   }
 
   async unanswered(source) {
-    return (await this.rows()).filter((row) => row.source === source && !row.answer).length;
+    return (await this.rows()).filter((row) => this.holds(source, row) && !row.answer).length;
+  }
+
+  /** How many unanswered tracks each of these sources holds, read in one pass. */
+  async counts(sources) {
+    const rows = (await this.rows()).filter((row) => !row.answer);
+    return new Map(sources.map((source) => [source, rows.filter((row) => this.holds(source, row)).length]));
   }
 
   /** A swipe was given: the track leaves the deck, its clip stays until read back. */
@@ -196,19 +239,32 @@ export class Pack {
     return this.update((row) => row.answer && !liveIds.has(row.answer), () => null);
   }
 
-  /** Another source was chosen: what was dealt from the old one and not answered
-   * goes, and is named on the next deal as let go, so the Mac may deal it again. */
+  /** Another source was chosen: a deal for the old one stops, and nothing held
+   * goes, since one pack serves every source (U1045). */
   switchTo(source) {
     this.exhausted.delete(source);
     if (this.run && this.run.source !== source) this.run.stop = true;
+    return Promise.resolve(0);
+  }
+
+  /** Make room for `count` new tracks of this source in a full pack: the oldest
+   * unanswered tracks outside it go, each named on the next deal as let go, so
+   * the Mac may deal it again (U1027). Read and deleted in one transaction. */
+  async makeRoom(source, count) {
+    const all = await this.rows();
+    const rows = all.filter((row) => !row.answer);
+    // A refused browser counts every row it stores, answered ones too.
+    const over = Math.max(rows.length + count - this.size(), this.cap ? all.length + count - this.cap : 0);
+    if (over <= 0) return 0;
+    const shown = this.showing();
+    const go = new Set(rows.filter((row) => !this.holds(source, row) && !shown.has(row.content_id))
+      .sort((a, b) => a.seq - b.seq).slice(0, over).map((row) => row.content_id));
+    if (!go.size) return 0;
     const letGo = [];
-    return this.update((row) => row.source !== source && !row.answer, (row) => {
-      letGo.push(String(row.content_id));
-      return null;
-    }).then((count) => {
-      for (const id of letGo) this.released.add(id);
-      return count;
-    }).catch(() => 0);
+    const dropped = await this.update((row) => go.has(row.content_id) && !row.answer && !this.gone.has(row.content_id),
+      (row) => { letGo.push(String(row.content_id)); return null; });
+    for (const id of letGo) this.released.add(id);
+    return dropped;
   }
 
   /** What the browser says it keeps for this app, for the history to show. */
@@ -291,8 +347,11 @@ export class Pack {
    * full or the browser has refused it more space. */
   async short(source) {
     const rows = await this.rows();
-    if (this.cap && rows.length >= this.cap) return 0;
-    return Math.max(0, this.size() - rows.filter((row) => row.source === source && !row.answer).length);
+    // A refused browser deals for this source only while rows outside it can make room.
+    // Once room made was refused, a capped pack deals no more until the app opens again.
+    if (this.cap && rows.length >= this.cap
+      && (this.roomRefused || !rows.some((row) => !row.answer && !this.holds(source, row)))) return 0;
+    return Math.max(0, this.size() - rows.filter((row) => this.holds(source, row) && !row.answer).length);
   }
 
   async dealOnce(source, run, count) {
@@ -310,21 +369,37 @@ export class Pack {
     const have = new Set((await this.rows()).map((row) => row.content_id));
     const fresh = (reply.tracks || []).filter((t) => t && t.content_id && !have.has(String(t.content_id)));
     if (!fresh.length) { this.exhausted.add(source); return 0; }
-    let added = 0;
+    // The clips are read first, so a deal whose clips fail lets nothing go to make room.
+    const loaded = [];
     for (const track of fresh) {
       // The source changed while this deal was in flight: what it dealt and the
-      // pack never took is let go, as switchTo lets go what the pack held.
+      // pack never took is let go, to be named on the next deal.
       if (run.stop) { this.released.add(String(track.content_id)); continue; }
       const row = await fetchRow(track, source, this.seq += 1);
-      if (!row) continue;
+      if (row) loaded.push(row);
+    }
+    // A full pack makes room for this source before it takes the deal (U1045).
+    // Once the browser has refused space, room is made one track at a time, so a
+    // refusal costs at most the one track let go for it.
+    const before = (await this.rows()).length;
+    let made = !run.stop && loaded.length && !this.cap ? await this.makeRoom(source, loaded.length) : 0;
+    let added = 0;
+    for (const [at, row] of loaded.entries()) {
       if (run.stop) { this.released.add(row.row.content_id); continue; }
       this.released.delete(row.row.content_id);
+      if (this.cap) made += await this.makeRoom(source, 1);
       try {
         await this.write((store, media) => { media.put(row.media); store.put(row.row); });
       } catch (error) {
         if (!error || error.name !== "QuotaExceededError") throw error;
         // The browser refused the space: carry what is held, and deal no more.
-        this.cap = Math.max(1, (await this.rows()).length);
+        // What this deal brought and never stored is named as let go (U1045).
+        for (const left of loaded.slice(at)) this.released.add(left.row.content_id);
+        const held = (await this.rows()).length;
+        // Room made and still refused: the browser gives no space back for what
+        // went, so the cap stays where it was and no further room is made.
+        if (made) this.roomRefused = true;
+        this.cap = Math.max(1, made ? Math.max(this.cap, Math.min(before, held + made)) : held);
         run.stop = true;
         break;
       }
