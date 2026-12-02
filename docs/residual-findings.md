@@ -3152,3 +3152,15 @@ A251 is already open for it.
 **Measured cost.** Run `2026-12-02T22:28:45Z-a964efbf34193b20`, on Bunker Analog, Stereo Test: about five minutes waiting with no reason on the phone's History, settled by run `2026-12-02T22:33:34Z-67f5bcc68cf4f828`. Nothing was written wrongly.
 
 **Closes when:** an unattended pass with only kept answers settles them as kept, the way a pass with a write does. Ledger only.
+
+---
+
+## R-2495. No test reads the top veil's pixels, so a weaker band across the controls or an unmasked sheet veil would pass
+
+**Found:** at the review of #1340, U1057, 2026-12-02.
+
+**The mechanism.** `floating_glass` in `tests/browser/swipe_app.cjs` reads the veil's geometry and its mask's first stop, not what it draws. The round one reviewer reverted the sheets' veil height to U1044's, removed the sheets' mask, and put a half alpha band across the controls ahead of the solid stop (the look Phillip reported after U1044); each passed every scenario.
+
+**Measured cost.** None on the branch, whose mask is solid to the controls' foot. A later change bringing back Phillip's band would pass the suite.
+
+**Closes when:** the scenario samples the screenshot at a fixed column from the top edge to the controls' foot and finds no step, and reads where each sheet's veil ends. Ledger only.
