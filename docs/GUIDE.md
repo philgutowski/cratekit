@@ -2213,13 +2213,15 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the browser keeps it; when the browser clears that storage the pack is
   filled again with other tracks, since the Mac holds back what it dealt for
   fourteen days, and the answers, kept apart, are not lost with it. When the browser refuses more
-  space the pack holds what it has. Choosing another source lets go of the
-  tracks dealt from the old one and not yet answered, so it is allowed only
-  while the Mac answers, asked again at the moment of the choice: the source sheet opens with the source the phone
-  carries and how many of its tracks are ready (`On this phone: Warm up, 600
-  tracks ready offline`), marks that row with its count and the others as not
-  loaded, and with the Mac out of reach keeps every other source greyed and
-  the pack as it is. Each phone has its own pack.
+  space the pack holds what it has. One pack serves every source: a playlist
+  shows the tracks on the phone it holds, so a pack filled from Whole library
+  sorts by genre playlist on a plane. Choosing another source lets nothing go,
+  online or offline; only a deal for a full pack makes room, letting go the
+  oldest tracks outside the chosen source. The source sheet says how many
+  tracks the phone holds (`On this phone: 1000 tracks ready offline, 85 of
+  them in Deep House`) and marks each playlist with how many of its tracks are
+  on the phone. Offline it shows the playlists the Mac gave last time, and a
+  playlist with none on the phone cannot be chosen. Each phone has its own pack.
 - **Answers are never lost silently.** Each answer is saved twice on the
   phone, in its local storage and in its own database, before the next card
   shows, and a start reads both, so either one cleared or failing loses
@@ -2245,8 +2247,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the browser refused more space. Keep the app open until Packing gives way
   to Ready offline. Pressing it again asks the Mac again, so after `crate
   swipe clips` cuts more, Fill now takes them. Fill
-  now also keeps the genre list, so the genre sheet works on the plane, from
-  the list the Mac last gave; the Mac still checks each genre when the answer
+  now also keeps the genre list and the playlists with their tracks, so the
+  genre sheet and every playlist work on the plane, from what the Mac last
+  gave (U1045); the Mac still checks each genre when the answer
   arrives. A phone is dealt only tracks with a clip; landings and night
   passes cut them, and `crate swipe clips --all` fills the rest at once. After landing, open the app once
   where it reaches the Mac and leave it open until History shows nothing
@@ -2261,9 +2264,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   phone reaches `crate swipe serve`. A self signed certificate would have to
   be installed and trusted on every phone first.
 - **Source, history, undo.** The bar at the top picks the whole library or one
-  playlist. Switching lets go of the tracks loaded and not yet answered, and
-  the Mac may deal them again at once, under the new source or back under the
-  old one; a track answered keeps its wait. History lists recent answers with where each stands. An answer
+  playlist. Switching keeps every track on the phone (U1045); a track let go
+  to make room for another source may be dealt again at once, under any
+  source; a track answered keeps its wait. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo
   takes it back; once sent it is the Mac's. An answer the Mac refuses stays
   in History with the Mac's reason and a Remove button, and the others are

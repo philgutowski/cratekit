@@ -65,6 +65,13 @@ function webkitCss(mode) {
 }
 
 const GENRES = ["Deep House", "Techno", "Minimal", "Breaks", "Disco"];
+/** Each playlist's members as the Mac's tree names them (U1045): Warm up the odd
+ * tracks, Digging every third, Elsewhere one track no deal reaches early. */
+const MEMBERS = {
+  11: Array.from({ length: 24 }, (_, i) => String(2 * i + 1)),
+  13: Array.from({ length: 80 }, (_, i) => String(3 * (i + 1))),
+  14: ["999"],
+};
 
 /** The fake service: what contract.json promises, recorded so a test can read it. */
 class Fake {
@@ -92,6 +99,8 @@ class Fake {
     this.approval = { waiting: false, digest: null, counts: { remove: 0, favourite: 0, genres: 0, vocals: 0 } };
     this.approveReplies = [];
     this.approvals = [];
+    // Each playlist's members as the tree names them, changed by a test as a person edits a playlist.
+    this.members = { 11: [...MEMBERS[11]], 13: [...MEMBERS[13]], 14: [...MEMBERS[14]] };
   }
 
   track(n) {
@@ -149,10 +158,11 @@ class Fake {
       if (this.treeDelay) await new Promise((resolve) => setTimeout(resolve, this.treeDelay));
       return json(200, { version: 1, items: [
         { id: "10", name: "Sets", kind: "folder", tracks: null, children: [
-          { id: "11", name: "Warm up", kind: "playlist", tracks: 24, children: [] },
+          { id: "11", name: "Warm up", kind: "playlist", tracks: 24, children: [], members: this.members["11"] },
           { id: "12", name: "Recent", kind: "smart", tracks: null, children: [] },
         ] },
-        { id: "13", name: "Digging", kind: "playlist", tracks: 80, children: [] },
+        { id: "13", name: "Digging", kind: "playlist", tracks: 80, children: [], members: this.members["13"] },
+        { id: "14", name: "Elsewhere", kind: "playlist", tracks: 1, children: [], members: this.members["14"] },
       ] });
     }
     if (url.pathname === "/api/v1/answers") {
@@ -195,7 +205,7 @@ class Fake {
 
 async function open(browser, fake, { paired = true, width = 390, height = 844, scheme = "light", token = TOKEN,
   origin = ORIGIN, packSize = 0, quota = 0, phone = PHONE, insetTop = null, standalone = false, screenHeight = 0,
-  persisted = null } = {}) {
+  persisted = null, liveQuota = 0 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: false });
   if (standalone || screenHeight) {
     // An installed app as the system reports it (U1032): "ios" sets iOS's own
@@ -252,6 +262,26 @@ async function open(browser, fake, { paired = true, width = 390, height = 844, s
       navigator.storage.persisted = () => Promise.resolve(granted);
       navigator.storage.persist = () => Promise.resolve(granted);
     }, persisted);
+  }
+  if (liveQuota) {
+    // The browser refuses the space past liveQuota clips held at once, counting a
+    // clip deleted as space given back (U1045), as a full Safari does.
+    await context.addInitScript((n) => {
+      const put = IDBObjectStore.prototype.put;
+      const del = IDBObjectStore.prototype.delete;
+      const held = new Set();
+      IDBObjectStore.prototype.put = function (value, ...rest) {
+        if (this.name === "media" && value && value.clip && !held.has(value.content_id)) {
+          if (held.size >= n) throw new DOMException("the quota is reached", "QuotaExceededError");
+          held.add(value.content_id);
+        }
+        return put.call(this, value, ...rest);
+      };
+      IDBObjectStore.prototype.delete = function (key) {
+        if (this.name === "media") held.delete(String(key));
+        return del.call(this, key);
+      };
+    }, liveQuota);
   }
   if (quota) {
     // The browser refuses the space for a track past the quota'th, as Safari does.
@@ -452,6 +482,16 @@ function sourceRows(page, source) {
   }), source);
 }
 
+/** Swipe until a deal names rows as released, the deck asking for one only once
+ * no more than three wait behind the card (U1045). */
+async function swipeUntilReleased(page, fake) {
+  for (let i = 0; i < 8 && !fake.log.some((r) => /released=/.test(r.query)); i += 1) {
+    await swipe(page, "skip");
+    for (let j = 0; j < 40 && !fake.log.some((r) => /released=/.test(r.query)); j += 1) await page.waitForTimeout(25);
+  }
+  return fake.log.filter((r) => /released=/.test(r.query));
+}
+
 /** Open History and press Fill now, keeping every line the storage note showed. */
 async function fillNow(page, size = 0) {
   await page.click("#history-button");
@@ -557,7 +597,7 @@ const scenarios = {
     await packed(page, 12);
     fake.offline = true;
     await fillNow(page, 300);
-    assert.match(await noted(page, /Ready offline/), /^The Mac could not be reached\. (The genre list could not be kept, so choosing a genre needs the Mac\. )?Ready offline: 12 tracks/);
+    assert.match(await noted(page, /Ready offline/), /^The Mac could not be reached\. (The genre list could not be kept, so choosing a genre needs the Mac\. )?(The playlists could not be kept, so offline only Whole library can be chosen\. )?Ready offline: 12 tracks/);
     fake.offline = false;
     fake.refuseDeal = "Quit rekordbox and its agent, then deal again.";
     await page.click("#pack-fill");
@@ -648,63 +688,194 @@ const scenarios = {
   },
 
   async source_kept_offline(browser) {
-    // With the Mac out of reach the source sheet names what is loaded and cannot
-    // let it go; with the Mac back, another source is chosen as before.
+    // U1045: one pack serves every source. A pack filled from Whole library shows,
+    // under each playlist, the tracks of it the phone holds, online and offline,
+    // and choosing another source lets nothing go.
     const fake = new Fake();
     const page = await open(browser, fake, { packSize: 12 });
     await startDeck(page);
+    await packed(page, 12);
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+    await page.waitForFunction(() => /6 on this phone/.test(document.querySelector('#tree button[data-playlist="11"] small').textContent));
+    assert.equal(await page.textContent('#tree button[data-playlist="11"] small'), "24 tracks, 6 on this phone");
+    assert.equal(await page.textContent('#tree button[data-playlist="13"] small'), "80 tracks, 4 on this phone");
+    assert.equal(await page.textContent('#tree button[data-playlist="14"] small'), "1 track, none on this phone");
+    assert.equal(await page.textContent("#loaded-note"), "On this phone: 12 tracks ready offline");
+    await page.click("#screen-source [data-close]");
+    await offline(page, true);
+    const deals = fake.log.filter((r) => r.path === "/api/v1/deal").length;
+    await page.click("#source-button");
+    // The tree comes from what the Mac gave last time.
+    await page.waitForFunction(() => /gave last time/.test(document.querySelector("#tree-note").textContent));
+    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="11"]').disabled);
+    assert.ok(await page.$eval('#tree button[data-playlist="14"]', (b) => b.disabled), "a playlist with none here cannot be chosen offline");
+    assert.ok(await page.$eval('#tree button[data-playlist="12"]', (b) => b.disabled), "nor a smart one");
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    assert.equal(await page.textContent("#source-name"), "Warm up");
+    const odd = [];
+    for (let i = 0; i < 6; i += 1) {
+      odd.push(Number(await shownId(page)));
+      if (i < 5) await swipe(page, "skip");
+    }
+    assert.ok(odd.every((id) => id % 2 === 1), `offline, Warm up deals only its members, ${odd}`);
+    assert.equal(new Set(odd).size, 6, "each of Warm up's six once");
+    assert.equal((await packRows(page)).length, 12, "a choice lets nothing go");
+    await page.click("#source-button");
+    await page.waitForFunction(() => /of them in Warm up/.test(document.querySelector("#loaded-note").textContent));
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="13"]');
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Digging");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    assert.equal(Number(await shownId(page)) % 3, 0, "Digging deals its members");
+    assert.equal(fake.log.filter((r) => r.path === "/api/v1/deal").length, deals, "offline, no deal reaches the Mac");
+    await page.click("#source-button");
+    await page.waitForFunction(() => !document.querySelector("#screen-source .choice").disabled);
+    await page.click("#screen-source .choice");
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Whole library");
+    assert.equal((await packRows(page)).length, 12, "every row is still held");
+    return page;
+  },
+
+  async full_pack_makes_room(browser) {
+    // U1045: a full pack filling a playlist lets go the oldest tracks outside it,
+    // and names each as released once on a later deal.
+    const fake = new Fake();
+    const page = await open(browser, fake, { packSize: 12 });
+    await startDeck(page);
+    await packed(page, 12);
     await page.click("#source-button");
     await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
     await page.click("#tree summary");
     await page.click('#tree button[data-playlist="11"]');
     await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
-    for (let i = 0; i < 200 && (await sourceRows(page, "11")) < 12; i += 1) await page.waitForTimeout(25);
-    assert.equal(await sourceRows(page, "11"), 12);
-    fake.offline = true;
+    for (let i = 0; i < 200 && !fake.log.some((r) => r.path === "/api/v1/deal" && /playlist=11/.test(r.query)); i += 1) await page.waitForTimeout(25);
+    assert.ok(!/released=/.test(fake.log.find((r) => /playlist=11/.test(r.query)).query), "a switch alone lets nothing go");
+    for (let i = 0; i < 200 && !(await packRows(page)).some((r) => Number(r.content_id) > 12); i += 1) await page.waitForTimeout(25);
+    await page.waitForTimeout(300);
+    const rows = (await packRows(page)).filter((r) => !r.answer);
+    assert.equal(rows.length, 12, "the pack stays at its size");
+    const kept = rows.map((r) => Number(r.content_id));
+    assert.ok(kept.filter((id) => id <= 12).every((id) => id % 2 === 1), `the whole library's evens went first, ${kept}`);
+    // Swipes top the pack up, and that deal names what went.
+    const named = (await swipeUntilReleased(page, fake))
+      .flatMap((r) => new URLSearchParams(r.query.replace(/^\?/, "")).get("released").split(","));
+    assert.ok(named.length >= 1 && named.every((id) => Number(id) % 2 === 0 && Number(id) <= 12), `named ${named}`);
+    assert.equal(new Set(named).size, named.length, "each is named once");
+    return page;
+  },
+
+  async pack_kept_by_fill(browser) {
+    // U1045: Fill now keeps the playlists, so a pack filled from Whole library sorts
+    // by playlist offline though the source sheet was never opened online.
+    const fake = new Fake();
+    const page = await open(browser, fake, { packSize: 12 });
+    await startDeck(page);
+    await fillNow(page);
+    await noted(page, /Ready offline/);
+    await page.click("#screen-history [data-close]");
+    await offline(page, true);
     await page.click("#source-button");
-    await page.waitForFunction(() => /needs the Mac/.test(document.querySelector("#tree-note").textContent));
-    await page.waitForFunction(() => /On this phone: Warm up, 12 tracks ready offline/.test(document.querySelector("#loaded-note").textContent));
-    assert.ok(await page.$eval("#screen-source .choice", (b) => b.disabled), "Whole library cannot be chosen");
-    assert.ok(await page.$eval('#tree button[data-playlist="13"]', (b) => b.disabled), "nor another playlist");
-    assert.match(await page.textContent('#tree button[data-playlist="11"] small'), /12 loaded/);
-    // Even a press the button lets through changes nothing.
-    await page.$eval("#screen-source .choice", (b) => { b.disabled = false; b.click(); });
-    assert.equal(await page.textContent("#source-name"), "Warm up");
-    assert.equal(await sourceRows(page, "11"), 12, "the pack is kept");
-    await page.click("#screen-source [data-close]");
-    fake.offline = false;
+    await page.waitForFunction(() => /gave last time/.test(document.querySelector("#tree-note").textContent));
+    await page.waitForFunction(() => /6 on this phone/.test(document.querySelector('#tree button[data-playlist="11"] small').textContent));
+    assert.ok(!(await page.$eval('#tree button[data-playlist="11"]', (b) => b.disabled)));
+    return page;
+  },
+
+  async pack_not_full_keeps(browser) {
+    // U1045: a pack under its size lets nothing go when a playlist is dealt, and a
+    // tree read again replaces the members, a track dealt from a playlist staying its.
+    const fake = new Fake({ total: 30 });
+    const page = await open(browser, fake, { packSize: 40 });
+    await startDeck(page);
+    await packed(page, 30);
     await page.click("#source-button");
-    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
-    assert.match(await page.textContent('#tree button[data-playlist="13"] small'), /^80 tracks, not loaded$/);
-    assert.match(await page.textContent('#tree button[data-playlist="11"] small'), /^24 tracks, 12 loaded$/);
-    // A choice backed out of while the Mac is asked: the late answer changes nothing.
-    fake.treeDelay = 600;
+    await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
     await page.click("#tree summary");
-    await page.click('#tree button[data-playlist="13"]');
-    await page.waitForFunction(() => /Asking the Mac/.test(document.querySelector("#tree-note").textContent));
-    await page.click("#screen-source [data-close]");
-    await page.waitForTimeout(1200);
-    assert.equal(await page.textContent("#source-name"), "Warm up");
-    assert.equal(await sourceRows(page, "11"), 12, "a choice backed out of keeps the pack");
-    fake.treeDelay = 0;
+    await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Warm up");
+    // More for the Mac to deal only now, so it is Warm up's deal that brings them.
+    fake.total = 36;
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await fillNow(page);
+    await noted(page, /Ready offline/);
+    await page.click("#screen-history [data-close]");
+    await packed(page, 36);
+    await page.waitForTimeout(500);
+    assert.equal((await packRows(page)).length, 36, "nothing was let go from a pack under its size");
+    assert.ok(!fake.log.some((r) => /released=/.test(r.query)), "nothing is named released");
+    // Warm up is edited on the Mac: only track 2 stays. Its six dealt from it stay its own.
+    fake.members["11"] = ["2"];
     await page.click("#source-button");
-    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
-    // The tree answered, then the Mac went: the choice asks again and keeps the pack.
-    fake.offline = true;
-    await page.click("#tree summary");
-    await page.click('#tree button[data-playlist="13"]');
-    await page.waitForFunction(() => /needs the Mac/.test(document.querySelector("#tree-note").textContent));
-    assert.equal(await page.textContent("#source-name"), "Warm up");
-    assert.equal(await sourceRows(page, "11"), 12, "the pack is kept when the Mac went after the tree came");
-    fake.offline = false;
-    await page.click("#screen-source [data-close]");
+    await page.waitForFunction(() => /7 on this phone/.test(document.querySelector('#tree button[data-playlist="11"] small').textContent));
+    return page;
+  },
+
+  async refused_pack_makes_room(browser) {
+    // U1045: once the browser refuses space, a playlist with none on the phone is
+    // still dealt, rows outside it making room, never a deck left loading.
+    const fake = new Fake({ total: 60 });
+    const page = await open(browser, fake, { packSize: 12, liveQuota: 8 });
+    await startDeck(page);
+    await packed(page, 8);
+    await page.waitForTimeout(1000);
     await page.click("#source-button");
-    await page.waitForFunction(() => !document.querySelector('#tree button[data-playlist="13"]').disabled);
+    await page.waitForSelector('#tree button[data-playlist="14"]', { state: "attached" });
+    await page.click('#tree button[data-playlist="14"]');
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Elsewhere");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card", null, { timeout: 10000 });
+    assert.ok(fake.log.some((r) => /playlist=14/.test(r.query)), "Elsewhere was dealt");
+    return page;
+  },
+
+  async refused_room_costs_one(browser) {
+    // U1045: a browser that gives no space back for what goes (the quota model)
+    // refuses the room made for a playlist; one track is let go for it, what the
+    // deal brought is named released, and no further room is made.
+    const fake = new Fake({ total: 60 });
+    const page = await open(browser, fake, { packSize: 12, quota: 8 });
+    await startDeck(page);
+    await packed(page, 8);
+    await page.waitForTimeout(1000);
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="14"]', { state: "attached" });
+    await page.click('#tree button[data-playlist="14"]');
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Elsewhere");
+    await page.waitForTimeout(2500);
+    assert.equal((await packRows(page)).length, 7, "one track was let go for the refused room, no more");
+    const dealt14 = fake.dealt.filter((d) => /playlist=14/.test(d.query)).length;
+    assert.equal(dealt14, 1, "no further deal once room made was refused");
+    return page;
+  },
+
+  async shown_card_never_let_go(browser) {
+    // U1045: a membership read later can move the cards the deck holds outside the
+    // source; a full pack making room never lets them go, so none is named released.
+    const fake = new Fake({ total: 60 });
+    const page = await open(browser, fake, { packSize: 12 });
+    await startDeck(page);
+    await packed(page, 12);
+    await page.waitForTimeout(800);
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
     await page.click("#tree summary");
-    await page.click('#tree button[data-playlist="13"]');
-    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Digging");
-    for (let i = 0; i < 200 && (await sourceRows(page, "11")) > 0; i += 1) await page.waitForTimeout(25);
-    assert.equal(await sourceRows(page, "11"), 0, "online, the old source's tracks go as before");
+    await page.click('#tree button[data-playlist="11"]');
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await page.waitForTimeout(2000);
+    fake.members["11"] = [];
+    await page.click("#source-button");
+    await page.waitForFunction(() => /on this phone/.test(document.querySelector('#tree button[data-playlist="11"] small').textContent));
+    await page.click("#screen-source [data-close]");
+    const shown = [];
+    for (let i = 0; i < 8 && (await deckState(page)) === "card"; i += 1) {
+      shown.push(await shownId(page));
+      await swipe(page, "skip");
+      await page.waitForTimeout(400);
+    }
+    const named = fake.log.flatMap((r) => (new URLSearchParams(r.query.replace(/^\?/, "")).get("released") || "").split(",").filter(Boolean));
+    assert.deepEqual(shown.filter((id) => named.includes(id)), [], `no card shown was named released, ${shown} / ${named}`);
     return page;
   },
 
@@ -2021,19 +2192,22 @@ const scenarios = {
     assert.ok(await page.$eval('#tree button[data-playlist="12"]', (b) => b.disabled), "a smart playlist cannot be dealt from");
     await shot(page, "source");
     await page.click('#tree button[data-playlist="11"]');
-    // The choice asks the Mac once more before the old source's pack goes (U1022).
+    // U1045: the deck shows Warm up's tracks already on the phone at once, and a
+    // deal for Warm up fills the pack behind them.
     await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Warm up");
     await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    for (let i = 0; i < 200 && !fake.log.some((r) => /playlist=11/.test(r.query)); i += 1) await page.waitForTimeout(25);
     const deals = fake.log.filter((r) => r.path === "/api/v1/deal");
     assert.match(deals[deals.length - 1].query, /playlist=11/);
     assert.ok(!/playlist=/.test(deals[0].query), "the whole library is the default");
-    // U1027: the first deal after the switch names what the whole library's pack let go.
-    assert.ok(deals.every((r) => !/released=/.test(r.query) || /playlist=11/.test(r.query)),
-      "nothing is released before the switch");
-    const first = deals.find((r) => /playlist=11/.test(r.query));
-    const named = new URLSearchParams(first.query.replace(/^\?/, "")).get("released");
-    assert.ok(named && named.split(",").length >= 3, `the switch named what it let go, ${first.query}`);
-    assert.ok(deals.filter((r) => /released=/.test(r.query)).length === 1, "a release is sent once");
+    // U1045: the switch lets nothing go; the deal that filled the full pack for Warm
+    // up made room, and a later deal names what went (U1027).
+    assert.ok(deals.every((r) => !/released=/.test(r.query)), "nothing is released at the switch");
+    await page.waitForTimeout(500);
+    const later = await swipeUntilReleased(page, fake);
+    const named = new URLSearchParams(later[0].query.replace(/^\?/, "")).get("released");
+    assert.ok(named && named.split(",").length >= 3, `the room made was named, ${later[0].query}`);
+    assert.ok(later.length === 1, "a release is sent once");
     return page;
   },
 
@@ -2051,6 +2225,9 @@ const scenarios = {
     await page.click('#tree button[data-playlist="11"]');
     await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
     await page.waitForTimeout(3000);
+    // What the room making let go is named on the next deal (U1045), and the last
+    // room made waits for a deal still to come, so a track neither held nor named
+    // is one let go from outside Warm up, never one of its own.
     const held = new Set((await packRows(page)).map((r) => String(r.content_id)));
     const deals = fake.log.filter((r) => r.path === "/api/v1/deal");
     const named = deals.flatMap((r) => (new URLSearchParams(r.query.replace(/^\?/, "")).get("released") || "")
@@ -2058,7 +2235,7 @@ const scenarios = {
     assert.equal(new Set(named).size, named.length, "no row is named as released twice");
     const whole = fake.dealt.filter((d) => !/playlist=/.test(d.query)).flatMap((d) => d.ids);
     const stranded = whole.filter((id) => !held.has(id) && !named.includes(id));
-    assert.deepEqual(stranded, [], "every track the whole library dealt is held or released");
+    assert.ok(stranded.every((id) => Number(id) % 2 === 0), `only tracks outside Warm up were let go, ${stranded}`);
     return page;
   },
 
