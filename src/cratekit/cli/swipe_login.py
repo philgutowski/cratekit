@@ -83,6 +83,12 @@ TAILSCALE_PATHS: tuple[str, ...] = (
 #: How long ``tailscale status`` may take, in seconds.
 TAILSCALE_TIMEOUT = 5.0
 
+#: The setting Tailscale documents for running the Mac app's own binary as its
+#: command line tool from a process with no terminal, such as the menu bar app;
+#: without it that binary raises Tailscale's window and times out (U1039). A
+#: ``tailscale`` that is only the command line tool ignores it.
+TAILSCALE_CLI_ENV: dict[str, str] = {"TAILSCALE_BE_CLI": "1"}
+
 #: The three answers ``--installed`` gives for the probe.
 ANSWERING = "answering"
 SILENT = "not answering"
@@ -113,9 +119,11 @@ def tailscale_status() -> tuple[Any, str]:
 
     The one place this module starts ``tailscale``, replaced in every test. It
     asks the local daemon only, and a missing, failing or slow command is said,
-    never raised.
+    never raised. It runs with :data:`TAILSCALE_CLI_ENV`, so the Mac app's
+    binary acts as the command line tool even with no terminal.
     """
     import json  # noqa: PLC0415 - confined to the one seam
+    import os  # noqa: PLC0415
     import shutil  # noqa: PLC0415
     import subprocess  # noqa: PLC0415
 
@@ -126,6 +134,7 @@ def tailscale_status() -> tuple[Any, str]:
     try:
         done = subprocess.run(  # noqa: S603 - a found binary and fixed words
             [found, "status", "--json"], capture_output=True, text=True,
+            env={**os.environ, **TAILSCALE_CLI_ENV},
             timeout=TAILSCALE_TIMEOUT, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         return None, f"tailscale could not be run ({exc})"

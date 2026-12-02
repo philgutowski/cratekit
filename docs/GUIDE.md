@@ -2081,7 +2081,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
 
   With Tailscale's Mac app rather than its command line install, the
   `tailscale` command is the one inside the app,
-  `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
+  `/Applications/Tailscale.app/Contents/MacOS/Tailscale`. `--installed` runs
+  it with `TAILSCALE_BE_CLI=1`, Tailscale's documented setting for using that
+  binary as its command line tool, so a run from the menu bar app, which has
+  no terminal, reads the address without raising Tailscale's window.
 
   `status` prints the Mac's private HTTPS address. Open it in the phone's
   browser and add it to the Home Screen (Share, Add to Home Screen) first,

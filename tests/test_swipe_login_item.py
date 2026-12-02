@@ -576,3 +576,45 @@ def test_the_tailscale_seam_reads_a_command_and_says_its_failure(monkeypatch, tm
     assert swipe_login.tailscale_status() == (None, "tailscale status answered 1, logged out")
     fake.write_text("#!/bin/sh\necho not json\n")
     assert swipe_login.tailscale_status() == (None, "tailscale status printed no JSON")
+
+
+def _fake_tailscale(path, body):
+    path.write_text("#!/bin/sh\n" + body)
+    path.chmod(0o755)
+    return path
+
+
+def test_the_tailscale_seam_runs_the_binary_as_its_command_line_tool(monkeypatch, tmp_path):
+    import shutil
+
+    monkeypatch.delenv("TAILSCALE_BE_CLI", raising=False)
+    monkeypatch.delenv("TERM", raising=False)
+    fake = _fake_tailscale(tmp_path / "Tailscale",
+                           '[ "$TAILSCALE_BE_CLI" = 1 ] || { echo window >&2; exit 7; }\n'
+                           'echo \'{"BackendState": "Running", "Self": {"DNSName": "m.ts.net."}}\'\n')
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setattr(swipe_login, "TAILSCALE_PATHS", (str(fake),))
+    assert swipe_login.tailscale_address() == {"address": "https://m.ts.net", "said": ""}
+
+
+def test_a_tailscale_that_times_out_is_said_not_raised(monkeypatch, tmp_path):
+    import shutil
+
+    fake = _fake_tailscale(tmp_path / "tailscale", "exec sleep 5\n")
+    monkeypatch.setattr(shutil, "which", lambda name: str(fake))
+    monkeypatch.setattr(swipe_login, "TAILSCALE_TIMEOUT", 0.2)
+    document, said = swipe_login.tailscale_status()
+    assert document is None
+    assert said.startswith("tailscale could not be run (") and "timed out" in said
+
+
+def test_a_tailscale_on_path_comes_before_the_mac_apps_binary(monkeypatch, tmp_path):
+    import shutil
+
+    on_path = _fake_tailscale(tmp_path / "tailscale", 'echo \'{"from": "path"}\'\n')
+    app = _fake_tailscale(tmp_path / "Tailscale", 'echo \'{"from": "app"}\'\n')
+    monkeypatch.setattr(shutil, "which", lambda name: str(on_path) if name == "tailscale" else None)
+    monkeypatch.setattr(swipe_login, "TAILSCALE_PATHS", (str(app),))
+    assert swipe_login.tailscale_status() == ({"from": "path"}, "")
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    assert swipe_login.tailscale_status() == ({"from": "app"}, "")
