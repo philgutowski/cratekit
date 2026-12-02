@@ -307,14 +307,18 @@ session and nothing it reads enters this context. Each worker is launched
 as its own background command, never several with `&` in one shell, whose
 exit would wake this session only once, when the last ends:
 
-    env CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" command claude -p \
+    env CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:?name this session's account folder}" command claude -p \
       "You are a Cratekit attended worker. Read .local/attended/<DATE>-s<N>/WORKER.md, then carry out .local/attended/<DATE>-s<N>/orders/NN-slug.md and write its report to .local/attended/<DATE>-s<N>/reports/NN-slug.md." \
       --permission-mode auto --no-chrome --disallowedTools 'mcp__computer-use__*' \
       --name "cratekit s<N> NN-slug" --output-format json \
       > .local/attended/<DATE>-s<N>/logs/NN-slug.json 2>&1
 
 `CLAUDE_CONFIG_DIR` carries this session's own account; `command` skips any
-shell wrapper around `claude`. The permission mode is `auto`, never a mode
+shell wrapper around `claude`. The variable may be unset in the session's shell even when the session runs
+on another account's folder; set to empty, the worker takes the checkout as
+its config folder and writes its caches and session files there, which
+failed three tests of sitting 116's battery. The `:?` refuses the launch
+when it is empty: then name the account folder this session runs on. The permission mode is `auto`, never a mode
 that bypasses checks, and desktop control is barred, both measured at
 sitting 112. Each run starts with a fresh context and ends when its report
 is written, so a worker never fills up: an order too large for one run is
