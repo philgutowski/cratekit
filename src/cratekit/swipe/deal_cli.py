@@ -94,16 +94,20 @@ def _members(db: Any, live: Iterable[str]) -> dict[str, set[str]]:
     return held
 
 
-def _tree(db: Any) -> list[dict[str, Any]]:
+def _tree(db: Any, *, members: bool = False) -> list[dict[str, Any]]:
+    """The playlist tree; with ``members``, each plain playlist also names its live
+    rows, so a phone can tell which of the tracks it holds each playlist has (U1045)."""
     live = _live_rows(db)
-    members = _members(db, live)
+    members_of = _members(db, live)
     nodes = [n for n in db.get_playlist() if not rb_writer.node_removed(n)]
     shown: dict[str, dict[str, Any]] = {}
     for node in nodes:
         kind = _kind(node)
         shown[str(node.ID)] = {
             "id": str(node.ID), "name": str(getattr(node, "Name", "") or ""), "kind": kind,
-            "tracks": len(members.get(str(node.ID), ())) if kind == "playlist" else None,
+            "tracks": len(members_of.get(str(node.ID), ())) if kind == "playlist" else None,
+            **({"members": sorted(members_of.get(str(node.ID), ()))}
+               if members and kind == "playlist" else {}),
             "children": [], "_seq": int(getattr(node, "Seq", 0) or 0),
             "_parent": str(getattr(node, "ParentID", "") or ""),
         }
@@ -116,10 +120,10 @@ def _tree(db: Any) -> list[dict[str, Any]]:
     return roots
 
 
-def tree(cfg: config.Config) -> list[dict[str, Any]]:
+def tree(cfg: config.Config, *, members: bool = False) -> list[dict[str, Any]]:
     """The playlist tree, read from a read only copy of the database."""
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
-        return _tree(db)
+        return _tree(db, members=members)
 
 
 def playlists(ctx: Any) -> Envelope:

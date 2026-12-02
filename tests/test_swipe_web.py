@@ -221,14 +221,16 @@ def test_nothing_is_sent_while_the_phone_is_offline() -> None:
 
 
 def test_a_switch_names_what_it_let_go_on_the_next_deal() -> None:
-    """U1027: the rows a source switch drops are sent with the next deal, within
+    """U1027, U1045: the rows let go to make room for a source are sent with the next deal, within
     the Mac's bound, and forgotten only once a deal reply came."""
     pack = (WEB / "pack.js").read_text(encoding="utf-8")
     bound = int(re.search(r"export const RELEASED_MAX = (\d+);", pack).group(1))
     assert bound == service.RELEASED_MAX
-    switch = pack[pack.index("  switchTo(source) {"):pack.index("  /** What the browser says")]
-    assert "letGo.push(String(row.content_id));" in switch
-    assert switch.index("this.update(") < switch.index("this.released.add(id)")
+    switch = pack[pack.index("  switchTo(source) {"):pack.index("  async makeRoom(")]
+    assert "this.update(" not in switch, "U1045: a switch lets nothing go"
+    room = pack[pack.index("  async makeRoom("):pack.index("  /** What the browser says")]
+    assert "letGo.push(String(row.content_id));" in room
+    assert room.index("this.update(") < room.index("this.released.add(id)")
     once = pack[pack.index("  async dealOnce("):pack.index("async function fetchRow(")]
     sent = once.index("reply = await api.deal(count, source, named);")
     assert once.index("for (const id of named) this.released.delete(id);") < sent
@@ -380,13 +382,16 @@ def test_the_pack_sizes_offered_are_the_ones_the_sheet_shows() -> None:
     assert [int(n) for n in re.findall(r'data-size="(\d+)"', html)] == sizes
 
 
-def test_another_source_is_chosen_only_with_the_mac_in_reach() -> None:
-    """U1022: choosing a source lets the old pack go, so it waits for the Mac."""
+def test_choosing_a_source_needs_no_mac_and_lets_nothing_go() -> None:
+    """U1045 replaces U1022's guard: one pack serves every source, so a choice is
+    made offline without asking the Mac, and the pack reads the tree it kept."""
     app = (WEB / "app.js").read_text(encoding="utf-8")
-    choose = app[app.index("async function choose(id, name) {"):]
-    guard = choose.index("if (!reachable || navigator.onLine === false)")
-    asked = choose.index("await api.playlists();")
-    assert guard < asked < choose.index("queue.reset(id);")
+    choose = app[app.index("function choose(id, name) {"):app.index("function treeItem(")]
+    assert "api." not in choose and "reachable" not in choose
+    assert "pack.setMembers(keptTree() || []);" in app
+    tree = app[app.index("async function loadTree() {"):app.index("function keepTree(")]
+    assert tree.index("pack.setMembers(items);") < tree.index("keepTree(items);")
+
 
 def test_the_waveform_reads_only_the_bytes_the_phone_holds() -> None:
     """U1028: the peaks come from the clip in memory, so the strip draws offline;

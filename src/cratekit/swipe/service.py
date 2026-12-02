@@ -338,7 +338,7 @@ class App:
     def _playlists(self, **_ignored: Any) -> Response:
         from cratekit.swipe import deal_cli
 
-        return _reply(200, {"items": deal_cli.tree(self.cfg)})
+        return _reply(200, {"items": deal_cli.tree(self.cfg, members=True)})
 
     def _deal(self, *, phone: str, query: Mapping[str, list[str]], **_ignored: Any) -> Response:
         from cratekit.swipe import deal_cli

@@ -54,9 +54,15 @@ quick Undo a Delete offers for five seconds (U1021) is the same undo, inside
 the hold. The phone's words Keep and Delete are its labels for `like` and
 `dislike`; the kinds sent are unchanged.
 
-When another source is chosen, the tracks dealt from the old one and not
-answered leave the pack, as do those a deal still in flight brings, and the
-next deal names them as `released`, once, so
+One pack serves every source (U1045). The `playlists` reply names each plain
+playlist's live rows as `members`; the phone keeps that reply, so offline it
+shows the tree and, under each playlist, how many of its tracks the phone
+holds. A held track belongs to Whole library always, and to a playlist when it
+was dealt from it or that playlist's `members` name it. Choosing another
+source lets nothing go, online or offline; a deal still in flight for the old
+source stops, and what it brings is let go. When a deal for the chosen source
+reaches a full pack, the oldest unanswered tracks outside that source leave it
+to make room. The next deal names every track let go as `released`, once, so
 the Mac may deal them again at once from any source (U1027). The list is kept
 in memory only, and sent again until a deal reply comes: a release lost to a
 reload leaves those rows held fourteen days, as before.

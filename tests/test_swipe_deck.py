@@ -274,6 +274,8 @@ def test_playlists_gives_the_tree_with_live_counts(library):
     assert crates["kind"] == "folder" and crates["tracks"] is None
     assert crates["children"] == [{"id": "21", "name": "Warm", "kind": "playlist",
                                    "tracks": 1, "children": []}]
+    # The verb keeps its tree short: only the service's route names members (U1045).
+    assert "members" not in crates["children"][0]
 
 
 def test_deal_gives_every_live_row_once_with_its_facts(library):

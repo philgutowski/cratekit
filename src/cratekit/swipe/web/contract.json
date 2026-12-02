@@ -41,6 +41,7 @@
             "name": "text",
             "kind": "folder, playlist, smart or unknown",
             "tracks": "number for a playlist, else null",
+            "members": "a playlist's live row ids, given by the service only (U1045); absent on any other node",
             "children": [
               "the same shape"
             ]
