@@ -65,7 +65,24 @@ KEBAB_LITERALS = {
         'adopt-rows-left',
         'adopt-rows-unread',  # 2026-12-01, U1018: library rows unread, beside rows planned.
         'adopt-scope-empty',
+        # 2026-12-02, U973: the vocal reading's warnings.
+        'adopt-vocal-unread',
+        'adopt-vox-not-carried',
+        'adopt-vox-not-gained',
+        'adopt-vox-to-file',
+        'adopt-vox-under-cut',
         'analyze-adopt-unwritten',
+    ],
+    # 2026-12-02, U973: what adopt does with rekordbox's vocal reading, and why not.
+    'analysis/head_vocal.py': [
+        'file-unread',
+        'hand-answers-unread',
+        'hand-no',
+        'held-out',
+        'not-read',
+        'taken-off-by-hand',
+        'vox-category-missing',
+        'vox-tag-unread',
     ],
     # 2026-11-12, U263: a file only ffmpeg decodes, on a machine without it.
     'analysis/detect.py': ['skipped-no-decoder', 'skipped-unanalysable', 'skipped-undecodable'],
