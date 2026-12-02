@@ -77,6 +77,17 @@ mirrors it.
 Both sittings' rehearsals matched their live runs to the digit, plan digest
 and every membership, which is what the copy is for.
 
+## A trimmed state copy
+
+A copy of the state directory trimmed for size must still hold what the
+verb reads. `crate sync removed` finds what was downloaded from the landing
+records, the session log under `history/sessions` and `playlist_pairs.json`,
+both in library state `history`: sitting 116's first copy, holding only
+`coupled` and `local`, ended `no_op` with 0 playlists read and a digest
+unlike the live one, and the rerun with `history` copied (without its
+snapshots, about 4 MB) matched to the digit. A copy that plans nothing is
+not a rehearsal; compare its counts with the live plan before trusting it.
+
 ## Related
 
 `docs/cutover.md` sitting 13, which also leaves open whether an approved
