@@ -2758,3 +2758,27 @@ no warning. A person reads `held_short` and can run `--all --recut`; nothing
 is lost.
 
 **Closes when:** `status --recut` is refused or warns. Ledger only.
+
+---
+
+## R-2470. A save whose read back is denied warns with no Security status, and the read's status guard kills no test
+
+**Found:** at the review of #1322, U1052, 2026-12-02.
+
+**The mechanism.** `secrets._mac_save` reads the item back after an update or add. A read back refused with an unknown status now carries `status`, so the warning names it, but the Deny branch of `_mac_read` (-128) raises with no status, and no test fails when the read's `status=status` is removed.
+
+**Measured cost.** Driven in review with a scratch test: a read back of -25293 warns `CredentialBackendUnavailable with Security status -25293`; one of -128 warns the class alone. Whether an attended save can pass the update and then be denied on the read is unmeasured. Wording of one warning; no data is lost.
+
+**Closes when:** the Deny branch carries its status and a test pins the read's status in the warning. Ledger only.
+
+---
+
+## R-2471. The double of keyring's bindings models every Security constant as a string, so a literal where api.k_ belongs passes
+
+**Found:** at the review of #1322, U1052, 2026-12-02.
+
+**The mechanism.** In `tests/test_keychain_approval.py` the double's `k_` returns the constant's name and its `create_query` makes that a `("CFString", name)`, the same as a literal string. Replacing `api.k_("kSecUseAuthenticationUIFail")` with the bare string in `MacSecurity._query` passes all 39 tests. On the Mac it would send a CFString instead of the constant, so an unattended read could prompt. On the base before U1052 as well.
+
+**Measured cost.** Driven in review as a mutation that survives. No code produces the literal; the cost is a guard the cloud suite cannot see.
+
+**Closes when:** the double's `k_` returns a distinct constant object the query keeps apart from a CFString. Ledger only.
