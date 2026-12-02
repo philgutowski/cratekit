@@ -119,8 +119,8 @@ def tailscale_status() -> tuple[Any, str]:
 
     The one place this module starts ``tailscale``, replaced in every test. It
     asks the local daemon only, and a missing, failing or slow command is said,
-    never raised. It runs with :data:`TAILSCALE_CLI_ENV` and no input, so the
-    Mac app's binary acts as the command line tool even with no terminal.
+    never raised. It runs with :data:`TAILSCALE_CLI_ENV`, so the Mac app's
+    binary acts as the command line tool even with no terminal.
     """
     import json  # noqa: PLC0415 - confined to the one seam
     import os  # noqa: PLC0415
@@ -134,7 +134,7 @@ def tailscale_status() -> tuple[Any, str]:
     try:
         done = subprocess.run(  # noqa: S603 - a found binary and fixed words
             [found, "status", "--json"], capture_output=True, text=True,
-            stdin=subprocess.DEVNULL, env={**os.environ, **TAILSCALE_CLI_ENV},
+            env={**os.environ, **TAILSCALE_CLI_ENV},
             timeout=TAILSCALE_TIMEOUT, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         return None, f"tailscale could not be run ({exc})"

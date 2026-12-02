@@ -591,7 +591,6 @@ def test_the_tailscale_seam_runs_the_binary_as_its_command_line_tool(monkeypatch
     monkeypatch.delenv("TERM", raising=False)
     fake = _fake_tailscale(tmp_path / "Tailscale",
                            '[ "$TAILSCALE_BE_CLI" = 1 ] || { echo window >&2; exit 7; }\n'
-                           'read line && exit 8\n'
                            'echo \'{"BackendState": "Running", "Self": {"DNSName": "m.ts.net."}}\'\n')
     monkeypatch.setattr(shutil, "which", lambda name: None)
     monkeypatch.setattr(swipe_login, "TAILSCALE_PATHS", (str(fake),))
