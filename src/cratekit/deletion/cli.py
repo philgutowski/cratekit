@@ -122,6 +122,27 @@ def _files(found: run.Plan, offered: tuple[review.Item, ...]) -> dict[str, Any]:
     return named
 
 
+#: The prefix of a pin naming one item the screen counted as kept.
+KEPT_PIN = "kept "
+
+
+def _kept_pin(state: Any, gate: str, offered: tuple[review.Item, ...]) -> dict[str, str]:
+    """Each rejected item the screen counted as kept, bound to the answer (U1035).
+
+    Outside the digest, which binds the files, so the listing leaves it
+    unchanged. While the gate is open the pins are the items rejected now; once
+    it is answered they are the items the screen counted, each with its verdict
+    now, so clearing one of those refuses the answer as stale. A reject made
+    after the screen pins nothing new: ``run.apply`` keeps that file anyway.
+    """
+    verdicts = {item.item_id: item.verdict for item in offered}
+    if gate in state.decisions:
+        kept = [key.removeprefix(KEPT_PIN) for key in state.pins.get(gate, {})]
+    else:
+        kept = [key for key, verdict in verdicts.items() if verdict is review.Verdict.REJECTED]
+    return {f"{KEPT_PIN}{key}": str(verdicts.get(key)) for key in sorted(kept)}
+
+
 def _shown(found: run.Plan, offered: tuple[review.Item, ...]) -> dict[str, Any]:
     """What the refusal puts in front of the person, beside the question (R-134).
 
@@ -164,7 +185,12 @@ def review_removals(ctx) -> Envelope:
     try:
         found = run.plan(cfg, handle, actor=ctx.args.actor)
         offered = run.present(cfg, found, handler_key=ctx.entry.handler_key)
-        option = ctx.gate.require(spec, digest=_plan_digest(found), context=_shown(found, offered))
+        option = ctx.gate.require(
+            spec,
+            digest=_plan_digest(found),
+            context=_shown(found, offered),
+            pinned=_kept_pin(ctx.gate.state, spec.name, offered),
+        )
         if option == "abort":
             return ctx.envelope(data=_payload(cfg, offered), outcome=Outcome.NO_OP)
         if found.baselined or not found.deletable:
