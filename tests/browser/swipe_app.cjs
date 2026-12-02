@@ -2186,9 +2186,11 @@ const scenarios = {
     assert.ok(await page.$eval('#tree button[data-playlist="12"]', (b) => b.disabled), "a smart playlist cannot be dealt from");
     await shot(page, "source");
     await page.click('#tree button[data-playlist="11"]');
-    // The choice asks the Mac once more before the old source's pack goes (U1022).
+    // U1045: the deck shows Warm up's tracks already on the phone at once, and a
+    // deal for Warm up fills the pack behind them.
     await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Warm up");
     await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    for (let i = 0; i < 200 && !fake.log.some((r) => /playlist=11/.test(r.query)); i += 1) await page.waitForTimeout(25);
     const deals = fake.log.filter((r) => r.path === "/api/v1/deal");
     assert.match(deals[deals.length - 1].query, /playlist=11/);
     assert.ok(!/playlist=/.test(deals[0].query), "the whole library is the default");
