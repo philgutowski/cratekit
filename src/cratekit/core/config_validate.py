@@ -301,6 +301,8 @@ def _validate_labels(data: Mapping) -> list[str]:
 
 
 #: The longest wait a swipe setting may name, ten years (U986).
+#: The most clips one night may cut (U1040): about a day's work at a second each.
+MAX_NIGHT_CLIPS = 50_000
 MAX_SWIPE_DAYS = 3650
 
 
@@ -332,6 +334,14 @@ def _validate_swipe(data: Mapping) -> list[str]:
     auto = _dig(data, "swipe.auto_apply")
     if auto is not None and not isinstance(auto, bool):
         problems.append(f"swipe.auto_apply must be true or false, found {auto!r}.")
+    # U1040. A count of clips, never none, since a night that cuts none never fills.
+    cap = _dig(data, "swipe.night_clips")
+    if cap is not None and (
+        not isinstance(cap, int) or isinstance(cap, bool) or not 1 <= cap <= MAX_NIGHT_CLIPS
+    ):
+        problems.append(
+            f"swipe.night_clips must be a whole number from 1 to {MAX_NIGHT_CLIPS}, found {cap!r}."
+        )
     return problems
 
 

@@ -158,6 +158,8 @@ KEBAB_LITERALS = {
         'intake-rehearsal-archive-skipped',
         'internal-error',
         'land-native',
+        # 2026-12-02, U1040: the landing's phone clip warning, a warning code, not a cause.
+        'landing-clips',
         'library-export-unusable',
         'library-root-unreachable',
         'snapshot-integrity-failed',

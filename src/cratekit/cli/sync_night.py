@@ -11,7 +11,8 @@ and it continues its own pass when waiting is what mends the stop.
 
 It never approves a gate, mints the acknowledgment, writes the database or
 opens rekordbox. Each firing writes one record to ``night_status`` that keeps
-whatever is still owed, read through :func:`settle` by ``--last``, doctor and
+whatever is still owed, written before its phone clip cut and again after it,
+both under the staging lock (U1040), read through :func:`settle` by ``--last``, doctor and
 the next firing, and whether the machine was on battery when that was read.
 """
 
@@ -198,7 +199,48 @@ class _Firing:
         return record
 
 
+#: The record's field for what the night cut for the phone (U1040).
+CLIPS_KEY = "clips"
+
+
+def _cut_clips(cfg: config.Config, ctx: Context) -> dict[str, Any]:
+    """Cut the clips of live rows that have none, at most ``swipe.night_clips`` (U1040).
+
+    Every live row is read, as ``swipe clips --all`` reads them, and only rows
+    with no current clip are cut, so a library already cut costs a read of the
+    index. Never fatal: whatever went wrong is a reason on the record.
+    """
+    from cratekit.swipe import clips_cli
+
+    try:
+        done = clips_cli.cut_for(cfg, cap=cfg.swipe.night_clips, say=ctx.progress)
+    except Exception as exc:  # noqa: BLE001 - the night's own outcome must stand
+        return {"skipped": f"the cut failed: {exc}"}
+    return done.fields()
+
+
+def _clip_words(firing: _Firing) -> str:
+    """The night's clips as the line says them, empty when no cut was tried."""
+    found = firing.fields.get(CLIPS_KEY)
+    if not isinstance(found, Mapping):
+        return ""
+    if found.get("skipped"):
+        return f"; no clips cut: {found['skipped']}"
+    said = f"; {found.get('cut', 0)} clip(s) cut for the phone, {found.get('remaining', 0)} remain"
+    if found.get("failed"):
+        said += f", {found['failed']} would not cut"
+    if found.get("missing"):
+        said += f", {found['missing']} with no file found"
+    if found.get("stopped"):
+        said += f", the cut stopped: {found['stopped']}"
+    return said
+
+
 def _spend_words(firing: _Firing) -> str:
+    return _call_words(firing) + _clip_words(firing)
+
+
+def _call_words(firing: _Firing) -> str:
     if "calls" not in firing.fields:
         return "no provider call made"
     calls = firing.fields.get("calls")
@@ -636,9 +678,33 @@ def sync_night(ctx: Context) -> Envelope:
                     calls=spent,
                     spent_tonight=None if spent is None else opened.spent_before + spent,
                 )
+            # THE RECORD FIRST, so a firing stopped while it cuts still leaves
+            # what the pass owes (U1040); then the phone's clips, bounded and
+            # never fatal, and the record written again saying them. All of it
+            # UNDER THE STAGING LOCK, so no other firing writes a record between
+            # the two and has it overwritten.
+            ended = _settled(ctx, firing, code, envelope, continued=pass_run)
+            firing.fields[CLIPS_KEY] = _cut_clips(cfg, ctx)
+            ended = _settled(ctx, firing, code, envelope, continued=pass_run)
     except CratekitError as exc:
         raise _refused(firing, exc, last) from None
-    return _ended(ctx, firing, code, envelope, continued=pass_run)
+    if isinstance(ended, CratekitError):
+        raise ended
+    return ended
+
+
+def _settled(
+    ctx: Context, firing: _Firing, code: int, envelope: Mapping[str, Any], *, continued: str | None
+) -> Envelope | CratekitError:
+    """:func:`_ended`'s answer, its refusal returned rather than raised.
+
+    Called under the staging lock, where a raise would read as a refusal of the
+    firing itself rather than as how its pass ended.
+    """
+    try:
+        return _ended(ctx, firing, code, envelope, continued=continued)
+    except CratekitError as stopped:
+        return stopped
 
 
 def _ended(

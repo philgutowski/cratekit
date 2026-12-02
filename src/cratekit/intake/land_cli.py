@@ -782,7 +782,45 @@ def _land_native(
         )
         warnings.extend(filing.warnings(sorted_in))
         reported = land_native._with_filing(reported, sorted_in)
+    # THE PHONE'S CLIPS, LAST, so new music reaches Sift with no hand run (U1040).
+    # Never fatal and never in ``plan/1``, which is closed: said, or a warning.
+    warnings.extend(_cut_landed(ctx, cfg, landed.collection.added))
     return ctx.envelope(data=reported, warnings=warnings)
+
+
+#: The warning a landing's clip cut answers with when it did not finish (U1040).
+CLIPS_WARNING = "landing-clips"
+
+
+def _cut_landed(ctx, cfg: config.Config, added) -> list[dict[str, str]]:
+    """Cut a clip and a cover for each row this landing added (U1040).
+
+    By ``swipe clips``'s own code into its own cache. A cut that was skipped,
+    stopped or left a file uncut is a warning naming the hand run that mends it,
+    except with the swipe feature off, when no phone is owed a clip; the
+    landing's outcome is never touched.
+    """
+    if not added:
+        return []
+    from cratekit.swipe import clips, clips_cli
+
+    sources = [clips.Source(row.content_id, Path(row.target)) for row in added]
+    try:
+        done = clips_cli.cut_for(cfg, sources, say=ctx.progress)
+    except Exception as exc:  # noqa: BLE001 - the applied landing's outcome must stand
+        done = clips_cli.Unattended(skipped=f"the cut failed: {exc}")
+    if done.skipped == clips_cli.MODULE_OFF:
+        # No phone to deal to, so nothing owed and nothing to warn of.
+        return []
+    if done.skipped is None and done.stopped is None and not done.failed and not done.missing:
+        if ctx.progress is not None:
+            ctx.progress(f"swipe clips: {done.words()}")
+        return []
+    return [{
+        "code": CLIPS_WARNING,
+        "message": f"the landed tracks' phone clips: {done.words()}; crate swipe clips "
+        "--all cuts what is left, and the next crate sync night does too",
+    }]
 
 
 def _plan_set_archive(cfg, *, set_job, words, pass_name: str):

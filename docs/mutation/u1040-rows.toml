@@ -1,0 +1,171 @@
+name = "u1040"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_module_off"
+description = "_ready: cut with the swipe feature off"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''    if MODULE not in cfg.enabled_modules():'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M2_no_encoder_guard"
+description = "_ready: an encoder that is not found raises rather than skips"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''    except binaries.BinaryNotFound:
+        return f"{clips.ENCODER} was not found", ""'''
+new = '''    except ZeroDivisionError:
+        return f"{clips.ENCODER} was not found", ""'''
+
+[[rows]]
+id = "M3_volume_guard"
+description = "_ready: cut without confirming the volume"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''        session.assert_volume_identity(cfg)
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "M4_cap_ignored"
+description = "cut_for: ignore the night's cap"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''        taken = wanted if cap is None else wanted[:cap]'''
+new = '''        taken = wanted'''
+
+[[rows]]
+id = "M5_uncut_takes_current"
+description = "_uncut: offer a row whose clip is current"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''            elif not clips.is_current(entries.get(source.row), source.path, folder):'''
+new = '''            elif True:'''
+
+[[rows]]
+id = "M6_busy_not_skipped"
+description = "cut_for: wait for a hand run rather than step aside"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''        report = clips.cut_all(taken, folder, ffmpeg=ffmpeg, say=say, wait=False)'''
+new = '''        report = clips.cut_all(taken, folder, ffmpeg=ffmpeg, say=say, wait=True)'''
+
+[[rows]]
+id = "M7_missing_unsaid"
+description = "Unattended.fields: drop the rows with no file"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''"failed": len(self.failed), "missing": len(self.missing),'''
+new = '''"failed": len(self.failed), "missing": 0,'''
+
+[[rows]]
+id = "M8_stop_uncounted"
+description = "cut_for: a stopped cut counts nothing as cut"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''        done.cut = _now_cut(wanted, folder)'''
+new = '''        done.cut = []'''
+
+[[rows]]
+id = "M9_landing_silent_on_missing"
+description = "_cut_landed: a landed row with no file found is not warned of"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''and not done.failed and not done.missing:'''
+new = '''and not done.failed:'''
+
+[[rows]]
+id = "M10_landing_call_site"
+description = "_land_native: the landing cuts no clips"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''    warnings.extend(_cut_landed(ctx, cfg, landed.collection.added))'''
+new = '''    pass'''
+
+[[rows]]
+id = "M11_landing_off_warns"
+description = "_cut_landed: warn on every landing with the swipe feature off"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''    if done.skipped == clips_cli.MODULE_OFF:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M12_night_no_cut"
+description = "sync_night: the night cuts no clips"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''            firing.fields[CLIPS_KEY] = _cut_clips(cfg, ctx)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M13_night_record_after_only"
+description = "sync_night: no record before the cut"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''            ended = _settled(ctx, firing, code, envelope, continued=pass_run)
+            firing.fields[CLIPS_KEY]'''
+new = '''            firing.fields[CLIPS_KEY]'''
+
+[[rows]]
+id = "M14_night_cap_unpassed"
+description = "_cut_clips: no cap passed"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''cap=cfg.swipe.night_clips,'''
+new = '''cap=None,'''
+
+[[rows]]
+id = "M15_night_catch_all"
+description = "_cut_clips: a cut that raises ends the firing"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''    except Exception as exc:  # noqa: BLE001 - the night's own outcome must stand'''
+new = '''    except ZeroDivisionError as exc:  # noqa: BLE001 - the night's own outcome must stand'''
+
+[[rows]]
+id = "M16_cut_all_unlocked"
+description = "cut_all: cut without the cache lock"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''    with holding(folder, wait=wait, say=say):
+        return _cut_all('''
+new = '''    if True:
+        return _cut_all('''
+
+[[rows]]
+id = "M17_wait_unsaid"
+description = "holding: wait without saying so"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''                say("swipe clips: waiting for another cut of the clips to finish")'''
+new = '''                pass'''
+
+[[rows]]
+id = "M18_cap_validation"
+description = "_validate_swipe: accept a night cap of none"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_clips_unattended.py", "tests/test_swipe_clips.py", "tests/test_sync_night.py", "tests/test_intake_land_native.py", "tests/test_config.py"]
+old = '''not 1 <= cap <= MAX_NIGHT_CLIPS'''
+new = '''not 0 <= cap <= MAX_NIGHT_CLIPS'''
