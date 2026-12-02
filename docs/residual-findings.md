@@ -2528,3 +2528,39 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** None measured here; Chromium renders the bar sharp on `main` and on the branch.
 
 **Closes when:** Phillip reads the bar sharp in a Safari tab and the Home Screen app, or, if it is still soft, the next card measures how far Safari's top blur reaches and moves the floor. Ledger only.
+
+---
+
+## R-2453. Rows whose file will not cut take the night's clip cap again every night
+
+**Found:** at the review of #1301, U1040, 2026-12-02.
+
+**The mechanism.** A row whose file ffmpeg cannot decode leaves no index entry, so `clips_cli._uncut` offers it again each night, and `cut_for` takes the first `swipe.night_clips` uncut rows in identifier order. Undecodable rows at the head of the library are retried every firing and take cap slots before rows that would cut.
+
+**Measured cost.** Driven at the round one review with `swipe.night_clips = 2` and two undecodable rows first: three nights cut nothing and the index stayed empty. At the default 500 it needs 500 such rows at the head; how many rows fail in the library of record is unmeasured.
+
+**Closes when:** a failed cut is remembered by the file's fingerprint and passed over until the file changes, or failed rows go to the back of the night's order, with a test of a cap filled by failing rows.
+
+---
+
+## R-2454. A landing interrupted during its phone clip cut prints no report of what it landed
+
+**Found:** at the review of #1301, U1040, 2026-12-02.
+
+**The mechanism.** `intake.land_cli._land_native` cuts the added rows' clips after the landing has written and filed, before it answers with its envelope. An interrupt during the cut (a keyboard interrupt, a signal) ends the verb with the rows landed and staging empty, but the landing's report and its warnings are never printed.
+
+**Measured cost.** Driven at the round two review with a keyboard interrupt in the cut: both rows landed, a rerun answered `no_op` with no items, and the first run's report was lost. The window existed before U1040 and the cut widens it by the cut's length, a second or so a track. What a `sync land --pass-run` continuation reads after it is unmeasured.
+
+**Closes when:** the landing's report is printed or recorded before the cut, or an interrupt in the cut still answers with it, with a test.
+
+---
+
+## R-2455. A night firing refused before its pass cuts no phone clips, so the fill stalls while a pass waits
+
+**Found:** at the review of #1301, U1040, 2026-12-02.
+
+**The mechanism.** `sync_night` cuts clips only after a pass it ran; a firing refused before the pass, as every firing is while staging holds a pass waiting at its landing gate, cuts nothing and its line says nothing of clips.
+
+**Measured cost.** Driven at the round one review with one file in staging: the line read the refusal and no cache was made. The choice keeps a refused firing to its refusal; cutover's record shows nights refused this way, during which the library does not fill.
+
+**Closes when:** a firing refused for staging held still cuts clips under the cache lock, or the refusal's line says the fill waits, with a test.
