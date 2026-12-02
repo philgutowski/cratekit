@@ -2194,13 +2194,18 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   reads offline: the Deletes waiting to be removed, those still on the phone
   and those at the Mac's apply gate (the last count read is kept and shown
   with its age; a count the Mac could not give is said as unknown, never as
-  nothing); the Mac's status line and the last sync; a ring of Keep, Delete,
+  nothing); the Mac's status line and the last sync; Approvals, the switch
+  Approve automatically, the counts waiting and Approve by hand, and the last
+  Approve's outcome (U1053, below); a ring of Keep, Delete,
   Skip and Favourite and the swipes on each of the last 14 days; the energy,
   vocals and genre answers given; and the storage Sift holds, its clips and
   the tracks ready offline against what the browser allows it. The counts are
   kept on the phone as answers are given and taken back, so a phone whose
-  storage was cleared starts them again. With the status line in Stats, the
-  card on the swipe screen takes its room and frames the cover more thinly.
+  storage was cleared starts them again. With the status line and the
+  approval in Stats, the swipe screen carries only the music: the card is as
+  wide as the screen allows where the height lets it (the whole width at 390
+  by 844), and on a shorter screen the gaps and the waveform give way to
+  their floors before the cover does (U1053).
 - **Pause.** The button beside History pauses the clip and holds the pause
   across tracks until it is tapped again; the lock screen's controls do the
   same, and the lock screen's play plays even while the app is put away.
