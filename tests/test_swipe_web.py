@@ -289,7 +289,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "persisted_shown",
         # U1047: as many tracks as the phone can safely keep.
         "fill_5000", "fit_stops_at_margin", "margin_binds_every_size", "fit_refused_keeps", "no_estimate_fit",
-        "fill_stop", "pack_upgrade_v2", "take_reads_few",
+        "fill_stop", "pack_upgrade_v2", "take_reads_few", "margin_makes_room", "margin_clips_fail",
+        "margin_drained_refills",
     }
 
 

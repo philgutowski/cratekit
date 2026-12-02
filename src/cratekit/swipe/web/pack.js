@@ -285,7 +285,9 @@ export class Pack {
   readBack(results) {
     const held = new Set((results || []).filter((r) => READ_BACK.has(r.outcome)).map((r) => String(r.id)));
     if (!held.size) return Promise.resolve(0);
-    return this.update((row) => row.answer && held.has(row.answer), () => null);
+    // A pack that stopped at the margin has room again: the deck deals once more (U1047).
+    return this.update((row) => row.answer && held.has(row.answer), () => null)
+      .then((gone) => { if (gone && this.atMargin) this.onChange(); return gone; });
   }
 
   /** A row marked with an answer the outbox no longer holds was read back, or its
@@ -511,9 +513,10 @@ export class Pack {
       }
       added += 1;
     }
-    // Nothing fitted and no room could be made: the run ends here, never dealing again for nothing.
-    if (!added && !run.stop && !fitting) { this.atMargin = true; run.stop = true; }
-    if (!added && !run.stop && fitting) {
+    // Tracks loaded, none fitted and no room could be made: the run ends here,
+    // never dealing again for nothing. A deal whose clips all failed is the error.
+    if (!added && !run.stop && !fitting && loaded.length) { this.atMargin = true; run.stop = true; }
+    if (!added && !run.stop && (fitting || !loaded.length)) {
       throw new api.ApiError(0, "clips", "The Mac dealt tracks whose clips would not load.");
     }
     return added;

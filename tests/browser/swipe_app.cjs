@@ -630,6 +630,55 @@ const scenarios = {
     return null;
   },
 
+  async margin_clips_fail(browser) {
+    // At the margin, a deal whose clips all fail is said as the error and tried
+    // again, never left on Loading.
+    const quota = 1e9;
+    const fake = new Fake({ total: 400, clipBytes: 450000 });
+    fake.noCovers = true;
+    const page = await open(browser, fake, { origin: SECURE, estimate: { quota, base: quota - 500e6 - 20 * 450044 } });
+    await startDeck(page);
+    await fillNow(page, 300);
+    await noted(page, /^The pack stops here/);
+    await page.click("#screen-history [data-close]");
+    fake.clipFails = true;
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="14"]', { state: "attached" });
+    await page.click("#tree summary");
+    await page.click('#tree button[data-playlist="14"]');
+    await page.waitForFunction(() => /clips would not load/.test(document.querySelector("#deck-error").textContent));
+    fake.clipFails = false;
+    await page.clock.fastForward(35000);
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    return page;
+  },
+
+  async margin_drained_refills(browser) {
+    // As many as fit to the margin, every track swiped offline, then online: the
+    // read back gives the room back and the deck deals again.
+    const quota = 1e9;
+    const fake = new Fake({ total: 400, clipBytes: 450000 });
+    fake.noCovers = true;
+    const page = await open(browser, fake, { origin: SECURE, estimate: { quota, base: quota - 500e6 - 20 * 450044 } });
+    await startDeck(page);
+    await fillNow(page, "fit");
+    await noted(page, /^The pack stops here/);
+    await page.click("#screen-history [data-close]");
+    await offline(page, true);
+    // The last swipe leaves no next card, which the helper waits for.
+    for (let i = 0; i < 60 && (await page.getAttribute("#app", "data-deck")) === "card"; i += 1) {
+      try { await swipe(page, "skip"); } catch { break; }
+    }
+    assert.notEqual(await page.getAttribute("#app", "data-deck"), "card", "the pack is drained");
+    const deals = fake.log.filter((r) => r.path === "/api/v1/deal").length;
+    await offline(page, false);
+    await page.clock.fastForward(11000);
+    for (let i = 0; i < 400 && (await page.getAttribute("#app", "data-deck")) !== "card"; i += 1) await page.waitForTimeout(25);
+    assert.equal(await page.getAttribute("#app", "data-deck"), "card", "the deck deals again once the answers are read back");
+    assert.ok(fake.log.filter((r) => r.path === "/api/v1/deal").length > deals);
+    return page;
+  },
+
   async fit_refused_keeps(browser) {
     // As many as fit, and the browser refuses the space mid fill: what is held stays.
     const fake = new Fake({ total: 200 });

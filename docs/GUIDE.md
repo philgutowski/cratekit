@@ -2221,8 +2221,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   shows the tracks on the phone it holds, so a pack filled from Whole library
   sorts by genre playlist on a plane. Choosing another source lets nothing go,
   online or offline; only a deal for a full pack, or for a source holding
-  fewer than the size (100 for As many as fit) once the pack has reached the room it leaves answers, makes
-  room, letting go the oldest tracks outside the chosen source. The source sheet says how many
+  fewer than the size (100 for As many as fit) once the pack has reached the room it leaves answers
+  (or 1000 in all for As many as fit with no estimate), makes room, letting go the oldest tracks outside the chosen source. The source sheet says how many
   tracks the phone holds (`On this phone: 1000 tracks ready offline, 85 of
   them in Deep House`) and marks each playlist with how many of its tracks are
   on the phone. Offline it shows the playlists the Mac gave last time, and a
