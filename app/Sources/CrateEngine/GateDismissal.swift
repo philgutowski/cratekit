@@ -28,7 +28,7 @@ public enum DismissCall {
             "run", "decide", offer.runId, offer.gate, MenuSummary.dismissOption, "--actor", GateCall.actor,
         ]
         if let digest = offer.digest { arguments += ["--expect-digest", digest] }
-        return VerbCall(arguments)
+        return VerbCall(arguments + ["--continue"])
     }
 }
 
