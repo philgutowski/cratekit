@@ -524,6 +524,9 @@ class SwipeConfig:
     #: with nobody at the gate, after each batch it records. Off as shipped: the
     #: answers then wait for a person to run ``crate swipe apply``.
     auto_apply: bool = False
+    #: U1040. How many clips ``crate sync night`` cuts in one firing, the rest
+    #: left for the next; about a second each, measured on a six minute file.
+    night_clips: int = 500
 
 
 @dataclass(frozen=True, slots=True)

@@ -19,12 +19,13 @@ Layer: modules.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import binaries, config, locations, rb_writer
-from cratekit.core.cause import refuse
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.swipe import clips
 
 _ORIGIN = ("swipe", "clips")
@@ -161,6 +162,123 @@ def read_rows(
     return sources, {row for row, _ in live}, kind
 
 
+#: The module every clip belongs to; with it off, no caller cuts (U1040).
+MODULE = "swipe"
+#: Why nothing was cut with that module off, which a landing does not warn of.
+MODULE_OFF = "the swipe feature is off"
+
+
+@dataclass
+class Unattended:
+    """What a cut nobody asked for did (U1040): the landing's, or the night's.
+
+    ``skipped`` is why nothing was cut, None when the cut ran; ``stopped`` is
+    why a cut that ran ended early. ``remaining`` counts the rows with a file
+    and no current clip left for a later run, the night's cap among them.
+    """
+
+    skipped: str | None = None
+    stopped: str | None = None
+    cut: list[str] = field(default_factory=list)
+    failed: list[tuple[str, str]] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)
+    remaining: int = 0
+
+    def fields(self) -> dict[str, Any]:
+        """The counts a record or a summary carries."""
+        if self.skipped is not None:
+            return {"skipped": self.skipped}
+        found: dict[str, Any] = {
+            "cut": len(self.cut), "failed": len(self.failed), "remaining": self.remaining,
+        }
+        if self.stopped is not None:
+            found["stopped"] = self.stopped
+        return found
+
+    def words(self) -> str:
+        """One phrase for a line a person reads."""
+        if self.skipped is not None:
+            return f"no clips cut: {self.skipped}"
+        said = f"{len(self.cut)} clip(s) cut for the phone"
+        if self.failed:
+            said += f", {len(self.failed)} would not cut"
+        if self.remaining:
+            said += f", {self.remaining} left for the next night"
+        if self.stopped is not None:
+            said += f", stopped: {self.stopped}"
+        return said
+
+
+def _ready(cfg: config.Config) -> tuple[str | None, str]:
+    """Why an unattended cut cannot run, and the encoder's path when it can."""
+    if MODULE not in cfg.enabled_modules():
+        return MODULE_OFF, ""
+    try:
+        ffmpeg = binaries.resolve(clips.ENCODER)
+    except binaries.BinaryNotFound:
+        return f"{clips.ENCODER} is not installed", ""
+    from cratekit.core import session
+
+    try:
+        session.assert_volume_identity(cfg)
+    except CratekitError:
+        return "the DJ volume is not mounted", ""
+    return None, ffmpeg
+
+
+def _uncut(sources: list[clips.Source], folder: Path) -> tuple[list[clips.Source], list[str]]:
+    """The sources with a file here and no current clip, and the rows with no file."""
+    entries = clips.read_index(folder)
+    wanted, missing = [], []
+    for source in sources:
+        if source.path is None or not source.path.is_file():
+            missing.append(source.row)
+        elif not clips.is_current(entries.get(source.row), source.path, folder):
+            wanted.append(source)
+    return wanted, missing
+
+
+def cut_for(
+    cfg: config.Config,
+    sources: list[clips.Source] | None = None,
+    *,
+    cap: int | None = None,
+    say: Callable[[str], None] | None = None,
+) -> Unattended:
+    """Cut clips nobody asked for by hand, by ``swipe clips``'s own code (U1040).
+
+    ``sources`` are the rows to cut, a landing's new rows; None reads every
+    live row of the library, as ``--all`` does. Only rows with no current clip
+    are cut, at most ``cap`` of them, the rest counted as remaining. Never
+    fatal: a missing module, encoder or volume is a reason, and a failure of
+    the cache or the file system ends the cut with the index as the last
+    finished track left it, so the next run resumes.
+    """
+    why, ffmpeg = _ready(cfg)
+    if why is not None:
+        return Unattended(skipped=why)
+    folder = clips.cache_dir(cfg.library.root, cfg.library.volume_id)
+    done = Unattended()
+    wanted: list[clips.Source] = []
+    try:
+        if sources is None:
+            sources, _live, _kind = read_rows(cfg, None)
+        wanted, done.missing = _uncut(list(sources), folder)
+        taken = wanted if cap is None else wanted[:cap]
+        done.remaining = len(wanted) - len(taken)
+        report = clips.cut_all(taken, folder, ffmpeg=ffmpeg, say=say)
+    except (OSError, CratekitError) as exc:
+        message = exc.cause.message if isinstance(exc, CratekitError) else str(exc)
+        done.stopped = message
+        # What the index holds now is what was cut; the rest waits for a run,
+        # so every row this cut was to reach is counted, an upper bound.
+        done.remaining = len(wanted)
+        return done
+    done.cut, done.failed = report.cut, report.failed
+    done.missing += report.missing
+    return done
+
+
 def _check(row: str, status: str, detail: str) -> dict[str, Any]:
     """One row's line, the doctor's shape."""
     return {"key": f"clip.{row}", "title": f"row {row}", "status": status, "detail": detail,
@@ -226,4 +344,6 @@ def swipe_clips(ctx) -> Envelope:
     return ctx.envelope(data={"checks": checks_of(report), "summary": summary}, warnings=warnings)
 
 
-__all__ = ["STATUS", "build", "checks_of", "read_rows", "swipe_clips"]
+__all__ = [
+    "MODULE", "MODULE_OFF", "STATUS", "Unattended", "build", "checks_of", "cut_for", "read_rows", "swipe_clips",
+]

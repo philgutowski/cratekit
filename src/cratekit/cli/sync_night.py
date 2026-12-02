@@ -198,7 +198,46 @@ class _Firing:
         return record
 
 
+#: The record's field for what the night cut for the phone (U1040).
+CLIPS_KEY = "clips"
+
+
+def _cut_clips(cfg: config.Config, ctx: Context) -> dict[str, Any]:
+    """Cut the clips of live rows that have none, at most ``swipe.night_clips`` (U1040).
+
+    Every live row is read, as ``swipe clips --all`` reads them, and only rows
+    with no current clip are cut, so a library already cut costs a read of the
+    index. Never fatal: whatever went wrong is a reason on the record.
+    """
+    from cratekit.swipe import clips_cli
+
+    try:
+        done = clips_cli.cut_for(cfg, cap=cfg.swipe.night_clips, say=ctx.progress)
+    except Exception as exc:  # noqa: BLE001 - the night's own outcome must stand
+        return {"skipped": f"the cut failed: {exc}"}
+    return done.fields()
+
+
+def _clip_words(firing: _Firing) -> str:
+    """The night's clips as the line says them, empty when no cut was tried."""
+    found = firing.fields.get(CLIPS_KEY)
+    if not isinstance(found, Mapping):
+        return ""
+    if found.get("skipped"):
+        return f"; no clips cut: {found['skipped']}"
+    said = f"; {found.get('cut', 0)} clip(s) cut for the phone, {found.get('remaining', 0)} remain"
+    if found.get("failed"):
+        said += f", {found['failed']} would not cut"
+    if found.get("stopped"):
+        said += f", the cut stopped: {found['stopped']}"
+    return said
+
+
 def _spend_words(firing: _Firing) -> str:
+    return _call_words(firing) + _clip_words(firing)
+
+
+def _call_words(firing: _Firing) -> str:
     if "calls" not in firing.fields:
         return "no provider call made"
     calls = firing.fields.get("calls")
@@ -636,6 +675,9 @@ def sync_night(ctx: Context) -> Envelope:
                     calls=spent,
                     spent_tonight=None if spent is None else opened.spent_before + spent,
                 )
+            # THE PHONE'S CLIPS, after the pass and still alone beside a closed
+            # rekordbox (U1040): bounded, never fatal, said on the line.
+            firing.fields[CLIPS_KEY] = _cut_clips(cfg, ctx)
     except CratekitError as exc:
         raise _refused(firing, exc, last) from None
     return _ended(ctx, firing, code, envelope, continued=pass_run)
