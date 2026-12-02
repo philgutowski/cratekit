@@ -3,7 +3,7 @@
 import * as api from "./api.js";
 import { bindDrag, flyOff } from "./gesture.js";
 import { Outbox, QUICK_UNDO_MS, SWIPES } from "./outbox.js";
-import { PACK_SIZES, Pack, SIZE_KEY, wantedSize } from "./pack.js";
+import { ORDERS, ORDER_KEY, PACK_SIZES, Pack, SIZE_KEY, wantedOrder, wantedSize } from "./pack.js";
 import { TrackQueue } from "./queue.js";
 import { Wave } from "./wave.js";
 
@@ -494,6 +494,27 @@ function choose(id, name) {
 }
 
 $("#screen-source .choice").addEventListener("click", () => choose("", "Whole library"));
+
+/** The deck's order (U1046), kept on the phone: a change takes the held deck again
+ * from the pack in the new order at once, with no connection needed, and later
+ * deals ask the Mac for it. */
+function showOrder() {
+  for (const button of document.querySelectorAll("#deck-order button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.order === wantedOrder()));
+  }
+}
+
+for (const button of document.querySelectorAll("#deck-order button")) {
+  if (!ORDERS.includes(button.dataset.order)) continue;
+  button.addEventListener("click", () => {
+    if (button.dataset.order === wantedOrder()) return;
+    try { localStorage.setItem(ORDER_KEY, button.dataset.order); } catch { /* the default stands */ }
+    showOrder();
+    dismissUndo();
+    queue.reset(source.id);
+  });
+}
+showOrder();
 
 function treeItem(node) {
   const item = document.createElement("li");

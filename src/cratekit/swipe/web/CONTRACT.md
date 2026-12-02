@@ -25,7 +25,7 @@ exactly. `contract.json` beside this file is the same contract as data, and
 |---|---|
 | `POST /api/v1/pair` | `{code, name}` gives `{phone, token}`; 403 for a wrong, used or expired code, 429 for too many tries |
 | `GET /api/v1/playlists` | `{items}`, the tree `crate swipe playlists` gives, each `playlist` node also naming its live rows as `members` (U1045); only a `playlist` node is dealt from |
-| `GET /api/v1/deal?count=N[&playlist=ID][&released=ID,ID]` | `released` names the rows this phone let go unanswered, to make room for another source or from a deal stopped by a switch, at most 1000, and ends their unanswered hold on this phone before the deal (U1027); a row it answered keeps its wait, and a row never dealt to it changes nothing. `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
+| `GET /api/v1/deal?count=N[&playlist=ID][&released=ID,ID][&order=O]` | `order` is `shuffle` (the default), `newest` or `oldest` (U1046): never judged rows still come first and lapsed waits after, each group by the day the track was added to the library, a row with no day last, and anything else is refused with 400. `released` names the rows this phone let go unanswered, to make room for another source or from a deal stopped by a switch, at most 1000, and ends their unanswered hold on this phone before the deal (U1027); a row it answered keeps its wait, and a row never dealt to it changes nothing. `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
 | `GET /api/v1/clip/{content_id}` | the clip's bytes |
 | `GET /api/v1/cover/{content_id}` | the cover's bytes |
 | `GET /api/v1/genres` | `{taxonomy, genres}`: exactly the names an answer's genre may carry, each passing `suggest.suggestable` over the active taxonomy, the test `parse_batch` is given |
@@ -53,6 +53,13 @@ back only an answer not yet sent, so it is never sent as an `undo` kind; the
 quick Undo a Delete offers for five seconds (U1021) is the same undo, inside
 the hold. The phone's words Keep and Delete are its labels for `like` and
 `dislike`; the kinds sent are unchanged.
+
+Order (U1046): each deal item carries `added`, the day the track joined the
+library (rekordbox's Date Added) or null. The phone keeps its chosen order,
+Shuffle, Newest added or Oldest added, set on the source sheet, sends it on each
+deal, and takes the deck from its pack in that order: by `added` for a date
+order, a day's tracks as they arrived and a track with no day last, so a change
+reorders the tracks already on the phone at once, with no connection.
 
 One pack serves every source (U1045). The `playlists` reply names each plain
 playlist's live rows as `members`; the phone keeps that reply, so offline it

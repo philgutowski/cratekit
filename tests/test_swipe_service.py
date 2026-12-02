@@ -801,3 +801,22 @@ def test_the_later_of_two_spellings_is_read_as_a_time():
     assert phones._later(None, "") is None
     assert phones._later("t", "2026-01-01T00:00:00Z") == "2026-01-01T00:00:00Z"
     assert phones._later("t", None) == "t"
+
+
+# ── U1046: the deal by the day added ─────────────────────────────────────────
+
+def test_the_deal_route_takes_the_order_and_refuses_an_unknown_one(served):
+    from tests.test_swipe_deck import _set_added
+
+    _clip(served, "2")
+    _set_added("1", "2025-06-01")
+    _set_added("2", "2026-02-03")
+    _phone, token = _pair(served)
+    for bad in ("random", "Newest", ""):
+        assert _get(served, f"{API}/deal?order={bad}", token).status == 400
+    reply = _get(served, f"{API}/deal?order=newest", token)
+    assert reply.status == 200, reply.body
+    assert [(t["content_id"], t["added"]) for t in reply.json()["tracks"]] == [
+        ("2", "2026-02-03"), ("1", "2025-06-01")]
+    _phone, other = _pair(served)
+    assert _ids(_get(served, f"{API}/deal?order=oldest", other)) == ["1", "2"]
