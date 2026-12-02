@@ -209,7 +209,7 @@ extension MenuSummary {
         if !counts.isEmpty {
             verdict = clip("Needs you: " + counts.joined(separator: ", "))
             tone = problems > 0 ? .problem : .needsYou
-        } else if syncRunning || glance.attention == .running {
+        } else if syncRunning || isJobRunning(glance.jobsRunning) {
             verdict = "Working: a job is running"
             tone = .working
         } else {
@@ -345,6 +345,13 @@ extension MenuSummary {
             let room = titleLimit - mark.count - (opener ? 3 : 0)
             return clip(body, limit: room) + mark + (opener ? "..." : "")
         }
+    }
+
+    /// A job running, read from the jobs, since the glance ranks a gate above
+    /// one and an old gate must not hide it.
+    static func isJobRunning(_ jobs: Readable<[RunningJob]>) -> Bool {
+        if case .value(let found) = jobs { return !found.isEmpty }
+        return false
     }
 
     /// A backup five days old or more, or of an age not known, never one

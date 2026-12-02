@@ -196,6 +196,16 @@ final class MenuSummaryTests: XCTestCase {
         XCTAssertEqual(made.badge, "1")
     }
 
+    func testAnOldGateNeverHidesARunningJob() throws {
+        let glance = try StatusTests.glance([
+            "attention": "\"gate\"",
+            "jobs_running": "[{\"job_id\": \"job-1\", \"verb\": \"intake.tidal\", \"state\": \"running\"}]",
+            "gates": "[" + Self.gate("id-run-1", verb: "delete.review", gate: "delete.review.confirm",
+                                     title: "Delete review", ago: 12 * Self.day, old: true) + "]",
+        ])
+        XCTAssertEqual(Self.summary(glance).verdict, "Working: a job is running")
+    }
+
     func testANightCauseThatReadsAsCodeIsLeftToTheWindow() {
         for line in [
             "night of 2026-12-01: refused: crate sync night runs with --budget only",
