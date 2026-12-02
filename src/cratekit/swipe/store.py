@@ -662,6 +662,20 @@ def _dealt(conn: sqlite3.Connection) -> tuple[deck.Dealt, ...]:
     )
 
 
+def revoked_phones(conn: sqlite3.Connection) -> frozenset[str]:
+    """Every phone revoked, whose deals and answers no longer split the work (U1058)."""
+    return frozenset(
+        row[0] for row in conn.execute("SELECT phone FROM phones WHERE revoked_at IS NOT NULL"))
+
+
+def holding(conn: sqlite3.Connection, *, now: datetime, waits: deck.Waits) -> dict[str, frozenset[str]]:
+    """The rows each phone not revoked holds in a deal it has not answered (U1058), off
+    any connection to the store, one that cannot write included."""
+    gone = revoked_phones(conn)
+    history = tuple(_recorded(r) for r in conn.execute("SELECT * FROM answers ORDER BY arrival"))
+    return deck.holding(history, (d for d in _dealt(conn) if d.phone not in gone), now=now, waits=waits)
+
+
 def dealt(store: AnswerStore) -> tuple[deck.Dealt, ...]:
     """What was last dealt to each phone, one entry per phone and row."""
     return _dealt(store.conn)
@@ -692,7 +706,7 @@ def deal(
                          [(phone, content_id) for content_id in let_go])
         held = tuple(_recorded(r) for r in conn.execute("SELECT * FROM answers ORDER BY arrival"))
         ordered = deck.order(rows, held, _dealt(conn), phone=phone, now=now, waits=waits,
-                             seed=seed, sort=sort, added=added)
+                             seed=seed, sort=sort, added=added, revoked=revoked_phones(conn))
         chosen = ordered[:count]
         after = max((r.arrival for r in held), default=0)
         stamp = now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
@@ -707,7 +721,7 @@ def deal(
 __all__ = [
     "ALREADY_RECORDED", "NOTHING_TO_UNDO", "NOT_UNDONE", "RECORDED", "REVOKED", "SCHEMA_VERSION",
     "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore",
-    "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history",
+    "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history", "holding",
     "keep_waiting_of", "last_run", "phone_history", "open_store", "read_context", "record",
-    "record_playlist", "record_run", "settle", "standing", "store_path",
+    "record_playlist", "record_run", "revoked_phones", "settle", "standing", "store_path",
 ]

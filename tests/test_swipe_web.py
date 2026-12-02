@@ -298,6 +298,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U1053: Sift approves on its own, and the swipe screen shows only the music.
         "auto_approve", "auto_approve_refused", "auto_approve_never_removes", "auto_approve_offline", "cover_size",
         "auto_approve_closed_midflight", "auto_approve_overlapping_reads",
+        # U1058: several phones on one library, two browser contexts against one Mac.
+        "several_phones",
     }
 
 

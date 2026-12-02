@@ -478,3 +478,106 @@ def test_rows_of_one_day_are_dealt_in_row_id_number_order(held):
     days = {"20": "2026-03-01", "100": "2026-03-01", "3": "2026-03-01", "7": "2026-01-01"}
     for sort, ids in ((deck.NEWEST, ["3", "20", "100", "7"]), (deck.OLDEST, ["7", "3", "20", "100"])):
         assert _order(held, rows=list(days), sort=sort, added=days) == ids
+
+
+# ── several phones on one library (U1058) ────────────────────────────────────
+
+def _dealt_to(held, phone, rows, *, count, now=NOW, seed=1):
+    chosen, _left, _ = store.deal(held, phone=phone, rows={cid: {} for cid in rows}, now=now,
+                                  waits=deck.Waits(), count=count, seed=seed)
+    return chosen
+
+
+def test_two_phones_dealt_in_turn_get_disjoint_deals_until_the_library_runs_out(held):
+    first = _dealt_to(held, "phone-a", ROWS, count=4)
+    second = _dealt_to(held, "phone-b", ROWS, count=4)
+    assert not set(first) & set(second)
+    third = _dealt_to(held, "phone-a", ROWS, count=2)
+    assert not set(third) & (set(first) | set(second))
+    assert len(set(first) | set(second) | set(third)) == 10
+    # The library ran out: the other phone's held rows are dealt last, never withheld.
+    last = _dealt_to(held, "phone-b", ROWS, count=10)
+    assert sorted(last) == sorted(set(first) | set(third))
+
+
+def test_a_pack_filled_on_one_phone_is_dealt_last_to_another(held):
+    packed = _dealt_to(held, "phone-a", ROWS, count=6)
+    order = _order(held, "phone-b")
+    assert set(order[:4]) == set(ROWS) - set(packed)
+    assert set(order[4:]) == set(packed)
+    # Answered on the phone that packed them, they are held no longer.
+    _record(held, *(_answer(f"s{cid}", "skip", phone="phone-a", content_id=cid,
+                            at=NOW - timedelta(days=30)) for cid in packed))
+    assert len(_order(held, "phone-b")) == 10
+
+
+def test_a_row_another_phone_answered_inside_its_wait_is_dealt_after_unanswered_and_lapsed(held):
+    _record(held, _answer("a", "like", phone="phone-a", content_id="101"),
+            _answer("b", "skip", phone="phone-b", content_id="102", at=NOW - timedelta(days=30)))
+    order = _order(held, "phone-b", rows=["101", "102", "103"])
+    assert order == ["103", "102", "101"]
+    # Its wait lapsed: the like no longer puts the row after the others.
+    later = _order(held, "phone-b", rows=["101", "102", "103"], now=NOW + timedelta(days=180))
+    assert set(later[:2]) == {"101", "103"} and later[2] == "102"
+
+
+def test_a_held_row_is_dealt_after_one_another_phone_answered(held):
+    _dealt_to(held, "phone-a", ["101"], count=1)
+    _record(held, _answer("a", "like", phone="phone-c", content_id="102"))
+    assert _order(held, "phone-b", rows=["101", "102", "103"]) == ["103", "102", "101"]
+
+
+def test_one_phone_alone_gets_the_same_order_as_before_for_a_fixed_seed(held):
+    _record(held, _answer("a", "skip", content_id="101", at=NOW - timedelta(days=30)),
+            _answer("b", "like", content_id="102"))
+    _dealt_to(held, "phone-a", ["103", "104"], count=2, now=NOW - timedelta(days=20))
+    for sort in deck.ORDERS:
+        for seed in (1, 7, 99):
+            alone = _order(held, rows=ROWS, seed=seed, sort=sort)
+            assert alone == _before(held, seed=seed, sort=sort)
+
+
+def _before(held, *, seed, sort):
+    """The one phone order as it was before U1058, written out: never judged rows by the
+    seed's shuffle or by day, then lapsed waits, the longest lapsed first."""
+    import random
+
+    history = store.history(held)
+    mine = answers.latest(r for r in history if r.answer.phone == "phone-a")
+    fresh, lapsed = [], []
+    for cid in sorted(ROWS):
+        own = mine.get(cid)
+        if own is None or own.swipe is None:
+            fresh.append(cid)
+            continue
+        until = deck.instant(own.swipe.answer.phone_time) + timedelta(
+            days=deck.Waits().days(own.swipe.answer.kind))
+        if NOW >= until:
+            lapsed.append((until, cid))
+    later = [cid for _until, cid in sorted(lapsed)]
+    if sort == deck.SHUFFLE:
+        random.Random(seed).shuffle(fresh)
+        return fresh + later
+    return deck.by_day(fresh, {}, newest=sort == deck.NEWEST) + deck.by_day(later, {}, newest=sort == deck.NEWEST)
+
+
+def test_a_revoked_phones_held_deals_and_answers_stop_counting(held):
+    from cratekit.swipe import phones
+
+    code, _ = phones.new_code(held, NOW)
+    gone, _token = phones.exchange(held, code, "Old phone", NOW)
+    _dealt_to(held, gone, ["101"], count=1)
+    _record(held, _answer("a", "like", phone=gone, content_id="102"))
+    assert _order(held, "phone-b", rows=["101", "102", "103"]) == ["103", "102", "101"]
+    phones.revoke(held, gone, NOW)
+    rows = _dealt_to(held, "phone-b", ["101", "102", "103"], count=3, seed=5)
+    assert rows == deck.order(["101", "102", "103"], (), (), phone="phone-b", now=NOW, seed=5)
+    assert gone not in store.holding(held.conn, now=NOW, waits=deck.Waits())
+
+
+def test_holding_names_each_phones_unanswered_unexpired_deals(held):
+    _dealt_to(held, "phone-a", ["101", "102"], count=2)
+    _dealt_to(held, "phone-b", ["103"], count=1, now=NOW - timedelta(days=14))
+    _record(held, _answer("a", "skip", phone="phone-a", content_id="101"))
+    found = deck.holding(store.history(held), store.dealt(held), now=NOW)
+    assert found == {"phone-a": frozenset({"102"})}

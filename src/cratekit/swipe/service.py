@@ -255,6 +255,8 @@ class App:
         #: What a phone's Approve drives (U1010), and the one lock every apply holds.
         self.wiring = wiring
         self._one_apply = self.runner.guard if self.runner is not None else threading.Lock()
+        #: U1058. Each digest a phone's Approve applied, to that phone, held under the lock.
+        self._applied: dict[str, str] = {}
 
     # ── the one entry point ──────────────────────────────────────────────────
 
@@ -303,6 +305,7 @@ class App:
             ("/genres", "GET", self._genres), ("/answers", "POST", self._answers),
             ("/history", "GET", self._history), ("/status", "GET", self._status),
             ("/approval", "GET", self._approval), ("/approve", "POST", self._approve),
+            ("/shares", "GET", self._shares),
         ):
             if path == name:
                 if method != verb:
@@ -436,6 +439,17 @@ class App:
             "applying": (self.runner is not None and self.runner.busy) or self._one_apply.locked(),
         })
 
+    def _shares(self, *, phone: str, **_ignored: Any) -> Response:
+        """This phone's share of the work and all phones' together (U1058); changes nothing."""
+        from cratekit.swipe import deal_cli
+
+        with store.open_store(self.cfg) as held:
+            found = status.shares(held.conn, now=self._now(), waits=deal_cli.waits(self.cfg))
+        return _reply(200, {
+            "phone": found["phones"].get(phone, dict.fromkeys(status.SHARES, 0)),
+            "phones": found["all"],
+        })
+
     def _approval(self, *, phone: str, **_ignored: Any) -> Response:
         """The counts of what waits at the apply gate and their digest (U1010), and whether
         this phone may approve a removal (U1053); changes nothing."""
@@ -449,11 +463,15 @@ class App:
         if self.wiring is None:
             return _error(503, SERVICE_FAILED, "this service cannot apply, so nothing was approved")
         done = approve.approve(self.cfg, phone, sent.get("digest"), wiring=self.wiring,
-                               lock=self._one_apply)
+                               lock=self._one_apply, applied=self._applied)
         if done.outcome == approve.REVOKED:
             return _REFUSED
         if done.outcome in approve.HTTP:
             code, reason = approve.HTTP[done.outcome]
+            if done.applied_by:
+                # Another phone's Approve applied it first (U1058): the same refusal, naming it.
+                return _reply(code, {"error": {"code": reason, "message": done.message},
+                                     "applied_by": done.applied_by})
             return _error(code, reason, done.message)
         found = done.run
         if done.outcome in (auto_apply.WAITED, auto_apply.PARTLY) and found is not None:

@@ -480,3 +480,39 @@ def test_a_genre_the_active_taxonomy_declares_is_recorded(library, tmp_path):
     assert code == int(ExitCode.OK), err or out
     with store.open_store(library) as held:
         assert store.history(held)[0].answer.value == genre
+
+
+# ── several phones (U1058) ───────────────────────────────────────────────────
+
+
+def test_a_later_answer_from_another_phone_wins_and_its_reversal_is_named(held):
+    _record(held, _answer("a1", "like", phone="phone-a", at="2026-12-01T10:00:00Z"),
+            _answer("b1", "dislike", phone="phone-b", at="2026-12-01T10:05:00Z"))
+    rows = store.history(held)
+    assert answers.latest(rows)["101"].swipe.answer.answer_id == "b1"
+    assert answers.reversals(rows) == {rows[1].arrival: rows[0]}
+
+
+def test_an_earlier_dislike_from_another_phone_leaves_the_later_like_standing(held):
+    from cratekit.swipe import plan
+
+    _record(held, _answer("a1", "like", phone="phone-a", at="2026-12-01T10:05:00Z"),
+            _answer("b1", "dislike", phone="phone-b", at="2026-12-01T10:00:00Z"))
+    rows = {one.answer.answer_id: one for one in store.history(held)}
+    assert answers.latest(rows.values())["101"].swipe.answer.answer_id == "a1"
+    assert plan.waiting_dislikes(rows.values()) == ()
+    assert answers.reversals(rows.values()) == {rows["a1"].arrival: rows["b1"]}
+
+
+def test_one_phone_changing_its_own_answer_is_no_reversal(held):
+    _record(held, _answer("a1", "like", phone="phone-a", at="2026-12-01T10:00:00Z"),
+            _answer("a2", "skip", phone="phone-a", at="2026-12-01T10:05:00Z"))
+    assert answers.reversals(store.history(held)) == {}
+
+
+def test_an_undo_on_one_phone_never_retracts_another_phones_answer(held):
+    _record(held, _answer("a1", "dislike", phone="phone-a", at="2026-12-01T10:00:00Z"))
+    replies = _record(held, _answer("u1", "undo", phone="phone-b", at="2026-12-01T10:05:00Z"))
+    assert [r.outcome for r in replies] == [store.NOT_UNDONE]
+    standing = answers.latest(store.history(held))["101"].swipe
+    assert (standing.answer.answer_id, standing.state) == ("a1", State.WAITING)

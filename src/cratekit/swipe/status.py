@@ -30,11 +30,12 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from cratekit.core import config
-from cratekit.swipe import answers, store
+from cratekit.swipe import answers, deck, store
 
 #: The waiting reasons, the stable codes the glance and the phone read.
 NONE = "none"
@@ -67,6 +68,10 @@ _BY_RUN_REASON: Mapping[str, str] = {
     RUN_BACKUP: BACKUP_STALE,
 }
 
+#: ``plan.JOINED_WHY`` spelled here, for the same reason: a dislike settled with the
+#: one that stood took no row of its own, so the last apply does not count it (U1058).
+JOINED = "removed with the dislike of this track that stood"
+
 #: The last apply's counts, each the answers of one kind its run applied.
 _COUNTS: Mapping[str, str] = {
     str(answers.Kind.DISLIKE): "removed",
@@ -93,8 +98,8 @@ def _last_apply(conn: sqlite3.Connection) -> dict[str, Any] | None:
     found = {name: 0 for name in _COUNTS.values()}
     for kind, count in conn.execute(
         "SELECT answers.kind, COUNT(*) FROM applied_by JOIN answers USING (arrival) "
-        "WHERE applied_by.run_id = ? AND answers.state = ? GROUP BY answers.kind",
-        (run_id, str(answers.State.APPLIED)),
+        "WHERE applied_by.run_id = ? AND answers.state = ? AND answers.reason != ? GROUP BY answers.kind",
+        (run_id, str(answers.State.APPLIED), JOINED),
     ):
         name = _COUNTS.get(str(kind))
         if name is not None:
@@ -137,6 +142,35 @@ def facts(conn: sqlite3.Connection, *, on: bool) -> dict[str, Any]:
         "last_apply": _last_apply(conn),
         "reason": reason((kind for _phone, kind in waiting), _last_run(conn), on=on),
     }
+
+
+#: What :func:`shares` counts for each phone and for all of them (U1058).
+SHARES: tuple[str, ...] = ("waiting", "applied", "held")
+
+
+def shares(conn: sqlite3.Connection, *, now: datetime, waits: deck.Waits) -> dict[str, Any]:
+    """Each phone's share of the work and all phones' together (U1058): answers
+    ``waiting`` and ``applied`` (the kinds an applier settles, as ``waiting`` counts
+    them) and rows ``held`` in a deal not yet answered. ``all`` counts a row two
+    phones hold once."""
+    marks = ", ".join("?" for _ in _COUNTED)
+    phones: dict[str, dict[str, int]] = {}
+    for phone, state, count in conn.execute(
+        f"SELECT phone, state, COUNT(*) FROM answers WHERE kind IN ({marks}) "  # noqa: S608 - marks only
+        "AND state IN (?, ?) GROUP BY phone, state",
+        (*_COUNTED, str(answers.State.WAITING), str(answers.State.APPLIED)),
+    ):
+        name = "waiting" if state == answers.State.WAITING else "applied"
+        phones.setdefault(str(phone), dict.fromkeys(SHARES, 0))[name] = int(count)
+    held = store.holding(conn, now=now, waits=waits)
+    for phone, rows in held.items():
+        phones.setdefault(phone, dict.fromkeys(SHARES, 0))["held"] = len(rows)
+    every = {
+        "waiting": sum(one["waiting"] for one in phones.values()),
+        "applied": sum(one["applied"] for one in phones.values()),
+        "held": len(frozenset().union(*held.values())),
+    }
+    return {"phones": dict(sorted(phones.items())), "all": every}
 
 
 def quiet() -> dict[str, Any]:
@@ -206,6 +240,6 @@ def trash_refusal(cfg: config.Config, reason: str) -> tuple[str, str, bool] | No
 
 
 __all__ = [
-    "BACKUP_STALE", "NEEDS_PERSON", "NONE", "REASONS", "REKORDBOX_OPEN", "facts", "trash_refusal",
-    "quiet", "read", "reason",
+    "BACKUP_STALE", "NEEDS_PERSON", "NONE", "REASONS", "REKORDBOX_OPEN", "SHARES", "facts",
+    "quiet", "read", "reason", "shares", "trash_refusal",
 ]

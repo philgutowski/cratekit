@@ -69,6 +69,10 @@ UNMEASURED = removed.UNMEASURED
 #: the Disliked mirror reads back to know the dislike was marked.
 MARKED_WHY = "marked, so it stays in the collection and sits in Disliked"
 
+#: U1058. The reason a dislike settles with when another dislike of its row, from
+#: any phone, stood and was applied: one removal, so the last apply counts it once.
+JOINED_WHY = "removed with the dislike of this track that stood"
+
 INCOMPLETE = "swipe-plan-incomplete"
 
 
@@ -85,6 +89,9 @@ class Planned:
     kept_by: tuple[str, ...] = ()
     #: Every live playlist holding the row, by id, so a moved membership moves the digest.
     held_in: tuple[str, ...] = ()
+    #: U1058. Every other dislike of the row still waiting, from any phone, by arrival:
+    #: settled with this one, so a removal queued twice is one removal.
+    joined: tuple[int, ...] = ()
 
     @property
     def content_id(self) -> str:
@@ -97,6 +104,8 @@ class Planned:
             "content_id": dealt.content_id, "artist": dealt.artist, "title": dealt.title,
             "location": dealt.location, "answer": self.answer, "why": self.why,
             "kept_by": list(self.kept_by), "held_in": list(self.held_in),
+            # Only where another dislike joins it, so a pass with none digests as before.
+            **({"joined": list(self.joined)} if self.joined else {}),
         }
 
 
@@ -144,6 +153,23 @@ def waiting_dislikes(history: Iterable[answers.Recorded]) -> tuple[answers.Recor
             key=lambda one: one.arrival,
         )
     )
+
+
+def joined_dislikes(history: Iterable[answers.Recorded]) -> dict[int, tuple[int, ...]]:
+    """Each standing waiting dislike's arrival, to the other dislikes of its row still
+    waiting, in arrival order (U1058). A row two phones disliked is one removal: the
+    later dislike stands, and the earlier settles with it."""
+    rows = tuple(history)
+    standing = {one.answer.content_id: one.arrival for one in waiting_dislikes(rows)}
+    joined: dict[int, list[int]] = {}
+    for one in rows:
+        arrival = standing.get(one.answer.content_id)
+        if (
+            arrival is not None and one.arrival != arrival
+            and one.answer.kind is answers.Kind.DISLIKE and one.state is answers.State.WAITING
+        ):
+            joined.setdefault(arrival, []).append(one.arrival)
+    return {arrival: tuple(sorted(found)) for arrival, found in joined.items()}
 
 
 def recorded_months(records: Iterable[session.SessionRecord]) -> frozenset[str]:
@@ -306,18 +332,21 @@ def plan_swipe(
     records: Sequence[session.SessionRecord],
     dislikes: Sequence[answers.Recorded],
     context: rules.Context | None = None,
+    joined: Mapping[int, tuple[int, ...]] | None = None,
 ) -> SwipePlan:
     """Answer every waiting dislike against the library as it is now. Reads, writes nothing.
 
     ``context`` is the settings, the caps and the recorded playlists, read when the
-    pass plans (U1003); none is the shipped values with no phone capped.
+    pass plans (U1003); none is the shipped values with no phone capped. ``joined`` is
+    :func:`joined_dislikes`, the other waiting dislikes each one settles with (U1058).
     """
     context = context or rules.Context()
+    joined = joined or {}
     planned: list[Planned] = []
     standing: list[Planned] = []
     for recorded in dislikes:
         answer = recorded.answer
-        one = Planned(arrival=recorded.arrival, dealt=answer)
+        one = Planned(arrival=recorded.arrival, dealt=answer, joined=joined.get(recorded.arrival, ()))
         row = db.get_content(ID=answer.content_id)
         if row is None or trees.soft_delete_marker(row):
             planned.append(replace(one, answer=NO_EFFECT, why=ALREADY_REMOVED))
