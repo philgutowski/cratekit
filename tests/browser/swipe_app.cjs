@@ -236,6 +236,12 @@ async function open(browser, fake, { paired = true, width = 390, height = 844, s
       if (name === "swipe-outbox" && failing("db")) throw new DOMException("refused", "InvalidStateError");
       return openDb.call(this, name, ...rest);
     };
+    // "dbwrite" refuses the writes to an outbox database already open.
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === "outbox" && failing("dbwrite")) throw new DOMException("the quota is reached", "QuotaExceededError");
+      return put.apply(this, args);
+    };
   });
   if (persisted !== null) {
     // Whether the browser granted persistent storage, as it answers.
@@ -2340,6 +2346,30 @@ const scenarios = {
     assert.deepEqual(await outbox(page), [], "read back: gone from localStorage");
     assert.deepEqual(await outboxDb(page), [], "read back: gone from IndexedDB");
     assert.equal(fake.recorded.length, 3);
+    return page;
+  },
+
+  async undone_stays_gone(browser) {
+    // An undo IndexedDB never took: the start reads the answer as gone from
+    // localStorage's list and takes it out of IndexedDB too, never back to the Mac.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 3);
+    await swipe(page, "dislike");
+    for (let i = 0; i < 100 && (await outboxDb(page)).length < 1; i += 1) await page.waitForTimeout(20);
+    await page.evaluate(() => sessionStorage.setItem("outbox-fail", "dbwrite"));
+    await page.click("#quick-undo-button");
+    await page.waitForTimeout(100);
+    assert.deepEqual(await outbox(page), [], "the undo left localStorage");
+    assert.equal((await outboxDb(page)).length, 1, "IndexedDB lags behind the undo");
+    await failStores(page, "");
+    for (let i = 0; i < 100 && (await outboxDb(page)).length; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(await outbox(page), [], "the undone answer does not come back");
+    assert.deepEqual(await outboxDb(page), [], "and leaves IndexedDB too");
+    await page.clock.fastForward(11000);
+    await page.waitForTimeout(200);
+    assert.deepEqual(fake.sent(), [], "it is never sent");
     return page;
   },
 

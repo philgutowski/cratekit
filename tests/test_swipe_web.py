@@ -276,7 +276,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U1033: the Mac's notice in plain words.
         "status_notice",
         # U1042: an answer is never lost silently.
-        "unsaved_stops", "unsaved_one_store", "idb_missing", "one_store_cleared", "tab_warning",
+        "unsaved_stops", "unsaved_one_store", "idb_missing", "one_store_cleared", "undone_stays_gone", "tab_warning",
         "persisted_shown",
     }
 
