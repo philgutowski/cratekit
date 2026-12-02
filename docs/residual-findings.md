@@ -2504,3 +2504,27 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** Four stale branches, each one commit off `cloud/1303-...` at `7fed95a`, each marked never to merge. Nothing reads them.
 
 **Closes when:** they are deleted from a session or a person that may delete a branch, and the skill says to measure a Swift row on a branch the unit's own merge removes, or that this proxy cannot delete one. Ledger only.
+
+---
+
+## R-2451. One run of the swipe app's browser suite failed one scenario the review did not capture
+
+**Found:** at the review of #1305, U1043, 2026-12-02.
+
+**The mechanism.** The review ran `node tests/browser/swipe_app.cjs --all` four times on the branch: 77 passed and 1 failed once, then 78 passed three times. The failing scenario's name was not captured, so it is not tied to U1043, whose change is a stylesheet and a scenario that only reads computed styles. The build's own run was 78 passed, 0 failed.
+
+**Measured cost.** One failure in four runs on a loaded container; the suite is run by hand, never in CI.
+
+**Closes when:** a run that fails names its scenario and the timing it lost is fixed, or forty runs pass in a row. Ledger only.
+
+---
+
+## R-2452. The swipe app's top bar may still read soft if Safari's own top blur reaches past U1020's floor
+
+**Found:** at the review of #1305, U1043, 2026-12-02.
+
+**The mechanism.** On `main` before U1043 the glow, `#app::before`, was already at `z-index: -1` inside `#app`, which isolates its stacking, so in Chromium the top bar already painted above it. U1043 gives the bar its own layer and removes the glow's `filter: blur(30px)`, the one change that alters rendering, on the reading that WebKit rasterizes a blurred layer at low resolution and composites the bar through it. Neither cause can be driven on Linux. If the bar still reads soft on Phillip's iPhone, a cause U1043 does not touch fits his report as well: Safari's own soft blur under its status area reaching further down than U1020's 62px floor, which would also explain sharp status icons over soft controls.
+
+**Measured cost.** None measured here; Chromium renders the bar sharp on `main` and on the branch.
+
+**Closes when:** Phillip reads the bar sharp in a Safari tab and the Home Screen app, or, if it is still soft, the next card measures how far Safari's top blur reaches and moves the floor. Ledger only.
