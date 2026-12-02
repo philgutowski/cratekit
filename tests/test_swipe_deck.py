@@ -469,3 +469,10 @@ def test_a_row_with_no_day_added_is_dealt_last_with_a_null_day(library):
 def test_the_deal_verb_refuses_an_unknown_order(library):
     code, _out, _err = _drive(["swipe", "deal", "phone-a", "--order", "random"])
     assert code != int(ExitCode.OK)
+
+
+def test_rows_of_one_day_are_dealt_in_row_id_number_order(held):
+    """A row id of fewer digits is the earlier row: text order would put 20 after 100."""
+    days = {"20": "2026-03-01", "100": "2026-03-01", "3": "2026-03-01", "7": "2026-01-01"}
+    for sort, ids in ((deck.NEWEST, ["3", "20", "100", "7"]), (deck.OLDEST, ["7", "3", "20", "100"])):
+        assert _order(held, rows=list(days), sort=sort, added=days) == ids
