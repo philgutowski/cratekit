@@ -1,0 +1,110 @@
+name = "u1035"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_empty_guard"
+description = "_files: list an empty offer, so the nothing offered screen gains a files key"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''    if not deletable:
+        return {}'''
+new = '''    if False:
+        return {}'''
+
+[[rows]]
+id = "M2_rejected_listed"
+description = "_files: list a rejected file under the trash question"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''        if item.verdict is review.Verdict.REJECTED:
+            kept += 1
+            continue'''
+new = '''        if False:
+            kept += 1
+            continue'''
+
+[[rows]]
+id = "M3_kept_uncounted"
+description = "_files: drop the rejected count from the screen"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''    if kept:
+        named["rejected, kept"] = kept'''
+new = '''    if False:
+        named["rejected, kept"] = kept'''
+
+[[rows]]
+id = "M4_version_dropped"
+description = "_files: drop the mix name, so an original and its remix read alike"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''        if candidate.row.version:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M5_artist_none"
+description = "_files: an empty artist printed as empty text rather than none"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''candidate.row.artist or None'''
+new = '''candidate.row.artist'''
+
+[[rows]]
+id = "M6_size_none_guard"
+description = "_size: drop the unknown size guard"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''    if observed is None:
+        return "unknown"
+    for scale'''
+new = '''    for scale'''
+
+[[rows]]
+id = "M7_size_boundary"
+description = "_size: a size exactly on a unit's boundary read in the smaller unit"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''        if observed >= scale:'''
+new = '''        if observed > scale:'''
+
+[[rows]]
+id = "M8_files_not_shown"
+description = "_shown: drop the file list from the gate's screen"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''    shown.update(_files(found, offered))'''
+new = '''    pass'''
+[[rows]]
+id = "M9_pin_ignores_the_answer"
+description = "_kept_pin: always pin the rejects of now, so a reject made after the screen voids the answer"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''    if gate in state.decisions:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M10_pin_reads_no_verdict"
+description = "_kept_pin: pin a fixed word, so a cleared reject still matches and its file goes to the Trash"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''    return {f"{KEPT_PIN}{key}": str(verdicts.get(key)) for key in sorted(kept)}'''
+new = '''    return {f"{KEPT_PIN}{key}": "rejected" for key in sorted(kept)}'''
+
+[[rows]]
+id = "M11_pin_not_passed"
+description = "review_removals: drop the pin, so the kept count is bound to nothing"
+file = "src/cratekit/deletion/cli.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_delete_landed_removed.py", "tests/test_deletion_streaming.py"]
+old = '''            pinned=_kept_pin(ctx.gate.state, spec.name, offered),'''
+new = '''            pinned=None,'''
