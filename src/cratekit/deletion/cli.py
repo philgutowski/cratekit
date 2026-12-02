@@ -78,49 +78,51 @@ def build_review(parser, entry) -> None:
     parser.set_defaults(_handler=review_removals)
 
 
-#: How many offered files the gate's screen names before it counts the rest
-#: (U1035). The whole list is ``crate review list --queue deletion``.
-SHOWN_FILES = 20
-
-#: The command that lists every offered file, named when the screen cuts.
-EVERY_FILE = "crate review list --queue deletion"
+#: Units for a size a person reads, decimal as Finder counts them.
+_UNITS = ((1_000_000_000, "GB"), (1_000_000, "MB"), (1_000, "KB"))
 
 
 def _size(observed: int | None) -> str:
-    """A file's size as a person reads it, in decimal megabytes as Finder shows."""
+    """A file's size as a person reads it, in decimal units as Finder shows them."""
     if observed is None:
         return "unknown"
-    if observed < 1_000_000:
-        return f"{observed} bytes"
-    return f"{observed / 1_000_000:.1f} MB"
+    for scale, unit in _UNITS:
+        if observed >= scale:
+            return f"{observed / scale:.1f} {unit}"
+    return f"{observed} bytes"
 
 
-def _files(found: run.Plan) -> dict[str, Any]:
-    """Each file the gate would trash, by artist, title and size (U1035).
+def _files(found: run.Plan, offered: tuple[review.Item, ...]) -> dict[str, Any]:
+    """Each file a ``trash`` answer moves, by artist, title and size (U1035).
 
-    Held to :data:`SHOWN_FILES`, the rest counted beside the command that
-    lists them all. Nothing offered adds nothing, so that screen is unchanged.
+    Every one, uncapped: the person answering sees each file before it goes,
+    and the gate layer's own limit (``cut_shown``) says so if it ever shortens
+    the list. A file somebody already rejected is kept by ``run.apply``, so it
+    is counted apart rather than listed under the question. ``offered`` is
+    ``run.present``'s answer, one item per deletable candidate in order.
+    Nothing offered adds nothing, so that screen is unchanged.
     """
-    offered = found.deletable
-    if not offered:
+    deletable = found.deletable
+    if not deletable:
         return {}
-    named: dict[str, Any] = {
-        "files": [
-            {
-                "artist": item.row.artist or None,
-                "title": item.row.title or None,
-                "size": _size(item.observed_size),
-            }
-            for item in offered[:SHOWN_FILES]
-        ]
-    }
-    if len(offered) > SHOWN_FILES:
-        named["files not listed"] = len(offered) - SHOWN_FILES
-        named["see every file"] = EVERY_FILE
+    files, kept = [], 0
+    for candidate, item in zip(deletable, offered, strict=True):
+        if item.verdict is review.Verdict.REJECTED:
+            kept += 1
+            continue
+        entry = {"artist": candidate.row.artist or None, "title": candidate.row.title or None}
+        # The mix name tells an original from its remix when rekordbox files it apart.
+        if candidate.row.version:
+            entry["version"] = candidate.row.version
+        entry["size"] = _size(candidate.observed_size)
+        files.append(entry)
+    named: dict[str, Any] = {"files": files}
+    if kept:
+        named["rejected, kept"] = kept
     return named
 
 
-def _shown(found: run.Plan) -> dict[str, Any]:
+def _shown(found: run.Plan, offered: tuple[review.Item, ...]) -> dict[str, Any]:
     """What the refusal puts in front of the person, beside the question (R-134).
 
     A first run has already accepted prior removals as history before anybody is
@@ -133,7 +135,7 @@ def _shown(found: run.Plan) -> dict[str, Any]:
         "offered": len(found.deletable),
     }
     # Every file it would trash, so the person answering sees which (U1035).
-    shown.update(_files(found))
+    shown.update(_files(found, offered))
     # The rows the proof excused as naming no local file (U243), so the person
     # approving sees the size of that claim.
     ignored = found.references.ignored if found.references is not None else 0
@@ -162,7 +164,7 @@ def review_removals(ctx) -> Envelope:
     try:
         found = run.plan(cfg, handle, actor=ctx.args.actor)
         offered = run.present(cfg, found, handler_key=ctx.entry.handler_key)
-        option = ctx.gate.require(spec, digest=_plan_digest(found), context=_shown(found))
+        option = ctx.gate.require(spec, digest=_plan_digest(found), context=_shown(found, offered))
         if option == "abort":
             return ctx.envelope(data=_payload(cfg, offered), outcome=Outcome.NO_OP)
         if found.baselined or not found.deletable:
