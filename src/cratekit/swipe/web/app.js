@@ -979,10 +979,10 @@ function renderSifting() {
 }
 
 /** The Deletes waiting: those still on the phone, and those at the Mac's gate. */
-function renderRemovals(read) {
+function renderRemovals(macRead) {
   const onPhone = outbox.pending().filter((one) => !one.sent && one.answer.kind === "dislike").length;
   const kept = stats.readRemovals();
-  const atMac = read && read.fresh ? read.remove : kept ? kept.remove : null;
+  const atMac = macRead && macRead.fresh ? macRead.remove : kept ? kept.remove : null;
   const box = $(".removal");
   box.dataset.known = String(atMac !== null);
   $("#removal-total").textContent = String(onPhone + (atMac || 0)) + (atMac === null ? "+" : "");
@@ -992,10 +992,10 @@ function renderRemovals(read) {
   $("#removal-split").hidden = !onPhone && !atMac && atMac !== null;
   $("#removal-phone").textContent = `${plural(onPhone, "Delete")} on this phone, not sent yet`;
   let mac;
-  if (read && read.fresh) mac = `${atMac} at the Mac, removed at the next apply`;
+  if (macRead && macRead.fresh) mac = `${atMac} at the Mac, removed at the next apply`;
   else if (kept) mac = `${kept.remove} at the Mac as of ${ago(Date.now() - kept.readAt)}`
-    + (read && read.failed ? `, since ${read.failed}` : "");
-  else mac = read && read.failed ? `How many wait at the Mac is unknown: ${read.failed}` : "Asking the Mac";
+    + (macRead && macRead.failed ? `, since ${macRead.failed}` : "");
+  else mac = macRead && macRead.failed ? `How many wait at the Mac is unknown: ${macRead.failed}` : "Asking the Mac";
   $("#removal-mac").textContent = mac;
 }
 
