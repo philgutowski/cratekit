@@ -19,6 +19,7 @@ from types import MappingProxyType
 
 import pytest
 
+from cratekit.acquire import match, match_cli
 from cratekit.core import config, rb_writer, session
 from cratekit.core.exit_codes import ExitCode
 from cratekit.deletion import run as deletion_run
@@ -154,6 +155,39 @@ def test_an_offered_row_leaves_for_the_trash_tombstoned_and_a_kept_row_is_untouc
     with closing(sqlite3.connect(cfg.library.db_path)) as conn:
         held = conn.execute("SELECT COUNT(*) FROM djmdSongPlaylist WHERE ContentID = '2'").fetchone()
     assert held[0] == 2
+
+
+def test_a_disliked_row_titled_with_its_head_is_not_acquired_again_from_its_listing(
+    tree, db, on, tmp_path, offline
+):
+    """U1050, end to end: swipe apply removes a row the landing titled ``KEY - BPM - Title``,
+    and the account's listing, spelled without the head, resolves suppressed by that
+    tombstone, as the sync pass's missing list reads it, rather than missing."""
+    cfg = on
+    db.get_content(ID="1").Title = "03A - 120 - Basic Drum Beat Metronome"
+    db.session.commit()
+    tree.playlist(DEEP, "Med", "1", "2")
+    _closed(db)
+    _sized(cfg)
+    batch = Path(_batch(tmp_path, cfg, ("1", "dislike")))
+    dealt = json.loads(batch.read_text(encoding="utf-8"))
+    dealt["answers"][0]["title"] = "03A - 120 - Basic Drum Beat Metronome"
+    batch.write_text(json.dumps(dealt), encoding="utf-8")
+    code, out = drive(["swipe", "record", str(batch)])
+    assert code == int(ExitCode.OK), out
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    (record,) = stores.list_tombstones(cfg)
+    assert record.payload["title"] == "03A - 120 - Basic Drum Beat Metronome"
+    assert record.identity["title"] == "basic drum beat metronome", "the store holds one spelling"
+    index, suppresses, identify = match_cli.library_view(cfg)
+    listed = match.Wanted(artist=record.payload["artist"], title="Basic Drum Beat Metronome")
+    found = match.resolve_one(listed, index, suppresses=suppresses, suppression_id=identify)
+    assert (found.state, found.suppression_id) == (match.MatchState.SUPPRESSED, record.suppression_id)
+    other = match.Wanted(artist=record.payload["artist"], title="Basic Drum Beat Metronome (Live)")
+    assert match.resolve_one(other, index, suppresses=suppresses, suppression_id=identify).state != (
+        match.MatchState.SUPPRESSED
+    )
 
 
 def _untouched(cfg, before: bytes) -> None:

@@ -10,6 +10,7 @@ import unicodedata
 
 import pytest
 
+from cratekit.acquire import match, match_cli
 from cratekit.core import config, review, tombstone
 from cratekit.deletion import library, stores
 from tests.test_config import valid_data
@@ -232,3 +233,113 @@ def test_a_non_ascii_alphanumeric_is_not_transliterated():
 def test_a_value_carrying_no_code_folds_to_nothing(empty):
     """Punctuation only is an ABSENT code, so a placeholder dash never disagrees with a real one."""
     assert tombstone.fold_code(empty) == ""
+
+
+# U1050: the head a landing stamps on a title, which no listing carries
+
+HEADED = f"03A - 120 - {ORIGINAL}"
+
+#: The stamp the build before U1050 wrote, for a record made as that build made it.
+BEFORE_U1050 = "is2_5b356bbb451de9cc"
+
+
+def _consulted(cfg, *, artist=ARTIST, title=ORIGINAL, **listed):
+    """The tombstone an acquisition pass finds over a listing, through the view every pass builds."""
+    suppresses, identify = match_cli.suppression_view(
+        review.DecisionStore(match_cli.TOMBSTONE_STORE, cfg), template=match_cli.library_template(cfg)
+    )
+    return match.standing_tombstone(
+        match.Wanted(artist=artist, title=title, **listed), suppresses=suppresses,
+        suppression_id=identify,
+    )
+
+
+def _recorded_before_u1050(cfg, title, *, version="", content_id="1"):
+    """A tombstone as the build before U1050 wrote it: composed from the headed title whole."""
+    identity = _identity(tombstone.version_title(title, version))
+    return stores.tombstones(cfg).record(
+        kind=tombstone.KIND_VERSION, identity=identity,
+        payload={
+            "artist": ARTIST, "title": title, "version": version, "version_unbelieved": "",
+            "isrc": "", "content_id": content_id, "recorded": "/music/x.flac",
+            stores.IDENTITY_SCHEME_FIELD: BEFORE_U1050, "trashed_to": "", stores.UNCREDITED_ID_FIELD: "",
+        },
+        actor="cli",
+    )
+
+
+def test_a_headed_row_is_recorded_under_its_bare_title_and_suppresses_its_listing(cfg):
+    """The metronome of sitting 115: a row titled with its head, a listing spelled without."""
+    record = stores.record_tombstone(cfg, _row(title=HEADED), actor="cli")
+    assert record.identity == _identity(ORIGINAL)
+    assert record.payload["title"] == HEADED, "the row's own title is the audit's, kept whole"
+    assert _consulted(cfg) == record.suppression_id
+    assert _consulted(cfg, title=REMIX) is None, "another version was deleted by nobody"
+    assert stores.tombstone_predicate(cfg)(_row(title=HEADED))
+
+
+def test_the_head_is_read_by_the_library_declared_shape_its_marker_included(cfg):
+    """The landing writes the lossy marker after the head, and the same reader takes it off."""
+    marker = cfg.naming.lossy_marker
+    assert marker, "the fixture configures a marker"
+    record = stores.record_tombstone(cfg, _row(title=f"03A - 120 - {marker} {ORIGINAL}"), actor="cli")
+    assert record.identity == _identity(ORIGINAL)
+
+
+def test_a_head_and_a_version_column_compose_as_the_listing_spells_it(cfg):
+    record = stores.record_tombstone(
+        cfg, _row(title=HEADED, version="Extended Mix"), actor="cli"
+    )
+    assert record.identity == _identity(f"{ORIGINAL} (Extended Mix)")
+    assert _consulted(cfg, title=f"{ORIGINAL} (Extended Mix)") == record.suppression_id
+    assert _consulted(cfg) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [ORIGINAL, "12 - Twelve", "03A - 120", f"{ORIGINAL} - 3A"],
+    ids=["no-head", "a-number-is-not-a-head", "a-head-alone-is-kept-whole", "not-a-whole-head"],
+)
+def test_a_title_with_no_head_to_read_off_is_recorded_as_it_is(cfg, title):
+    record = stores.record_tombstone(cfg, _row(title=title), actor="cli")
+    assert record.identity == _identity(title)
+    assert _consulted(cfg, title=title) == record.suppression_id
+
+
+@pytest.mark.parametrize("version", ["", "Extended Mix"], ids=["bare", "with-a-version"])
+def test_a_tombstone_recorded_with_its_head_before_u1050_still_suppresses(cfg, version):
+    """Folded on read: the record keeps its identifier, and answers for the bare spelling."""
+    old = _recorded_before_u1050(cfg, HEADED, version=version)
+    listed = tombstone.version_title(ORIGINAL, version)
+    assert _consulted(cfg, title=listed) == old.suppression_id
+    assert _consulted(cfg, title=HEADED if not version else f"{HEADED} ({version})") == old.suppression_id
+    assert _consulted(cfg, title=REMIX) is None
+
+
+def test_an_old_credited_companion_folds_its_head_too(cfg):
+    """R-431's companion, written with the head, answers for a listing without the guest."""
+    credited = f"03A - 120 - {ORIGINAL} (feat. Someone)"
+    stores.tombstones(cfg).record(
+        kind=tombstone.KIND_VERSION_UNCREDITED,
+        identity=_identity(tombstone.uncredited_title(credited)),
+        payload={"artist": ARTIST, "title": credited, "version": "", stores.CREDITED_ID_FIELD: "x"},
+        actor="cli",
+    )
+    assert _consulted(cfg, spelled=ORIGINAL) is not None
+    assert _consulted(cfg) is None, "a hand built listing never asks the companion"
+
+
+def test_a_record_of_either_era_once_revoked_suppresses_nothing(cfg):
+    new = stores.record_tombstone(cfg, _row(title=HEADED), actor="cli")
+    old = _recorded_before_u1050(cfg, f"03A - 120 - {REMIX}", content_id="2")
+    for record in (new, old):
+        stores.revoke_tombstone(cfg, record.suppression_id, actor="cli")
+    assert _consulted(cfg) is None
+    assert _consulted(cfg, title=REMIX) is None
+
+
+def test_a_deletion_recorded_before_u1050_is_still_known_to_a_resumed_run(cfg):
+    """The stamp moved, so the old record is matched by its row and never offered twice."""
+    _recorded_before_u1050(cfg, HEADED)
+    assert stores.tombstone_predicate(cfg)(_row(title=HEADED))
+    assert not stores.tombstone_predicate(cfg)(_row(content_id="2", title=HEADED, recorded="/music/y.flac"))

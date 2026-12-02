@@ -271,7 +271,7 @@ def plan(
 
     # Over the whole walk, not the filtered removals: the colliding twin is often
     # a row an earlier run retired (see ``stores.ambiguous_versions``).
-    ambiguous = stores.ambiguous_versions(seen.removed)
+    ambiguous = stores.ambiguous_versions(seen.removed, template=stores.head_template(cfg))
     answered = candidate_rules.categorize(
         removed,
         references,

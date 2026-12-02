@@ -2913,8 +2913,11 @@ def test_the_stamp_field_is_spelled_on_disk_and_not_only_in_this_build(cfg):
 
 
 def test_the_stamp_this_build_writes_is_pinned_to_a_literal():
-    """The VALUE is a wire format too, and a literal is the only way to see it move."""
-    assert stores.identity_scheme() == "is2_5b356bbb451de9cc"
+    """The VALUE is a wire format too, and a literal is the only way to see it move.
+
+    Moved by U1050, which reads the title's head off before composing: a record under
+    the earlier stamp is matched by its row, so a resumed deletion still knows it."""
+    assert stores.identity_scheme() == "is2_ee3cb031ef81c074"
 
 
 def test_the_row_identity_composes_NFC_and_the_normal_form_is_pinned():

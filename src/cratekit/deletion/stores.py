@@ -29,7 +29,7 @@ import types
 import weakref
 from typing import Any, Callable, Mapping
 
-from cratekit.core import config, review, tombstone
+from cratekit.core import config, naming, review, tombstone
 from cratekit.deletion import library
 from cratekit.deletion.library import VERSION_IS_A_DESIGNATION, VERSION_IS_AN_ARTIST, RemovedRow
 
@@ -48,8 +48,33 @@ def row_identity(row: RemovedRow) -> dict[str, str]:
     return tombstone.removed_file_identity(content_id=row.content_id, recorded=row.recorded)
 
 
-def version_of(row: RemovedRow) -> dict[str, str]:
+#: The head :func:`version_of` reads off a title when no configuration is at hand
+#: (U1050): the plain ``KEY - BPM`` shape, with no lossy marker.
+_PLAIN_HEAD = naming.NameTemplate()
+
+
+def head_template(cfg: config.Config) -> naming.NameTemplate:
+    """The library's declared naming shape, the head reader ``swipe unlist`` uses (U1050)."""
+    return naming.NameTemplate.lossy_if_marked(cfg.naming.lossy_marker)
+
+
+def headless(title: str, *, template: naming.NameTemplate) -> str:
+    """``title`` with the ``KEY - BPM`` head a landing stamps read off, or ``title`` (U1050).
+
+    No listing carries the head, so an identity composed with it matched nothing and
+    every disliked track came back at the next pass. Unchanged where the template
+    reads no head (``12 - Twelve`` is a title), and where reading it off would leave
+    nothing, so a title is never cut to empty.
+    """
+    bare = naming.strip_heads(title, template=template)
+    return bare if bare and bare != title.strip() else title
+
+
+def version_of(row: RemovedRow, *, template: naming.NameTemplate = _PLAIN_HEAD) -> dict[str, str]:
     """This row's version identity, with the mix name composed into the title.
+
+    Composed from the title as :func:`headless` reads it under ``template``, the
+    library's naming shape, so the identity is the one a listing spells (U1050).
 
     Two remixes of one recording often share a bare ``Title`` with the mix in
     ``RemixerName`` or ``Subtitle``, so composing is what makes the identity
@@ -61,14 +86,17 @@ def version_of(row: RemovedRow) -> dict[str, str]:
     ``tombstone.remixer_title`` (``Strobe (Michael Woods Remix)``, never
     ``strobe (michael woods)``).
     """
+    bare = headless(row.title, template=template)
     if row.version_kind == VERSION_IS_AN_ARTIST:
-        title = tombstone.remixer_title(row.title, row.version)
+        title = tombstone.remixer_title(bare, row.version)
     else:
-        title = tombstone.version_title(row.title, row.version)
+        title = tombstone.version_title(bare, row.version)
     return tombstone.version_identity(artist=row.artist, title=title)
 
 
-def uncredited_version_of(row: RemovedRow) -> dict[str, str] | None:
+def uncredited_version_of(
+    row: RemovedRow, *, template: naming.NameTemplate = _PLAIN_HEAD
+) -> dict[str, str] | None:
     """This row's identity with its featured credits taken out, or None (R-431).
 
     The companion a provider that never spells the guest can reach. Built on top
@@ -76,7 +104,7 @@ def uncredited_version_of(row: RemovedRow) -> dict[str, str] | None:
     and the identity stamp does not move. None for a row with no bracketed
     credit; see ``tombstone.uncredited_title`` and ``KIND_VERSION_UNCREDITED``.
     """
-    verbatim = version_of(row)
+    verbatim = version_of(row, template=template)
     stripped = tombstone.uncredited_title(verbatim["title"])
     if not stripped:
         return None
@@ -150,6 +178,9 @@ _SCHEME_PROBES: tuple[tuple[str, str, str, str], ...] = (
     ("deadmau5", "Ströbe", "", ""),
     ("", "Strobe", "", "Extended Mix"),
     ("deadmau5", "", "", "Extended Mix"),
+    ("deadmau5", "08A - 128 - Strobe", "", "Extended Mix"),
+    ("deadmau5", "12 - Twelve", "", ""),
+    ("deadmau5", "08A - 128", "", ""),
 )
 
 
@@ -378,7 +409,9 @@ def _row_coordinates(content_id: Any, recorded: Any) -> tuple[str, str] | None:
     return (identity["content_id"], identity["recorded"])
 
 
-def ambiguous_versions(rows: Any) -> frozenset[str]:
+def ambiguous_versions(
+    rows: Any, *, template: naming.NameTemplate = _PLAIN_HEAD
+) -> frozenset[str]:
     """The rows whose version identity is shared with a row that is a DIFFERENT recording.
 
     A legitimate convergence (one recording filed under two conventions) and a
@@ -392,7 +425,7 @@ def ambiguous_versions(rows: Any) -> frozenset[str]:
     grouped: dict[tuple[tuple[str, str], ...], list[RemovedRow]] = {}
     for row in rows:
         try:
-            identity = version_of(row)
+            identity = version_of(row, template=template)
         except Exception:  # noqa: BLE001 - a row with no identity collides with nothing
             continue
         grouped.setdefault(tuple(sorted(identity.items())), []).append(row)
@@ -450,6 +483,7 @@ def tombstone_predicate(cfg: config.Config) -> Callable[[RemovedRow], bool]:
     version column was edited since.
     """
     scheme = identity_scheme()
+    template = head_template(cfg)
     records = tombstones(cfg).suppressions(include_revoked=True)
     held = frozenset(record.suppression_id for record in records)
     rows_recorded_under_other_rules = frozenset(
@@ -467,7 +501,7 @@ def tombstone_predicate(cfg: config.Config) -> Callable[[RemovedRow], bool]:
         if _row_coordinates(row.content_id, row.recorded) in rows_recorded_under_other_rules:
             return True
         try:
-            identity = version_of(row)
+            identity = version_of(row, template=template)
         except Exception:  # noqa: BLE001 - a row with no identity has no tombstone
             # False, which re-offers; True would retire a confirmed removal.
             return False
@@ -521,7 +555,8 @@ def record_tombstone(
     existed still misses the provider shape").
     """
     store = tombstones(cfg)
-    uncredited = uncredited_version_of(row)
+    template = head_template(cfg)
+    uncredited = uncredited_version_of(row, template=template)
     uncredited_id = (
         review.suppression_id_for(
             tombstone.STORE_KEY, tombstone.KIND_VERSION_UNCREDITED, uncredited
@@ -529,7 +564,7 @@ def record_tombstone(
         if uncredited is not None
         else ""
     )
-    identity = version_of(row)
+    identity = version_of(row, template=template)
     companion = {
         "artist": row.artist,
         "title": row.title,
