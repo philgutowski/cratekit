@@ -73,6 +73,7 @@ READINGS: dict[str, dict[str, object]] = {
     "every-field": {
         "title": "08A - 124 - Sun Path", "artist": "Nova Reef", "genre": "Deep House",
         "initialkey": "08A", "energylevel": 6, "voxlevel": 40, "voxgender": "female",
+        "voxdetector": "rekordbox",
     },
     "lossy-marked": {
         "title": "11B - 122 - [MP3] Low Tide", "artist": "Alder", "genre": "Garage",
@@ -89,6 +90,7 @@ READINGS: dict[str, dict[str, object]] = {
 EVERY_FIELD_READ = {
     "title": "08A - 124 - Sun Path", "artist": "Nova Reef", "genre": "Deep House",
     "initialkey": "08A", "energylevel": "6", "voxlevel": "40", "voxgender": "female",
+    "voxdetector": "rekordbox",
 }
 
 
@@ -123,7 +125,7 @@ def test_the_values_read_are_the_values_written(tmp_path, probes):
     padded = _tagged(probes, tmp_path / "lib", ".mp3", "padded", READINGS["padded"])
     assert setbuilder.read_index_tags(padded) == {
         "title": "03A - 120 - Spaced", "artist": None, "genre": "Disco", "initialkey": None,
-        "energylevel": "7", "voxlevel": None, "voxgender": None,
+        "energylevel": "7", "voxlevel": None, "voxgender": None, "voxdetector": None,
     }
 
 

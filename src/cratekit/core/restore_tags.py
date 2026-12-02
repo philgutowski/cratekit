@@ -1,7 +1,8 @@
 """The files' half of a restore: the tags a session kept (R-1924, U339).
 
 The analyze adopt verb writes each file's title tag and ``initialkey`` beside
-the row's ``Title``, and ``tag set`` each file's genre and its hand mark
+the row's ``Title``, and its ``voxlevel`` and ``voxdetector`` beside the ``vox``
+My Tag (U973), and ``tag set`` each file's genre and its hand mark
 (U1025) beside the row's ``GenreID``; each keeps every old value in its session
 record before the first file is written, under its own key. A restore of that session replaces the
 database, which puts the rows back; this part puts the files back from the same
@@ -43,12 +44,18 @@ from cratekit.core.cause import refuse
 #: session record; ``cratekit.analysis.head_adopt.RECORD_KEY`` is the same name.
 RECORD_KEY = "head_adopt_before"
 
+#: Where ``analyze adopt`` keeps each file's old vocal level and its detector
+#: (U973); ``cratekit.analysis.head_vocal.RECORD_KEY`` is the same name.
+VOCAL_RECORD_KEY = "head_adopt_vocal_before"
+
 #: Where ``tag set`` keeps each file's old genre (U339);
 #: ``cratekit.tagging.genre_set.RECORD_KEY`` is the same name.
 GENRE_RECORD_KEY = "genre_set_before"
 
 #: Every tag a restore puts back, as ``core.tags`` names them.
-FIELDS: tuple[str, ...] = ("title", "initialkey", "genre", "genrehand")
+FIELDS: tuple[str, ...] = (
+    "title", "initialkey", "genre", "genrehand", "voxlevel", "voxdetector",
+)
 
 #: Each record key, the tags its entries keep, and each tag's entry key. THE
 #: TITLE TAG MAY NOT BE KEPT BLANK, since the adopt only adopts a title tag with
@@ -56,6 +63,7 @@ FIELDS: tuple[str, ...] = ("title", "initialkey", "genre", "genrehand")
 _KEPT: Mapping[str, Mapping[str, str]] = {
     RECORD_KEY: {"title": "tag_title", "initialkey": "initialkey"},
     GENRE_RECORD_KEY: {"genre": "genre", "genrehand": "genrehand"},
+    VOCAL_RECORD_KEY: {"voxlevel": "voxlevel", "voxdetector": "voxdetector"},
 }
 
 #: Kept tags an entry may lack: ``tag set`` keeps the genre's hand mark since
@@ -78,6 +86,9 @@ class FileBefore:
     genre: str | None = None
     #: The genre's hand mark (U1025), kept by ``tag set`` beside the genre.
     genrehand: str | None = None
+    #: The vocal level and what scored it (U973), kept by ``analyze adopt``.
+    voxlevel: str | None = None
+    voxdetector: str | None = None
 
     def value(self, name: str) -> str | None:
         return getattr(self, name)
@@ -181,6 +192,8 @@ def _entry(
         initialkey=values.get("initialkey"),
         genre=values.get("genre"),
         genrehand=values.get("genrehand"),
+        voxlevel=values.get("voxlevel"),
+        voxdetector=values.get("voxdetector"),
         session_id=record.session_id,
     )
 
@@ -282,5 +295,5 @@ def put_back(planned: Sequence[FileBefore], *, dry_run: bool = False) -> TagsPut
 
 
 __all__: Sequence[str] = (
-    "FIELDS", "GENRE_RECORD_KEY", "RECORD_KEY", "FileBefore", "TagsPutBack", "befores", "kept_by", "put_back",
+    "FIELDS", "GENRE_RECORD_KEY", "RECORD_KEY", "VOCAL_RECORD_KEY", "FileBefore", "TagsPutBack", "befores", "kept_by", "put_back",
 )

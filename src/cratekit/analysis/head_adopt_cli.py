@@ -26,6 +26,7 @@ from dataclasses import replace
 from typing import Any
 
 from cratekit.analysis import head_adopt as ha
+from cratekit.analysis import head_vocal
 from cratekit.cli import output
 from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
@@ -53,6 +54,18 @@ RECORDS_UNREAD = "adopt-records-unread"
 #: Rows the library scope could not read, said beside the rows it planned (U1018),
 #: never as the empty scope's warning, which a reader takes for nothing planned.
 ROWS_UNREAD = "adopt-rows-unread"
+
+#: rekordbox's vocal reading (U973): rows whose reading was not read, named by
+#: state; rows kept tagged ``vox`` under the cut; rows that clear the cut and do
+#: not gain ``vox``, with why; the rows that gain it, which ``route resort``
+#: files; and rows given ``vox`` that do not read back carrying it.
+VOCAL_UNREAD = "adopt-vocal-unread"
+VOX_UNDER_CUT = "adopt-vox-under-cut"
+VOX_NOT_GAINED = "adopt-vox-not-gained"
+VOX_TO_FILE = "adopt-vox-to-file"
+VOX_NOT_CARRIED = "adopt-vox-not-carried"
+#: The verb that files a row that gained ``vox`` into its genre folder's ``with vox``.
+ROUTE_RESORT = "crate route resort"
 
 #: The refusal over the files that did not take, after the rest landed.
 UNWRITTEN = "analyze-adopt-unwritten"
@@ -95,9 +108,9 @@ def build(parser, entry) -> None:
         default=[],
         metavar="CONTENT_ID",
         help=(
-            "leave this row's title, title tag and key tag as they are whatever "
-            "rekordbox found; repeat it for each row, and give the same rows again "
-            "on the run that applies"
+            "leave this row's title, title tag, key tag, vocal level and vox My Tag "
+            "as they are whatever rekordbox found; repeat it for each row, and give "
+            "the same rows again on the run that applies"
         ),
     )
     parser.set_defaults(_handler=analyze_adopt)
@@ -131,6 +144,8 @@ def _facts(plan: ha.AdoptPlan) -> dict[str, Any]:
         "key_agreement": plan.relations(),
         # THE SIZE OF THE WRITE, read before it is approved (U1018).
         "changes": _changes(plan),
+        # THE VOCAL READING'S FLOOR AND CUT, read before the gate (U973).
+        "vocal": {"strength_floor": plan.vocal_floor, "cut": float(plan.vocal_cut)},
     }
     if plan.leave_unmatched:
         facts["leave_unmatched"] = list(plan.leave_unmatched)
@@ -215,8 +230,46 @@ def _unread(plan: ha.AdoptPlan) -> list[dict[str, str]]:
     return said
 
 
+def _vocals(plan: ha.AdoptPlan) -> list[dict[str, str]]:
+    """The vocal half's warnings (U973): what was not read, kept, not gained and owed."""
+    said = []
+    unread = [item for item in plan.items if item.vocal.action in head_vocal.UNREAD]
+    if unread:
+        said.append(warning(
+            VOCAL_UNREAD,
+            f"{len(unread)} row(s) have no vocal reading of rekordbox's to take, so their "
+            f"vocal level and vox My Tag are left as they are: "
+            + named([f"{_title(item)} ({item.vocal.action})" for item in unread]),
+        ))
+    under = [item for item in plan.items if item.vocal.under_cut]
+    if under:
+        said.append(warning(
+            VOX_UNDER_CUT,
+            f"{len(under)} row(s) carry the vox My Tag and rekordbox's reading is under "
+            f"the cut of {float(plan.vocal_cut):g}; each keeps its tag and its with vox "
+            f"place, since adopt never takes one off: "
+            + named([f"{_title(item)} ({item.vocal.new_voxlevel})" for item in under]),
+        ))
+    missed = [item for item in plan.items if item.vocal.no_vox]
+    if missed:
+        said.append(warning(
+            VOX_NOT_GAINED,
+            f"{len(missed)} row(s) clear rekordbox's vocal cut and are not given the vox "
+            f"My Tag: " + named([f"{_title(item)} ({item.vocal.no_vox})" for item in missed]),
+        ))
+    gaining = [item for item in plan.items if item.vocal.writes and item.vocal.gains_vox]
+    if gaining:
+        said.append(warning(
+            VOX_TO_FILE,
+            f"{len(gaining)} row(s) gain the vox My Tag here and are not yet in their "
+            f"genre folder's with vox; {ROUTE_RESORT} files them: "
+            + named([_title(item) for item in gaining]),
+        ))
+    return said
+
+
 def _advisories(plan: ha.AdoptPlan) -> list[dict[str, str]]:
-    return [*_unread(plan), *_left(plan), *_half(plan), *_unmatched(plan)]
+    return [*_unread(plan), *_left(plan), *_half(plan), *_unmatched(plan), *_vocals(plan)]
 
 
 def _nothing(plan: ha.AdoptPlan) -> dict[str, str]:
@@ -235,17 +288,36 @@ def _nothing(plan: ha.AdoptPlan) -> dict[str, str]:
 def _written(plan: ha.AdoptPlan, written: ha.Written) -> dict[str, str]:
     files = written.files
     landed = frozenset(files.read_back)
-    stamped = sum(1 for item in plan.writes if item.action == ha.STAMPED and item.content_id in landed)
+    writes = [item for item in plan.writes if item.content_id in landed]
+    stamped = sum(1 for item in writes if item.action == ha.STAMPED)
+    heads = sum(1 for item in writes if item.writes_head)
+    levels = sum(1 for item in writes if item.vocal.writes_file)
     return warning(
         HEADS_WRITTEN,
-        f"{len(files.read_back)} file(s) carry rekordbox's key and tempo in their title "
+        f"{heads} file(s) carry rekordbox's key and tempo in their title "
         f"tag and key tag, read back, {stamped} of them a title that had no head, and "
         f"{written.written} row(s) in their title, "
         f"{written.read_back} read back from the database as written, the title and no "
-        f"other column; no file is renamed; a restore of session "
-        f"{written.session_id} puts the rows back and each file's old title tag and "
-        f"key tag, which its record keeps",
+        f"other column; {levels} file(s) carry rekordbox's vocal level, read back, and "
+        f"{written.vox_written} row(s) gained the vox My Tag; no file is renamed; a "
+        f"restore of session {written.session_id} puts the rows back and each file's "
+        f"old title tag and key tag, and its old vocal level, which its record keeps, "
+        f"and the My Tags with the rows",
     )
+
+
+def _not_carried(plan: ha.AdoptPlan, written: ha.Written) -> list[dict[str, str]]:
+    """The rows given ``vox`` that the read back does not find carrying it."""
+    if not written.vox_missing:
+        return []
+    titles = {item.content_id: _title(item) for item in plan.items}
+    return [warning(
+        VOX_NOT_CARRIED,
+        f"{len(written.vox_missing)} row(s) given the vox My Tag do not read back "
+        f"carrying it, as adoption reads it, so {ROUTE_RESORT} will not file them; "
+        f"check the Vocals category in rekordbox: "
+        + named([titles.get(one, one) for one in written.vox_missing]),
+    )]
 
 
 def _unwritten(plan: ha.AdoptPlan, written: ha.Written) -> str:
@@ -362,6 +434,8 @@ def analyze_adopt(ctx) -> Envelope:
         said=lambda written: _written(plan, written),
     )
     written = held.get("written")
+    if written is not None and written.vox_missing:
+        answered = replace(answered, warnings=[*answered.warnings, *_not_carried(plan, written)])
     if written is None or not (written.files.failed or written.files.wrong):
         return answered
     # A PARTIAL APPLY REFUSES, THROUGH ``from_cause``, the one boundary where a
@@ -380,6 +454,7 @@ def analyze_adopt(ctx) -> Envelope:
 
 __all__ = [
     "CONFIRM_GATE", "HALF_READ", "HEADS_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
+    "ROUTE_RESORT", "VOCAL_UNREAD", "VOX_NOT_CARRIED", "VOX_NOT_GAINED", "VOX_TO_FILE", "VOX_UNDER_CUT",
     "RECORDS_UNREAD", "ROWS_LEFT", "ROWS_UNREAD", "SCOPE_EMPTY", "UNWRITTEN", "analyze_adopt",
     "apply_plan", "build", "read_plan", "scope_and_plan",
 ]

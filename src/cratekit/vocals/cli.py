@@ -269,7 +269,9 @@ def handle(job, item, cfg) -> jobs.Produced:
     path = _item_path(job, item)
     _require_extra()
     _bind_defaults()
-    previous_level = tags.read_vox_from_file(path)
+    from cratekit.write import metadata_cli
+
+    previous_level, previous_detector = metadata_cli.read_vocal_level(path)
     previous_gender = tags.read_voxgender_from_file(path)
     previous_conf = analysis_cli.as_level(tags.read_tag(path, "voxgenderconf"))
     scored = scoring.analyse({"path": str(path)})
@@ -294,11 +296,23 @@ def handle(job, item, cfg) -> jobs.Produced:
     gender = scored.get("voxgender")
     conf = scored.get("voxgenderconf")
     written = False
-    if (previous_level, previous_gender, previous_conf) != (level, gender, conf):
+    if (previous_level, previous_gender, previous_conf, previous_detector) != (
+        level, gender, conf, None
+    ):
         _write_or_refuse(
             path,
             {"voxlevel": level, "voxgender": gender, "voxgenderconf": conf},
         )
+        # THE LEVEL IS THE MODEL'S NOW (U973): a detector left naming rekordbox
+        # would hold it to rekordbox's cut. ``analyze adopt`` takes rekordbox's back.
+        if previous_detector is not None and not metadata_cli.mark_model_scored(path):
+            raise refuse(
+                "analysis-write-failed",
+                f"the vocal scores were written onto {path.name} and the tag naming "
+                f"rekordbox as their detector could not be taken off",
+                origin=_ORIGIN,
+                detail={"path": str(path), "stage": "tags", "kind": "voxdetector"},
+            )
         written = True
     return artifacts.produced(
         cfg,

@@ -589,7 +589,7 @@ def _plan_genre(
         else:
             moved = rebuild.Truth(
                 location=str(path), genre=genre, energy=energy, voxlevel=truth.voxlevel,
-                second_genre=second,
+                second_genre=second, voxdetector=truth.voxdetector,
             )
             moves = _refile(
                 db, declared, tree, routed, decision.content_id, moved, vocal_threshold,
@@ -698,7 +698,7 @@ def plan_band_moves(
         level = target[1]
         moved = rebuild.Truth(
             location=str(move.path), genre=truth.genre, energy=level, voxlevel=truth.voxlevel,
-            second_genre=truth.second_genre,
+            second_genre=truth.second_genre, voxdetector=truth.voxdetector,
         )
         found[move.content_id] = Change(
             move.content_id, move.shown, BAND, move.shown, str(move.path),

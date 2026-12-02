@@ -21,7 +21,7 @@ from cratekit.analysis.cli import (
     _require_heavy,
 )
 from cratekit.cli.output import Envelope, load_config
-from cratekit.core import config, jobs, tags
+from cratekit.core import config, jobs
 from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
 
@@ -169,10 +169,14 @@ def _calibrate_energy(
 def _calibrate_vocals(
     cfg: config.Config, folder: Path, paths: list[Path], left_out: int = 0
 ) -> dict[str, str | None]:
+    from cratekit.write import metadata_cli
+
+    # THE MODEL'S CUT IS FITTED ON THE MODEL'S LEVELS: a level rekordbox scored
+    # (U973) is held to rekordbox's own cut and never moves this one.
     scores = [
         float(level)
-        for level in (tags.read_vox_from_file(path) for path in paths)
-        if level is not None
+        for level, detector in (metadata_cli.read_vocal_level(path) for path in paths)
+        if level is not None and detector != metadata_cli.DETECTOR_REKORDBOX
     ]
     if not scores:
         return _check(
