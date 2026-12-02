@@ -374,6 +374,13 @@ $("#quick-undo-button").addEventListener("click", () => {
 
 /** Record an answer and count it for the Stats sheet (U1048). */
 function give(track, kind, value = "") {
+  // A second vocals, energy or genre answer replaces an unsent one in the outbox,
+  // so the one it replaces is taken off the tally first.
+  if (!SWIPES.includes(kind)) {
+    for (const one of outbox.items) {
+      if (!one.sent && one.answer.content_id === track.content_id && one.answer.kind === kind) stats.untake(one.answer);
+    }
+  }
   const given = outbox.add(track, kind, value);
   stats.take(given, track);
   return given;
@@ -931,7 +938,9 @@ function renderStatus(fresh = statusFresh) {
 // the Stats button carries a dot while the Mac waits on something.
 function renderMacStats() {
   const element = $("#mac-status");
-  $("#stats-button").dataset.waiting = element.hidden ? "false" : element.dataset.waiting;
+  // A wait of this phone's own answers, or this phone's own Approve refused (U1010).
+  const refused = Boolean(heldStatus && heldStatus.facts.refused && waitFor(heldStatus.facts.reason));
+  $("#stats-button").dataset.waiting = String(!element.hidden && (element.dataset.waiting === "true" || refused));
   $("#stats-mac").textContent = element.hidden ? "Not heard from yet" : element.textContent;
   const last = heldStatus ? lastLine(heldStatus.facts.last_apply, Date.now()) : "";
   $("#stats-last").textContent = last && !element.textContent.startsWith(last) ? `Last sync: ${last}` : "";
@@ -943,7 +952,8 @@ function size(bytes) {
 }
 
 async function loadStats() {
-  renderMacStats();
+  // Read afresh, so "ago" is said from now in both of the Mac card's lines.
+  renderStatus();
   renderSifting();
   renderRemovals(null);
   renderStorage();
@@ -954,7 +964,9 @@ async function loadStats() {
     stats.keepRemovals(remove, Date.now());
     renderRemovals({ remove, fresh: true });
   } catch (failure) {
-    renderRemovals({ failed: failure && failure.status === 503 ? "rekordbox is open on the Mac" : "the Mac did not answer" });
+    // The Mac's own words where it answered (rekordbox open, no database), else no answer.
+    const said = failure && failure.status && failure.message ? String(failure.message).replace(/\.$/, "") : "";
+    renderRemovals({ failed: said || "the Mac did not answer" });
   }
 }
 
@@ -985,7 +997,7 @@ function renderRemovals(macRead) {
   const atMac = macRead && macRead.fresh ? macRead.remove : kept ? kept.remove : null;
   const box = $(".removal");
   box.dataset.known = String(atMac !== null);
-  $("#removal-total").textContent = String(onPhone + (atMac || 0)) + (atMac === null ? "+" : "");
+  $("#removal-total").textContent = atMac !== null ? String(onPhone + atMac) : onPhone ? `${onPhone}+` : "?";
   const whole = Math.max(1, onPhone + (atMac || 0));
   $(".split-phone").style.flex = `${onPhone} 0 0`;
   $(".split-mac").style.flex = `${atMac === null ? whole : atMac} 0 0`;
@@ -1107,7 +1119,7 @@ $("#approve-button").addEventListener("click", async () => {
   } catch (error) {
     if (error.status !== 401) toast(error.message);
     if (error.code === "approval-waits" && waitFor(error.reason) && heldStatus) {
-      // The Mac's rules refused: the status line says why until the next status
+      // The Mac's rules refused: the line in Stats and the dot on the Stats button (U1048) say why until the next status
       // read after the next sync, since with applying on its own off nothing on
       // the Mac lifts that wait. The counts wait for that read too.
       heldStatus = { facts: { ...heldStatus.facts, reason: error.reason, applying: false, refused: true }, readAt: Date.now() };

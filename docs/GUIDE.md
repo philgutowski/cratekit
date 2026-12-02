@@ -2075,10 +2075,12 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   The menu bar app runs it when rekordbox quits (U1012). It shares no lock
   with a service's run in another process. The database's write lock and the
   replan at the gate keep two runs from writing the same plan.
-- **The Mac's status on the phone.** Above the card the phone shows one line
-  about the Mac, read at start, after each sync and when the connection comes
-  back: `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
-  many of this phone's answers wait and on what, with an accent dot (`3
+- **The Mac's status on the phone.** The phone reads one line about the Mac
+  at start, after each sync and when the connection comes back, and shows it
+  in the Stats sheet's The Mac card; on the swipe screen it shows only beside
+  an Approve, and while the Mac waits on something a dot on the Stats button
+  says so (U1048). The line reads `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
+  many of this phone's answers wait and on what (`3
   answers waiting until rekordbox is closed`, `3 answers waiting for a fresh
   backup`, `3 answers waiting on the Mac` when a person is needed, and `3
   answers waiting for your OK` only while an Approve is offered, said only
@@ -2110,7 +2112,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   write refuse and write nothing (one
   that stops the run after rows have left is kept as partly applied, as for a
   sync, and the next apply finishes the rest), and
-  the status line says what the answers wait on (`3 answers waiting until
+  the status line in Stats, with the dot on the Stats button, says what the answers wait on (`3 answers waiting until
   rekordbox is closed`, `Waiting until rekordbox is closed on the Mac` with
   none of its own, or for the volume away or a failed rehearsal `3 answers
   waiting on the Mac`) until the phone
@@ -2162,9 +2164,20 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   dislike, which the Mac stores, lists and acts on as before (U1021).
 - **Undo a Delete at once.** After a Delete, an Undo shows for five seconds;
   a tap puts the same track back on top and the Mac never sees the Delete.
-  The next swipe, the five seconds ending, or opening History, the source or
-  the genres dismisses it; History's Undo still takes the Delete back
+  The next swipe, the five seconds ending, or opening History, Stats, the
+  source or the genres dismisses it; History's Undo still takes the Delete back
   while it waits.
+- **Stats** (U1048). The chart button at the top left opens Stats, which
+  reads offline: the Deletes waiting to be removed, those still on the phone
+  and those at the Mac's apply gate (the last count read is kept and shown
+  with its age; a count the Mac could not give is said as unknown, never as
+  nothing); the Mac's status line and the last sync; a ring of Keep, Delete,
+  Skip and Favourite and the swipes on each of the last 14 days; the energy,
+  vocals and genre answers given; and the storage Sift holds, its clips and
+  the tracks ready offline against what the browser allows it. The counts are
+  kept on the phone as answers are given and taken back, so a phone whose
+  storage was cleared starts them again. With the status line in Stats, the
+  card on the swipe screen takes its room and frames the cover more thinly.
 - **Pause.** The button beside History pauses the clip and holds the pause
   across tracks until it is tapped again; the lock screen's controls do the
   same, and the lock screen's play plays even while the app is put away.

@@ -10,6 +10,11 @@ export const REMOVALS_KEY = "swipe.removals";
 export const DAYS_SHOWN = 14;
 /** How many tracks' vocals, energy and genre answers are kept, the oldest dropped first. */
 export const TRACKS_MAX = 3000;
+/** How many answers of one kind are kept per track, so an undo can bring back the one before. */
+export const ANSWERS_KEPT = 4;
+/** How many swipes' days are kept by answer id, so an undo finds its day after the phone's
+ * time zone changed (a flight); only an unsent answer can be undone, so a few hundred is ample. */
+export const SWIPE_DAYS_MAX = 500;
 /** How many genres the genre bars show. */
 export const GENRES_SHOWN = 5;
 
@@ -28,7 +33,7 @@ export function dayKey(when) {
 }
 
 function fresh(now = new Date()) {
-  return { since: now.toISOString(), days: {}, tracks: {} };
+  return { since: now.toISOString(), days: {}, tracks: {}, swipeDays: {} };
 }
 
 /** The tally kept, or a new one where none is kept or it cannot be read. */
@@ -36,7 +41,10 @@ export function readTally(storage = globalThis.localStorage) {
   try {
     const held = JSON.parse(storage.getItem(TALLY_KEY) || "null");
     if (held && typeof held.since === "string" && held.days && typeof held.days === "object"
-      && held.tracks && typeof held.tracks === "object") return held;
+      && held.tracks && typeof held.tracks === "object") {
+      if (!held.swipeDays || typeof held.swipeDays !== "object") held.swipeDays = {};
+      return held;
+    }
   } catch { /* none kept, or unreadable */ }
   return fresh();
 }
@@ -57,13 +65,22 @@ export function take(answer, track = {}, storage = globalThis.localStorage) {
     if (!key) return false;
     const day = tally.days[key] || (tally.days[key] = {});
     day[answer.kind] = (day[answer.kind] || 0) + 1;
+    if (answer.id) {
+      tally.swipeDays[String(answer.id)] = key;
+      const ids = Object.keys(tally.swipeDays);
+      for (const old of ids.slice(0, Math.max(0, ids.length - SWIPE_DAYS_MAX))) delete tally.swipeDays[old];
+    }
   } else if (JUDGED.includes(answer.kind)) {
     const key = trackKey(answer.content_id);
     const row = tally.tracks[key] || {};
     delete tally.tracks[key];
     const value = answer.kind === "genre" && answer.value === "verified" ? String(track.genre || "") : String(answer.value || "");
     if (!value) return false;
-    row[answer.kind] = value;
+    // Each kind keeps its last few answers, newest last, by answer id: an undo
+    // takes off only its own, and the one before it counts again.
+    const given = (Array.isArray(row[answer.kind]) ? row[answer.kind] : []).filter((one) => one[0] !== String(answer.id || ""));
+    given.push([String(answer.id || ""), value]);
+    row[answer.kind] = given.slice(-ANSWERS_KEPT);
     tally.tracks[key] = row;
     const keys = Object.keys(tally.tracks);
     for (const old of keys.slice(0, Math.max(0, keys.length - TRACKS_MAX))) delete tally.tracks[old];
@@ -77,13 +94,17 @@ export function take(answer, track = {}, storage = globalThis.localStorage) {
 export function untake(answer, storage = globalThis.localStorage) {
   const tally = readTally(storage);
   if (SWIPE_KINDS.includes(answer.kind)) {
-    const day = tally.days[dayKey(answer.phone_time)];
+    const id = String(answer.id || "");
+    const day = tally.days[tally.swipeDays[id] || dayKey(answer.phone_time)];
+    delete tally.swipeDays[id];
     if (!day || !day[answer.kind]) return false;
     day[answer.kind] -= 1;
   } else if (JUDGED.includes(answer.kind)) {
     const row = tally.tracks[trackKey(answer.content_id)];
-    if (!row || row[answer.kind] === undefined) return false;
-    delete row[answer.kind];
+    const given = row && Array.isArray(row[answer.kind]) ? row[answer.kind] : [];
+    const kept = given.filter((one) => one[0] !== String(answer.id || ""));
+    if (kept.length === given.length) return false;
+    if (kept.length) row[answer.kind] = kept; else delete row[answer.kind];
     if (!Object.keys(row).length) delete tally.tracks[trackKey(answer.content_id)];
   } else {
     return false;
@@ -116,10 +137,14 @@ export function summary(tally, now = new Date()) {
   const energy = { low: 0, medium: 0, high: 0 };
   const vocals = { yes: 0, no: 0 };
   const genres = new Map();
+  const last = (given) => (Array.isArray(given) && given.length ? given[given.length - 1][1] : "");
   for (const row of Object.values(tally.tracks)) {
-    if (row.energy in energy) energy[row.energy] += 1;
-    if (row.vocals in vocals) vocals[row.vocals] += 1;
-    if (row.genre) genres.set(row.genre, (genres.get(row.genre) || 0) + 1);
+    const band = last(row.energy);
+    const sung = last(row.vocals);
+    const genre = last(row.genre);
+    if (band in energy) energy[band] += 1;
+    if (sung in vocals) vocals[sung] += 1;
+    if (genre) genres.set(genre, (genres.get(genre) || 0) + 1);
   }
   const topGenres = [...genres].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, GENRES_SHOWN);
   return { kinds, sifted, days, today: days[days.length - 1].total,

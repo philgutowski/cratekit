@@ -177,7 +177,7 @@ class Fake {
     if (url.pathname === "/api/v1/status") return json(200, { version: 1, ...this.status });
     if (url.pathname === "/api/v1/approval") {
       // U1048: an approval read the Mac refuses, as with rekordbox open.
-      if (this.approvalRefused) return json(this.approvalRefused, { version: 1, error: { code: "rekordbox-open", message: "rekordbox is open" } });
+      if (this.approvalRefused) return json(this.approvalRefused, { version: 1, error: { code: "rekordbox-open", message: this.approvalMessage || "rekordbox is open on the Mac" } });
       return json(200, { version: 1, ...this.approval });
     }
     if (url.pathname === "/api/v1/approve") {
@@ -785,6 +785,8 @@ const scenarios = {
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#mac-status").textContent
       === "2 answers waiting until rekordbox is closed" && document.querySelector("#approval").hidden);
+    // U1048: the deck shows no line now, so the refusal's wait is a dot on the Stats button.
+    assert.equal(await page.$eval("#stats-button", (el) => el.dataset.waiting), "true", "a refused Approve's wait keeps the dot");
     // The next sync reads the status and the counts again.
     await swipe(page, "like");
     await send(page);
@@ -2429,6 +2431,10 @@ const scenarios = {
     // The deck shows no status line now; the Stats button carries it.
     assert.equal(await page.$eval("#notice", (el) => getComputedStyle(el).display), "none", "no status line on the deck");
     await page.click("#energy-high");
+    await page.click("#vocals-yes");
+    await page.click("#vocals-no");
+    const verified = await page.evaluate(() => document.querySelector("#genre-label").textContent);
+    await page.click("#genre-verify");
     await swipe(page, "like");
     await swipe(page, "like");
     await swipe(page, "dislike");
@@ -2452,6 +2458,8 @@ const scenarios = {
       today: document.querySelector("#swipe-days .day:last-of-type").dataset.total,
       days: document.querySelectorAll("#swipe-days .day").length,
       energy: [...document.querySelectorAll("#energy-meters .meter")].map((m) => [m.querySelector(".meter-label").textContent, m.querySelector(".meter-value").textContent]),
+      vocals: [...document.querySelectorAll("#vocal-meters .meter")].map((m) => [m.querySelector(".meter-label").textContent, m.querySelector(".meter-value").textContent]),
+      genres: [...document.querySelectorAll("#genre-meters .meter")].map((m) => [m.querySelector(".meter-label").textContent, m.querySelector(".meter-value").textContent]),
       total: document.querySelector("#removal-total").textContent,
       phone: document.querySelector("#removal-phone").textContent,
       mac: document.querySelector("#removal-mac").textContent,
@@ -2466,6 +2474,8 @@ const scenarios = {
     assert.equal(shown.days, 14, "fourteen days of bars");
     assert.equal(shown.today, "5", "today's bar holds today's swipes");
     assert.deepEqual(shown.energy, [["Low", "0"], ["Med", "0"], ["High", "1"]], "the energy answer counted");
+    assert.deepEqual(shown.vocals, [["Vocals", "0"], ["No vocals", "1"]], "a second vocals answer replaces the first");
+    assert.deepEqual(shown.genres, [[verified, "1"]], "a verified genre counts as the track's genre");
     assert.match(shown.phone, /^[01] Deletes? on this phone/, "the unsent Deletes are counted on the phone");
     const onPhone = Number(shown.phone.split(" ")[0]);
     assert.equal(shown.total, String(onPhone + 7), "the total adds the phone's and the Mac's");
@@ -2493,7 +2503,22 @@ const scenarios = {
     await page.waitForFunction(() => /unknown/.test(document.querySelector("#removal-mac").textContent));
     shown = await read();
     assert.match(shown.mac, /rekordbox is open on the Mac/);
-    assert.ok(shown.total.endsWith("+"), "an unknown Mac count is never shown as nothing");
+    assert.match(shown.total, /^(\d+\+|\?)$/, "an unknown Mac count is never shown as nothing");
+    // Any other refusal says the Mac's own words, never rekordbox.
+    await page.click("#screen-stats .close");
+    fake.approvalMessage = "there is no rekordbox database";
+    await page.click("#stats-button");
+    await page.waitForFunction(() => /no rekordbox database/.test(document.querySelector("#removal-mac").textContent));
+    fake.approvalRefused = 0;
+    await page.click("#screen-stats .close");
+    // History's Undo of a Delete takes it off today's count.
+    await swipe(page, "dislike");
+    await page.click("#history-button");
+    await page.waitForFunction(() => document.querySelector("#history-list .undo"));
+    await page.click("#history-list .undo");
+    await page.click("#screen-history .close");
+    await page.click("#stats-button");
+    await page.waitForFunction(() => document.querySelector("#swipe-legend li[data-kind=dislike] strong").textContent === "1");
     await page.click("#screen-stats .close");
     await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "deck");
     return page;
@@ -2530,11 +2555,26 @@ const scenarios = {
       stats.take({ kind: "genre", value: "verified", content_id: "9" }, { genre: "Techno" }, storage);
       for (let i = 0; i < stats.TRACKS_MAX + 5; i += 1) stats.take({ kind: "energy", value: "low", content_id: String(1000 + i) }, {}, storage);
       const tally = stats.readTally(storage);
-      return { yesterday: afterUndo.days[12].total, today: afterUndo.today, kept: Object.keys(tally.tracks).length,
+      // A swipe's undo finds the day it was counted on even when its time reads as another day
+      // (the phone's time zone changed on a flight).
+      stats.take({ kind: "skip", id: "s1", phone_time: yesterday, content_id: "3" }, {}, storage);
+      stats.untake({ kind: "skip", id: "s1", phone_time: new Date().toISOString(), content_id: "3" }, storage);
+      const movedUndo = stats.summary(stats.readTally(storage)).days[12].byKind.skip;
+      // An undone answer takes off only its own, and the one before counts again.
+      stats.take({ kind: "vocals", id: "a", value: "yes", content_id: "5" }, {}, storage);
+      stats.take({ kind: "vocals", id: "b", value: "no", content_id: "5" }, {}, storage);
+      stats.untake({ kind: "vocals", id: "b", value: "no", content_id: "5" }, storage);
+      const restored = stats.summary(stats.readTally(storage)).vocals;
+      stats.untake({ kind: "vocals", id: "zz", value: "yes", content_id: "5" }, storage);
+      const untouched = stats.summary(stats.readTally(storage)).vocals;
+      return { movedUndo, restored, untouched, yesterday: afterUndo.days[12].total, today: afterUndo.today, kept: Object.keys(tally.tracks).length,
         genreGone: !("t9" in tally.tracks), newest: `t${1000 + stats.TRACKS_MAX + 4}` in tally.tracks, max: stats.TRACKS_MAX,
         key: stats.dayKey(new Date(2026, 11, 4, 23, 30)) };
     });
     assert.equal(result.yesterday, 0, "the undo came off the day it was given");
+    assert.equal(result.movedUndo, 0, "the undo found the day the swipe was counted on");
+    assert.deepEqual(result.restored, { yes: 1, no: 0 }, "the answer before an undone one counts again");
+    assert.deepEqual(result.untouched, { yes: 1, no: 0 }, "an undo of another answer leaves this one");
     assert.equal(result.today, 1);
     assert.equal(result.kept, result.max, "the tracks kept are capped");
     assert.ok(result.genreGone && result.newest, "the oldest are dropped first");
