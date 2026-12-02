@@ -2854,3 +2854,92 @@ is lost.
 **Measured cost.** Phillip saw no menu bar icon after the app was reopened; the session read its position, x 814 of 1512. The app's every line is reachable only once other status items are hidden or quit.
 
 **Closes when:** the app's documentation names the notch and the remedy (fewer status items, or a menu bar manager), or the app offers another way in, such as a window opened from the Dock or a shortcut. Ledger only: a placement fact of macOS with a known remedy.
+
+---
+
+## R-2478. A recording tombstoned with its head before U1050 and again after holds two records, and lifting it takes two revokes
+
+**Found:** at the review of #1320, U1050, 2026-12-02.
+
+**The mechanism.** A record written with its head before U1050 keeps its own
+identifier, folded on read; a deletion of the same recording after U1050
+writes a second record under the headless identity. The consult names the
+newer record, and revoking it leaves the older one suppressing the listing.
+
+**Measured cost.** Driven by the round one review: after revoking the named
+record, the listing was still suppressed, reported under the older record's
+identifier. A second `tombstone list --revoke` lifts it; nothing false is
+reported. The sitting 115 metronome is this shape if it is removed again.
+
+**Closes when:** a revoke lifts every record the fold maps to the same
+headless identity, or the old records are rewritten. Ledger only.
+
+---
+
+## R-2479. The head fold reads only a leading spaced head, so an old tombstone with a head at its end or written without spaces still suppresses nothing
+
+**Found:** at the review of #1320, U1050, 2026-12-02.
+
+**The mechanism.** U1050's recorder and its fold of records written before it
+read only the leading head (`naming.split_head` under the library's
+template), the one the landing writes. A record whose title carried a head at
+its end (`Strobe - 08A - 128`), or a head without spaces (`08A-128-Strobe`)
+followed by a composed version, is not folded, so its listing is not
+suppressed.
+
+**Measured cost.** Driven by the round one review on store records of both
+shapes: the listing `Strobe (Extended Mix)` was not suppressed. No producer of
+either shape in a rekordbox Title was measured; the landing writes the leading
+spaced form. Reading heads at both ends instead cut a title that only ends
+like a head (`Area 51 - 9B - 140`) and withheld another recording, which is why
+the round one fix read the leading head only.
+
+**Closes when:** a live library row of either shape is measured, and the fold
+reads it without cutting a title that is not a head. Ledger only.
+
+---
+
+## R-2480. The tombstone identity stamp does not measure the configured lossy marker, so a marker edited between runs hides a deletion from a resumed run
+
+**Found:** at the review of #1320, U1050, 2026-12-02.
+
+**The mechanism.** From U1050 the recorder reads the head off by the library's
+declared template, which includes `naming.lossy_marker`. `identity_scheme`
+measures the composition rules on the plain template, so a changed marker
+composes a different identity for a marked row under the same stamp, and
+`tombstone_predicate` asks by identity rather than by the row.
+
+**Measured cost.** Driven by the round one review: a row recorded under the
+marker `[MP3]` is known to the predicate, and under a configuration whose
+marker is `[LQ]` the stamp is unchanged and the predicate says not recorded.
+`_settle_a_confirmed_absence` would then write a second record and warn that
+nothing was moved to the Trash. The producer is a person editing the marker
+between a run that trashed and its resume; not driven through a verb.
+
+**Closes when:** the stamp includes the configured template, or the predicate
+also asks by the row for a marked title. Ledger only.
+
+---
+
+## R-2481. The label verbs ask the tombstone store without the head fold, so a track removed with its head before U1050 stays on its year playlist
+
+**Found:** at the review of #1320, U1050, 2026-12-02.
+
+**The mechanism.** U1050 folds the `KEY - BPM` head off a tombstone written
+before it inside `acquire.match_cli.suppression_view`, the one view every
+acquisition pass builds. `label.tombstoned.Tombstoned` and the label sweep's
+suppression reader build their own consult from the store's identifiers and
+do not fold, so a record written with its head before U1050 answers no label
+question. Records written from U1050 on carry the headless title and are
+answered there too.
+
+**Measured cost.** Driven by the round one review on a store record
+`04A - 122 - Iron Lake`: the acquisition view suppressed `Iron Lake`, and
+`Tombstoned` and the sweep reader both answered not removed. Not a regression,
+since `main` missed these too. The whole `label playlists` or `label sweep`
+verb was not driven over such a record, and whether a label catalogue lists
+one of the live library's old removals is unmeasured.
+
+**Closes when:** the label consults ask through the same view as acquisition,
+the one shared reader R-1530 asks for, or the old records are rewritten. Ledger
+only.
