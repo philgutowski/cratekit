@@ -453,7 +453,8 @@ def test_the_swipe_screen_holds_no_approval_and_the_cache_moved_for_u1053() -> N
     automatic Approve starts off, and the installed app updates.
 
     The behaviour is held by the browser scenarios ``auto_approve``, ``auto_approve_refused``,
-    ``auto_approve_never_removes``, ``auto_approve_offline`` and ``cover_size``.
+    ``auto_approve_never_removes``, ``auto_approve_offline``, ``auto_approve_closed_midflight``,
+    ``auto_approve_overlapping_reads`` and ``cover_size``.
     """
     page = (WEB / "index.html").read_text(encoding="utf-8")
     deck = page.split('<section id="screen-deck"', 1)[1].split("</section>", 1)[0]

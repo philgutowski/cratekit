@@ -2117,7 +2117,9 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   card kept on the phone across a close and reopen, is off until the person
   holding the phone turns it on; on, the phone sends that same Approve with no
   tap at each status read that offers counts, once per digest, a refused digest
-  again only from a later status read, and never from the read an Approve itself
+  again only from a later status read (one whose reply it never read, the app
+  closed while the Mac ran it, at the first read after a reopen, where the
+  Mac's lock and digest refuse a plan already applied), and never from the read an Approve itself
   asked for, so it never loops; it shows the last Approve's outcome or refusal,
   in the Mac's words, under the switch. Off, the counts and Approve wait for a
   tap. Approve
