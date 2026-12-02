@@ -47,6 +47,7 @@
         <span id="start-title" class="display">Tap to listen</span>
         <span class="lede">Swipe right to keep, left to delete, down to skip, up to favourite.</span>
       </button>
+      <p id="tab-note" class="quiet tab-note" role="status" hidden></p>
     </section>
 
     <section id="screen-deck" class="screen deck" aria-label="Track">
@@ -73,6 +74,7 @@
         </article>
         <div id="quick-undo" class="quick-undo" role="status" hidden><span>Deleted</span><button id="quick-undo-button" type="button">Undo</button></div>
         <div id="deck-loading" class="deck-note" hidden><span class="spinner" aria-hidden="true"></span><p>Loading the next tracks</p><p id="deck-error" class="quiet"></p></div>
+        <div id="deck-unsaved" class="deck-note" role="alert" hidden><p id="unsaved-line"></p><button id="unsaved-retry" class="ghost" type="button">Try again</button></div>
         <div id="deck-empty" class="deck-note" hidden>
           <p class="display small">Nothing left here</p>
           <p class="quiet">Every track from this source is answered or waiting.</p>
@@ -134,6 +136,7 @@
         <button id="pack-fill" class="choice" type="button"><strong>Fill now</strong><small>Keep the app open until Packing gives way to Ready offline</small></button>
         <p id="storage-note" class="quiet" role="status"></p>
         <p class="section-label">Answers</p>
+        <p id="unsent-note" class="quiet" role="status"></p>
         <ul id="history-list" class="history"></ul>
         <p id="history-note" class="quiet"></p>
       </div>

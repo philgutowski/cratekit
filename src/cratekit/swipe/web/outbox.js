@@ -4,6 +4,11 @@
 // and apart from the pack (pack.js), so clearing the clips loses no answer. While
 // the browser says it is offline nothing is sent, so an answer given offline stays
 // the phone's, and undoable, until the phone next reaches the Mac.
+//
+// Kept twice (U1042): every save writes localStorage and this file's own IndexedDB
+// database together, and a start reads the union of both by answer id, so one store
+// cleared or failing loses nothing the other holds. An answer neither store took is
+// counted as unsaved, and the deck stops dealing while any is.
 
 import * as api from "./api.js";
 
@@ -12,6 +17,10 @@ export const HOLD_MS = 10000;
  * it offers to take back has not been sent while it shows. */
 export const QUICK_UNDO_MS = 5000;
 const KEY = "swipe.outbox";
+/** The outbox's own IndexedDB database, apart from the pack's swipe-pack. */
+export const DB_NAME = "swipe-outbox";
+const DB_STORE = "outbox";
+const DB_KEY = "items";
 const RETRY_MS = 5000;
 /** The most answers one send carries: a flight's worth sent whole would pass the
  * Mac's body limit, so the rest follow at once in sends of this size. */
@@ -31,6 +40,14 @@ export class Outbox {
     this.onReadBack = onReadBack;
     this.hold = hold;
     this.items = load();
+    // Answer ids a store has taken: whatever localStorage took last, and what the
+    // last IndexedDB write that succeeded held.
+    this.lsSaved = new Set(this.items.map((one) => one.answer.id));
+    this.dbSaved = new Set();
+    this.dbWrites = 0;
+    this.db = openDb();
+    // The second store is read, and merged in, before anything is written to it.
+    this.ready = this.merge();
     this.sending = null;
     this.timer = null;
     this.results = [];
@@ -88,8 +105,58 @@ export class Outbox {
   /** Answers still to reach the Mac, a refused one aside. */
   pending() { return this.items.filter((one) => !one.refused); }
 
+  /** Answers neither store holds: while any is, nothing more may be answered. */
+  unsaved() {
+    return this.items.filter((one) => !this.lsSaved.has(one.answer.id) && !this.dbSaved.has(one.answer.id)).length;
+  }
+
+  /** Whether an IndexedDB write is still under way, so an unsaved count may yet clear. */
+  saving() { return this.dbWrites > 0; }
+
+  /** Write both stores with the answers as they stand. */
   save() {
-    try { localStorage.setItem(KEY, JSON.stringify(this.items)); } catch { /* held in memory */ }
+    const snapshot = this.items.slice();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(snapshot));
+      this.lsSaved = new Set(snapshot.map((one) => one.answer.id));
+    } catch {
+      // Refused (full, or a private tab): localStorage keeps what it last took, and
+      // only IndexedDB can hold the rest.
+    }
+    this.dbWrites += 1;
+    // Chained, so the writes land in order and never before the start's read, and
+    // each writes the answers as they stand when it runs, the start's merge included.
+    this.ready = this.ready.then(async () => {
+      const now = this.items.slice();
+      const ok = await writeDb(this.db, JSON.stringify(now));
+      // A failed write leaves the database as it last committed.
+      if (ok) this.dbSaved = new Set(now.map((one) => one.answer.id));
+    }).finally(() => {
+      this.dbWrites -= 1;
+      this.onChange();
+    });
+    this.onChange();
+    this.schedule();
+  }
+
+  /** On start: the answers only IndexedDB holds join those localStorage held, by id,
+   * and both stores are written with the union. */
+  async merge() {
+    const stored = await readDb(this.db);
+    const have = new Set(this.items.map((one) => one.answer.id));
+    const missing = stored.filter((one) => !have.has(one.answer.id));
+    // Sent ones go out again at once; an unsent one keeps its place in the hold.
+    if (missing.length) this.items = [...missing, ...this.items];
+    const text = JSON.stringify(this.items);
+    try {
+      if (missing.length) localStorage.setItem(KEY, text);
+      this.lsSaved = new Set(this.items.map((one) => one.answer.id));
+    } catch { /* localStorage keeps what it held */ }
+    this.dbSaved = new Set(stored.map((one) => one.answer.id));
+    if (missing.length || stored.length !== this.items.length) {
+      const now = this.items.slice();
+      if (await writeDb(this.db, JSON.stringify(now))) this.dbSaved = new Set(now.map((one) => one.answer.id));
+    }
     this.onChange();
     this.schedule();
   }
@@ -161,11 +228,63 @@ function refusedWhole(error) {
   return Boolean(error) && error.status === 400;
 }
 
+function clean(items) {
+  return Array.isArray(items) ? items.filter((one) => one && one.answer && one.answer.id) : [];
+}
+
 function load() {
   try {
-    const items = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(items) ? items.filter((one) => one && one.answer && one.answer.id) : [];
+    return clean(JSON.parse(localStorage.getItem(KEY) || "[]"));
   } catch {
     return [];
   }
+}
+
+/** The outbox's database, or null where the browser has none or refuses it. */
+function openDb() {
+  return new Promise((resolve) => {
+    try {
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(DB_STORE);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+/** The answers the database holds, none where it cannot be read. */
+async function readDb(opening) {
+  const db = await opening;
+  if (!db) return [];
+  return new Promise((resolve) => {
+    try {
+      const request = db.transaction(DB_STORE).objectStore(DB_STORE).get(DB_KEY);
+      request.onsuccess = () => {
+        try { resolve(clean(JSON.parse(request.result || "[]"))); } catch { resolve([]); }
+      };
+      request.onerror = () => resolve([]);
+    } catch {
+      resolve([]);
+    }
+  });
+}
+
+/** Write the answers whole; true only once the transaction has committed. */
+async function writeDb(opening, text) {
+  const db = await opening;
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(DB_STORE, "readwrite");
+      tx.objectStore(DB_STORE).put(text, DB_KEY);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
 }
