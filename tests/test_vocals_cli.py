@@ -638,3 +638,20 @@ def test_a_rescore_job_that_does_not_succeed_ends_the_chain_at_the_analyze_step(
         tail.rescore(chain, folder, cfg, unable=None)
     assert stopped.value.step == tail.ANALYZE
     assert not [c for c in chain.checks if c["status"] == "ok"]
+
+
+def test_a_level_the_model_scores_again_no_longer_names_rekordbox(cfg, folder, silence, monkeypatch):
+    """U973: the model's level written over rekordbox's takes ``voxdetector`` off, so the
+    level is held to the model's cut; ``analyze adopt`` takes rekordbox's back."""
+    from cratekit.write import metadata_cli
+
+    bind_scoring(monkeypatch)
+    track = place(folder, silence, "08A - 124 - adopted")
+    assert tags.write_tags(track, {"voxlevel": "12", "voxdetector": "rekordbox"})
+    exited(_vocals(folder))
+    job = vocals_job()
+    _resumed(job.job_id)
+
+    level, detector = metadata_cli.read_vocal_level(track)
+    assert level is not None and level > 0 and detector is None
+    assert _reports(cfg, job.job_id)["08A - 124 - adopted.flac"]["written"] is True

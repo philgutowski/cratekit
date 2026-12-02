@@ -137,6 +137,19 @@ def test_a_landed_row_is_tagged_vox_exactly_when_its_score_clears_the_cut(
     assert [w["code"] for w in acted["warnings"]] == [land_cli.AWAITING_ANALYSIS]
 
 
+@pytest.mark.parametrize(("detector", "tagged"), [(None, True), ("rekordbox", False)])
+def test_a_landed_level_is_held_to_the_cut_of_what_scored_it(calibrated, silence, detector, tagged):
+    """U973: a level rekordbox scored is held to rekordbox's cut, 10 by default, not the model's 5."""
+    cfg = calibrated
+    path = _scored(cfg, silence, "One.flac", 7)
+    if detector:
+        assert tags.write_tags(path, {"voxdetector": detector})
+    _acted, refused = land._lands()
+    (item,) = [i for i in refused["cause"]["detail"]["shown"]["items"] if i["action"] == native.ADD]
+    assert item["vox"] is tagged
+    assert (_content_id(cfg, "One.flac") in _vox_tagged(cfg)) is tagged
+
+
 def test_the_tag_is_written_under_the_vocals_category_and_a_file_with_no_score_is_named(
         calibrated, silence):
     """The vocals verb's writer, counted under its own key; an unscored file is named."""

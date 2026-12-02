@@ -355,7 +355,6 @@ def _set_location(library, content_id, location):
 @pytest.mark.parametrize(("above", "said"), [(0, "yes"), (-1, "no")])
 def test_the_model_vocals_answer_is_the_files_level_against_the_cut(
         library, monkeypatch, above, said):
-    from cratekit.swipe import deal_cli
     from cratekit.write.metadata_cli import vocal_cut
 
     track = library.library.root / "Music" / "a.flac"
