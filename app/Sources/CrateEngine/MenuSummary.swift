@@ -183,7 +183,7 @@ extension MenuSummary {
         let (recent, older) = gates(glance.gates, at: now)
         // From the ages themselves, as Sync reads them: the glance ranks a gate
         // or a running job above backup-due, and an old gate must not hide it.
-        let backupDue = isBackupDue(glance.backup)
+        let backupDue = glance.attention == .backupDue
 
         var counts: [String] = []
         if problems > 0 { counts.append(count(problems, "problem")) }
