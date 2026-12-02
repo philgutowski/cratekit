@@ -118,7 +118,7 @@ class Fake {
     };
   }
 
-  async handle(route) {
+  async handle(route, phone = PHONE) {
     const request = route.request();
     const url = new URL(request.url());
     const at = Date.now();
@@ -195,12 +195,17 @@ class Fake {
       // U1053: a phone that may remove unless a scenario says otherwise.
       return json(200, { version: 1, may_remove: true, ...this.approval });
     }
+    // U1058: each phone's share and all phones', by the phone asking; a Mac without the route by default.
+    if (url.pathname === "/api/v1/shares") {
+      const found = this.shares && this.shares[phone];
+      return found ? json(200, { version: 1, ...found }) : refuse(404, "not-found");
+    }
     if (url.pathname === "/api/v1/approve") {
-      this.approvals.push(request.postDataJSON());
-      const [code, error, reason] = this.approveReplies.shift() || [200, null];
+      this.approvals.push({ ...request.postDataJSON(), ...(phone !== PHONE ? { phone } : {}) });
+      const [code, error, reason, appliedBy] = this.approveReplies.shift() || [200, null];
       if (error) {
         return json(code, { version: 1, error: { code: error, message: `refused: ${error}` },
-          ...(reason ? { reason } : {}) });
+          ...(reason ? { reason } : {}), ...(appliedBy ? { applied_by: appliedBy } : {}) });
       }
       return json(200, { version: 1, outcome: code === 204 ? "nothing to apply" : "applied", run_id: "r9" });
     }
@@ -230,7 +235,7 @@ async function open(browser, fake, { paired = true, width = 390, height = 844, s
       if (tall) Object.defineProperty(Object.getPrototypeOf(screen), "height", { get: () => tall, configurable: true });
     }, [standalone, screenHeight]);
   }
-  await context.route(`${origin}/**`, (route) => fake.handle(route));
+  await context.route(`${origin}/**`, (route) => fake.handle(route, phone));
   await context.route((url) => !url.href.startsWith(origin) && !url.protocol.startsWith("blob") && !url.protocol.startsWith("data"),
     (route) => { fake.outside = (fake.outside || []).concat(route.request().url()); return route.abort(); });
   if (paired) {
@@ -2122,6 +2127,66 @@ const scenarios = {
     assert.deepEqual(fake.recorded.map((r) => [r.phone, r.content_id]).sort(), [["phone-1", a], ["phone-2", b]].sort());
     assert.ok(!(await ids(one)).includes(a) && !(await ids(two)).includes(b), "each read back drops its own clip");
     assert.ok(!(await ids(two)).includes(a) && !(await ids(one)).includes(b), "neither phone carries the other's");
+    await two.close();
+    return one;
+  },
+
+  async several_phones(browser) {
+    // U1058: two phones on one library, each in its own browser context against one Mac.
+    // Each phone's Stats shows its own share beside all phones'; when both approve one plan
+    // at once, the Mac applies it once and the other phone says which phone applied it,
+    // never that it was not approved; a phone whose share is everyone's shows no second line.
+    const fake = new Fake({ total: 40 });
+    const one = await open(browser, fake, { origin: SECURE, packSize: 12 });
+    const two = await open(browser, fake, { origin: SECURE, packSize: 12, phone: "phone-2" });
+    await autoOn(one);
+    await autoOn(two);
+    await startDeck(one);
+    await packed(one, 12);
+    await startDeck(two);
+    await packed(two, 12);
+    const ids = async (page) => (await packRows(page)).map((r) => r.content_id);
+    const [first, second] = [await ids(one), await ids(two)];
+    assert.ok(!first.some((id) => second.includes(id)), "each phone is dealt its own tracks");
+    fake.shares = {
+      "phone-1": { phone: { waiting: 1, applied: 3, held: 11 }, phones: { waiting: 2, applied: 5, held: 22 } },
+      "phone-2": { phone: { waiting: 1, applied: 2, held: 11 }, phones: { waiting: 2, applied: 5, held: 22 } },
+    };
+    fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+    fake.approval = { waiting: true, digest: "d1", counts: { remove: 2, favourite: 0, genres: 0, vocals: 0, energy: 0 } };
+    fake.approveReplies = [[200, null], [409, "approval-nothing-waits", null, "First phone"]];
+    await swipe(one, "dislike");
+    await swipe(two, "dislike");
+    await send(one);
+    await send(two);
+    for (let i = 0; i < 200 && fake.approvals.length < 2; i += 1) await one.waitForTimeout(20);
+    assert.equal(fake.approvals.length, 2, "both phones approve the digest they were shown");
+    assert.deepEqual(fake.approvals.map((a) => a.digest), ["d1", "d1"]);
+    const note = async (page) => {
+      await page.waitForFunction(() => document.querySelector("#approval-note").textContent !== "");
+      return page.$eval("#approval-note", (el) => el.textContent);
+    };
+    for (const page of [one, two]) await openStats(page);
+    const notes = [await note(one), await note(two)].sort();
+    assert.deepEqual(notes, [
+      "Already applied on the Mac, approved from First phone, just now",
+      "Approved automatically: applied on the Mac, just now",
+    ], "one applied, the other says who applied it");
+    assert.ok(!notes.some((said) => said.startsWith("Not approved")), "never said as refused");
+    await one.waitForFunction(() => !document.querySelector("#stats-shares").hidden);
+    assert.equal(await one.$eval("#stats-shares", (el) => el.textContent),
+      "All phones: 2 waiting, 5 applied, 22 held. This phone: 1 waiting, 3 applied, 11 held.");
+    await two.waitForFunction(() => !document.querySelector("#stats-shares").hidden);
+    assert.equal(await two.$eval("#stats-shares", (el) => el.textContent),
+      "All phones: 2 waiting, 5 applied, 22 held. This phone: 1 waiting, 2 applied, 11 held.");
+    // A phone whose share is all of it: the line would only repeat the Mac's, so it is not shown.
+    fake.shares["phone-1"] = { phone: { waiting: 0, applied: 5, held: 11 }, phones: { waiting: 0, applied: 5, held: 11 } };
+    fake.status = { reason: "none", waiting: 0, last_apply: null, applying: false };
+    await closeStats(one);
+    await swipe(one, "like");
+    await send(one);
+    await openStats(one);
+    await one.waitForFunction(() => document.querySelector("#stats-shares").hidden);
     await two.close();
     return one;
   },

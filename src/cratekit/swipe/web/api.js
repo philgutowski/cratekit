@@ -14,6 +14,7 @@ export const PATHS = {
   history: `${PREFIX}/history`,
   status: `${PREFIX}/status`,
   approval: `${PREFIX}/approval`,
+  shares: `${PREFIX}/shares`,
   approve: `${PREFIX}/approve`,
 };
 
@@ -83,6 +84,7 @@ async function call(path, { method = "GET", body, signal, raw = false } = {}) {
     let code = "refused";
     let message = `The Mac refused (${response.status}).`;
     let reason = "";
+    let appliedBy = "";
     try {
       const document = await response.json();
       if (document && document.error) {
@@ -90,10 +92,13 @@ async function call(path, { method = "GET", body, signal, raw = false } = {}) {
         message = String(document.error.message || message);
         // U1010: an Approve the Mac's rules refused names the status code that says why.
         if (typeof document.reason === "string") reason = document.reason;
+        // U1058: an Approve another phone's Approve already applied names that phone.
+        if (typeof document.applied_by === "string") appliedBy = document.applied_by;
       }
     } catch { /* not JSON: the status says enough */ }
     const error = new ApiError(response.status, code, message);
     error.reason = reason;
+    error.appliedBy = appliedBy;
     throw error;
   }
   if (raw) return response.blob();
@@ -149,6 +154,9 @@ export const status = () => call(PATHS.status);
 
 /** What waits at the Mac's apply gate (U1010): the counts and the digest they were read from. */
 export const approval = () => call(PATHS.approval);
+
+/** U1058: this phone's share of the work and all phones' together, each {waiting, applied, held}. */
+export const shares = () => call(PATHS.shares);
 
 /** Approve the plan those counts were read from; the Mac refuses one that changed since. */
 export const approve = (digest) => call(PATHS.approve, { method: "POST", body: { digest } });

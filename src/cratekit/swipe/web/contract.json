@@ -215,7 +215,14 @@
       "token": true,
       "request": {"digest": "the digest GET approval gave"},
       "reply": {"version": 1, "outcome": "applied, or nothing to apply", "run_id": "the run the gate was answered on"},
-      "note": "U1010: applies the plan as this phone, its id the gate's actor, under the Mac's rules with no override; 409 approval-stale when the plan changed since the counts were read, 409 approval-nothing-waits, 403 approval-not-allowed for a phone paired as never removes while the plan removes, 409 approval-waits when rekordbox, a backup five days old, the volume or the rehearsal refused, writing nothing (or kept as partly applied when refused after rows had left), the reply carrying reason, the status code rekordbox_open, backup_stale or needs_person, which the phone shows on its status line until its next status read"
+      "note": "U1010: applies the plan as this phone, its id the gate's actor, under the Mac's rules with no override; 409 approval-stale when the plan changed since the counts were read, 409 approval-nothing-waits, 403 approval-not-allowed for a phone paired as never removes while the plan removes, 409 approval-waits when rekordbox, a backup five days old, the volume or the rehearsal refused, writing nothing (or kept as partly applied when refused after rows had left), the reply carrying reason, the status code rekordbox_open, backup_stale or needs_person, which the phone shows on its status line until its next status read; since U1058 a refusal as stale or nothing waits of a digest another Approve already applied also carries applied_by, the paired name of the phone whose Approve applied it, and the phone says it as already applied, never as not approved"
+    },
+    "shares": {
+      "method": "GET",
+      "path": "/api/v1/shares",
+      "token": true,
+      "reply": {"version": 1, "phone": "this phone's share, {waiting, applied, held}: its answers waiting and applied, of the kinds an applier settles, and the tracks dealt to it it has not answered, each a whole number", "phones": "every phone's together, {waiting, applied, held}, a track two phones hold counted once"},
+      "note": "U1058: read only, from cratekit.swipe.status.shares; a revoked phone holds nothing; the phone shows both in Stats once another phone has a share; a request changes nothing"
     }
   },
   "headers": "every reply carries X-Content-Type-Options: nosniff, and the app's own files Content-Security-Policy: frame-ancestors 'none', which a page's own meta element cannot set"

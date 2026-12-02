@@ -1127,6 +1127,7 @@ async function refreshStatus({ auto = true } = {}) {
     if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
     statusReads += 1;
     refreshApproval(facts, { read: statusReads, auto });
+    refreshShares();
   } catch {
     renderStatus(false);
     hideApproval();
@@ -1167,6 +1168,33 @@ function autoApprove() {
     if (kept === "on" || kept === "off") return kept === "on";
   } catch { /* the default */ }
   return AUTO_DEFAULT;
+}
+
+// U1058: this phone's share and all phones' together, as the Mac last counted them, or null.
+let heldShares = null;
+
+/** One phone's share in words: answers waiting and applied, and tracks held in a deal. */
+function shareWords(share) {
+  const n = (value) => Number(value) || 0;
+  return `${n(share.waiting)} waiting, ${n(share.applied)} applied, ${n(share.held)} held`;
+}
+
+function renderShares() {
+  const element = $("#stats-shares");
+  const found = heldShares;
+  // Shown once another phone has a share: with one phone the two lines would be one.
+  const shown = Boolean(found && ["waiting", "applied", "held"].some(
+    (key) => Number(found.phones[key]) !== Number(found.phone[key])));
+  element.hidden = !shown;
+  element.textContent = shown ? `All phones: ${shareWords(found.phones)}. This phone: ${shareWords(found.phone)}.` : "";
+}
+
+async function refreshShares() {
+  try {
+    const reply = await api.shares();
+    if (reply && reply.phone && reply.phones) heldShares = { phone: reply.phone, phones: reply.phones };
+  } catch { /* a Mac from before U1058, or none: this phone's own tally stands alone */ }
+  renderShares();
 }
 
 // The counts and digest last read while answers wait, or null.
@@ -1273,6 +1301,19 @@ async function approve(shown, { automatic = false } = {}) {
     keepOutcome(`${automatic ? "Approved automatically" : "Approved"}: ${applied ? "applied on the Mac" : "nothing was left to apply"}`);
     if (!automatic) toast(applied ? "Applied on the Mac." : "Nothing to apply on the Mac.");
   } catch (error) {
+    if (error.appliedBy) {
+      // Another phone's Approve applied this plan first (U1058): said as applied, never as refused.
+      if (automatic && tried) {
+        tried.pending = false;
+        if (tried === autoSent) keepSent();
+      }
+      keepOutcome(`Already applied on the Mac, approved from ${error.appliedBy}`);
+      if (!automatic) toast(`Already applied, approved from ${error.appliedBy}.`);
+      offered = null;
+      renderApproval();
+      refreshStatus({ auto: false });
+      return;
+    }
     // Kept pending, which a reopen reads as refused too.
     if (automatic && tried) tried.refused = true;
     if (error.status !== 401) {
