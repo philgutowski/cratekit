@@ -270,6 +270,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "topbar_above_glow",
         # U1044: the top controls float as glass over a blurred veil.
         "floating_glass",
+        # U1048: the Stats sheet.
+        "stats_page", "stats_no_estimate", "stats_tally",
         # U1010: the counts and one Approve.
         "phone_approval",
         # U1027: a switch while a deal is in flight releases what it brought.
@@ -342,7 +344,7 @@ def test_the_top_controls_are_glass_and_the_cache_moved_for_u1044() -> None:
     The behaviour is held by the browser scenario ``floating_glass``.
     """
     css = (WEB / "app.css").read_text(encoding="utf-8")
-    glass = css.split("\n.mark, .source, .icon, .close, .sheet-head h2 {", 1)[1].split("}", 1)[0]
+    glass = css.split("\n.source, .icon, .close, .sheet-head h2 {", 1)[1].split("}", 1)[0]
     assert "backdrop-filter: blur(" in glass and "background: var(--glass);" in glass
     veil = css.split("\n.topbar::before, .sheet::before {", 1)[1].split("}", 1)[0]
     assert "position: absolute;" in veil and "fixed" not in veil and "pointer-events: none;" in veil

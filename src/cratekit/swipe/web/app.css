@@ -126,7 +126,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   height: 52px;
   flex: none;
 }
-.mark svg { width: 26px; height: 26px; color: var(--accent); stroke-width: 1.8; }
 
 /* The veil (U1044): a soft blur from the screen's top edge to the controls'
    foot, fading out downward, ending above the Mac's status line, so what passes under the status area and the
@@ -151,19 +150,24 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 }
 
 /* Glass buttons (U1044): each control floats on its own. */
-.mark, .source, .icon, .close, .sheet-head h2 {
+.source, .icon, .close, .sheet-head h2 {
   border: 1px solid var(--glass-edge);
   background: var(--glass);
   -webkit-backdrop-filter: blur(18px) saturate(1.6);
   backdrop-filter: blur(18px) saturate(1.6);
   box-shadow: var(--glass-shadow);
 }
-.mark {
-  flex: none;
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
-  border-radius: 50%;
+/* Stats (U1048): the Mac's status line lives in the Stats sheet now; while the
+   Mac waits on something, a dot on the Stats button says so. */
+.stats-button { color: var(--accent); }
+.stats-button .dot {
+  position: absolute; top: 7px; right: 7px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--card);
+  display: none;
 }
+.stats-button[data-waiting="true"] .dot { display: block; }
 .source {
   flex: 1;
   min-width: 0;
@@ -203,10 +207,12 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #app[data-screen="deck"] #screen-deck,
 #app[data-screen="source"] #screen-deck,
 #app[data-screen="history"] #screen-deck,
-#app[data-screen="genres"] #screen-deck { display: flex; }
+#app[data-screen="genres"] #screen-deck,
+#app[data-screen="stats"] #screen-deck { display: flex; }
 #app[data-screen="source"] #screen-source,
 #app[data-screen="history"] #screen-history,
-#app[data-screen="genres"] #screen-genres { display: flex; }
+#app[data-screen="genres"] #screen-genres,
+#app[data-screen="stats"] #screen-stats { display: flex; }
 
 .pane { flex: 1; align-items: center; justify-content: center; }
 #screen-start { flex-direction: column; }
@@ -281,7 +287,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   width: min(100cqw, calc((100cqh - 4px) * 0.8));
   translate: -50% -50%;
   display: flex; flex-direction: column;
-  padding: 12px 12px 0;
+  padding: 8px 8px 0;
   background: var(--card);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -300,7 +306,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 .cover-wrap {
   position: relative;
   aspect-ratio: 1;
-  border-radius: calc(var(--radius) - 10px);
+  border-radius: calc(var(--radius) - 7px);
   overflow: hidden;
   background: var(--paper-2);
 }
@@ -356,6 +362,10 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   column-gap: 12px; row-gap: 2px;
 }
 .notice:has(> #mac-status[hidden]):has(> #approval[hidden]) { display: none; }
+/* The swipe screen keeps only what needs a tap now (U1048): the status line shows
+   there only beside an Approve; otherwise it is read in the Stats sheet, and the
+   card takes the room. */
+.notice:has(> #approval[hidden]) { display: none; }
 .mac-status {
   grid-column: 1 / -1; margin: 0; min-height: 18px;
   text-align: center; font-size: 13px; color: var(--ink-2);
@@ -581,7 +591,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 /* Short phones: tighter, so the card keeps most of the height. */
 @media (max-height: 640px) {
   .topbar { height: 44px; }
-  .mark, .icon { width: 40px; height: 40px; }
+  .icon { width: 40px; height: 40px; }
   .source { height: 40px; }
   .notice:has(> #approval:not([hidden])) { padding: 5px 6px 5px 12px; }
   .approve { min-height: 36px; padding: 0 14px; }
@@ -615,3 +625,69 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 #app[data-deck="loading"] .judge, #app[data-deck="empty"] .judge, #app[data-deck="unsaved"] .judge,
 #app[data-deck="loading"] .actions, #app[data-deck="empty"] .actions, #app[data-deck="unsaved"] .actions,
 #app[data-deck="loading"] .timeline, #app[data-deck="empty"] .timeline, #app[data-deck="unsaved"] .timeline { visibility: hidden; }
+
+/* The Stats sheet (U1048). */
+
+.stats { display: flex; flex-direction: column; gap: 12px; }
+.stat-card {
+  padding: 16px;
+  border: 1px solid var(--line); border-radius: 22px;
+  background: var(--card);
+  box-shadow: 0 10px 28px -20px rgb(60 40 20 / 0.5);
+}
+.stat-label { margin: 0 0 10px; font-size: 12px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.08em; }
+.stat-sub { margin: 14px 0 6px; font-size: 13px; font-weight: 700; }
+.stat-sub:first-of-type { margin-top: 0; }
+.stat-line { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }
+.stat-line.strong { color: var(--ink); font-weight: 600; }
+.stat-line:empty { display: none; }
+.stat-figure { margin: 0; font-size: 44px; line-height: 1; }
+
+.removal { background:
+  radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--dislike) 16%, transparent), transparent 60%), var(--card); }
+.removal .stat-label { margin-bottom: 4px; }
+.removal-head { display: flex; align-items: center; gap: 14px; }
+.removal-icon {
+  flex: none; width: 52px; height: 52px; border-radius: 16px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--dislike) 14%, transparent); color: var(--dislike);
+}
+.removal-icon svg { width: 28px; height: 28px; }
+.split { display: flex; gap: 3px; height: 8px; margin: 14px 0 4px; border-radius: 4px; overflow: hidden; background: var(--paper-2); }
+.split span { display: block; height: 100%; min-width: 0; }
+.split-phone { background: color-mix(in srgb, var(--dislike) 55%, var(--card)); }
+.split-mac { background: var(--dislike); }
+.removal[data-known="false"] .split-mac {
+  background: repeating-linear-gradient(135deg, var(--dislike) 0 4px, color-mix(in srgb, var(--dislike) 35%, transparent) 4px 8px);
+}
+
+/* The page's icon rule strokes every svg; a chart draws its own strokes. */
+.chart svg { display: block; width: 100%; height: auto; fill: none; stroke: none; stroke-width: 0; }
+.sifting, .storage { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px; align-items: center; }
+.donut .donut-track { fill: none; stroke: var(--paper-2); }
+.donut .donut-part { fill: none; stroke-linecap: butt; }
+.donut-figure { font: 800 26px var(--display); fill: var(--ink); letter-spacing: -0.02em; }
+.donut-caption { font: 600 11px var(--body); fill: var(--ink-2); text-transform: uppercase; letter-spacing: 0.08em; }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.legend li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; font-size: 14px; }
+.legend strong { font-variant-numeric: tabular-nums; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; }
+.chart.wide { margin-top: 16px; }
+.days .days-base { stroke: var(--line); }
+.days .day-empty { fill: var(--line); }
+.days .day-label { font: 600 10px var(--body); fill: var(--ink-2); }
+.days .day-label.today { fill: var(--ink); font-weight: 800; }
+.meters { display: grid; gap: 7px; }
+.meter { display: grid; grid-template-columns: 76px minmax(0, 1fr) 34px; align-items: center; gap: 10px; font-size: 13.5px; }
+.meter-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meter-track { height: 10px; border-radius: 5px; background: var(--paper-2); overflow: hidden; }
+.meter-fill { display: block; height: 100%; border-radius: 5px; transition: width 0.4s ease; }
+.meter-value { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.meter-box:empty::after { content: "None yet"; color: var(--ink-2); font-size: 13.5px; }
+#storage-lines p { margin: 0 0 4px; font-size: 14px; color: var(--ink-2); }
+#storage-lines strong { color: var(--ink); }
+.stats-since { margin: 4px 4px 8px; text-align: center; }
+@media (max-width: 359px) {
+  .sifting, .storage { grid-template-columns: 1fr; justify-items: center; }
+  .sifting .chart, .storage .chart { width: 132px; }
+}
