@@ -2090,13 +2090,13 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   replan at the gate keep two runs from writing the same plan.
 - **The Mac's status on the phone.** The phone reads one line about the Mac
   at start, after each sync and when the connection comes back, and shows it
-  in the Stats sheet's The Mac card; on the swipe screen it shows only beside
-  an Approve, and while the Mac waits on something a dot on the Stats button
-  says so (U1048). The line reads `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
+  in the Stats sheet's The Mac card, never on the swipe screen, where a dot on
+  the Stats button is the one sign that the Mac waits on something (U1048,
+  U1053). The line reads `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
   many of this phone's answers wait and on what (`3
   answers waiting until rekordbox is closed`, `3 answers waiting for a fresh
   backup`, `3 answers waiting on the Mac` when a person is needed, and `3
-  answers waiting for your OK` only while an Approve is offered, said only
+  answers waiting for your OK` only while an Approve waits for a tap, said only
   while this phone has answers of its own waiting), `Nothing applied yet` before
   any apply, with `. 3 answers to apply at the next sync` after the line when
   this phone's answers wait on nothing but the next sync, or `Applying your answers on the
@@ -2107,12 +2107,22 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   revoked phone is refused it as every route. The one exception is this
   phone's own Approve refused by the Mac's rules (below): its reason is shown,
   whether or not answers of this phone's own wait, until the next read.
-- **Approving from the phone** (U1010). While answers wait for a person (the
+- **Approving from the phone** (U1010, U1053). While answers wait for a person (the
   setting off, a vocals answer, a genre or an energy band chosen waiting, or
-  the last run waiting), any paired phone shows the status line, the counts of what
+  the last run waiting), any paired phone shows, in the Approvals card of its
+  Stats sheet and never on the swipe screen, the counts of what
   `crate swipe apply` would do now, `Ready to apply: 2 to delete, 1
-  favourite, 3 genres, 1 vocal tag, 2 energy bands`, wrapping rather than cut, and one Approve
-  together on one small card (U1033), and nothing else of the plan. Approve
+  favourite, 3 genres, 1 vocal tag, 2 energy bands`, wrapping rather than cut, and one Approve,
+  and nothing else of the plan. **Approve automatically**, a switch in that
+  card kept on the phone across a close and reopen, is off until the person
+  holding the phone turns it on; on, the phone sends that same Approve with no
+  tap at each status read that offers counts, once per digest, a refused digest
+  again only from a later status read (one whose reply it never read, the app
+  closed while the Mac ran it, at the first read after a reopen, where the
+  Mac's lock and digest refuse a plan already applied), and never from the read an Approve itself
+  asked for, so it never loops; it shows the last Approve's outcome or refusal,
+  in the Mac's words, under the switch. Off, the counts and Approve wait for a
+  tap. Approve
   sends the digest those counts were read from, and the Mac applies that plan
   as the phone, by the same rules as ever and with no override: it mints the
   backup acknowledgment by the ages rule with the phone's id as the actor,
@@ -2132,11 +2142,13 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   next reads the Mac's status, after a sync, at Start or when the connection
   comes back, since nothing on the Mac lifts that wait on its own while
   `swipe.auto_apply` is off. A phone paired as never removes (`--cap mark`)
-  approves only a plan that removes nothing; a revoked phone approves nothing.
+  approves only a plan that removes nothing: the counts read tells it so
+  (`may_remove`), and for a plan that deletes it offers no Approve and sends
+  none automatically, saying why in the Approvals card; a revoked phone approves nothing.
   One apply runs at a time, a sync's or an Approve's, so two phones approving
   the same counts apply them once. The gate, the acknowledgment and History
-  name the phone's id (`applied by phone-...`), so an audit tells a phone's tap
-  from a session or the app.
+  name the phone's id (`applied by phone-...`), so an audit tells a phone's
+  Approve, tapped or automatic, from a session or the app.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
@@ -2184,13 +2196,18 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   reads offline: the Deletes waiting to be removed, those still on the phone
   and those at the Mac's apply gate (the last count read is kept and shown
   with its age; a count the Mac could not give is said as unknown, never as
-  nothing); the Mac's status line and the last sync; a ring of Keep, Delete,
+  nothing); the Mac's status line and the last sync; Approvals, the switch
+  Approve automatically, the counts waiting and Approve by hand, and the last
+  Approve's outcome (U1053, below); a ring of Keep, Delete,
   Skip and Favourite and the swipes on each of the last 14 days; the energy,
   vocals and genre answers given; and the storage Sift holds, its clips and
   the tracks ready offline against what the browser allows it. The counts are
   kept on the phone as answers are given and taken back, so a phone whose
-  storage was cleared starts them again. With the status line in Stats, the
-  card on the swipe screen takes its room and frames the cover more thinly.
+  storage was cleared starts them again. With the status line and the
+  approval in Stats, the swipe screen carries only the music: the card is as
+  wide as the screen allows where the height lets it (the whole width at 390
+  by 844), and on a shorter screen the gaps and the waveform give way to
+  their floors before the cover does (U1053).
 - **Pause.** The button beside History pauses the clip and holds the pause
   across tracks until it is tapped again; the lock screen's controls do the
   same, and the lock screen's play plays even while the app is put away.

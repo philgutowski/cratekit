@@ -295,6 +295,9 @@ def test_the_scenarios_cover_the_brief() -> None:
         "fill_5000", "fit_stops_at_margin", "margin_binds_every_size", "fit_refused_keeps", "no_estimate_fit",
         "fill_stop", "pack_upgrade_v2", "take_reads_few", "margin_makes_room", "margin_clips_fail",
         "margin_drained_refills",
+        # U1053: Sift approves on its own, and the swipe screen shows only the music.
+        "auto_approve", "auto_approve_refused", "auto_approve_never_removes", "auto_approve_offline", "cover_size",
+        "auto_approve_closed_midflight", "auto_approve_overlapping_reads",
     }
 
 
@@ -443,3 +446,26 @@ def test_the_waveform_reads_only_the_bytes_the_phone_holds() -> None:
     card = page[page.index('<article id="card" '):page.index("</article>", page.index('<article id="card" '))]
     assert 'id="wave"' in page and 'id="wave"' not in card
     assert "clipBlob: clip," in (WEB / "pack.js").read_text(encoding="utf-8")
+
+
+def test_the_swipe_screen_holds_no_approval_and_the_cache_moved_for_u1053() -> None:
+    """U1053: the approval block lives on the Stats sheet, never the swipe screen, the
+    automatic Approve starts off, and the installed app updates.
+
+    The behaviour is held by the browser scenarios ``auto_approve``, ``auto_approve_refused``,
+    ``auto_approve_never_removes``, ``auto_approve_offline``, ``auto_approve_closed_midflight``,
+    ``auto_approve_overlapping_reads`` and ``cover_size``.
+    """
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    deck = page.split('<section id="screen-deck"', 1)[1].split("</section>", 1)[0]
+    stats = page.split('<section id="screen-stats"', 1)[1].split("</section>", 1)[0]
+    for part in ('id="approval"', 'id="approval-counts"', 'id="approve-button"', 'id="auto-approve"', 'id="approval-note"'):
+        assert part not in deck and part in stats, part
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    assert "\n.notice { display: none; }" in css
+    assert "(100cqh - 4px) * 0.8" not in css
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "const AUTO_DEFAULT = false;" in script
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 14

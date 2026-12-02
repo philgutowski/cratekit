@@ -1437,8 +1437,8 @@ phone's Approve does the same as its own id (see Phone actor).
 ### Phone actor
 The actor a paired phone's Approve is recorded as (U1010): the phone's own id,
 `phone-` and twelve hex digits, on the gate, the backup acknowledgment and
-each applied answer's `applied_by`, so an audit tells a phone's tap from a
-session or the app. Like `session` and `app` it mints only by the ages rule,
+each applied answer's `applied_by`, so an audit tells a phone's Approve, tapped
+or sent by Approve automatically (U1053), from a session or the app. Like `session` and `app` it mints only by the ages rule,
 never the terminal rule, and its answer is always bound to the digest the
 phone's counts were read from.
 

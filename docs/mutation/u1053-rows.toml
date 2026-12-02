@@ -1,0 +1,56 @@
+name = "u1053"
+pass_kind = "full"
+
+[[rows]]
+id = "P01_may_remove_always"
+description = "approve.may_remove: every phone is said to be one that may remove, so a never removes phone is offered and sends an Approve for a plan that deletes"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    return _phone(cfg, phone)[1] == rules.REMOVE'''
+new = '''    return True'''
+
+[[rows]]
+id = "P02_may_remove_inverted"
+description = "approve.may_remove: the cap read the wrong way round, a remover told it may not and a marker that it may"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    return _phone(cfg, phone)[1] == rules.REMOVE'''
+new = '''    return _phone(cfg, phone)[1] != rules.REMOVE'''
+
+[[rows]]
+id = "P03_approval_read_drops_field"
+description = "service: the approval read no longer carries may_remove, so the phone cannot tell it may not approve a removal"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''        return _reply(200, {**approve.shown(self.cfg), "may_remove": approve.may_remove(self.cfg, phone)})'''
+new = '''        return _reply(200, approve.shown(self.cfg))'''
+
+[[rows]]
+id = "P04_route_never_removes_dropped"
+description = "approve route, an existing guard sampled: a never removes phone's Approve of a plan that removes is applied"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    if cap != rules.REMOVE and counts(planned)["remove"]:'''
+new = '''    if False and cap != rules.REMOVE and counts(planned)["remove"]:'''
+
+[[rows]]
+id = "P05_cache_not_moved"
+description = "sw.js: the shell cache keeps its old name, so an installed phone keeps the swipe screen with the notice"
+file = "src/cratekit/swipe/web/sw.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''const CACHE = "sift-shell-14";'''
+new = '''const CACHE = "sift-shell-13";'''
+
+[[rows]]
+id = "P06_auto_default_on"
+description = "app.js: Approve automatically starts on for a phone that never set it, against the conservative reading"
+file = "src/cratekit/swipe/web/app.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''const AUTO_DEFAULT = false;'''
+new = '''const AUTO_DEFAULT = true;'''

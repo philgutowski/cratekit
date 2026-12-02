@@ -204,7 +204,8 @@
         "version": 1,
         "waiting": "true when anything waits at the swipe apply gate",
         "digest": "the plan's digest these counts were read from, or null when nothing waits",
-        "counts": {"remove": 0, "favourite": 0, "genres": 0, "vocals": 0, "energy": 0}
+        "counts": {"remove": 0, "favourite": 0, "genres": 0, "vocals": 0, "energy": 0},
+        "may_remove": "U1053: true when this phone may approve a plan that removes; false for a phone paired as never removes, which is offered no Approve for one"
       },
       "note": "U1010: the counts of what crate swipe apply would do now, read on a read only copy, and nothing else of the plan; 503 while rekordbox is open; a request changes nothing"
     },

@@ -976,7 +976,7 @@ function readStatus() {
 let heldStatus = readStatus();
 
 let statusFresh = false;
-// The approval shown, set by refreshApproval below (U1010).
+// The Approve offered by hand, set by renderApproval below (U1010, U1053).
 let shownApproval = null;
 
 function renderStatus(fresh = statusFresh) {
@@ -1109,7 +1109,12 @@ async function renderStorage() {
   $("#storage-lines").replaceChildren(...lines);
 }
 
-async function refreshStatus() {
+// Each status read is counted, so an automatic Approve refused is sent again only
+// from a later read (U1053). A read an Approve itself asked for passes
+// { auto: false }, so an automatic Approve never starts another and never loops.
+let statusReads = 0;
+
+async function refreshStatus({ auto = true } = {}) {
   if (!api.session.paired()) return;
   try {
     const reply = await api.status();
@@ -1120,7 +1125,8 @@ async function refreshStatus() {
     renderStatus(true);
     clearTimeout(refreshStatus.timer);
     if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
-    refreshApproval(facts);
+    statusReads += 1;
+    refreshApproval(facts, { read: statusReads, auto });
   } catch {
     renderStatus(false);
     hideApproval();
@@ -1130,9 +1136,11 @@ async function refreshStatus() {
   }
 }
 
-// Approve (U1010): while answers wait for a person, any paired phone shows the
-// counts of what the Mac's plan does and one Approve, bound to the digest the
+// Approve (U1010): while answers wait for a person, any paired phone is offered
+// the counts of what the Mac's plan does and one Approve, bound to the digest the
 // counts were read from. Nothing else of the plan is shown, by Phillip's choice.
+// Since U1053 all of it lives on the Stats sheet, never on the swipe screen, and
+// with Approve automatically on the phone sends that same Approve with no tap.
 
 // What an Approve does, as a DJ counts it (U1033).
 function countsLine(counts) {
@@ -1145,51 +1153,159 @@ function countsLine(counts) {
   return `Ready to apply: ${parts.length ? parts.join(", ") : "nothing new"}`;
 }
 
-function hideApproval() {
-  const was = shownApproval;
-  shownApproval = null;
-  $("#approval").hidden = true;
-  if (was) renderStatus();
+// Approve automatically (U1053), kept on this phone. Off until the person holding
+// the phone turns it on: CLAUDE.md reads a phone's Approve as a person answering
+// the gate, so the automatic one is that person's standing answer, given here.
+const AUTO_KEY = "swipe.autoApprove";
+const AUTO_DEFAULT = false;
+// The last Approve's outcome, kept so Stats says it after a close and reopen.
+const OUTCOME_KEY = "swipe.lastApproval";
+
+function autoApprove() {
+  try {
+    const kept = localStorage.getItem(AUTO_KEY);
+    if (kept === "on" || kept === "off") return kept === "on";
+  } catch { /* the default */ }
+  return AUTO_DEFAULT;
 }
 
-async function refreshApproval(facts) {
+// The counts and digest last read while answers wait, or null.
+let offered = null;
+// The last automatic Approve: the digest, the status read it came from, whether
+// the Mac refused it, and whether its reply is still awaited, kept across a close
+// and reopen. A digest is approved automatically once; one refused, again only
+// from a later status read that offers it, the first read after a reopen being
+// later. One whose reply this page never read (the app closed while the Mac ran
+// it) is read at a reopen as refused, so it is sent again rather than lost; the
+// Mac's lock and digest refuse a plan already applied.
+const SENT_KEY = "swipe.autoApproved";
+let autoSent = readSent();
+
+function readSent() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(SENT_KEY) || "null");
+    if (kept && typeof kept.digest === "string") {
+      return { digest: kept.digest, read: 0, refused: kept.refused === true || kept.pending === true, pending: false };
+    }
+  } catch { /* none kept */ }
+  return null;
+}
+
+function keepSent() {
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify({ digest: autoSent.digest, refused: autoSent.refused, pending: autoSent.pending }));
+  } catch { /* this page only */ }
+}
+
+/** A plan that deletes, offered to a phone the Mac does not say may delete (R-2417). */
+function neverRemoves(shown) {
+  return Number(shown.counts.remove) > 0 && shown.mayRemove !== true;
+}
+
+const NEVER_REMOVES = "Not approved: this phone is paired as never removes, and the plan deletes tracks. "
+  + "Approve from a phone that may delete, or at the Mac.";
+
+function keepOutcome(said) {
+  try { localStorage.setItem(OUTCOME_KEY, JSON.stringify({ said, at: Date.now() })); } catch { /* this page only */ }
+}
+
+function keptOutcome() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(OUTCOME_KEY) || "null");
+    if (kept && typeof kept.said === "string" && typeof kept.at === "number") return kept;
+  } catch { /* none kept */ }
+  return null;
+}
+
+function renderApproval() {
+  const shown = offered;
+  const never = Boolean(shown && neverRemoves(shown));
+  const byHand = Boolean(shown && !never && !autoApprove());
+  shownApproval = byHand ? shown : null;
+  $("#auto-approve").checked = autoApprove();
+  $("#approval").hidden = !shown;
+  $("#approve-button").hidden = !byHand;
+  if (shown) $("#approval-counts").textContent = countsLine(shown.counts);
+  const kept = keptOutcome();
+  const note = never ? NEVER_REMOVES : kept ? `${kept.said}, ${ago(Date.now() - kept.at)}` : "";
+  $("#approval-note").textContent = note;
+  $("#approval-note").hidden = !note;
+  renderStatus();
+}
+
+function hideApproval() {
+  const was = offered;
+  offered = null;
+  if (was || shownApproval) renderApproval();
+}
+
+async function refreshApproval(facts, { read = 0, auto = false } = {}) {
   // Only when answers wait for something the next sync will not do on its own.
   if (facts.reason === "none" || facts.applying) { hideApproval(); return; }
   try {
     const reply = await api.approval();
     if (reply.waiting !== true || typeof reply.digest !== "string" || !reply.digest) { hideApproval(); return; }
-    shownApproval = { digest: reply.digest };
-    $("#approval-counts").textContent = countsLine(reply.counts || {});
+    offered = { digest: reply.digest, counts: reply.counts || {}, mayRemove: reply.may_remove };
+    renderApproval();
     $("#approve-button").disabled = false;
-    $("#approval").hidden = false;
-    renderStatus();
+    if (auto && autoApprove() && !neverRemoves(offered) && (!autoSent || autoSent.digest !== offered.digest
+      || (autoSent.refused && read > autoSent.read))) {
+      autoSent = { digest: offered.digest, read, refused: false, pending: true };
+      keepSent();
+      approve(offered, { automatic: true });
+    }
   } catch {
     hideApproval();
   }
 }
 
-$("#approve-button").addEventListener("click", async () => {
-  const shown = shownApproval;
-  if (!shown) return;
+/** Send one Approve for the counts shown, by a tap or, automatically, with none. */
+async function approve(shown, { automatic = false } = {}) {
   $("#approve-button").disabled = true;
+  const tried = autoSent;
   try {
     const reply = await api.approve(shown.digest);
-    toast(reply.outcome === "applied" ? "Applied on the Mac." : "Nothing to apply on the Mac.");
+    if (automatic && tried) {
+      tried.pending = false;
+      if (tried === autoSent) keepSent();
+    }
+    const applied = reply.outcome === "applied";
+    keepOutcome(`${automatic ? "Approved automatically" : "Approved"}: ${applied ? "applied on the Mac" : "nothing was left to apply"}`);
+    if (!automatic) toast(applied ? "Applied on the Mac." : "Nothing to apply on the Mac.");
   } catch (error) {
-    if (error.status !== 401) toast(error.message);
+    // Kept pending, which a reopen reads as refused too.
+    if (automatic && tried) tried.refused = true;
+    if (error.status !== 401) {
+      keepOutcome(`Not approved: ${String(error.message || "the Mac did not answer").replace(/\.$/, "")}`);
+      if (!automatic) toast(error.message);
+    }
     if (error.code === "approval-waits" && waitFor(error.reason) && heldStatus) {
       // The Mac's rules refused: the line in Stats and the dot on the Stats button (U1048) say why until the next status
       // read after the next sync, since with applying on its own off nothing on
       // the Mac lifts that wait. The counts wait for that read too.
       heldStatus = { facts: { ...heldStatus.facts, reason: error.reason, applying: false, refused: true }, readAt: Date.now() };
-      hideApproval();
+      offered = null;
+      renderApproval();
       renderStatus(true);
       return;
     }
   }
-  // A plan changed since, or applied: the status and the counts are read again.
-  hideApproval();
-  refreshStatus();
+  // A plan changed since, or applied: the status and the counts are read again,
+  // and nothing is approved automatically from that read.
+  offered = null;
+  renderApproval();
+  refreshStatus({ auto: false });
+}
+
+$("#approve-button").addEventListener("click", () => {
+  if (shownApproval) approve(shownApproval);
+});
+
+$("#auto-approve").addEventListener("change", (event) => {
+  try { localStorage.setItem(AUTO_KEY, event.target.checked ? "on" : "off"); } catch { /* this page only */ }
+  renderApproval();
+  // Turned on with answers waiting: the next status read approves them, read now.
+  if (event.target.checked) refreshStatus();
 });
 
 // Offline: the app's files from the service worker, the deck from the pack.
@@ -1210,6 +1326,7 @@ window.addEventListener("online", () => {
 
 $("#source-name").textContent = source.name;
 renderBadge();
+renderApproval();
 readKept();
 // Once per start, in a tab: the browser may clear the answers (U1042).
 $("#tab-note").textContent = standalone() ? "" : TAB_LINE;
