@@ -50,7 +50,7 @@ final class MenuSummaryTests: XCTestCase {
             "jobs_running": "[{\"job_id\": \"job-4f2a9c1d77\", \"verb\": \"backup.run\", \"state\": \"running\"}]",
             "gates": "[" + gates.joined(separator: ", ") + "]",
             "night": """
-                {"outcome": "stopped", "line": "night of 2026-12-01: stopped, rekordbox-export-missing: It needs a rekordbox export; 0 of 3 spent; run crate sync land --export-first",
+                {"outcome": "stopped", "line": "night of 2026-12-01: stopped, provider-held: another driver has held the streaming provider for 120 seconds without finishing a call; one call at a time per account; run crate sync land --pass-run id-pass-9f8e7d6c5b",
                  "gate_run": null, "pass_run": null, "staging": null}
                 """,
             "swipe": """
@@ -95,7 +95,7 @@ final class MenuSummaryTests: XCTestCase {
         XCTAssertFalse(made.syncEnabled)
         XCTAssertEqual(made.phones, "Phones: service on, 1 paired")
         XCTAssertEqual(made.phoneAddress, "https://mac.example.ts.net")
-        XCTAssertEqual(made.night?.title, "Night pass stopped: it needs a rekordbox export")
+        XCTAssertEqual(made.night?.title, "Night pass stopped: another driver has held the\u{2026}")
         XCTAssertEqual(made.night?.target, .window(.sync))
     }
 
@@ -177,6 +177,44 @@ final class MenuSummaryTests: XCTestCase {
         let made = Self.summary(glance)
         XCTAssertEqual(made.verdict, "All good")
         XCTAssertEqual(made.older.map(\.title), ["Delete review, 12 days"])
+    }
+
+    func testAnOldGateNeverHidesADueBackup() throws {
+        let nine = 9 * 86_400
+        let glance = try StatusTests.glance([
+            "attention": "\"gate\"",
+            "backup": """
+                {"files": {"state": "known", "age_seconds": \(nine), "completed_at": "2026-01-01T00:00:00+00:00"},
+                 "database": {"state": "known", "age_seconds": \(nine), "completed_at": "2026-01-01T00:00:00+00:00"}}
+                """,
+            "gates": "[" + Self.gate("id-run-1", verb: "profile.set", gate: "profile.set.apply",
+                                     title: "Module change", ago: 12 * Self.day, old: true, writes: false) + "]",
+        ])
+        let made = Self.summary(glance)
+        XCTAssertEqual(made.verdict, "Needs you: a backup")
+        XCTAssertEqual(made.needsYou.map(\.title), ["Make a backup (the last is 9 days old)..."])
+        XCTAssertEqual(made.badge, "1")
+    }
+
+    func testANightCauseThatReadsAsCodeIsLeftToTheWindow() {
+        for line in [
+            "night of 2026-12-01: refused: crate sync night runs with --budget only",
+            "night of 2026-12-01: stopped, rekordbox-open: ('rekordbox',) is running, so nothing was landed",
+            "night of 2026-12-01: refused: so crate sync night makes no call",
+        ] {
+            XCTAssertNil(MenuSummary.plainNight(line), line)
+        }
+        XCTAssertEqual(MenuSummary.plainNight("night of 2026-12-01: stopped, x: The account is not paired; y"),
+                       "the account is not paired")
+    }
+
+    func testAPhoneLastSyncedReadsAsARelativeTime() {
+        let phone = PairedPhone(
+            phone: "phone-1", label: "Test phone", cap: "remove", pairedAt: "2026-01-01T00:00:00Z",
+            revokedAt: nil, lastSynced: "2026-01-02T00:00:00.000000Z")
+        let now = ISO8601DateFormatter().date(from: "2026-01-03T00:00:00Z")!
+        XCTAssertEqual(PhoneList.line(phone, waiting: nil, now: now),
+                       "Test phone: last synced 1 day ago, answers waiting not read yet")
     }
 
     func testAFailIsNeverAllGood() throws {

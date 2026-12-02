@@ -66,7 +66,7 @@ struct SwipeMenuView: View {
             case .value(let phones):
                 if phones.isEmpty { Text("No phone paired") }
                 ForEach(phones, id: \.phone) { phone in
-                    Menu(PhoneList.line(phone, waiting: waiting)) {
+                    Menu(PhoneList.line(phone, waiting: waiting, now: Date())) {
                         Toggle("Never removes", isOn: Binding(
                             get: { phone.neverRemoves },
                             set: { on in Task { await model.setNeverRemoves(phone.phone, on) } }))

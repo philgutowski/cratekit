@@ -181,7 +181,9 @@ extension MenuSummary {
 
         let swipes = swipesWaitingOnAPerson(glance.swipe)
         let (recent, older) = gates(glance.gates, at: now)
-        let backupDue = glance.attention == .backupDue
+        // From the ages themselves, as Sync reads them: the glance ranks a gate
+        // or a running job above backup-due, and an old gate must not hide it.
+        let backupDue = isBackupDue(glance.backup)
 
         var counts: [String] = []
         if problems > 0 { counts.append(count(problems, "problem")) }
@@ -345,6 +347,19 @@ extension MenuSummary {
         }
     }
 
+    /// A backup five days old or more, or of an age not known, never one
+    /// recorded ahead of now, which is a problem of its own.
+    static func isBackupDue(_ backup: Readable<BackupAges>) -> Bool {
+        guard case .value(let ages) = backup else { return false }
+        return [ages.files, ages.database].contains { portion in
+            switch portion.state {
+            case .recordedInTheFuture: return false
+            case .known: return (portion.ageSeconds ?? backupDueSeconds) >= backupDueSeconds
+            default: return true
+            }
+        }
+    }
+
     static func backupTitle(_ backup: Readable<BackupAges>) -> String {
         guard case .value(let ages) = backup, let oldest = oldestAge(ages) else {
             return "Make a backup..."
@@ -387,20 +402,28 @@ extension MenuSummary {
     static func syncLine(_ glance: Glance, availability: SyncAvailability, running: Bool) -> (String, Bool) {
         if running { return ("Sync: running", false) }
         guard case .unavailable = availability else { return ("Sync now", true) }
-        if case .value(let jobs) = glance.jobsRunning, !jobs.isEmpty {
+        // The order SyncAvailability.of checks in, so the words say its reason.
+        switch glance.jobsRunning {
+        case .unreadable: return ("Sync: waiting, the jobs could not be read", false)
+        case .value(let jobs) where !jobs.isEmpty:
             let backup = jobs.contains { $0.verb.hasPrefix("backup") }
             return (backup ? "Sync: waiting for the backup to finish" : "Sync: waiting for a job to finish", false)
+        case .value: break
         }
-        if case .value(let items) = glance.gates, !items.isEmpty {
-            return ("Sync: waiting for an answer", false)
+        switch glance.gates {
+        case .unreadable: return ("Sync: waiting, the gates could not be read", false)
+        case .value(let items) where !items.isEmpty: return ("Sync: waiting for an answer", false)
+        case .value: break
         }
         switch glance.rekordbox {
         case .value(.open): return ("Sync: waiting for rekordbox to quit", false)
         case .value(.closed): break
         default: return ("Sync: waiting to know rekordbox is closed", false)
         }
-        if case .value = glance.backup { return ("Sync: waiting for a backup", false) }
-        return ("Sync: waiting for status", false)
+        switch glance.backup {
+        case .unreadable: return ("Sync: waiting, the backups could not be read", false)
+        case .value: return ("Sync: waiting for a backup", false)
+        }
     }
 
     static func phonesLine(_ facts: PhoneFacts) -> String {
@@ -427,20 +450,27 @@ extension MenuSummary {
         guard case .value(let pass)? = night,
               pass.outcome == "stopped" || pass.outcome == "refused" else { return nil }
         let verb = pass.outcome == "stopped" ? "stopped" : "was refused"
-        return MenuAction(clip("Night pass \(verb): \(plainNight(pass.line))"), .window(.sync))
+        let cause = plainNight(pass.line).map { ": \($0)" } ?? ""
+        return MenuAction(clip("Night pass \(verb)\(cause)"), .window(.sync))
     }
 
     /// The cause in the night record's line, `night of <date>: stopped,
     /// <reason>: <message>; <spend>; <next>`: its first clause's last part,
     /// flags, ids and instants left out, lower cased at its start so it reads
     /// after a colon.
-    static func plainNight(_ line: String) -> String {
+    static func plainNight(_ line: String) -> String? {
         let clause = line.split(separator: ";", maxSplits: 1).first.map(String.init) ?? line
         let message = clause.components(separatedBy: ": ").last ?? clause
-        let words = message.split(separator: " ").map(String.init).filter { !looksInternal($0) }
-        var said = words.joined(separator: " ")
+        // A cause is shown only when every word of it is plain: one that names a
+        // verb, an id, a flag or a value as code is left to the window.
+        let words = message.split(separator: " ").map(String.init)
+        let plain = !words.isEmpty && !words.contains(where: looksInternal)
+            && !message.contains("crate ") && message.rangeOfCharacter(from: CharacterSet(charactersIn: "()'\"`[]{}=")) == nil
+            && !["so", "and", "but", "or", "because"].contains(words[0].lowercased())
+        guard plain else { return nil }
+        var said = message
         while let last = said.last, ",;:(".contains(last) { said.removeLast() }
-        guard let first = said.first else { return "see what to do" }
+        guard let first = said.first else { return nil }
         return first.lowercased() + said.dropFirst()
     }
 
@@ -479,11 +509,10 @@ extension MenuSummary {
     }
 
     /// Seconds from an ISO instant to `now`, nil when it cannot be read.
-    static func seconds(since: String, at now: Date) -> Int? {
-        let plain = ISO8601DateFormatter()
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let start = plain.date(from: since) ?? fractional.date(from: since) else { return nil }
+    public static func seconds(since: String, at now: Date) -> Int? {
+        // Any fraction of a second dropped first, since crate writes six digits.
+        let whole = since.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
+        guard let start = ISO8601DateFormatter().date(from: whole) else { return nil }
         return max(0, Int(now.timeIntervalSince(start)))
     }
 

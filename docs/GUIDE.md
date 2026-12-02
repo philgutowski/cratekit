@@ -332,12 +332,17 @@ two alike are told apart by what they would write, then by number. Then one
 line each: `Library:` with the oldest backup's age and whether rekordbox is
 closed, the Sync item, and `Phones:` with the service and how many are paired,
 a submenu holding Copy phone address and the swipe menu. A night pass that
-stopped or was refused reads as its cause in words with Show what to do...,
+stopped or was refused says so, with its cause when the cause reads as plain
+words (one naming a command, a flag or a value is left to the window), and
+Show what to do...,
 and gates idle past the age `crate run retire` acts on (`old` in the glance,
 `reports.open_gate_stale_days`) move to an `Older (N)` submenu, oldest first,
 each with Open... and, when it offers `abort`, Dismiss... . No verb, gate,
-job, run or phone id, ISO time or flag appears in the menu, times are
-relative, and a title longer than about 360 points is cut at a word.
+job, run or phone id, ISO time or flag appears in the menu's own lines, times
+are relative (a phone's last sync too), and a title longer than about 360
+points is cut at a word; a swipe service problem in the Phones submenu still
+names the verb that could not be read. A backup is counted from its ages, so a
+waiting gate or a running job never hides one that is due.
 **Open Cratekit...** opens the Cratekit window, which has every detail the
 menu used to list, ids included and selectable: both backup ages in whole days
 (or never recorded, or recorded ahead of now), whether rekordbox is closed,
@@ -393,9 +398,9 @@ quitting the app leaves it running, and the next start reads it off the
 glance.
 
 Its **gate window** answers a waiting gate and the backup acknowledgment
-(U968). It opens from a gate's action under the verdict, from Open... on an older
-gate, and from a Sync that stopped at the landing gate or at the
-acknowledgment. Every gate
+(U968). It opens from a gate's action under the verdict, a landing gate a Sync
+stopped at among them, from Open... on an older gate, and from Acknowledge
+the backup... when a Sync stopped at the acknowledgment. Every gate
 shows through the same screen, read fresh from `crate --output json run show
 RUN`: the prompt, the digest in short form, whether the gate is explicit and
 whether it writes the database, the facts the gate showed (a scalar as a line,
