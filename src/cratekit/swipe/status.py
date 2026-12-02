@@ -19,6 +19,10 @@ holds, so the two never read differently.
   waited for anything else. It is the reason the last run recorded, never a
   probe of the Mac now: it lifts at the next sync, as the wait does.
 
+:func:`shares` is each phone's answers waiting and applied and the tracks it
+holds in a deal it has not answered, and all phones' together (U1058), which
+``crate swipe serve`` answers a phone's ``GET /api/v1/shares`` from.
+
 It only reads. :func:`read` opens the store through a connection that cannot
 write, and reads a library with no store yet as nothing waiting, creating
 nothing.

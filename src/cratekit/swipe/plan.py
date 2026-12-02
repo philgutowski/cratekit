@@ -25,6 +25,10 @@ THE ROW: a bridge tree, an unanchored root or a favourites home that cannot be
 resolved names nothing, and a membership whose playlist row is missing is a
 person's, named by its id. A label year playlist keeps the row (R-1823).
 
+A ROW TWO PHONES DISLIKED IS ONE REMOVAL (U1058): the latest dislike stands and
+is answered; every other dislike of the row still waiting is ``joined`` to it and
+settles with it, an applied one with :data:`JOINED_WHY`.
+
 THE MEMBERSHIP WALK IS PROVED COMPLETE, as ``deletion.library`` proves its own:
 a short walk would read as "no playlist holds it" and offer the row.
 

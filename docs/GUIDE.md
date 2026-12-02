@@ -461,7 +461,8 @@ Install the swipe service when no login item is there (`crate swipe serve
 --install`) and Restart the swipe service when one is, which runs
 `--uninstall` and then `--install` on the port the service was read on,
 installing nothing when the uninstall refuses. Phones lists each phone `crate swipe phones` lists that is not
-revoked, with when it last synced and its answers waiting, from the glance;
+revoked, with when it last synced and its answers waiting, from the glance,
+and the tracks it holds in a deal it has not answered (U1058);
 each phone's submenu has Never removes, which sets its cap to `mark` when on
 and `remove` when off (`crate swipe phones --cap`), and Revoke (`--revoke`).
 Pair a phone asks whose dislikes may remove or that never removes, runs
@@ -1671,10 +1672,15 @@ crate swipe unheart
   nothing. A batch sent twice is recorded once.
 - **Which answer stands.** For the four swipes, the latest by the phone's own
   time wins on a row across every phone, a tie going to the one that arrived
-  later. Vocals, genre and energy each keep their own latest. Every answer
-  stays in the history.
+  later: a Keep on one phone after another phone's Delete keeps the track, and
+  a Delete after a Keep removes it, while a removal already applied is never
+  undone by a later Keep. Vocals, genre and energy each keep their own latest.
+  Every answer stays in the history. `swipe verdicts` names each answer's
+  phone by its paired name (`label`), and beside a row's standing swipe the
+  swipe it replaced when another phone gave that one (`reverses`), so a cross
+  phone reversal shows (U1058).
 - **Undo.** Retracts that phone's last swipe on the row made at or before it, while
-  it waits; one already applied is not undone, and the reply says so. A batch
+  it waits, never another phone's; one already applied is not undone, and the reply says so. A batch
   is taken in the phones' time order, and a swipe that arrives after the undo
   its phone made later is recorded as undone.
 - **States.** `waiting`, `applied`, `kept` with its reason, or `no effect` with
@@ -2052,8 +2058,9 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   refuses every pairing until the ten minutes pass. Only a digest of each
   token is kept, beside the answers, so a restore leaves the paired phones as
   they are and a fork pairs its own. `swipe phones` lists every phone paired
-  by its id, its label, its cap, when it was paired or revoked and when it
-  last synced, its latest answer recorded or card dealt, never a token; `--cap PHONE remove|mark` changes a cap, which governs every answer
+  by its id, its label, its cap, when it was paired or revoked, when it
+  last synced, its latest answer recorded or card dealt, and `held`, the
+  tracks dealt to it that it has not answered (U1058), never a token; `--cap PHONE remove|mark` changes a cap, which governs every answer
   applied after, those still waiting included; `--revoke` refuses that phone
   on every route from then on, and pairing again gives it a new id. Every
   answer of that phone still waiting is kept at the revoke, its reason naming
@@ -2153,9 +2160,22 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   (`may_remove`), and for a plan that deletes it offers no Approve and sends
   none automatically, saying why in the Approvals card; a revoked phone approves nothing.
   One apply runs at a time, a sync's or an Approve's, so two phones approving
-  the same counts apply them once. The gate, the acknowledgment and History
+  the same counts apply them once, and the other phone is told which phone,
+  by its paired name, already applied them, as an outcome, never as Not
+  approved (U1058). The gate, the acknowledgment and History
   name the phone's id (`applied by phone-...`), so an audit tells a phone's
   Approve, tapped or automatic, from a session or the app.
+- **Several phones on one library** (U1058). Each person sorting the
+  library pairs a phone of their own, and a partner's phone may be paired as
+  never removes (`swipe pair --cap mark`), so their Deletes only mark. The
+  phones sort at once, online or from packs filled offline, without doing
+  the same tracks twice: a deal gives a phone first the tracks no other
+  phone holds or answered, then a track whose standing swipe another phone
+  gave inside that swipe's wait, and last the tracks another phone holds in a
+  deal it has not answered for fourteen days, so a phone is never starved.
+  Each phone keeps its own waits. Two phones deleting one track is one
+  removal, both answers settling in the same apply. A revoked phone holds
+  nothing. With one phone, every deal, plan and reply is as before.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
@@ -2210,7 +2230,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   vocals and genre answers given; and the storage Sift holds, its clips and
   the tracks ready offline against what the browser allows it. The counts are
   kept on the phone as answers are given and taken back, so a phone whose
-  storage was cleared starts them again. With the status line and the
+  storage was cleared starts them again. Once another phone has a share, The
+  Mac card adds the Mac's own count, all phones' answers waiting and applied
+  and tracks held, beside this phone's (U1058). With the status line and the
   approval in Stats, the swipe screen carries only the music: the card is as
   wide as the screen allows where the height lets it (the whole width at 390
   by 844), and on a shorter screen the gaps and the waveform give way to

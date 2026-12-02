@@ -6,7 +6,8 @@ that have a clip, a clip, a cover, the active taxonomy's genres, a batch of
 answers in, this phone's history and the Mac's status (U1009), read by
 :func:`cratekit.swipe.status.facts`, the function ``crate status``'s glance
 reads, and changing nothing; and since U1010 the counts of what waits at the
-apply gate and the phone's Approve of them, :mod:`cratekit.swipe.approve`. Every reply is JSON carrying the version,
+apply gate and the phone's Approve of them, :mod:`cratekit.swipe.approve`; and since U1058 each phone's
+share of the work beside all phones', :func:`cratekit.swipe.status.shares`. Every reply is JSON carrying the version,
 but a clip and a cover. The app's own files are served from the package.
 
 **Who may ask.** Every route under the prefix but the pairing exchange needs a

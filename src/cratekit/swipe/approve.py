@@ -7,7 +7,8 @@ plan, by Phillip's choice. Its Approve names that digest, and the Mac:
 
 * takes the one apply lock the unattended runner holds, so two approvals, or
   an approval and a sync's own run, never run together, and a second phone
-  approving the same digest finds the plan changed and applies nothing;
+  approving the same digest finds the plan changed and applies nothing, told
+  which phone's Approve applied it, by its paired name (U1058);
 * reads the phone again, refusing one revoked while it waited (R-2270);
 * plans again on a read only copy and refuses a digest that is no longer the
   plan's, minting nothing and writing nothing;
