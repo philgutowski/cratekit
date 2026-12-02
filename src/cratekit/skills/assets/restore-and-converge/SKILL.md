@@ -39,8 +39,8 @@ values this product wrote into audio files on disk, with one exception. A genre
 tag written during an adoption is in no capture, and the ledger that adoption
 kept is the only surviving copy of what those tags held beforehand. A restore
 does not put them back, so losing the state directory loses that undo rather
-than just a log. The exception is the title tag and key tag `analyze adopt`
-wrote: its session record keeps each file's old values, and a restore puts them
+than just a log. The exception is the title tag, key tag, vocal level and its
+detector tag `analyze adopt` wrote: its session record keeps each file's old values, and a restore puts them
 back after the database, for the session restored and every session after it,
 the earliest kept value winning, and reads each back. A file that does not take
 them is named and the restore ends refused under `restore-tags-unwritten`; the

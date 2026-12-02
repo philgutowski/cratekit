@@ -620,7 +620,7 @@ Quit rekordbox and confirm `rekordbox` and `rekordboxAgent` are gone. Then:
 
 ```bash
 crate analyze check        # exit 0 done, 12 rows still waiting, 27 suspect
-crate analyze adopt        # titles whose key or tempo differs, or with no head, take rekordbox's
+crate analyze adopt        # titles take rekordbox's key and tempo, files its vocal level
 crate inbox analyzed       # take the analysed rows out of INBOX / Analyze
 ```
 
@@ -710,6 +710,41 @@ of that session puts the rows back and then each file's title tag and key tag,
 read back, a key tag the file did not have before removed again. A file it
 cannot put back is named, and the restore ends refused under
 `restore-tags-unwritten` after the database and every other file landed.
+
+`analyze adopt` also takes rekordbox's own Vocal reading (U973), in the same
+gate and the same write. Each analysed row whose `.2EX` carries the vocal
+section gets a `voxlevel` in its file, the percent of frames at or above the
+strength floor (`analysis.rekordbox_vocal_strength`, 1 by default) rounded as
+the model's level is, and a `voxdetector` tag saying `rekordbox` scored it. A
+row whose level reaches rekordbox's cut (`analysis.rekordbox_vocal_cut`, 10
+by default, A243's measurement) and that carries no `vox` My Tag is given it,
+through the vocals verb's own writer, in adopt's own commit; it is not yet in
+its genre folder's `with vox`, and the answer names `crate route resort`
+(`adopt-vox-to-file`), which files it there. It only adds: a row tagged `vox`
+whose reading is under the cut keeps the tag and its place and is named
+(`adopt-vox-under-cut`). A person's answer outranks the reading as it outranks
+the model's: a standing No never gains `vox`, a `vox` taken off by hand in
+rekordbox is never put back, and when those answers cannot be read no row gains
+it (`adopt-vox-not-gained` names each with why). It writes no vocal gender and
+leaves the file's own. A row analysed with Vocal off (`absent`), with no `.2EX`
+(`missing`), with a section off the measured layout (`unreadable`), or whose
+file cannot be read gets no vocal write, keeps what it has, and is named with
+the state (`adopt-vocal-unread`); its key and tempo are adopted as ever, and a
+row whose head already agrees still takes its vocal level. The gate shows each
+row's level before and after and whether it gains `vox`; the digest covers the
+floor, the cut and every reading; `--leave` holds the vocal half out too. The
+session record keeps each file's old `voxlevel` and `voxdetector` (under
+`head_adopt_vocal_before`) and whether the row carried `vox`, the capture keeps
+the My Tags, and a restore puts both back.
+
+**One answer to whether a file has vocals.** A file whose `voxdetector` says
+`rekordbox` is held to rekordbox's cut, any other file to the model's
+calibrated cut, by every reader: the vocal My Tags, the landing's `vox`, the
+rebuild, `converge`, `route resort` and `route inbox`, the band moves, the
+vocals audit, the swipe deck's scored answer and the set builder. The model's
+cut is calibrated on the model's levels only, and `analyze vocals`, scoring a
+file again, takes `voxdetector` off, so its level is the model's; a later
+`analyze adopt` takes rekordbox's back.
 
 **A night pass.** `crate sync night` is the same pass with nobody watching,
 for a schedule to run overnight, so the time at the Mac is the landing's
@@ -3062,7 +3097,7 @@ it (rekordbox's analysis files) is mirrored to `analysis-share/` under
 
 **Restore** puts the database and its coupled state back to a recorded write
 session. It does not undo values written into audio files, with one
-exception: the title tag and key tag an `analyze adopt` session kept, and the
+exception: the title tag, key tag, `voxlevel` and `voxdetector` an `analyze adopt` session kept, and the
 genre and its hand mark a `tag set` session kept, are put back, for that session and for every session after it, committed or not, the
 earliest kept value winning, before the restore says it finished. A file that
 does not take its old tags back is named and the restore ends refused under
@@ -3548,6 +3583,8 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `analysis.tempo_floor` | 80 |
 | `analysis.tempo_ceiling` | 160 |
 | `analysis.drift_cut` | 1.5 |
+| `analysis.rekordbox_vocal_strength` | 1 (the weakest frame of rekordbox's Vocal analysis that counts, 1 to 4) |
+| `analysis.rekordbox_vocal_cut` | 10.0 (the percent of such frames at which a track rekordbox scored has vocals) |
 | `rekordbox.pinned_pyrekordbox` | `"0.4.4"` |
 | `rekordbox.pinned_db_version` | `"6000"` |
 | `rekordbox.pinned_app_version` | unset (unset refuses every database write; setup proposes one) |

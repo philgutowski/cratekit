@@ -190,8 +190,10 @@ analysis of INBOX / Analyze on Phillip's standard settings, by its Auto
 Analysis path when the launch dialog shows them or else by Analyze Tracks, the
 wait counted in analysis files, the Dynamic run for rows marked `dyn` placed
 so the visit's last run is Normal whenever a row lacks it, the quit, `crate analyze check`, `crate
-analyze adopt` giving every title whose key or tempo differs rekordbox's, and
-every title with no head one built from them, and the clear with `crate inbox
+analyze adopt` giving every title whose key or tempo differs rekordbox's,
+every title with no head one built from them, and every row rekordbox read
+with Vocal on its vocal level and, at rekordbox's cut, the `vox` My Tag
+(U973), and the clear with `crate inbox
 analyzed`. It is the one procedure for the visit,
 and nothing it says is repeated here. Its verdict is this pass's: a check that
 ends waiting or suspect stops the pass there, and the report says what it
@@ -324,7 +326,11 @@ One message, in this order, and nothing before it except a stop:
    playlists in rekordbox it joined, from step 3.
 2. **The visit.** `crate analyze check`'s verdict, its key agreement, the
    titles `crate analyze adopt` gave rekordbox's key and tempo and the rows it
-   left with why, and the rows cleared from INBOX / Analyze.
+   left with why, the vocal levels it wrote and the rows that gained `vox`,
+   which `crate route resort` files into their genre folder's `with vox`
+   (`adopt-vox-to-file`), the rows tagged `vox` it kept under the cut, and the
+   rows with no vocal reading and their state, and the rows cleared from
+   INBOX / Analyze.
 3. **The account.** The playlists marked, by pass, and where each was filed,
    and every track `sync removed` offered, kept or left, with those it took
    out of the collection and their files, waiting for `delete review`.
