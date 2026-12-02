@@ -111,9 +111,13 @@ prompt nobody saw).
   the installed copy (the pipx venv), the checkout's `.venv`, and the
   night's own (the `crate` named in
   `~/Library/LaunchAgents/cratekit.sync-night.plist`). macOS approves each
-  program per item, and until a save that keeps approvals lands, every token
-  refresh rewrites the provider session so that only the interpreter that
-  refreshed it is approved. Run this skill's `keychain_touch.py` from the
+  program per item, and a save keeps every interpreter that was recorded as
+  approved: `keychain_touch.py` records the one running it once every
+  item reads, and prints `approved`. A copy from before the keychain allow
+  record records nothing,
+  so a token refresh by another leaves it locked out; a
+  `keychain-access-not-kept` warning on a run means the save could not keep
+  the list. Run this skill's `keychain_touch.py` from the
   temporary folder with each interpreter, in the background; a run that
   prints nothing for twenty seconds while `pgrep -l SecurityAgent` shows a
   process is waiting on a prompt. It prints names only. macOS has no

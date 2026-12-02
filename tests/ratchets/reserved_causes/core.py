@@ -531,6 +531,7 @@ KEBAB_LITERALS = {
         'identify-key',
         'identify-signing-key',
         'install-keychain-backend',
+        'keychain-access-not-kept',  # 2026-12-02, U1054
         'keychain-approval-needed',  # 2026-12-01, U1013
         'needs-approval',  # 2026-12-01, U1013
         'provider-session',

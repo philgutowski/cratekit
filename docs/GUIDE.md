@@ -71,8 +71,13 @@ crate login NAME --from-file PATH
 
 On macOS each keychain item keeps a list of the programs allowed to read it,
 and every Python that runs Cratekit (an installed copy, a checkout, the night's
-own) is a separate program. Saving a credential again updates the item in
-place, so every program you allowed stays allowed. A run with no controlling
+own) is a separate program. `crate keychain allow` records the Python it
+was run from once every item reads, and each save of a credential (a refreshed
+provider session included) updates the item in place naming every recorded
+Python as allowed to read it, so a refresh by one does not lock out the
+others. If the keychain takes the value but not that list, the run warns
+`keychain-access-not-kept` with the item's name and the Security status,
+never the value; run `crate keychain allow` again from each other Python. A run with no controlling
 terminal (a job's worker, which runs in a session of its own, or the night
 pass under launchd) never waits on a keychain prompt: a read that would ask
 stops at once as `keychain-approval-needed`, naming the item and the Python,
@@ -89,7 +94,9 @@ crate keychain allow
 
 Answer Always Allow to each prompt it raises. It prints each recorded item's
 name with readable, needs-approval (nobody at a terminal was asked), denied,
-absent or unreadable, and never a value.
+absent or unreadable, and never a value, and says whether it recorded the
+Python as approved: only when every item read, none denied, unreadable or
+still needing approval. The sitting's keychain touch records it the same way.
 
 A provider that rejects the stored session is reported as rejected, with the
 sign in step. A hearts sweep, an export or a label import job whose stored

@@ -266,18 +266,84 @@ def _mac_read(security: keychain_mac.Security, name: str, interaction: bool) -> 
     )
 
 
+#: The warning a run carries when a save stored the value but could not hand
+#: macOS the approved interpreters (U1054).
+ACCESS_NOT_KEPT = "keychain-access-not-kept"
+
+#: Each item a save in this process stored without its approved interpreters,
+#: as ``name with Security status N``. Only appended to, so the dispatcher
+#: diffs it per verb; never a value.
+_ACCESS_NOT_KEPT: list[str] = []
+
+
+def access_not_kept() -> tuple[str, ...]:
+    """Every item saved in this process whose access list could not be kept, in order."""
+    return tuple(_ACCESS_NOT_KEPT)
+
+
+def _programs_path() -> Path:
+    return config.state_path("keychain_programs")
+
+
+def approved_programs() -> tuple[str, ...]:
+    """The interpreters the keychain allow verb approved, sorted. Paths only.
+
+    An absent or unreadable file is none approved: a save then trusts this
+    interpreter alone, as it did before the record existed, and never fails
+    for want of the list.
+    """
+    try:
+        payload = json.loads(_programs_path().read_text(encoding="utf-8"))
+        programs = payload["programs"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return ()
+    if not isinstance(programs, list):
+        return ()
+    return tuple(sorted({program for program in programs if isinstance(program, str) and program}))
+
+
+def approve(program: str) -> None:
+    """Record ``program`` as approved, so every later save keeps it on the access list.
+
+    Under the index lock, so two allows at once lose no program.
+    """
+    with _index_locked("approve"):
+        programs = {*approved_programs(), program}
+        payload = json.dumps({"programs": sorted(programs)}, indent=2) + "\n"
+        config.atomic_write_bytes(payload.encode("utf-8"), _programs_path())
+
+
+def _keep() -> tuple[str, ...]:
+    """The programs a save trusts: every approved one and this one."""
+    return tuple(sorted({*approved_programs(), interpreter()}))
+
+
 def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | None:
     """Update the item in place, add it only when absent, and read it back.
 
     Never a delete and an add, which drops every program allowed to read it.
+    Each save names every approved interpreter as the item's access, since a
+    data change alone was measured to drop the others (U1054). When the
+    keychain refuses the access, the value is saved plainly and the item is
+    named in :func:`access_not_kept`, so a run warns rather than leaving a
+    locked item silently.
     """
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
     interaction = attended()
+    programs = _keep()
+    kept: int | None = None
     try:
-        status = security.update(SERVICE, name, value, interaction=interaction)
+        status = security.update(
+            SERVICE, name, value, interaction=interaction, programs=programs,
+        )
         if status == keychain_mac.ITEM_NOT_FOUND:
-            status = security.add(SERVICE, name, value)
+            status = security.add(SERVICE, name, value, programs=programs)
+            if status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
+                kept, status = status, security.add(SERVICE, name, value)
+        elif status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
+            # A person's Deny is final: never a second prompt for the plain save.
+            kept, status = status, security.update(SERVICE, name, value, interaction=interaction)
     except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
         raise _unavailable("record", name, exc) from exc
     if status == keychain_mac.INTERACTION_NOT_ALLOWED:
@@ -290,6 +356,8 @@ def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | N
             name=name,
             status=status,
         )
+    if kept is not None:
+        _ACCESS_NOT_KEPT.append(f"{name} with Security status {kept}")
     return _mac_read(security, name, interaction)
 
 
@@ -692,8 +760,12 @@ def _forget_name(name: str) -> None:
 
 
 __all__ = [
+    "ACCESS_NOT_KEPT",
     "APPROVAL_NEEDED",
     "Access",
+    "access_not_kept",
+    "approve",
+    "approved_programs",
     "ENV_ALLOW_ENV_CREDENTIALS",
     "ENV_CREDENTIAL_PREFIX",
     "SERVICE",

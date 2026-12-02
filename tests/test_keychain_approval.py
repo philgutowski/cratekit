@@ -44,6 +44,11 @@ class FakeSecurity:
     ``program`` is the interpreter making the calls. A read or save by a
     program not on the list refuses when interaction is not allowed; with it
     allowed, ``answer`` is the person's: Always Allow adds the program.
+
+    A data change with no access object leaves the writer alone on the list,
+    as A251 measured on the Mac (U1054); one naming ``programs`` trusts
+    exactly those. ``access_status``, when set, is the keychain refusing an
+    access object, as a save naming programs or an add naming them.
     """
 
     def __init__(self, program: str = "night") -> None:
@@ -52,6 +57,7 @@ class FakeSecurity:
         self.items: dict[str, dict] = {}
         self.calls: list[tuple[str, str, bool | None]] = []
         self.status: int | None = None
+        self.access_status: int | None = None
 
     def hold(self, name: str, value: str, *allowed: str) -> None:
         self.items[name] = {"value": value, "allowed": set(allowed)}
@@ -74,21 +80,27 @@ class FakeSecurity:
         status = self._admit(item, interaction)
         return (status, item["value"]) if status == keychain_mac.OK else (status, None)
 
-    def update(self, service, account, value, *, interaction):
+    def update(self, service, account, value, *, interaction, programs=()):
         self.calls.append(("update", account, interaction))
+        self.saved_with = tuple(programs)
         if self.status is not None:
             return self.status
         item = self.items.get(account)
         if item is None:
             return keychain_mac.ITEM_NOT_FOUND
+        if programs and self.access_status is not None:
+            return self.access_status
         status = self._admit(item, interaction)
         if status == keychain_mac.OK:
             item["value"] = value
+            item["allowed"] = set(programs) or {self.program}
         return status
 
-    def add(self, service, account, value):
+    def add(self, service, account, value, *, programs=()):
         self.calls.append(("add", account, None))
-        self.items[account] = {"value": value, "allowed": {self.program}}
+        if programs and self.access_status is not None:
+            return self.access_status
+        self.items[account] = {"value": value, "allowed": set(programs) or {self.program}}
         return keychain_mac.OK
 
 
@@ -97,6 +109,7 @@ def mac(monkeypatch) -> FakeSecurity:
     """The macOS seam bound to the double, run unattended unless a test says otherwise."""
     fake = FakeSecurity()
     monkeypatch.setattr(secrets, "_security", lambda: fake)
+    monkeypatch.setattr(secrets, "interpreter", lambda: fake.program)
     monkeypatch.setattr(secrets, "attended", lambda: False)
     return fake
 
@@ -111,6 +124,8 @@ def _index(*names: str) -> None:
 def test_saving_an_existing_item_again_keeps_every_program_it_allows(mac):
     mac.hold(SESSION, "old", "night", "installed", "checkout")
     _index(SESSION)
+    for program in ("installed", "checkout"):
+        secrets.approve(program)
 
     secrets.set_json(SESSION, {"expiry": "new"})
 
@@ -137,7 +152,8 @@ def test_a_save_the_keychain_will_not_make_in_place_is_refused_and_never_deleted
 
     assert "Security status -25299" in str(raised.value)
     assert mac.items[SESSION] == {"value": "old", "allowed": {"night", "installed"}}
-    assert [call[0] for call in mac.calls] == ["update"]
+    # The save naming the approved programs, then the plain one (U1054); never an add.
+    assert [call[0] for call in mac.calls] == ["update", "update"]
 
 
 def test_an_unattended_save_this_program_may_not_make_stops_and_changes_nothing(mac):
@@ -462,6 +478,17 @@ class _Framework:
         self.data: dict[int, bytes] = {}
         #: The one item's value, as the bytes Security holds.
         self.held: bytes | None = None
+        #: The one item's trusted programs, as the last access object named them
+        #: (U1054); None when no save named any.
+        self.trusts: tuple[str, ...] | None = None
+        #: Trusted applications, arrays and access objects by address (U1054).
+        self.apps: dict[int, str] = {}
+        self.arrays: dict[int, tuple[int, ...]] = {}
+        self.accesses: dict[int, tuple[str, ...]] = {}
+        #: A status the next ``SecTrustedApplicationCreateFromPath`` answers, or
+        #: ``SecAccessCreate`` when ``access_refuses`` is set.
+        self.trust_refuses: int | None = None
+        self.access_refuses: int | None = None
 
         outer = self
 
@@ -482,7 +509,32 @@ class _Framework:
                 return keychain_mac.PARAM
             if outer.held is None:
                 return keychain_mac.ITEM_NOT_FOUND
+            access = outer.access_in(change)
+            if access is False:
+                return keychain_mac.PARAM
             outer.held = outer.data[value.value]
+            outer.trusts = access
+            return keychain_mac.OK
+
+        def _trusted(path, pointer):
+            if outer.trust_refuses is not None:
+                return outer.trust_refuses
+            address = 0x5000 + len(outer.apps)
+            outer.apps[address] = path.decode("utf-8")
+            pointer._obj.value = address
+            return keychain_mac.OK
+
+        def _array_create(allocator, values, count, callbacks):
+            address = 0x6000 + len(outer.arrays)
+            outer.arrays[address] = tuple(values[index] for index in range(count))
+            return address
+
+        def _access_create(label, array, pointer):
+            if outer.access_refuses is not None:
+                return outer.access_refuses
+            address = 0x7000 + len(outer.accesses)
+            outer.accesses[address] = tuple(outer.apps[app] for app in outer.arrays[array])
+            pointer._obj.value = address
             return keychain_mac.OK
 
         def _data_create(allocator, raw, length):
@@ -491,7 +543,15 @@ class _Framework:
             return address  # restype c_void_p hands Python a bare int
 
         self.SecItemUpdate = _Fn("SecItemUpdate", _update)
-        self._found = types.SimpleNamespace(CFDataCreate=_Fn("CFDataCreate", _data_create))
+        self._found = types.SimpleNamespace(
+            CFDataCreate=_Fn("CFDataCreate", _data_create),
+            CFArrayCreate=_Fn("CFArrayCreate", _array_create),
+            kCFTypeArrayCallBacks="kCFTypeArrayCallBacks",
+        )
+        self.SecTrustedApplicationCreateFromPath = _Fn(
+            "SecTrustedApplicationCreateFromPath", _trusted,
+        )
+        self.SecAccessCreate = _Fn("SecAccessCreate", _access_create)
 
         def _set(value):
             outer.calls.append(("set-interaction", value.value))
@@ -507,6 +567,15 @@ class _Framework:
         """Whether a query value is a pointer to CFData this framework made."""
         return isinstance(value, ctypes.c_void_p) and value.value in self.data
 
+    def access_in(self, fields):
+        """The programs a query's access object names, None for none, False for a bad one."""
+        if "kSecAttrAccess" not in fields:
+            return None
+        access = fields["kSecAttrAccess"]
+        if not isinstance(access, ctypes.c_void_p) or access.value not in self.accesses:
+            return False
+        return self.accesses[access.value]
+
 
 def _as_cf(value):
     """keyring's ``create_cf``: a str becomes CFString, an int CFNumber, a pointer stays."""
@@ -521,6 +590,7 @@ def _as_cf(value):
 def bindings(monkeypatch):
     framework = _Framework()
     api = types.ModuleType("keyring.backends.macOS.api")
+    api.create_cf = _as_cf
     api._sec = framework
     api._found = framework._found
     api.k_ = lambda name: name
@@ -540,7 +610,11 @@ def bindings(monkeypatch):
         value = query.get("kSecValueData")
         if not framework.is_data(value):
             return keychain_mac.PARAM
+        access = framework.access_in(query)
+        if access is False:
+            return keychain_mac.PARAM
         framework.held = framework.data[value.value]
+        framework.trusts = access
         return keychain_mac.OK
 
     api.SecItemCopyMatching = _copy
@@ -655,7 +729,7 @@ def test_a_refused_save_warns_with_its_security_status(mac, monkeypatch):
     assert label == "CredentialBackendUnavailable with Security status -50"
     assert provider_session.failure_label(OSError("disk")) == "OSError"
     assert mac.items[SESSION]["value"] == "old"
-    assert [call[0] for call in mac.calls] == ["update"]
+    assert [call[0] for call in mac.calls] == ["update", "update"]
 
 
 # The small pieces
