@@ -134,6 +134,61 @@ def test_an_unattended_save_never_asks_on_either_call(mac):
     assert mac.items[SESSION]["value"] == "old"
 
 
+def test_an_attended_save_the_person_denies_is_never_asked_twice(mac, monkeypatch):
+    mac.hold(SESSION, "old", "installed")
+    _index(SESSION)
+    mac.answer = "deny"
+    monkeypatch.setattr(secrets, "attended", lambda: True)
+
+    with pytest.raises(secrets.CredentialBackendUnavailable):
+        secrets.set(SESSION, "new")
+
+    assert [call for call in mac.calls if call[0] == "update"] == [("update", SESSION, True)]
+    assert mac.items[SESSION]["value"] == "old"
+
+
+def _touch(capsys) -> str:
+    """The sitting's keychain touch, run as a script in this process."""
+    import runpy  # noqa: PLC0415 - the skill's script is run by path
+    from pathlib import Path  # noqa: PLC0415
+
+    root = Path(__file__).resolve().parents[1]
+    runpy.run_path(str(root / ".claude/skills/attended-orchestrator/keychain_touch.py"))
+    return capsys.readouterr().out
+
+
+def test_the_sittings_keychain_touch_records_its_interpreter_once_every_item_reads(
+    mac, monkeypatch, capsys,
+):
+    mac.hold(SESSION, CANARY, "night")
+    _index(SESSION)
+    monkeypatch.setattr(secrets, "attended", lambda: True)
+    mac.program = "installed"
+
+    said = _touch(capsys)
+
+    assert secrets.approved_programs() == ("installed",)
+    assert "approved installed" in said and CANARY not in said
+    mac.program = "checkout"
+    secrets.set(SESSION, "refreshed")
+    assert _readable_by(mac, "installed") == {SESSION: secrets.Access.READABLE}
+
+
+def test_the_sittings_keychain_touch_records_nothing_when_an_item_is_denied(
+    mac, monkeypatch, capsys,
+):
+    mac.hold(SESSION, CANARY, "night")
+    _index(SESSION)
+    monkeypatch.setattr(secrets, "attended", lambda: True)
+    mac.answer = "deny"
+    mac.program = "installed"
+
+    said = _touch(capsys)
+
+    assert secrets.approved_programs() == ()
+    assert "approved" not in said
+
+
 def test_the_verb_warns_by_name_and_never_carries_the_value(mac, tmp_path, caplog):
     mac.hold(SESSION, "old", "night")
     _index(SESSION)
@@ -189,7 +244,20 @@ def test_allow_records_nothing_when_an_item_is_denied(mac, monkeypatch):
     assert secrets.approved_programs() == ()
 
 
-def test_allow_with_nobody_at_a_terminal_records_nothing(mac):
+def test_allow_with_nobody_at_a_terminal_records_an_interpreter_every_item_already_allows(mac):
+    """Every read with no prompt proves this interpreter is on each list."""
+    mac.hold(SESSION, CANARY, "installed")
+    _index(SESSION)
+    mac.program = "installed"
+
+    envelope = exited(drive(["keychain", "allow"]))
+
+    assert envelope["data"]["summary"]["asked"] is False
+    assert envelope["data"]["summary"]["approved"] is True
+    assert secrets.approved_programs() == ("installed",)
+
+
+def test_allow_with_nobody_at_a_terminal_records_nothing_while_an_item_needs_approval(mac):
     mac.hold(SESSION, CANARY, "night")
     _index(SESSION)
     mac.program = "installed"
@@ -309,17 +377,33 @@ access: 2 entries
             0: /opt/night/bin/python3.12 (OK)
             1: /opt/installed/bin/python3.12 (OK)
     entry 1:
-        authorizations (1): change_acl
+        authorizations (1): encrypt
         don't-require-password
         description: cratekit-access-probe
         applications: <null>
+    entry 2:
+        authorizations (1): change_acl
+        don't-require-password
+        description: cratekit-access-probe
+        applications (1):
+            0: /usr/bin/security (OK)
 """
 
 
-def test_the_probe_reads_each_trusted_application_from_a_dump():
+def test_the_probe_reads_only_the_programs_allowed_to_decrypt():
+    """The encrypt entry open to any program is on every item and says nothing."""
     assert _probe().trusted(DUMP) == [
-        "/opt/installed/bin/python3.12", "/opt/night/bin/python3.12", "<any>",
+        "/opt/installed/bin/python3.12", "/opt/night/bin/python3.12",
     ]
+
+
+def test_the_probe_says_any_program_when_the_decrypt_entry_is_open():
+    dump = DUMP.replace(
+        "applications (2):\n            0: /opt/night/bin/python3.12 (OK)\n"
+        "            1: /opt/installed/bin/python3.12 (OK)",
+        "applications: <null>",
+    )
+    assert _probe().trusted(dump) == ["<any>"]
 
 
 def test_the_probe_reads_no_application_from_an_empty_dump():

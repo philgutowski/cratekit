@@ -286,7 +286,7 @@ def _programs_path() -> Path:
 
 
 def approved_programs() -> tuple[str, ...]:
-    """The interpreters ``crate keychain allow`` approved, sorted. Paths only.
+    """The interpreters the keychain allow verb approved, sorted. Paths only.
 
     An absent or unreadable file is none approved: a save then trusts this
     interpreter alone, as it did before the record existed, and never fails
@@ -341,7 +341,8 @@ def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | N
             status = security.add(SERVICE, name, value, programs=programs)
             if status != keychain_mac.OK:
                 kept, status = status, security.add(SERVICE, name, value)
-        elif status != keychain_mac.OK:
+        elif status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
+            # A person's Deny is final: never a second prompt for the plain save.
             kept, status = status, security.update(SERVICE, name, value, interaction=interaction)
     except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
         raise _unavailable("record", name, exc) from exc

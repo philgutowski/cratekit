@@ -13,7 +13,9 @@ trusted applications three times, read from ``security dump-keychain -a``:
 2. after a plain update of the value (``add-generic-password -U``), which is
    what an in place save without an access object does;
 3. after an update that names every program again (``-U`` with ``-T`` for
-   each), which is the save U1054 makes.
+   each), the security tool's nearest to the save U1054 makes, which hands
+   ``SecItemUpdate`` an access object from a Python interpreter; that call
+   itself is read live at the sitting (A251).
 
 The record carries the three lists, so the save is chosen against what macOS
 does rather than what its documentation implies. The keychain is deleted at
@@ -39,21 +41,29 @@ _APPLICATION = re.compile(r'^\s*\d+:\s+(.+?)\s*(?:\(OK\))?\s*$')
 
 
 def trusted(dump: str) -> list[str]:
-    """The trusted application paths ``security dump-keychain -a`` lists for the item.
+    """The programs ``security dump-keychain -a`` lists as allowed to read the item.
 
-    The dump names each under an ``applications`` heading, one numbered line
-    each; ``<null>`` and ``applications: <null>`` (any program) are kept as said.
+    Only an access entry whose authorizations include ``decrypt`` counts, since
+    every item also carries an ``encrypt`` entry open to any program. Each
+    entry lists its programs under ``applications``, one numbered line each;
+    ``applications: <null>`` (any program) is said as ``<any>``.
     """
     found: list[str] = []
+    decrypts = False
     within = False
     for line in dump.splitlines():
         stripped = line.strip()
+        if re.match(r"entry \d+:", stripped):
+            decrypts = within = False
+            continue
+        if stripped.startswith("authorizations"):
+            decrypts = "decrypt" in stripped.split(":", 1)[-1].split()
+            continue
         if stripped.startswith("applications"):
-            within = True
             rest = stripped.split(":", 1)[1].strip() if ":" in stripped else ""
-            if rest.startswith("<null>"):
+            within = decrypts and not rest.startswith("<null>")
+            if decrypts and rest.startswith("<null>"):
                 found.append("<any>")
-                within = False
             continue
         if within:
             matched = _APPLICATION.match(line)

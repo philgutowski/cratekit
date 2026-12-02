@@ -38,8 +38,8 @@ ask, so a run nobody watched waited on the prompt indefinitely.
 ## Solution
 
 U1013 makes the Security calls itself when keyring resolves its macOS backend
-(`core/keychain_mac.py`): a save is `SecItemUpdate`, which keeps the access
-list, and `SecItemAdd` only for an item that does not exist; a run with no
+(`core/keychain_mac.py`): a save is `SecItemUpdate`, never a delete and an
+add, and `SecItemAdd` only for an item that does not exist; a run with no
 controlling terminal reads with the authentication UI attribute set to fail
 and the legacy interaction switch off, so a read that would prompt answers
 `errSecInteractionNotAllowed` at once and becomes `keychain-approval-needed`.

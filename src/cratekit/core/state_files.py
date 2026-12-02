@@ -494,7 +494,7 @@ STATE_FILES: tuple[StateFile, ...] = (
     ),
     _installation(
         "keychain_programs", "keychain_programs.json",
-        "U1054: the PATHS of the interpreters `crate keychain allow` approved, never a value, so "
+        "U1054: the PATHS of the interpreters the keychain allow verb approved, never a value, so "
         "a save hands macOS an access list naming every one and a refresh by one interpreter "
         "does not lock the other two out of the item.",
     ),

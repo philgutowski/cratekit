@@ -95,8 +95,8 @@ crate keychain allow
 Answer Always Allow to each prompt it raises. It prints each recorded item's
 name with readable, needs-approval (nobody at a terminal was asked), denied,
 absent or unreadable, and never a value, and says whether it recorded the
-Python as approved: only when it asked and no item was denied, unreadable or
-still needing approval.
+Python as approved: only when every item read, none denied, unreadable or
+still needing approval. The sitting's keychain touch records it the same way.
 
 A provider that rejects the stored session is reported as rejected, with the
 sign in step. A hearts sweep, an export or a label import job whose stored
