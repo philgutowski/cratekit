@@ -319,7 +319,8 @@ def test_the_glow_is_unfiltered_and_the_cache_moved_for_u1043() -> None:
     The behaviour is held by the browser scenario ``topbar_above_glow``.
     """
     css = (WEB / "app.css").read_text(encoding="utf-8")
-    assert "blur(" not in css
+    glow = css.split("\n#app::before {", 1)[1].split("}", 1)[0]
+    assert "filter" not in glow and "radial-gradient(" in glow
     bar = css.split("\n.topbar {", 1)[1].split("}", 1)[0]
     assert "position: relative;" in bar and "z-index: 1;" in bar
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
