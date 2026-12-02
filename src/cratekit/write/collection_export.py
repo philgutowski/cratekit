@@ -209,7 +209,7 @@ def rating_byte(stars: Any) -> int | None:
     return None
 
 
-def _date_added(row: Any) -> str:
+def day_added(row: Any) -> str:
     """The day the row joined the collection, as the export spells a day.
 
     The stock date when it reads as a day, else the creation day ON THIS
@@ -308,7 +308,7 @@ def read_tracks(db: Any) -> tuple[tuple[TrackRow, ...], tuple[str, ...]]:
                 disc_number=_whole(row, "DiscNo"),
                 track_number=_whole(row, "TrackNo"),
                 year=_whole(row, "ReleaseYear"),
-                date_added=_date_added(row),
+                date_added=day_added(row),
                 bit_rate=_whole(row, "BitRate"),
                 sample_rate=_whole(row, "SampleRate"),
                 comments=_text(row, "Commnt"),
@@ -764,6 +764,7 @@ __all__ = [
     "Provenance",
     "TrackRow",
     "clean_text",
+    "day_added",
     "is_file_path",
     "is_located",
     "mounted_location",

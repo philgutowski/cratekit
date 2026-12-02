@@ -1918,10 +1918,13 @@ crate swipe deal phone-a --count 20 --playlist 1234
   by its id, each with its row id, artist, title, genre, file location, the
   model's vocals answer, the energy band the file's level files it in and
   whether its genre folder splits by energy at all, any hand answer from a
-  phone, and whether it is Pink.
+  phone, whether it is Pink, and the day it was added to the library
+  (rekordbox's Date Added, or null).
   Tracks this phone never swiped come first, shuffled; then those whose wait
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
-  `--seed` repeats a shuffle.
+  `--seed` repeats a shuffle. `--order newest` or `--order oldest` deals each
+  of those two groups by the day added instead, a day's tracks in row id
+  order and a track with no day last.
 - **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
   was kept or marked 365, counted from the phone's own time of the swipe; a vocals,
   genre or energy answer alone starts none. A track whose latest swipe from any phone is
@@ -2258,7 +2261,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   that the Mac has no more tracks for the source, could not be reached, or
   refused (such as rekordbox running, in the Mac's own words), or last that
   the browser refused more space. Keep the app open until Packing gives way
-  to Ready offline. Pressing it again asks the Mac again, so after `crate
+  to Ready offline. The source sheet's Order row picks Shuffle, Newest
+  added or Oldest added; the phone keeps the choice and deals the tracks it
+  already holds in that order at once, offline too. Pressing Fill now again asks the Mac again, so after `crate
   swipe clips` cuts more, Fill now takes them. Fill
   now also keeps the genre list and the playlists with their tracks, so the
   genre sheet and every playlist work on the plane, from what the Mac last

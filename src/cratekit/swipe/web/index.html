@@ -116,7 +116,13 @@
       <header class="sheet-head"><h2 id="source-title">Where tracks come from</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
       <div class="sheet-body">
         <p id="loaded-note" class="quiet loaded" role="status"></p>
-        <button class="choice" type="button" data-playlist=""><strong>Whole library</strong><small>At random, never judged first</small></button>
+        <p class="section-label">Order</p>
+        <div id="deck-order" class="sizes orders" role="group" aria-label="Order of the deck">
+          <button type="button" data-order="shuffle">Shuffle</button>
+          <button type="button" data-order="newest">Newest added</button>
+          <button type="button" data-order="oldest">Oldest added</button>
+        </div>
+        <button class="choice" type="button" data-playlist=""><strong>Whole library</strong><small>Never judged first, in the order above</small></button>
         <p class="section-label">Playlists</p>
         <ul id="tree" class="tree"></ul>
         <p id="tree-note" class="quiet"></p>
