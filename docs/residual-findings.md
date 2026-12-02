@@ -2943,3 +2943,51 @@ one of the live library's old removals is unmeasured.
 **Closes when:** the label consults ask through the same view as acquisition,
 the one shared reader R-1530 asks for, or the old records are rewritten. Ledger
 only.
+
+---
+
+## R-2482. The source guards on who passes deletions or unlinks read module and callee, so a second caller inside the writer passes unseen
+
+**Found:** at the review of #1321, U1051, 2026-12-02.
+
+**The mechanism.** `test_only_the_collection_removal_asks_a_commit_to_admit_a_delete`
+in `tests/test_sync_removed.py` and U1051's
+`test_only_the_collection_removal_asks_a_commit_to_admit_an_unlinking` in
+`tests/test_removal_mytag.py` compare the set of `module::callee` pairs that
+pass the keyword. `CollectionRemoval.commit` passes it to `commit_guarded` in
+`core/rb_writer.py`, so any second function in that module calling
+`commit_guarded(..., unlinks=...)` or `deletions=...` adds no new pair.
+
+**Measured cost.** Driven by the review on a copy of the tree: a second such
+caller appended to `rb_writer.py` left both guards green. No such caller exists;
+the SQL confinement still binds any removal that reaches the database through
+`CollectionRemoval`, but a new commit path in the writer would not be named.
+
+**Closes when:** the guards count the callers by enclosing function (or by
+call site) rather than by module and callee. Ledger only: a guard that misses a
+case no producer exists for, on a maintainer facing surface.
+
+---
+
+## R-2483. A removed track's My Tag links are deleted under their own admission, beside the removal set rather than in it
+
+**Found:** at the build of #1321, U1051, 2026-12-02.
+
+**The mechanism.** The brief asked that `djmdSongMyTag` join
+`COLLECTION_REMOVAL_TABLES`. `tests/test_rb_writer_guard.py` pins
+`DELETABLE_TABLES` to A185's seven tables and refuses `deletions` naming the
+link table, and a cloud session may not edit that file. So the link table is
+`REMOVAL_LINK_TABLES` in `src/cratekit/core/rb_tables.py`, admitted by its own
+`unlinks` argument to `guard_violations`, which admits a hard delete there and
+no soft delete marker, and `REMOVAL_REACH` is the union every reader of "what
+a removal deletes" now asks. The behaviour is the brief's; the shape is two
+sets where it named one.
+
+**Measured cost.** None to a person. A maintainer reads two sets where one
+would do, and a later table measured to leave with its track has to choose
+which it joins: one whose marked rows go too belongs in the removal set, one
+whose marked rows stay belongs beside it.
+
+**Closes when:** a session that may edit the guard suite decides whether to
+fold the link table into `COLLECTION_REMOVAL_TABLES` with its marked row filter,
+or keeps the two admissions and says why in the pin's docstring. Ledger only.
