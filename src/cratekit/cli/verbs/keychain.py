@@ -35,8 +35,9 @@ def allow(ctx: Context) -> Envelope:
     asked = secrets.attended()
     answers = secrets.access(interaction=asked)
     program = secrets.interpreter()
-    # Every item read, asked or not, proves this interpreter is on each list.
-    approved = answers is not None and all(answer in _STATUS for answer in answers.values())
+    # Every recorded item read, asked or not, proves this interpreter is on
+    # each list; with nothing recorded there is nothing to prove it by.
+    approved = bool(answers) and all(answer in _STATUS for answer in answers.values())
     if approved:
         secrets.approve(program)
     if answers is None:

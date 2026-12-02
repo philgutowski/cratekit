@@ -1,0 +1,264 @@
+name = "u1054"
+pass_kind = "light"
+
+[[rows]]
+id = "K1_no_disk_filter"
+description = "_access: trust every program named, a removed checkout's path included"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''paths = [path for path in programs if os.path.exists(path)]'''
+new = '''paths = list(programs)'''
+
+[[rows]]
+id = "K2_empty_access_built"
+description = "_access: build an access object trusting nobody when no program is on disk"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        if not paths:
+            return None'''
+new = '''        if False:
+            return None'''
+
+[[rows]]
+id = "K3_trust_refusal_ignored"
+description = "_access: carry on past a refused SecTrustedApplicationCreateFromPath"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''            if status != OK:
+                raise _AccessRefused(status)
+            apps.append(app.value)'''
+new = '''            apps.append(app.value)'''
+
+[[rows]]
+id = "K4_access_refusal_ignored"
+description = "_access: hand over an access object SecAccessCreate refused"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        if status != OK:
+            raise _AccessRefused(status)
+        return access'''
+new = '''        return access'''
+
+[[rows]]
+id = "K5_update_drops_access"
+description = "MacSecurity.update: leave the access object out, the save the Mac measured locking two interpreters out"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        fields: dict[str, Any] = {"kSecValueData": self._data(value)}
+        if access is not None:'''
+new = '''        fields: dict[str, Any] = {"kSecValueData": self._data(value)}
+        if False:'''
+
+[[rows]]
+id = "K6_add_drops_access"
+description = "MacSecurity.add: a first save trusts only its writer"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''            "kSecValueData": self._data(value),
+        }
+        if access is not None:'''
+new = '''            "kSecValueData": self._data(value),
+        }
+        if False:'''
+
+[[rows]]
+id = "K7_update_saves_past_refused_access"
+description = "MacSecurity.update: save with no access when the access could not be built, so the policy never hears"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        except _AccessRefused as refused:
+            return refused.status
+        query = self._query('''
+new = '''        except _AccessRefused:
+            access = None
+        query = self._query('''
+
+[[rows]]
+id = "K8_add_saves_past_refused_access"
+description = "MacSecurity.add: add with no access when the access could not be built"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        except _AccessRefused as refused:
+            return refused.status
+        fields: dict[str, Any] = {
+            "kSecClass"'''
+new = '''        except _AccessRefused:
+            access = None
+        fields: dict[str, Any] = {
+            "kSecClass"'''
+
+[[rows]]
+id = "S1_keep_drops_this_interpreter"
+description = "_keep: leave the saving interpreter off its own item"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''return tuple(sorted({*approved_programs(), interpreter()}))'''
+new = '''return tuple(sorted({*approved_programs()}))'''
+
+[[rows]]
+id = "S2_keep_drops_the_approved"
+description = "_keep: trust only the saving interpreter, the defect the card measured"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''return tuple(sorted({*approved_programs(), interpreter()}))'''
+new = '''return (interpreter(),)'''
+
+[[rows]]
+id = "S3_update_names_no_programs"
+description = "_mac_save: update with no programs"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''            SERVICE, name, value, interaction=interaction, programs=programs,
+        )'''
+new = '''            SERVICE, name, value, interaction=interaction,
+        )'''
+
+[[rows]]
+id = "S4_add_names_no_programs"
+description = "_mac_save: a first save adds trusting only its writer"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''status = security.add(SERVICE, name, value, programs=programs)'''
+new = '''status = security.add(SERVICE, name, value)'''
+
+[[rows]]
+id = "S5_no_add_fallback"
+description = "_mac_save: a refused access on a first save stores nothing"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''            if status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
+                kept, status = status, security.add(SERVICE, name, value)'''
+new = '''            if False:
+                kept, status = status, security.add(SERVICE, name, value)'''
+
+[[rows]]
+id = "S6_no_update_fallback"
+description = "_mac_save: a refused access loses the refreshed value"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        elif status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "S7_deny_asked_twice"
+description = "_mac_save: a Deny falls back to a second prompt"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        elif status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):'''
+new = '''        elif status != keychain_mac.OK:'''
+
+[[rows]]
+id = "S8_fallback_asks"
+description = "_mac_save: the plain fallback allows a prompt with nobody there"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''kept, status = status, security.update(SERVICE, name, value, interaction=interaction)'''
+new = '''kept, status = status, security.update(SERVICE, name, value, interaction=True)'''
+
+[[rows]]
+id = "S9_silent_lost_access"
+description = "_mac_save: a save that lost the access list is never named"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    if kept is not None:
+        _ACCESS_NOT_KEPT.append'''
+new = '''    if False:
+        _ACCESS_NOT_KEPT.append'''
+
+[[rows]]
+id = "S10_record_shape_unchecked"
+description = "approved_programs: read a string record as a list of its letters"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    if not isinstance(programs, list):
+        return ()
+'''
+new = '''
+'''
+
+[[rows]]
+id = "S11_approve_forgets"
+description = "approve: each allow replaces the record, so only the last interpreter is kept"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''programs = {*approved_programs(), program}'''
+new = '''programs = {program}'''
+
+[[rows]]
+id = "V1_approve_past_a_refusal"
+description = "keychain allow: record the interpreter though an item was denied or needs approval"
+file = "src/cratekit/cli/verbs/keychain.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''approved = bool(answers) and all(answer in _STATUS for answer in answers.values())'''
+new = '''approved = bool(answers)'''
+
+[[rows]]
+id = "V2_allow_records_nothing"
+description = "keychain allow: never record the interpreter"
+file = "src/cratekit/cli/verbs/keychain.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    if approved:
+        secrets.approve(program)'''
+new = '''    if False:
+        secrets.approve(program)'''
+
+[[rows]]
+id = "C1_warning_not_per_verb"
+description = "dispatcher: every verb repeats an earlier run's lost access"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''met = module.access_not_kept()[before:]'''
+new = '''met = module.access_not_kept()'''
+
+[[rows]]
+id = "C2_warning_unwired"
+description = "dispatcher: the access warning never reaches the envelope"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    envelope = _with_access_lost(envelope, access_lost_before)
+'''
+new = ''''''
+
+[[rows]]
+id = "T1_touch_approves_past_a_refusal"
+description = "keychain_touch: record the interpreter though an item did not read"
+file = ".claude/skills/attended-orchestrator/keychain_touch.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''if every_read and hasattr(secrets, "approve"):'''
+new = '''if hasattr(secrets, "approve"):'''
+
+[[rows]]
+id = "X1_sample_u1013_unattended_save"
+description = "U1013 sample: an unattended save that would prompt is not refused"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    if status == keychain_mac.INTERACTION_NOT_ALLOWED:
+        raise _approval_needed(name, "save")
+'''
+new = '''
+'''

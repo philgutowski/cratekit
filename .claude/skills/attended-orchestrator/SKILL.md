@@ -112,8 +112,9 @@ prompt nobody saw).
   night's own (the `crate` named in
   `~/Library/LaunchAgents/cratekit.sync-night.plist`). macOS approves each
   program per item, and a save keeps every interpreter that was recorded as
-  approved (U1054): `keychain_touch.py` records the one running it once every
-  item reads, and prints `approved`. A copy older than U1054 records nothing,
+  approved: `keychain_touch.py` records the one running it once every
+  item reads, and prints `approved`. A copy from before the keychain allow
+  record records nothing,
   so a token refresh by another leaves it locked out; a
   `keychain-access-not-kept` warning on a run means the save could not keep
   the list. Run this skill's `keychain_touch.py` from the

@@ -120,6 +120,26 @@ def test_a_first_save_whose_access_is_refused_adds_plainly_and_names_the_item(ma
     assert secrets.access_not_kept()[before:] == (f"{SESSION} with Security status -50",)
 
 
+def test_an_attended_first_save_the_person_denies_is_never_asked_twice(mac, monkeypatch):
+    mac.access_status = keychain_mac.USER_CANCELED
+    monkeypatch.setattr(secrets, "attended", lambda: True)
+    before = len(secrets.access_not_kept())
+
+    with pytest.raises(secrets.CredentialBackendUnavailable):
+        secrets.set(SESSION, "first")
+
+    assert [call[0] for call in mac.calls] == ["update", "add"]
+    assert SESSION not in mac.items
+    assert secrets.access_not_kept()[before:] == ()
+
+
+def test_allow_with_nothing_recorded_records_no_interpreter(mac, monkeypatch):
+    envelope = _allow_as(mac, monkeypatch, "installed")
+
+    assert envelope["data"]["summary"]["approved"] is False
+    assert secrets.approved_programs() == ()
+
+
 def test_an_unattended_save_never_asks_on_either_call(mac):
     mac.hold(SESSION, "old", "installed")
     _index(SESSION)
@@ -172,6 +192,20 @@ def test_the_sittings_keychain_touch_records_its_interpreter_once_every_item_rea
     mac.program = "checkout"
     secrets.set(SESSION, "refreshed")
     assert _readable_by(mac, "installed") == {SESSION: secrets.Access.READABLE}
+
+
+def test_the_sittings_keychain_touch_counts_an_absent_item_as_the_verb_does(
+    mac, monkeypatch, capsys,
+):
+    mac.hold("discogs-token", CANARY, "night")
+    _index(SESSION, "discogs-token")
+    monkeypatch.setattr(secrets, "attended", lambda: True)
+    mac.program = "installed"
+
+    said = _touch(capsys)
+
+    assert f"{SESSION} absent" in said
+    assert secrets.approved_programs() == ("installed",)
 
 
 def test_the_sittings_keychain_touch_records_nothing_when_an_item_is_denied(

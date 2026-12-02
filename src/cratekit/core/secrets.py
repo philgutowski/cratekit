@@ -339,7 +339,7 @@ def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | N
         )
         if status == keychain_mac.ITEM_NOT_FOUND:
             status = security.add(SERVICE, name, value, programs=programs)
-            if status != keychain_mac.OK:
+            if status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
                 kept, status = status, security.add(SERVICE, name, value)
         elif status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
             # A person's Deny is final: never a second prompt for the plain save.

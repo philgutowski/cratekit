@@ -19,6 +19,10 @@ every_read = True
 for name in sorted(secrets.recorded()):
     try:
         value = secrets.get(name)
+    except secrets.CredentialMissing:
+        # Recorded here and absent from the keychain: nothing to be refused,
+        # as the keychain allow verb counts it.
+        print(name, "absent", flush=True)
     except Exception as exc:  # noqa: BLE001 - a name and a type only, never the value
         every_read = False
         print(name, "error", type(exc).__name__, flush=True)
