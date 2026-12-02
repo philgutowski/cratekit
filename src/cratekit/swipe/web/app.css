@@ -128,8 +128,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 }
 .mark svg { width: 26px; height: 26px; color: var(--accent); stroke-width: 1.8; }
 
-/* The veil (U1044): a soft blur from the screen's top edge to just below the
-   controls, fading out downward, so what passes under the status area and the
+/* The veil (U1044): a soft blur from the screen's top edge to the controls'
+   foot, fading out downward, ending above the Mac's status line, so what passes under the status area and the
    controls blurs as it does in iOS's own apps. Absolute, never fixed (U1020), and
    the glow under it keeps no filter (U1043). */
 .topbar::before, .sheet::before {
@@ -145,7 +145,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 }
 .topbar::before {
   top: calc(-1 * var(--top-edge));
-  bottom: -16px;
+  bottom: 0;
   left: calc(-1 * max(14px, env(safe-area-inset-left)));
   right: calc(-1 * max(14px, env(safe-area-inset-right)));
 }

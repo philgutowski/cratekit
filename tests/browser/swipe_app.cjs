@@ -2326,7 +2326,7 @@ const scenarios = {
         assert.equal(veil.position, "absolute", `the veil is absolute, never fixed, in ${label}`);
         assert.match(veil.backdrop, /blur\(/, `the veil blurs what passes under it in ${label}`);
         assert.ok(veil.reach <= 0.5, `the veil reaches the screen's top edge in ${label}, ${veil.reach}`);
-        assert.ok(veil.bottom >= veil.barBottom, `the veil reaches below the controls in ${label}`);
+        assert.ok(veil.bottom >= veil.barBottom, `the veil reaches the controls' foot in ${label}`);
         assert.equal(veil.pointer, "none", `the veil takes no touches in ${label}`);
 
         // A card dragged up passes under the controls, then springs back.
@@ -2390,6 +2390,18 @@ const scenarios = {
         assert.ok(scrolled.scrollTop > 0, `the history sheet scrolls in ${label}`);
         assert.ok(scrolled.under, `a scrolled list passes under the sheet's head in ${label}`);
         if (one.label !== "Chromium") await shot(page, `glass-scrolled-${one.label === "Safari tab" ? "tab" : "app"}-${scheme}`);
+        // The genre sheet's first row sits right at its head's foot: never under it.
+        await page.click("#screen-history .close");
+        await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "deck");
+        await page.click("#genre-change");
+        await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "genres");
+        await page.waitForTimeout(300);
+        const genres = await page.evaluate(() => {
+          const root = document.querySelector("#screen-genres");
+          return { headBottom: root.querySelector(".sheet-head").getBoundingClientRect().bottom,
+            firstTop: root.querySelector(".sheet-body").firstElementChild.getBoundingClientRect().top };
+        });
+        assert.ok(genres.firstTop >= genres.headBottom, `at rest the first genre starts below the head in ${label}`);
         assert.deepEqual(page.errors, [], `no script error in ${label}`);
         await page.close();
       }
