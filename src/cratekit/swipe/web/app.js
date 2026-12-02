@@ -3,7 +3,7 @@
 import * as api from "./api.js";
 import { bindDrag, flyOff } from "./gesture.js";
 import { Outbox, QUICK_UNDO_MS, SWIPES } from "./outbox.js";
-import { PACK_SIZES, Pack, SIZE_KEY, wantedSize } from "./pack.js";
+import { FIT, PACK_SIZES, Pack, SIZE_KEY, wantedSetting } from "./pack.js";
 import { TrackQueue } from "./queue.js";
 import { Wave } from "./wave.js";
 
@@ -765,10 +765,14 @@ let packing = null;
 
 async function showStorage(lead = "") {
   const line = $("#storage-note");
+  const setting = wantedSetting();
   for (const button of document.querySelectorAll("#pack-sizes button")) {
-    button.setAttribute("aria-pressed", String(Number(button.dataset.size) === wantedSize()));
+    button.setAttribute("aria-pressed", String(button.dataset.size === String(setting)));
   }
-  if (packing) { line.textContent = `Packing ${Math.min(packing.held, wantedSize())} of ${wantedSize()}`; return; }
+  if (packing) {
+    line.textContent = setting === FIT ? `Packing ${packing.held}, as many as fit` : `Packing ${Math.min(packing.held, setting)} of ${setting}`;
+    return;
+  }
   readKept();
   try {
     line.textContent = lead + readyLine(await pack.usage());
@@ -782,11 +786,17 @@ function readyLine(held) {
   return `Ready offline: ${held.tracks} tracks, ${megabytes} MB, `
     + (held.kept ? "kept by the browser." : "may be cleared by the browser when space runs short; it is fetched again.")
     + (held.waiting ? ` ${held.waiting} answered, kept until the Mac reads them back.` : "")
-    + (held.refused ? ` The browser refused more space, so the pack holds ${held.size}.` : "");
+    + (held.refused ? ` The browser refused more space, so the pack holds ${held.size}.` : "")
+    + (held.room ? ` ${space(held.room.usage)} used of ${space(held.room.quota)} the browser offers.` : "");
+}
+
+/** A size in bytes as the ready line says it (U1047). */
+function space(bytes) {
+  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${(bytes / 1e6).toFixed(1)} MB`;
 }
 
 for (const button of document.querySelectorAll("#pack-sizes button")) {
-  if (!PACK_SIZES.includes(Number(button.dataset.size))) continue;
+  if (button.dataset.size !== FIT && !PACK_SIZES.includes(Number(button.dataset.size))) continue;
   button.addEventListener("click", () => {
     try { localStorage.setItem(SIZE_KEY, button.dataset.size); } catch { /* the default stands */ }
     showStorage();
@@ -797,7 +807,12 @@ const STOPPED = {
   full: "",
   exhausted: "The Mac has no more tracks for this source. ",
   refused: "",
+  room: "The pack stops here to leave room for your answers. ",
+  stopped: "Stopped. ",
 };
+
+// Stop, while Fill now runs (U1047): what is held stays.
+$("#pack-stop").addEventListener("click", () => pack.halt());
 
 $("#pack-fill").addEventListener("click", async () => {
   const fill = $("#pack-fill");
@@ -807,6 +822,7 @@ $("#pack-fill").addEventListener("click", async () => {
   $("#fill-tab-note").textContent = standalone() ? "" : TAB_LINE;
   $("#fill-tab-note").hidden = standalone();
   packing = { held: 0 };
+  $("#pack-stop").hidden = false;
   showStorage();
   // The genre sheet's list, kept for the flight even if the sheet is never opened.
   // Never held past a few seconds after the fill: a genres call left hanging ends the wait.
@@ -830,6 +846,7 @@ $("#pack-fill").addEventListener("click", async () => {
     await showStorage(lead);
   } finally {
     packing = null;
+    $("#pack-stop").hidden = true;
     fill.disabled = false;
   }
 });
