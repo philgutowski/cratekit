@@ -222,7 +222,7 @@
       "path": "/api/v1/shares",
       "token": true,
       "reply": {"version": 1, "phone": "this phone's share, {waiting, applied, held}: its answers waiting and applied, of the kinds an applier settles, and the tracks dealt to it it has not answered, each a whole number", "phones": "every phone's together, {waiting, applied, held}, a track two phones hold counted once"},
-      "note": "U1058: read only, from cratekit.swipe.status.shares; a revoked phone holds nothing; the phone shows both in Stats once another phone has a share; a request changes nothing"
+      "note": "U1058: read only, from cratekit.swipe.status.shares; a revoked phone holds nothing; the phone shows both in Stats once all phones' counts differ from this phone's; a request changes nothing"
     }
   },
   "headers": "every reply carries X-Content-Type-Options: nosniff, and the app's own files Content-Security-Policy: frame-ancestors 'none', which a page's own meta element cannot set"

@@ -19,7 +19,7 @@ import pytest
 from cratekit.cli import gates, swipe_serve
 from cratekit.core import config, session
 from cratekit.core.exit_codes import ExitCode
-from cratekit.swipe import answers, approve, auto_apply, phones, service, status, store
+from cratekit.swipe import answers, approve, auto_apply, phones, plan, service, status, store
 from tests.cli_drive import drive
 from tests.test_genre_favorites import SOURCE
 from tests.test_session_ack_by_session import _backed_up
@@ -572,3 +572,44 @@ def test_two_phones_approving_at_once_apply_once_and_the_other_hears_who(
         off = store.off_account(held)
     assert len({one.run_id for one in by.values()}) == 1 and len(off) == 1
     assert {one.actor for one in by.values()} == {first if won == "First phone" else second}
+
+
+def _states_by_phone(cfg, row: str) -> dict[str, tuple[str, str]]:
+    with store.open_store(cfg) as held:
+        return {one.answer.phone: (str(one.state), one.reason) for one in store.history(held)
+                if one.answer.content_id == row}
+
+
+def test_a_kept_dislike_settles_with_the_other_phones_dislike_of_its_row(tree, db, fresh, tmp_path, offline):
+    """Row 2 sits in a playlist of yours: both phones' dislikes settle kept, none left waiting."""
+    cfg = fresh
+    _ready(tree, db, cfg)
+    app = _app(cfg)
+    first, first_token = _pair_named(app, "First phone")
+    second, second_token = _pair_named(app, "Second phone")
+    _send(app, cfg, first, first_token, ("2", "dislike"), ("1", "dislike"))
+    _send(app, cfg, second, second_token, ("2", "dislike"), start=5)
+    assert _approve(app, first_token, _shown(app, first_token)["digest"]).status == 200
+    states = _states_by_phone(cfg, "2")
+    assert set(states) == {first, second}
+    assert {state for state, _reason in states.values()} == {str(answers.State.KEPT)}
+    assert all("Warmup" in reason for _state, reason in states.values())
+    assert "1" not in _rows(cfg) and "2" in _rows(cfg)
+
+
+def test_a_marked_dislike_settles_with_the_other_phones_dislike_of_its_row(tree, db, fresh, tmp_path, offline):
+    """The later dislike comes from a phone paired as never removes: both settle marked, nothing waits."""
+    cfg = fresh
+    _ready(tree, db, cfg)
+    app = _app(cfg)
+    first, first_token = _pair_named(app, "First phone")
+    second, second_token = _pair_named(app, "Second phone", cap="mark")
+    _send(app, cfg, first, first_token, ("1", "dislike"))
+    _send(app, cfg, second, second_token, ("1", "dislike"), start=5)
+    shown = _shown(app, first_token)
+    assert shown["counts"]["remove"] == 0
+    assert _approve(app, first_token, shown["digest"]).status == 200
+    assert _states_by_phone(cfg, "1") == {
+        first: (str(answers.State.KEPT), plan.MARKED_WHY), second: (str(answers.State.KEPT), plan.MARKED_WHY)}
+    assert "1" in _rows(cfg)
+    assert _status(app, first_token)["waiting"] == 0

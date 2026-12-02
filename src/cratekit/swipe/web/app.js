@@ -1182,7 +1182,7 @@ function shareWords(share) {
 function renderShares() {
   const element = $("#stats-shares");
   const found = heldShares;
-  // Shown once another phone has a share: with one phone the two lines would be one.
+  // Shown once all phones' counts differ from this phone's: until then the two lines would say one thing.
   const shown = Boolean(found && ["waiting", "applied", "held"].some(
     (key) => Number(found.phones[key]) !== Number(found.phone[key])));
   element.hidden = !shown;

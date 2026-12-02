@@ -2171,11 +2171,15 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   phones sort at once, online or from packs filled offline, without doing
   the same tracks twice: a deal gives a phone first the tracks no other
   phone holds or answered, then a track whose standing swipe another phone
-  gave inside that swipe's wait, and last the tracks another phone holds in a
-  deal it has not answered for fourteen days, so a phone is never starved.
+  gave inside that swipe's wait, and last the tracks dealt to another phone
+  that it has not answered, from the deal until `swipe.unanswered_days`
+  (fourteen) have passed, so a phone is never starved.
   Each phone keeps its own waits. Two phones deleting one track is one
   removal, both answers settling in the same apply. A revoked phone holds
-  nothing. With one phone, every deal, plan and reply is as before.
+  nothing. With one phone, every deal, plan and reply is as before; a phone
+  paired again gets a new id, and until the old id is revoked
+  (`swipe phones --revoke`) its answers and deals still count as another
+  phone's.
 - **Reaching it from a phone.** Install Tailscale on the Mac and on each phone
   and sign both into the same tailnet. Turn on MagicDNS and HTTPS certificates
   in the tailnet's admin settings, then put Tailscale's HTTPS front before the
@@ -2230,9 +2234,11 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   vocals and genre answers given; and the storage Sift holds, its clips and
   the tracks ready offline against what the browser allows it. The counts are
   kept on the phone as answers are given and taken back, so a phone whose
-  storage was cleared starts them again. Once another phone has a share, The
-  Mac card adds the Mac's own count, all phones' answers waiting and applied
-  and tracks held, beside this phone's (U1058). With the status line and the
+  storage was cleared starts them again. Once all phones' counts differ from
+  this phone's own, The Mac card adds the Mac's count for all phones, answers
+  waiting and applied and tracks held, beside this phone's (U1058); a track
+  two phones hold counts once, so a second phone holding only tracks this
+  phone holds too adds no line. With the status line and the
   approval in Stats, the swipe screen carries only the music: the card is as
   wide as the screen allows where the height lets it (the whole width at 390
   by 844), and on a shorter screen the gaps and the waveform give way to
