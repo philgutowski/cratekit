@@ -3070,3 +3070,39 @@ Ledger only.
 **Measured cost.** One red pin on `main` for three hours, from U1052's merge at 15:33 UTC to U1050's at 18:33 UTC. U1050's battery and the Mac's standing battery each read it as a new failure, and U1055 was filed for it. No shipped verb is touched.
 
 **Closes when:** `baseline` refuses to write its ids, or `compare` refuses to read them, when the tree the baseline measured was not clean at one commit, with a test that edits a file during a baseline run and sees the refusal. Ledger only: the cost falls on the merge battery, not on a person using the verbs.
+
+---
+
+## R-2490. An unattended swipe apply settles a marked dislike saying it sits in Disliked, while it writes no Disliked row
+
+**Found:** at sitting 116, U998 (#1162), 2026-12-02.
+
+**The mechanism.** An unattended pass plans no Liked or Disliked write (`plan_apply(mirror=False)`), by design, leaving Disliked to the next pass a person gates. Yet `apply` settles the answer `kept` with `plan.MARKED_WHY`, "marked, so it stays in the collection and sits in Disliked", so `swipe verdicts` and the phone's History say the track is in Disliked when it is not. `marks.marked_before` reads the settled mark, so the next attended apply does add the row.
+
+**Measured cost.** Seen on Stephan Bodzin, Powers of Ten: settled 20:36:25Z by run `2026-12-02T20:36:25Z-f90eec67dbf1143c` as `app`, absent from Disliked (7 rows, all from the morning's attended apply) at 20:48Z. No data is lost; only the reason is wrong until a person's pass runs.
+
+**Closes when:** a mark an unattended pass settled carries its own reason (for example that it joins Disliked at the next attended apply), `marks.marked_before` accepts it, and a test reads both. Ledger only.
+
+---
+
+## R-2491. crate keychain allow run from a coding session's shell is refused with no prompt, so only Terminal can approve an interpreter
+
+**Found:** at sitting 116, A251 (#1249), 2026-12-02.
+
+**The mechanism.** After the provider session was saved by one interpreter, `crate keychain allow` and the attended skill's keychain touch, run from the session's own shell for the night's and the installed interpreters, each returned Security status -25293 and raised no SecurityAgent window. The same `crate keychain allow`, pasted by Phillip into Terminal, raised the prompt, and Always Allow made all three interpreters read five of five.
+
+**Measured cost.** Two hand steps for Phillip at Terminal in one sitting, and an orchestrator that cannot repair a locked out interpreter itself. Why the session's shell cannot raise the prompt (no window server session for its process, or the security session it inherits) was not measured.
+
+**Closes when:** U1054 (#1330) keeps every interpreter's access through a save, so no prompt is needed, or `crate keychain allow` says plainly when it is run where no prompt can be shown. Ledger only.
+
+---
+
+## R-2492. One old gate left waiting keeps the menu bar app's Sync unavailable, whatever run it belongs to
+
+**Found:** at sitting 116, U970 (#1089), 2026-12-02.
+
+**The mechanism.** The menu bar app offers Sync only while no gate waits (`SyncPass.swift`), and it counts every waiting gate in the runs folder, however old and whichever verb opened it. Sitting 116 found seven waiting, the oldest from 2026-10-31 (a backup acknowledgment, an `inbox.analyzed`, three landings and two `delete review` gates), none of them a pass the app could continue, and the menu offered no Sync until each was aborted from a terminal.
+
+**Measured cost.** Seven `run decide ... abort` calls as `session` at Phillip's word before the first app pass could start. A person with only the app has no way to clear them, and the menu does not name which gate holds Sync.
+
+**Closes when:** the app names the gate that holds Sync, or Sync ignores a gate it cannot continue and older than a stated age. Ledger only.
