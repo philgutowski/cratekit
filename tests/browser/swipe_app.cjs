@@ -2353,14 +2353,14 @@ const scenarios = {
     await startDeck(page);
     await fillNow(page);
     await noted(page, /Ready offline/);
-    assert.ok((await page.evaluate(() => window.notes)).some((n) => /^In a browser tab.*Packing/.test(n)),
-      "Fill now says it before it fills");
+    assert.ok(await page.isVisible("#fill-tab-note"), "Fill now says it in a tab");
+    assert.equal(await page.textContent("#fill-tab-note"), await page.textContent("#tab-note"));
     const home = await open(browser, new Fake({ total: 20 }), { standalone: "ios", packSize: 100 });
     assert.ok(!(await home.isVisible("#tab-note")), "a Home Screen start does not");
     await startDeck(home);
     await fillNow(home);
     await noted(home, /Ready offline/);
-    assert.ok(!(await home.evaluate(() => window.notes)).some((n) => /browser tab/.test(n)));
+    assert.ok(!(await home.isVisible("#fill-tab-note")), "nor does its Fill now");
     assert.deepEqual(home.errors, []);
     return page;
   },

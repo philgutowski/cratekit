@@ -753,11 +753,7 @@ async function showStorage(lead = "") {
   for (const button of document.querySelectorAll("#pack-sizes button")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.size) === wantedSize()));
   }
-  if (packing) {
-    // In a tab the fill says first that what it packs, and the answers, may be cleared (U1042).
-    line.textContent = `${standalone() ? "" : `${TAB_LINE} `}Packing ${Math.min(packing.held, wantedSize())} of ${wantedSize()}`;
-    return;
-  }
+  if (packing) { line.textContent = `Packing ${Math.min(packing.held, wantedSize())} of ${wantedSize()}`; return; }
   readKept();
   try {
     line.textContent = lead + readyLine(await pack.usage());
@@ -792,6 +788,9 @@ $("#pack-fill").addEventListener("click", async () => {
   const fill = $("#pack-fill");
   if (fill.disabled) return;
   fill.disabled = true;
+  // In a tab the fill says first that the browser may clear the answers (U1042).
+  $("#fill-tab-note").textContent = standalone() ? "" : TAB_LINE;
+  $("#fill-tab-note").hidden = standalone();
   packing = { held: 0 };
   showStorage();
   // The genre sheet's list, kept for the flight even if the sheet is never opened.
