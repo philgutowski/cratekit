@@ -2564,3 +2564,27 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** Driven at the round one review with one file in staging: the line read the refusal and no cache was made. The choice keeps a refused firing to its refusal; cutover's record shows nights refused this way, during which the library does not fill.
 
 **Closes when:** a firing refused for staging held still cuts clips under the cache lock, or the refusal's line says the fill waits, with a test.
+
+---
+
+## R-2456. The floating glass scenario reads neither the short phone's control size nor the dark glass edge
+
+**Found:** at the review of #1310, U1044, 2026-12-02.
+
+**The mechanism.** `floating_glass` in `tests/browser/swipe_app.cjs` runs at 390 by 844 only, so the `max-height: 640px` rule that keeps the mark, pause and history at 40 px is never read; cutting them to 36 px survives. It reads the glass edge's style, never its colour, so dropping the dark `--glass-edge` (dark mode then takes the light, white at 0.7) survives too.
+
+**Measured cost.** None on the branch: the reviewer measured 40 by 40 at 375 by 553, and the dark edge is declared. Two guards that kill nothing.
+
+**Closes when:** the scenario adds a short phone case reading the controls' size and reads the edge colour in dark. Ledger only.
+
+---
+
+## R-2457. Whether WebKit masks the top veil's backdrop blur, and whether Safari tints its bar from it, is unmeasured
+
+**Found:** at the review of #1310, U1044, 2026-12-02.
+
+**The mechanism.** U1044's veil, `.topbar::before` and `.sheet::before` in `src/cratekit/swipe/web/app.css`, is an absolute element reaching the screen's top edge with a backdrop blur faded by `mask-image`. Chromium draws it as meant. Two WebKit behaviours cannot be driven on Linux: whether iPhone Safari applies the mask to the backdrop blur (if not, the blur ends in a hard edge at the controls' foot), and whether a Safari tab tints its own top bar from an absolute element at the top edge, which U1020 saw only for a fixed one. The same class as R-2452.
+
+**Measured cost.** Not driven; only Phillip's iPhone shows it.
+
+**Closes when:** Phillip reads the top of Sift in a Safari tab and the Home Screen app and the blur fades softly with no tinted band. Ledger only.
