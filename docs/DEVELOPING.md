@@ -55,7 +55,11 @@ Nothing merges until all three are clean:
   fails on tests the branch newly breaks, and stops first on a red ruff or
   scan or a missing baseline. It compares whole node ids, and refuses a
   baseline measured before U268, whose ids were cut at their first space;
-  measure that one again. Each run that reaches its reading leaves
+  measure that one again. A macOS volume is case insensitive by default and
+  Linux's is not, so two fixture paths that differ only in letter case, such
+  as `tailscale` and `Tailscale` in one folder, are one file on the Mac and
+  the second write replaces the first: put such fakes in different folders
+  (U1056). Each run that reaches its reading leaves
   `.cloud-battery/verdict.json`,
   which `scripts/mutate.py --known-failures` reads in place of its own full
   baseline when it is for the same commit, on a tree clean then and now, on this machine,
