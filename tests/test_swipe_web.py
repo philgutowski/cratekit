@@ -235,7 +235,9 @@ def test_a_switch_names_what_it_let_go_on_the_next_deal() -> None:
     sent = once.index("reply = await api.deal(count, source, named);")
     assert once.index("for (const id of named) this.released.delete(id);") < sent
     assert sent < once.index("for (const id of named) this.released.add(id);")
-    assert once.count("if (run.stop) {") == 2 and once.count("this.released.add(") == 3
+    assert once.count("if (run.stop) {") == 2 and once.count("this.released.add(") == 4
+    # U1045: a refusal names what the deal brought and never stored.
+    assert "for (const left of loaded.slice(at)) this.released.add(left.row.content_id);" in once
     client = (WEB / "api.js").read_text(encoding="utf-8")
     assert 'query.set("released", released.join(","));' in client
     assert "released" in CONTRACT["routes"]["deal"]["query"]
