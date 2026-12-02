@@ -121,8 +121,9 @@ retryable.
 A provider that fails or cannot be reached is reported as an
 outage to wait out; the session is kept. A session the provider refreshed at
 sign in that the keychain cannot take is not stored, and the verb goes on: it
-says so in a `provider-session-not-stored` warning beside its own answer, and
-the next run signs in again from the stored session.
+says so in a `provider-session-not-stored` warning beside its own answer,
+naming the failure and, when the macOS keychain refused it, its Security
+status number, and the next run signs in again from the stored session.
 
 A library is bound to the streaming account its account state describes: its
 paired playlists, the marks a pass wrote, the outbound ledger and the playlist

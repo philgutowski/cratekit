@@ -2758,3 +2758,99 @@ no warning. A person reads `held_short` and can run `--all --recut`; nothing
 is lost.
 
 **Closes when:** `status --recut` is refused or warns. Ledger only.
+
+---
+
+## R-2470. A save whose read back is denied warns with no Security status, and the read's status guard kills no test
+
+**Found:** at the review of #1322, U1052, 2026-12-02.
+
+**The mechanism.** `secrets._mac_save` reads the item back after an update or add. A read back refused with an unknown status now carries `status`, so the warning names it, but the Deny branch of `_mac_read` (-128) raises with no status, and no test fails when the read's `status=status` is removed.
+
+**Measured cost.** Driven in review with a scratch test: a read back of -25293 warns `CredentialBackendUnavailable with Security status -25293`; one of -128 warns the class alone. Whether an attended save can pass the update and then be denied on the read is unmeasured. Wording of one warning; no data is lost.
+
+**Closes when:** the Deny branch carries its status and a test pins the read's status in the warning. Ledger only.
+
+---
+
+## R-2471. The double of keyring's bindings models every Security constant as a string, so a literal where api.k_ belongs passes
+
+**Found:** at the review of #1322, U1052, 2026-12-02.
+
+**The mechanism.** In `tests/test_keychain_approval.py` the double's `k_` returns the constant's name and its `create_query` makes that a `("CFString", name)`, the same as a literal string. Replacing `api.k_("kSecUseAuthenticationUIFail")` with the bare string in `MacSecurity._query` passes all 39 tests. On the Mac it would send a CFString instead of the constant, so an unattended read could prompt. On the base before U1052 as well.
+
+**Measured cost.** Driven in review as a mutation that survives. No code produces the literal; the cost is a guard the cloud suite cannot see.
+
+**Closes when:** the double's `k_` returns a distinct constant object the query keeps apart from a CFString. Ledger only.
+
+---
+
+## R-2472. A clip ffmpeg cannot decode is reported with ffmpeg's message cut mid word, so the reason reads "cessing input"
+
+**Found:** at attended sitting 115, 2026-12-02, A250 (#1240), `crate swipe clips --all`.
+
+**The mechanism.** `cratekit.analysis.decode` raises `DecodeFailed` with the last 400 characters of what ffmpeg wrote (`said[-400:]`). ffmpeg's FLAC decoder ends with two long thread lines, so the 400 characters start inside the line that names the error, and the reason shown begins mid word: "ffmpeg could not decode the file: cessing input", the tail of "Invalid data found when processing input", followed by the raw thread lines.
+
+**Measured cost.** Sitting 115's `crate swipe clips --all` (run `2026-12-02T00:46:04Z-fb8b5867bbd3c534`) left 3 of 11009 rows uncut, each a FLAC, and printed this reason for each in the run's output and its failing checks. A reader learns the file would not decode but not why without the raw lines; the three files were not opened further.
+
+**Closes when:** the decode failure names ffmpeg's error line whole (for example the last line that names an error rather than a fixed character count), read on a file ffmpeg refuses. Ledger only: the outcome is right, only its wording is cut.
+
+---
+
+## R-2473. The phone's offline pack controls sit under History, where a person looking for them does not find them
+
+**Found:** at attended sitting 115, 2026-12-02, A250 (#1240).
+
+**The mechanism.** In CK Sift, the Home Screen app, the controls that fill the offline pack (Tracks to carry offline 100, 300, 600 or 1000, Fill now, and the Ready offline count) are on the History screen, behind the clock icon. History is otherwise the list of answers already given, so nothing on the deck points to the pack.
+
+**Measured cost.** Phillip could not find the pack option at the sitting; the session found it under History through iPhone Mirroring. His word: "history seems like an odd place for it, but that's fine for now". No card tonight, at his word.
+
+**Closes when:** the pack controls move to a place of their own, or the deck links to them, read on the phone. Ledger only, by Phillip's word that it is fine for now.
+
+---
+
+## R-2474. remove_from_collection deletes a membership already marked removed, which rekordbox's own Remove from Collection leaves in place
+
+**Found:** at attended sitting 115, 2026-12-02, A252 (#1275).
+
+**The mechanism.** `rb_removal.remove_from_collection` deletes every `djmdSongPlaylist` row naming the removed content ID, marked `rb_local_deleted` or not. A252 measured rekordbox 7.2.20's Remove from Collection on a throwaway that held four live memberships and one already marked removed (TrackNo 0, in INBOX / Analyze, marked by an earlier visit): rekordbox deleted the four and left the marked one unchanged in every column, naming no content row afterwards.
+
+**Measured cost.** One extra delete of a row that names nothing afterwards either way. Nothing differs in rekordbox's view, and the read back passes; it is a difference from rekordbox's shape, not a fault a person sees.
+
+**Closes when:** the removal leaves a marked membership in place as rekordbox does, or the solutions entry `rekordbox-remove-from-collection-deletes-my-tag-links-outright.md` says why this product keeps deleting it. Ledger only: harmless either way.
+
+---
+
+## R-2475. The menu bar's swipe line counts only the answers an applier settles, while crate swipe verdicts lists every waiting answer, and neither says which it counts
+
+**Found:** at attended sitting 115, 2026-12-01, U969's read back of the installed app (#1088).
+
+**The mechanism.** The menu shows the glance's `swipe.waiting`, read by `cratekit.swipe.status.read`, which counts only the answers an applier settles (a dislike, a favourite, a vocals answer, a genre) and leaves out a like, a skip and an energy answer. `crate swipe verdicts --state waiting` lists every answer in the waiting state. Both are right by their own rule, and neither line names its rule, so a reader comparing them sees a gap with no reason.
+
+**Measured cost.** At 21:40Z the menu read 48 waiting and the verdicts listing 123. Read again by kind at 01:45Z on 2026-12-02: the listing held 203 waiting (64 skip, 42 vocals, 38 genre, 28 like, 23 energy, 7 dislike, 1 favourite) and the glance 88, exactly the vocals, genre, dislike and favourite rows. No count is wrong; the cost is a reader's confusion.
+
+**Closes when:** the menu line, or the verdicts listing, says which answers it counts (for example "88 to apply" beside "203 waiting"). Ledger only.
+
+---
+
+## R-2476. The menu bar app has no settings window, so its crate path is set only by defaults write though the app's own line sends a person to the settings
+
+**Found:** at attended sitting 115, 2026-12-01, U969's read back of the installed app (#1088).
+
+**The mechanism.** The app reads the path to `crate` from one defaults key, `cratePath` (`CrateSettings.cratePath` in `app/Sources/CrateEngine/CrateSetup.swift`), and declares no settings scene, so nothing in the app writes that key. When it is unset the menu reads "Set the path to crate in the settings", a window that does not exist. The sitting set the path, and moved it to the development checkout's `crate` once U1039 landed, with `defaults write` from a terminal.
+
+**Measured cost.** Driven at the sitting: the unset and the wrong path states each read right in the menu, and the only way to answer them was a terminal command. A person without one cannot point the app at `crate` at all.
+
+**Closes when:** the app offers a settings window, or a menu item, that sets and checks the crate path, and the unset line names what it opens. Ledger only: a setup step a terminal still answers, below the board bar.
+
+---
+
+## R-2477. The menu bar app's status item sits behind the camera notch when the menu bar is full, so it cannot be seen or clicked
+
+**Found:** at attended sitting 115, 2026-12-02, U969's read back of the installed app after U1039 (#1088).
+
+**The mechanism.** macOS places a new status item to the left of those already there. With many status items on a laptop whose display has a camera notch, the app's item was placed at x 814 of 1512 across the menu bar, under the notch, where macOS draws nothing and takes no click. This is how macOS places status items, not something the app chooses.
+
+**Measured cost.** Phillip saw no menu bar icon after the app was reopened; the session read its position, x 814 of 1512. The app's every line is reachable only once other status items are hidden or quit.
+
+**Closes when:** the app's documentation names the notch and the remedy (fewer status items, or a menu bar manager), or the app offers another way in, such as a window opened from the Dock or a shortcut. Ledger only: a placement fact of macOS with a known remedy.

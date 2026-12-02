@@ -1,0 +1,111 @@
+name = "u1052"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_update_hands_a_string"
+description = "MacSecurity.update: hand SecItemUpdate the str again, the CFString the Mac refused with -50"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''        change = api.create_query(kSecValueData=self._data(value))'''
+new = '''        change = api.create_query(kSecValueData=value)'''
+
+[[rows]]
+id = "M2_add_hands_a_string"
+description = "MacSecurity.add: hand SecItemAdd the str, so a first save is refused"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''            kSecValueData=self._data(value),'''
+new = '''            kSecValueData=value,'''
+
+[[rows]]
+id = "M3_bare_address"
+description = "_data: return the bare int address, which keyring's create_cf turns into a CFNumber"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''        return ctypes.c_void_p(self._data_create(None, raw, len(raw)))'''
+new = '''        return self._data_create(None, raw, len(raw))'''
+
+[[rows]]
+id = "M4_byte_length"
+description = "_data: give CFDataCreate the length in characters, truncating a value beyond ASCII"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''        return ctypes.c_void_p(self._data_create(None, raw, len(raw)))'''
+new = '''        return ctypes.c_void_p(self._data_create(None, raw, len(value)))'''
+
+[[rows]]
+id = "M5_encoding"
+description = "_data: encode latin-1, so a value beyond ASCII reads back changed"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''        raw = value.encode("utf-8")'''
+new = '''        raw = value.encode("latin-1", "replace")'''
+
+[[rows]]
+id = "M6_save_status_dropped"
+description = "_mac_save: raise the refusal without its status, so the warning names the class alone"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''            f"drops every program allowed to read it; the item holds what it held",
+            name=name,
+            status=status,'''
+new = '''            f"drops every program allowed to read it; the item holds what it held",
+            name=name,'''
+
+[[rows]]
+id = "M7_label_ignores_status"
+description = "failure_label: name the class alone, the label before U1052"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''    return name if status is None else f"{name} with Security status {status}"'''
+new = '''    return name'''
+
+[[rows]]
+id = "M8_drive_label"
+description = "vendored.drive: the download's warning names type(exc).__name__ again"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''                        f"stored ({provider_session.failure_label(exc)}), so the next "'''
+new = '''                        f"stored ({type(exc).__name__}), so the next "'''
+
+[[rows]]
+id = "M9_read_status_dropped"
+description = "_mac_read: raise an unknown read status without it (review R1, expected to survive)"
+file = "src/cratekit/core/secrets.py"
+surface = "maintainer"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''        f"Nothing was changed; the item holds what it held",
+        name=name,
+        status=status,'''
+new = '''        f"Nothing was changed; the item holds what it held",
+        name=name,'''
+
+[[rows]]
+id = "M10_sample_add_on_refusal"
+description = "sample of U1013's guard: add on any refused update, the delete and add path's twin"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''        if status == keychain_mac.ITEM_NOT_FOUND:
+            status = security.add(SERVICE, name, value)'''
+new = '''        if status != keychain_mac.OK:
+            status = security.add(SERVICE, name, value)'''
+
+[[rows]]
+id = "M11_sample_approval"
+description = "sample of U1013's guard: an unattended save refused for interaction is not keychain-approval-needed"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_vendored_drive.py"]
+old = '''    if status == keychain_mac.INTERACTION_NOT_ALLOWED:
+        raise _approval_needed(name, "save")'''
+new = '''    if False:
+        raise _approval_needed(name, "save")'''

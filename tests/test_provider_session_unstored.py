@@ -339,3 +339,55 @@ def test_two_failed_stores_in_one_verb_make_one_warning_naming_the_class_once(
     said = not_stored(envelope)
     assert len(said) == 1, envelope["warnings"]
     assert said[0].count("CredentialBackendUnavailable") == 1
+
+
+class _RefusingSecurity:
+    """The macOS calls refusing every save with one status, as sitting 115 saw (U1052)."""
+
+    def __init__(self, status: int) -> None:
+        self.status = status
+        self.saves: list[str] = []
+
+    def update(self, service, account, value, *, interaction):
+        self.saves.append("update")
+        return self.status
+
+    def add(self, service, account, value):
+        self.saves.append("add")
+        return self.status
+
+
+def test_a_verb_whose_refresh_the_keychain_refused_names_the_security_status(
+    installed, monkeypatch
+):
+    """U1052: the warning carries the status number, not the class alone."""
+    from cratekit.core import keychain_mac
+
+    no_keychain(monkeypatch, Factory(refresh_to=REFRESHED))
+    refusing = _RefusingSecurity(keychain_mac.PARAM)
+    monkeypatch.setattr(secrets, "_security", lambda: refusing)
+    monkeypatch.setattr(secrets, "attended", lambda: False)
+
+    _, refreshed = drive(HARVEST)
+
+    said = not_stored(refreshed)
+    assert len(said) == 1, refreshed["warnings"]
+    assert "CredentialBackendUnavailable with Security status -50" in said[0]
+    assert refusing.saves == ["update"], "a refused save never adds, so never deletes either"
+    assert REFRESHED not in json.dumps(refreshed)
+
+
+def test_the_drives_warning_names_the_security_status_too(monkeypatch):
+    """The download's own warning reads the same label as a verb's (U1052)."""
+    refused = secrets.CredentialBackendUnavailable("refused", status=-50)
+
+    def _close(self):
+        raise refused
+
+    monkeypatch.setattr(vendored._Drive, "close", _close)
+    with vendored.drive() as held:
+        pass
+
+    (warning,) = held.warnings
+    assert warning["code"] == provider_session.SESSION_NOT_STORED
+    assert "CredentialBackendUnavailable with Security status -50" in warning["message"]

@@ -623,7 +623,8 @@ def _with_unstored(envelope: Envelope, before: int) -> Envelope:
     session the keychain could not take (R-1694).
 
     The login went on, so the verb's answer stands. The failure's class is
-    named, never its words.
+    named, with its Security status when the keychain refused it (U1052),
+    never its words.
     """
     module = sys.modules.get("cratekit.acquire.provider_session")
     if module is None:
