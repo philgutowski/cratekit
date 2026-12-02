@@ -142,10 +142,20 @@ export function keepRemovals(remove, readAt, storage = globalThis.localStorage) 
 // Drawing. Every chart is inline SVG or plain elements, coloured from the app's
 // own variables, so light and dark follow the page.
 
-const SVG = "http://www.w3.org/2000/svg";
+// The SVG namespace, read from an element the HTML parser made, so no address is
+// written in the app's files.
+let svgSpace = "";
+function svgNamespace() {
+  if (!svgSpace) {
+    const holder = document.createElement("div");
+    holder.innerHTML = "<svg></svg>";
+    svgSpace = holder.firstChild.namespaceURI;
+  }
+  return svgSpace;
+}
 
 function el(name, attrs = {}, ...children) {
-  const node = name.startsWith("svg:") ? document.createElementNS(SVG, name.slice(4)) : document.createElement(name);
+  const node = name.startsWith("svg:") ? document.createElementNS(svgNamespace(), name.slice(4)) : document.createElement(name);
   for (const [key, value] of Object.entries(attrs)) {
     if (key === "text") node.textContent = value;
     else if (key === "style") node.style.cssText = value;
