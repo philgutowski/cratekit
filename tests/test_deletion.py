@@ -2255,6 +2255,19 @@ def test_two_recordings_that_land_on_one_identity_are_refused_rather_than_suppre
     assert found.candidates[0].problem
 
 
+def test_two_recordings_one_with_a_marked_head_still_collide(gated):
+    """U1050: the collision is looked for under the identity the recorder writes, the
+    landing's head read off by the library's shape, its lossy marker included, or one
+    tombstone would withhold the other recording."""
+    assert gated.naming.lossy_marker, "the fixture configures a marker"
+    _baselined(gated, ONE, TWO)
+    headed = f"08A - 128 - {gated.naming.lossy_marker} Strobe"
+    marked = _versioned(gated, TWO, "2", usn=51, isrc="BBBB22222222", title=headed, subtitle="Acappella")
+    rows = [_acappella(gated), marked]
+    found = run.plan(gated, FakeDb(rows, usn=51), actor="cli")
+    assert _kinds(found.candidates) == [candidates.Category.AMBIGUOUS_VERSION] * 2
+
+
 def test_the_convergence_composition_exists_to_produce_is_still_deletable(cfg, gates_pass):
     """The half the discriminator may not cost, and it is the whole point of composing."""
     _baselined(cfg, ONE, TWO)
