@@ -55,6 +55,8 @@ export class Pack {
     this.opening = null;
     // Set when the browser refused the space: the pack holds no more than it did.
     this.cap = 0;
+    // Set when the browser refused space even after room was made (U1045).
+    this.roomRefused = false;
     this.run = null;
     this.exhausted = new Set();
     this.seq = Date.now();
@@ -237,7 +239,7 @@ export class Pack {
     if (!go.size) return 0;
     const letGo = [];
     const dropped = await this.update((row) => go.has(row.content_id) && !row.answer && !this.gone.has(row.content_id)
-      && !this.showing().has(row.content_id),
+      && !shown.has(row.content_id),
       (row) => { letGo.push(String(row.content_id)); return null; });
     for (const id of letGo) this.released.add(id);
     return dropped;
@@ -324,8 +326,9 @@ export class Pack {
   async short(source) {
     const rows = await this.rows();
     // A refused browser deals for this source only while rows outside it can make room.
+    // Once room made was refused, a capped pack deals no more until the app opens again.
     if (this.cap && rows.length >= this.cap
-      && !rows.some((row) => !row.answer && !this.holds(source, row))) return 0;
+      && (this.roomRefused || !rows.some((row) => !row.answer && !this.holds(source, row)))) return 0;
     return Math.max(0, this.size() - rows.filter((row) => this.holds(source, row) && !row.answer).length);
   }
 
@@ -354,17 +357,27 @@ export class Pack {
       if (row) loaded.push(row);
     }
     // A full pack makes room for this source before it takes the deal (U1045).
-    if (!run.stop && loaded.length) await this.makeRoom(source, loaded.length);
+    // Once the browser has refused space, room is made one track at a time, so a
+    // refusal costs at most the one track let go for it.
+    const before = (await this.rows()).length;
+    let made = !run.stop && loaded.length && !this.cap ? await this.makeRoom(source, loaded.length) : 0;
     let added = 0;
-    for (const row of loaded) {
+    for (const [at, row] of loaded.entries()) {
       if (run.stop) { this.released.add(row.row.content_id); continue; }
       this.released.delete(row.row.content_id);
+      if (this.cap) made += await this.makeRoom(source, 1);
       try {
         await this.write((store, media) => { media.put(row.media); store.put(row.row); });
       } catch (error) {
         if (!error || error.name !== "QuotaExceededError") throw error;
         // The browser refused the space: carry what is held, and deal no more.
-        this.cap = Math.max(1, (await this.rows()).length);
+        // What this deal brought and never stored is named as let go (U1045).
+        for (const left of loaded.slice(at)) this.released.add(left.row.content_id);
+        const held = (await this.rows()).length;
+        // Room made and still refused: the browser gives no space back for what
+        // went, so the cap stays where it was and no further room is made.
+        if (made) this.roomRefused = true;
+        this.cap = Math.max(1, made ? Math.max(this.cap, Math.min(before, held + made)) : held);
         run.stop = true;
         break;
       }

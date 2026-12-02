@@ -62,7 +62,9 @@ was dealt from it or that playlist's `members` name it. Choosing another
 source lets nothing go, online or offline; a deal still in flight for the old
 source stops, and what it brings is let go. When a deal for the chosen source
 reaches a full pack, the oldest unanswered tracks outside that source leave it
-to make room. The next deal names every track let go as `released`, once, so
+to make room, never a card the deck holds; once the browser refused space,
+every stored track counts against what it allowed, and a refusal after room
+was made stops further room making until the app opens again. The next deal names every track let go as `released`, once, so
 the Mac may deal them again at once from any source (U1027). The list is kept
 in memory only, and sent again until a deal reply comes: a release lost to a
 reload leaves those rows held fourteen days, as before.

@@ -824,6 +824,26 @@ const scenarios = {
     return page;
   },
 
+  async refused_room_costs_one(browser) {
+    // U1045: a browser that gives no space back for what goes (the quota model)
+    // refuses the room made for a playlist; one track is let go for it, what the
+    // deal brought is named released, and no further room is made.
+    const fake = new Fake({ total: 60 });
+    const page = await open(browser, fake, { packSize: 12, quota: 8 });
+    await startDeck(page);
+    await packed(page, 8);
+    await page.waitForTimeout(1000);
+    await page.click("#source-button");
+    await page.waitForSelector('#tree button[data-playlist="14"]', { state: "attached" });
+    await page.click('#tree button[data-playlist="14"]');
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Elsewhere");
+    await page.waitForTimeout(2500);
+    assert.equal((await packRows(page)).length, 7, "one track was let go for the refused room, no more");
+    const dealt14 = fake.dealt.filter((d) => /playlist=14/.test(d.query)).length;
+    assert.equal(dealt14, 1, "no further deal once room made was refused");
+    return page;
+  },
+
   async shown_card_never_let_go(browser) {
     // U1045: a membership read later can move the cards the deck holds outside the
     // source; a full pack making room never lets them go, so none is named released.
