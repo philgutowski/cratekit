@@ -1,0 +1,83 @@
+name = "u1046"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_unknown_order_refused"
+description = "deck.order: drop the refusal of an unknown sort, so it deals by date as if newest or oldest"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    if sort not in ORDERS:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M2_newest_is_reversed"
+description = "by_day: newest sorts ascending, so Newest added deals the oldest first"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    dated.sort(key=lambda r: added[r], reverse=newest)'''
+new = '''    dated.sort(key=lambda r: added[r], reverse=not newest)'''
+
+[[rows]]
+id = "M3_no_day_last"
+description = "by_day: rows with no day come first instead of last"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    return dated + sorted((r for r in rows if not added.get(r)), key=_row_key)'''
+new = '''    return sorted((r for r in rows if not added.get(r)), key=_row_key) + dated'''
+
+[[rows]]
+id = "M4_ties_by_row_id"
+description = "by_day: rows of one day keep the order handed in rather than row id order"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    dated = sorted((r for r in rows if added.get(r)), key=_row_key)'''
+new = '''    dated = [r for r in rows if added.get(r)]'''
+
+[[rows]]
+id = "M5_row_ids_in_number_order"
+description = "_row_key: row ids compared as text, so row 100 sorts before row 20"
+file = "src/cratekit/swipe/deck.py"
+surface = "maintainer"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    return (int(content_id), "") if content_id.isdigit() else (-1, content_id)'''
+new = '''    return (0, content_id)'''
+
+[[rows]]
+id = "M6_lapsed_by_day"
+description = "deck.order: lapsed rows keep the longest lapsed order in a date order"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''by_day(later, days, newest=sort == NEWEST)'''
+new = '''later'''
+
+[[rows]]
+id = "M7_route_refuses_unknown_order"
+description = "service /deal: drop the 400 for an unknown order, so it reaches the deck"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''        if order not in deck.ORDERS:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M8_verb_passes_the_order"
+description = "deal_items: the order never reaches the store, so every deal shuffles"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''            count=count, seed=seed, released=released, sort=order,'''
+new = '''            count=count, seed=seed, released=released, sort=deck.SHUFFLE,'''
+
+[[rows]]
+id = "M9_no_day_is_null"
+description = "deal_items: a row with no day carries an empty string, not null, as added"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''                "added": day_added(row) or None,'''
+new = '''                "added": day_added(row),'''

@@ -38,6 +38,10 @@ export const MARGIN_SHARE = 0.1;
 const TRACK_BYTES = 450e3;
 /** Where the chosen size is kept; app.js writes it, this file only reads it. */
 export const SIZE_KEY = "swipe.packSize";
+/** The orders the deck may take (U1046): the Mac's shuffle, or by the day added. */
+export const ORDERS = ["shuffle", "newest", "oldest"];
+/** Where the chosen order is kept; app.js writes it, this file only reads it. */
+export const ORDER_KEY = "swipe.order";
 /** The outcomes of an answers reply that say the Mac holds the answer. */
 export const READ_BACK = new Set(["recorded", "already recorded"]);
 
@@ -87,6 +91,25 @@ export async function room() {
   } catch {
     return null;
   }
+}
+
+/** The order the phone's setting asks for, or the shuffle. */
+export function wantedOrder() {
+  let held = "";
+  try { held = localStorage.getItem(ORDER_KEY) || ""; } catch { /* the default */ }
+  return ORDERS.includes(held) ? held : "shuffle";
+}
+
+/** Rows in the order asked: as they arrived for the shuffle, else by the track's
+ * day added, newest or oldest first, a day's rows as they arrived, no day last. */
+export function ordered(rows, order) {
+  const byArrival = [...rows].sort((a, b) => a.seq - b.seq);
+  if (order !== "newest" && order !== "oldest") return byArrival;
+  const day = (row) => (row.track && typeof row.track.added === "string" ? row.track.added : "");
+  const dated = byArrival.filter((row) => day(row));
+  const sign = order === "newest" ? -1 : 1;
+  dated.sort((a, b) => (day(a) < day(b) ? -sign : day(a) > day(b) ? sign : 0));
+  return dated.concat(byArrival.filter((row) => !day(row)));
 }
 
 export class Pack {
@@ -202,11 +225,15 @@ export class Pack {
     return count;
   }
 
-  /** Unanswered tracks of this source, oldest first, not in `held`, with their media in memory. */
+  /** Unanswered tracks of this source in the order the setting asks (U1046), first
+   * dealt first for the shuffle, not in `held`, with their media in memory. */
   async take(source, held, limit) {
-    const rows = [];
+    let rows = [];
     if (limit > 0) {
-      // Walked in arrival order on the index, ending at the last row taken (U1047).
+      // Walked in arrival order on the index (U1047): the shuffle ends at the last
+      // row taken, an order by day added reads every unanswered row and sorts them.
+      const order = wantedOrder();
+      const all = order === "newest" || order === "oldest";
       const db = await this.open();
       await new Promise((resolve, reject) => {
         const cursor = db.transaction(STORE).objectStore(STORE).index(ORDER).openCursor(UNANSWERED());
@@ -216,9 +243,10 @@ export class Pack {
           if (!at) { resolve(); return; }
           const row = at.value;
           if (this.holds(source, row) && !held.has(row.content_id) && !this.gone.has(row.content_id)) rows.push(row);
-          if (rows.length >= limit) resolve(); else at.continue();
+          if (!all && rows.length >= limit) resolve(); else at.continue();
         };
       });
+      rows = ordered(rows, order).slice(0, limit);
     }
     if (!rows.length) return [];
     // Only the clips taken are read, never the whole pack's.
@@ -467,7 +495,7 @@ export class Pack {
     for (const id of named) this.released.delete(id);
     let reply;
     try {
-      reply = await api.deal(count, source, named);
+      reply = await api.deal(count, source, named, wantedOrder());
     } catch (error) {
       for (const id of named) this.released.add(id);
       throw error;

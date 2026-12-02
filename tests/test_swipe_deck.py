@@ -288,7 +288,7 @@ def test_deal_gives_every_live_row_once_with_its_facts(library):
     assert by_id["1"]["title"] == "a track" and by_id["1"]["hand_vocals"] is None
     assert set(by_id["1"]) == {"content_id", "artist", "title", "genre", "location",
                                "vocals", "hand_vocals", "energy_band", "energy_split",
-                               "hand_energy", "favorite"}
+                               "hand_energy", "favorite", "added"}
     code, out, _err = _drive(["swipe", "deal", "phone-a"])
     assert json.loads(out)["data"]["items"] == []
     code, out, _err = _drive(["swipe", "deal", "phone-b", "--count", "1"])
@@ -390,3 +390,91 @@ def test_a_removed_playlist_is_not_listed_and_not_dealt_from(library):
     assert crates["children"] == []
     code, out, _err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
     assert json.loads(out)["cause"]["reason"] == "swipe-playlist-unknown"
+
+
+# ── U1046: the deal by the day added ─────────────────────────────────────────
+
+ADDED = {"101": "2026-03-01", "102": "2026-01-15", "103": "2026-03-01", "104": "2025-12-31",
+         "105": "2026-02-10", "106": "2026-03-01"}
+
+
+@pytest.mark.parametrize(("sort", "dated"), [
+    (deck.NEWEST, ["101", "103", "106", "105", "102", "104"]),
+    (deck.OLDEST, ["104", "102", "105", "101", "103", "106"]),
+])
+def test_a_deal_by_day_added_runs_in_date_order_ties_by_row_and_no_day_last(held, sort, dated):
+    rows = [str(n) for n in range(101, 109)]
+    for seed in (0, 7):
+        assert _order(held, rows=rows, sort=sort, added=ADDED, seed=seed) == [*dated, "107", "108"]
+
+
+def test_rows_with_no_day_keep_row_id_order_in_number_order():
+    assert deck.by_day(["20", "3", "100"], {}, newest=True) == ["3", "20", "100"]
+    assert deck.by_day(["20", "3"], {"20": "2026-01-01"}, newest=False) == ["20", "3"]
+
+
+def test_by_day_added_never_judged_rows_still_lead_and_lapsed_follow_in_date_order(held):
+    _record(held, _answer("a", "skip", content_id="101", at=NOW - timedelta(days=30)),
+            _answer("b", "skip", content_id="104", at=NOW - timedelta(days=60)),
+            _answer("c", "skip", content_id="105", at=NOW - timedelta(days=1)))
+    rows = ["101", "102", "103", "104", "105"]
+    assert _order(held, rows=rows, sort=deck.NEWEST, added=ADDED) == ["103", "102", "101", "104"]
+    assert _order(held, rows=rows, sort=deck.OLDEST, added=ADDED) == ["102", "103", "104", "101"]
+
+
+def test_the_shuffle_is_unchanged_by_the_days_and_is_the_default(held):
+    plain = _order(held, seed=5)
+    assert _order(held, seed=5, sort=deck.SHUFFLE, added=ADDED) == plain
+    assert plain != sorted(plain)
+
+
+def test_an_unknown_order_is_refused(held):
+    with pytest.raises(ValueError, match="newest"):
+        _order(held, sort="random")
+
+
+def _set_added(content_id, day):
+    """The disposable database's day added for one row; an empty day clears the
+    creation time too, so the row has no day at all."""
+    import sqlite3
+
+    with sqlite3.connect(rb_writer.live_db_path()) as conn:
+        conn.execute("UPDATE djmdContent SET StockDate = ? WHERE ID = ?", (day, content_id))
+        if not day:
+            conn.execute("UPDATE djmdContent SET created_at = NULL WHERE ID = ?", (content_id,))
+    conn.close()
+
+
+@pytest.mark.parametrize(("order", "ids"), [("newest", ["2", "1"]), ("oldest", ["1", "2"])])
+def test_the_deal_verb_deals_by_day_added_and_carries_the_day(library, order, ids):
+    _set_added("1", "2025-06-01")
+    _set_added("2", "2026-02-03")
+    code, out, err = _drive(["swipe", "deal", "phone-a", "--order", order])
+    assert code == int(ExitCode.OK), err or out
+    items = json.loads(out)["data"]["items"]
+    assert [item["content_id"] for item in items] == ids
+    assert {item["content_id"]: item["added"] for item in items} == {
+        "1": "2025-06-01", "2": "2026-02-03"}
+
+
+def test_a_row_with_no_day_added_is_dealt_last_with_a_null_day(library):
+    _set_added("1", "")
+    _set_added("2", "2026-02-03")
+    for order in ("newest", "oldest"):
+        code, out, err = _drive(["swipe", "deal", f"phone-{order}", "--order", order])
+        assert code == int(ExitCode.OK), err or out
+        items = json.loads(out)["data"]["items"]
+        assert [(item["content_id"], item["added"]) for item in items] == [
+            ("2", "2026-02-03"), ("1", None)]
+
+
+def test_the_deal_verb_refuses_an_unknown_order(library):
+    code, _out, _err = _drive(["swipe", "deal", "phone-a", "--order", "random"])
+    assert code != int(ExitCode.OK)
+
+
+def test_rows_of_one_day_are_dealt_in_row_id_number_order(held):
+    """A row id of fewer digits is the earlier row: text order would put 20 after 100."""
+    days = {"20": "2026-03-01", "100": "2026-03-01", "3": "2026-03-01", "7": "2026-01-01"}
+    for sort, ids in ((deck.NEWEST, ["3", "20", "100", "7"]), (deck.OLDEST, ["7", "3", "20", "100"])):
+        assert _order(held, rows=list(days), sort=sort, added=days) == ids
