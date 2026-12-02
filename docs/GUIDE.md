@@ -2167,6 +2167,21 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   tracks ready offline`), marks that row with its count and the others as not
   loaded, and with the Mac out of reach keeps every other source greyed and
   the pack as it is. Each phone has its own pack.
+- **Answers are never lost silently.** Each answer is saved twice on the
+  phone, in its local storage and in its own database, before the next card
+  shows, and a start reads both, so either one cleared or failing loses
+  nothing the other holds. When neither can save an answer (a full phone, a
+  private tab) the deck stops dealing and says `Answers cannot be saved on
+  this phone: 1 answer unsaved.`, with Try again, rather than carry on with
+  answers held only in memory. It stops the same way when neither can save an
+  undo, a Remove or a replaced answer, and says that leaving Sift before it
+  saves sends the answer you took back. History always shows how many answers are not
+  yet on the Mac and whether the browser keeps Sift's storage, so look there
+  before deleting the app, clearing Safari's website data or resetting
+  anything. Run Sift from the Home Screen: in a Safari tab Safari clears a
+  site's storage after seven days of no use, so a tab start, and Fill now in
+  a tab, say that the browser may clear answers not yet on the Mac and how to
+  add Sift to the Home Screen.
 - **Packing for a trip.** Before a flight, on a network that reaches the Mac
   and with rekordbox quit, choose the size in History and press Fill now: it
   deals in fifties and shows `Packing 240 of 1000`, then ends on `Ready
