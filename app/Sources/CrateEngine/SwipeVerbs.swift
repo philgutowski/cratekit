@@ -122,6 +122,15 @@ extension JSONValue {
         return text
     }
 
+    /// A whole number a later engine added, nil when absent or null (U1058).
+    func optionalCount(_ key: String, in what: String) throws -> Int? {
+        guard let found = self[key], !found.isNull else { return nil }
+        guard let number = found.numberValue, number >= 0, number == number.rounded(),
+            number <= 9_007_199_254_740_992
+        else { throw ShapeError(message: "\(what)'s \(key) is not a whole number") }
+        return Int(number)
+    }
+
     func flag(_ key: String, in what: String) throws -> Bool {
         guard let found = try required(key, in: what).boolValue else {
             throw ShapeError(message: "\(what)'s \(key) is not true or false")
