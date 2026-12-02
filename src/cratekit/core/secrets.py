@@ -101,9 +101,14 @@ class CredentialError(Exception):
 
     remedy: Remedy = Remedy.SET_CREDENTIAL
 
-    def __init__(self, message: str, *, name: str | None = None) -> None:
+    def __init__(
+        self, message: str, *, name: str | None = None, status: int | None = None
+    ) -> None:
         super().__init__(message)
         self.name = name
+        #: The macOS Security status that refused the call, when one did (U1052),
+        #: so a warning that names the failure's class can name the status too.
+        self.status = status
 
 
 class CredentialBackendUnavailable(CredentialError):
@@ -257,6 +262,7 @@ def _mac_read(security: keychain_mac.Security, name: str, interaction: bool) -> 
         f"the OS keychain could not read {name!r} (Security status {status}). "
         f"Nothing was changed; the item holds what it held",
         name=name,
+        status=status,
     )
 
 
@@ -282,6 +288,7 @@ def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | N
             f"{status}). It was not deleted and added again instead, since that "
             f"drops every program allowed to read it; the item holds what it held",
             name=name,
+            status=status,
         )
     return _mac_read(security, name, interaction)
 

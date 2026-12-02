@@ -7,8 +7,12 @@ macOS does. The Mac proves the real calls at an attended sitting.
 
 from __future__ import annotations
 
+import ctypes
 import dataclasses
+import sys
+import types
 
+import keyring
 import pytest
 
 from cratekit.acquire import provider_session
@@ -444,23 +448,50 @@ def test_a_download_job_parks_on_the_refusal_so_one_resume_after_allow_redoes_it
 
 
 class _Framework:
-    """The Security entry points ``MacSecurity`` calls, recording each, plus the legacy switch."""
+    """The Security entry points ``MacSecurity`` calls, recording each, plus the legacy switch.
+
+    It keeps the CoreFoundation types apart as the real calls do (U1052): a
+    saved value must be CFData, and a CFString value is refused with errSecParam,
+    as ``SecItemUpdate`` refused every save at sitting 115.
+    """
 
     def __init__(self) -> None:
         self.calls: list[tuple] = []
         self.allowed = 1
+        #: CFData by address, as ``CFDataCreate`` made it.
+        self.data: dict[int, bytes] = {}
+        #: The one item's value, as the bytes Security holds.
+        self.held: bytes | None = None
 
         outer = self
 
         class _Fn:
-            def __init__(self, name):
+            """A foreign function: ``restype`` and ``argtypes`` are settable."""
+
+            def __init__(self, name, body):
                 self.name = name
+                self.body = body
 
             def __call__(self, *args):
                 outer.calls.append((self.name, *args))
-                return 0
+                return self.body(*args)
 
-        self.SecItemUpdate = _Fn("SecItemUpdate")
+        def _update(query, change):
+            value = change.get("kSecValueData")
+            if not outer.is_data(value):
+                return keychain_mac.PARAM
+            if outer.held is None:
+                return keychain_mac.ITEM_NOT_FOUND
+            outer.held = outer.data[value.value]
+            return keychain_mac.OK
+
+        def _data_create(allocator, raw, length):
+            address = 0x1000 + len(outer.data)
+            outer.data[address] = bytes(raw[:length])
+            return address  # restype c_void_p hands Python a bare int
+
+        self.SecItemUpdate = _Fn("SecItemUpdate", _update)
+        self._found = types.SimpleNamespace(CFDataCreate=_Fn("CFDataCreate", _data_create))
 
         def _set(value):
             outer.calls.append(("set-interaction", value.value))
@@ -472,29 +503,50 @@ class _Framework:
         self.SecKeychainSetUserInteractionAllowed = _set
         self.SecKeychainGetUserInteractionAllowed = _get
 
+    def is_data(self, value) -> bool:
+        """Whether a query value is a pointer to CFData this framework made."""
+        return isinstance(value, ctypes.c_void_p) and value.value in self.data
+
+
+def _as_cf(value):
+    """keyring's ``create_cf``: a str becomes CFString, an int CFNumber, a pointer stays."""
+    if isinstance(value, str):
+        return ("CFString", value)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return ("CFNumber", value)
+    return value
+
 
 @pytest.fixture
 def bindings(monkeypatch):
-    import sys
-    import types
-
     framework = _Framework()
     api = types.ModuleType("keyring.backends.macOS.api")
     api._sec = framework
+    api._found = framework._found
     api.k_ = lambda name: name
-    api.create_query = lambda **fields: dict(fields)
+    api.create_query = lambda **fields: {key: _as_cf(value) for key, value in fields.items()}
 
     def _copy(query, pointer):
         framework.calls.append(("SecItemCopyMatching", query, framework.allowed))
-        return keychain_mac.ITEM_NOT_FOUND
+        if framework.held is None:
+            return keychain_mac.ITEM_NOT_FOUND
+        address = 0x9000
+        framework.data[address] = framework.held
+        pointer._obj.value = address
+        return keychain_mac.OK
 
     def _add(query, result):
         framework.calls.append(("SecItemAdd", query))
-        return 0
+        value = query.get("kSecValueData")
+        if not framework.is_data(value):
+            return keychain_mac.PARAM
+        framework.held = framework.data[value.value]
+        return keychain_mac.OK
 
     api.SecItemCopyMatching = _copy
     api.SecItemAdd = _add
     api.SecItemDelete = lambda query: framework.calls.append(("SecItemDelete", query))
+    api.cfstr_to_str = lambda data: framework.data[data.value].decode("utf-8")
     monkeypatch.setitem(sys.modules, "keyring.backends.macOS.api", api)
     import keyring.backends.macOS as package
 
@@ -506,7 +558,7 @@ def test_an_unattended_read_asks_no_prompt_both_ways_and_restores_the_switch(bin
     keychain_mac.MacSecurity().read("cratekit", SESSION, interaction=False)
 
     (copy,) = [call for call in bindings.calls if call[0] == "SecItemCopyMatching"]
-    assert copy[1]["kSecUseAuthenticationUI"] == "kSecUseAuthenticationUIFail"
+    assert copy[1]["kSecUseAuthenticationUI"] == ("CFString", "kSecUseAuthenticationUIFail")
     assert copy[2] == 0, "the legacy switch was not off during the read"
     assert bindings.allowed == 1
 
@@ -520,6 +572,7 @@ def test_an_attended_read_leaves_macos_free_to_ask(bindings):
 
 
 def test_the_real_update_changes_the_value_in_place_and_never_deletes(bindings):
+    bindings.held = b"old"
     status = keychain_mac.MacSecurity().update("cratekit", SESSION, "new", interaction=False)
 
     assert status == keychain_mac.OK
@@ -527,15 +580,82 @@ def test_the_real_update_changes_the_value_in_place_and_never_deletes(bindings):
     assert "SecItemUpdate" in names
     assert "SecItemDelete" not in names and "SecItemAdd" not in names
     (update,) = [call for call in bindings.calls if call[0] == "SecItemUpdate"]
-    assert update[1]["kSecAttrAccount"] == SESSION
-    assert update[1]["kSecUseAuthenticationUI"] == "kSecUseAuthenticationUIFail"
-    assert update[2] == {"kSecValueData": "new"}
+    assert update[1]["kSecAttrAccount"] == ("CFString", SESSION)
+    assert update[1]["kSecUseAuthenticationUI"] == ("CFString", "kSecUseAuthenticationUIFail")
+    assert set(update[2]) == {"kSecValueData"}
+    assert bindings.is_data(update[2]["kSecValueData"]), "the new value was not handed over as data"
+    assert bindings.held == b"new"
 
 
-def test_the_real_add_adds(bindings):
-    keychain_mac.MacSecurity().add("cratekit", SESSION, "first")
+def test_the_real_add_adds_the_value_as_data(bindings):
+    status = keychain_mac.MacSecurity().add("cratekit", SESSION, "first")
 
-    assert [call[0] for call in bindings.calls] == ["SecItemAdd"]
+    assert status == keychain_mac.OK
+    (add,) = [call for call in bindings.calls if call[0] == "SecItemAdd"]
+    assert bindings.is_data(add[1]["kSecValueData"]), "the first value was not handed over as data"
+    assert [call[0] for call in bindings.calls if call[0].startswith("SecItem")] == ["SecItemAdd"]
+    assert bindings.held == b"first"
+
+
+def test_the_double_refuses_a_string_value_as_securitys_update_and_add_do(bindings):
+    """U1052: the type the real call rejected at sitting 115 is rejected here too."""
+    import keyring.backends.macOS.api as api
+
+    bindings.held = b"old"
+    update = bindings.SecItemUpdate
+    assert update(api.create_query(kSecClass="x"), api.create_query(kSecValueData="new")) == (
+        keychain_mac.PARAM
+    )
+    assert api.SecItemAdd(api.create_query(kSecValueData="new"), None) == keychain_mac.PARAM
+    address = bindings._found.CFDataCreate(None, b"raw", 3)
+    assert api.SecItemAdd(api.create_query(kSecValueData=address), None) == keychain_mac.PARAM, (
+        "a bare address became a CFNumber, as keyring's query builder makes it"
+    )
+    assert bindings.held == b"old"
+
+
+def test_a_value_beyond_ascii_round_trips_through_add_update_and_read(bindings):
+    real = keychain_mac.MacSecurity()
+    first, second = "café ✓ first", "naïve 日本 second"
+
+    assert real.add("cratekit", SESSION, first) == keychain_mac.OK
+    assert real.read("cratekit", SESSION, interaction=False) == (keychain_mac.OK, first)
+    assert real.update("cratekit", SESSION, second, interaction=False) == keychain_mac.OK
+    assert real.read("cratekit", SESSION, interaction=False) == (keychain_mac.OK, second)
+    assert bindings.held == second.encode("utf-8")
+
+
+def test_a_save_through_the_real_calls_updates_in_place_and_reads_back(bindings, monkeypatch):
+    """The policy over the real calls: a second save updates, never adds or deletes."""
+    monkeypatch.setattr(secrets, "_security", REAL_SECURITY)
+    monkeypatch.setattr(secrets, "attended", lambda: False)
+    from keyring.backends import macOS
+
+    monkeypatch.setattr(keyring, "get_keyring", lambda: macOS.Keyring())
+
+    secrets.set(SESSION, "first ✓")
+    secrets.set(SESSION, "second ✓")
+
+    names = [call[0] for call in bindings.calls if call[0].startswith("SecItem")]
+    assert names.count("SecItemAdd") == 1 and "SecItemDelete" not in names
+    assert names[-2:] == ["SecItemUpdate", "SecItemCopyMatching"]
+    assert secrets.get(SESSION) == "second ✓"
+
+
+def test_a_refused_save_warns_with_its_security_status(mac, monkeypatch):
+    """U1052: the warning names the status, so the next sighting is read from the record."""
+    mac.hold(SESSION, "old", "night")
+    mac.status = keychain_mac.PARAM
+
+    with pytest.raises(secrets.CredentialBackendUnavailable) as raised:
+        secrets.set(SESSION, "new")
+
+    assert raised.value.status == keychain_mac.PARAM
+    label = provider_session.failure_label(raised.value)
+    assert label == "CredentialBackendUnavailable with Security status -50"
+    assert provider_session.failure_label(OSError("disk")) == "OSError"
+    assert mac.items[SESSION]["value"] == "old"
+    assert [call[0] for call in mac.calls] == ["update"]
 
 
 # The small pieces

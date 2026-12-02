@@ -709,14 +709,14 @@ def drive() -> Iterator[_Drive]:
         try:
             held.close()
         except provider_session.STORE_FAILURES as exc:
-            # Judged by class, since a credential refusal's words are for setup.
+            # Judged by class and status, since a credential refusal's words are for setup.
             held.warnings.append(
                 {
                     "code": SESSION_NOT_STORED,
                     "message": (
                         f"the provider session this download refreshed could not be "
-                        f"stored ({type(exc).__name__}), so the next run logs in again "
-                        f"from the stored session"
+                        f"stored ({provider_session.failure_label(exc)}), so the next "
+                        f"run logs in again from the stored session"
                     ),
                 }
             )

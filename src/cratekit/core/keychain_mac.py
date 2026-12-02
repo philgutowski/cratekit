@@ -7,7 +7,8 @@ the same items, so a refresh by one locked the other two out, and the
 unattended night sat for hours on a prompt nobody could answer.
 
 This module is the call boundary and nothing more: an item is updated in place
-(``SecItemUpdate``), which keeps its access list, added only when absent, and
+(``SecItemUpdate``), which keeps its access list, added only when absent, its
+value handed over as CFData (U1052), and
 read with user interaction allowed or not. Each call returns the Security
 status, so the policy lives in ``core.secrets`` and a test drives it through a
 double of :class:`Security`. It never logs or returns a value except the one
@@ -28,7 +29,9 @@ ITEM_NOT_FOUND = -25300
 INTERACTION_NOT_ALLOWED = -25308
 #: A person answered Deny.
 USER_CANCELED = -128
-
+#: errSecParam: a parameter the call cannot take, such as a value saved as a
+#: CFString where Security wants CFData (U1052).
+PARAM = -50
 
 
 class Security(Protocol):
@@ -60,6 +63,20 @@ class MacSecurity:
         self._update = api._sec.SecItemUpdate
         self._update.restype = ctypes.c_int32
         self._update.argtypes = (ctypes.c_void_p, ctypes.c_void_p)
+        self._data_create = api._found.CFDataCreate
+        self._data_create.restype = ctypes.c_void_p
+        self._data_create.argtypes = (ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long)
+
+    def _data(self, value: str) -> ctypes.c_void_p:
+        """The value as CFData holding its UTF 8 bytes, what a saved value must be.
+
+        keyring's query builder turns a ``str`` into a CFString, which
+        ``SecItemUpdate`` refuses with errSecParam (U1052), so both saves hand it
+        this instead. Wrapped as a pointer, since the builder would turn a bare
+        ``int`` address into a CFNumber.
+        """
+        raw = value.encode("utf-8")
+        return ctypes.c_void_p(self._data_create(None, raw, len(raw)))
 
     def _query(self, service: str, account: str, *, interaction: bool, **more: Any) -> Any:
         api = self._api
@@ -106,7 +123,7 @@ class MacSecurity:
     def update(self, service: str, account: str, value: str, *, interaction: bool) -> int:
         api = self._api
         query = self._query(service, account, interaction=interaction)
-        change = api.create_query(kSecValueData=value)
+        change = api.create_query(kSecValueData=self._data(value))
         with self._asking(interaction):
             return int(self._update(query, change))
 
@@ -116,12 +133,12 @@ class MacSecurity:
             kSecClass=api.k_("kSecClassGenericPassword"),
             kSecAttrService=service,
             kSecAttrAccount=account,
-            kSecValueData=value,
+            kSecValueData=self._data(value),
         )
         return int(api.SecItemAdd(query, None))
 
 
 __all__ = [
-    "INTERACTION_NOT_ALLOWED", "ITEM_NOT_FOUND", "OK", "USER_CANCELED", "MacSecurity",
+    "INTERACTION_NOT_ALLOWED", "ITEM_NOT_FOUND", "OK", "PARAM", "USER_CANCELED", "MacSecurity",
     "Security",
 ]
