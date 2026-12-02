@@ -20,7 +20,7 @@
 <body>
   <main id="app" data-screen="boot">
     <header class="topbar">
-      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5"/></svg></span>
+      <button id="stats-button" class="icon stats-button" type="button" aria-label="Stats" data-waiting="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg><span class="dot" aria-hidden="true"></span></button>
       <button id="source-button" class="source" type="button" aria-label="Choose where tracks come from"><span id="source-name">Whole library</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
       <button id="pause-button" class="icon" type="button" aria-label="Pause" data-paused="false"><svg class="when-playing" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="when-paused" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
       <button id="history-button" class="icon" type="button" aria-label="History"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/></svg><span id="pending-count" class="badge" hidden>0</span></button>
@@ -116,7 +116,13 @@
       <header class="sheet-head"><h2 id="source-title">Where tracks come from</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
       <div class="sheet-body">
         <p id="loaded-note" class="quiet loaded" role="status"></p>
-        <button class="choice" type="button" data-playlist=""><strong>Whole library</strong><small>At random, never judged first</small></button>
+        <p class="section-label">Order</p>
+        <div id="deck-order" class="sizes orders" role="group" aria-label="Order of the deck">
+          <button type="button" data-order="shuffle">Shuffle</button>
+          <button type="button" data-order="newest">Newest added</button>
+          <button type="button" data-order="oldest">Oldest added</button>
+        </div>
+        <button class="choice" type="button" data-playlist=""><strong>Whole library</strong><small>Never judged first, in the order above</small></button>
         <p class="section-label">Playlists</p>
         <ul id="tree" class="tree"></ul>
         <p id="tree-note" class="quiet"></p>
@@ -148,6 +154,43 @@
       <div class="sheet-body">
         <ul id="genre-list" class="genres"></ul>
         <p id="genres-note" class="quiet"></p>
+      </div>
+    </section>
+
+    <section id="screen-stats" class="screen sheet" aria-labelledby="stats-title">
+      <header class="sheet-head"><h2 id="stats-title">Stats</h2><button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+      <div class="sheet-body stats">
+        <article class="stat-card removal" aria-labelledby="removal-title">
+          <div class="removal-head">
+            <span class="removal-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/></svg></span>
+            <div><p id="removal-title" class="stat-label">Waiting to be removed</p><p id="removal-total" class="stat-figure display">0</p></div>
+          </div>
+          <div id="removal-split" class="split" aria-hidden="true"><span class="split-phone"></span><span class="split-mac"></span></div>
+          <p id="removal-phone" class="stat-line"></p>
+          <p id="removal-mac" class="stat-line"></p>
+        </article>
+        <article class="stat-card" aria-labelledby="mac-title">
+          <p id="mac-title" class="stat-label">The Mac</p>
+          <p id="stats-mac" class="stat-line strong"></p>
+          <p id="stats-last" class="stat-line"></p>
+        </article>
+        <article class="stat-card" aria-labelledby="sifting-title">
+          <p id="sifting-title" class="stat-label">Sifting</p>
+          <div class="sifting"><div id="swipe-donut" class="chart"></div><div id="swipe-legend"></div></div>
+          <div id="swipe-days" class="chart wide"></div>
+          <p id="swipe-pace" class="stat-line"></p>
+        </article>
+        <article class="stat-card" aria-labelledby="answers-title">
+          <p id="answers-title" class="stat-label">Your answers</p>
+          <p class="stat-sub">Energy</p><div id="energy-meters" class="meter-box"></div>
+          <p class="stat-sub">Vocals</p><div id="vocal-meters" class="meter-box"></div>
+          <p class="stat-sub">Top genres</p><div id="genre-meters" class="meter-box"></div>
+        </article>
+        <article class="stat-card" aria-labelledby="storage-title">
+          <p id="storage-title" class="stat-label">Storage on this phone</p>
+          <div class="storage"><div id="storage-ring" class="chart"></div><div id="storage-lines"></div></div>
+        </article>
+        <p id="stats-since" class="quiet stats-since"></p>
       </div>
     </section>
 

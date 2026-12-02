@@ -26,6 +26,10 @@ export const FILL_DEAL_SIZE = 50;
 export const PACK_SIZES = [100, 300, 600, 1000];
 /** Where the chosen size is kept; app.js writes it, this file only reads it. */
 export const SIZE_KEY = "swipe.packSize";
+/** The orders the deck may take (U1046): the Mac's shuffle, or by the day added. */
+export const ORDERS = ["shuffle", "newest", "oldest"];
+/** Where the chosen order is kept; app.js writes it, this file only reads it. */
+export const ORDER_KEY = "swipe.order";
 /** The outcomes of an answers reply that say the Mac holds the answer. */
 export const READ_BACK = new Set(["recorded", "already recorded"]);
 
@@ -49,6 +53,25 @@ export function wantedSize() {
   let held = 0;
   try { held = Number(localStorage.getItem(SIZE_KEY) || 0); } catch { /* the default */ }
   return Number.isInteger(held) && held > 0 ? held : PACK_SIZE;
+}
+
+/** The order the phone's setting asks for, or the shuffle. */
+export function wantedOrder() {
+  let held = "";
+  try { held = localStorage.getItem(ORDER_KEY) || ""; } catch { /* the default */ }
+  return ORDERS.includes(held) ? held : "shuffle";
+}
+
+/** Rows in the order asked: as they arrived for the shuffle, else by the track's
+ * day added, newest or oldest first, a day's rows as they arrived, no day last. */
+export function ordered(rows, order) {
+  const byArrival = [...rows].sort((a, b) => a.seq - b.seq);
+  if (order !== "newest" && order !== "oldest") return byArrival;
+  const day = (row) => (row.track && typeof row.track.added === "string" ? row.track.added : "");
+  const dated = byArrival.filter((row) => day(row));
+  const sign = order === "newest" ? -1 : 1;
+  dated.sort((a, b) => (day(a) < day(b) ? -sign : day(a) > day(b) ? sign : 0));
+  return dated.concat(byArrival.filter((row) => !day(row)));
 }
 
 export class Pack {
@@ -156,12 +179,12 @@ export class Pack {
     return count;
   }
 
-  /** Unanswered tracks of this source, oldest first, not in `held`, with their media in memory. */
+  /** Unanswered tracks of this source in the order the setting asks (U1046), first
+   * dealt first for the shuffle, not in `held`, with their media in memory. */
   async take(source, held, limit) {
-    const rows = (await this.rows())
+    const rows = ordered((await this.rows())
       .filter((row) => this.holds(source, row) && !row.answer && !held.has(row.content_id)
-        && !this.gone.has(row.content_id))
-      .sort((a, b) => a.seq - b.seq)
+        && !this.gone.has(row.content_id)), wantedOrder())
       .slice(0, limit);
     if (!rows.length) return [];
     // Only the clips taken are read, never the whole pack's.
@@ -340,7 +363,7 @@ export class Pack {
     for (const id of named) this.released.delete(id);
     let reply;
     try {
-      reply = await api.deal(count, source, named);
+      reply = await api.deal(count, source, named, wantedOrder());
     } catch (error) {
       for (const id of named) this.released.add(id);
       throw error;

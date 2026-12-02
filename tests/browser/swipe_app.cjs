@@ -111,6 +111,8 @@ class Fake {
       genre: n % 2 ? "Deep House" : "Techno", location: `/fixture/${n}.mp3`,
       vocals: n % 3 === 0 ? "yes" : "no", hand_vocals: null, favorite: false,
       energy_band: ["low", "medium", "high"][n % 3], energy_split: true, hand_energy: null,
+      // U1046: a day added out of dealing order, three rows sharing each day, and every seventh none.
+      added: n % 7 === 0 ? null : `2026-${String(1 + ((n * 5) % 4)).padStart(2, "0")}-01`,
       clip: `/api/v1/clip/${n}`, cover: n % 5 === 0 ? null : `/api/v1/cover/${n}`,
       ...(this.address ? this.address(n) : {}),
     };
@@ -187,7 +189,11 @@ class Fake {
     }
     if (url.pathname === "/api/v1/history") return json(200, { version: 1, answers: this.recorded });
     if (url.pathname === "/api/v1/status") return json(200, { version: 1, ...this.status });
-    if (url.pathname === "/api/v1/approval") return json(200, { version: 1, ...this.approval });
+    if (url.pathname === "/api/v1/approval") {
+      // U1048: an approval read the Mac refuses, as with rekordbox open.
+      if (this.approvalRefused) return json(this.approvalRefused, { version: 1, error: { code: "rekordbox-open", message: this.approvalMessage || "rekordbox is open on the Mac" } });
+      return json(200, { version: 1, ...this.approval });
+    }
     if (url.pathname === "/api/v1/approve") {
       this.approvals.push(request.postDataJSON());
       const [code, error, reason] = this.approveReplies.shift() || [200, null];
@@ -907,6 +913,9 @@ const scenarios = {
     await page.waitForFunction(() => document.querySelector("#mac-status").textContent
       === "3 answers waiting until rekordbox is closed");
     assert.equal(await page.$eval("#mac-status", (el) => el.dataset.waiting), "true");
+    // U1048: the deck shows the wait as a dot on the Stats button.
+    assert.equal(await page.$eval("#stats-button", (el) => el.dataset.waiting), "true");
+    assert.equal(await page.$eval("#stats-button .dot", (el) => getComputedStyle(el).display), "block");
     await offline(page, true);
     await page.clock.fastForward(3 * 3600 * 1000);
     await page.reload();
@@ -951,6 +960,8 @@ const scenarios = {
     await page.click("#approve-button");
     await page.waitForFunction(() => document.querySelector("#mac-status").textContent
       === "2 answers waiting until rekordbox is closed" && document.querySelector("#approval").hidden);
+    // U1048: the deck shows no line now, so the refusal's wait is a dot on the Stats button.
+    assert.equal(await page.$eval("#stats-button", (el) => el.dataset.waiting), "true", "a refused Approve's wait keeps the dot");
     // The next sync reads the status and the counts again.
     await swipe(page, "like");
     await send(page);
@@ -986,7 +997,9 @@ const scenarios = {
         at: new Date(now - 5 * 60 * 1000).toISOString(), run_id: "r1", actor: "app", removed: 0, favourited: 1, genres: 1 } };
       await startDeck(page);
       await page.waitForFunction(() => document.querySelector("#mac-status").textContent === "Applied 5m ago: 1 favourited, 1 genre");
-      assert.equal(await page.$eval("#notice", (el) => getComputedStyle(el).display), "grid");
+      // U1048: with no Approve offered, the line is read in the Stats sheet, not on the deck.
+      assert.equal(await page.$eval("#notice", (el) => getComputedStyle(el).display), "none");
+      assert.equal(await page.$eval("#stats-mac", (el) => el.textContent), "Applied 5m ago: 1 favourited, 1 genre");
       await packed(page, 40);
       fake.status = { reason: "backup_stale", waiting: 1, last_apply: null, applying: false };
       await swipe(page, "like");
@@ -2233,6 +2246,61 @@ const scenarios = {
     return page;
   },
 
+  async deck_order(browser) {
+    // U1046: the order is the phone's own. A change reorders the tracks already
+    // on the phone at once, offline, by the day added, a day's tracks as they came
+    // and a track with no day last; and the deals after it ask the Mac for it.
+    const fake = new Fake();
+    const page = await open(browser, fake, { packSize: 12 });
+    await startDeck(page);
+    await packed(page, 12);
+    const held = (await packRows(page)).map((row) => Number(row.content_id)).sort((a, b) => a - b);
+    const day = (n) => fake.track(n).added;
+    const expect = (newest) => {
+      const dated = held.filter((n) => day(n)).sort((a, b) => (day(a) === day(b) ? a - b
+        : (day(a) < day(b)) === newest ? 1 : -1));
+      return dated.concat(held.filter((n) => !day(n))).map(String);
+    };
+    assert.ok(held.some((n) => !day(n)), "the pack holds a track with no day");
+    await offline(page, true);
+    await page.click("#source-button");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "source");
+    assert.equal(await page.getAttribute('#deck-order [data-order="shuffle"]', "aria-pressed"), "true");
+    const seen = async (order, newest) => {
+      await page.click(`#deck-order [data-order="${order}"]`);
+      assert.equal(await page.getAttribute(`#deck-order [data-order="${order}"]`, "aria-pressed"), "true");
+      await page.click("#screen-source [data-close]");
+      await page.waitForFunction((id) => document.querySelector("#app").dataset.deck === "card"
+        && document.querySelector("#card").dataset.id === id, expect(newest)[0]);
+      const order_ = [];
+      for (let i = 0; i < 4; i += 1) {
+        order_.push(await shownId(page));
+        await swipe(page, "skip");
+      }
+      return order_;
+    };
+    assert.deepEqual(await seen("newest", true), expect(true).slice(0, 4));
+    assert.equal(await page.evaluate(() => localStorage.getItem("swipe.order")), "newest");
+    // What is left, the oldest first: the four skipped are answered and gone from the deck.
+    await page.click("#source-button");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "source");
+    const answered = new Set(expect(true).slice(0, 4));
+    const rest = expect(false).filter((id) => !answered.has(id));
+    await page.click('#deck-order [data-order="oldest"]');
+    await page.click("#screen-source [data-close]");
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, rest[0]);
+    assert.equal(fake.log.filter((r) => r.path === "/api/v1/deal" && /order=/.test(r.query)).length, 0,
+      "nothing was asked of the Mac offline");
+    await offline(page, false);
+    await fillNow(page);
+    await noted(page, /Ready offline/);
+    assert.ok(fake.log.some((r) => r.path === "/api/v1/deal" && /order=oldest/.test(r.query)),
+      "a deal after the change asks the Mac for the order");
+    assert.ok(fake.log.filter((r) => r.path === "/api/v1/deal").slice(0, 2).every((r) => !/order=/.test(r.query)),
+      "the shuffle sends no order");
+    return page;
+  },
+
   async switch_midfill(browser) {
     // U1027: a switch while a deal is in flight lets go what that deal brought and
     // the pack never took, so every track dealt is held or named as released.
@@ -2512,7 +2580,7 @@ const scenarios = {
         const page = await open(browser, fake, { scheme, insetTop: one.insetTop });
         await startDeck(page);
         await loaded(page, fake, 3);
-        checkGlass(await page.evaluate(glassOf, [".mark", "#source-button", "#pause-button", "#history-button"]), label);
+        checkGlass(await page.evaluate(glassOf, ["#stats-button", "#source-button", "#pause-button", "#history-button"]), label);
         const veil = await page.evaluate(() => {
           const bar = document.querySelector(".topbar");
           const style = getComputedStyle(bar, "::before");
@@ -2606,6 +2674,169 @@ const scenarios = {
       }
     }
     return null;
+  },
+
+  async stats_page(browser) {
+    // U1048: the Stats sheet counts the swipes and answers given here, an undo
+    // taken off its day; the Deletes waiting add the unsent ones and the Mac's
+    // count, kept for offline with its age; storage shows the clips and a ring.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 3);
+    // The deck shows no status line now; the Stats button carries it.
+    assert.equal(await page.$eval("#notice", (el) => getComputedStyle(el).display), "none", "no status line on the deck");
+    await page.click("#energy-high");
+    await page.click("#vocals-yes");
+    await page.click("#vocals-no");
+    const verified = await page.evaluate(() => document.querySelector("#genre-label").textContent);
+    await page.click("#genre-verify");
+    await swipe(page, "like");
+    await swipe(page, "like");
+    await swipe(page, "dislike");
+    await swipe(page, "skip");
+    await swipe(page, "favorite");
+    await swipe(page, "dislike");
+    // The quick undo takes the last Delete back, and its count with it.
+    await page.click("#quick-undo-button");
+    fake.approval = { waiting: true, digest: "d1", counts: { remove: 7, favourite: 0, genres: 0, vocals: 0 } };
+    // The fake origin is not a secure context, so the browser gives no storage
+    // estimate here; a phone's is stood in for.
+    await page.evaluate(() => Object.defineProperty(navigator, "storage", { configurable: true,
+      value: { estimate: async () => ({ usage: 52e6, quota: 2e9 }), persisted: async () => true } }));
+    await page.click("#stats-button");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "stats");
+    await page.waitForFunction(() => /^7 at the Mac/.test(document.querySelector("#removal-mac").textContent));
+    const read = () => page.evaluate(() => ({
+      legend: [...document.querySelectorAll("#swipe-legend li")].map((li) => [li.dataset.kind, li.querySelector("strong").textContent]),
+      sifted: document.querySelector("#swipe-donut .donut-figure").textContent,
+      parts: document.querySelectorAll("#swipe-donut .donut-part").length,
+      today: document.querySelector("#swipe-days .day:last-of-type").dataset.total,
+      days: document.querySelectorAll("#swipe-days .day").length,
+      energy: [...document.querySelectorAll("#energy-meters .meter")].map((m) => [m.querySelector(".meter-label").textContent, m.querySelector(".meter-value").textContent]),
+      vocals: [...document.querySelectorAll("#vocal-meters .meter")].map((m) => [m.querySelector(".meter-label").textContent, m.querySelector(".meter-value").textContent]),
+      genres: [...document.querySelectorAll("#genre-meters .meter")].map((m) => [m.querySelector(".meter-label").textContent, m.querySelector(".meter-value").textContent]),
+      total: document.querySelector("#removal-total").textContent,
+      phone: document.querySelector("#removal-phone").textContent,
+      mac: document.querySelector("#removal-mac").textContent,
+      storage: document.querySelector("#storage-lines").textContent,
+      ring: !document.querySelector("#storage-ring").hidden && !!document.querySelector("#storage-ring svg"),
+      macLine: document.querySelector("#stats-mac").textContent,
+    }));
+    let shown = await read();
+    assert.deepEqual(shown.legend, [["like", "2"], ["dislike", "1"], ["skip", "1"], ["favorite", "1"]], "each kind counted, the undone Delete taken off");
+    assert.equal(shown.sifted, "5");
+    assert.equal(shown.parts, 4, "four segments in the donut");
+    assert.equal(shown.days, 14, "fourteen days of bars");
+    assert.equal(shown.today, "5", "today's bar holds today's swipes");
+    assert.deepEqual(shown.energy, [["Low", "0"], ["Med", "0"], ["High", "1"]], "the energy answer counted");
+    assert.deepEqual(shown.vocals, [["Vocals", "0"], ["No vocals", "1"]], "a second vocals answer replaces the first");
+    assert.deepEqual(shown.genres, [[verified, "1"]], "a verified genre counts as the track's genre");
+    assert.match(shown.phone, /^[01] Deletes? on this phone/, "the unsent Deletes are counted on the phone");
+    const onPhone = Number(shown.phone.split(" ")[0]);
+    assert.equal(shown.total, String(onPhone + 7), "the total adds the phone's and the Mac's");
+    assert.match(shown.storage, /MB of clips and covers/, "the clips' size is shown");
+    assert.match(shown.storage, /tracks? ready offline/);
+    assert.ok(shown.ring, "with an estimate, the ring shows");
+    assert.match(shown.storage, /52\.0 MB used of 2\.0 GB the browser allows/, "the estimate is said in words too");
+    assert.notEqual(shown.macLine, "", "the Mac's line is read in Stats");
+    await shot(page, "stats-top");
+    await page.$eval("#screen-stats .sheet-body", (b) => { b.scrollTop = 520; });
+    await shot(page, "stats-scrolled");
+    // Offline: the kept count shows with its age, never a zero.
+    await page.click("#screen-stats .close");
+    await offline(page, true);
+    await page.click("#stats-button");
+    await page.waitForFunction(() => /as of/.test(document.querySelector("#removal-mac").textContent));
+    shown = await read();
+    assert.match(shown.mac, /^7 at the Mac as of /, "offline the kept count shows with its age");
+    await page.click("#screen-stats .close");
+    await offline(page, false);
+    // A refused read with nothing kept says the Mac's count is unknown.
+    await page.evaluate(() => localStorage.removeItem("swipe.removals"));
+    fake.approvalRefused = 503;
+    await page.click("#stats-button");
+    await page.waitForFunction(() => /unknown/.test(document.querySelector("#removal-mac").textContent));
+    shown = await read();
+    assert.match(shown.mac, /rekordbox is open on the Mac/);
+    const phoneNow = Number(shown.phone.split(" ")[0]);
+    assert.equal(shown.total, phoneNow ? `${phoneNow}+` : "?", "an unknown Mac count is never shown as nothing");
+    // Any other refusal says the Mac's own words, never rekordbox.
+    await page.click("#screen-stats .close");
+    fake.approvalMessage = "there is no rekordbox database";
+    await page.click("#stats-button");
+    await page.waitForFunction(() => /no rekordbox database/.test(document.querySelector("#removal-mac").textContent));
+    fake.approvalRefused = 0;
+    await page.click("#screen-stats .close");
+    // History's Undo of a Delete takes it off today's count.
+    await swipe(page, "dislike");
+    await page.click("#history-button");
+    await page.waitForFunction(() => document.querySelector("#history-list .undo"));
+    await page.click("#history-list .undo");
+    await page.click("#screen-history .close");
+    await page.click("#stats-button");
+    await page.waitForFunction(() => document.querySelector("#swipe-legend li[data-kind=dislike] strong").textContent === "1");
+    await page.click("#screen-stats .close");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "deck");
+    return page;
+  },
+
+  async stats_no_estimate(browser) {
+    // U1048: a browser with no storage estimate shows the clips' size and no ring.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await page.evaluate(() => Object.defineProperty(navigator, "storage", { configurable: true,
+      value: { persisted: async () => false } }));
+    await startDeck(page);
+    await loaded(page, fake, 3);
+    await page.click("#stats-button");
+    await page.waitForFunction(() => /MB of clips/.test(document.querySelector("#storage-lines").textContent));
+    assert.equal(await page.$eval("#storage-ring", (el) => el.hidden), true, "no ring without an estimate");
+    assert.doesNotMatch(await page.$eval("#storage-lines", (el) => el.textContent), /allows/, "no made up quota");
+    return page;
+  },
+
+  async stats_tally(browser) {
+    // U1048: the tally's day keys, its undo from the day given, and its cap.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const result = await page.evaluate(async () => {
+      const stats = await import("./stats.js");
+      const store = new Map();
+      const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+      const yesterday = new Date(Date.now() - 86400000).toISOString();
+      stats.take({ kind: "like", phone_time: yesterday, content_id: "1" }, {}, storage);
+      stats.take({ kind: "like", phone_time: new Date().toISOString(), content_id: "2" }, {}, storage);
+      stats.untake({ kind: "like", phone_time: yesterday, content_id: "1" }, storage);
+      const afterUndo = stats.summary(stats.readTally(storage));
+      stats.take({ kind: "genre", value: "verified", content_id: "9" }, { genre: "Techno" }, storage);
+      for (let i = 0; i < stats.TRACKS_MAX + 5; i += 1) stats.take({ kind: "energy", value: "low", content_id: String(1000 + i) }, {}, storage);
+      const tally = stats.readTally(storage);
+      // A swipe's undo finds the day it was counted on even when its time reads as another day
+      // (the phone's time zone changed on a flight).
+      stats.take({ kind: "skip", id: "s1", phone_time: yesterday, content_id: "3" }, {}, storage);
+      stats.untake({ kind: "skip", id: "s1", phone_time: new Date().toISOString(), content_id: "3" }, storage);
+      const movedUndo = stats.summary(stats.readTally(storage)).days[12].byKind.skip;
+      // An undone answer takes off only its own, and the one before counts again.
+      stats.take({ kind: "vocals", id: "a", value: "yes", content_id: "5" }, {}, storage);
+      stats.take({ kind: "vocals", id: "b", value: "no", content_id: "5" }, {}, storage);
+      stats.untake({ kind: "vocals", id: "b", value: "no", content_id: "5" }, storage);
+      const restored = stats.summary(stats.readTally(storage)).vocals;
+      stats.untake({ kind: "vocals", id: "zz", value: "yes", content_id: "5" }, storage);
+      const untouched = stats.summary(stats.readTally(storage)).vocals;
+      return { movedUndo, restored, untouched, yesterday: afterUndo.days[12].total, today: afterUndo.today, kept: Object.keys(tally.tracks).length,
+        genreGone: !("t9" in tally.tracks), newest: `t${1000 + stats.TRACKS_MAX + 4}` in tally.tracks, max: stats.TRACKS_MAX,
+        key: stats.dayKey(new Date(2026, 11, 4, 23, 30)) };
+    });
+    assert.equal(result.yesterday, 0, "the undo came off the day it was given");
+    assert.equal(result.movedUndo, 0, "the undo found the day the swipe was counted on");
+    assert.deepEqual(result.restored, { yes: 1, no: 0 }, "the answer before an undone one counts again");
+    assert.deepEqual(result.untouched, { yes: 1, no: 0 }, "an undo of another answer leaves this one");
+    assert.equal(result.today, 1);
+    assert.equal(result.kept, result.max, "the tracks kept are capped");
+    assert.ok(result.genreGone && result.newest, "the oldest are dropped first");
+    assert.equal(result.key, "2026-12-04", "a day is the phone's own calendar day");
+    return page;
   },
 
   async screens(browser) {
