@@ -226,7 +226,8 @@ async function open(browser, fake, { paired = true, width = 390, height = 844, s
     const failing = (what) => (sessionStorage.getItem("outbox-fail") || "").split(",").includes(what);
     const setItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key === "swipe.outbox" && this === window.localStorage && failing("ls")) {
+      if (this === window.localStorage && ((key === "swipe.outbox" && failing("ls"))
+          || (key.startsWith("swipe.outbox") && failing("lsall")))) {
         throw new DOMException("the quota is reached", "QuotaExceededError");
       }
       return setItem.call(this, key, value);
@@ -236,7 +237,8 @@ async function open(browser, fake, { paired = true, width = 390, height = 844, s
       if (name === "swipe-outbox" && failing("db")) throw new DOMException("refused", "InvalidStateError");
       return openDb.call(this, name, ...rest);
     };
-    // "dbwrite" refuses the writes to an outbox database already open.
+    // "dbwrite" refuses the writes to an outbox database already open, and "lsall"
+    // every localStorage write of the outbox, its gone ids included.
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (...args) {
       if (this.name === "outbox" && failing("dbwrite")) throw new DOMException("the quota is reached", "QuotaExceededError");
@@ -2344,6 +2346,8 @@ const scenarios = {
     await settle(page, fake, 3);
     for (let i = 0; i < 100 && ((await outbox(page)).length || (await outboxDb(page)).length); i += 1) await page.waitForTimeout(20);
     assert.deepEqual(await outbox(page), [], "read back: gone from localStorage");
+    const gone = await page.evaluate(() => JSON.parse(localStorage.getItem("swipe.outbox.gone") || "[]"));
+    assert.ok(given.every((one) => gone.includes(one)), "a read back answer is remembered as gone");
     assert.deepEqual(await outboxDb(page), [], "read back: gone from IndexedDB");
     assert.equal(fake.recorded.length, 3);
     return page;
@@ -2370,6 +2374,72 @@ const scenarios = {
     await page.clock.fastForward(11000);
     await page.waitForTimeout(200);
     assert.deepEqual(fake.sent(), [], "it is never sent");
+    return page;
+  },
+
+  async undo_unsaved_stops(browser) {
+    // An undo neither store takes stops the deck as an unsaved answer does, and
+    // once Try again saves it the undone answer never reaches the Mac.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 3);
+    await swipe(page, "dislike");
+    for (let i = 0; i < 100 && (await outboxDb(page)).length < 1; i += 1) await page.waitForTimeout(20);
+    await page.evaluate(() => sessionStorage.setItem("outbox-fail", "lsall,dbwrite"));
+    await page.click("#quick-undo-button");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "unsaved");
+    assert.match(await page.textContent("#unsaved-line"), /^Answers cannot be saved on this phone: 1 answer unsaved\./);
+    await page.evaluate(() => sessionStorage.setItem("outbox-fail", ""));
+    await page.click("#unsaved-retry");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card");
+    await page.reload();
+    await page.waitForTimeout(200);
+    assert.deepEqual(await outbox(page), [], "the undo was saved");
+    await page.clock.fastForward(11000);
+    await page.waitForTimeout(300);
+    assert.deepEqual(fake.sent(), [], "the undone dislike never reaches the Mac");
+    return page;
+  },
+
+  async prune_waits_for_merge(browser) {
+    // An answer only IndexedDB holds keeps its clip through the start's prune.
+    const fake = new Fake({ total: 12 });
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 12);
+    await offline(page, true);
+    await swipe(page, "dislike");
+    for (let i = 0; i < 100 && (await outboxDb(page)).length < 1; i += 1) await page.waitForTimeout(20);
+    const answerId = (await outbox(page))[0].answer.id;
+    assert.ok((await packRows(page)).some((r) => r.answer === answerId), "the clip is held");
+    await page.evaluate(() => localStorage.removeItem("swipe.outbox"));
+    await page.reload();
+    for (let i = 0; i < 100 && (await outbox(page)).length < 1; i += 1) await page.waitForTimeout(20);
+    await page.waitForTimeout(500);
+    assert.ok((await packRows(page)).some((r) => r.answer === answerId), "the start's prune kept its clip");
+    return page;
+  },
+
+  async db_closed_reopens(browser) {
+    // The browser clears the outbox's database mid session: the next answer
+    // opens it afresh and both stores hold every answer again.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 4);
+    await swipe(page, "skip");
+    for (let i = 0; i < 100 && (await outboxDb(page)).length < 1; i += 1) await page.waitForTimeout(20);
+    await page.evaluate(() => new Promise((resolve) => {
+      const request = indexedDB.deleteDatabase("swipe-outbox");
+      request.onsuccess = resolve; request.onerror = resolve; request.onblocked = resolve;
+    }));
+    await page.waitForTimeout(100);
+    await swipe(page, "like");
+    await swipe(page, "skip");
+    for (let i = 0; i < 100 && (await outboxDb(page)).length < 3; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(ids(await outboxDb(page)), ids(await outbox(page)), "IndexedDB holds every answer again");
     return page;
   },
 

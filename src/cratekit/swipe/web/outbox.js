@@ -51,8 +51,12 @@ export class Outbox {
     // last IndexedDB write that succeeded held.
     this.lsSaved = new Set(this.items.map((one) => one.answer.id));
     this.dbSaved = new Set();
+    // The same for the gone ids: a removal neither store took is unsaved too, since
+    // a start would bring the answer back from the store that still holds it.
+    this.lsGoneSaved = new Set(this.gone);
+    this.dbGoneSaved = new Set();
     this.dbWrites = 0;
-    this.db = openDb();
+    this.reopen();
     // The second store is read, and merged in, before anything is written to it.
     this.ready = this.merge();
     this.sending = null;
@@ -119,9 +123,16 @@ export class Outbox {
     this.gone = [...this.gone, ...going.map((one) => one.answer.id)].slice(-GONE_MAX);
   }
 
-  /** Answers neither store holds: while any is, nothing more may be answered. */
+  /** Open the database, and open it afresh when the browser closes it under us. */
+  reopen() {
+    this.db = openDb(() => this.reopen());
+  }
+
+  /** Answers, and removals, neither store holds: while any is, nothing more may be answered. */
   unsaved() {
-    return this.items.filter((one) => !this.lsSaved.has(one.answer.id) && !this.dbSaved.has(one.answer.id)).length;
+    const answers = this.items.filter((one) => !this.lsSaved.has(one.answer.id) && !this.dbSaved.has(one.answer.id));
+    const removals = this.gone.filter((id) => !this.lsGoneSaved.has(id) && !this.dbGoneSaved.has(id));
+    return answers.length + removals.length;
   }
 
   /** Whether an IndexedDB write is still under way, so an unsaved count may yet clear. */
@@ -133,6 +144,7 @@ export class Outbox {
     try {
       // The gone ids first: an answer list written without them could be undone by the other store.
       localStorage.setItem(GONE_KEY, JSON.stringify(this.gone));
+      this.lsGoneSaved = new Set(this.gone);
       localStorage.setItem(KEY, JSON.stringify(snapshot));
       this.lsSaved = new Set(snapshot.map((one) => one.answer.id));
     } catch {
@@ -144,9 +156,13 @@ export class Outbox {
     // each writes the answers as they stand when it runs, the start's merge included.
     this.ready = this.ready.then(async () => {
       const now = this.items.slice();
-      const ok = await writeDb(this.db, JSON.stringify(now), JSON.stringify(this.gone));
+      const left = this.gone.slice();
+      const ok = await writeDb(this.db, JSON.stringify(now), JSON.stringify(left));
       // A failed write leaves the database as it last committed.
-      if (ok) this.dbSaved = new Set(now.map((one) => one.answer.id));
+      if (ok) {
+        this.dbSaved = new Set(now.map((one) => one.answer.id));
+        this.dbGoneSaved = new Set(left);
+      }
     }).finally(() => {
       this.dbWrites -= 1;
       this.onChange();
@@ -173,15 +189,19 @@ export class Outbox {
     try {
       if (missing.length || lagged || gone.some((id) => !lsGone.has(id))) {
         localStorage.setItem(GONE_KEY, JSON.stringify(this.gone));
+        this.lsGoneSaved = new Set(this.gone);
         localStorage.setItem(KEY, text);
       }
       this.lsSaved = new Set(this.items.map((one) => one.answer.id));
     } catch { /* localStorage keeps what it held */ }
     this.dbSaved = new Set(stored.map((one) => one.answer.id));
+    this.dbGoneSaved = new Set(gone);
     if (missing.length || stored.length !== this.items.length || this.gone.length !== gone.length) {
       const now = this.items.slice();
-      if (await writeDb(this.db, JSON.stringify(now), JSON.stringify(this.gone))) {
+      const left = this.gone.slice();
+      if (await writeDb(this.db, JSON.stringify(now), JSON.stringify(left))) {
         this.dbSaved = new Set(now.map((one) => one.answer.id));
+        this.dbGoneSaved = new Set(left);
       }
     }
     this.onChange();
@@ -276,13 +296,21 @@ function load() {
   }
 }
 
-/** The outbox's database, or null where the browser has none or refuses it. */
-function openDb() {
+/** The outbox's database, or null where the browser has none or refuses it. When
+ * the browser closes it (its data cleared or deleted elsewhere), onLost opens it afresh. */
+function openDb(onLost = () => {}) {
   return new Promise((resolve) => {
     try {
       const request = indexedDB.open(DB_NAME, 1);
       request.onupgradeneeded = () => request.result.createObjectStore(DB_STORE);
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const db = request.result;
+        let lost = false;
+        const lose = () => { if (!lost) { lost = true; onLost(); } };
+        db.onversionchange = () => { db.close(); lose(); };
+        db.onclose = lose;
+        resolve(db);
+      };
       request.onerror = () => resolve(null);
       request.onblocked = () => resolve(null);
     } catch {
