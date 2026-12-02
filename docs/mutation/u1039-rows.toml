@@ -1,0 +1,31 @@
+name = "u1039"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_no_cli_setting"
+description = "tailscale_status: run the binary without the documented setting, so the Mac app's binary raises its window"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''            env={**os.environ, **TAILSCALE_CLI_ENV},'''
+new = '''            env=dict(os.environ),'''
+
+[[rows]]
+id = "M2_cli_setting_value"
+description = "TAILSCALE_CLI_ENV: give the setting a value other than the documented 1"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''TAILSCALE_CLI_ENV: dict[str, str] = {"TAILSCALE_BE_CLI": "1"}'''
+new = '''TAILSCALE_CLI_ENV: dict[str, str] = {"TAILSCALE_BE_CLI": "0"}'''
+
+[[rows]]
+id = "M3_path_precedence"
+description = "tailscale_status: prefer the app's binary over a tailscale found on PATH"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    found = shutil.which("tailscale") or next(
+        (one for one in TAILSCALE_PATHS if Path(one).is_file()), None)'''
+new = '''    found = next(
+        (one for one in TAILSCALE_PATHS if Path(one).is_file()), None) or shutil.which("tailscale")'''
