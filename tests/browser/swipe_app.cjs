@@ -2226,6 +2226,60 @@ const scenarios = {
     return page;
   },
 
+  async topbar_above_glow(browser) {
+    // U1043: the top bar is its own layer above the glow, and nothing filtered or
+    // translucent is composited with it, in a Safari tab, the Home Screen app and
+    // Chromium, light and dark.
+    const cases = [
+      { css: webkitCss("browser"), label: "Safari tab", insetTop: 0 },
+      { css: webkitCss("standalone"), label: "Home Screen app", insetTop: 59 },
+      { css: null, label: "Chromium", insetTop: null },
+    ];
+    for (const scheme of ["light", "dark"]) {
+      for (const one of cases) {
+        const fake = new Fake({ css: one.css });
+        const page = await open(browser, fake, { scheme, insetTop: one.insetTop });
+        await startDeck(page);
+        await loaded(page, fake, 3);
+        const report = await page.evaluate(() => {
+          const app = document.querySelector("#app");
+          const bar = document.querySelector(".topbar");
+          const glow = getComputedStyle(app, "::before");
+          const own = getComputedStyle(bar);
+          const flat = (el) => {
+            const style = getComputedStyle(el);
+            const backdrop = style.backdropFilter || style.webkitBackdropFilter || "none";
+            return style.filter === "none" && backdrop === "none" && Number(style.opacity) === 1;
+          };
+          const ancestors = [];
+          for (let el = bar; el; el = el.parentElement) ancestors.push(el);
+          return {
+            position: own.position, z: own.zIndex, glowZ: glow.zIndex,
+            glowFilter: glow.filter, glowBackdrop: glow.backdropFilter || glow.webkitBackdropFilter || "none",
+            glowImage: glow.backgroundImage,
+            notFlat: ancestors.filter((el) => !flat(el)).map((el) => el.id || el.className || el.tagName),
+            isolated: getComputedStyle(app).isolation,
+            parent: bar.parentElement.id,
+          };
+        });
+        const label = `${one.label}, ${scheme}`;
+        assert.equal(report.parent, "app", `the top bar sits directly in #app in ${label}`);
+        assert.notEqual(report.position, "static", `the top bar is positioned in ${label}`);
+        assert.ok(Number.isInteger(Number(report.z)) && report.z !== "auto", `the top bar has a z-index in ${label}`);
+        assert.ok(Number(report.z) > Number(report.glowZ), `the top bar is above the glow in ${label}`);
+        assert.ok(Number(report.z) >= 1, `the top bar is above the deck's flow in ${label}`);
+        assert.equal(report.glowFilter, "none", `the glow carries no filter in ${label}`);
+        assert.equal(report.glowBackdrop, "none", `the glow carries no backdrop filter in ${label}`);
+        assert.match(report.glowImage, /^radial-gradient\(/, `the glow is still a radial light in ${label}`);
+        assert.deepEqual(report.notFlat, [], `nothing filtered or translucent holds the top bar in ${label}`);
+        assert.equal(report.isolated, "isolate", `#app keeps its own stacking context in ${label}`);
+        if (one.label === "Safari tab") await shot(page, `topbar-sharp-${scheme}`);
+        await page.close();
+      }
+    }
+    return null;
+  },
+
   async screens(browser) {
     // A screenshot of each screen at a common iPhone width, for the record.
     for (const scheme of ["light", "dark"]) {
