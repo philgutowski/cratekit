@@ -2247,8 +2247,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the browser refused more space. Keep the app open until Packing gives way
   to Ready offline. Pressing it again asks the Mac again, so after `crate
   swipe clips` cuts more, Fill now takes them. Fill
-  now also keeps the genre list, so the genre sheet works on the plane, from
-  the list the Mac last gave; the Mac still checks each genre when the answer
+  now also keeps the genre list and the playlists with their tracks, so the
+  genre sheet and every playlist work on the plane, from what the Mac last
+  gave (U1045); the Mac still checks each genre when the answer
   arrives. A phone is dealt only tracks with a clip; landings and night
   passes cut them, and `crate swipe clips --all` fills the rest at once. After landing, open the app once
   where it reaches the Mac and leave it open until History shows nothing

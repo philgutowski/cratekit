@@ -247,7 +247,7 @@ def deal_items(
     """The next tracks for one phone, recorded as dealt to it, and how many more
     could be dealt. ``keep``, when given, is the test a row must pass to be dealt
     at all: the service deals only rows with a clip (U993). ``released`` names
-    the rows the phone let go unanswered when its source changed (U1027)."""
+    the rows the phone let go unanswered (U1027, U1045)."""
     seed = seed if seed is not None else secrets.randbits(32)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         live = _live_rows(db)

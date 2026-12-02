@@ -677,8 +677,8 @@ def deal(
     and the answers standing per row. Read and record under one write lock, so
     two deals to one phone at once never deal a row twice.
 
-    ``released`` names rows this phone let go unanswered when its source changed
-    (U1027): their record of being dealt to this phone is dropped first, so the
+    ``released`` names rows this phone let go unanswered (U1027), to make room
+    for another source or from a deal a switch stopped (U1045): their record of being dealt to this phone is dropped first, so the
     unanswered hold no longer covers them and they may be dealt again at once.
     A row the phone answered keeps its wait, which its swipe holds, not this
     record; a row never dealt to this phone, or dealt to another, is untouched.

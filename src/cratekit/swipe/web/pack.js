@@ -67,6 +67,9 @@ export class Pack {
     this.released = new Set();
     // Each playlist's members by its id, from the Mac's tree (U1045); empty until read.
     this.members = new Map();
+    // The ids the deck holds in memory, never let go to make room (U1045); the
+    // deck sets it, since a membership read later can move a shown card outside.
+    this.showing = () => new Set();
   }
 
   /** The playlists' members from the Mac's tree: every plain playlist node's
@@ -223,14 +226,18 @@ export class Pack {
    * unanswered tracks outside it go, each named on the next deal as let go, so
    * the Mac may deal it again (U1027). Read and deleted in one transaction. */
   async makeRoom(source, count) {
-    const rows = (await this.rows()).filter((row) => !row.answer);
-    const over = rows.length + count - this.size();
+    const all = await this.rows();
+    const rows = all.filter((row) => !row.answer);
+    // A refused browser counts every row it stores, answered ones too.
+    const over = Math.max(rows.length + count - this.size(), this.cap ? all.length + count - this.cap : 0);
     if (over <= 0) return 0;
-    const go = new Set(rows.filter((row) => !this.holds(source, row))
+    const shown = this.showing();
+    const go = new Set(rows.filter((row) => !this.holds(source, row) && !shown.has(row.content_id))
       .sort((a, b) => a.seq - b.seq).slice(0, over).map((row) => row.content_id));
     if (!go.size) return 0;
     const letGo = [];
-    const dropped = await this.update((row) => go.has(row.content_id) && !row.answer && !this.gone.has(row.content_id),
+    const dropped = await this.update((row) => go.has(row.content_id) && !row.answer && !this.gone.has(row.content_id)
+      && !this.showing().has(row.content_id),
       (row) => { letGo.push(String(row.content_id)); return null; });
     for (const id of letGo) this.released.add(id);
     return dropped;
@@ -316,7 +323,9 @@ export class Pack {
    * full or the browser has refused it more space. */
   async short(source) {
     const rows = await this.rows();
-    if (this.cap && rows.length >= this.cap) return 0;
+    // A refused browser deals for this source only while rows outside it can make room.
+    if (this.cap && rows.length >= this.cap
+      && !rows.some((row) => !row.answer && !this.holds(source, row))) return 0;
     return Math.max(0, this.size() - rows.filter((row) => this.holds(source, row) && !row.answer).length);
   }
 
@@ -335,15 +344,19 @@ export class Pack {
     const have = new Set((await this.rows()).map((row) => row.content_id));
     const fresh = (reply.tracks || []).filter((t) => t && t.content_id && !have.has(String(t.content_id)));
     if (!fresh.length) { this.exhausted.add(source); return 0; }
-    // A full pack makes room for this source before it takes the deal (U1045).
-    if (!run.stop) await this.makeRoom(source, fresh.length);
-    let added = 0;
+    // The clips are read first, so a deal whose clips fail lets nothing go to make room.
+    const loaded = [];
     for (const track of fresh) {
       // The source changed while this deal was in flight: what it dealt and the
-      // pack never took is let go, as switchTo lets go what the pack held.
+      // pack never took is let go, to be named on the next deal.
       if (run.stop) { this.released.add(String(track.content_id)); continue; }
       const row = await fetchRow(track, source, this.seq += 1);
-      if (!row) continue;
+      if (row) loaded.push(row);
+    }
+    // A full pack makes room for this source before it takes the deal (U1045).
+    if (!run.stop && loaded.length) await this.makeRoom(source, loaded.length);
+    let added = 0;
+    for (const row of loaded) {
       if (run.stop) { this.released.add(row.row.content_id); continue; }
       this.released.delete(row.row.content_id);
       try {

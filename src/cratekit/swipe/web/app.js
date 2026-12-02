@@ -480,6 +480,7 @@ $("#history-button").addEventListener("click", () => {
 let reachable = false;
 const KEPT_NOTE = "The Mac cannot be reached: these are the playlists it gave last time. "
   + "A playlist with tracks on this phone can be chosen.";
+const KEPT_NOTE_REFUSED = "These are the playlists it gave last time.";
 
 function choose(id, name) {
   dismissUndo();
@@ -533,10 +534,7 @@ async function loadTree() {
   reachable = false;
   note.textContent = "Loading playlists";
   try {
-    const reply = await api.playlists();
-    const items = reply.items || [];
-    pack.setMembers(items);
-    keepTree(items);
+    const items = await refreshTree();
     tree.replaceChildren(...items.map(treeItem));
     note.textContent = items.length ? "" : "The library has no playlists.";
     reachable = navigator.onLine !== false;
@@ -544,12 +542,21 @@ async function loadTree() {
     const kept = keptTree();
     if (kept) {
       tree.replaceChildren(...kept.map(treeItem));
-      note.textContent = failure.status === 0 ? KEPT_NOTE : `${failure.message} ${KEPT_NOTE}`;
+      note.textContent = failure.status === 0 ? KEPT_NOTE : `${failure.message} ${KEPT_NOTE_REFUSED}`;
     } else {
       note.textContent = `${failure.message} Only the tracks on this phone can be swiped.`;
     }
   }
   if (app.dataset.screen === "source") showLoaded(reachable);
+}
+
+/** Ask the Mac for the tree, hand its members to the pack and keep it. */
+async function refreshTree() {
+  const reply = await api.playlists();
+  const items = reply.items || [];
+  pack.setMembers(items);
+  keepTree(items);
+  return items;
 }
 
 /** The tree as the Mac gave it, kept so the sheet and the pack read it offline. */
@@ -566,9 +573,9 @@ function keptTree() {
   }
 }
 
-/** Which source the phone carries and how many of its tracks are ready to play,
- * at the top of the source sheet and on that source's row; with the Mac out of
- * reach every other source is shown as one that cannot be loaded now. */
+/** How many tracks the phone holds, and how many of them each source holds, at
+ * the top of the source sheet and on each playlist's row (U1045); with the Mac out
+ * of reach a source with none of its tracks here cannot be chosen. */
 async function showLoaded(open) {
   const leaves = [...document.querySelectorAll("#tree button.leaf")]
     .filter((leaf) => $("small", leaf).dataset.tracks !== undefined);
@@ -584,7 +591,7 @@ async function showLoaded(open) {
     const id = leaf.dataset.playlist;
     const count = $("small", leaf);
     leaf.classList.toggle("current", id === source.id);
-    const total = count.dataset.tracks ? `${count.dataset.tracks} tracks, ` : "";
+    const total = count.dataset.tracks ? `${count.dataset.tracks} ${count.dataset.tracks === "1" ? "track" : "tracks"}, ` : "";
     count.textContent = `${total}${on(id) ? `${on(id)} on this phone` : "none on this phone"}`;
     // Offline, a playlist with none of its tracks here has nothing to deal.
     leaf.disabled = !open && id !== source.id && !on(id);
@@ -805,6 +812,9 @@ $("#pack-fill").addEventListener("click", async () => {
   // Never held past a few seconds after the fill: a genres call left hanging ends the wait.
   const genres = keepGenres().then(() => true, () => false);
   const genresOrLate = () => Promise.race([genres, new Promise((resolve) => setTimeout(() => resolve(false), 5000))]);
+  // The playlists and their members too (U1045), so a pack filled from Whole
+  // library sorts by playlist offline without the source sheet ever opened.
+  const playlists = refreshTree().then(() => true, () => false);
   try {
     const done = await pack.fill(source.id, (held) => { packing = { held }; showStorage(); });
     let lead = STOPPED[done.stop] || "";
@@ -813,6 +823,9 @@ $("#pack-fill").addEventListener("click", async () => {
     }
     if (done.held) queue.revive();
     if (!(await genresOrLate()) && !keptGenres()) lead += "The genre list could not be kept, so choosing a genre needs the Mac. ";
+    if (!(await Promise.race([playlists, new Promise((resolve) => setTimeout(() => resolve(false), 5000))])) && !keptTree()) {
+      lead += "The playlists could not be kept, so offline only Whole library can be chosen. ";
+    }
     packing = null;
     await showStorage(lead);
   } finally {
