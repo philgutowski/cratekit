@@ -68,7 +68,8 @@ holds. A held track belongs to Whole library always, and to a playlist when it
 was dealt from it or that playlist's `members` name it. Choosing another
 source lets nothing go, online or offline; a deal still in flight for the old
 source stops, and what it brings is let go. When a deal for the chosen source
-reaches a full pack, the oldest unanswered tracks outside that source leave it
+reaches a full pack, or a pack at the margin it leaves the answers while the
+source holds fewer than the size, or than 100 for as many as fit (U1047), the oldest unanswered tracks outside that source leave it
 to make room, never a card the deck holds; once the browser refused space,
 every stored track counts against what it allowed, and a refusal after room
 was made stops further room making until the app opens again. The next deal names every track let go as `released`, once, so
@@ -79,7 +80,9 @@ reload leaves those rows held fourteen days, as before.
 Offline (U996): nothing is sent while the browser says it is offline, so an
 answer given then stays unsent and undoable. The phone carries a pack of
 dealt tracks with their clip and cover bytes, 100 unless the phone's setting
-says 300, 600 or 1000 (U1022), filled on demand by deals of up to the
+says 300, 600, 1000 (U1022), 2000, 5000 or as many as fit (U1047), never
+past the browser's estimate less the greater of 500 MB and a tenth of its
+quota, filled on demand by deals of up to the
 contract's 50, keeps the last `genres` reply for a time it cannot reach the
 Mac, sends its answers at most 200 to a batch, well under the body limit, and deletes a track's only when
 an `answers` reply names that track's swipe `recorded` or `already recorded`.

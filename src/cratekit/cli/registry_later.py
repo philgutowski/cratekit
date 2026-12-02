@@ -1113,7 +1113,7 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="swipe.clips",
         summary=(
-            "cut a thirty second clip and a cover for every row of a playlist or the library, "
+            "cut a 45 second clip and a cover for every row of a playlist or the library, "
             "kept in installation state off the DJ volume, or report what the cache holds"
         ),
         module="cratekit.swipe.clips_cli", builder="build", handler_key="swipe.clips",
