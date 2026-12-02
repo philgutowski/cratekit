@@ -4,7 +4,7 @@
 // does not answer. The routes under /api/ are never touched here: answers and
 // the pack are the app's, held in its own storage.
 
-const CACHE = "sift-shell-15";
+const CACHE = "sift-shell-16";
 // A Mac asleep or off the tailnet may never answer: the cache is used after this.
 const WAIT_MS = 3000;
 const SHELL = [
