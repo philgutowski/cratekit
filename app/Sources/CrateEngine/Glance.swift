@@ -122,6 +122,9 @@ public struct WaitingGate: Equatable, Sendable {
     public let since: String
     /// Past the age `crate run retire` acts on.
     public let old: Bool
+    /// The gate's plain name from the engine's table (U1041), nil when this
+    /// build does not declare the gate or an older engine sent none.
+    public let title: String?
 }
 
 /// An item of the glance's gate list: a waiting gate, or a run record that
@@ -308,7 +311,8 @@ extension Glance {
                 explicit: try field.member("explicit").optionalBool(),
                 writesDatabase: try field.member("writes_database").bool(),
                 since: try field.member("since").string(),
-                old: try field.member("old").bool()))
+                old: try field.member("old").bool(),
+                title: try field.optionalMember("title")?.optionalString()))
     }
 
     private static func swipeFacts(_ field: Field) throws -> SwipeFacts {
@@ -363,6 +367,12 @@ private struct Field {
         guard let found = try object()[key] else {
             throw GlanceError.missing("\(path).\(key)")
         }
+        return Field(found, "\(path).\(key)")
+    }
+
+    /// A key that may be absent, read as nil when it is.
+    func optionalMember(_ key: String) throws -> Field? {
+        guard let found = try object()[key] else { return nil }
         return Field(found, "\(path).\(key)")
     }
 
