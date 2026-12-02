@@ -673,3 +673,15 @@ def test_the_set_builder_holds_the_level_named_to_the_model_and_rekordbox_s_to_i
                              anchor, taxonomy=taxonomy.default_taxonomy(), vox_threshold=cut)
     by = {one.track.match: one.score for one in scored}
     assert by["r"] > by["m"], "the model's 5 stacks two vocals; rekordbox's 5 is under its 10"
+
+
+def test_the_strength_floor_sets_which_frames_count(heard):
+    """Mutation M07: a floor of 2 counts only frames at strength 2 or above."""
+    cfg = heard
+    path = _two_ex(cfg, "Alpha")
+    path.write_bytes(extended(pvdi(bytes([1] * 20 + [2] * 30 + [0] * 50))))
+    for floor, level in ((1, "50"), (2, "30")):
+        moved = replace(cfg, analysis=replace(cfg.analysis, rekordbox_vocal_strength=floor))
+        with plan_handle(moved) as plan:
+            alpha = {item.content_id: item.vocal for item in plan.items}[_id(cfg, "Alpha")]
+        assert alpha.new_voxlevel == level, floor
