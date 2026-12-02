@@ -122,7 +122,7 @@ def test_a_cut_beside_a_hand_run_cuts_nothing_and_says_why(full, ready, four):
     assert clips_cli.cut_for(full, four).cut == ["31", "32", "33", "34"]
 
 
-def test_a_hand_cut_waits_for_the_cache_and_the_lock_sits_beside_it(full, four, ffmpeg_path):
+def test_the_cutting_lock_sits_beside_the_cache_not_in_it(full, four, ffmpeg_path):
     folder = _folder(full)
     clips.cut_all(four[:1], folder, ffmpeg=ffmpeg_path)
     assert sorted(p.name for p in folder.iterdir()) == ["31.jpg", "31.m4a", clips.INDEX_NAME]
@@ -342,3 +342,75 @@ def test_a_night_cap_out_of_range_is_refused(tmp_path, value):
 def test_the_night_cap_defaults_to_five_hundred(tmp_path):
     built = config.from_dict(valid_data(tmp_path, profile={"name": "full"}))
     assert built.swipe.night_clips == 500
+
+
+def test_a_stopped_pass_still_cuts_and_keeps_what_it_owes(plain, monkeypatch):
+    from cratekit.cli import sync_night
+    from cratekit.core import provider_gate
+    from tests._sync_builders import exited
+
+    night._standing(monkeypatch, night._stopped_by(provider_gate.NIGHT))
+    monkeypatch.setattr(clips_cli, "cut_for",
+                        lambda *a, **k: clips_cli.Unattended(cut=["1"], remaining=0))
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+    record = _status()
+    assert record["outcome"] == sync_night.STOPPED and record["continue_pass"] == "pass-1"
+    assert record["clips"]["cut"] == 1
+
+
+def test_the_night_cuts_under_the_staging_lock(plain, one_pass, monkeypatch):
+    from cratekit.core import staging_lock
+
+    held: list[bool] = []
+
+    def cut(*args, **kwargs):
+        held.append(staging_lock._HOLDER is not None
+                    and staging_lock._HOLDER["verb"] == "crate sync night")
+        return clips_cli.Unattended()
+
+    monkeypatch.setattr(clips_cli, "cut_for", cut)
+    drive(["sync", "night"])
+    assert held == [True]
+
+
+def test_a_hand_cut_says_it_waits_and_cuts_once_the_other_finishes(full, four, ffmpeg_path):
+    import threading
+    import time
+
+    folder = _folder(full)
+    taken, release = threading.Event(), threading.Event()
+
+    def other():
+        with clips.holding(folder):
+            taken.set()
+            release.wait(10)
+
+    holder = threading.Thread(target=other)
+    holder.start()
+    taken.wait(10)
+    said: list[str] = []
+    threading.Timer(0.3, release.set).start()
+    started = time.monotonic()
+    report = clips.cut_all(four[:1], folder, ffmpeg=ffmpeg_path, say=said.append)
+    holder.join(10)
+    assert time.monotonic() - started >= 0.3
+    assert said[0] == "swipe clips: waiting for another cut of the clips to finish"
+    assert report.cut == ["31"]
+
+
+def test_prune_holds_the_cache_lock(full, four, ffmpeg_path, monkeypatch):
+    held: list[bool] = []
+    real = clips._prune
+
+    def watching(folder, live):
+        try:
+            with clips.holding(folder, wait=False):
+                held.append(False)
+        except clips.CacheBusy:
+            held.append(True)
+        return real(folder, live)
+
+    clips.cut_all(four[:1], _folder(full), ffmpeg=ffmpeg_path)
+    monkeypatch.setattr(clips, "_prune", watching)
+    assert clips.prune(_folder(full), set()) == ["31"]
+    assert held == [True]

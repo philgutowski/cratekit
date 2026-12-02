@@ -90,18 +90,25 @@ class CacheBusy(RuntimeError):
 
 
 @contextlib.contextmanager
-def holding(folder: Path, *, wait: bool = True):
+def holding(
+    folder: Path, *, wait: bool = True, say: Callable[[str], None] | None = None
+):
     """Hold the cache's cutting lock for the body, waiting for it unless told not to.
 
-    An advisory lock on a file in the cache, released by the kernel when the
-    holder exits however it ends, so a killed cutter never leaves it held.
+    An advisory lock on a file beside the cache folder, released by the kernel
+    when the holder exits however it ends, so a killed cutter never leaves it
+    held. A wait is said first, so it never reads as a hang.
     """
     config.mkdir_private(folder)
     with open(folder.with_name(folder.name + LOCK_SUFFIX), "a") as handle:
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise CacheBusy("another cut of the clips is running") from None
+            if not wait:
+                raise CacheBusy("another cut of the clips is running") from None
+            if say is not None:
+                say("swipe clips: waiting for another cut of the clips to finish")
+            fcntl.flock(handle, fcntl.LOCK_EX)
         try:
             yield
         finally:
@@ -364,7 +371,7 @@ def cut_all(
     cache's cutting lock is held throughout and the index is read under it;
     ``wait`` False raises :class:`CacheBusy` rather than wait for another cutter.
     """
-    with holding(folder, wait=wait):
+    with holding(folder, wait=wait, say=say):
         return _cut_all(sources, folder, ffmpeg=ffmpeg, say=say)
 
 

@@ -1945,9 +1945,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   `swipe.night_clips` more of the library's, so run `swipe clips` by hand
   only to fill a library at once; a landing whose cut was skipped or left a
   file uncut says so as `landing-clips`. One cut holds the clip cache at a
-  time: a hand run waits for a landing's or a night's cut to finish, and a
-  landing or a night beside a hand run cuts nothing and leaves it to the hand
-  run.
+  time: a hand run says it waits and waits for a landing's or a night's cut
+  to finish, and a landing or a night beside a hand run cuts nothing and
+  says so, the landing as `landing-clips`, its rows left for the next night
+  or `crate swipe clips --all`.
   While rekordbox or its background agent runs, a deal and the playlist tree
   are refused and the phone shows why; quit rekordbox and the next deal
   answers. Answers, clips and the history are served either way.

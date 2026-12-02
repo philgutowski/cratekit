@@ -11,7 +11,8 @@ and it continues its own pass when waiting is what mends the stop.
 
 It never approves a gate, mints the acknowledgment, writes the database or
 opens rekordbox. Each firing writes one record to ``night_status`` that keeps
-whatever is still owed, read through :func:`settle` by ``--last``, doctor and
+whatever is still owed, written before its phone clip cut and again after it,
+both under the staging lock (U1040), read through :func:`settle` by ``--last``, doctor and
 the next firing, and whether the machine was on battery when that was read.
 """
 
@@ -677,18 +678,33 @@ def sync_night(ctx: Context) -> Envelope:
                     calls=spent,
                     spent_tonight=None if spent is None else opened.spent_before + spent,
                 )
+            # THE RECORD FIRST, so a firing stopped while it cuts still leaves
+            # what the pass owes (U1040); then the phone's clips, bounded and
+            # never fatal, and the record written again saying them. All of it
+            # UNDER THE STAGING LOCK, so no other firing writes a record between
+            # the two and has it overwritten.
+            ended = _settled(ctx, firing, code, envelope, continued=pass_run)
+            firing.fields[CLIPS_KEY] = _cut_clips(cfg, ctx)
+            ended = _settled(ctx, firing, code, envelope, continued=pass_run)
     except CratekitError as exc:
         raise _refused(firing, exc, last) from None
-    # THE RECORD FIRST, so a firing stopped while it cuts still leaves what the
-    # pass owes (U1040); then the phone's clips, bounded and never fatal, and
-    # the record written again saying them. The cut needs no staging lock: it
-    # reads the database through a copy and holds the clip cache's own lock.
+    if isinstance(ended, CratekitError):
+        raise ended
+    return ended
+
+
+def _settled(
+    ctx: Context, firing: _Firing, code: int, envelope: Mapping[str, Any], *, continued: str | None
+) -> Envelope | CratekitError:
+    """:func:`_ended`'s answer, its refusal returned rather than raised.
+
+    Called under the staging lock, where a raise would read as a refusal of the
+    firing itself rather than as how its pass ended.
+    """
     try:
-        _ended(ctx, firing, code, envelope, continued=pass_run)
-    except CratekitError:
-        pass
-    firing.fields[CLIPS_KEY] = _cut_clips(cfg, ctx)
-    return _ended(ctx, firing, code, envelope, continued=pass_run)
+        return _ended(ctx, firing, code, envelope, continued=continued)
+    except CratekitError as stopped:
+        return stopped
 
 
 def _ended(

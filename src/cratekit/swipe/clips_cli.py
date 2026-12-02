@@ -288,7 +288,7 @@ def cut_for(
         done.remaining = len(wanted) - len(taken)
         report = clips.cut_all(taken, folder, ffmpeg=ffmpeg, say=say, wait=False)
     except clips.CacheBusy:
-        # A hand run holds the cache and cuts these rows itself.
+        # A hand run holds the cache; these rows wait for the next cut.
         return Unattended(skipped="another cut of the clips is running")
     except (OSError, CratekitError) as exc:
         message = exc.cause.message if isinstance(exc, CratekitError) else str(exc)
