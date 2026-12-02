@@ -100,6 +100,8 @@ class Fake {
       genre: n % 2 ? "Deep House" : "Techno", location: `/fixture/${n}.mp3`,
       vocals: n % 3 === 0 ? "yes" : "no", hand_vocals: null, favorite: false,
       energy_band: ["low", "medium", "high"][n % 3], energy_split: true, hand_energy: null,
+      // U1046: a day added out of dealing order, three rows sharing each day, and every seventh none.
+      added: n % 7 === 0 ? null : `2026-${String(1 + ((n * 5) % 4)).padStart(2, "0")}-01`,
       clip: `/api/v1/clip/${n}`, cover: n % 5 === 0 ? null : `/api/v1/cover/${n}`,
       ...(this.address ? this.address(n) : {}),
     };
@@ -2034,6 +2036,61 @@ const scenarios = {
     const named = new URLSearchParams(first.query.replace(/^\?/, "")).get("released");
     assert.ok(named && named.split(",").length >= 3, `the switch named what it let go, ${first.query}`);
     assert.ok(deals.filter((r) => /released=/.test(r.query)).length === 1, "a release is sent once");
+    return page;
+  },
+
+  async deck_order(browser) {
+    // U1046: the order is the phone's own. A change reorders the tracks already
+    // on the phone at once, offline, by the day added, a day's tracks as they came
+    // and a track with no day last; and the deals after it ask the Mac for it.
+    const fake = new Fake();
+    const page = await open(browser, fake, { packSize: 12 });
+    await startDeck(page);
+    await packed(page, 12);
+    const held = (await packRows(page)).map((row) => Number(row.content_id)).sort((a, b) => a - b);
+    const day = (n) => fake.track(n).added;
+    const expect = (newest) => {
+      const dated = held.filter((n) => day(n)).sort((a, b) => (day(a) === day(b) ? a - b
+        : (day(a) < day(b)) === newest ? 1 : -1));
+      return dated.concat(held.filter((n) => !day(n))).map(String);
+    };
+    assert.ok(held.some((n) => !day(n)), "the pack holds a track with no day");
+    await offline(page, true);
+    await page.click("#source-button");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "source");
+    assert.equal(await page.getAttribute('#deck-order [data-order="shuffle"]', "aria-pressed"), "true");
+    const seen = async (order, newest) => {
+      await page.click(`#deck-order [data-order="${order}"]`);
+      assert.equal(await page.getAttribute(`#deck-order [data-order="${order}"]`, "aria-pressed"), "true");
+      await page.click("#screen-source [data-close]");
+      await page.waitForFunction((id) => document.querySelector("#app").dataset.deck === "card"
+        && document.querySelector("#card").dataset.id === id, expect(newest)[0]);
+      const order_ = [];
+      for (let i = 0; i < 4; i += 1) {
+        order_.push(await shownId(page));
+        await swipe(page, "skip");
+      }
+      return order_;
+    };
+    assert.deepEqual(await seen("newest", true), expect(true).slice(0, 4));
+    assert.equal(await page.evaluate(() => localStorage.getItem("swipe.order")), "newest");
+    // What is left, the oldest first: the four skipped are answered and gone from the deck.
+    await page.click("#source-button");
+    await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "source");
+    const answered = new Set(expect(true).slice(0, 4));
+    const rest = expect(false).filter((id) => !answered.has(id));
+    await page.click('#deck-order [data-order="oldest"]');
+    await page.click("#screen-source [data-close]");
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, rest[0]);
+    assert.equal(fake.log.filter((r) => r.path === "/api/v1/deal" && /order=/.test(r.query)).length, 0,
+      "nothing was asked of the Mac offline");
+    await offline(page, false);
+    await fillNow(page);
+    await noted(page, /Ready offline/);
+    assert.ok(fake.log.some((r) => r.path === "/api/v1/deal" && /order=oldest/.test(r.query)),
+      "a deal after the change asks the Mac for the order");
+    assert.ok(fake.log.filter((r) => r.path === "/api/v1/deal").slice(0, 2).every((r) => !/order=/.test(r.query)),
+      "the shuffle sends no order");
     return page;
   },
 

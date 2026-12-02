@@ -4,7 +4,9 @@ Pure: no store, no database, no clock of its own. :func:`order` is the whole rul
 as a function of the candidate rows, the answers every phone gave, what was
 already dealt and the time, so a test needs nothing else. Decisions 7 and 10 of
 idea #1148: a row this phone never swiped comes first, shuffled by a seed; then
-a row whose wait has lapsed, the one lapsed longest first. Each phone keeps its
+a row whose wait has lapsed, the one lapsed longest first. A deal by date added
+(U1046) keeps those two groups and sorts each by the day the row joined the
+library, newest or oldest first, a row with no day last. Each phone keeps its
 own deck and its own waits, read from its own standing swipe; a vocals, genre
 or energy answer alone starts no wait.
 
@@ -62,6 +64,13 @@ class Dealt:
     after_arrival: int
 
 
+#: The orders a deal may take (U1046): the shuffle, or by the day added.
+SHUFFLE = "shuffle"
+NEWEST = "newest"
+OLDEST = "oldest"
+ORDERS = (SHUFFLE, NEWEST, OLDEST)
+
+
 #: The dislike states that keep a row from every phone: still to be applied, or
 #: applied, which took it out of the collection.
 _DISLIKE_HELD = frozenset({State.WAITING, State.APPLIED})
@@ -83,8 +92,18 @@ def order(
     waits: Waits = Waits(),
     removed: Collection[str] = frozenset(),
     seed: int = 0,
+    sort: str = SHUFFLE,
+    added: Mapping[str, str] | None = None,
 ) -> list[str]:
-    """Every row this phone may be dealt now, in the order it is dealt."""
+    """Every row this phone may be dealt now, in the order it is dealt.
+
+    ``sort`` is one of :data:`ORDERS`. By :data:`NEWEST` or :data:`OLDEST` the
+    never judged rows, then the lapsed ones, are each in the order of ``added``,
+    the day each row joined the library; rows of one day keep row id order, and
+    a row with no day comes last in either direction.
+    """
+    if sort not in ORDERS:
+        raise ValueError(f"a deal is ordered by one of {', '.join(ORDERS)}, not {sort!r}")
     everyone = latest(history)
     mine = latest(r for r in history if r.answer.phone == phone)
     pending: Mapping[str, Dealt] = {d.content_id: d for d in dealt if d.phone == phone}
@@ -110,11 +129,29 @@ def order(
             days=waits.days(own_swipe.answer.kind))
         if now >= until:
             lapsed.append((until, content_id))
-    random.Random(seed).shuffle(fresh)
-    return fresh + [content_id for _until, content_id in sorted(lapsed)]
+    later = [content_id for _until, content_id in sorted(lapsed)]
+    if sort == SHUFFLE:
+        random.Random(seed).shuffle(fresh)
+        return fresh + later
+    days = added or {}
+    return by_day(fresh, days, newest=sort == NEWEST) + by_day(later, days, newest=sort == NEWEST)
+
+
+def by_day(rows: Sequence[str], added: Mapping[str, str], *, newest: bool) -> list[str]:
+    """The rows by the day each was added, newest or oldest first, rows of one day
+    in row id order and a row with no day last."""
+    dated = sorted((r for r in rows if added.get(r)), key=_row_key)
+    dated.sort(key=lambda r: added[r], reverse=newest)
+    return dated + sorted((r for r in rows if not added.get(r)), key=_row_key)
+
+
+def _row_key(content_id: str) -> tuple[int, str]:
+    """Row ids in number order where they are numbers, as rekordbox gives them."""
+    return (int(content_id), "") if content_id.isdigit() else (-1, content_id)
 
 
 __all__ = [
     "DEFAULT_DISLIKE_KEPT_DAYS", "DEFAULT_FAVORITE_DAYS", "DEFAULT_LIKE_DAYS",
-    "DEFAULT_SKIP_DAYS", "DEFAULT_UNANSWERED_DAYS", "Dealt", "Waits", "instant", "order",
+    "DEFAULT_SKIP_DAYS", "DEFAULT_UNANSWERED_DAYS", "NEWEST", "OLDEST", "ORDERS", "SHUFFLE",
+    "Dealt", "Waits", "by_day", "instant", "order",
 ]

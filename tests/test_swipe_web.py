@@ -101,7 +101,7 @@ def test_the_deal_item_is_the_deal_verbs_item_plus_its_addresses() -> None:
     item = set(CONTRACT["routes"]["deal"]["reply"]["tracks"][0])
     verb = (ROOT / "src" / "cratekit" / "swipe" / "deal_cli.py").read_text(encoding="utf-8")
     facts = set(re.findall(r'"(\w+)": str\(getattr\(row', verb))
-    extra = set(re.findall(r'^\s+"(\w+)": (?:_model_vocals|hand\.|content_id in|band,|split,)', verb, re.M))
+    extra = set(re.findall(r'^\s+"(\w+)": (?:_model_vocals|hand\.|content_id in|band,|split,|day_added\()', verb, re.M))
     assert facts and extra
     assert item == {"content_id"} | facts | extra | {"clip", "cover"}
 
@@ -230,7 +230,7 @@ def test_a_switch_names_what_it_let_go_on_the_next_deal() -> None:
     assert "letGo.push(String(row.content_id));" in switch
     assert switch.index("this.update(") < switch.index("this.released.add(id)")
     once = pack[pack.index("  async dealOnce("):pack.index("async function fetchRow(")]
-    sent = once.index("reply = await api.deal(count, source, named);")
+    sent = once.index("reply = await api.deal(count, source, named, wantedOrder());")
     assert once.index("for (const id of named) this.released.delete(id);") < sent
     assert sent < once.index("for (const id of named) this.released.add(id);")
     assert once.count("if (run.stop) {") == 2 and once.count("this.released.add(") == 3
@@ -268,6 +268,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "phone_approval",
         # U1027: a switch while a deal is in flight releases what it brought.
         "switch_midfill",
+        # U1046: the deck by the day added.
+        "deck_order",
         # U1028: the clip's waveform, its playhead and seeking.
         "waveform_draws", "waveform_seeks", "waveform_playhead", "waveform_offline", "waveform_undecodable",
         # U1023: the energy answer.

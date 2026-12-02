@@ -1062,15 +1062,15 @@ def test_the_day_added_falls_back_to_the_day_on_this_machines_clock():
         StockDate = ""
         created_at = datetime(2026, 9, 29, 1, 0, tzinfo=timezone.utc)
     here = Row.created_at.astimezone().date().isoformat()
-    assert collection_export._date_added(Row) == here
+    assert collection_export.day_added(Row) == here
 
     class Evening(Row):
         created_at = datetime(2026, 9, 29, 1, 0, tzinfo=timezone(timedelta(hours=-4)))
-    assert collection_export._date_added(Evening) == Evening.created_at.astimezone().date().isoformat()
+    assert collection_export.day_added(Evening) == Evening.created_at.astimezone().date().isoformat()
 
     class Stocked(Row):
         StockDate = "2026-09-18"
-    assert collection_export._date_added(Stocked) == "2026-09-18"
+    assert collection_export.day_added(Stocked) == "2026-09-18"
 
 
 def test_a_comment_inside_the_document_does_not_answer_for_the_file():

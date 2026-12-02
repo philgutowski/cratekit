@@ -4,7 +4,8 @@
 kind and live track count. ``deal`` gives a phone its next tracks by
 :func:`cratekit.swipe.deck.order`, from the whole library or one playlist, and
 records what it dealt beside the answers. Each dealt track carries the model's
-vocals answer and its energy band (U1023) beside the standing hand answers. Both read the database through
+vocals answer and its energy band (U1023) beside the standing hand answers, and
+the day it was added to the library, which ``--order`` may deal by (U1046). Both read the database through
 ``rb_writer.read_only_copy`` and nothing else, and neither writes anything but
 the swipe module's own store.
 
@@ -66,6 +67,8 @@ def build_deal(parser: argparse.ArgumentParser, entry: Any) -> None:
                         help="deal only from this playlist, by its id")
     parser.add_argument("--seed", type=int, default=None,
                         help="the shuffle's seed, for a deal that can be repeated")
+    parser.add_argument("--order", choices=deck.ORDERS, default=deck.SHUFFLE,
+                        help="shuffle (the default), or newest or oldest added first")
     parser.set_defaults(_handler=deal)
 
 
@@ -238,12 +241,16 @@ def waits(cfg: config.Config) -> deck.Waits:
 def deal_items(
     cfg: config.Config, phone: str, *, count: int, playlist: str | None,
     seed: int | None, keep: Callable[[str], bool] | None = None,
-    released: Sequence[str] = (),
+    released: Sequence[str] = (), order: str = deck.SHUFFLE,
 ) -> tuple[list[dict[str, Any]], int]:
     """The next tracks for one phone, recorded as dealt to it, and how many more
     could be dealt. ``keep``, when given, is the test a row must pass to be dealt
     at all: the service deals only rows with a clip (U993). ``released`` names
-    the rows the phone let go unanswered when its source changed (U1027)."""
+    the rows the phone let go unanswered when its source changed (U1027).
+    ``order`` deals by :func:`deck.order`'s shuffle or by the day added (U1046),
+    and each item carries that day as ``added``, or None when the row has none."""
+    from cratekit.write.collection_export import day_added
+
     seed = seed if seed is not None else secrets.randbits(32)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         live = _live_rows(db)
@@ -257,6 +264,7 @@ def deal_items(
                 "title": str(getattr(row, "Title", "") or ""),
                 "genre": str(getattr(row, "GenreName", "") or ""),
                 "location": str(getattr(row, "FolderPath", "") or ""),
+                "added": day_added(row) or None,
             }
             for cid, row in live.items() if cid in scope
         }
@@ -264,7 +272,8 @@ def deal_items(
     with store.open_store(cfg) as held:
         chosen, left, standing = store.deal(
             held, phone=phone, rows=facts, now=now, waits=waits(cfg),
-            count=count, seed=seed, released=released)
+            count=count, seed=seed, released=released, sort=order,
+            added={cid: fact["added"] for cid, fact in facts.items() if fact["added"]})
     cut = _cut(cfg)
     # A deal is never refused over the band: an unreadable taxonomy, which doctor
     # names, deals the split unknown and the phone leaves the buttons live.
@@ -296,5 +305,6 @@ def deal_items(
 def deal(ctx: Any) -> Envelope:
     """The next tracks for one phone, recorded as dealt to it."""
     items, left = deal_items(config.load(), ctx.args.phone, count=ctx.args.count,
-                             playlist=ctx.args.playlist, seed=ctx.args.seed)
+                             playlist=ctx.args.playlist, seed=ctx.args.seed,
+                             order=ctx.args.order)
     return ctx.envelope(data={"queue": QUEUE, "items": items, "unresolved": left})

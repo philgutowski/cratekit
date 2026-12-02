@@ -18,7 +18,7 @@ from __future__ import annotations
 import errno
 import os
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -670,6 +670,7 @@ def dealt(store: AnswerStore) -> tuple[deck.Dealt, ...]:
 def deal(
     store: AnswerStore, *, phone: str, rows: Iterable[str], now: datetime,
     waits: deck.Waits, count: int, seed: int, released: Iterable[str] = (),
+    sort: str = deck.SHUFFLE, added: Mapping[str, str] | None = None,
 ) -> tuple[list[str], int, dict[str, Latest]]:
     """Deal ``count`` rows to one phone and record them dealt, in one transaction.
 
@@ -682,6 +683,8 @@ def deal(
     unanswered hold no longer covers them and they may be dealt again at once.
     A row the phone answered keeps its wait, which its swipe holds, not this
     record; a row never dealt to this phone, or dealt to another, is untouched.
+
+    ``sort`` and ``added`` are :func:`deck.order`'s (U1046).
     """
     let_go = sorted({str(content_id) for content_id in released})
     with store.immediate() as conn:
@@ -689,7 +692,7 @@ def deal(
                          [(phone, content_id) for content_id in let_go])
         held = tuple(_recorded(r) for r in conn.execute("SELECT * FROM answers ORDER BY arrival"))
         ordered = deck.order(rows, held, _dealt(conn), phone=phone, now=now, waits=waits,
-                             seed=seed)
+                             seed=seed, sort=sort, added=added)
         chosen = ordered[:count]
         after = max((r.arrival for r in held), default=0)
         stamp = now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")

@@ -56,7 +56,7 @@ from urllib.parse import parse_qs, urlsplit
 from cratekit.cli.output import timestamp
 from cratekit.core import active_taxonomy, config
 from cratekit.core.cause import CratekitError
-from cratekit.swipe import answers, approve, auto_apply, clips, phones, rules, status, store
+from cratekit.swipe import answers, approve, auto_apply, clips, deck, phones, rules, status, store
 
 #: The routes' version and the prefix every route but the app's files is under.
 VERSION = 1
@@ -345,6 +345,9 @@ class App:
 
         count = _whole(query, "count", DEAL_DEFAULT, DEAL_MAX)
         released = _released(query)
+        order = query.get("order", [deck.SHUFFLE])[-1]
+        if order not in deck.ORDERS:
+            raise _bad(f"order is one of {', '.join(deck.ORDERS)}, not {order!r}")
         playlist = query.get("playlist", [None])[-1]
         if playlist is not None and not playlist.strip():
             raise _bad("playlist names a playlist id, or is left out")
@@ -352,7 +355,7 @@ class App:
         items, left = deal_cli.deal_items(
             self.cfg, phone, count=count, playlist=playlist, seed=None,
             keep=lambda content_id: cached(self.folder, content_id, "clip", index) is not None,
-            released=released,
+            released=released, order=order,
         )
         tracks = []
         for item in items:
