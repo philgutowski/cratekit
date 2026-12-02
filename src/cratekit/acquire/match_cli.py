@@ -241,16 +241,16 @@ def suppression_view(
     title carrying the ``KEY - BPM`` head a landing stamps, which no listing spells,
     so the record suppressed nothing. Folded here, on read, rather than migrated, so
     no identifier on record moves; ``template`` is the library's naming shape, and
-    the identifier a bare spelling reports is the record's own.
+    the identifier the headless spelling reports is the record's own.
     """
     identify = partial(review.suppression_id_for, tombstones.key)
     records = tombstones.suppressions()
     live = {record.suppression_id for record in records}
     folded: dict[str, str] = {}
     for record in records:
-        bare = _headless_identity(record, template or naming.NameTemplate())
-        if bare is not None:
-            alias = identify(record.kind, bare)
+        headless = _headless_identity(record, template or naming.NameTemplate())
+        if headless is not None:
+            alias = identify(record.kind, headless)
             if alias not in live:
                 folded.setdefault(alias, record.suppression_id)
 
@@ -270,11 +270,11 @@ def _headless_identity(
 ) -> dict[str, str] | None:
     """The identity this record would carry had its title's head been read off, or None.
 
-    Read from the record alone: the raw ``title`` its payload kept, whose head the
-    template reads, cut as a folded prefix off the identity's title, so a version
-    or a credit composed after it is kept as composed. A title written whole with a
-    head at its end is read off by the same reader. None where nothing is read off,
-    or where reading it off leaves nothing.
+    Read from the record alone: the raw ``title`` its payload kept, whose LEADING
+    head the template reads, the one a landing writes and the recorder reads off,
+    cut as a folded prefix off the identity's title, so a version or a credit
+    composed after it is kept as composed. None where nothing is read off, or
+    where reading it off leaves nothing.
     """
     if record.kind not in (match.TOMBSTONE_KIND, match.UNCREDITED_KIND):
         return None
@@ -283,15 +283,12 @@ def _headless_identity(
     title = str((record.payload or {}).get("title") or "")
     head, rest = naming.split_head(title, template=template)
     prefix = match.tombstone_fold(head)
-    if prefix and rest.strip() and held.startswith(f"{prefix} "):
-        bare = held[len(prefix):].strip()
-    elif held and held == match.tombstone_fold(title):
-        bare = match.tombstone_fold(naming.strip_heads(title, template=template))
-    else:
+    if not (prefix and rest.strip() and held.startswith(f"{prefix} ")):
         return None
-    if not bare or bare == held:
+    without = held[len(prefix):].strip()
+    if not without:
         return None
-    return match.version_identity(artist=str(identity.get("artist") or ""), title=bare)
+    return match.version_identity(artist=str(identity.get("artist") or ""), title=without)
 
 
 # ---------------------------------------------------------------------------

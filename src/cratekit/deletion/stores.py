@@ -59,15 +59,17 @@ def head_template(cfg: config.Config) -> naming.NameTemplate:
 
 
 def headless(title: str, *, template: naming.NameTemplate) -> str:
-    """``title`` with the ``KEY - BPM`` head a landing stamps read off, or ``title`` (U1050).
+    """``title`` with the leading ``KEY - BPM`` head a landing stamps read off, or ``title`` (U1050).
 
     No listing carries the head, so an identity composed with it matched nothing and
-    every disliked track came back at the next pass. Unchanged where the template
-    reads no head (``12 - Twelve`` is a title), and where reading it off would leave
-    nothing, so a title is never cut to empty.
+    every disliked track came back at the next pass. The LEADING head only, the one
+    the landing writes: a title that merely ends like one (``Area 51 - 9B - 140``)
+    is a title. Unchanged where the template reads no head (``12 - Twelve`` is a
+    title), and where reading it off would leave nothing, so a title is never cut
+    to empty.
     """
-    bare = naming.strip_heads(title, template=template)
-    return bare if bare and bare != title.strip() else title
+    without = naming.split_head(title, template=template)[1].strip()
+    return without if without and without != title.strip() else title
 
 
 def version_of(row: RemovedRow, *, template: naming.NameTemplate = _PLAIN_HEAD) -> dict[str, str]:
@@ -76,21 +78,22 @@ def version_of(row: RemovedRow, *, template: naming.NameTemplate = _PLAIN_HEAD) 
     Composed from the title as :func:`headless` reads it under ``template``, the
     library's naming shape, so the identity is the one a listing spells (U1050).
 
-    Two remixes of one recording often share a bare ``Title`` with the mix in
+    Two remixes of one recording often share a plain ``Title`` with the mix in
     ``RemixerName`` or ``Subtitle``, so composing is what makes the identity
     unique; the rules live in ``core.tombstone``.
 
-    The consulter (:func:`suppressed_version`) composes nothing, since a provider
+    The consulters (the acquisition passes, through ``acquire.match_cli``'s
+    suppression view, and :func:`suppressed_version`) compose nothing, since a provider
     hands one title with the mix inside, so the RECORDER must produce exactly
     that string. A ``RemixerName`` is an artist name, so it is spelled through
     ``tombstone.remixer_title`` (``Strobe (Michael Woods Remix)``, never
     ``strobe (michael woods)``).
     """
-    bare = headless(row.title, template=template)
+    plain = headless(row.title, template=template)
     if row.version_kind == VERSION_IS_AN_ARTIST:
-        title = tombstone.remixer_title(bare, row.version)
+        title = tombstone.remixer_title(plain, row.version)
     else:
-        title = tombstone.version_title(bare, row.version)
+        title = tombstone.version_title(plain, row.version)
     return tombstone.version_identity(artist=row.artist, title=title)
 
 
