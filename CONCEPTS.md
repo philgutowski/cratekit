@@ -1014,6 +1014,19 @@ measured under still stand; otherwise the item is measured in the driver.
 *Avoid:* reading "ahead" as writing ahead: no worker writes a tag, a name, a
 report or a row. The pool a run had is its **`analyze.pool`** check line.
 
+### Headless title
+A collection row's title with the leading `KEY - BPM` head the landing stamps
+read off, by the library's declared naming shape, its lossy marker included
+(`deletion.stores.headless`, U1050). A tombstone's identity is composed from
+it, since no listing carries the head. A title the shape reads no head from,
+or one the head is all of, stays whole. A tombstone written with the head
+before U1050 is **folded on read**: the acquisition view
+(`acquire.match_cli.suppression_view`) answers for its headless spelling under
+the record's own identifier, and nothing on record is rewritten.
+
+*Avoid:* the **Bare title**, a title that folds to nothing; and reading a head
+at the end of a title, which is a title (`Area 51 - 9B - 140`).
+
 ### Head adopt
 `crate analyze adopt` (U327): after the rekordbox visit, a landed title whose
 head names another key than rekordbox's Key column, or a tempo more than one

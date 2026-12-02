@@ -253,7 +253,8 @@ def test_a_landed_row_removed_outright_is_offered_trashed_and_tombstoned_once(re
     (stone,) = stores.list_tombstones(cfg)
     assert stone.payload["artist"] == "Probe", stone.payload
     assert stone.payload["title"].endswith(" - One"), stone.payload
-    identity = tombstone.version_identity(artist="Probe", title=stone.payload["title"])
+    # The identity is the title a listing spells, the landing's head read off (U1050).
+    identity = tombstone.version_identity(artist="Probe", title="One")
     assert stone.identity == identity, stone.identity
     assert out["outcome"] == "ok"
     # ONCE: the next run offers nothing, the row still absent.

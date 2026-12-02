@@ -394,6 +394,7 @@ KEBAB_LITERALS = {
         'upgrade-cratekit',
         'wait-for-holder',
     ],
+    'core/keychain_mac.py': ['utf-8'],  # 2026-12-02, U1052's decode, pinned at U1050's merge
     # 2026-11-22, U301: the drive loop moved to core/jobs_drive.py.
     'core/library_identity.py': [  # 2026-11-30, U975
         'in-progress',

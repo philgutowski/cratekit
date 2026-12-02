@@ -633,6 +633,29 @@ def test_a_track_deleted_on_purpose_is_suppressed_and_not_listed(cfg, library, m
     assert ids(summary) == ["205"]
 
 
+@pytest.mark.parametrize("job", ["hearts", "playlist"])
+@pytest.mark.parametrize("before_u1050", [False, True], ids=["recorded-bare", "recorded-with-head"])
+def test_a_row_deleted_with_its_head_on_is_suppressed_by_its_listing(
+        cfg, library, monkeypatch, job, before_u1050):
+    """U1050: the landing stamps ``KEY - BPM`` on the title and no listing carries it, so the
+    deletion is read off with the head, whether recorded now or by a build before."""
+    mixed_library(library)
+    headed = "03A - 120 - Salt Road"
+    if before_u1050:
+        stores.tombstones(cfg).record(
+            kind="version", identity={"artist": "lumen drift", "title": headed.lower()},
+            payload={"artist": "Lumen Drift", "title": headed, "version": ""}, actor="deletion")
+    else:
+        tombstone(cfg, "Lumen Drift", headed)
+    if job == "hearts":
+        _envelope, summary = ok(finished(monkeypatch, hearts()))
+    else:
+        finished_in_run(cfg, "pl-1", hearts())
+        _envelope, summary = run_ok()
+    assert (summary["written"], summary["suppressed"]) == (1, 1)
+    assert ids(summary) == ["205"]
+
+
 @pytest.mark.parametrize(
     ("track_id", "version", "listed"),
     [("201", "Nightwave Remix", False), ("202", "Daybreak Remix", True)],

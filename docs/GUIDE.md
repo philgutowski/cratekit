@@ -2794,7 +2794,11 @@ their playlists alone. `crate
 sync removed` lists the downloaded tracks you took off their playlist on the
 account and, behind its gate, takes them out of the collection first. `crate
 tombstone list` shows what was
-removed; `--revoke ID` lets that version be acquired again. A removed track
+removed; `--revoke ID` lets that version be acquired again. A tombstone names
+the version as a listing spells it, the `KEY - BPM` head the landing stamps on
+the title read off, so a track a dislike removed stays out while the account
+still lists or hearts it; one recorded with the head on, before that, still
+holds its listing back. A removed track
 also stays off its label's year playlists: `label playlists` never adds it,
 `label heard` never merges it in from a dated playlist (nor a track `label
 prune` took off that year), and `label prune` takes it off, a single named for

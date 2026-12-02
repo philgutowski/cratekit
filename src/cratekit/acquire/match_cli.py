@@ -229,20 +229,66 @@ def read_list(path: Path) -> tuple[match.Wanted, ...]:
 
 
 def suppression_view(
-    tombstones: review.DecisionStore,
+    tombstones: review.DecisionStore, *, template: naming.NameTemplate | None = None,
 ) -> tuple[Callable[[str, Mapping[str, Any]], bool], Callable[..., str]]:
     """One snapshot of what the store suppresses, plus the identifier rule.
 
     Taken once so a run sees one world, and tested with the store's own
     identifier function so the identity rule has one implementation.
+
+    A LIVE RECORD WRITTEN WITH ITS TITLE'S HEAD ALSO ANSWERS FOR ITS BARE TITLE
+    (U1050). Before U1050 the recorder composed the identity from a collection
+    title carrying the ``KEY - BPM`` head a landing stamps, which no listing spells,
+    so the record suppressed nothing. Folded here, on read, rather than migrated, so
+    no identifier on record moves; ``template`` is the library's naming shape, and
+    the identifier the headless spelling reports is the record's own.
     """
     identify = partial(review.suppression_id_for, tombstones.key)
-    live = {record.suppression_id for record in tombstones.suppressions()}
+    records = tombstones.suppressions()
+    live = {record.suppression_id for record in records}
+    folded: dict[str, str] = {}
+    for record in records:
+        headless = _headless_identity(record, template or naming.NameTemplate())
+        if headless is not None:
+            alias = identify(record.kind, headless)
+            if alias not in live:
+                folded.setdefault(alias, record.suppression_id)
 
     def suppresses(kind: str, identity: Mapping[str, Any]) -> bool:
-        return identify(kind, identity) in live
+        found = identify(kind, identity)
+        return found in live or found in folded
 
-    return suppresses, identify
+    def named(kind: str, identity: Mapping[str, Any]) -> str:
+        found = identify(kind, identity)
+        return folded.get(found, found)
+
+    return suppresses, named
+
+
+def _headless_identity(
+    record: review.Suppression, template: naming.NameTemplate
+) -> dict[str, str] | None:
+    """The identity this record would carry had its title's head been read off, or None.
+
+    Read from the record alone: the raw ``title`` its payload kept, whose LEADING
+    head the template reads, the one a landing writes and the recorder reads off,
+    cut as a folded prefix off the identity's title, so a version or a credit
+    composed after it is kept as composed. None where nothing is read off, or
+    where reading it off leaves nothing.
+    """
+    if record.kind not in (match.TOMBSTONE_KIND, match.UNCREDITED_KIND):
+        return None
+    identity = record.identity or {}
+    held = str(identity.get("title") or "")
+    title = str((record.payload or {}).get("title") or "")
+    head, rest = naming.split_head(title, template=template)
+    prefix = match.tombstone_fold(head)
+    if not (prefix and rest.strip() and held.startswith(f"{prefix} ")):
+        return None
+    without = held[len(prefix):].strip()
+    if not without:
+        return None
+    return match.version_identity(artist=str(identity.get("artist") or ""), title=without)
 
 
 # ---------------------------------------------------------------------------
@@ -622,7 +668,9 @@ def library_view(cfg: config.Config) -> tuple[match.LibraryIndex, Callable[..., 
     One builder for every caller. The tombstone snapshot comes before the library
     walk, so an unreadable store refuses before a long scan.
     """
-    suppresses, identify = suppression_view(review.DecisionStore(TOMBSTONE_STORE, cfg))
+    suppresses, identify = suppression_view(
+        review.DecisionStore(TOMBSTONE_STORE, cfg), template=library_template(cfg)
+    )
     index = match.index_library(
         cfg.library.root / cfg.library.music_dir, template=library_template(cfg)
     )

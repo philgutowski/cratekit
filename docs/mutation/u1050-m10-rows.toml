@@ -1,0 +1,22 @@
+name = "u1050-m10"
+pass_kind = "light"
+
+[[rows]]
+id = "M10_ambiguity_without_the_template"
+description = "deletion run: group removed rows for ambiguity under the plain shape, not the library's, measured again after the marked head collision test"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_tombstones.py", "tests/test_delete_landed_removed.py"]
+old = '''    ambiguous = stores.ambiguous_versions(seen.removed, template=stores.head_template(cfg))'''
+new = '''    ambiguous = stores.ambiguous_versions(seen.removed)'''
+
+[[rows]]
+id = "M11_ambiguity_drops_the_template"
+description = "ambiguous_versions: compose without the template it was handed, measured again after the marked head collision test"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_tombstones.py"]
+old = '''            identity = version_of(row, template=template)
+        except Exception:  # noqa: BLE001 - a row with no identity collides with nothing'''
+new = '''            identity = version_of(row)
+        except Exception:  # noqa: BLE001 - a row with no identity collides with nothing'''

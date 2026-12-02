@@ -1,0 +1,243 @@
+name = "u1050"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_record_from_the_raw_title"
+description = "headless: return the title unchanged, so the identity is recorded from the raw headed title again (the card's named mutation)"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_swipe_apply.py", "tests/test_intake_missing.py", "tests/test_delete_landed_removed.py", "tests/test_deletion.py"]
+old = '''    return without if without and without != title.strip() else title'''
+new = '''    return title'''
+
+[[rows]]
+id = "M2_empty_strip_guard"
+description = "headless: drop the empty guard, so a title of a head alone is recorded as an empty title"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_deletion.py"]
+old = '''    return without if without and without != title.strip() else title'''
+new = '''    return without if without != title.strip() else title'''
+
+[[rows]]
+id = "M3_designation_from_raw"
+description = "version_of: compose a designation version from the raw title rather than the headless one"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_deletion.py"]
+old = '''        title = tombstone.version_title(plain, row.version)'''
+new = '''        title = tombstone.version_title(row.title, row.version)'''
+
+[[rows]]
+id = "M4_remixer_from_raw"
+description = "version_of: compose a remixer version from the raw title rather than the headless one"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_deletion.py"]
+old = '''        title = tombstone.remixer_title(plain, row.version)'''
+new = '''        title = tombstone.remixer_title(row.title, row.version)'''
+
+[[rows]]
+id = "M5_template_ignores_the_marker"
+description = "head_template: the plain shape, so a head written with the lossy marker is not read off"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_deletion.py"]
+old = '''    return naming.NameTemplate.lossy_if_marked(cfg.naming.lossy_marker)'''
+new = '''    return naming.NameTemplate()'''
+
+[[rows]]
+id = "M6_recorder_without_the_template"
+description = "record_tombstone: compose the tombstone under the plain shape, not the library's"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_deletion.py"]
+old = '''    identity = version_of(row, template=template)
+    companion = {'''
+new = '''    identity = version_of(row)
+    companion = {'''
+
+[[rows]]
+id = "M7_companion_without_the_template"
+description = "record_tombstone: compose the uncredited companion under the plain shape, not the library's"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_deletion.py"]
+old = '''    uncredited = uncredited_version_of(row, template=template)'''
+new = '''    uncredited = uncredited_version_of(row)'''
+
+[[rows]]
+id = "M8_companion_drops_the_template"
+description = "uncredited_version_of: compose without the template it was handed"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_deletion.py"]
+old = '''    verbatim = version_of(row, template=template)'''
+new = '''    verbatim = version_of(row)'''
+
+[[rows]]
+id = "M9_predicate_without_the_template"
+description = "tombstone_predicate: ask under the plain shape, so a resumed run misses a marked row it recorded"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_deletion.py"]
+old = '''            identity = version_of(row, template=template)
+        except Exception:  # noqa: BLE001 - a row with no identity has no tombstone'''
+new = '''            identity = version_of(row)
+        except Exception:  # noqa: BLE001 - a row with no identity has no tombstone'''
+
+[[rows]]
+id = "M10_ambiguity_without_the_template"
+description = "deletion run: group removed rows for ambiguity under the plain shape, not the library's"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_tombstones.py", "tests/test_delete_landed_removed.py"]
+old = '''    ambiguous = stores.ambiguous_versions(seen.removed, template=stores.head_template(cfg))'''
+new = '''    ambiguous = stores.ambiguous_versions(seen.removed)'''
+
+[[rows]]
+id = "M11_ambiguity_drops_the_template"
+description = "ambiguous_versions: compose without the template it was handed"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_tombstones.py"]
+old = '''            identity = version_of(row, template=template)
+        except Exception:  # noqa: BLE001 - a row with no identity collides with nothing'''
+new = '''            identity = version_of(row)
+        except Exception:  # noqa: BLE001 - a row with no identity collides with nothing'''
+
+[[rows]]
+id = "M12_headed_probe_removed"
+description = "_SCHEME_PROBES: drop the headed probe, so the stamp no longer sees the head reader run"
+file = "src/cratekit/deletion/stores.py"
+surface = "maintainer"
+tests = ["tests/test_deletion.py"]
+old = '''    ("deadmau5", "08A - 128 - Strobe", "", "Extended Mix"),
+'''
+new = ''''''
+
+[[rows]]
+id = "M13_no_fold_on_read"
+description = "suppression_view: fold nothing, so a tombstone recorded with its head before U1050 suppresses no listing"
+file = "src/cratekit/acquire/match_cli.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_intake_missing.py", "tests/test_swipe_apply.py", "tests/test_match_states.py"]
+old = '''        if headless is not None:
+            alias = identify(record.kind, headless)'''
+new = '''        if False:
+            alias = identify(record.kind, headless)'''
+
+[[rows]]
+id = "M14_fold_reports_the_derived_id"
+description = "suppression_view: report the folded spelling's own identifier, which names no record on file"
+file = "src/cratekit/acquire/match_cli.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_intake_missing.py", "tests/test_match_states.py"]
+old = '''        return folded.get(found, found)'''
+new = '''        return found'''
+
+[[rows]]
+id = "M15_fold_overrides_a_live_record"
+description = "suppression_view: fold even onto an identifier a live record holds, so it reports the old record over the new"
+file = "src/cratekit/acquire/match_cli.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_intake_missing.py", "tests/test_match_states.py"]
+old = '''            if alias not in live:
+                folded.setdefault(alias, record.suppression_id)'''
+new = '''            folded[alias] = record.suppression_id'''
+
+[[rows]]
+id = "M16_view_without_the_library_shape"
+description = "library_view: fold under the plain shape, so an old record with a marked head is missed"
+file = "src/cratekit/acquire/match_cli.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_intake_missing.py", "tests/test_match_states.py"]
+old = '''        review.DecisionStore(TOMBSTONE_STORE, cfg), template=library_template(cfg)'''
+new = '''        review.DecisionStore(TOMBSTONE_STORE, cfg)'''
+
+[[rows]]
+id = "M17_fold_any_kind"
+description = "_headless_identity: fold a record of any kind"
+file = "src/cratekit/acquire/match_cli.py"
+surface = "maintainer"
+tests = ["tests/test_tombstones.py", "tests/test_match_states.py"]
+old = '''    if record.kind not in (match.TOMBSTONE_KIND, match.UNCREDITED_KIND):
+        return None'''
+new = ''''''
+
+[[rows]]
+id = "M18_prefix_without_its_boundary"
+description = "_headless_identity: cut the head's folded prefix without requiring the space after it"
+file = "src/cratekit/acquire/match_cli.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_match_states.py"]
+old = '''    if not (prefix and rest.strip() and held.startswith(f"{prefix} ")):'''
+new = '''    if not (prefix and rest.strip() and held.startswith(prefix)):'''
+
+[[rows]]
+id = "M19_recorder_reads_both_ends"
+description = "headless: read a head at either end again, so a title that only ends like one is cut"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_deletion.py"]
+old = '''    without = naming.split_head(title, template=template)[1].strip()'''
+new = '''    without = naming.strip_heads(title, template=template)'''
+
+[[rows]]
+id = "M20_fold_keeps_an_empty_title"
+description = "_headless_identity: answer an identity with an empty title where reading the head off leaves nothing"
+file = "src/cratekit/acquire/match_cli.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_match_states.py"]
+old = '''    if not without:
+        return None
+    return match.version_identity'''
+new = '''    return match.version_identity'''
+
+[[rows]]
+id = "E1_revoked_records_count_for_the_predicate"
+description = "existing guard, tombstone_predicate: read only suppressing records, so a revoke re-opens finished business"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_tombstones.py"]
+old = '''    records = tombstones(cfg).suppressions(include_revoked=True)'''
+new = '''    records = tombstones(cfg).suppressions()'''
+
+[[rows]]
+id = "E2_other_stamp_by_row"
+description = "existing guard, tombstone_predicate: never match an earlier stamp's record by its row"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_tombstones.py"]
+old = '''        if _row_coordinates(row.content_id, row.recorded) in rows_recorded_under_other_rules:
+            return True'''
+new = ''''''
+
+[[rows]]
+id = "E3_isrc_disagreement"
+description = "existing guard, ambiguous_versions: never call two rows with different codes ambiguous"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_tombstones.py"]
+old = '''        if len(codes) > 1:'''
+new = '''        if len(codes) > 2:'''
+
+[[rows]]
+id = "E4_identifiable_refusal"
+description = "existing guard, identifiable: answer True for a row whose identity is refused"
+file = "src/cratekit/deletion/stores.py"
+surface = "user"
+tests = ["tests/test_deletion.py", "tests/test_tombstones.py"]
+old = '''    except Exception:  # noqa: BLE001 - the refusal is the answer, not the exception
+        return False'''
+new = '''    except Exception:  # noqa: BLE001 - the refusal is the answer, not the exception
+        return True'''
+
+[[rows]]
+id = "E5_live_set_only"
+description = "existing guard, suppression_view: a live identifier no longer suppresses, only a folded one"
+file = "src/cratekit/acquire/match_cli.py"
+surface = "user"
+tests = ["tests/test_tombstones.py", "tests/test_intake_missing.py", "tests/test_match_states.py"]
+old = '''        return found in live or found in folded'''
+new = '''        return found in folded'''
