@@ -3430,3 +3430,182 @@ def test_the_rules_the_pass_builds_from_configuration_carry_each_recorded_identi
         locations.PrefixRule("/mnt/music", "/Volumes/MUSIC", ARCHIVE_ID),
         locations.PrefixRule("/mnt/volume", str(library_root / "Music"), None),
     ]
+
+
+def _one_offered(cfg) -> Path:
+    """A baselined library with one removed row whose file is there to offer."""
+    music = _music(cfg, ONE)
+    _baseline_the_database(cfg)
+    _write_rows(
+        Path(cfg.library.db_path),
+        [("1", str(music), True, 50, music.stat().st_size, Path(ONE).stem)])
+    return music
+
+
+def test_delete_review_names_the_offered_file_in_json(review_cli):
+    """U1035: the gate's detail names the file it would trash, not only a count."""
+    _one_offered(review_cli)
+    shown = _gated()["cause"]["detail"]["shown"]
+    assert shown["offered"] == 1, shown
+    assert [(f["title"], f["size"]) for f in shown["files"]] == [(Path(ONE).stem, "11 bytes")]
+
+
+def test_delete_review_names_the_offered_file_on_the_screen(review_cli):
+    """U1035, the display half: the person at a terminal reads the title and size."""
+    _one_offered(review_cli)
+    code, out, err = _drive(["delete", "review"])
+    assert code == int(ExitCode.DECISION_REQUIRED), err or out
+    assert f"title={Path(ONE).stem}, size=11 bytes" in out + err
+
+
+def test_delete_review_lists_a_rejected_file_apart_from_those_it_trashes(review_cli):
+    """U1035: a file a person rejected is kept, so the gate counts it and does not list it."""
+    one, two = _music(review_cli, ONE), _music(review_cli, TWO, body=b"other bytes")
+    _baseline_the_database(review_cli)
+    _write_rows(
+        Path(review_cli.library.db_path),
+        [
+            ("1", str(one), True, 50, one.stat().st_size, Path(ONE).stem),
+            ("2", str(two), True, 51, two.stat().st_size, Path(TWO).stem),
+        ])
+    assert len(_gated()["cause"]["detail"]["shown"]["files"]) == 2
+    with review.open_store(review_cli) as store:
+        offered = review.list_items(store, queue=review.Queue.DELETION).items
+        rejected = next(item for item in offered if Path(item.payload["path"]).name == TWO)
+        review.resolve(store, rejected.item_id, review.Verdict.REJECTED, actor="a-person")
+    shown = _gated()["cause"]["detail"]["shown"]
+    assert [f["title"] for f in shown["files"]] == [Path(ONE).stem], shown
+    assert shown["rejected, kept"] == 1 and shown["offered"] == 2, shown
+
+
+def test_a_reject_cleared_after_the_screen_refuses_the_answer_as_stale(review_cli):
+    """U1035: the screen said the rejected file is kept, so clearing it voids that answer."""
+    one, two = _music(review_cli, ONE), _music(review_cli, TWO, body=b"other bytes")
+    _baseline_the_database(review_cli)
+    _write_rows(
+        Path(review_cli.library.db_path),
+        [
+            ("1", str(one), True, 50, one.stat().st_size, Path(ONE).stem),
+            ("2", str(two), True, 51, two.stat().st_size, Path(TWO).stem),
+        ])
+    _gated()
+    with review.open_store(review_cli) as store:
+        offered = review.list_items(store, queue=review.Queue.DELETION).items
+        rejected = next(item for item in offered if Path(item.payload["path"]).name == TWO)
+        review.resolve(store, rejected.item_id, review.Verdict.REJECTED, actor="a-person")
+    refused = _gated()
+    assert refused["cause"]["detail"]["shown"]["rejected, kept"] == 1
+    with review.open_store(review_cli) as store:
+        review.clear(store, rejected.item_id, actor="a-person")
+    _answer(refused["run_id"], "trash")
+    code, out, err = _drive(["--output", "json", "--run", refused["run_id"], "delete", "review"])
+    assert code == int(ExitCode.DECISION_STALE), err or out
+    assert one.exists() and two.exists(), "a file the screen said was kept went to the Trash"
+
+
+def _candidate(n: int, *, category=None, artist=None, title=None, version="", size=2_500_000):
+    return candidates.Candidate(
+        row=library.RemovedRow(
+            content_id=str(n), recorded=f"/m/{n}.flac", sequence=50 + n, size=size,
+            artist=f"Artist {n}" if artist is None else artist,
+            title=f"Track {n}" if title is None else title, version=version),
+        category=candidates.Category.DELETABLE if category is None else category,
+        resolved=f"/m/{n}.flac",
+        observed_size=size,
+    )
+
+
+def _plan(*rows) -> run.Plan:
+    """A plan over ``rows``, built without a database."""
+    mark = watermark.Watermark(database_identity="db", sequence=40, recorded="", actor="cli")
+    return run.Plan(database_identity="db", watermark=mark, baselined=False, candidates=rows)
+
+
+def _items(plan: run.Plan, *rejected: int):
+    """What ``run.present`` hands back, by verdict only: rejected at the given places."""
+    from types import SimpleNamespace
+
+    return tuple(
+        SimpleNamespace(verdict=review.Verdict.REJECTED if n in rejected else None)
+        for n in range(len(plan.deletable)))
+
+
+def _shown_of(plan: run.Plan, *rejected: int) -> dict:
+    from cratekit.deletion import cli as deletion_cli
+
+    return deletion_cli._shown(plan, _items(plan, *rejected))
+
+
+def test_a_long_offer_lists_every_file_it_would_trash():
+    """U1035's goal: every file before answering, so a long offer is not cut to a count."""
+    shown = _shown_of(_plan(*(_candidate(n) for n in range(25))))
+    assert shown["offered"] == 25
+    assert len(shown["files"]) == 25
+    assert shown["files"][24] == {"artist": "Artist 24", "title": "Track 24", "size": "2.5 MB"}
+    assert "rejected, kept" not in shown
+
+
+def test_a_still_referenced_candidate_is_not_listed_on_the_gate():
+    """U1035: a candidate the pass keeps is not named under the trash question."""
+    kept = _candidate(1, category=candidates.Category.STILL_REFERENCED)
+    shown = _shown_of(_plan(_candidate(0), kept))
+    assert [f["title"] for f in shown["files"]] == ["Track 0"]
+
+
+def test_a_rejected_file_is_counted_and_not_listed():
+    shown = _shown_of(_plan(_candidate(0), _candidate(1), _candidate(2)), 1)
+    assert [f["title"] for f in shown["files"]] == ["Track 0", "Track 2"]
+    assert shown["rejected, kept"] == 1 and shown["offered"] == 3
+
+
+def test_an_accepted_file_is_still_listed_as_one_it_trashes():
+    """U1035: only a reject is kept; an item accepted before the gate goes, so it is named."""
+    from types import SimpleNamespace
+
+    from cratekit.deletion import cli as deletion_cli
+
+    plan = _plan(_candidate(0))
+    shown = deletion_cli._shown(plan, (SimpleNamespace(verdict=review.Verdict.ACCEPTED),))
+    assert [f["title"] for f in shown["files"]] == ["Track 0"] and "rejected, kept" not in shown
+
+
+def test_an_entry_says_none_for_an_empty_tag_and_names_the_mix():
+    shown = _shown_of(_plan(_candidate(0, artist="", title=""), _candidate(1, version="Dub")))
+    assert shown["files"][0] == {"artist": None, "title": None, "size": "2.5 MB"}
+    assert shown["files"][1]["version"] == "Dub"
+
+
+@pytest.mark.parametrize(
+    ("observed", "said"),
+    [
+        (None, "unknown"),
+        (11, "11 bytes"),
+        (999, "999 bytes"),
+        (1_000, "1.0 KB"),
+        (640_000, "640.0 KB"),
+        (1_000_000, "1.0 MB"),
+        (8_100_000, "8.1 MB"),
+        (2_600_000_000, "2.6 GB"),
+    ],
+)
+def test_a_size_reads_in_decimal_units(observed, said):
+    from cratekit.deletion import cli as deletion_cli
+
+    assert deletion_cli._size(observed) == said
+
+
+def test_nothing_offered_leaves_the_screen_without_a_file_list():
+    """U1035: an empty offer adds no key, so that screen reads as it did."""
+    assert _shown_of(_plan()) == {"baselined": False, "accepted_as_history": 0, "offered": 0}
+
+
+def test_the_file_list_does_not_move_the_digest(monkeypatch):
+    """U1035: the listing is display only; the digest is the same with or without it."""
+    from cratekit.deletion import cli as deletion_cli
+
+    plan = _plan(*(_candidate(n) for n in range(3)))
+    before = deletion_cli._plan_digest(plan)
+    listed = _shown_of(plan)
+    monkeypatch.setattr(deletion_cli, "_files", lambda found, offered: {})
+    assert _shown_of(plan) != listed
+    assert deletion_cli._plan_digest(plan) == before

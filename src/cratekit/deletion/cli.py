@@ -78,7 +78,72 @@ def build_review(parser, entry) -> None:
     parser.set_defaults(_handler=review_removals)
 
 
-def _shown(found: run.Plan) -> dict[str, Any]:
+#: Units for a size a person reads, decimal as Finder counts them.
+_UNITS = ((1_000_000_000, "GB"), (1_000_000, "MB"), (1_000, "KB"))
+
+
+def _size(observed: int | None) -> str:
+    """A file's size as a person reads it, in decimal units as Finder shows them."""
+    if observed is None:
+        return "unknown"
+    for scale, unit in _UNITS:
+        if observed >= scale:
+            return f"{observed / scale:.1f} {unit}"
+    return f"{observed} bytes"
+
+
+def _files(found: run.Plan, offered: tuple[review.Item, ...]) -> dict[str, Any]:
+    """Each file a ``trash`` answer moves, by artist, title and size (U1035).
+
+    Every one, uncapped: the person answering sees each file before it goes,
+    and the gate layer's own limit (``cut_shown``) says so if it ever shortens
+    the list. A file somebody already rejected is kept by ``run.apply``, so it
+    is counted apart rather than listed under the question. ``offered`` is
+    ``run.present``'s answer, one item per deletable candidate in order.
+    Nothing offered adds nothing, so that screen is unchanged.
+    """
+    deletable = found.deletable
+    if not deletable:
+        return {}
+    files, kept = [], 0
+    for candidate, item in zip(deletable, offered, strict=True):
+        if item.verdict is review.Verdict.REJECTED:
+            kept += 1
+            continue
+        entry = {"artist": candidate.row.artist or None, "title": candidate.row.title or None}
+        # The mix name tells an original from its remix when rekordbox files it apart.
+        if candidate.row.version:
+            entry["version"] = candidate.row.version
+        entry["size"] = _size(candidate.observed_size)
+        files.append(entry)
+    named: dict[str, Any] = {"files": files}
+    if kept:
+        named["rejected, kept"] = kept
+    return named
+
+
+#: The prefix of a pin naming one item the screen counted as kept.
+KEPT_PIN = "kept "
+
+
+def _kept_pin(state: Any, gate: str, offered: tuple[review.Item, ...]) -> dict[str, str]:
+    """Each rejected item the screen counted as kept, bound to the answer (U1035).
+
+    Outside the digest, which binds the files, so the listing leaves it
+    unchanged. While the gate is open the pins are the items rejected now; once
+    it is answered they are the items the screen counted, each with its verdict
+    now, so clearing one of those refuses the answer as stale. A reject made
+    after the screen pins nothing new: ``run.apply`` keeps that file anyway.
+    """
+    verdicts = {item.item_id: item.verdict for item in offered}
+    if gate in state.decisions:
+        kept = [key.removeprefix(KEPT_PIN) for key in state.pins.get(gate, {})]
+    else:
+        kept = [key for key, verdict in verdicts.items() if verdict is review.Verdict.REJECTED]
+    return {f"{KEPT_PIN}{key}": str(verdicts.get(key)) for key in sorted(kept)}
+
+
+def _shown(found: run.Plan, offered: tuple[review.Item, ...]) -> dict[str, Any]:
     """What the refusal puts in front of the person, beside the question (R-134).
 
     A first run has already accepted prior removals as history before anybody is
@@ -90,6 +155,8 @@ def _shown(found: run.Plan) -> dict[str, Any]:
         "accepted_as_history": found.baselined_over,
         "offered": len(found.deletable),
     }
+    # Every file it would trash, so the person answering sees which (U1035).
+    shown.update(_files(found, offered))
     # The rows the proof excused as naming no local file (U243), so the person
     # approving sees the size of that claim.
     ignored = found.references.ignored if found.references is not None else 0
@@ -118,7 +185,12 @@ def review_removals(ctx) -> Envelope:
     try:
         found = run.plan(cfg, handle, actor=ctx.args.actor)
         offered = run.present(cfg, found, handler_key=ctx.entry.handler_key)
-        option = ctx.gate.require(spec, digest=_plan_digest(found), context=_shown(found))
+        option = ctx.gate.require(
+            spec,
+            digest=_plan_digest(found),
+            context=_shown(found, offered),
+            pinned=_kept_pin(ctx.gate.state, spec.name, offered),
+        )
         if option == "abort":
             return ctx.envelope(data=_payload(cfg, offered), outcome=Outcome.NO_OP)
         if found.baselined or not found.deletable:

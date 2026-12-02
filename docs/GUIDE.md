@@ -2660,7 +2660,7 @@ GENRE + ENERGY is left to `route resort`, which shows every add and asks its
 own gate.
 
 **Removing tracks.** `crate delete review` offers the files behind rows you
-removed in rekordbox; confirmed ones go to the system Trash only. It refuses
+removed in rekordbox; confirmed ones go to the system Trash only. Its gate names every file a `trash` answer moves, by artist, title and size, and counts apart a file you already rejected, which it keeps. It refuses
 while any active row records a path it cannot resolve, naming each prefix and
 the `library.location_prefix_map` rule that would resolve it; rows that are no
 local file, rekordbox's streaming rows and `soundcloud:` locations among them,

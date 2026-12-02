@@ -169,8 +169,8 @@ SHOWS_ITS_OWN_WAY: dict[str, tuple[int, str]] = {
         "alone with its reason, one line per fact, as sync mark's screen does"),
     "src/cratekit/session/restore_cli.py": (1, "shows the off machine snapshot the restore would "
         "pull; the offer's items are the two halves, not a list a person approves one by one"),
-    "src/cratekit/deletion/cli.py": (1, "shows the baseline and the offered count only, R-134's "
-        "screen; the files themselves are not listed, recorded as R-702"),
+    "src/cratekit/deletion/cli.py": (1, "shows R-134's baseline and the offered count, and "
+        "each file a trash answer moves by artist, title and size (U1035)"),
 }
 
 
