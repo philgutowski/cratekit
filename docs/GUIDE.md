@@ -318,20 +318,48 @@ for it, since their record is on that volume. It only reads, and
 
 The menu bar app under `app/` shows that glance, and nothing it does not say
 (U966), and below it the swipe menu, read from the swipe verbs (U1011). It is not yet ready to install; until it is, `crate status` is the
-same reading. Its icon is one shape per `attention` word: a check for `ok`, a
-raised hand for `gate`, circling arrows for `running`, a drive with an
-exclamation mark for `backup-due`, a phone for `swipes-waiting` and a
-crossed octagon for `fail`, so it
-reads without colour, and three dots before its first reading; a word the
-app does not know, from a newer `crate`, is shown as `fail` with the word
-named. Its menu lists both backup ages in whole
-days (or never recorded, or recorded ahead of now), whether rekordbox is
-closed, open or unknown, each running job, each run waiting at a gate with its
-verb, gate, how long it has waited, whether it writes the database and `old`
-when `crate run retire` would retire it, the night pass's line, and each
-phone's answers waiting, why they wait and the last apply; a source
-the glance could not read shows its message in its place, and a current
-reading ends with the time it was read.
+same reading.
+
+Its menu is short and in plain words (U1041). The first line is a verdict:
+`All good`, or `Needs you:` and the counts of what waits on a person (problems,
+swipes a person applies or that wait on rekordbox or a backup, approvals, a
+backup due), with `Working: a job is running` while one runs. Under it are at
+most three actions, most urgent first, each ending in `...` because it opens
+a window: `Review 48 swipes...`, `Landing approval (started 2 h ago)...`.
+Gates are named by what they do, from the engine's table of a plain name per
+gate (`cli/gate_names.py`, carried in the glance as each gate's `title`), and
+two alike are told apart by what they would write, then by number. Then one
+line each: `Library:` with the oldest backup's age and whether rekordbox is
+closed, the Sync item, and `Phones:` with the service and how many are paired,
+a submenu holding Copy phone address and the swipe menu. A night pass that
+stopped or was refused reads as its cause in words with Show what to do...,
+and gates idle past the age `crate run retire` acts on (`old` in the glance,
+`reports.open_gate_stale_days`) move to an `Older (N)` submenu, oldest first,
+each with Open... and, when it offers `abort`, Dismiss... . No verb, gate,
+job, run or phone id, ISO time or flag appears in the menu, times are
+relative, and a title longer than about 360 points is cut at a word.
+**Open Cratekit...** opens the Cratekit window, which has every detail the
+menu used to list, ids included and selectable: both backup ages in whole days
+(or never recorded, or recorded ahead of now), whether rekordbox is closed,
+open or unknown, each running job, each run waiting at a gate with its verb,
+gate, run, how long it has waited, whether it writes the database and `old`,
+the night pass's line, the swipe service, and each phone's answers waiting,
+why they wait and the last apply, under Needs you, Library, Sync and night
+pass, Phones and swipes, Jobs and Older gates, a problem in red. A source the
+glance could not read shows its message in its place, and a current reading
+ends with the time it was read.
+
+Dismiss reads the gate fresh with `crate run show RUN`, then asks once, naming
+the gate, how long it has waited and that nothing it planned is written, and
+only then runs `crate --output json run decide RUN GATE abort --actor app
+--expect-digest DIGEST`, without `--continue`, so the verb never resumes and
+only the run record changes. A gate that no longer waits there is not
+answered.
+
+Its icon follows the verdict: a check for all good, a raised hand with the
+count beside it when something needs you, circling arrows while a job runs,
+a crossed octagon for a problem, and three dots before its first reading; a
+word the app does not know, from a newer `crate`, is a problem.
 
 It runs `crate --output json status` by the path in its settings, every
 minute and when the menu opens, never two status calls at once. A
@@ -357,7 +385,7 @@ another step's gate, each with the steps the pass names, nothing to land, severa
 with the cause's message and its steps; a `crate` that exits without an
 envelope is a failure with its exit status and its last event, never a
 success. Status is read again when it ends, so the glance shows what waits.
-Sync is greyed out, with its reason under it, while the glance shows a
+Sync is greyed out, its item saying in words what it waits for, while the glance shows a
 running job, a waiting gate, rekordbox open or unknown, a backup five days
 old or more, or before status has been read; `crate`'s own refusals stay the
 authority. One pass runs at a time, in a process group of its own, so
@@ -365,8 +393,9 @@ quitting the app leaves it running, and the next start reads it off the
 glance.
 
 Its **gate window** answers a waiting gate and the backup acknowledgment
-(U968). It opens from **Answer ...** beside each gate the menu lists, and from
-a Sync that stopped at the landing gate or at the acknowledgment. Every gate
+(U968). It opens from a gate's action under the verdict, from Open... on an older
+gate, and from a Sync that stopped at the landing gate or at the
+acknowledgment. Every gate
 shows through the same screen, read fresh from `crate --output json run show
 RUN`: the prompt, the digest in short form, whether the gate is explicit and
 whether it writes the database, the facts the gate showed (a scalar as a line,
@@ -388,7 +417,7 @@ it has not shown in that window. At the acknowledgment the window offers
 **Acknowledge the backup**, which runs `crate --output json session ack --as
 app`, shows the ages it read or its refusal with the remedy, and when one is
 on record continues the stopped pass with its `--pass-run`, as Sync would,
-when the glance allows a pass. Retiring old gates stays in the terminal.
+when the glance allows a pass. Retiring every old gate at once stays in the terminal; the menu's Dismiss answers one.
 The swipe apply gate, `swipe.apply.confirm`, shows through the same screen
 with the phone's five counts first (U1012): remove, favourite, genres,
 vocals and energy, each the length of the lists the gate showed. A list the run cut
@@ -399,16 +428,16 @@ A phone's answers stuck on the Mac notify only when they need you (U1012). The
 app posts one notification when answers wait and the glance's reason is
 `rekordbox_open` or `backup_stale`, once per reason until that reason clears,
 and removes it when it does. An apply that ran is never a notification; the
-menu's quiet `Last apply` line says it. When rekordbox reads closed and the
+window's `Last apply` line says it. When rekordbox reads closed and the
 answers wait on rekordbox alone, the app runs `crate --output json swipe serve
 --apply-waiting` once, in a process group of its own and with no timeout. It
 runs once at launch, and once each time rekordbox is seen open and then quits.
 It holds back while a job runs, while the app's own pass runs, or while
-rekordbox or the jobs cannot be read. The menu says what that run came to, and
+rekordbox or the jobs cannot be read. The window says what that run came to, and
 status is read again when it ends. Notifications need the bundled app; a `swift
 run` posts none.
 
-Below Sync, the swipe menu (U1011) shows the phone's side, read at
+Under the Phones line, the swipe menu (U1011) shows the phone's side, read at
 launch and when the menu opens and never on the minute, each fact from a verb under
 `--output json`. The swipe row reads `crate swipe serve --installed`: the
 service answering on its port, installed and not answering, or no login item

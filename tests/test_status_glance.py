@@ -219,6 +219,7 @@ def test_a_run_at_the_native_landing_gate_reads_gate_and_writes_the_database(cfg
     assert item["writes_database"] is True and item["explicit"] is True
     assert item["options"] == ["apply", "abort"]
     assert item["old"] is False
+    assert item["title"] == "Landing approval"
 
 
 def test_a_gate_on_a_verb_that_writes_no_database_says_so(cfg):
