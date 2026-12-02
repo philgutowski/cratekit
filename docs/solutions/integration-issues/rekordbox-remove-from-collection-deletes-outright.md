@@ -148,7 +148,9 @@ through the binding's `onupdate`.
 was), a playlist already holding a gap or a row marked removed below the
 renumbered one (the rule is applied there unmeasured), why rekordbox's count
 steps 13 where this product's steps one per row it deletes, whether rekordbox
-gives every moved row the one final count when several rows move in several
-playlists or several tracks go at once (A202 read one row in one playlist),
-label rows, and My Tag and
-sampler rows.
+gives every moved row the one final count when several tracks go at once
+(A202 read one row in one playlist; A252 found that one track's removal gives
+each playlist its own count, rising playlist by playlist), label rows, and
+sampler rows. **My Tag links were measured by A252 at sitting 115,
+2026-12-02:** deleted outright, the value row untouched, recorded in
+`rekordbox-remove-from-collection-deletes-my-tag-links-outright.md`.
