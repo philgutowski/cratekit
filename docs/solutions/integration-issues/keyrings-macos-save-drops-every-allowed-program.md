@@ -63,8 +63,9 @@ bare `int` address into a CFNumber.
 - A Deny is `CredentialBackendUnavailable`, never `CredentialMissing`, since
   every credential caller reads missing as "not recorded".
 - A value saved through the Security calls is CFData, never a `str`; the
-  double of keyring's bindings refuses a CFString or CFNumber value with -50,
-  as the real call does, so the cloud suite catches the type.
+  double of keyring's bindings refuses any other value with -50, as the real
+  call refused a CFString at sitting 115 (its answer to a CFNumber is
+  unmeasured), so the cloud suite catches the type.
 - A refused save names its Security status in the warning, not the class
   alone, so a sighting is read from the record.
 - A test of a keychain path binds a double at the Security boundary; the
