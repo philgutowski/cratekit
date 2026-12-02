@@ -436,9 +436,10 @@ class App:
             "applying": (self.runner is not None and self.runner.busy) or self._one_apply.locked(),
         })
 
-    def _approval(self, **_ignored: Any) -> Response:
-        """The counts of what waits at the apply gate and their digest (U1010); changes nothing."""
-        return _reply(200, approve.shown(self.cfg))
+    def _approval(self, *, phone: str, **_ignored: Any) -> Response:
+        """The counts of what waits at the apply gate and their digest (U1010), and whether
+        this phone may approve a removal (U1053); changes nothing."""
+        return _reply(200, {**approve.shown(self.cfg), "may_remove": approve.may_remove(self.cfg, phone)})
 
     def _approve(self, *, phone: str, body: bytes, **_ignored: Any) -> Response:
         """Apply the plan the phone was shown, as the phone, under the Mac's rules (U1010)."""

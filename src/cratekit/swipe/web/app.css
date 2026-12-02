@@ -89,6 +89,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   padding: var(--top-edge) max(14px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px, env(safe-area-inset-left));
   overflow: hidden;
   isolation: isolate;
+  /* The deck reads the frame's own height and width (U1053), safe areas taken off. */
+  container-type: size;
 }
 
 /* Absolute, not fixed: Safari tints its top bar from a fixed element at the top
@@ -264,14 +266,21 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 
 /* The deck. */
 
-/* The deck shares the height (U1032): every gap grows with the screen between
-   a floor and a ceiling, so a tall phone gets air between the card, the
-   waveform, the answers and the four buttons, and a short one keeps its card.
-   The four buttons sit just above the bottom safe area. */
+/* The deck shares the height (U1032), and the cover comes first (U1053): what
+   the frame leaves once the cover is as wide as the deck, its words, the
+   answers and the four buttons are taken off is the spare, and the gaps, the
+   waveform and the bottom padding take it between a floor and a ceiling, so
+   they give way before the cover does. The four buttons sit just above the
+   bottom safe area. The container is the frame (#app), so every unit here is
+   the frame's, never the viewport's. */
 .deck {
-  --gap: clamp(10px, 1.6dvh, 16px);
+  --bar-height: 52px;
+  /* The answers, the four buttons and the waveform's top margin, as measured. */
+  --held: 258px;
+  --spare: calc(100cqh - var(--bar-height) - 100cqw - var(--card-extra) - var(--held) - 70px);
+  --gap: clamp(12px, calc(12px + var(--spare) * 0.1), 16px);
   flex: 1; min-height: 0; flex-direction: column; gap: var(--gap);
-  padding-bottom: clamp(6px, 1.2dvh, 12px);
+  padding-bottom: clamp(4px, calc(4px + var(--spare) * 0.2), 12px);
 }
 
 .stage {
@@ -281,10 +290,13 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   container-type: size;
 }
 
+/* The card is its cover, square, and its words under it: as wide as the stage,
+   or as tall, less the words' height (U1053). */
+:root { --card-extra: 60px; }
 .card {
   position: absolute;
   left: 50%; top: 50%;
-  width: min(100cqw, calc((100cqh - 4px) * 0.8));
+  width: min(100cqw, calc(100cqh - var(--card-extra) - 1px));
   translate: -50% -50%;
   display: flex; flex-direction: column;
   padding: 8px 8px 0;
@@ -321,7 +333,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 
 .meta { padding: 10px 6px 14px; min-width: 0; }
 .meta p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.artist { color: var(--ink-2); font-size: 15px; font-weight: 600; }
+.artist { color: var(--ink-2); font-size: 15px; font-weight: 600; line-height: 1.2; }
 .title { font: 800 21px/1.2 var(--display); letter-spacing: -0.01em; }
 
 .stamp {
@@ -353,51 +365,10 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 .deck-note p { margin: 0; }
 .display.small { font-size: 24px; }
 .quiet { color: var(--ink-2); font-size: 14px; }
-/* The Mac's notice (U1033): one quiet line about the Mac under the top bar;
-   while answers wait on the Mac, an accent dot says so; when they wait for an
-   OK, the line, the counts and Approve sit together on one small card. */
-.notice {
-  flex: none;
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
-  column-gap: 12px; row-gap: 2px;
-}
-.notice:has(> #mac-status[hidden]):has(> #approval[hidden]) { display: none; }
-/* The swipe screen keeps only what needs a tap now (U1048): the status line shows
-   there only beside an Approve; otherwise it is read in the Stats sheet, and the
-   card takes the room. */
-.notice:has(> #approval[hidden]) { display: none; }
-.mac-status {
-  grid-column: 1 / -1; margin: 0; min-height: 18px;
-  text-align: center; font-size: 13px; color: var(--ink-2);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.mac-status[data-waiting="true"] { color: var(--ink); font-weight: 600; }
-.mac-status[data-waiting="true"]::before {
-  content: ""; display: inline-block;
-  width: 7px; height: 7px; margin-right: 7px; vertical-align: 1px;
-  border-radius: 50%; background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
-}
-/* U1010: the counts waiting at the Mac's gate and one Approve, nothing else of the plan. */
-.approval { display: contents; }
-.notice:has(> #approval:not([hidden])) {
-  padding: 8px 8px 8px 14px;
-  border: 1px solid var(--line); border-radius: 18px;
-  background: color-mix(in srgb, var(--card) 82%, transparent);
-  box-shadow: 0 6px 18px -12px rgb(60 40 20 / 0.35);
-}
-.notice:has(> #approval:not([hidden])) .mac-status { grid-column: 1; text-align: left; white-space: normal; padding-left: 3px; }
-.notice:has(> #mac-status[data-waiting="true"]) .approval-counts { padding-left: 17px; }
-.approval-counts {
-  grid-column: 1; margin: 0;
-  font-size: 12.5px; line-height: 1.3; color: var(--ink-2);
-}
-.approve {
-  grid-column: 2; grid-row: 1 / span 2;
-  min-height: 38px; padding: 0 18px; border-radius: 19px; border: 0;
-  background: var(--accent); color: #fff; font: inherit; font-size: 15px; font-weight: 700;
-}
-.approve:disabled { opacity: 0.5; }
+/* The swipe screen carries only the music (U1053): the Mac's line is read in
+   the Stats sheet, with the Approvals card, and the Stats button's dot is the
+   one sign here that the Mac waits. */
+.notice { display: none; }
 .row { display: flex; gap: 10px; margin-top: 10px; }
 .row .primary { width: auto; }
 #app[data-deck="loading"] .card, #app[data-deck="empty"] .card, #app[data-deck="unsaved"] .card { visibility: hidden; }
@@ -424,7 +395,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
 .wave {
   --wave-played: var(--accent);
   --wave-head: var(--ink);
-  height: 50px;
+  height: clamp(30px, calc(30px + var(--spare) * 0.5), 50px);
   touch-action: none;
   cursor: pointer;
   border-radius: 4px;
@@ -594,10 +565,9 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   .topbar { height: 44px; }
   .icon { width: 40px; height: 40px; }
   .source { height: 40px; }
-  .notice:has(> #approval:not([hidden])) { padding: 5px 6px 5px 12px; }
-  .approve { min-height: 36px; padding: 0 14px; }
   /* Three rows of answers (U1023): tighter, and an empty tag takes no line. */
-  .deck { --gap: 10px; }
+  :root { --card-extra: 48px; }
+  .deck { --gap: 10px; padding-bottom: clamp(6px, 1.2dvh, 12px); }
   .timeline { margin-top: 0; }
   .judge { --row-gap: 6px; }
   .big { min-height: 40px; padding: 2px 8px; font-size: 16px; }
@@ -692,3 +662,30 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; padding: 
   .sifting, .storage { grid-template-columns: 1fr; justify-items: center; }
   .sifting .chart, .storage .chart { width: 132px; }
 }
+
+/* Approvals (U1053): Approve automatically, kept on this phone, and by hand
+   the counts waiting at the Mac's gate and one Approve (U1010), nothing else of the plan. */
+.setting { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.setting-words { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.setting-words strong { font-size: 16px; }
+.setting-words small { font-size: 13px; color: var(--ink-2); }
+.switch {
+  appearance: none; -webkit-appearance: none; flex: none; margin: 0;
+  position: relative; width: 50px; height: 30px; border-radius: 15px;
+  background: var(--line); transition: background 0.2s;
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: translate 0.2s;
+}
+.switch:checked { background: var(--accent); }
+.switch:checked::after { translate: 20px 0; }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.approval { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.approval-counts { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.3; color: var(--ink); }
+.approve {
+  flex: none; min-height: 38px; padding: 0 18px; border-radius: 19px; border: 0;
+  background: var(--accent); color: #fff; font: inherit; font-size: 15px; font-weight: 700;
+}
+.approve:disabled { opacity: 0.5; }

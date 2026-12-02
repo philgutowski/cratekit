@@ -2991,3 +2991,82 @@ whose marked rows stay belongs beside it.
 **Closes when:** a session that may edit the guard suite decides whether to
 fold the link table into `COLLECTION_REMOVAL_TABLES` with its marked row filter,
 or keeps the two admissions and says why in the pin's docstring. Ledger only.
+
+---
+
+## R-2484. Sift reads an approval reply without may_remove as never removes, holding back the Approve for any plan that deletes
+
+**Found:** at the review of #1328, U1053, 2026-12-02.
+
+**The mechanism.** `neverRemoves` in `src/cratekit/swipe/web/app.js` treats a plan that deletes as not approvable unless the approval read says `may_remove: true`, so a reply without the field offers no Approve and sends none for such a plan.
+
+**Measured cost.** None reachable: the service always sends the field (U1053) and the phone's shell is served by the same Mac, so an older Mac never answers a newer shell. Driven by the review with a stood in reply; no producer driven.
+
+**Closes when:** a Mac and a shell of different versions can meet, at which point the phone should say the Mac must be updated. Ledger only.
+
+---
+
+## R-2485. An automatic Approve whose reply never settles while Sift stays open is not sent again until the browser fails the request
+
+**Found:** at the review of #1328, U1053, 2026-12-02.
+
+**The mechanism.** While the request is in flight the digest is kept as sent and not refused, so later status reads in the same page send nothing; only when the fetch fails does the attempt count as refused and the next read send it again. A reopen sends it again at once (U1053's fix).
+
+**Measured cost.** Driven by the round two review with an approve route that never answers: one Approve over six status reads, the answers waiting at the gate meanwhile. Whether a real WebKit request to a Mac that vanished without a reset ever fails on its own is unmeasured.
+
+**Closes when:** the Approve request carries a timeout after which the attempt counts as refused. Ledger only.
+
+---
+
+## R-2486. Sift's Approve automatically ships off by default, against the card's on, while CLAUDE.md calls a phone's Approve a person answering the gate
+
+**Found:** at the build of #1328, U1053, 2026-12-02.
+
+**The mechanism.** The card asked for Approve automatically on by default and for CLAUDE.md's standing constraint on a phone's Approve to be rewritten to allow it. The build thread was told not to edit CLAUDE.md and to take the conservative reading of its words, "a person answering the same gate as the phone's id", so `AUTO_DEFAULT` in `src/cratekit/swipe/web/app.js` is `false`: the phone approves with no tap only after the person holding it turns the switch on in Stats, a standing answer given on that phone. A Question for Phillip on #1328 offers on by default with the rule rewritten (recommended) or off.
+
+**Measured cost.** One tap in Stats per phone before answers are approved on their own; until then the counts wait for a tap there, as before U1053. Nothing is written that the person did not allow.
+
+**Closes when:** Phillip answers the card's question; on by default flips the one constant, rewrites CLAUDE.md's constraint and GUIDE's Approve paragraph, and changes `test_the_swipe_screen_holds_no_approval_and_the_cache_moved_for_u1053` and the `auto_approve` scenario's default. Ledger only.
+
+---
+
+## R-2487. Two Sift tabs open at once both send an automatic Approve for one digest, and the applied tab's Stats then says it was not approved
+
+**Found:** at the review of #1328, U1053, 2026-12-02.
+
+**The mechanism.** The last automatic Approve is kept in local storage, but two pages of the app open at once each send their own at the same status read. The Mac applies one and refuses the other with nothing waits, and the shared outcome key, written last by the refused one, makes both tabs' Approvals note read `Not approved: nothing waits to be applied now` beside a status line that says Applied.
+
+**Measured cost.** Driven by the round two review with two pages in one browser context and the Mac's duplicate reply emulated: nothing written twice, one misleading outcome line. The producer is two Safari tabs sharing storage; the Home Screen app has storage of its own.
+
+**Closes when:** the outcome of a duplicate refused because the plan was already applied is not kept over an applied one, or the app holds one tab at a time. Ledger only.
+
+---
+
+## R-2488. The Tailscale order test's casefold assertion can never fail as written
+
+**Found:** at the review of #1332, U1056, 2026-12-02.
+
+**The mechanism.** `test_a_tailscale_on_path_comes_before_the_mac_apps_binary`
+asserts `str(on_path).casefold() != str(app).casefold()`, but the two fakes sit
+in folders whose names differ (`bin`, `Tailscale.app`), so the assertion holds
+whatever the file names are. The folder layout is what keeps them apart; the
+assertion only documents it, and removing it changes no test outcome.
+
+**Measured cost.** None to a person: maintainer facing, read by the review
+round, not driven further.
+
+**Closes when:** the assertion is dropped, or replaced by a suite guard that
+fails on any two fixture paths in one folder that differ only in letter case.
+Ledger only.
+
+---
+
+## R-2489. A cloud battery baseline measured while the tree is edited records the edit's own failures as the machine's, so compare excuses them
+
+**Found:** at the reading of U1052's battery record, U1055, #1331, 2026-12-02.
+
+**The mechanism.** `scripts/cloud_battery.py: cmd_baseline` writes every failing id into `.cloud-battery/baseline.txt` whatever `measured_tree` says of the tree. A dirty or moved tree reaches only the run record's `clean_tree` field, which `compare` never reads before it subtracts the baseline's ids. That field is gone by then anyway: the run record is one shared file, which the next `compare` overwrites, and the header of `baseline.txt` carries no clean flag. U1052 (#1322) ran its baseline while its first edits were made. Its `feat(u1052)` commit `d61349a` added `value.encode("utf-8")` to `core/keychain_mac.py`. So `tests/test_reserved_causes.py::test_the_at_risk_population_is_recomputed_from_the_tree_and_pinned` failed in that baseline and was kept as the machine's: 177 excused ids, against 176 in U1050's, U1053's and U1056's (U1051's 177 is the same red, taken into a baseline on a red `main`). The record saw the unclean run record, but checked only that the failure list named none of the touched test files. The pin test is not one of those files, so it was missed. `compare` at `f4f9c3e`, whose tree carries the literal and no pin entry, read 0 newly failing, and the red merged as `6c8c76d`. U1050 found it after merging main again and pinned the entry at `7c600e7`.
+
+**Measured cost.** One red pin on `main` for three hours, from U1052's merge at 15:33 UTC to U1050's at 18:33 UTC. U1050's battery and the Mac's standing battery each read it as a new failure, and U1055 was filed for it. No shipped verb is touched.
+
+**Closes when:** `baseline` refuses to write its ids, or `compare` refuses to read them, when the tree the baseline measured was not clean at one commit, with a test that edits a file during a baseline run and sees the refusal. Ledger only: the cost falls on the merge battery, not on a person using the verbs.

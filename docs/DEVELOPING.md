@@ -72,6 +72,10 @@ Nothing merges until all three are clean:
   not for a merge battery until #702 is answered: the inode bound test fails
   on the container's disk alone, so a memory baseline reads it as the
   machine's.
+- A macOS volume is case insensitive by default and Linux's is not, so two
+  fixture paths that differ only in letter case, such as `tailscale` and
+  `Tailscale` in one folder, are one file on the Mac and the second write
+  replaces the first: put such fakes in different folders (U1056).
 - `scripts/scan_repo.py` scans every tracked file, the vendored tree included,
   for personal literals (home directories, volumes, accounts, machine names)
   and credential-shaped content.

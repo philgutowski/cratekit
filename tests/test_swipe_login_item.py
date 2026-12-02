@@ -611,8 +611,14 @@ def test_a_tailscale_that_times_out_is_said_not_raised(monkeypatch, tmp_path):
 def test_a_tailscale_on_path_comes_before_the_mac_apps_binary(monkeypatch, tmp_path):
     import shutil
 
-    on_path = _fake_tailscale(tmp_path / "tailscale", 'echo \'{"from": "path"}\'\n')
-    app = _fake_tailscale(tmp_path / "Tailscale", 'echo \'{"from": "app"}\'\n')
+    # Each fake in its own folder: on a case insensitive Mac volume a
+    # ``tailscale`` and a ``Tailscale`` in one folder are one file (U1056).
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "Tailscale.app" / "Contents" / "MacOS").mkdir(parents=True)
+    on_path = _fake_tailscale(tmp_path / "bin" / "tailscale", 'echo \'{"from": "path"}\'\n')
+    app = _fake_tailscale(tmp_path / "Tailscale.app" / "Contents" / "MacOS" / "Tailscale",
+                          'echo \'{"from": "app"}\'\n')
+    assert str(on_path).casefold() != str(app).casefold()
     monkeypatch.setattr(shutil, "which", lambda name: str(on_path) if name == "tailscale" else None)
     monkeypatch.setattr(swipe_login, "TAILSCALE_PATHS", (str(app),))
     assert swipe_login.tailscale_status() == ({"from": "path"}, "")

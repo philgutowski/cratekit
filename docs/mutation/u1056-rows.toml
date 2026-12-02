@@ -1,0 +1,32 @@
+name = "u1056"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_app_binary_before_path"
+description = "tailscale_status: look in TAILSCALE_PATHS before shutil.which, so the Mac app's binary wins over a tailscale on the path"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    found = shutil.which("tailscale") or next(
+        (one for one in TAILSCALE_PATHS if Path(one).is_file()), None)'''
+new = '''    found = next(
+        (one for one in TAILSCALE_PATHS if Path(one).is_file()), None) or shutil.which("tailscale")'''
+
+[[rows]]
+id = "A2_path_lookup_dropped"
+description = "tailscale_status: never ask shutil.which, so a tailscale on the path is not found at all"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    found = shutil.which("tailscale") or next('''
+new = '''    found = None or next('''
+
+[[rows]]
+id = "A3_app_fallback_dropped"
+description = "tailscale_status: drop the TAILSCALE_PATHS fallback, so the Mac app's binary is never found"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_login_item.py"]
+old = '''    found = shutil.which("tailscale") or next(
+        (one for one in TAILSCALE_PATHS if Path(one).is_file()), None)'''
+new = '''    found = shutil.which("tailscale")'''

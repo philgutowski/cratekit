@@ -128,7 +128,9 @@ def test_the_phone_is_shown_the_counts_and_their_digest_and_nothing_else(
 ):
     app, _phone, token = _waiting(tree, db, fresh, ("1", "dislike"), ("4", "favorite"), ("2", "dislike"))
     shown = _shown(app, token)
-    assert set(shown) == {"version", "waiting", "digest", "counts"}
+    # Nothing else of the plan; beside it only whether this phone may approve a removal (U1053).
+    assert set(shown) == {"version", "waiting", "digest", "counts", "may_remove"}
+    assert shown["may_remove"] is True
     # Row 2 is kept by a playlist of yours, so the plan removes one.
     assert shown["counts"] == {"remove": 1, "favourite": 1, "genres": 0, "vocals": 0, "energy": 0}
     assert shown["waiting"] is True and shown["digest"]
@@ -139,6 +141,7 @@ def test_with_nothing_waiting_the_phone_is_shown_nothing_to_approve(tree, db, fr
     assert _shown(app, token) == {
         "version": 1, "waiting": False, "digest": None,
         "counts": {"remove": 0, "favourite": 0, "genres": 0, "vocals": 0, "energy": 0},
+        "may_remove": True,
     }
     reply = _approve(app, token, "anything")
     assert (reply.status, reply.json()["error"]["code"]) == (409, "approval-nothing-waits")
@@ -322,6 +325,10 @@ def test_a_never_removes_phone_approves_only_a_plan_with_no_removal(tree, db, fr
     _send(app, cfg, marker, token, ("4", "favorite"))
     shown = _shown(app, token)
     assert shown["counts"]["remove"] == 1
+    # U1053: each phone is told whether it may approve a removal, by the rule the
+    # approve route holds, so a never removes phone offers no Approve for one.
+    assert shown["may_remove"] is False
+    assert _shown(app, remover_token)["may_remove"] is True
     before = _database(cfg)
     reply = _approve(app, token, shown["digest"])
     assert (reply.status, reply.json()["error"]["code"]) == (403, "approval-not-allowed"), reply.body
