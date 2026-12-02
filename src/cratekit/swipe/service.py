@@ -72,8 +72,8 @@ MAX_BODY = 1 << 20
 DEAL_MAX = 50
 DEAL_DEFAULT = 6
 HISTORY_MAX = 200
-#: The most rows one deal may name as let go when the phone's source changed
-#: (U1027), a generous bound on what one switch can let go.
+#: The most rows one deal may name as let go by the phone (U1027, U1045), a
+#: generous bound on what one deal's room making or one switch can let go.
 RELEASED_MAX = 1000
 HISTORY_DEFAULT = 50
 
@@ -338,7 +338,7 @@ class App:
     def _playlists(self, **_ignored: Any) -> Response:
         from cratekit.swipe import deal_cli
 
-        return _reply(200, {"items": deal_cli.tree(self.cfg)})
+        return _reply(200, {"items": deal_cli.tree(self.cfg, members=True)})
 
     def _deal(self, *, phone: str, query: Mapping[str, list[str]], **_ignored: Any) -> Response:
         from cratekit.swipe import deal_cli

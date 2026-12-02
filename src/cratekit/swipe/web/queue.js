@@ -28,6 +28,8 @@ export class TrackQueue {
     this.retry = RETRY_MS;
     this.timer = null;
     this.generation = 0;
+    // A full pack never lets go what this deck holds in memory (U1045).
+    if (pack) pack.showing = () => new Set([...this.held(), ...(this.last ? [this.last.content_id] : [])]);
   }
 
   /** Drop everything loaded and deal again from another source. */

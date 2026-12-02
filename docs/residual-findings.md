@@ -2588,3 +2588,44 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** Not driven; only Phillip's iPhone shows it.
 
 **Closes when:** Phillip reads the top of Sift in a Safari tab and the Home Screen app and the blur fades softly with no tinted band. Ledger only.
+
+---
+
+## R-2458. The tracks a full pack lets go to make room are named only on a later deal, so a reload before it leaves them held fourteen days
+
+**Found:** at the review of #1311, U1045, 2026-12-02.
+
+**The mechanism.** `Pack.makeRoom` (`swipe/web/pack.js`) lets go the oldest
+unanswered tracks outside the chosen source after a deal's clips load, and
+adds them to `released`, which only the next deal sends. The last room a top
+up or a Fill now makes waits in the page's memory until the deck asks again;
+an app iOS kills, or a reload, loses the list, and the Mac holds those rows
+for `swipe.unanswered_days`. On `main` before U1045 the first deal after a
+switch named them, so the window is now longer.
+
+**Measured cost.** Driven in the review (`r_lost_release`): two rows let go
+and never named. Those tracks are not dealt to that phone for fourteen days;
+nothing is lost.
+
+**Closes when:** the list is kept in the pack's database, or makeRoom runs
+before the deal that names it. Ledger only.
+
+---
+
+## R-2459. Offline, a playlist whose tracks on the phone are all swiped shows the Mac did not answer rather than an empty deck
+
+**Found:** at the review of #1311, U1045, 2026-12-02.
+
+**The mechanism.** The brief asked that a playlist with none of its tracks on
+the phone show an empty deck offline. The branch instead disables such a
+playlist in the source sheet while the Mac is out of reach, the conservative
+call, so it cannot be chosen. A playlist chosen with some tracks on the phone
+and swiped to its end offline asks the Mac, fails, and shows "Loading the next
+tracks" with "The Mac did not answer", as Whole library does on `main` when
+its pack runs out offline.
+
+**Measured cost.** Driven in the review (`r_offline_runout`): the deck says
+the Mac did not answer, and another playlist can be chosen from the sheet.
+
+**Closes when:** the deck says offline that this source has no more tracks on
+the phone and offers the source sheet. Ledger only.
