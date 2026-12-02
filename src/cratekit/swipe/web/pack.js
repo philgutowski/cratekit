@@ -32,7 +32,8 @@ export const READ_BACK = new Set(["recorded", "already recorded"]);
 const DB_NAME = "swipe-pack";
 const STORE = "tracks";
 // The clips and covers, apart from the rows (version 2, U1022): every count and
-// deal reads the rows, and a thousand clips read with them would be 450 MB.
+// deal reads the rows, and a thousand clips read with them would be 450 MB at
+// thirty seconds, 630 MB at 45 (U1049).
 const MEDIA = "media";
 const VERSION = 2;
 

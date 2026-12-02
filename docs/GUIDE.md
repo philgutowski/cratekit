@@ -1927,8 +1927,8 @@ crate swipe deal phone-a --count 20 --playlist 1234
   genre or energy answer alone starts none. A track whose latest swipe from any phone is
   a dislike still waiting, or applied, is never dealt, nor is one removed from
   the collection. A track dealt to a phone and not swiped there is held back
-  for 14 days, then dealt again, unless the phone let it go to make room for
-  another source, which deals it again at once. Each wait is a setting under `[swipe]`.
+  for 14 days, then dealt again, unless the phone let it go, to make room for
+  another source or from a deal a switch stopped, which deals it again at once. Each wait is a setting under `[swipe]`.
 
 ```bash
 crate swipe clips --playlist 1234
@@ -2210,7 +2210,8 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the app opens with no connection: its own files are kept by a service
   worker, and the phone carries a pack of tracks with their clips and covers
   in the browser's own storage, 100 unless History's Tracks to carry offline
-  says 300, 600 or 1000 (about 450 MB, several hours of swiping), topped up in
+  says 300, 600 or 1000 (about 450 MB of thirty second clips, about 630 MB of
+  45 second ones, several hours of swiping), topped up in
   deals of six whenever it reaches the Mac. Answers given offline wait on the phone, each undoable,
   and are sent when it is back online. A track's clip and cover leave the
   phone only when the Mac's reply names its answer as recorded, never at the
