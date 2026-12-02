@@ -3287,13 +3287,23 @@ const scenarios = {
           const top = bar.getBoundingClientRect().top;
           return { position: style.position, backdrop: style.backdropFilter || style.webkitBackdropFilter || "none",
             reach: top + parseFloat(style.top), bottom: top + parseFloat(style.height) + parseFloat(style.top),
-            barTop: top, barBottom: bar.getBoundingClientRect().bottom, pointer: style.pointerEvents };
+            barTop: top, barBottom: bar.getBoundingClientRect().bottom, pointer: style.pointerEvents,
+            // U1057: where the mask stops being solid, read from its first stop.
+            mask: style.maskImage && style.maskImage !== "none" ? style.maskImage : style.webkitMaskImage,
+            fade: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--veil-fade")),
+            cardTop: document.querySelector("#card").getBoundingClientRect().top };
         });
         assert.equal(veil.barTop, one.top, `the top bar keeps its place in ${label}`);
         assert.equal(veil.position, "absolute", `the veil is absolute, never fixed, in ${label}`);
         assert.match(veil.backdrop, /blur\(/, `the veil blurs what passes under it in ${label}`);
         assert.ok(veil.reach <= 0.5, `the veil reaches the screen's top edge in ${label}, ${veil.reach}`);
         assert.ok(veil.bottom >= veil.barBottom, `the veil reaches the controls' foot in ${label}`);
+        // U1057: solid down to the controls' foot, fading only below them, with the card's top under the fade.
+        assert.match(veil.mask, /calc\(100% - (20px|var\(--veil-fade\))\)/, `the mask is solid to a fade length above the veil's end in ${label}, ${veil.mask}`);
+        assert.ok(veil.fade >= 12, `the fade is a soft edge in ${label}, ${veil.fade}`);
+        assert.ok(veil.bottom - veil.fade >= veil.barBottom - 0.5, `the veil is solid to the controls' foot in ${label}, ${veil.bottom - veil.fade} against ${veil.barBottom}`);
+        assert.ok(veil.bottom > veil.barBottom + 10, `the fade is below the controls in ${label}`);
+        assert.ok(veil.cardTop < veil.bottom, `the card's top passes under the fade in ${label}, ${veil.cardTop} against ${veil.bottom}`);
         assert.equal(veil.pointer, "none", `the veil takes no touches in ${label}`);
 
         // A card dragged up passes under the controls, then springs back.
