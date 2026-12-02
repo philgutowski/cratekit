@@ -2220,8 +2220,12 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the app opens with no connection: its own files are kept by a service
   worker, and the phone carries a pack of tracks with their clips and covers
   in the browser's own storage, 100 unless History's Tracks to carry offline
-  says 300, 600 or 1000 (about 450 MB, several hours of swiping), topped up in
-  deals of six whenever it reaches the Mac. Answers given offline wait on the phone, each undoable,
+  says 300, 600, 1000 (about 450 MB, several hours of swiping), 2000, 5000
+  or As many as fit, topped up in deals of six whenever it reaches the Mac.
+  Whatever the size, the pack stops while the browser's own estimate leaves
+  less than the greater of 500 MB and a tenth of what it offers, so answers
+  always have room; As many as fit fills to that point, or holds 1000 in
+  all where the browser gives no estimate. Answers given offline wait on the phone, each undoable,
   and are sent when it is back online. A track's clip and cover leave the
   phone only when the Mac's reply names its answer as recorded, never at the
   send, so a reply lost on the way keeps the clip and the answer is sent
@@ -2232,8 +2236,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   space the pack holds what it has. One pack serves every source: a playlist
   shows the tracks on the phone it holds, so a pack filled from Whole library
   sorts by genre playlist on a plane. Choosing another source lets nothing go,
-  online or offline; only a deal for a full pack makes room, letting go the
-  oldest tracks outside the chosen source. The source sheet says how many
+  online or offline; only a deal for a full pack, or for a source holding
+  fewer than the size (100 for As many as fit) once the pack has reached the room it leaves answers
+  (or 1000 in all for As many as fit with no estimate), makes room, letting go the oldest tracks outside the chosen source. The source sheet says how many
   tracks the phone holds (`On this phone: 1000 tracks ready offline, 85 of
   them in Deep House`) and marks each playlist with how many of its tracks are
   on the phone. Offline it shows the playlists the Mac gave last time, and a
@@ -2256,11 +2261,15 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
 - **Packing for a trip.** Before a flight, on a network that reaches the Mac
   and with rekordbox quit, choose the size in History and press Fill now: it
   deals in fifties and shows `Packing 240 of 1000`, then ends on `Ready
-  offline: 1000 tracks, 450.0 MB, kept by the browser.`, the size counted
-  from the clips and covers stored. When it stopped short it says why: first
+  offline: 1000 tracks, 450.0 MB, kept by the browser. 1.2 GB used of 60.4 GB
+  the browser offers.`, the size counted from the clips and covers stored and
+  the last sentence the browser's own estimate (As many as fit shows `Packing
+  2410, as many as fit`). Stop, shown while it runs, ends the fill and keeps
+  what is packed, saying `Stopped.`. When it stopped short it says why: first
   that the Mac has no more tracks for the source, could not be reached, or
-  refused (such as rekordbox running, in the Mac's own words), or last that
-  the browser refused more space. Keep the app open until Packing gives way
+  refused (such as rekordbox running, in the Mac's own words), that the pack
+  stops there to leave room for your answers, or last that the browser
+  refused more space. Keep the app open until Packing gives way
   to Ready offline. The source sheet's Order row picks Shuffle, Newest
   added or Oldest added; the phone keeps the choice and deals the tracks it
   already holds in that order at once, offline too. Pressing Fill now again asks the Mac again, so after `crate
