@@ -46,6 +46,13 @@ and the legacy interaction switch off, so a read that would prompt answers
 `crate keychain allow`, run by the interpreter that needs it, raises every
 prompt at once at the start of a sitting.
 
+U1052 then found every in place save refused with Security status -50
+(`errSecParam`) on the Mac: keyring's `create_query` turns a Python `str` into
+a CFString, and `SecItemUpdate` takes a value only as CFData. Both saves now
+hand the value over as CFData holding its UTF 8 bytes, made with
+`CFDataCreate` and wrapped as a `c_void_p`, since `create_query` would turn a
+bare `int` address into a CFNumber.
+
 ## Prevention
 
 - Never save a keychain credential through `keyring.set_password` on macOS
@@ -55,6 +62,12 @@ prompt at once at the start of a sitting.
   so a resume after the allow redoes them.
 - A Deny is `CredentialBackendUnavailable`, never `CredentialMissing`, since
   every credential caller reads missing as "not recorded".
+- A value saved through the Security calls is CFData, never a `str`; the
+  double of keyring's bindings refuses any other value with -50, as the real
+  call refused a CFString at sitting 115 (its answer to a CFNumber is
+  unmeasured), so the cloud suite catches the type.
+- A refused save names its Security status in the warning, not the class
+  alone, so a sighting is read from the record.
 - A test of a keychain path binds a double at the Security boundary; the
   autouse keychain fixture switches the seam off, so no test reaches a real
   Mac keychain.

@@ -1,0 +1,83 @@
+name = "u1049"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_recut_ignored"
+description = "clips._cut_all: a recut asked for cuts nothing again"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''        if current and not (recut and is_short(entry)):'''
+new = '''        if current:'''
+
+[[rows]]
+id = "M2_recut_always"
+description = "clips._cut_all: every current clip is cut again on every run"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''        if current and not (recut and is_short(entry)):'''
+new = '''        if current and not is_short(entry):'''
+
+[[rows]]
+id = "M3_failed_recut_forgets"
+description = "clips._cut_all: a failed recut drops the shorter clip of this very file"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''            if entry is not None and not current:'''
+new = '''            if entry is not None:'''
+
+[[rows]]
+id = "M4_whole_is_short"
+description = "clips.is_short: a whole track shorter than a clip counts as short and is recut forever"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''    if not entry or entry.get("rule") == placement.RULE_WHOLE:'''
+new = '''    if not entry:'''
+
+[[rows]]
+id = "M5_short_threshold"
+description = "clips.is_short: the threshold moves past the clip length, so a 45 second clip reads short"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''length < placement.CLIP_SECONDS - 0.5'''
+new = '''length < placement.CLIP_SECONDS + 0.5'''
+
+[[rows]]
+id = "M6_verb_drops_recut"
+description = "clips_cli.swipe_clips: the verb never passes --recut on"
+file = "src/cratekit/swipe/clips_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''say=ctx.progress, recut=args.recut)'''
+new = '''say=ctx.progress, recut=False)'''
+
+[[rows]]
+id = "M7_status_counts_all"
+description = "clips.status: every entry is counted as short"
+file = "src/cratekit/swipe/clips.py"
+surface = "user"
+tests = ["tests/test_swipe_clips.py"]
+old = '''        "short": sum(1 for entry in entries.values() if is_short(entry)),'''
+new = '''        "short": len(entries),'''
+
+[[rows]]
+id = "M8_lead_fourteen"
+description = "clip_start.LEAD_SECONDS: fourteen seconds before the drop instead of fifteen"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py"]
+old = '''LEAD_SECONDS = 15.0'''
+new = '''LEAD_SECONDS = 14.0'''
+
+[[rows]]
+id = "M9_length_thirty"
+description = "clip_start.CLIP_SECONDS: back to thirty seconds"
+file = "src/cratekit/swipe/clip_start.py"
+surface = "user"
+tests = ["tests/test_swipe_clip_start.py", "tests/test_swipe_clips.py"]
+old = '''CLIP_SECONDS = 45.0'''
+new = '''CLIP_SECONDS = 30.0'''

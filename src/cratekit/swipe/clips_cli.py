@@ -2,7 +2,9 @@
 
 ``--playlist ID`` cuts the rows of one playlist, ``--all`` every live row, and
 ``status`` reads what the cache holds. ``--prune`` removes the clips of rows
-no longer in the library. The only other removal is a row whose file changed
+no longer in the library. ``--recut`` cuts again the clips cut shorter than
+clips are cut now, the thirty second clips from before U1049, which are
+otherwise kept and served. The only other removal is a row whose file changed
 and then failed to cut, which loses the clip of the file that was there before.
 
 The order is the guarantee that nothing is made with the DJ volume away: the
@@ -49,6 +51,11 @@ def build(parser, entry) -> None:
     scope.add_argument(
         "--all", action="store_true",
         help="cut a clip for every live row of the library",
+    )
+    parser.add_argument(
+        "--recut", action="store_true",
+        help="cut again every clip cut shorter than clips are cut now (the thirty "
+        "second clips from before U1049); without it they are kept and served",
     )
     parser.add_argument(
         "--prune", action="store_true",
@@ -343,7 +350,7 @@ def swipe_clips(ctx) -> Envelope:
     pruned = clips.prune(folder, live) if args.prune and folder.is_dir() else []
     if args.action == STATUS:
         return _status_envelope(ctx, folder, pruned)
-    report = clips.cut_all(sources, folder, ffmpeg=ffmpeg, say=ctx.progress)
+    report = clips.cut_all(sources, folder, ffmpeg=ffmpeg, say=ctx.progress, recut=args.recut)
     summary: dict[str, Any] = {
         "asked": len(sources),
         "cut": len(report.cut),

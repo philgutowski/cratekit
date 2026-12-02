@@ -25,7 +25,7 @@ from tests._containers import require_ffmpeg
 from tests.cli_drive import drive
 from tests.test_rb_writer_db import _row
 
-#: How far a clip's measured length may stray from thirty seconds: one AAC frame
+#: How far a clip's measured length may stray from its 45 seconds: one AAC frame
 #: of priming at each end is the encoder's, not the cut's.
 LENGTH_SLACK = 0.1
 #: Words no clip may carry in any field of any container, by the beat grid rule.
@@ -109,7 +109,7 @@ def three(tmp_path: Path) -> list[clips.Source]:
 # The cutter.
 
 
-def test_three_tracks_give_three_thirty_second_clips_and_their_covers(tmp_path, three, ffmpeg):
+def test_three_tracks_give_three_45_second_clips_and_their_covers(tmp_path, three, ffmpeg):
     folder = tmp_path / "cache"
     report = clips.cut_all(three, folder, ffmpeg=ffmpeg)
     assert report.cut == ["11", "12", "13"]
@@ -118,9 +118,9 @@ def test_three_tracks_give_three_thirty_second_clips_and_their_covers(tmp_path, 
     index = clips.read_index(folder)
     for row in ("11", "12", "13"):
         clip = folder / f"{row}.m4a"
-        assert abs(_duration(clip) - 30.0) <= LENGTH_SLACK
+        assert abs(_duration(clip) - 45.0) <= LENGTH_SLACK
         assert index[row]["clip"] == f"{row}.m4a"
-        assert index[row]["length"] == 30.0
+        assert index[row]["length"] == 45.0
         assert index[row]["rule"] in ("drop", "loudest")
     for row in ("11", "12"):
         from PIL import Image
@@ -283,6 +283,71 @@ def test_status_counts_and_sizes(tmp_path, three, ffmpeg):
     assert (held["clips"], held["covers"], held["no_cover"]) == (3, 2, 1)
     assert held["clip_bytes"] == sum((folder / f"{r}.m4a").stat().st_size for r in ("11", "12", "13"))
     assert held["cover_bytes"] == sum((folder / f"{r}.jpg").stat().st_size for r in ("11", "12"))
+
+
+def _shorten(folder: Path, rows: tuple[str, ...], length: float = 30.0, rule: str = "drop") -> None:
+    """Mark rows' entries as cut before U1049, at the old length, clips untouched."""
+    entries = clips.read_index(folder)
+    for row in rows:
+        entries[row] = {**entries[row], "length": length, "rule": rule}
+    clips.write_index(folder, entries)
+
+
+def test_a_thirty_second_clip_is_kept_and_served_until_a_recut(tmp_path, three, ffmpeg, monkeypatch):
+    """U1049: clips cut at the old length stay current; only ``recut`` cuts them again."""
+    folder = tmp_path / "cache"
+    clips.cut_all(three, folder, ffmpeg=ffmpeg)
+    _shorten(folder, ("11", "12"))
+    assert clips.status(folder)["short"] == 2
+    with monkeypatch.context() as patched:
+        patched.setattr(clips, "cut", lambda *a, **k: pytest.fail("a kept clip was cut again"))
+        again = clips.cut_all(three, folder, ffmpeg=ffmpeg)
+    assert again.current == ["11", "12", "13"]
+    recut = clips.cut_all(three, folder, ffmpeg=ffmpeg, recut=True)
+    assert (recut.cut, recut.current) == (["11", "12"], ["13"])
+    assert clips.read_index(folder)["11"]["length"] == 45.0
+    assert abs(_duration(folder / "11.m4a") - 45.0) <= LENGTH_SLACK
+    assert clips.status(folder)["short"] == 0
+
+
+def test_a_whole_short_track_is_never_short(tmp_path, ffmpeg, monkeypatch):
+    """A track shorter than a clip is clipped whole and never recut."""
+    source = _tone(tmp_path / "music" / "brief.flac", seconds=20.0)
+    folder = tmp_path / "cache"
+    made = clips.cut_all([clips.Source("5", source)], folder, ffmpeg=ffmpeg)
+    assert made.cut == ["5"] and clips.read_index(folder)["5"]["rule"] == "whole"
+    monkeypatch.setattr(clips, "cut", lambda *a, **k: pytest.fail("a whole track was recut"))
+    assert clips.cut_all([clips.Source("5", source)], folder, ffmpeg=ffmpeg, recut=True).current == ["5"]
+    assert clips.status(folder)["short"] == 0
+
+
+def test_a_recut_that_fails_keeps_the_shorter_clip(tmp_path, three, ffmpeg, monkeypatch):
+    """The shorter clip is this very file's, so a failed recut keeps it."""
+    folder = tmp_path / "cache"
+    clips.cut_all(three, folder, ffmpeg=ffmpeg)
+    _shorten(folder, ("11",))
+
+    def failing(*_a, **_k):
+        raise clips.ClipFailed("no encoder today")
+
+    monkeypatch.setattr(clips, "cut", failing)
+    report = clips.cut_all(three[:1], folder, ffmpeg=ffmpeg, recut=True)
+    assert report.failed == [("11", "no encoder today")]
+    assert clips.read_index(folder)["11"]["length"] == 30.0
+    assert (folder / "11.m4a").is_file()
+
+
+def test_the_verb_recuts_only_when_asked(machine, ffmpeg):
+    code, _document = drive(["swipe", "clips", "--playlist", PLAYLIST_ID])
+    assert code == int(ExitCode.OK)
+    folder = _folder(machine)
+    _shorten(folder, tuple(clips.read_index(folder)))
+    code, document = drive(["swipe", "clips", "--playlist", PLAYLIST_ID])
+    assert document["data"]["summary"]["cut"] == 0
+    assert document["data"]["summary"]["held_short"] == 2
+    code, document = drive(["swipe", "clips", "--playlist", PLAYLIST_ID, "--recut"])
+    assert code == int(ExitCode.OK), document
+    assert (document["data"]["summary"]["cut"], document["data"]["summary"]["held_short"]) == (2, 0)
 
 
 def test_an_unreadable_index_reads_empty():

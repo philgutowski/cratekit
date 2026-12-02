@@ -2677,3 +2677,108 @@ the phone and offers the source sheet. Ledger only.
 **Measured cost.** None on the branch; a later change that breaks one would pass the suite, and Stats would then count a replaced answer, miss a wait's dot, show two times for one apply, or count an older answer.
 
 **Closes when:** `stats_page` or a new scenario drives replace then undo, a refusal with none of this phone's answers waiting, the clock moving before Stats opens, two sent answers of one kind, and a refused Remove. Ledger only.
+
+---
+
+## R-2464. A pack at the margin makes room for a source only until it holds the size, or 100 for As many as fit
+
+**Found:** at the review of #1313, U1047, 2026-12-02.
+
+**The mechanism.** Round one found a pack at the margin dealt nothing for another source. The fix lets a deal at the margin make room, as a full pack does (U1045), while the chosen source holds fewer than the size, or 100 for As many as fit, which has no size of its own. A conservative bound so the pack does not churn its whole content for a source.
+
+**Measured cost.** A playlist chosen on a pack filled to the margin by As many as fit holds up to 100 of its tracks, not as many as the room would hold were the rest let go. Driven by `margin_makes_room`.
+
+**Closes when:** a later card asks for a larger bound. Ledger only.
+
+---
+
+## R-2465. Four U1047 guards kill no scenario, among them the margin's measured track size and its stop when nothing fits
+
+**Found:** at the review of #1313, U1047, 2026-12-02.
+
+**The mechanism.** `fits()` divides the room by the average size of the tracks held, falling back to 450 KB; the margin scenarios use 450 KB clips, so the constant and the measure read alike. The version 3 upgrade writes each row's `answer` as a string and `seq` as a number so the order index holds it; every writer of versions 1 and 2 already did, and the review checked both producers and found no row the repair changes.
+
+A deal bound by the room asks for no more than fits (`roomBound`); since the round one fix stores no more than fits beside what was let go, asking for six only fetches clips it then lets go, so no scenario tells the two apart.
+
+A deal at the margin that loaded tracks, stored none and made no room ends its run (`!fitting && loaded.length`); with it removed the review drove 65 deals in about 3 seconds against clips that fail, but no scenario in the suite reaches it.
+
+**Measured cost.** Maintainer facing: four guards the author could not kill. Nothing a person pays.
+
+**Closes when:** a scenario with clips of another size, or a row with no key, is added. Ledger only.
+
+---
+
+## R-2466. As many as fit holds 1000 in all on a browser that gives no storage estimate
+
+**Found:** at the build of #1313, U1047, 2026-12-02.
+
+**The mechanism.** With no `navigator.storage.estimate`, `fits()` has no margin to read, so As many as fit holds `FIT_FALLBACK`, 1000, the old largest size, across every source. The ready line then names no space. iOS 17 and later give an estimate, so the card's phone never takes this path.
+
+**Measured cost.** Fewer tracks than the phone could keep on such a browser; nothing lost. Driven by `no_estimate_fit` with the estimate removed.
+
+**Closes when:** never needed on a current iPhone. Ledger only.
+
+---
+
+## R-2467. The storage margin binds every pack size, not only As many as fit
+
+**Found:** at the build of #1313, U1047, 2026-12-02.
+
+**The mechanism.** The brief names the margin (the greater of 500 MB and a tenth of the browser's quota) for As many as fit. `pack.js` `fits()` reads it before every deal whatever the size, so a fixed 2000 or 5000 on a phone with little free space stops at the margin with `The pack stops here to leave room for your answers.` A conservative call, so the outbox (U1042) always keeps room.
+
+**Measured cost.** None to answers; a phone short of space holds fewer than the size chosen and says why. Driven by `margin_binds_every_size`.
+
+**Closes when:** Phillip confirms the margin for every size, or asks that a fixed size ignore it. Ledger only.
+
+---
+
+## R-2468. A top up and a playlist count still read every row of the pack
+
+**Found:** at the review of #1313, U1047, 2026-12-02.
+
+**The mechanism.** U1047's order index makes a take walk only the rows it returns and a Whole library count read none. `short()`, `dealOnce` and `makeRoom` still read every row with `getAll` on each deal, and a playlist count walks every unanswered row on the index.
+
+**Measured cost.** Measured by the review in the container's Chromium at 5000 rows: a take 3 to 5 ms, a Whole library count under 1 ms, a playlist count 162 to 177 ms, `short()` 122 to 186 ms per deal. Not measured on an iPhone; a fill of 5000 against the fake ran in under a minute.
+
+**Closes when:** a deal and a playlist count are measured slow on the phone, then the rows store gains a source index. Ledger only.
+
+---
+
+## R-2469. crate swipe clips status --recut is accepted, cuts nothing and says nothing of the flag
+
+**Found:** at the review of #1316, U1049, 2026-12-02.
+
+**The mechanism.** `clips_cli.build` takes `--recut` beside any scope, and
+`status` returns before any cut, so `crate swipe clips status --recut` exits 0
+with the counts and no word that the flag was ignored. `--prune` beside
+`status` behaves the same way by design.
+
+**Measured cost.** Driven in the review: exit 0, `held_short` 2, nothing recut,
+no warning. A person reads `held_short` and can run `--all --recut`; nothing
+is lost.
+
+**Closes when:** `status --recut` is refused or warns. Ledger only.
+
+---
+
+## R-2470. A save whose read back is denied warns with no Security status, and the read's status guard kills no test
+
+**Found:** at the review of #1322, U1052, 2026-12-02.
+
+**The mechanism.** `secrets._mac_save` reads the item back after an update or add. A read back refused with an unknown status now carries `status`, so the warning names it, but the Deny branch of `_mac_read` (-128) raises with no status, and no test fails when the read's `status=status` is removed.
+
+**Measured cost.** Driven in review with a scratch test: a read back of -25293 warns `CredentialBackendUnavailable with Security status -25293`; one of -128 warns the class alone. Whether an attended save can pass the update and then be denied on the read is unmeasured. Wording of one warning; no data is lost.
+
+**Closes when:** the Deny branch carries its status and a test pins the read's status in the warning. Ledger only.
+
+---
+
+## R-2471. The double of keyring's bindings models every Security constant as a string, so a literal where api.k_ belongs passes
+
+**Found:** at the review of #1322, U1052, 2026-12-02.
+
+**The mechanism.** In `tests/test_keychain_approval.py` the double's `k_` returns the constant's name and its `create_query` makes that a `("CFString", name)`, the same as a literal string. Replacing `api.k_("kSecUseAuthenticationUIFail")` with the bare string in `MacSecurity._query` passes all 39 tests. On the Mac it would send a CFString instead of the constant, so an unattended read could prompt. On the base before U1052 as well.
+
+**Measured cost.** Driven in review as a mutation that survives. No code produces the literal; the cost is a guard the cloud suite cannot see.
+
+**Closes when:** the double's `k_` returns a distinct constant object the query keeps apart from a CFString. Ledger only.

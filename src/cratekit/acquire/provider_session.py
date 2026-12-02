@@ -125,8 +125,9 @@ STORE_FAILURES: tuple[type[BaseException], ...] = (
     OSError,
 )
 
-#: The class of each store failure a login met, in order (R-1694). Only appended to,
-#: so the dispatcher diffs it per verb; never the words, written for a person.
+#: The class of each store failure a login met, with its Security status when one
+#: refused it (U1052), in order (R-1694). Only appended to, so the dispatcher diffs
+#: it per verb; never the words, written for a person.
 _UNSTORED: list[str] = []
 
 
@@ -137,6 +138,14 @@ def importable(module: str) -> bool:
     except ImportError:
         return False
     return True
+
+
+def failure_label(exc: BaseException) -> str:
+    """A store failure as a warning names it: its class, and the keychain's
+    Security status when one refused it (U1052), never its words."""
+    status = getattr(exc, "status", None)
+    name = type(exc).__name__
+    return name if status is None else f"{name} with Security status {status}"
 
 
 def unstored() -> tuple[str, ...]:
@@ -295,7 +304,7 @@ def _login(name: str, gate: provider_gate.Gate) -> tuple[Any, dict]:
             except OSError as exc:
                 failed.append(exc)
     if failed:
-        _UNSTORED.extend(type(exc).__name__ for exc in failed)
+        _UNSTORED.extend(failure_label(exc) for exc in failed)
         return client, stored
     return client, refreshed
 
@@ -547,7 +556,7 @@ __all__ = [
     "CATALOGUE_TRANSPORT_FACTORY", "CLIENT_FACTORY", "HeldSession", "JSON", "REJECTED_STATUSES",
     "SESSION_FIELDS", "SESSION_REFUSED_STATUSES", "TOML", "Codec", "ProviderUnavailable",
     "SessionScope", "SESSION_NOT_STORED", "SESSION_PREFIX", "STORE_FAILURES", "answered_status",
-    "captured", "catalogue_client", "client_session", "drop", "failure_links", "forget", "held",
-    "hold_to",
+    "captured", "catalogue_client", "client_session", "drop", "failure_label", "failure_links",
+    "forget", "held", "hold_to",
     "materialised_session", "session_for", "sweep_orphans", "unstored", "write_back",
 ]

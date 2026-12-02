@@ -8,8 +8,9 @@
 // One pack serves every source (U1045): a track belongs to Whole library always,
 // and to a playlist when it was dealt from it or the Mac's playlist tree names it
 // a member, so choosing a playlist offline shows the tracks of it the phone holds.
-// Choosing another source lets nothing go; only a deal for a full pack makes room,
-// letting go the oldest unanswered tracks outside the chosen source.
+// Choosing another source lets nothing go; only a deal for a full pack, or one at
+// the margin the pack leaves the answers (U1047), makes room, letting go the
+// oldest unanswered tracks outside the chosen source.
 
 import * as api from "./api.js";
 
@@ -21,8 +22,21 @@ export const DEAL_SIZE = 6;
 export const RELEASED_MAX = 1000;
 /** How many one deal asks for while Fill now packs for a trip: the contract's largest. */
 export const FILL_DEAL_SIZE = 50;
-/** The sizes the History sheet offers; a thousand clips are about 450 MB. */
-export const PACK_SIZES = [100, 300, 600, 1000];
+/** The sizes the History sheet offers; a thousand clips are about 450 MB at
+ * thirty seconds, about 630 MB at 45 (U1049). */
+export const PACK_SIZES = [100, 300, 600, 1000, 2000, 5000];
+/** The setting that fills until the browser's estimate reaches the margin (U1047). */
+export const FIT = "fit";
+/** What "As many as fit" holds where the browser gives no estimate: the old largest. */
+export const FIT_FALLBACK = 1000;
+/** As many as fit has no size of its own: the margin or the Mac's end stops it. */
+const FIT_CEILING = 1e6;
+/** The space the pack always leaves the origin, so the outbox's answers (U1042)
+ * have room: the greater of this and MARGIN_SHARE of the browser's quota. */
+export const MARGIN_BYTES = 500e6;
+export const MARGIN_SHARE = 0.1;
+/** A track's clip and cover, counted before any is held to measure by. */
+const TRACK_BYTES = 450e3;
 /** Where the chosen size is kept; app.js writes it, this file only reads it. */
 export const SIZE_KEY = "swipe.packSize";
 /** The orders the deck may take (U1046): the Mac's shuffle, or by the day added. */
@@ -35,9 +49,14 @@ export const READ_BACK = new Set(["recorded", "already recorded"]);
 const DB_NAME = "swipe-pack";
 const STORE = "tracks";
 // The clips and covers, apart from the rows (version 2, U1022): every count and
-// deal reads the rows, and a thousand clips read with them would be 450 MB.
+// deal reads the rows, and a thousand clips read with them would be 450 MB at
+// thirty seconds, 630 MB at 45 (U1049).
 const MEDIA = "media";
-const VERSION = 2;
+// The unanswered rows in arrival order (version 3, U1047): a take walks it and
+// reads only the rows it returns, a count reads no row at all.
+const ORDER = "order";
+const VERSION = 3;
+const UNANSWERED = () => IDBKeyRange.bound(["", -Infinity], ["", Infinity]);
 
 function done(request) {
   return new Promise((resolve, reject) => {
@@ -46,11 +65,34 @@ function done(request) {
   });
 }
 
-/** The size the phone's setting asks for, or the default. */
+/** The phone's setting: a size, or FIT. */
+export function wantedSetting() {
+  let held = "";
+  try { held = localStorage.getItem(SIZE_KEY) || ""; } catch { /* the default */ }
+  if (held === FIT) return FIT;
+  const size = Number(held);
+  return Number.isInteger(size) && size > 0 ? size : PACK_SIZE;
+}
+
+/** The size the phone's setting asks for, or the default; as many as fit asks
+ * for no size, the margin stopping it. */
 export function wantedSize() {
-  let held = 0;
-  try { held = Number(localStorage.getItem(SIZE_KEY) || 0); } catch { /* the default */ }
-  return Number.isInteger(held) && held > 0 ? held : PACK_SIZE;
+  const setting = wantedSetting();
+  return setting === FIT ? FIT_CEILING : setting;
+}
+
+/** What the browser says the origin uses and may use, with the margin the pack
+ * leaves, or null when it says nothing usable. */
+export async function room() {
+  const storage = navigator.storage;
+  if (!storage || !storage.estimate) return null;
+  try {
+    const { usage, quota } = await storage.estimate();
+    if (!Number.isFinite(usage) || !Number.isFinite(quota) || quota <= 0) return null;
+    return { usage, quota, margin: Math.max(MARGIN_BYTES, quota * MARGIN_SHARE) };
+  } catch {
+    return null;
+  }
 }
 
 /** The order the phone's setting asks for, or the shuffle. */
@@ -81,6 +123,14 @@ export class Pack {
     // Set when the browser refused space even after room was made (U1045).
     this.roomRefused = false;
     this.run = null;
+    // Set by the last reading of the room: the margin left no space for a track.
+    this.atMargin = false;
+    // Set when the room, not the size, bounds the next deal.
+    this.roomBound = false;
+    // How many tracks the last reading of the room had space for, null with no reading.
+    this.roomFit = null;
+    // Set by Stop while Fill now runs (U1047).
+    this.halted = false;
     this.exhausted = new Set();
     this.seq = Date.now();
     // Tracks swiped whose mark is not yet written: kept out of the deck at once,
@@ -180,10 +230,26 @@ export class Pack {
   /** Unanswered tracks of this source in the order the setting asks (U1046), first
    * dealt first for the shuffle, not in `held`, with their media in memory. */
   async take(source, held, limit) {
-    const rows = ordered((await this.rows())
-      .filter((row) => this.holds(source, row) && !row.answer && !held.has(row.content_id)
-        && !this.gone.has(row.content_id)), wantedOrder())
-      .slice(0, limit);
+    let rows = [];
+    if (limit > 0) {
+      // Walked in arrival order on the index (U1047): the shuffle ends at the last
+      // row taken, an order by day added reads every unanswered row and sorts them.
+      const order = wantedOrder();
+      const all = order === "newest" || order === "oldest";
+      const db = await this.open();
+      await new Promise((resolve, reject) => {
+        const cursor = db.transaction(STORE).objectStore(STORE).index(ORDER).openCursor(UNANSWERED());
+        cursor.onerror = () => reject(cursor.error);
+        cursor.onsuccess = () => {
+          const at = cursor.result;
+          if (!at) { resolve(); return; }
+          const row = at.value;
+          if (this.holds(source, row) && !held.has(row.content_id) && !this.gone.has(row.content_id)) rows.push(row);
+          if (!all && rows.length >= limit) resolve(); else at.continue();
+        };
+      });
+      rows = ordered(rows, order).slice(0, limit);
+    }
     if (!rows.length) return [];
     // Only the clips taken are read, never the whole pack's.
     const db = await this.open();
@@ -204,13 +270,32 @@ export class Pack {
   }
 
   async unanswered(source) {
-    return (await this.rows()).filter((row) => this.holds(source, row) && !row.answer).length;
+    return (await this.counts([source])).get(source);
   }
 
-  /** How many unanswered tracks each of these sources holds, read in one pass. */
+  /** How many unanswered tracks each of these sources holds, read in one pass on
+   * the index: Whole library is counted without reading a row (U1047). */
   async counts(sources) {
-    const rows = (await this.rows()).filter((row) => !row.answer);
-    return new Map(sources.map((source) => [source, rows.filter((row) => this.holds(source, row)).length]));
+    const db = await this.open();
+    const index = db.transaction(STORE).objectStore(STORE).index(ORDER);
+    const whole = done(index.count(UNANSWERED()));
+    let rows = [];
+    if (sources.some((source) => source !== "")) {
+      rows = await new Promise((resolve, reject) => {
+        const found = [];
+        const cursor = index.openCursor(UNANSWERED());
+        cursor.onerror = () => reject(cursor.error);
+        cursor.onsuccess = () => {
+          const at = cursor.result;
+          if (!at) { resolve(found); return; }
+          found.push({ source: at.value.source, content_id: at.value.content_id });
+          at.continue();
+        };
+      });
+    }
+    const all = await whole;
+    return new Map(sources.map((source) => [source,
+      source === "" ? all : rows.filter((row) => this.holds(source, row)).length]));
   }
 
   /** A swipe was given: the track leaves the deck, its clip stays until read back. */
@@ -230,7 +315,9 @@ export class Pack {
   readBack(results) {
     const held = new Set((results || []).filter((r) => READ_BACK.has(r.outcome)).map((r) => String(r.id)));
     if (!held.size) return Promise.resolve(0);
-    return this.update((row) => row.answer && held.has(row.answer), () => null);
+    // A pack that stopped at the margin has room again: the deck deals once more (U1047).
+    return this.update((row) => row.answer && held.has(row.answer), () => null)
+      .then((gone) => { if (gone && this.atMargin) this.onChange(); return gone; });
   }
 
   /** A row marked with an answer the outbox no longer holds was read back, or its
@@ -254,7 +341,9 @@ export class Pack {
     const all = await this.rows();
     const rows = all.filter((row) => !row.answer);
     // A refused browser counts every row it stores, answered ones too.
-    const over = Math.max(rows.length + count - this.size(), this.cap ? all.length + count - this.cap : 0);
+    // At the margin (U1047), the tracks that do not fit go too.
+    const tight = this.roomFit === null ? 0 : count - Math.max(0, this.roomFit);
+    const over = Math.max(rows.length + count - this.size(), this.cap ? all.length + count - this.cap : 0, tight);
     if (over <= 0) return 0;
     const shown = this.showing();
     const go = new Set(rows.filter((row) => !this.holds(source, row) && !shown.has(row.content_id))
@@ -280,6 +369,8 @@ export class Pack {
       kept: Boolean(kept),
       size: this.size(),
       refused: Boolean(this.cap),
+      // What the browser says, or null when it says nothing (U1047).
+      room: await room(),
     };
   }
 
@@ -301,16 +392,25 @@ export class Pack {
   async fill(source, onProgress = () => {}) {
     // A press asks the Mac again: it may have cut more clips since it last had none.
     this.exhausted.delete(source);
+    this.halted = false;
     for (;;) {
       const result = await this.topUp(source, FILL_DEAL_SIZE);
       const held = await this.unanswered(source).catch(() => 0);
       onProgress(held);
+      if (this.halted) return { held, stop: "stopped" };
       if (result.added) continue;
       if (result.error) return { held, stop: "error", error: result.error };
       if (this.cap) return { held, stop: "refused" };
+      if (this.atMargin) return { held, stop: "room" };
       if (result.exhausted || this.exhausted.has(source)) return { held, stop: "exhausted" };
       return { held, stop: "full" };
     }
+  }
+
+  /** Stop, while Fill now runs: the deal in flight is let go, what is held stays. */
+  halt() {
+    this.halted = true;
+    if (this.run) this.run.stop = true;
   }
 
   start(source) {
@@ -329,7 +429,7 @@ export class Pack {
         let short;
         while (!run.stop && !this.exhausted.has(source) && (short = await this.short(source)) > 0) {
           // A fill's fifty shrinks to what the pack is short of, never below an ordinary deal.
-          const added = await this.dealOnce(source, run, Math.min(run.count, Math.max(short, DEAL_SIZE)));
+          const added = await this.dealOnce(source, run, Math.min(run.count, this.roomBound ? short : Math.max(short, DEAL_SIZE)));
           tell({ added, exhausted: this.exhausted.has(source) });
           if (added) this.onChange();
         }
@@ -351,7 +451,43 @@ export class Pack {
     // Once room made was refused, a capped pack deals no more until the app opens again.
     if (this.cap && rows.length >= this.cap
       && (this.roomRefused || !rows.some((row) => !row.answer && !this.holds(source, row)))) return 0;
-    return Math.max(0, this.size() - rows.filter((row) => this.holds(source, row) && !row.answer).length);
+    const holding = rows.filter((row) => this.holds(source, row) && !row.answer).length;
+    return this.fits(source, Math.max(0, this.size() - holding), rows, holding);
+  }
+
+  /** At most `short`, and no more than the browser's estimate holds above the
+   * margin, for every size: the answers keep their room (U1047). With no estimate
+   * as many as fit holds FIT_FALLBACK in all. A pack at the margin still deals
+   * for a source holding less than an ordinary pack, making room as a full pack
+   * does (U1045), so another source never waits on a deal that cannot come. */
+  async fits(source, short, rows, holding) {
+    this.atMargin = false;
+    this.roomBound = false;
+    this.roomFit = null;
+    if (!short) return 0;
+    const space = await room();
+    let fit;
+    if (space) {
+      const held = rows.filter((row) => row.bytes > 0);
+      const each = held.length ? held.reduce((sum, row) => sum + row.bytes, 0) / held.length : TRACK_BYTES;
+      fit = Math.floor((space.quota - space.usage - space.margin) / Math.max(each, 1));
+    } else if (wantedSetting() === FIT) {
+      fit = FIT_FALLBACK - rows.filter((row) => !row.answer).length;
+    } else {
+      return short;
+    }
+    this.roomFit = fit;
+    if (fit >= 1) {
+      // Bound by the room, a deal asks for no more than fits, not an ordinary deal's six.
+      this.roomBound = fit < short;
+      return Math.min(short, fit);
+    }
+    const shown = this.showing();
+    const spare = rows.some((row) => !row.answer && !this.holds(source, row) && !shown.has(row.content_id));
+    const want = Math.max(0, (wantedSetting() === FIT ? PACK_SIZE : this.size()) - holding);
+    if (spare && want) return Math.min(short, want);
+    this.atMargin = true;
+    return 0;
   }
 
   async dealOnce(source, run, count) {
@@ -384,8 +520,10 @@ export class Pack {
     const before = (await this.rows()).length;
     let made = !run.stop && loaded.length && !this.cap ? await this.makeRoom(source, loaded.length) : 0;
     let added = 0;
+    // A deal reading the room stores no more than fits beside what was let go (U1047).
+    const fitting = this.roomFit === null || this.cap ? Infinity : Math.max(0, this.roomFit) + made;
     for (const [at, row] of loaded.entries()) {
-      if (run.stop) { this.released.add(row.row.content_id); continue; }
+      if (run.stop || added >= fitting) { this.released.add(row.row.content_id); continue; }
       this.released.delete(row.row.content_id);
       if (this.cap) made += await this.makeRoom(source, 1);
       try {
@@ -405,7 +543,10 @@ export class Pack {
       }
       added += 1;
     }
-    if (!added && !run.stop) {
+    // Tracks loaded, none fitted and no room could be made: the run ends here,
+    // never dealing again for nothing. A deal whose clips all failed is the error.
+    if (!added && !run.stop && !fitting && loaded.length) { this.atMargin = true; run.stop = true; }
+    if (!added && !run.stop && (fitting || !loaded.length)) {
       throw new api.ApiError(0, "clips", "The Mac dealt tracks whose clips would not load.");
     }
     return added;
@@ -436,26 +577,31 @@ async function fetchRow(track, source, seq) {
 }
 
 /** Version 2 keeps the clips and covers in their own store: a pack held under
- * version 1 is moved across in the upgrade, so no dealt track is lost. */
+ * version 1 is moved across in the upgrade, so no dealt track is lost. Version 3
+ * adds the order index (U1047), every row kept, its answer and arrival made keys
+ * the index can hold. */
 function upgrade(db, tx, from) {
   if (from < 1) db.createObjectStore(STORE, { keyPath: "content_id" });
-  if (from < 2) {
-    const media = db.createObjectStore(MEDIA, { keyPath: "content_id" });
-    if (from < 1) return;
-    const cursor = tx.objectStore(STORE).openCursor();
-    cursor.onsuccess = () => {
-      const at = cursor.result;
-      if (!at) return;
-      const { clip, cover, ...row } = at.value;
-      if (clip) {
-        media.put({ content_id: row.content_id, clip, cover: cover || null });
-        at.update({ ...row, bytes: clip.bytes.byteLength + (cover ? cover.bytes.byteLength : 0) });
-      } else {
-        at.delete();
-      }
-      at.continue();
-    };
-  }
+  const media = from < 2 ? db.createObjectStore(MEDIA, { keyPath: "content_id" }) : tx.objectStore(MEDIA);
+  const store = tx.objectStore(STORE);
+  if (from < 3) store.createIndex(ORDER, ["answer", "seq"]);
+  if (from < 1) return;
+  const cursor = store.openCursor();
+  cursor.onsuccess = () => {
+    const at = cursor.result;
+    if (!at) return;
+    let row = at.value;
+    if (from < 2) {
+      const { clip, cover, ...rest } = row;
+      if (!clip) { at.delete(); at.continue(); return; }
+      media.put({ content_id: rest.content_id, clip, cover: cover || null });
+      row = { ...rest, bytes: clip.bytes.byteLength + (cover ? cover.bytes.byteLength : 0) };
+    }
+    const answer = typeof row.answer === "string" ? row.answer : String(row.answer || "");
+    const seq = Number.isFinite(row.seq) ? row.seq : 0;
+    at.update({ ...row, answer, seq });
+    at.continue();
+  };
 }
 
 async function bytesOf(blob) {
