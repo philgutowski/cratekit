@@ -581,3 +581,12 @@ def test_holding_names_each_phones_unanswered_unexpired_deals(held):
     _record(held, _answer("a", "skip", phone="phone-a", content_id="101"))
     found = deck.holding(store.history(held), store.dealt(held), now=NOW)
     assert found == {"phone-a": frozenset({"102"})}
+
+
+def test_a_row_held_by_one_phone_and_answered_on_another_is_dealt_last(held):
+    """Held outranks answered elsewhere: the row another phone still holds comes last."""
+    _dealt_to(held, "phone-a", ["101"], count=1)
+    _record(held, _answer("a", "like", phone="phone-c", content_id="101"),
+            _answer("b", "like", phone="phone-c", content_id="102"))
+    for seed in range(8):
+        assert _order(held, "phone-b", rows=["101", "102", "103"], seed=seed) == ["103", "102", "101"]
