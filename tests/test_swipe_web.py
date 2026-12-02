@@ -264,6 +264,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "top_inset",
         # U1043: the top bar above the glow.
         "topbar_above_glow",
+        # U1044: the top controls float as glass over a blurred veil.
+        "floating_glass",
         # U1010: the counts and one Approve.
         "phone_approval",
         # U1027: a switch while a deal is in flight releases what it brought.
@@ -322,10 +324,25 @@ def test_the_glow_is_unfiltered_and_the_cache_moved_for_u1043() -> None:
     glow = css.split("\n#app::before {", 1)[1].split("}", 1)[0]
     assert "filter" not in glow and "radial-gradient(" in glow
     bar = css.split("\n.topbar {", 1)[1].split("}", 1)[0]
-    assert "position: relative;" in bar and "z-index: 1;" in bar
+    assert "position: relative;" in bar and "z-index: 3;" in bar
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 9
+
+
+def test_the_top_controls_are_glass_and_the_cache_moved_for_u1044() -> None:
+    """U1044: the glass and the veils are declared, the veil is never fixed, and the installed app updates.
+
+    The behaviour is held by the browser scenario ``floating_glass``.
+    """
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    glass = css.split("\n.mark, .source, .icon, .close, .sheet-head h2 {", 1)[1].split("}", 1)[0]
+    assert "backdrop-filter: blur(" in glass and "background: var(--glass);" in glass
+    veil = css.split("\n.topbar::before, .sheet::before {", 1)[1].split("}", 1)[0]
+    assert "position: absolute;" in veil and "fixed" not in veil and "pointer-events: none;" in veil
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 10
 
 
 def test_the_frame_takes_the_screen_only_in_an_iphones_home_screen_app() -> None:

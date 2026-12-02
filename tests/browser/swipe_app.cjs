@@ -2280,6 +2280,123 @@ const scenarios = {
     return null;
   },
 
+  async floating_glass(browser) {
+    // U1044: the top controls are glass buttons over a soft veil reaching the
+    // screen's top edge, a card dragged up passes under them, and each sheet's
+    // list scrolls under its floating header; in a Safari tab, the Home Screen
+    // app and Chromium, light and dark.
+    const cases = [
+      { css: webkitCss("browser"), label: "Safari tab", insetTop: 0, top: 62 },
+      { css: webkitCss("standalone"), label: "Home Screen app", insetTop: 59, top: 59 },
+      { css: null, label: "Chromium", insetTop: null, top: 0 },
+    ];
+    const glassOf = (selectors) => selectors.map((s) => {
+      const el = document.querySelector(s);
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      const tail = style.backgroundColor.match(/\/\s*([\d.]+)\s*\)$/) || style.backgroundColor.match(/^rgba\(.*,\s*([\d.]+)\)$/);
+      return { s, backdrop: style.backdropFilter || style.webkitBackdropFilter || "none",
+        alpha: tail ? Number(tail[1]) : 1, w: box.width, h: box.height, edge: style.borderTopStyle };
+    });
+    const checkGlass = (rows, label) => {
+      for (const row of rows) {
+        assert.match(row.backdrop, /blur\(/, `${row.s} blurs what is behind it in ${label}`);
+        assert.ok(row.alpha > 0.2 && row.alpha < 0.95, `${row.s} is translucent in ${label}, alpha ${row.alpha}`);
+        assert.equal(row.edge, "solid", `${row.s} has its light edge in ${label}`);
+        assert.ok(row.h >= 40 && row.w >= 40, `${row.s} is at least 40 px in ${label}, ${row.w} by ${row.h}`);
+      }
+    };
+    for (const scheme of ["light", "dark"]) {
+      for (const one of cases) {
+        const label = `${one.label}, ${scheme}`;
+        const fake = new Fake({ css: one.css });
+        const page = await open(browser, fake, { scheme, insetTop: one.insetTop });
+        await startDeck(page);
+        await loaded(page, fake, 3);
+        checkGlass(await page.evaluate(glassOf, [".mark", "#source-button", "#pause-button", "#history-button"]), label);
+        const veil = await page.evaluate(() => {
+          const bar = document.querySelector(".topbar");
+          const style = getComputedStyle(bar, "::before");
+          const top = bar.getBoundingClientRect().top;
+          return { position: style.position, backdrop: style.backdropFilter || style.webkitBackdropFilter || "none",
+            reach: top + parseFloat(style.top), bottom: top + parseFloat(style.height) + parseFloat(style.top),
+            barTop: top, barBottom: bar.getBoundingClientRect().bottom, pointer: style.pointerEvents };
+        });
+        assert.equal(veil.barTop, one.top, `the top bar keeps its place in ${label}`);
+        assert.equal(veil.position, "absolute", `the veil is absolute, never fixed, in ${label}`);
+        assert.match(veil.backdrop, /blur\(/, `the veil blurs what passes under it in ${label}`);
+        assert.ok(veil.reach <= 0.5, `the veil reaches the screen's top edge in ${label}, ${veil.reach}`);
+        assert.ok(veil.bottom >= veil.barBottom, `the veil reaches below the controls in ${label}`);
+        assert.equal(veil.pointer, "none", `the veil takes no touches in ${label}`);
+
+        // A card dragged up passes under the controls, then springs back.
+        const before = await page.evaluate(() => {
+          const card = document.querySelector("#card").getBoundingClientRect();
+          const button = document.querySelector("#source-button").getBoundingClientRect();
+          return { x: card.x + card.width / 2, y: card.y + card.height / 2, lift: card.top - button.top + 12,
+            hx: button.x + button.width / 2, hy: button.y + button.height / 2 };
+        });
+        await page.mouse.move(before.x, before.y);
+        await page.mouse.down();
+        for (let i = 1; i <= 8; i += 1) await page.mouse.move(before.x, before.y - (before.lift * i) / 8);
+        const under = await page.evaluate(([x, y]) => {
+          const card = document.querySelector("#card").getBoundingClientRect();
+          const hit = document.elementFromPoint(x, y);
+          return { covered: card.top < y && card.left < x && card.right > x, onBar: !!hit && !!hit.closest(".topbar") };
+        }, [before.hx, before.hy]);
+        assert.ok(under.covered, `the dragged card reaches the source picker in ${label}`);
+        assert.ok(under.onBar, `the source picker stays above a dragged card in ${label}`);
+        if (one.label !== "Chromium") await shot(page, `glass-drag-${one.label === "Safari tab" ? "tab" : "app"}-${scheme}`);
+        for (let i = 7; i >= 0; i -= 1) await page.mouse.move(before.x, before.y - (before.lift * i) / 8);
+        await page.mouse.up();
+        if (one.label !== "Chromium") await shot(page, `glass-deck-${one.label === "Safari tab" ? "tab" : "app"}-${scheme}`);
+
+        // The history sheet: the body scrolls from the sheet's top, under a floating head.
+        await page.click("#history-button");
+        await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "history");
+        await page.waitForTimeout(300);
+        checkGlass(await page.evaluate(glassOf, ["#screen-history .close", "#history-title"]), `${label}, history`);
+        const sheet = await page.evaluate(() => {
+          const root = document.querySelector("#screen-history");
+          const head = root.querySelector(".sheet-head").getBoundingClientRect();
+          const body = root.querySelector(".sheet-body");
+          const first = body.firstElementChild.getBoundingClientRect();
+          const veil = getComputedStyle(root, "::before");
+          return { sheetTop: root.getBoundingClientRect().top, bodyTop: body.getBoundingClientRect().top,
+            headTop: head.top, headBottom: head.bottom, firstTop: first.top,
+            veil: veil.backdropFilter || veil.webkitBackdropFilter || "none", veilPosition: veil.position };
+        });
+        assert.equal(sheet.bodyTop, sheet.sheetTop, `the list scrolls from the sheet's top in ${label}`);
+        assert.equal(sheet.headTop, one.top, `the sheet's head floats at the top inset in ${label}`);
+        assert.ok(sheet.firstTop >= sheet.headBottom, `at rest the first row starts below the head in ${label}`);
+        assert.match(sheet.veil, /blur\(/, `the sheet's veil blurs the list under it in ${label}`);
+        assert.equal(sheet.veilPosition, "absolute", `the sheet's veil is absolute in ${label}`);
+        if (one.label !== "Chromium") await shot(page, `glass-history-${one.label === "Safari tab" ? "tab" : "app"}-${scheme}`);
+        const scrolled = await page.evaluate(() => {
+          const root = document.querySelector("#screen-history");
+          const body = root.querySelector(".sheet-body");
+          const filler = document.createElement("div");
+          filler.id = "u1044-filler";
+          filler.style.height = "2000px";
+          filler.style.background = "repeating-linear-gradient(#d9822b 0 24px, transparent 24px 48px)";
+          body.prepend(filler);
+          body.scrollTop = 400;
+          const head = root.querySelector(".sheet-head").getBoundingClientRect();
+          const title = root.querySelector("h2").getBoundingClientRect();
+          const close = root.querySelector(".close").getBoundingClientRect();
+          const stack = document.elementsFromPoint((title.right + close.left) / 2, head.top + head.height / 2);
+          return { under: stack.some((el) => el.id === "u1044-filler"), scrollTop: body.scrollTop };
+        });
+        assert.ok(scrolled.scrollTop > 0, `the history sheet scrolls in ${label}`);
+        assert.ok(scrolled.under, `a scrolled list passes under the sheet's head in ${label}`);
+        if (one.label !== "Chromium") await shot(page, `glass-scrolled-${one.label === "Safari tab" ? "tab" : "app"}-${scheme}`);
+        assert.deepEqual(page.errors, [], `no script error in ${label}`);
+        await page.close();
+      }
+    }
+    return null;
+  },
+
   async screens(browser) {
     // A screenshot of each screen at a common iPhone width, for the record.
     for (const scheme of ["light", "dark"]) {
