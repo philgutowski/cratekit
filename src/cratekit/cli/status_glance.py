@@ -38,7 +38,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from cratekit.cli import gates, registry
+from cratekit.cli import gate_names, gates, registry
 from cratekit.core import backup_facts, config, jobs, preflight, processes, session_ack
 
 #: The glance's shape version, bumped only when a key changes meaning or goes.
@@ -197,6 +197,8 @@ def _gate_item(
         "writes_database": gates.writes_the_database(state.verb),
         "since": _iso(gates.idle_since(state, path)),
         "old": aged is not None and aged.retirable,
+        # Its plain name for the menu (U1041), null for a gate no verb declares.
+        "title": gate_names.plain_name(state.open_gate),
     }
 
 

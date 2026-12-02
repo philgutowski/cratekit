@@ -21,6 +21,7 @@ struct CratekitBarApp: App {
     @StateObject private var gate = GateModel()
     @StateObject private var swipe = SwipeModel()
     @StateObject private var stuck: SwipeStuckModel
+    @StateObject private var detail = DetailModel()
 
     init() {
         let sync = SyncModel()
@@ -35,11 +36,18 @@ struct CratekitBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenuView(model: model, sync: sync, gate: gate, swipe: swipe, stuck: stuck)
+            StatusMenuView(model: model, sync: sync, gate: gate, swipe: swipe, stuck: stuck, detail: detail)
         } label: {
-            Image(systemName: model.icon.symbolName)
-                .accessibilityLabel(model.icon.label)
-                .help(model.icon.label)
+            let summary = model.summary(phones: swipe.facts, sync: sync)
+            HStack(spacing: 2) {
+                Image(systemName: summary.symbolName)
+                if let badge = summary.badge { Text(badge) }
+            }
+            .accessibilityLabel(summary.label)
+            .help(summary.label)
+        }
+        Window("Cratekit", id: DetailModel.windowId) {
+            DetailView(detail: detail, status: model, sync: sync, swipe: swipe, stuck: stuck, gate: gate)
         }
         Window("Cratekit gate", id: GateModel.windowId) {
             GateView(gate: gate, status: model, sync: sync)
@@ -63,8 +71,14 @@ final class StatusModel: ObservableObject {
     private var ticking: Task<Void, Never>?
     private var menuOpens: NSObjectProtocol?
 
-    var icon: StatusIcon { StatusIcon(state) }
-    var lines: [MenuLine] { StatusMenu.lines(for: state) }
+    /// The menu's summary, the app's own pass and its acknowledgment folded in.
+    func summary(phones: PhoneFacts, sync: SyncModel) -> MenuSummary {
+        var pending: [MenuAction] = []
+        if case .some(.atAcknowledgment(_, _, let passRun)) = sync.ending {
+            pending.append(MenuAction("Acknowledge the backup...", .acknowledgment(passRun: passRun)))
+        }
+        return MenuSummary.of(state, phones: phones, syncRunning: sync.phase.isRunning, pending: pending)
+    }
     /// Each phone's answers waiting, or why they could not be read: a failed
     /// status call is said, never shown as not read yet.
     var swipeWaiting: Readable<SwipeFacts>? {
@@ -139,44 +153,61 @@ final class SyncModel: ObservableObject {
     }
 }
 
-/// The menu: the status lines, a button per waiting gate, Sync, the swipe
-/// menu, then Refresh and Quit.
+/// The menu (U1041): a plain verdict, up to three things that need Phillip,
+/// one line each for the library, sync and the phones, the night pass when it
+/// stopped, older gates in a submenu, then the Cratekit window, Refresh and
+/// Quit. Every detail, ids included, is in the window.
 struct StatusMenuView: View {
     @ObservedObject var model: StatusModel
     @ObservedObject var sync: SyncModel
     @ObservedObject var gate: GateModel
     @ObservedObject var swipe: SwipeModel
     @ObservedObject var stuck: SwipeStuckModel
+    @ObservedObject var detail: DetailModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        MenuLinesView(lines: model.lines)
-        MenuLinesView(lines: stuck.lines)
-        ForEach(waitingGates, id: \.runId) { one in
-            Button("Answer \(one.verb) at \(one.gate)...") { show { gate.open(run: one.runId) } }
+        let summary = model.summary(phones: swipe.facts, sync: sync)
+        Text(summary.verdict).bold()
+        ForEach(Array(summary.needsYou.enumerated()), id: \.offset) { _, action in
+            Button(action.title) { act(action.target) }
         }
         Divider()
-        let availability = SyncAvailability.of(model.state)
-        Button(sync.phase.isRunning ? "Sync is running" : "Sync") {
-            sync.start(availability, status: model)
+        Text(summary.library)
+        Button(summary.sync) {
+            sync.start(SyncAvailability.of(model.state), status: model)
         }
         // Held while the app's own swipe apply runs, as that apply holds for a pass.
-        .disabled(sync.phase.isRunning || stuck.applying || availability.reason != nil)
-        if !sync.phase.isRunning, let reason = availability.reason {
-            Text(reason)
+        .disabled(!summary.syncEnabled || stuck.applying)
+        Menu(summary.phones) {
+            if let address = summary.phoneAddress {
+                Button("Copy phone address") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(address, forType: .string)
+                }
+                Divider()
+            }
+            SwipeMenuView(model: swipe, waiting: model.swipeWaiting)
         }
-        MenuLinesView(lines: sync.lines)
-        switch sync.ending {
-        case .some(.atGate(_, let run, _, _)):
-            Button("Answer the landing gate...") { show { gate.open(run: run) } }
-        case .some(.atAcknowledgment(_, _, let passRun)):
-            Button("Acknowledge the backup...") { show { gate.openAcknowledgment(passRun: passRun) } }
-        default:
-            EmptyView()
+        if let night = summary.night {
+            Menu(night.title) {
+                Button("Show what to do...") { act(night.target) }
+            }
+        }
+        if !summary.older.isEmpty {
+            Menu(MenuSummary.olderTitle(summary.older.count)) {
+                ForEach(summary.older, id: \.runId) { older in
+                    Menu(older.title) {
+                        Button("Open...") { act(.gate(runId: older.runId)) }
+                        if older.dismissable {
+                            Button("Dismiss...") { detail.dismiss(older, status: model) }
+                        }
+                    }
+                }
+            }
         }
         Divider()
-        SwipeMenuView(model: swipe, waiting: model.swipeWaiting)
-        Divider()
+        Button("Open Cratekit...") { act(.window(.needsYou)) }
         Button("Refresh") {
             Task { await model.refresh() }
         }
@@ -186,22 +217,19 @@ struct StatusMenuView: View {
         }
         .keyboardShortcut("q")
     }
-}
 
-extension StatusMenuView {
-    /// The gates the glance lists as waiting, each opened in the gate window.
-    var waitingGates: [WaitingGate] {
-        guard case .value(let items)? = model.state.current?.glance.gates else { return [] }
-        return items.compactMap { item in
-            if case .gate(let one) = item { return one }
-            return nil
+    func act(_ target: MenuTarget) {
+        switch target {
+        case .gate(let run):
+            gate.open(run: run)
+            openWindow(id: GateModel.windowId)
+        case .acknowledgment(let passRun):
+            gate.openAcknowledgment(passRun: passRun)
+            openWindow(id: GateModel.windowId)
+        case .window(let section):
+            detail.section = section
+            openWindow(id: DetailModel.windowId)
         }
-    }
-
-    /// Bring the gate window forward with `prepare` done.
-    func show(_ prepare: () -> Void) {
-        prepare()
-        openWindow(id: GateModel.windowId)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
 }

@@ -2468,3 +2468,39 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** Words only: the count is right, and the deck stops either way.
 
 **Closes when:** the line names removals apart, if Phillip finds the single count unclear. Ledger only.
+
+---
+
+## R-2448. Dismiss is offered only on an older gate that offers abort, so the landing without vocals and both pairing gates can only be opened
+
+**Found:** at the build of #1303, U1041, 2026-12-02.
+
+**The mechanism.** The Older submenu's Dismiss answers `abort` (`MenuSummary.dismissOption`), and three declared gates offer none: `sync.land.without-vocals` (`go`, `stop`) and `sync.pair.account` and `sync.pair.rekordbox` (`apply`, `skip`). Answering `stop` or `skip` was not taken as the same abandonment, since `skip` on a pairing gate lets the run go on to its other side. So such a gate gets Open... only, and stays in Older until it is answered in the gate window or retired by `crate run retire`.
+
+**Measured cost.** An older gate of those three cannot be cleared from the menu in one step; it stays counted in `Older (N)`. Nothing is written or lost. Not driven on a real record.
+
+**Closes when:** each gate's declaration names its own no answer and Dismiss sends that one, or Phillip decides these three keep Open only. Ledger only.
+
+---
+
+## R-2449. The menu bar app still has three places where its words are not yet plain: the swipe service's problems, a night pass cause, and Review swipes
+
+**Found:** at the review of #1303, U1041, 2026-12-02.
+
+**The mechanism.** The Phones submenu still renders U1011's swipe menu: a problem reading the service names its verb (`crate swipe serve --installed could not be read`), and it nests a `Phones` submenu inside the `Phones:` line. A stopped night pass shows its cause only when the cause parsed from the night record's `line` reads as plain words (`MenuSummary.plainNight`); the glance carries no `reason` code, so a cause that names a command, a flag or a value is left to the window and the menu says only that the pass stopped. `Review N swipes...` opens the window's Phones and swipes section, which shows what waits and why but holds no apply action of its own; applying stays at the swipe apply gate or the phone.
+
+**Measured cost.** Words only: a problem line in a submenu names a verb, and a night stop's cause can be one click further. Nothing false is said. The night parse was driven on 17 real lines by the review.
+
+**Closes when:** the glance's `night` carries the stop's reason code and the app words each one from a table, as gates are, and the swipe menu's lines are given plain words. Ledger only.
+
+---
+
+## R-2450. Four branches holding U1041's Swift mutations are left on origin, because the cloud proxy refuses a branch delete
+
+**Found:** at the mutation table of #1303, U1041, 2026-12-02.
+
+**The mechanism.** A Swift guard's mutation is measured by a pushed commit and its App run (the cloud-unit skill, step 7). U1041 pushed its four as `cloud/1303-mut-s1` to `s4` so the unit branch never carried one. Deleting them was refused by the session's proxy both ways: `git push --delete` with HTTP 403, and `DELETE git/refs/heads/...` with "Write access to this GitHub API path is not permitted through this proxy".
+
+**Measured cost.** Four stale branches, each one commit off `cloud/1303-...` at `7fed95a`, each marked never to merge. Nothing reads them.
+
+**Closes when:** they are deleted from a session or a person that may delete a branch, and the skill says to measure a Swift row on a branch the unit's own merge removes, or that this proxy cannot delete one. Ledger only.

@@ -54,8 +54,12 @@ public enum PhoneList {
     /// and its answers waiting, read from the glance's `swipe.waiting`, which
     /// counts by phone id. A glance that could not be read says so rather
     /// than showing none waiting.
-    public static func line(_ phone: PairedPhone, waiting: Readable<SwipeFacts>?) -> String {
-        let synced = phone.lastSynced.map { "last synced \($0)" } ?? "never synced"
+    /// Given `now`, when it last synced reads as a relative time, as the menu says times (U1041).
+    public static func line(_ phone: PairedPhone, waiting: Readable<SwipeFacts>?, now: Date? = nil) -> String {
+        let synced = phone.lastSynced.map { at -> String in
+            guard let now, let seconds = MenuSummary.seconds(since: at, at: now) else { return "last synced \(at)" }
+            return "last synced \(MenuSummary.ago(seconds))"
+        } ?? "never synced"
         let count: String
         switch waiting {
         case .none:

@@ -1,0 +1,38 @@
+name = "u1041"
+pass_kind = "light"
+
+[[rows]]
+id = "P1_plain_name_lookup"
+description = "plain_name: answer None for every gate, so the glance carries no plain name and the menu says Approval for every gate"
+file = "src/cratekit/cli/gate_names.py"
+surface = "user"
+tests = ["tests/test_gate_names.py", "tests/test_status_glance.py", "tests/test_app_fixtures.py"]
+old = '''    return PLAIN_NAMES.get(gate)'''
+new = '''    return None'''
+
+[[rows]]
+id = "P2_glance_title"
+description = "status_glance: leave the plain name out of each gate item, so the app never sees it"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_app_fixtures.py"]
+old = '''        "title": gate_names.plain_name(state.open_gate),'''
+new = ''''''
+
+[[rows]]
+id = "P3_glance_title_is_the_id"
+description = "status_glance: carry the gate's id as its title, so the menu shows the id"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_app_fixtures.py"]
+old = '''        "title": gate_names.plain_name(state.open_gate),'''
+new = '''        "title": state.open_gate,'''
+
+[[rows]]
+id = "P4_name_for_a_new_gate"
+description = "gate_names: drop one gate's name, as a new gate declared without one would be"
+file = "src/cratekit/cli/gate_names.py"
+surface = "user"
+tests = ["tests/test_gate_names.py", "tests/test_status_glance.py"]
+old = '''        "delete.review.confirm": "Delete review",'''
+new = ''''''
