@@ -1499,6 +1499,9 @@ const scenarios = {
     await page.waitForFunction(() => document.querySelectorAll("#toast:not([hidden])").length === 0);
     for (let i = 0; i < 50 && fake.approvals.length < 2; i += 1) await page.waitForTimeout(20);
     assert.ok(fake.approvals.some((a) => a.digest === "d2"), "a new digest is approved automatically");
+    await page.waitForFunction(() => document.querySelector("#approval-note").textContent.startsWith("Approved automatically"));
+    await page.waitForTimeout(300);
+    assert.equal(await page.$eval("#toast", (el) => el.hidden), true, "no toast for an automatic Approve");
     await deckShowsNoApproval(page, "after an automatic Approve");
     const sent = fake.approvals.length;
     // Turned off: the counts and an Approve in Stats, and nothing sent until a tap.
@@ -1543,6 +1546,7 @@ const scenarios = {
       const label = reason || error;
       assert.deepEqual(fake.approvals, [{ digest: "d1" }], `sent once, not again, for ${label}`);
       assert.equal(await page.$eval("#stats-button", (el) => el.dataset.waiting), "true", `the dot stays for ${label}`);
+      assert.equal(await page.$eval("#toast", (el) => el.hidden), true, `no toast for an automatic refusal, ${label}`);
       await deckShowsNoApproval(page, `refused for ${label}`);
       await openStats(page);
       assert.equal(await page.$eval("#approval-note", (el) => el.textContent), `Not approved: refused: ${error}, just now`,
@@ -1587,6 +1591,15 @@ const scenarios = {
       + "removes, and the plan deletes tracks. Approve from a phone that may delete, or at the Mac.");
     assert.equal(await page.$eval("#approve-button", (el) => el.hidden), true, "no Approve to tap");
     assert.notEqual(await page.$eval("#stats-mac", (el) => el.textContent), "1 answer waiting for your OK", "no OK is asked");
+    // A read that does not say the phone may remove is read as never removes.
+    await closeStats(page);
+    fake.approval = { waiting: true, digest: "d0", may_remove: undefined, counts: { remove: 1, favourite: 0, genres: 0, vocals: 0 } };
+    await swipe(page, "favorite");
+    await send(page);
+    await page.waitForFunction(() => document.querySelector("#approval-counts").textContent === "Ready to apply: 1 to delete");
+    await page.waitForTimeout(300);
+    assert.deepEqual(fake.approvals, [], "nothing sent when the Mac does not say the phone may remove");
+    await openStats(page);
     // Off, still no Approve for it (R-2417).
     await page.click("#auto-approve");
     assert.equal(await page.$eval("#approve-button", (el) => el.hidden), true, "by hand, no Approve for a plan that deletes");
@@ -1622,6 +1635,77 @@ const scenarios = {
     for (let i = 0; i < 150 && !fake.approvals.length; i += 1) await page.waitForTimeout(20);
     assert.deepEqual(fake.approvals, [{ digest: "d1" }], "sent at the first read back online");
     await deckShowsNoApproval(page, "back online");
+    return page;
+  },
+
+  async auto_approve_closed_midflight(browser) {
+    // Sift closed while the Mac runs an automatic Approve: the reply is never read,
+    // so the reopened app sends it again rather than keeping it as sent for good.
+    const fake = new Fake();
+    let page = await open(browser, fake, { origin: SECURE });
+    await autoOn(page);
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+    fake.approval = { waiting: true, digest: "d1", counts: { remove: 1, favourite: 0, genres: 0, vocals: 0 } };
+    const answer = fake.handle.bind(fake);
+    let hang = true;
+    fake.handle = async (route) => {
+      if (hang && new URL(route.request().url()).pathname === "/api/v1/approve") {
+        fake.approvals.push(route.request().postDataJSON());
+        return undefined; // the Mac has not answered when the app is closed
+      }
+      return answer(route);
+    };
+    await swipe(page, "dislike");
+    await send(page);
+    for (let i = 0; i < 100 && !fake.approvals.length; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }]);
+    const context = page.context();
+    await page.close({ runBeforeUnload: false });
+    hang = false;
+    // The Mac refused it while Sift was closed, and still offers d1. Reopen.
+    fake.approveReplies.push([409, "approval-waits", "backup_stale"]);
+    page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.fake = fake;
+    page.errors = [];
+    page.on("pageerror", (error) => page.errors.push(String(error)));
+    await page.clock.install();
+    await page.goto(`${SECURE}/`);
+    await startDeck(page);
+    for (let i = 0; i < 100 && fake.approvals.length < 2; i += 1) await page.waitForTimeout(20);
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }, { digest: "d1" }], "sent again at the first read after the reopen");
+    await page.waitForFunction(() => /^Not approved: /.test(document.querySelector("#approval-note").textContent));
+    return page;
+  },
+
+  async auto_approve_overlapping_reads(browser) {
+    // Two status reads in flight, the earlier answered later, the Mac refusing a
+    // changed plan: one Approve, never one per read.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await autoOn(page);
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    fake.status = { reason: "needs_person", waiting: 1, last_apply: null, applying: false };
+    fake.approval = { waiting: true, digest: "d1", counts: { remove: 1, favourite: 0, genres: 0, vocals: 0 } };
+    const answer = fake.handle.bind(fake);
+    const delays = [600, 50];
+    fake.handle = async (route) => {
+      if (new URL(route.request().url()).pathname === "/api/v1/approval" && delays.length) {
+        await new Promise((resolve) => setTimeout(resolve, delays.shift()));
+      }
+      return answer(route);
+    };
+    fake.approveReplies.push([409, "approval-stale"], [409, "approval-stale"], [409, "approval-stale"]);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForTimeout(20);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForTimeout(1500);
+    assert.deepEqual(fake.approvals, [{ digest: "d1" }], "one Approve for the digest, whatever order the reads land in");
     return page;
   },
 

@@ -1171,23 +1171,30 @@ function autoApprove() {
 
 // The counts and digest last read while answers wait, or null.
 let offered = null;
-// The last automatic Approve: the digest, the status read it came from, and whether
-// the Mac refused it, kept across a close and reopen. A digest is approved
-// automatically once; one refused, again only from a later status read that
-// offers it, the first read after a reopen being later.
+// The last automatic Approve: the digest, the status read it came from, whether
+// the Mac refused it, and whether its reply is still awaited, kept across a close
+// and reopen. A digest is approved automatically once; one refused, again only
+// from a later status read that offers it, the first read after a reopen being
+// later. One whose reply this page never read (the app closed while the Mac ran
+// it) is read at a reopen as refused, so it is sent again rather than lost; the
+// Mac's lock and digest refuse a plan already applied.
 const SENT_KEY = "swipe.autoApproved";
 let autoSent = readSent();
 
 function readSent() {
   try {
     const kept = JSON.parse(localStorage.getItem(SENT_KEY) || "null");
-    if (kept && typeof kept.digest === "string") return { digest: kept.digest, read: 0, refused: kept.refused === true };
+    if (kept && typeof kept.digest === "string") {
+      return { digest: kept.digest, read: 0, refused: kept.refused === true || kept.pending === true, pending: false };
+    }
   } catch { /* none kept */ }
   return null;
 }
 
 function keepSent() {
-  try { localStorage.setItem(SENT_KEY, JSON.stringify({ digest: autoSent.digest, refused: autoSent.refused })); } catch { /* this page only */ }
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify({ digest: autoSent.digest, refused: autoSent.refused, pending: autoSent.pending }));
+  } catch { /* this page only */ }
 }
 
 /** A plan that deletes, offered to a phone the Mac does not say may delete (R-2417). */
@@ -1243,7 +1250,7 @@ async function refreshApproval(facts, { read = 0, auto = false } = {}) {
     $("#approve-button").disabled = false;
     if (auto && autoApprove() && !neverRemoves(offered) && (!autoSent || autoSent.digest !== offered.digest
       || (autoSent.refused && read > autoSent.read))) {
-      autoSent = { digest: offered.digest, read, refused: false };
+      autoSent = { digest: offered.digest, read, refused: false, pending: true };
       keepSent();
       approve(offered, { automatic: true });
     }
@@ -1258,14 +1265,16 @@ async function approve(shown, { automatic = false } = {}) {
   const tried = autoSent;
   try {
     const reply = await api.approve(shown.digest);
+    if (automatic && tried) {
+      tried.pending = false;
+      if (tried === autoSent) keepSent();
+    }
     const applied = reply.outcome === "applied";
     keepOutcome(`${automatic ? "Approved automatically" : "Approved"}: ${applied ? "applied on the Mac" : "nothing was left to apply"}`);
     if (!automatic) toast(applied ? "Applied on the Mac." : "Nothing to apply on the Mac.");
   } catch (error) {
-    if (automatic && tried) {
-      tried.refused = true;
-      if (tried === autoSent) keepSent();
-    }
+    // Kept pending, which a reopen reads as refused too.
+    if (automatic && tried) tried.refused = true;
     if (error.status !== 401) {
       keepOutcome(`Not approved: ${String(error.message || "the Mac did not answer").replace(/\.$/, "")}`);
       if (!automatic) toast(error.message);
