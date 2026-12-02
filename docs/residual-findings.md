@@ -2408,3 +2408,27 @@ shortens the bound. Ledger only: it closes at an attended sitting.
 **Measured cost.** Not driven. If the setting is not honoured by the installed Tailscale version, the swipe menu keeps reading a timeout and Tailscale's window keeps appearing, as before this unit.
 
 **Closes when:** U969 (#1088) opens the menu bar app's menu several times with Tailscale's window watched and the swipe menu names the address. Ledger only.
+
+---
+
+## R-2443. The delete review gate's sizes round across a unit and are display text in the JSON
+
+**Found:** at the review of #1286, U1035, 2026-12-02.
+
+**The mechanism.** `deletion.cli._size` picks the unit before rounding, so 999,950 to 999,999 bytes read `1000.0 KB` and 999,950,000 reads `1000.0 MB`; and `shown.files[].size` is that display string where `data.items[].size` in the same envelope is an integer of bytes.
+
+**Measured cost.** Cosmetic, read at both review rounds; nothing is offered or trashed differently.
+
+**Closes when:** a size rounds before it picks its unit, and the gate's JSON carries the bytes beside the readable size.
+
+---
+
+## R-2444. A track's tag text prints raw on the delete review gate, terminal control bytes and all
+
+**Found:** at the review of #1286, U1035, 2026-12-02.
+
+**The mechanism.** U1035 puts each offered file's artist and title on `delete.review.confirm`'s screen. `cli.render._item_value` quotes a value only for a comma, equals sign or line break, so an escape byte in a tag reaches the terminal as written, and a crafted title such as `Evil\x1b[1A\x1b[2KGone` could erase a neighbouring line of the screen a person reads before trashing files.
+
+**Measured cost.** Driven at the round one review with the title written to the row by SQL: the sequence printed raw. Whether rekordbox keeps an escape byte from a file's tag is unmeasured, and no file is trashed that the gate did not offer.
+
+**Closes when:** the gate screen renderer prints control characters in a carried value escaped, with a test driving an escape byte through it.
