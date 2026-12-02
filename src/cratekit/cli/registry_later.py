@@ -513,7 +513,7 @@ LATER_VERBS: tuple[Entry, ...] = (
         gates=(
             GateSpec(
                 name="analyze.adopt.confirm", options=("apply", "abort"),
-                prompt="Give these titles rekordbox's key and tempo, and these files its vocal level?",
+                prompt="Give these rows rekordbox's key and tempo, and its vocal reading where it has one?",
                 #: Explicit (R34): a write to files and rows of a live library.
                 explicit=True, digest_source="plan",
             ),

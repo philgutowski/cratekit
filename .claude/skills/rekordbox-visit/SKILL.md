@@ -434,8 +434,9 @@ so report it. The visit adopts over its landing only;
 title in the collection, for a title audit of the whole library that Phillip asks for, never
 a step of this visit. Over INBOX / Analyze, an intake tree that cannot be read
 refuses before the gate with its own reason: stop and report it. An exit with `analyze-adopt-unwritten`
-means the named files could not take their new title, their rows kept the old
-one, and the rest landed, with every row left still named in the warnings:
+means the named files did not take what was planned, each named with what its
+row kept (its old title, or its old vocal level and no new `vox`), and the
+rest landed, with every row left still named in the warnings:
 report them and go on to the clear. The vocal half's warnings go in the
 sitting record as they read: `adopt-vocal-unread` names the rows with no
 reading and their state, `adopt-vox-under-cut` the rows tagged `vox` that

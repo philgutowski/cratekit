@@ -345,16 +345,18 @@ def _unwritten(plan: ha.AdoptPlan, written: ha.Written) -> str:
     files = written.files
     items = {item.content_id: item for item in plan.items}
 
-    def shown(content_id: str) -> str:
+    def shown(content_id: str, *, written: bool = False) -> str:
         item = items.get(content_id)
         if item is None:
             return content_id
+        # A FILE THAT READ BACK OTHERWISE WAS WRITTEN (review round two): its vocal
+        # tags are what it now reads, never said to be the old ones.
+        vocal = "no new vox, its vocal level as its file reads" if written else (
+            "its old vocal level and no new vox"
+        )
         kept = [
             what
-            for what, writes in (
-                ("its old title", item.writes_title),
-                ("its old vocal level and no new vox", item.vocal.writes),
-            )
+            for what, writes in (("its old title", item.writes_title), (vocal, item.vocal.writes))
             if writes
         ]
         return f"{_title(item)} (keeps {' and '.join(kept) or 'its file as it was'})"
@@ -368,7 +370,7 @@ def _unwritten(plan: ha.AdoptPlan, written: ha.Written) -> str:
     if files.wrong:
         parts.append(
             f"{len(files.wrong)} do not read back as written: "
-            + named([shown(one) for one in files.wrong])
+            + named([shown(one, written=True) for one in files.wrong])
         )
     if not parts:
         return ""

@@ -522,7 +522,10 @@ def test_a_file_whose_level_reads_back_otherwise_is_named(heard, monkeypatch):
     monkeypatch.setattr(tags, "write_tags", wrong)
     code, acted, _refused = _two_acts()
     assert code != int(ExitCode.OK)
-    assert "do not read back as written: 01A - 124 - Bravo" in acted["cause"]["message"]
+    assert (
+        "do not read back as written: 01A - 124 - Bravo (keeps its old title and no new vox, "
+        "its vocal level as its file reads)" in acted["cause"]["message"]
+    )
 
 
 def test_a_row_with_no_head_to_adopt_still_takes_its_vocal_answer(heard):
