@@ -3440,3 +3440,51 @@ too. Ledger only.
 **Measured cost.** Driven by the review through `_origin_verdict` with an origin record and an active copy at the base's template text: an INFO, "that template has changed since: the difference is inside sections both declare", pointing at `crate taxonomy upgrade`, which has nothing to add. A line of noise, no failure; every template edit does the same.
 
 **Closes when:** the origin verdict compares the template without its comments, or the INFO says a change in comments alone needs nothing. Ledger only.
+
+---
+
+## R-2511. A continued run's progress handoff kills no test since U974 took the one gate its test continued
+
+**Found:** at the review of #1103, U974, 2026-12-03.
+
+**The mechanism.** `cli.dispatch` hands a continued run its caller's progress writer (`if progress is not None and progress.events: writer = progress.beside(entry.name)`). Its one killing test continued `sync land` across its own gate, `sync.land.without-vocals`, with `run decide --continue` under `--progress json`. U974 deleted that gate, and `sync land` now has no gate of its own, so the test went with it.
+
+**Measured cost.** Review round one prefixed the guard with `False and`. On the base `tests/test_progress_json.py` fails the deleted test. On the branch 219 tests pass across `test_progress_json`, `test_run_decide_continue`, `test_app_fixtures`, `test_label_sync_go` and `test_app_answers_a_gate`. The full suite was not run against the mutation. The cost if the handoff broke: the menu bar app continuing a gate under JSON progress loses its event stream. Nothing breaks it today.
+
+**Closes when:** a test continues a verb that streams progress across a gate that still exists, such as the landing's `intake.land.native` under `label sync --go`, and kills the guard. Ledger only: a maintainer facing gap in coverage.
+
+---
+
+## R-2512. sync night's branch for a step's gate other than the landing's kills no test since U974
+
+**Found:** at the review of #1103, U974, 2026-12-03.
+
+**The mechanism.** `cli/sync_night.py` records `WAITING` when the pass ends refused at a gate code that is not the landing's. Its one killing test was the night pass stopping at `sync.land.without-vocals`, which U974 deleted with its gate.
+
+**Measured cost.** Review round one changed `WAITING` to `STOPPED`. On the base `tests/test_sync_night.py` gives 1 failed; on the branch 76 pass. No producer of such a refusal inside a night pass was driven. One candidate is a gate a tail step asks, such as `analyze restamp`'s cloud sync gate. Unmeasured.
+
+**Closes when:** a test drives a night pass to a step's own gate other than the landing's and asserts `WAITING`, or that branch is shown unreachable and removed. Ledger only.
+
+---
+
+## R-2513. analyze vocals --unscored leaves out a file analyze run never measured, the very file the hand verb is now for
+
+**Found:** at the review of #1103, U974, 2026-12-03.
+
+**The mechanism.** `vocals/cli.py` `_unscored` queues only files `analyze run` measured (its mark, or a head on the name) that carry no `voxlevel`. Since U974 the run scores no vocals, and the card keeps `analyze vocals` for a file that will never be analysed in rekordbox. Such a file may never have been through `analyze run` at all, and `--unscored` then leaves it out.
+
+**Measured cost.** Review round one drove `--unscored` over two files no run had measured: `no_op`, `none-unscored`, both levels still None. The flag's help says "already measured" truthfully. The plain verb, with no flag, scores those files, so nothing is lost. The cost is a person reading `--unscored` as "every file with no level".
+
+**Closes when:** Phillip decides whether `--unscored` should select every file with no `voxlevel`, measured or not. The recommended option is yes, since the run no longer scores any file. Ledger only: a selection question with a working alternative.
+
+---
+
+## R-2514. A landing whose vox My Tag is blocked reads no level, so its vocal levels total cannot tell a hand scored row from the rest
+
+**Found:** at the review of #1103, U974, 2026-12-03.
+
+**The mechanism.** `intake/native_plan.py` `_vox_plan` reads no file's level when the vox My Tag is blocked: no calibration, an unreadable calibration, or no My Tag category. So `NativePlan.vox_unscored()` answers nothing on such a library. Since U974's two fix rounds, `with_vocal_levels` says instead that every added row gets no vox My Tag at this landing, as `vox-not-written` says, and that a level a file does not carry yet comes from rekordbox through adopt after the visit.
+
+**Measured cost.** Driven in `tests/test_intake_land_vox_native.py` over each of the three blocked states, and in `tests/test_intake_land_native.py` and `tests/test_intake_writers_native.py`. Nothing false is said, and review round two's probe of a hand level of 60 on a blocked library reads true under this wording. The count does not separate the rows whose file carries a level from the rest.
+
+**Closes when:** the blocked plan reads each added row's level, as an unblocked plan does, and the total separates the two. Ledger only: a wording refinement.
