@@ -58,7 +58,8 @@ the hold. The phone's words Keep and Delete are its labels for `like` and
 New downloads (U1068): the `playlists` reply also carries `new`, `{days,
 since, count}`: `days` is `swipe.new_days` (30 as shipped), `since` the first
 day the window holds, the Mac's date less `days`, and `count` how many live
-tracks added on or after it have no standing swipe from any phone. A deal with
+tracks added on or after it have a clip, as the deal needs, and no standing
+swipe from any phone. A deal with
 `source=new` (never with `playlist`) draws only from live tracks whose `added`
 is on or after `since`, newest first unless `order` names another order, and
 by the same rules as every source otherwise; any other `source` is refused

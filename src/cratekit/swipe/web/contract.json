@@ -50,7 +50,7 @@
         "new": {
           "days": "swipe.new_days, the window New downloads reaches back (U1068)",
           "since": "YYYY-MM-DD, the first day it holds, the Mac's date less days: a held track whose added is on or after it belongs to New downloads",
-          "count": "how many live rows in the window have no standing swipe from any phone"
+          "count": "how many live rows in the window have a clip, as the deal needs, and no standing swipe from any phone"
         }
       },
       "note": "items is crate swipe playlists' tree as it stands; only a node of kind playlist can be dealt from; new is the service's only, an older Mac's reply has none and the phone then offers no New downloads"
