@@ -71,12 +71,18 @@ crate login NAME --from-file PATH
 On macOS each keychain item keeps a list of the programs allowed to read it,
 and every Python that runs Cratekit (an installed copy, a checkout, the night's
 own) is a separate program. `crate keychain allow` records the Python it
-was run from once every item reads, and each save of a credential (a refreshed
-provider session included) updates the item in place naming every recorded
-Python as allowed to read it, so a refresh by one does not lock out the
-others. If the keychain takes the value but not that list, the run warns
-`keychain-access-not-kept` with the item's name and the Security status,
-never the value; run `crate keychain allow` again from each other Python. A run with no controlling
+was run from once every item reads. macOS leaves a changed item readable by
+the Python that changed it alone, so while another recorded Python is on
+disk an existing item is never changed by a refresh (a provider session's
+new token, from any run) or by any save with nobody at a terminal: the item
+keeps its value. A held refresh is reported `provider-session-not-stored`
+(`KeychainSaveHeld`) and the next run refreshes again; a held `crate login`
+or setup fails, and is recorded again at a terminal. A value you record at
+a terminal (`crate login`, setup) is changed, its access left as it is, and
+the run warns `keychain-access-not-kept` naming the item; a first save adds
+the item naming every recorded Python, and warns the same way with the
+Security status if the keychain refuses that list. The warning never carries
+the value; run `crate keychain allow` again from each other Python. A run with no controlling
 terminal (a job's worker, which runs in a session of its own, or the night
 pass under launchd) never waits on a keychain prompt: a read that would ask
 stops at once as `keychain-approval-needed`, naming the item and the Python,
