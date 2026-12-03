@@ -2017,8 +2017,8 @@ crate swipe deal phone-a --count 20 --playlist 1234
   records none) and, for a playlist, how many
   live tracks it holds. Read from a copy of the database, with rekordbox
   closed.
-- **Dealing.** A phone's next tracks, from the whole library or one playlist
-  by its id, each with its row id, artist, title, genre, file location, the
+- **Dealing.** A phone's next tracks, from the whole library, one playlist
+  by its id, or New downloads (below), each with its row id, artist, title, genre, file location, the
   model's vocals answer, the energy band the file's level files it in and
   whether its genre folder splits by energy at all, any hand answer from a
   phone, whether it is a favourite now (Pink, or in All Favorites, U1063), and the day it was added to the library
