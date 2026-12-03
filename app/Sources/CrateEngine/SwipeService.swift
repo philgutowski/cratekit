@@ -19,7 +19,7 @@ public struct ServiceReading: Equatable, Sendable {
 
     /// Read not loaded, or not answering: down after a Restart (R-2297).
     /// launchd unread while it answers is not down, since absence is not read.
-    public var down: Bool { !answering || loaded == "not loaded" }
+    public var down: Bool { loaded == "not loaded" }
 
     public var state: ServiceState {
         if answering { return .answering }
