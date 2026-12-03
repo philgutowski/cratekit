@@ -560,3 +560,80 @@ def test_the_verb_with_nothing_waiting_says_so_and_opens_no_database(swipe_on, o
 def test_the_shared_kept_reason_reads_the_same_for_both_planners():
     held_by = (("10", "Mine"), ("11", ""), ("12", "Cratekit's"), ("10", "Mine"))
     assert removed.in_yours(held_by, frozenset({"12"})) == ("Mine", "11")
+
+
+# ── several phones (U1058) ───────────────────────────────────────────────────
+
+#: Every field one answer's identity carried in the build before U1058, read off
+#: that build, so a one phone plan is held to digesting the same fields.
+ONE_PHONE_FIELDS = frozenset({
+    "arrival", "phone", "id", "content_id", "artist", "title", "location", "answer", "why",
+    "kept_by", "held_in",
+})
+
+def _on(recorded: answers.Recorded, phone: str, at: str | None = None) -> answers.Recorded:
+    """The answer as ``phone`` sent it, at ``at`` when given."""
+    sent = dataclasses.replace(recorded.answer, phone=phone)
+    if at is not None:
+        sent = dataclasses.replace(sent, phone_time=at)
+    return dataclasses.replace(recorded, answer=sent)
+
+
+def test_two_waiting_dislikes_of_one_row_from_two_phones_plan_as_one_removal(tree):
+    tree.playlist(DEEP, "Med", "1")
+    first = _on(_dislike(tree.cfg, "1", arrival=1), "phone-a")
+    second = _on(_dislike(tree.cfg, "1", arrival=2), "phone-b")
+    history = (first, second)
+    assert plan.waiting_dislikes(history) == (second,)
+    assert plan.joined_dislikes(history) == {2: (1,)}
+    swiped = plan.plan_swipe(
+        tree.cfg, tree.db, declared=DECLARED, registry=tree.registry, records=(),
+        dislikes=plan.waiting_dislikes(history), joined=plan.joined_dislikes(history),
+    )
+    (one,) = swiped.answers
+    assert (one.answer, one.arrival, one.joined) == (plan.OFFERED, 2, (1,))
+    assert one.identity()["joined"] == [1]
+    alone = _plan(tree, second)
+    assert alone.digest != swiped.digest
+
+
+def test_a_settled_or_undone_dislike_joins_nothing(tree):
+    first = _on(_dislike(tree.cfg, "1", arrival=1, state=answers.State.KEPT), "phone-a")
+    second = _on(_dislike(tree.cfg, "1", arrival=2), "phone-b")
+    like = _on(_dislike(tree.cfg, "1", arrival=3, kind=answers.Kind.LIKE), "phone-c",
+               at="2026-12-01T09:00:00.000000Z")
+    assert plan.joined_dislikes((first, second, like)) == {}
+    other_row = _on(_dislike(tree.cfg, "2", arrival=4), "phone-a")
+    assert plan.joined_dislikes((second, other_row)) == {}
+
+
+def test_a_plan_with_no_joined_dislike_digests_as_it_did_before(tree):
+    """A plan with no joined dislike digests the fields the build before U1058 digested."""
+    tree.playlist(DEEP, "Med", "1")
+    dislike = _dislike(tree.cfg, "1")
+    planned = plan.plan_swipe(
+        tree.cfg, tree.db, declared=DECLARED, registry=tree.registry, records=(),
+        dislikes=(dislike,), joined=plan.joined_dislikes((dislike,)),
+    )
+    assert set(planned.answers[0].identity()) == ONE_PHONE_FIELDS
+    assert planned.digest == _plan(tree, dislike).digest
+
+
+def test_a_like_from_another_phone_after_a_dislike_keeps_the_track(tree):
+    dislike = _on(_dislike(tree.cfg, "1", arrival=1), "phone-b", at="2026-12-01T10:00:00.000000Z")
+    like = _on(_dislike(tree.cfg, "1", arrival=2, kind=answers.Kind.LIKE), "phone-a",
+               at="2026-12-01T10:05:00.000000Z")
+    assert plan.waiting_dislikes((dislike, like)) == ()
+    # The dislike arriving after the like changes nothing: phone time ranks them.
+    assert plan.waiting_dislikes((dataclasses.replace(like, arrival=1), dataclasses.replace(dislike, arrival=2))) == ()
+
+
+def test_a_dislike_from_another_phone_after_a_like_plans_the_removal(tree):
+    tree.playlist(DEEP, "Med", "1")
+    like = _on(_dislike(tree.cfg, "1", arrival=1, kind=answers.Kind.LIKE), "phone-a",
+               at="2026-12-01T10:00:00.000000Z")
+    dislike = _on(_dislike(tree.cfg, "1", arrival=2), "phone-b", at="2026-12-01T10:05:00.000000Z")
+    (standing,) = plan.waiting_dislikes((like, dislike))
+    assert standing.arrival == 2
+    assert [one.answer for one in _plan(tree, standing).answers] == [plan.OFFERED]
+    assert answers.reversals((like, dislike)) == {2: like}

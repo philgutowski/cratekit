@@ -274,7 +274,31 @@ def latest(history: Iterable[Recorded]) -> dict[str, Latest]:
     }
 
 
+def reversals(history: Iterable[Recorded]) -> dict[int, Recorded]:
+    """Each row's standing swipe, by arrival, to the swipe it replaced, where that came from
+    another phone (U1058): a cross phone reversal, which ``crate swipe verdicts`` names.
+    Ranked as :func:`latest` ranks, so the swipe before is the one that stood before."""
+    rows = list(history)
+    retracted = {r.retracts for r in rows if r.retracts is not None}
+    by_row: dict[str, list[Recorded]] = {}
+    for recorded in rows:
+        if (
+            recorded.answer.kind in SWIPES and recorded.arrival not in retracted
+            and recorded.undone_by is None
+        ):
+            by_row.setdefault(recorded.answer.content_id, []).append(recorded)
+    found: dict[int, Recorded] = {}
+    for swipes in by_row.values():
+        if len(swipes) < 2:
+            continue
+        before, standing = sorted(swipes, key=_rank)[-2:]
+        if before.answer.phone != standing.answer.phone:
+            found[standing.arrival] = before
+    return found
+
+
 __all__ = [
     "BATCH_VERSION", "ENERGY_VALUES", "GENRE_VERIFIED", "SWIPES", "VOCALS_VALUES", "Answer", "Kind",
     "Latest", "Recorded", "State", "genres_named", "latest", "parse_batch", "phone_instant",
+    "reversals",
 ]

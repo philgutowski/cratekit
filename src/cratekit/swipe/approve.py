@@ -7,7 +7,8 @@ plan, by Phillip's choice. Its Approve names that digest, and the Mac:
 
 * takes the one apply lock the unattended runner holds, so two approvals, or
   an approval and a sync's own run, never run together, and a second phone
-  approving the same digest finds the plan changed and applies nothing;
+  approving the same digest finds the plan changed and applies nothing, told
+  which phone's Approve applied it, by its paired name (U1058);
 * reads the phone again, refusing one revoked while it waited (R-2270);
 * plans again on a read only copy and refuses a digest that is no longer the
   plan's, minting nothing and writing nothing;
@@ -36,7 +37,7 @@ from __future__ import annotations
 
 import dataclasses
 import threading
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -106,6 +107,9 @@ class Approval:
     outcome: str
     message: str = ""
     run: store.UnattendedRun | None = None
+    #: U1058. The paired name of the phone whose Approve already applied this digest,
+    #: on a refusal as stale or nothing waits that only says it was applied before.
+    applied_by: str = ""
 
 
 def _phone(cfg: config.Config, phone: str) -> tuple[bool, str | None]:
@@ -118,13 +122,35 @@ def _phone(cfg: config.Config, phone: str) -> tuple[bool, str | None]:
 
 def approve(
     cfg: config.Config, phone: str, digest: object, *, wiring: auto_apply.Wiring,
-    lock: threading.Lock,
+    lock: threading.Lock, applied: MutableMapping[str, str] | None = None,
 ) -> Approval:
-    """Apply the plan ``digest`` names, as ``phone``, under the Mac's rules, or say why not."""
+    """Apply the plan ``digest`` names, as ``phone``, under the Mac's rules, or say why not.
+
+    ``applied`` is each digest an Approve applied, to the phone that approved it,
+    kept by the service across requests (U1058): a later Approve of one of them,
+    refused as stale or nothing waits, says which phone already applied it.
+    """
     if not isinstance(digest, str) or not digest:
         return Approval(STALE, "the approval names no plan; read the counts again")
     with lock:
-        return _approve(cfg, phone, digest, wiring)
+        done = _approve(cfg, phone, digest, wiring)
+        if applied is None:
+            return done
+        if done.outcome == auto_apply.APPLIED:
+            applied[digest] = phone
+        elif done.outcome in (STALE, NOTHING_WAITS) and digest in applied:
+            name = _name(cfg, applied[digest])
+            return dataclasses.replace(
+                done, applied_by=name,
+                message=f"already applied on the Mac, approved from {name}; nothing more was written",
+            )
+        return done
+
+
+def _name(cfg: config.Config, phone: str) -> str:
+    """The paired name ``phone`` gave itself, or its id when it has none."""
+    with store.open_store(cfg) as held:
+        return next((one.name for one in phones.listed(held) if one.phone == phone and one.name), phone)
 
 
 def _approve(cfg: config.Config, phone: str, digest: str, wiring: auto_apply.Wiring) -> Approval:

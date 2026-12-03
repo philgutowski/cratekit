@@ -1,0 +1,231 @@
+name = "u1058"
+pass_kind = "light"
+
+[[rows]]
+id = "D1_regroup_dropped"
+description = "deck.order: deal today's order with no regrouping, so two phones are dealt the same rows"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''    return sorted(dealt_order, key=lambda content_id: group.get(content_id, FREE))'''
+new = '''    return dealt_order'''
+
+[[rows]]
+id = "D2_held_not_grouped"
+description = "deck._groups: a row another phone holds unanswered is not put last"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''            found[content_id] = HELD_ELSEWHERE'''
+new = '''            pass'''
+
+[[rows]]
+id = "D3_answered_wait_ignored"
+description = "deck._groups: another phone's lapsed answer still puts the row after the others"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''        if now < until:
+            found[content_id] = ANSWERED_ELSEWHERE'''
+new = '''        if True:
+            found[content_id] = ANSWERED_ELSEWHERE'''
+
+[[rows]]
+id = "D4_revoked_answers_count"
+description = "deck._groups: a revoked phone's standing answer still regroups the row"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''        if swipe is None or swipe.answer.phone == phone or swipe.answer.phone in revoked:'''
+new = '''        if swipe is None or swipe.answer.phone == phone:'''
+
+[[rows]]
+id = "D5_revoked_deals_count"
+description = "deck._groups: a revoked phone's deals still hold their rows"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''    others = [d for d in dealt if d.phone != phone and d.phone not in revoked]'''
+new = '''    others = [d for d in dealt if d.phone != phone]'''
+
+[[rows]]
+id = "D6_answered_deal_still_held"
+description = "deck._unanswered: a deal its phone answered still holds the row"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''    if swipe is not None and swipe.arrival > deal.after_arrival:
+        return False'''
+new = '''    if swipe is not None and swipe.arrival > deal.after_arrival:
+        pass'''
+
+[[rows]]
+id = "D7_expired_deal_still_held"
+description = "deck._unanswered: a deal past the unanswered days still holds the row"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''    return now < instant(deal.dealt_at) + timedelta(days=waits.unanswered)'''
+new = '''    return True'''
+
+[[rows]]
+id = "D8_held_yields_to_answered"
+description = "deck._groups: a row both held and answered elsewhere is dealt as answered, before held rows"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''            found[content_id] = HELD_ELSEWHERE'''
+new = '''            found.setdefault(content_id, HELD_ELSEWHERE)'''
+
+[[rows]]
+id = "S1_deal_ignores_revoked"
+description = "store.deal: the deal is handed no revoked phones"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py"]
+old = '''seed=seed, sort=sort, added=added, revoked=revoked_phones(conn))'''
+new = '''seed=seed, sort=sort, added=added, revoked=frozenset())'''
+
+[[rows]]
+id = "S2_holding_counts_revoked"
+description = "store.holding: a revoked phone's deals are counted as held"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_status.py", "tests/test_swipe_approve.py"]
+old = '''(d for d in _dealt(conn) if d.phone not in gone)'''
+new = '''(d for d in _dealt(conn))'''
+
+[[rows]]
+id = "P1_joined_any_state"
+description = "plan.joined_dislikes: a settled dislike of the row is joined too"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_swipe_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_verdicts.py"]
+old = '''            and one.answer.kind is answers.Kind.DISLIKE and one.state is answers.State.WAITING'''
+new = '''            and one.answer.kind is answers.Kind.DISLIKE'''
+
+[[rows]]
+id = "P2_joined_any_kind"
+description = "plan.joined_dislikes: a waiting like of the row is joined to the dislike"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_swipe_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_verdicts.py"]
+old = '''            and one.answer.kind is answers.Kind.DISLIKE and one.state is answers.State.WAITING'''
+new = '''            and one.state is answers.State.WAITING'''
+
+[[rows]]
+id = "P3_joined_always_digested"
+description = "Planned.identity: joined is digested even when empty, so a one phone digest moves"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_swipe_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_verdicts.py"]
+old = '''            **({"joined": list(self.joined)} if self.joined else {}),'''
+new = '''            "joined": list(self.joined),'''
+
+[[rows]]
+id = "P4_joined_never_attached"
+description = "plan_swipe: no dislike carries its joined ones, so the earlier dislike stays waiting"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_swipe_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_verdicts.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_apply_waiting.py"]
+old = '''        one = Planned(arrival=recorded.arrival, dealt=answer, joined=joined.get(recorded.arrival, ()))'''
+new = '''        one = Planned(arrival=recorded.arrival, dealt=answer)'''
+
+[[rows]]
+id = "A1_joined_removal_not_settled"
+description = "apply: the dislikes joined to a removal are not settled with it"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_apply_waiting.py"]
+old = '''            *((arrival, answers.State.APPLIED, plan.JOINED_WHY) for one in done for arrival in one.joined),'''
+new = ''''''
+
+[[rows]]
+id = "A2_joined_kept_not_settled"
+description = "apply._with_joined: a kept or no effect dislike settles without its joined ones"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_apply_waiting.py"]
+old = '''        for one in settled for arrival in (one.arrival, *one.joined)'''
+new = '''        for one in settled for arrival in (one.arrival,)'''
+
+[[rows]]
+id = "A3_finishing_joined"
+description = "plan_apply: a dislike a removal names is joined too, settled twice"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_apply_waiting.py"]
+old = '''            if (kept := tuple(one for one in joined if one not in named))'''
+new = '''            if (kept := tuple(joined))'''
+
+[[rows]]
+id = "A4_joined_reason_lost"
+description = "apply: a joined removal settles with no reason, so the last apply counts the track twice"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_apply_waiting.py", "tests/test_swipe_status.py", "tests/test_swipe_service.py"]
+old = '''            *((arrival, answers.State.APPLIED, plan.JOINED_WHY) for one in done for arrival in one.joined),'''
+new = '''            *((arrival, answers.State.APPLIED, "") for one in done for arrival in one.joined),'''
+
+[[rows]]
+id = "T1_last_apply_counts_joined"
+description = "status._last_apply: a joined dislike is counted as a removal"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py", "tests/test_swipe_service.py", "tests/test_swipe_approve.py"]
+old = '''AND answers.reason != ? GROUP BY answers.kind'''
+new = '''AND ? IS NOT NULL GROUP BY answers.kind'''
+
+[[rows]]
+id = "T2_held_summed"
+description = "status.shares: all phones' held sums each phone's, counting a row two phones hold twice"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py", "tests/test_swipe_service.py", "tests/test_swipe_approve.py"]
+old = '''        "held": len(frozenset().union(*held.values())),'''
+new = '''        "held": sum(len(rows) for rows in held.values()),'''
+
+[[rows]]
+id = "T3_applied_read_as_waiting"
+description = "status.shares: an applied answer is counted as waiting"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_status.py", "tests/test_swipe_service.py", "tests/test_swipe_approve.py"]
+old = '''        name = "waiting" if state == answers.State.WAITING else "applied"'''
+new = '''        name = "waiting"'''
+
+[[rows]]
+id = "R1_applied_not_remembered"
+description = "approve.approve: an Approve that applied is not remembered"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_service.py"]
+old = '''            applied[digest] = phone'''
+new = '''            pass'''
+
+[[rows]]
+id = "R2_refusal_names_nobody"
+description = "approve.approve: a later Approve of an applied digest is refused naming nobody"
+file = "src/cratekit/swipe/approve.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_service.py"]
+old = '''        elif done.outcome in (STALE, NOTHING_WAITS) and digest in applied:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "V1_reply_drops_applied_by"
+description = "service._approve: the refusal reply carries no applied_by"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_approve.py", "tests/test_swipe_service.py"]
+old = '''            if done.applied_by:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "N1_reversal_any_phone"
+description = "answers.reversals: a phone changing its own answer is named a cross phone reversal"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_verdicts.py", "tests/test_swipe_plan.py"]
+old = '''        if before.answer.phone != standing.answer.phone:'''
+new = '''        if True:'''

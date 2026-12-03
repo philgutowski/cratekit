@@ -15,6 +15,7 @@ and nothing else of the command line layer.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -77,6 +78,21 @@ def record(ctx: Any) -> Envelope:
     )
 
 
+def _named(
+    recorded: answers.Recorded, labels: Mapping[str, str], before: answers.Recorded | None
+) -> dict[str, Any]:
+    """U1058: the phone by the name it was paired with, and the swipe from another phone
+    this one replaced as the row's standing answer, or None."""
+    return {
+        "label": labels.get(recorded.answer.phone),
+        "reverses": None if before is None else {
+            "phone": before.answer.phone, "label": labels.get(before.answer.phone),
+            "id": before.answer.answer_id, "kind": str(before.answer.kind),
+            "state": str(before.state),
+        },
+    }
+
+
 def _shown(recorded: answers.Recorded, by: Any = None, waits: str | None = None) -> dict[str, Any]:
     answer = recorded.answer
     found = by.get(recorded.arrival) if by else None
@@ -98,12 +114,14 @@ def verdicts(ctx: Any) -> Envelope:
     ``unresolved`` counts those still waiting, whatever ``--state`` shows."""
     cfg = config.load()
     wanted = answers.State(ctx.args.state) if ctx.args.state else None
-    from cratekit.swipe import auto_apply
+    from cratekit.swipe import auto_apply, phones
 
     with store.open_store(cfg) as held:
         rows = store.history(held)
         by = store.applied_by(held)
         last = store.last_run(held)
+        labels = {one.phone: one.name for one in phones.listed(held)}
+    replaced = answers.reversals(rows)
     on = cfg.swipe.auto_apply
     order = {state: index for index, state in enumerate(answers.State)}
     shown = sorted(
@@ -115,7 +133,11 @@ def verdicts(ctx: Any) -> Envelope:
         data={
             "queue": QUEUE,
             "items": [
-                _shown(r, by, auto_apply.said(last, on=on, kind=str(r.answer.kind))) for r in shown
+                {
+                    **_shown(r, by, auto_apply.said(last, on=on, kind=str(r.answer.kind))),
+                    **_named(r, labels, replaced.get(r.arrival)),
+                }
+                for r in shown
             ],
             "unresolved": waiting,
         }
@@ -153,7 +175,8 @@ def plan_verb(ctx: Any) -> Envelope:
 
     cfg = config.load()
     with store.open_store(cfg) as held:
-        dislikes = plan.waiting_dislikes(store.history(held))
+        history = store.history(held)
+        dislikes = plan.waiting_dislikes(history)
         context = store.read_context(held, cfg)
     if not dislikes:
         return ctx.envelope(data=payload(plan.digested(plan.SwipePlan())), outcome=Outcome.NO_OP)
@@ -163,6 +186,6 @@ def plan_verb(ctx: Any) -> Envelope:
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         planned = plan.plan_swipe(
             cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes,
-            context=context,
+            context=context, joined=plan.joined_dislikes(history),
         )
     return ctx.envelope(data=payload(planned))
