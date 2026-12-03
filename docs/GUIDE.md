@@ -2235,8 +2235,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   dislike, which the Mac stores, lists and acts on as before (U1021). The heart
   shows filled in, ringed in pink, on a track that is a favourite already
   (Pink, or in All Favorites), and at once when you press it (U1063); pressing
-  it on a favourite still sends a favourite, which places nothing new, and
-  never takes the favourite off.
+  it on a favourite still sends a favourite, which places nothing for a track
+  already in All Favorites, its month and its genre's Favorites and fills in
+  whichever of those it lacks, and never takes the favourite off.
 - **Undo a Delete at once.** After a Delete, an Undo shows for five seconds;
   a tap puts the same track back on top and the Mac never sees the Delete.
   The next swipe, the five seconds ending, or opening History, Stats, the

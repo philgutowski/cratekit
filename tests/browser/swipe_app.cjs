@@ -2572,6 +2572,29 @@ const scenarios = {
     return page;
   },
 
+  async favourite_undone_shows_the_usual_heart(browser) {
+    // U1063 review: a favourite pressed and then undone from History leaves no held heart
+    // when its track comes back round.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    await loaded(page, fake, 2);
+    await page.click(".act.favorite");
+    await page.waitForFunction((was) => document.querySelector("#card").dataset.id !== was, id);
+    await page.click("#history-button");
+    await page.click("#history-list .undo >> nth=0");
+    await page.click("#screen-history [data-close]");
+    for (let i = 0; i < 30 && (await shownId(page)) !== id; i += 1) {
+      const now = await shownId(page);
+      await page.click(".act.skip");
+      await page.waitForFunction((was) => document.querySelector("#card").dataset.id !== was, now);
+    }
+    assert.equal(await shownId(page), id, "the undone track comes back round");
+    const heart = await page.$eval(".act.favorite", (b) => [b.classList.contains("held"), b.getAttribute("aria-label")]);
+    assert.deepEqual(heart, [false, "Favourite"]);
+    return page;
+  },
+
   async energy_no_split(browser) {
     // A bucket with no energy split disables the buttons, with a note.
     const fake = new Fake({ address: () => ({ energy_split: false, energy_band: null }) });
