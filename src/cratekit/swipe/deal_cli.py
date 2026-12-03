@@ -168,14 +168,17 @@ def new_since(cfg: config.Config, today: date | None = None) -> str:
     return deck.window_start(today or date.today(), cfg.swipe.new_days)
 
 
-def new_downloads(cfg: config.Config, today: date | None = None) -> dict[str, Any]:
+def new_downloads(cfg: config.Config, today: date | None = None,
+                  keep: Callable[[str], bool] | None = None) -> dict[str, Any]:
     """New downloads as the source sheet shows it (U1068): its window in days, its
-    first day, and how many live rows in it have no standing swipe from any phone."""
+    first day, and how many live rows in it have no standing swipe from any phone.
+    ``keep`` is the deal's own test, so the service counts only rows with a clip."""
     from cratekit.write.collection_export import day_added
 
     since = new_since(cfg, today)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
-        rows = {cid for cid, row in _live_rows(db).items() if deck.is_new(day_added(row), since)}
+        rows = {cid for cid, row in _live_rows(db).items()
+                if deck.is_new(day_added(row), since) and (keep is None or keep(cid))}
     with store.open_store(cfg) as held:
         standing = answers.latest(store.history(held))
     count = sum(1 for cid in rows if cid not in standing or standing[cid].swipe is None)

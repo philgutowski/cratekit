@@ -342,8 +342,11 @@ class App:
     def _playlists(self, **_ignored: Any) -> Response:
         from cratekit.swipe import deal_cli
 
+        index = clips.read_index(self.folder)
+        # Counted by the deal's own test, so a track with no clip is not promised.
         return _reply(200, {"items": deal_cli.tree(self.cfg, members=True),
-                            "new": deal_cli.new_downloads(self.cfg)})
+                            "new": deal_cli.new_downloads(
+                                self.cfg, keep=lambda row: cached(self.folder, row, "clip", index) is not None)})
 
     def _deal(self, *, phone: str, query: Mapping[str, list[str]], **_ignored: Any) -> Response:
         from cratekit.swipe import deal_cli

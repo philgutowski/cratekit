@@ -71,7 +71,8 @@ def test_a_new_deal_holds_the_window_and_nothing_older(library):  # noqa: F811 -
 def test_a_new_deal_is_newest_first_by_default_and_an_order_sent_overrides_it(library):  # noqa: F811 - the fixture imported above
     _set_added("1", _ago(29))
     _set_added("2", _ago(1))
-    for seed in ("1", "2", "3"):
+    # Seeds whose shuffle of the two rows keeps row order, so only newest first gives 2, 1.
+    for seed in ("0", "5", "7"):
         code, out, err = _drive(["swipe", "deal", f"phone-{seed}", "--source", "new", "--seed", seed])
         assert code == int(ExitCode.OK), err or out
         assert [i["content_id"] for i in json.loads(out)["data"]["items"]] == ["2", "1"]
@@ -124,6 +125,7 @@ def _ids(reply):
 
 
 def test_the_playlists_reply_counts_new_rows_with_no_answer(served):  # noqa: F811 - the fixture imported above
+    _clip(served, "2")
     _set_added("1", _ago(3))
     _set_added("2", _ago(10))
     phone, token = _pair(served)
@@ -132,6 +134,16 @@ def test_the_playlists_reply_counts_new_rows_with_no_answer(served):  # noqa: F8
     assert reply["new"] == {"days": 30, "since": _ago(30), "count": 2}
     assert _post(served, f"{API}/answers", _batch(_answer(phone, "a1", content_id="1")),
                  token).status == 200
+    assert _get(served, f"{API}/playlists", token).json()["new"]["count"] == 1
+
+
+def test_the_count_leaves_out_a_new_row_with_no_clip_as_the_deal_does(served):  # noqa: F811 - the fixture imported above
+    _set_added("1", _ago(40))
+    _set_added("2", _ago(3))
+    _phone, token = _pair(served)
+    assert _get(served, f"{API}/playlists", token).json()["new"]["count"] == 0
+    assert _get(served, f"{API}/deal?source=new", token).json()["tracks"] == []
+    _clip(served, "2")
     assert _get(served, f"{API}/playlists", token).json()["new"]["count"] == 1
 
 
