@@ -278,6 +278,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "switch_midfill",
         # U1046: the deck by the day added.
         "deck_order",
+        # U1068: New downloads, its count, offline membership and its empty words.
+        "new_downloads",
         # U1065: every genre folder by its name, sending its word.
         "genre_folders",
         # U1028: the clip's waveform, its playhead and seeking.

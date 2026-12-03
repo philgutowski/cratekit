@@ -72,8 +72,8 @@
         <div id="deck-loading" class="deck-note" hidden><span class="spinner" aria-hidden="true"></span><p>Loading the next tracks</p><p id="deck-error" class="quiet"></p></div>
         <div id="deck-unsaved" class="deck-note" role="alert" hidden><p id="unsaved-line"></p><button id="unsaved-retry" class="ghost" type="button">Try again</button></div>
         <div id="deck-empty" class="deck-note" hidden>
-          <p class="display small">Nothing left here</p>
-          <p class="quiet">Every track from this source is answered or waiting.</p>
+          <p id="empty-title" class="display small">Nothing left here</p>
+          <p id="empty-line" class="quiet">Every track from this source is answered or waiting.</p>
           <div class="row"><button id="empty-again" class="ghost" type="button">Look again</button><button id="empty-source" class="primary" type="button">Change source</button></div>
         </div>
       </div>
@@ -118,6 +118,7 @@
           <button type="button" data-order="newest">Newest added</button>
           <button type="button" data-order="oldest">Oldest added</button>
         </div>
+        <button id="new-choice" class="choice" type="button" data-playlist="@new" hidden><strong>New downloads</strong><small id="new-count">Added lately, newest first</small></button>
         <button class="choice" type="button" data-playlist=""><strong>Whole library</strong><small>Never judged first, in the order above</small></button>
         <p class="section-label">Playlists</p>
         <ul id="tree" class="tree"></ul>

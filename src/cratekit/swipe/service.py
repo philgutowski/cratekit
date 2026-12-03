@@ -342,24 +342,33 @@ class App:
     def _playlists(self, **_ignored: Any) -> Response:
         from cratekit.swipe import deal_cli
 
-        return _reply(200, {"items": deal_cli.tree(self.cfg, members=True)})
+        index = clips.read_index(self.folder)
+        # Counted by the deal's own test, so a track with no clip is not promised.
+        return _reply(200, {"items": deal_cli.tree(self.cfg, members=True),
+                            "new": deal_cli.new_downloads(
+                                self.cfg, keep=lambda row: cached(self.folder, row, "clip", index) is not None)})
 
     def _deal(self, *, phone: str, query: Mapping[str, list[str]], **_ignored: Any) -> Response:
         from cratekit.swipe import deal_cli
 
         count = _whole(query, "count", DEAL_DEFAULT, DEAL_MAX)
         released = _released(query)
-        order = query.get("order", [deck.SHUFFLE])[-1]
-        if order not in deck.ORDERS:
+        order = query.get("order", [None])[-1]
+        if order is not None and order not in deck.ORDERS:
             raise _bad(f"order is one of {', '.join(deck.ORDERS)}, not {order!r}")
         playlist = query.get("playlist", [None])[-1]
         if playlist is not None and not playlist.strip():
             raise _bad("playlist names a playlist id, or is left out")
+        source = query.get("source", [None])[-1]
+        if source is not None and source not in deck.SOURCES:
+            raise _bad(f"source is {' or '.join(deck.SOURCES)}, or is left out, not {source!r}")
+        if source is not None and playlist is not None:
+            raise _bad("a deal names a playlist or a source, not both")
         index = clips.read_index(self.folder)
         items, left = deal_cli.deal_items(
             self.cfg, phone, count=count, playlist=playlist, seed=None,
             keep=lambda content_id: cached(self.folder, content_id, "clip", index) is not None,
-            released=released, order=order,
+            released=released, order=order, source=source,
         )
         tracks = []
         for item in items:

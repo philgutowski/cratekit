@@ -3694,3 +3694,63 @@ Ledger only.
 **Measured cost.** Driven in a scratch test at the review: the record's line and outcome as above; the Swift app was not run. The pass still continues at the next firing, and `--last` and doctor say both the refusal and `still owed`. The shape predates U1069 for every refusal kept over an owed record (U982); U1069 adds one instance.
 
 **Closes when:** the menu reads `firing.outcome` for the verb when the top outcome is owed, or the line keeps the owed pass's cause first. Ledger only: the words are true of the latest firing and nothing is lost.
+
+---
+
+## R-2531. A phone offline for days counts New downloads from the first day the Mac gave when it last answered
+
+**Found:** at the review of #1362, U1068, 2026-12-03.
+
+**The mechanism.** Offline, the phone holds a track in New downloads when its `added` is on or after the `since` the last playlists reply gave (U1068), never moving it on, since the window is the Mac's setting read by the Mac. A phone away for a week counts tracks up to 37 days old.
+
+**Measured cost.** Not driven past the browser scenario: the source shows a few tracks older than its words say until the Mac answers again. Nothing is answered or lost by it.
+
+**Closes when:** the phone moves `since` by its own days elapsed, if Phillip wants it. Ledger only.
+
+---
+
+## R-2532. Choosing New downloads sets the phone's one order to Newest added, so Whole library keeps it after
+
+**Found:** at the review of #1362, U1068, 2026-12-03.
+
+**The mechanism.** The phone keeps one order for every source (`swipe.order`, U1046). The brief asks New downloads to be newest first by default while the phone's order still applies if changed, so choosing it writes Newest added to that one setting (`app.js`, `#new-choice`). Choosing Whole library or a playlist after keeps Newest added, and choosing New downloads again resets an order chosen since.
+
+**Measured cost.** Driven on a copy of the browser harness at review: Shuffle, then New downloads, then Whole library deals with `order=newest` and the Order row shows Newest pressed. Nothing is lost and the row shows the order in force; the person changes it back with one tap.
+
+**Closes when:** the phone keeps an order per source, or Phillip says the shared order is what he wants. The conservative reading of the brief was taken; ledger only.
+
+---
+
+## R-2533. The New downloads count leaves out a track whose wait has lapsed, which its deal still gives
+
+**Found:** at the review of #1362, U1068, 2026-12-03.
+
+**The mechanism.** `deal_cli.new_downloads` counts live rows in the window with a clip and no standing swipe from any phone, the brief's "unanswered tracks". The deal itself follows `deck.order` as every source does, so it also deals a row this phone skipped whose wait has lapsed, and with several phones a row another phone answered, regrouped last.
+
+**Measured cost.** Driven at review: a row added 3 days ago and skipped with a phone time 32 days back read `count: 0` while `source=new` dealt it. The count is what CONTRACT.md says it is; the sheet undercounts by the lapsed rows, never promises a track it cannot deal.
+
+**Closes when:** the count is the deck's own (`deck.order` over the window for the asking phone), if Phillip wants lapsed waits counted. Ledger only.
+
+---
+
+## R-2534. The playlists route now copies the database twice and reads every answer on each opening of the source sheet
+
+**Found:** at the review of #1362, U1068, 2026-12-03.
+
+**The mechanism.** `service._playlists` calls `deal_cli.tree` and `deal_cli.new_downloads`, each taking its own `rb_writer.read_only_copy`, and the second also reads the whole answer history to count.
+
+**Measured cost.** Not measured: a fixture's size says nothing of the real library's. The cost is time before the source sheet shows its tree.
+
+**Closes when:** the two read one copy, measured against the real library at a sitting. Ledger only.
+
+---
+
+## R-2535. Two New downloads checks on the phone are reached by no browser scenario
+
+**Found:** at the review of #1362, U1068, 2026-12-03.
+
+**The mechanism.** In `app.js`'s `showLoaded`, the line that disables New downloads offline when the phone holds none of its tracks, and the check that a playlists reply's `new.since` is a string, can each be removed with `new_downloads` still passing.
+
+**Measured cost.** Small: offline with no new track held, the choice stays live and an empty deck says "Nothing new in the last 30 days", which is true. No Mac sends `new` without `since`.
+
+**Closes when:** the scenario chooses New downloads offline with none held, and serves a reply with `new` and no `since`. Ledger only.

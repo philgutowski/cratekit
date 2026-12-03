@@ -318,7 +318,7 @@ def _validate_swipe(data: Mapping) -> list[str]:
     """
     problems: list[str] = []
     for name in ("skip_days", "like_days", "favorite_days", "dislike_kept_days",
-                 "unanswered_days"):
+                 "unanswered_days", "new_days"):
         key = f"swipe.{name}"
         days = _dig(data, key)
         if days is not None and (
