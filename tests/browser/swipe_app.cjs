@@ -3432,8 +3432,11 @@ const scenarios = {
           for (const s of selectors) {
             const found = document.querySelector(s);
             if (!found) { out.push(`${s} missing`); continue; }
-            for (let el = found; el; el = el.parentElement) {
-              if (!flat(el)) out.push(`${s}: ${el.id || el.className || el.tagName}`);
+            // The svg and the words inside it draw the control too, so they are walked.
+            const chain = [...found.querySelectorAll("*")];
+            for (let el = found; el; el = el.parentElement) chain.push(el);
+            for (const el of chain) {
+              if (!flat(el)) out.push(`${s}: ${el.id || el.getAttribute("class") || el.tagName}`);
             }
           }
           return out;
@@ -3471,7 +3474,9 @@ const scenarios = {
       const tail = glass.backgroundColor.match(/\/\s*([\d.]+)\s*\)$/) || glass.backgroundColor.match(/^rgba\(.*,\s*([\d.]+)\)$/);
       return { s, backdrop: glass.backdropFilter || glass.webkitBackdropFilter || "none",
         alpha: tail ? Number(tail[1]) : 1, w: box.width, h: box.height, edge: style.borderTopStyle,
-        behind: glass.position === "absolute" && Number(glass.zIndex) < 0 && style.isolation === "isolate" };
+        behind: glass.position === "absolute" && Number(glass.zIndex) < 0 && style.isolation === "isolate",
+        // The element's own fill is clear, so nothing covers the glass layer.
+        clear: style.backgroundColor === "rgba(0, 0, 0, 0)" || style.backgroundColor === "transparent" };
     });
     const checkGlass = (rows, label) => {
       for (const row of rows) {
@@ -3479,6 +3484,7 @@ const scenarios = {
         assert.ok(row.alpha > 0.2 && row.alpha < 0.95, `${row.s} is translucent in ${label}, alpha ${row.alpha}`);
         assert.equal(row.edge, "solid", `${row.s} has its light edge in ${label}`);
         assert.ok(row.behind, `${row.s}'s glass sits behind its content in ${label}`);
+        assert.ok(row.clear, `${row.s}'s own fill does not cover its glass in ${label}`);
         assert.ok(row.h >= 40 && row.w >= 40, `${row.s} is at least 40 px in ${label}, ${row.w} by ${row.h}`);
       }
     };

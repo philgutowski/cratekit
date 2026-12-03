@@ -375,8 +375,10 @@ def test_the_controls_content_carries_no_filter_and_the_cache_moved_for_u1060() 
     """
     css = (WEB / "app.css").read_text(encoding="utf-8")
     content = css.split("\n.source, .icon, .close, .sheet-head h2 {", 1)[1].split("}", 1)[0]
-    for word in ("filter", "mask", "opacity", "background"):
+    for word in ("filter", "mask", "opacity"):
         assert word not in content
+    # The element's own fill stays clear, or a button's default fill covers the glass.
+    assert re.findall(r"background[\w-]*:[^;]*;", content) == ["background: transparent;"]
     assert "position: relative;" in content and "isolation: isolate;" in content
     layer = css.split("\n.source::before, .icon::before, .close::before, .sheet-head h2::before {", 1)[1].split("}", 1)[0]
     assert "position: absolute;" in layer and "z-index: -1;" in layer and "pointer-events: none;" in layer
