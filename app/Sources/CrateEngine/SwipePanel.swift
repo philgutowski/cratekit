@@ -9,6 +9,9 @@ public struct SwipePanelState: Equatable, Sendable {
     public var pairing: Loaded<PairingCode>?
     /// Why the last action did not happen, cleared when the next one starts.
     public var actionProblem: String?
+    /// Set when a Restart's last read found the service not loaded and
+    /// answering, kept until a read finds it so (R-2297).
+    public var serviceDown = false
 
     public init() {}
 }
@@ -79,6 +82,7 @@ public actor SwipePanel {
 
     private func keepService(_ service: Loaded<ServiceReading>) {
         state.service = service
+        if service.value?.up == true { state.serviceDown = false }
         if let reading = service.value, reading.installed {
             loginItemPort = reading.port
         }
@@ -127,20 +131,28 @@ public actor SwipePanel {
     }
 
     /// Uninstall the login item and install it again on the port it was read
-    /// on, then read the service. There is no restart verb; an uninstall that
-    /// fails installs nothing.
+    /// on, then read the service. There is no restart verb. An uninstall that
+    /// refused while launchd then reads the item not loaded only settled late
+    /// (R-2297), so the install runs anyway; any other refusal installs nothing.
+    /// A last read that is not loaded and answering marks the service down.
     @discardableResult
     public func restart() async -> SwipePanelState {
         state.actionProblem = nil
         let port = self.port
-        let out = SwipeVerbs.data(await call(SwipeVerbs.uninstall), verb: "swipe serve --uninstall")
-        if case .failure(let problem) = out {
-            state.actionProblem = problem.message
-        } else if case .failure(let problem) = SwipeVerbs.data(
-            await call(SwipeVerbs.install(port: port)), verb: "swipe serve --install") {
-            state.actionProblem = problem.message
+        var install = true
+        if case .failure(let problem) = SwipeVerbs.data(await call(SwipeVerbs.uninstall), verb: "swipe serve --uninstall") {
+            keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
+            install = state.service.value?.loaded == "not loaded"
+            if !install { state.actionProblem = problem.message }
         }
-        keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
+        if install {
+            if case .failure(let problem) = SwipeVerbs.data(
+                await call(SwipeVerbs.install(port: port)), verb: "swipe serve --install") {
+                state.actionProblem = problem.message
+            }
+            keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
+        }
+        state.serviceDown = state.service.value?.up != true
         return state
     }
 

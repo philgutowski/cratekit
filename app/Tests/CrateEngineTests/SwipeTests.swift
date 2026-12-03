@@ -225,6 +225,67 @@ final class SwipeTests: XCTestCase {
         ])
     }
 
+    /// R-2297: launchd settles a bootout late, so the uninstall refuses while
+    /// the item is already going; a read of not loaded means install anyway.
+    func testARestartWhoseUninstallRefusedButLaunchdThenReadsNotLoadedInstallsAnyway() async {
+        let fake = FakeCrate()
+        let up = Self.service(installed: true, loaded: "loaded", answering: true)
+        let settled = Self.service(installed: true, loaded: "not loaded", answering: false)
+        fake.answer(SwipeVerbs.service.arguments, Self.result(up), Self.result(settled), Self.result(up))
+        fake.answer(SwipeVerbs.uninstall.arguments, Self.result("{}", cause: Self.refusal, status: 2))
+        fake.answer(SwipeVerbs.install(port: 8473).arguments, Self.result("{\"checks\": [], \"summary\": {}}"))
+        let swipe = panel(fake)
+        await swipe.refreshService()
+        let after = await swipe.restart()
+        XCTAssertNil(after.actionProblem, "a bootout that settled late is not a refusal")
+        XCTAssertEqual(after.service.value?.loaded, "loaded")
+        XCTAssertFalse(after.serviceDown)
+        XCTAssertEqual(ServiceMenu.actions(after.service, down: after.serviceDown), [.restart])
+        let calls = await swipe.calls.map(\.arguments)
+        XCTAssertEqual(calls, [
+            SwipeVerbs.service.arguments, SwipeVerbs.uninstall.arguments, SwipeVerbs.service.arguments,
+            SwipeVerbs.install(port: 8473).arguments, SwipeVerbs.service.arguments,
+        ])
+    }
+
+    /// R-2297: a Restart that ends with the service not answering says it is
+    /// down and offers Install, and says so until a read finds it up.
+    func testARestartWhoseInstallFailsReadsTheServiceDownWithInstallOffered() async {
+        let fake = FakeCrate()
+        let up = Self.service(installed: true, loaded: "loaded", answering: true)
+        let down = Self.service(installed: true, loaded: "not loaded", answering: false)
+        fake.answer(SwipeVerbs.service.arguments, Self.result(up), Self.result(down), Self.result(down), Self.result(up))
+        fake.answer(SwipeVerbs.uninstall.arguments, Self.result("{\"checks\": [], \"summary\": {}}"))
+        fake.answer(SwipeVerbs.install(port: 8473).arguments, Self.result("{}", cause: Self.refusal, status: 2))
+        let swipe = panel(fake)
+        await swipe.refreshService()
+        let after = await swipe.restart()
+        XCTAssertNotNil(after.actionProblem)
+        XCTAssertTrue(after.serviceDown)
+        XCTAssertEqual(ServiceMenu.lines(after.service, down: after.serviceDown).first,
+                       MenuLine(.problem, "Swipe service is down"))
+        XCTAssertEqual(ServiceMenu.actions(after.service, down: after.serviceDown), [.install, .restart])
+        let still = await swipe.refreshService()
+        XCTAssertTrue(still.serviceDown, "a read that still finds it down kept the line")
+        let back = await swipe.refreshService()
+        XCTAssertFalse(back.serviceDown)
+        XCTAssertEqual(ServiceMenu.lines(back.service, down: back.serviceDown).first?.text,
+                       "Swipe service: answering on port 8473")
+    }
+
+    /// Loaded and not yet answering is not up, so a Restart reads it down.
+    func testARestartReadLoadedButSilentIsDown() async {
+        let fake = FakeCrate()
+        let ok = Self.result("{\"checks\": [], \"summary\": {}}")
+        fake.answer(SwipeVerbs.service.arguments,
+                    Self.result(Self.service(installed: true, loaded: "loaded", answering: false)))
+        fake.answer(SwipeVerbs.uninstall.arguments, ok)
+        fake.answer(SwipeVerbs.install(port: nil).arguments, ok)
+        let after = await panel(fake).restart()
+        XCTAssertNil(after.actionProblem)
+        XCTAssertTrue(after.serviceDown)
+    }
+
     func testAReadStartedBeforeARevokeNeverBringsTheRevokedPhoneBack() async throws {
         let fake = FakeCrate()
         let gate = DispatchSemaphore(value: 0)
