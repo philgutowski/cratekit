@@ -210,3 +210,12 @@ new = '''    and the next run refreshes again. Recorded again at a terminal, a v
     """
 
     remedy = Remedy.INSTALL_KEYCHAIN_BACKEND'''
+
+[[rows]]
+id = "M22_on_disk_body"
+description = "_on_disk: take every recorded interpreter as gone, so a refresh changes the shared item again (round two)"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    return os.path.exists(program)'''
+new = '''    return False'''

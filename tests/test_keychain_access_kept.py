@@ -28,6 +28,9 @@ bindings = approval.bindings
 
 PROGRAMS = ("night", "installed", "checkout")
 
+#: The real disk check, kept before any fixture stubs it.
+ON_DISK = secrets._on_disk
+
 
 @pytest.fixture
 def mac(monkeypatch) -> FakeSecurity:
@@ -263,6 +266,28 @@ def test_a_recorded_interpreter_no_longer_on_disk_holds_nothing(mac, monkeypatch
     secrets.set(SESSION, "new", refresh=True)
 
     assert mac.items[SESSION]["value"] == "new"
+
+
+def test_a_recorded_interpreter_on_disk_holds_a_refresh_and_a_removed_one_does_not(
+    mac, monkeypatch, tmp_path,
+):
+    """Review round two: the disk check itself, with real paths and no stub."""
+    # Never monkeypatch.undo(), which rolls back the autouse fixtures too.
+    monkeypatch.setattr(secrets, "_on_disk", ON_DISK)
+    night, installed = tmp_path / "night-python", tmp_path / "installed-python"
+    night.write_text("")
+    installed.write_text("")
+    mac.program = str(night)
+    mac.hold(SESSION, "old", str(night), str(installed))
+    _index(SESSION)
+    secrets.approve(str(installed))
+
+    with pytest.raises(secrets.KeychainSaveHeld):
+        secrets.set(SESSION, "refreshed", refresh=True)
+    installed.unlink()
+    secrets.set(SESSION, "refreshed", refresh=True)
+
+    assert mac.items[SESSION]["value"] == "refreshed"
 
 
 def test_a_held_login_names_no_keychain_backend_to_install(mac, tmp_path):
