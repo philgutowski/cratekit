@@ -5,7 +5,7 @@ Extended Mix)" the 16BL remix single, 28513768, since the match read a title by 
 Guarded: a file naming a version takes only a release that writes it, on a track or, for a single,
 its own title or a track that is the version alone; a file that matched before still does unless it
 names an unwritten version ("Extended Mix" and "Original Mix" are noise); the miss says why;
-Beatport, Traxsource and Bandcamp are unchanged; offline, on sitting titles and a fixture artist.
+Beatport is unchanged; offline, on sitting titles and a fixture artist.
 """
 
 from __future__ import annotations

@@ -31,10 +31,10 @@ from tests.test_catalogue_searcher import (
     REFUSED,
     SUB_GENRE,
     TAXONOMY,
-    _all_three,
     _beatport_page,
     _beatport_track,
 )
+from tests.test_discogs_searcher import SENT, results, routed
 
 ISRC = "USRC17607839"
 OTHER_ISRC = "GBAYE0601498"
@@ -830,25 +830,24 @@ def track(bare) -> Path:
 
 
 EMPTY_BEATPORT = _beatport_page([])
-TRAXSOURCE_403 = Fetched(note="HTTP 403", status=403)
-BANDCAMP_CHALLENGE = Fetched(
-    text="<html><head><title>Client Challenge</title></head></html>", status=200
-)
+DISCOGS_403 = Fetched(note="HTTP 403", status=403)
 
 
-def shops(beatport: str = EMPTY_BEATPORT, *, traxsource=TRAXSOURCE_403, bandcamp=BANDCAMP_CHALLENGE):
-    """The searcher before U244 as measured: Beatport answering, both fallbacks refusing."""
+def shops(beatport: str | Fetched = EMPTY_BEATPORT, *, discogs: str | Fetched | None = None):
+    """The shipped walk, Discogs missing unless named, then Beatport answering."""
+    discogs = results() if discogs is None else discogs
+    fetch = routed(search=discogs, beatport=beatport)
     return searchers.catalogue_searcher(
         TAXONOMY,
-        fetch=_all_three(beatport=beatport, traxsource=traxsource, bandcamp=bandcamp),
+        fetch=fetch,
         sleep=lambda _seconds: None,
-        walk=searchers.SCRAPED_WALK,
+        discogs=searchers.discogs_asker(token=SENT, fetch=fetch, sleep=lambda _seconds: None),
     )
 
 
 def every_shop_missing(path: Path, lookup: published.Lookup, **kwargs) -> tag.TagResult:
-    """``path`` tagged with all three record shops read and missing, then ``lookup`` asked."""
-    searcher = shops(traxsource="<html></html>", bandcamp="<html><ul></ul></html>")
+    """``path`` tagged with Discogs and Beatport read and missing, then ``lookup`` asked."""
+    searcher = shops()
     return tag.tag_one(path, searcher=searcher, published=opinion(lookup), **kwargs)
 
 
@@ -873,9 +872,8 @@ def test_ae1_a_track_beatport_does_not_carry_gets_the_published_genre(track):
     assert (result.source, result.source_genre) == (published.SOURCE, word)
     assert result.off_taxonomy is False
     assert [(one.source, one.answer) for one in result.answers] == [
+        (searchers.DISCOGS, "miss"),
         (searchers.BEATPORT, "miss"),
-        (searchers.TRAXSOURCE, "blocked"),
-        (searchers.BANDCAMP, "blocked"),
         (published.SOURCE, "matched"),
     ]
     landed = routing.resolve_bucket(TAXONOMY, result.genre_written)
@@ -893,9 +891,8 @@ def test_ae2_two_coarse_answers_write_nothing_and_the_record_shows_both(track):
     assert tags.read_genre_from_file(track) is None
     assert result.skipped == tag.UNMAPPED_GENRE
     assert [(one.source, one.answer, one.source_genre) for one in result.answers] == [
+        (searchers.DISCOGS, "miss", ""),
         (searchers.BEATPORT, "matched", "Electronica"),
-        (searchers.TRAXSOURCE, searchers.NOT_ASKED, ""),
-        (searchers.BANDCAMP, searchers.NOT_ASKED, ""),
         (published.SOURCE, "matched", "Electro"),
     ]
 
@@ -919,9 +916,10 @@ def test_ae4_a_file_with_no_isrc_is_reported_as_that_and_not_as_no_hit(bare):
     assert seen == [], "a file with no ISRC is never asked about"
 
 
-def test_a_file_with_no_isrc_beside_blocked_fallbacks_keeps_the_unread_reason(bare):
+def test_a_file_with_no_isrc_beside_a_blocked_discogs_keeps_the_unread_reason(bare):
     """``sources-unread`` keeps its R-791 meaning and wins; the answer still says no ISRC."""
-    result = tag.tag_one(bare, searcher=shops(), published=opinion(lookup_over(UNKNOWN)))
+    searcher = shops(discogs=DISCOGS_403)
+    result = tag.tag_one(bare, searcher=searcher, published=opinion(lookup_over(UNKNOWN)))
     assert result.skipped == tag.SOURCES_UNREAD
     assert result.answers[-1].answer == tag.NO_ISRC
 
@@ -934,10 +932,10 @@ def test_a_malformed_isrc_tag_is_reported_with_what_it_held(bare):
 
 
 def test_a_track_no_catalogue_knows_with_every_source_read_is_still_no_hit(track):
-    """Four misses is the absence ``no-hit`` means, and stays it."""
+    """Three misses is the absence ``no-hit`` means, and stays it."""
     result = every_shop_missing(track, lookup_over(UNKNOWN))
     assert result.skipped == tag.NO_HIT
-    assert [one.answer for one in result.answers] == ["miss"] * 4
+    assert [one.answer for one in result.answers] == ["miss"] * 3
     assert result.unread == ()
 
 
@@ -977,8 +975,8 @@ def test_a_searcher_that_refuses_is_not_offered_to_the_general_catalogue(track):
 
 
 def test_the_shipped_searcher_refusing_reaches_the_same_end(track):
-    """Beatport unreachable and both fallbacks blocked is the searcher's own refusal."""
-    searcher = shops(Fetched(note="transport failure: down"))
+    """Beatport unreachable and Discogs blocked is the searcher's own refusal."""
+    searcher = shops(Fetched(note="transport failure: down"), discogs=DISCOGS_403)
     with pytest.raises(CratekitError) as raised:
         tag.tag_one(track, searcher=searcher, published=opinion(never_asked))
     assert raised.value.cause.reason == searchers.UNREACHABLE_REASON
@@ -996,9 +994,8 @@ def test_a_published_genre_brings_no_picture_and_the_image_fetch_is_not_called(t
     assert result.genre_written is not None
     assert result.art_fetch == tag.ART_UNAVAILABLE
     assert result.art_fetch_detail == (
-        "traxsource, bandcamp went unread and no other catalogue that is "
-        "asked for pictures carried the track, so no picture was named; deezer "
-        "answered about the genre and is not asked for one"
+        "no catalogue that is asked for pictures carried the track, so no picture "
+        "was named; deezer answered about the genre and is not asked for one"
     )
 
 
