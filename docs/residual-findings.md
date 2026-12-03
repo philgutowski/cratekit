@@ -3510,3 +3510,63 @@ service left down.
 **Closes when:** the attended Restart check reads three Restarts loaded and
 answering with no down line, or the install's read waits briefly for the port.
 Ledger only.
+
+---
+
+## R-2516. A first keychain add with nobody at a terminal is not told it may not ask
+
+**Found:** at the review of #1349, U1061, 2026-12-03.
+
+**The mechanism.** `MacSecurity.add` sets neither the authentication UI attribute nor the legacy interaction switch, unlike `read` and `update`, so a first add on a locked login keychain with nobody at the Mac may raise the unlock dialog and wait. Unchanged by U1061, which reads first and adds only an absent item.
+
+**Measured cost.** Not driven; a first add happens at `crate login` or setup, at a terminal, in every flow seen so far.
+
+**Closes when:** `add` runs under `_asking(False)` when unattended, with a test through the bindings double. Ledger only.
+
+---
+
+## R-2517. A crate login held with nobody at a terminal says store the credential and retry, which is held again
+
+**Found:** at the review of #1349, U1061, 2026-12-03.
+
+**The mechanism.** `crate login` run with no controlling terminal over an item another recorded interpreter reads is held (`KeychainSaveHeld`, remedy `set-credential`), and the login verb renders "store the credential named below, then retry". A retry with nobody at a terminal is held again; what works is running it at a terminal.
+
+**Measured cost.** Driven at review round two through the login verb. No flow seen runs login without a terminal.
+
+**Closes when:** the held save carries a remedy that says to run it at a terminal. Ledger only.
+
+---
+
+## R-2518. A refresh is held whenever another interpreter is recorded, even after the item already trusts its writer alone
+
+**Found:** at the review of #1349, U1061, 2026-12-03.
+
+**The mechanism.** `_mac_save` counts the recorded interpreters on disk, not those on the item's access list (which it cannot read without asking). After a value recorded at a terminal has left the writer alone on the list, every later refresh is still held, so nothing is gained and the others stay locked out until `crate keychain allow` runs from each, which the `keychain-access-not-kept` warning on that recording already says.
+
+**Measured cost.** Not driven to a cost; the warning names the step.
+
+**Closes when:** a sitting reads whether a refresh ever needs storing (the refresh token residual), or the save learns the item's list. Ledger only.
+
+---
+
+## R-2519. A held refresh assumes the provider keeps accepting the stored refresh token
+
+**Found:** at the build of #1349, U1061, 2026-12-03.
+
+**The mechanism.** With more than one recorded interpreter on disk, a refreshed provider session is never written back to the keychain (`secrets.set_json(..., refresh=True)` raises `KeychainSaveHeld`), so every run logs in from the session stored by the last `crate login`, refreshing again. That holds only while the provider keeps accepting the stored refresh token. If it rotates refresh tokens, the stored one dies at the first refresh and the next run fails `reauthenticate`, loudly, not silently.
+
+**Measured cost.** Not driven against the provider. Sittings 114 and 115 are the evidence it holds: for days no refreshed session could be saved (U1052's -50) and every account verb worked. Each run now also carries `provider-session-not-stored (KeychainSaveHeld)`.
+
+**Closes when:** a pass after this lands reads its account verbs working across a night, or a rotation is seen and the session moves to an item per interpreter. Ledger only; the next sitting reads it.
+
+---
+
+## R-2520. The keychain access probe adds and changes its item with calls Cratekit does not make
+
+**Found:** at the review of #1349, U1061, 2026-12-03.
+
+**The mechanism.** `scripts/keychain_access_probe.py` adds its throwaway item with `security add-generic-password -T` and changes it with `SecKeychainItemModifyAttributesAndData` from the first named program; Cratekit adds with `SecItemAdd` carrying an access object and changes with `SecItemUpdate`. The partition list the probe prints is therefore the security tool's, which may make every Python's read answer `would ask` straight after the add.
+
+**Measured cost.** Unmeasured; no container has a keychain. The design U1061 chose does not depend on it, since it changes no shared item.
+
+**Closes when:** the probe runs at a sitting and its three lists are read; if the add's partition hides the effect, the helper makes the add and the update through the same calls Cratekit makes. Ledger only.
