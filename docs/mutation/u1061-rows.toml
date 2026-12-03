@@ -1,0 +1,212 @@
+name = "u1061"
+pass_kind = "light"
+
+
+[[rows]]
+id = "M1_held_guard"
+description = "_mac_save: drop the hold, so a refresh changes an item another recorded interpreter reads"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        elif others and (refresh or not interaction):'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "M2_held_refresh_at_terminal"
+description = "_mac_save: hold only unattended saves, so an account verb at a terminal locks the night out (round one's BLOCKING)"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        elif others and (refresh or not interaction):'''
+new = '''        elif others and not interaction:'''
+
+[[rows]]
+id = "M3_held_needs_others"
+description = "_mac_save: hold with nobody else recorded, so a machine with one interpreter never stores a refresh"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        elif others and (refresh or not interaction):'''
+new = '''        elif refresh or not interaction:'''
+
+[[rows]]
+id = "M4_no_update_unreadable"
+description = "_mac_save: update an item this program may not read, unattended"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        elif found == keychain_mac.INTERACTION_NOT_ALLOWED and not interaction:
+            # Never an update this program may not read: its reach is unmeasured.
+            status = found'''
+new = '''        elif False:
+            status = found'''
+
+[[rows]]
+id = "M5_others_exclude_me"
+description = "_mac_save: count this interpreter among the others, so its own approval holds its saves"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    others = [program for program in approved_programs() if program != me and _on_disk(program)]'''
+new = '''    others = [program for program in approved_programs() if _on_disk(program)]'''
+
+[[rows]]
+id = "M6_unchanged_value"
+description = "_mac_save: write the value already held, changing an item for nothing"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        if found == keychain_mac.OK and held == value:
+            return held'''
+new = '''        if False:
+            return held'''
+
+[[rows]]
+id = "M7_probe_reads_unasked"
+description = "_mac_save: read first with interaction allowed, so an attended save of an unreadable item asks twice"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''        found, held = security.read(SERVICE, name, interaction=False)'''
+new = '''        found, held = security.read(SERVICE, name, interaction=interaction)'''
+
+[[rows]]
+id = "M8_changed_in_place_named"
+description = "_mac_save: say nothing when an attended save changed a shared item in place"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''            if status == keychain_mac.OK and others:
+                kept = f"{name} changed in place"'''
+new = '''            pass'''
+
+[[rows]]
+id = "M9_changed_in_place_only_ok"
+description = "_mac_save: name an item as changed even when the update was refused"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''            if status == keychain_mac.OK and others:'''
+new = '''            if others:'''
+
+[[rows]]
+id = "M10_held_reraised"
+description = "_mac_save: let the hold fall into the open ended handler, so it reads as no keychain at all"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    except KeychainSaveHeld:
+        raise
+'''
+new = ''''''
+
+[[rows]]
+id = "M11_update_no_access"
+description = "MacSecurity.update: hand an access object again, the save that raised a dialog per program"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py"]
+old = '''        change = api.create_query(kSecValueData=self._data(value))'''
+new = '''        change = api.create_query(kSecValueData=self._data(value), kSecAttrAccess=self._access((api.__file__,)))'''
+
+[[rows]]
+id = "M12_first_add_names_every_program"
+description = "_mac_save: add a first item trusting nobody named, the U1054 add, sampled"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''            status = security.add(SERVICE, name, value, programs=_keep())'''
+new = '''            status = security.add(SERVICE, name, value)'''
+
+[[rows]]
+id = "M13_deny_final_on_add"
+description = "_mac_save: retry a first add the person denied, the U1054 guard, sampled"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''            if status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
+                kept = f"{name} with Security status {status}"'''
+new = '''            if status != keychain_mac.OK:
+                kept = f"{name} with Security status {status}"'''
+
+[[rows]]
+id = "M14_probe_password_on_stdin"
+description = "probe: hand each program no password, so its unlock fails"
+file = "scripts/keychain_access_probe.py"
+surface = "script"
+tests = ["tests/test_keychain_access_kept.py"]
+old = '''    out = _run([program, "-I", "-c", HELPER, keychain, SERVICE, ACCOUNT, action, value], unlock + "\n")'''
+new = '''    out = _run([program, "-I", "-c", HELPER, keychain, SERVICE, ACCOUNT, action, value])'''
+
+[[rows]]
+id = "M15_probe_timeout_refuses"
+description = "probe: let a call wait on a dialog without a limit"
+file = "scripts/keychain_access_probe.py"
+surface = "script"
+tests = ["tests/test_keychain_access_kept.py"]
+old = '''    except subprocess.TimeoutExpired as exc:
+        raise Refused(f"{args[0]} waited {WAIT_SECONDS}s, as on a dialog, and was stopped") from exc'''
+new = '''    except subprocess.TimeoutExpired:
+        raise'''
+
+[[rows]]
+id = "M16_probe_partition_entry"
+description = "probe: read the description of every entry as a partition list"
+file = "scripts/keychain_access_probe.py"
+surface = "script"
+tests = ["tests/test_keychain_access_kept.py"]
+old = '''            within = "partition_id" in stripped.split(":", 1)[-1].split()'''
+new = '''            within = True'''
+
+[[rows]]
+id = "M17_probe_reads_each_program"
+description = "probe: read only as the first program, so the others' loss is never seen"
+file = "scripts/keychain_access_probe.py"
+surface = "script"
+tests = ["tests/test_keychain_access_kept.py"]
+old = '''        "reads": [f"{program}: {_as(program, keychain, unlock, 'read')}" for program in programs],'''
+new = '''        "reads": [f"{program}: {_as(programs[0], keychain, unlock, 'read')}" for program in programs],'''
+
+[[rows]]
+id = "M18_gone_interpreter"
+description = "_mac_save: count a recorded interpreter no longer on disk, holding every save forever"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    others = [program for program in approved_programs() if program != me and _on_disk(program)]'''
+new = '''    others = [program for program in approved_programs() if program != me]'''
+
+[[rows]]
+id = "M19_write_back_is_a_refresh"
+description = "write_back: store a refresh as a person's value, so a terminal run changes the shared item"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    secrets.set_json(name, refreshed, refresh=True)'''
+new = '''    secrets.set_json(name, refreshed)'''
+
+[[rows]]
+id = "M20_set_passes_refresh"
+description = "set: drop the refresh on its way to the save"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''            stored = _mac_save(security, str(name), value, refresh=refresh)'''
+new = '''            stored = _mac_save(security, str(name), value)'''
+
+[[rows]]
+id = "M21_held_remedy"
+description = "KeychainSaveHeld: tell the person to install a keychain backend that works"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py"]
+old = '''    and the next run refreshes again. Recorded again at a terminal, a value
+    is changed and named.
+    """
+
+    remedy = Remedy.SET_CREDENTIAL'''
+new = '''    and the next run refreshes again. Recorded again at a terminal, a value
+    is changed and named.
+    """
+
+    remedy = Remedy.INSTALL_KEYCHAIN_BACKEND'''
