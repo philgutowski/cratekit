@@ -65,7 +65,8 @@ def test_a_missing_analysis_extra_names_the_install_command():
     assert cause.detail["install"] == extras.install_command("analysis")
 
 
-def test_vocal_model_load_failure_leaves_tempo_and_energy_intact(tmp_path):
+def test_the_run_measures_tempo_and_energy_and_no_vocals(tmp_path):
+    """U974: the batch has no vocal pool; its results carry no vocal field at all."""
     from cratekit.analysis.run import run_batch
 
     path = _touch_audio(tmp_path, "track.flac")
@@ -73,17 +74,13 @@ def test_vocal_model_load_failure_leaves_tempo_and_energy_intact(tmp_path):
     def detect(item: Path):
         return {"path": item, "camelot": "8A", "bpm": 124, "energy": 6}
 
-    def explode():
-        raise RuntimeError("panns checkpoint missing")
-
-    results = run_batch([path], detect=detect, vocal_loader=explode)
+    results = run_batch([path], detect=detect)
     assert len(results) == 1
     result = results[0]
     assert not hasattr(result, "camelot"), "the run measures no key since U343"
     assert result.bpm == 124
     assert result.energy == 6
-    assert result.vocal_active is False
-    assert result.voxlevel is None
+    assert not hasattr(result, "voxlevel") and not hasattr(result, "vocal_active")
     assert result.status != "error"
 
 
@@ -108,7 +105,7 @@ def test_a_killed_batch_resumes_skipping_completed_tracks(tmp_path):
         seen.append(item.name)
         return {"path": item, "camelot": "4A", "bpm": 120, "energy": 3}
 
-    results = run_batch([first, second], detect=detect, vocal=False)
+    results = run_batch([first, second], detect=detect)
     assert first.name not in seen
     names = {item.path.name: item for item in results}
     assert names[first.name].status == "skipped-prefixed"
@@ -136,7 +133,7 @@ def test_a_batch_resume_skips_a_file_carrying_the_mark_and_reads_the_rest(tmp_pa
         seen.append(item.name)
         return {"path": item, "bpm": 120, "energy": 3}
 
-    results = run_batch([marked, blank], detect=detect, vocal=False)
+    results = run_batch([marked, blank], detect=detect)
     assert seen == ["blank.flac"], "a blank mark is no mark"
     assert {item.path.name: item.status for item in results} == {
         "blank.flac": "analyzed",

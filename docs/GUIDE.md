@@ -502,8 +502,10 @@ crate sync land
 `sync land` takes the pass to its landing gate in one verb: preflight
 (rekordbox closed, no backup running), `sync all`, its intake jobs, the
 missing list, the download, then the tail in this order: `tag folder`, `tag
-guess`, `analyze run`, `analyze vocals --unscored`, `analyze restamp`, `name
-apply`. It then rehearses the landing on a disposable copy of its own, with
+guess`, `analyze run`, `analyze restamp`, `name apply`. No step runs the
+vocal model (U974): a new track's vocal level and its `vox` My Tag come from
+rekordbox after the visit, through `analyze adopt`, so a pass needs no
+`vocals` extra and asks nothing about one. It then rehearses the landing on a disposable copy of its own, with
 the landing's own arguments, plans `intake land` and stops at
 `intake.land.native`, printing the two commands that answer and apply it and
 the rekordbox visit after. The gate's verdict on that rehearsal is
@@ -571,9 +573,6 @@ events an app follows the pass by (see the root options above).
   record is not kept: move what arrived out, then land the pass with the
   `crate intake land` the refusal names. `label sync --go`'s tail refuses the
   same way.
-- When the vocal model cannot score here it stops first at
-  `sync.land.without-vocals`; install the `vocals` extra, or answer
-  `crate -d sync.land.without-vocals=go sync land` to land unscored.
 - Two staged files with one ISRC stop `name apply`; keep one, move the other
   out, and continue.
 - `crate sync land --pass-run RUN_ID` continues an earlier pass, by either run
@@ -747,8 +746,10 @@ rebuild, `converge`, `route resort` and `route inbox`, the band moves, the
 vocals audit, the swipe deck's scored answer and the set builder, whose
 `--vox-threshold` is the model's cut, a level rekordbox scored held to its own. The model's
 cut is calibrated on the model's levels only, and `analyze vocals`, scoring a
-file again, takes `voxdetector` off, so its level is the model's; a later
-`analyze adopt` takes rekordbox's back.
+file again, writes `voxdetector` as `panns-cnn14`, naming the model, so its
+level is the model's (a level the model scored before U974 carries no
+`voxdetector` and reads the same); a later `analyze adopt` takes rekordbox's
+back.
 
 **A night pass.** `crate sync night` is the same pass with nobody watching,
 for a schedule to run overnight, so the time at the Mac is the landing's
@@ -757,7 +758,7 @@ unattended run needs, each a refusal before any provider call:
 
 - It answers nothing: a `-d`, `--calls` or `--calls-per-hour` given to it
   refuses, and every gate the pass meets waits for the session (the landing,
-  the backup acknowledgment, `sync.land.without-vocals`). It never mints the
+  the backup acknowledgment). It never mints the
   acknowledgment, never writes the database and never opens rekordbox. The
   tail's own `name apply` confirm is the one answer in its chain, as in any
   pass.
@@ -972,7 +973,6 @@ and `sync bandcamp` run it for you):
 crate tag folder /path/to/staging
 crate tag guess /path/to/staging --pass PASS
 crate analyze run /path/to/staging
-crate analyze vocals --unscored /path/to/staging
 crate analyze restamp /path/to/staging
 crate name apply --root /path/to/staging
 crate intake land --pass PASS
@@ -1158,7 +1158,13 @@ the audio is written: no tempo, grid, key or waveform. Files go straight to
 `Music/<processed folder>/<year>/<MM_DD_YY subject>` (`Processed_Tracks` by
 default), so no shelve follows. A row whose tempo moves (drift from `analyze
 run` at or over `analysis.drift_cut`, 1.5 by default) carries the `dyn` My
-Tag.
+Tag. A row whose file carries a vocal level (one scored by hand with `analyze
+vocals`) carries the `vox` My Tag when the level clears its detector's cut, on
+a library with a vocal calibration and a My Tag category to copy; a
+sync pass scores no vocals (U974), so most rows land with no level and no
+`vox`, and the gate's `vox My Tag` line and the applied answer's `vocal levels`
+total each say so in one line: vocal levels come from rekordbox through `crate
+analyze adopt` after the visit. Neither is a warning.
 
 - `--rehearse` copies the database and library state to a scratch folder,
   applies the landing to the copy over clones of the staged files, reports the
@@ -2894,10 +2900,12 @@ crate analyze validate /path/to/labelled-folder
 crate metadata mytags-vocals [--apply]
 ```
 
-- Needs the `analysis` and `vocals` extras. Cratekit never writes a beat
+- `analyze run` needs the `analysis` extra; `analyze vocals` needs the
+  `vocals` extra too, and is the one verb that runs the vocal model. Cratekit never writes a beat
   grid, tempo element or average BPM field, in any container; no flag turns
   that on.
-- `analyze run` writes energy, vocal scores and a drift to the file's tags
+- `analyze run` writes energy and a drift to the file's tags, and since U974
+  no vocal tag (a level a file already carries stands)
   (`drift` reads `steady`, `variable` or `unknown`; `driftlevel` is the
   spread), and the mark `analyzed` (`TXXX:CratekitAnalyzed`, its MP4 and
   Vorbis twins) in the same write, with a file's stem as its title tag only
@@ -2909,14 +2917,17 @@ crate metadata mytags-vocals [--apply]
   adopt`. The tempo is still measured, for the drift (and the `dyn` My Tag
   the landing writes from it), and is reported, never written. It skips a
   file carrying the mark, or a name carrying a head (what a run before U343
-  left), so a file measured before or since is never measured again, and
-  `analyze vocals --unscored` scores the ones it finished with no
-  `voxlevel`; a file `analyze adopt` stamped keeps a name with no head and
+  left), so a file measured before or since is never measured again. A
+  track's vocal level comes from rekordbox after the visit, through `analyze
+  adopt`. By hand, `analyze vocals` scores a folder with the model and names
+  it in `voxdetector`, and `analyze vocals --unscored` scores only the files
+  `analyze run` measured that carry no `voxlevel`; a file `analyze adopt` stamped keeps a name with no head and
   is skipped by its mark. `analyze restamp` writes the energy tag alone. A
   level you chose on the phone (U1024) carries a hand mark, and neither writes
   over it: `analyze run` writes the rest, `analyze restamp` reports the file
   `set-by-hand`.
-  Doctor's `install.extras` row says when vocals cannot score.
+  Doctor's `install.extras` row says whether `analyze vocals` can run here;
+  a sync pass never needs it.
 - `analyze run` measures a track's energy exactly as `analyze restamp` does,
   over the same central two minutes (decoded alone, or for a file only ffmpeg
   reads cut from one whole decode), so one file under one calibration,
@@ -2933,7 +2944,7 @@ crate metadata mytags-vocals [--apply]
   warning. The tail passes it; by hand, a restamp without it restamps every
   file as it always has.
 - `analyze run` measures tempo, drift and energy in worker processes
-  ahead of the one process that scores vocals and writes, as many as the
+  ahead of the one process that writes, as many as the
   machine's memory affords up to its cores less two. The answer's
   `analyze.pool` line says how many ran, in the job's last drive that
   measured any file, and what held the count there: swap
@@ -2944,7 +2955,8 @@ crate metadata mytags-vocals [--apply]
   serial, and the results are the same at any width.
 - `analyze run` reads no key since U343, which took the chroma stage out of
   the run: on the fixed synthetic set with no vocal model
-  (`scripts/analyze_stages.py stages --no-vocals`, three passes each on a
+  (`scripts/analyze_stages.py stages --no-vocals`, a flag U974 took out with
+  the vocal stages, three passes each on a
   four core Linux container), 104.8 to 108.3 seconds before and 69.5 to 72.0
   after, the chroma and key stage 34.0 to 36.5 of them. Over 300 library tracks the key it
   used to read agreed with rekordbox's own 161 times, and rekordbox's key
@@ -2952,6 +2964,12 @@ crate metadata mytags-vocals [--apply]
   the key to rekordbox. The answer's `head_agreement` records how far the
   run's tempo agreed with rekordbox's (2026-09-30, 299 files) and carries no
   key counts; `scripts/head_agreement.py --analyse` measures the tempo alone.
+- `analyze run` runs no vocal model since U974: on the same set (`stages`,
+  three passes each, interleaved, on a four core Linux container, the base
+  timed with the shipped architecture's untrained weights) the run took 280.6
+  to 343.8 seconds before, 209 to 276 of them the vocal decode and model, and
+  66.7 to 69.8 after, its decode, tempo, drift and energy the same. On the Mac
+  at sitting 94 the vocal half was 87 of 122 seconds over 20 library tracks.
 - The analysis reads every file the installed librosa reads exactly as it
   always did. A stereo track is mixed to mono with one add rather than
   librosa's mean, the same samples bit for bit and about a quarter of a
@@ -3322,8 +3340,7 @@ digits.
 - A database writer's gate names other runs of the same verb open or answered
   in the last twelve hours (`gate-sibling-run`). It refuses nothing.
 - Every gate offers `abort`, a recorded answer that ends the run with no
-  further writes, except `sync.land.without-vocals` (`go` or `stop`) and the two
-  `sync pair` gates (`apply` or `skip`).
+  further writes, except the two `sync pair` gates (`apply` or `skip`).
 
 | Gate | Go | Verb |
 |---|---|---|
@@ -3333,7 +3350,6 @@ digits.
 | `repair.paths.confirm` * | apply | `repair paths --apply` |
 | `run.retire.confirm` * | apply | `run retire` |
 | `profile.set.apply` * | apply | `profile set` |
-| `sync.land.without-vocals` * | go (or stop) | `sync land` |
 | `intake.land.native` | apply | `intake land`, database native |
 | `intake.file.native` | apply | `intake file`, database native |
 | `intake.shelve.native` | apply | `intake shelve` |

@@ -384,16 +384,17 @@ The tag `analyze run` writes on every file it measured, `analyzed`
 (`TXXX:CratekitAnalyzed`), in the same write as its measures, and its resume
 marker since U343, when the run stopped writing a head (`analysis/run.py`). A
 file is **measured** when it carries the mark or a name carrying a head, what
-a run before U343 left; `analyze vocals --unscored` picks the measured files
-with no `voxlevel`.
+a run before U343 left; `analyze vocals --unscored`, run by hand, picks the
+measured files with no `voxlevel`. The run writes no vocal tag (U974).
 
 *Avoid:* reading the mark as a key or a tempo: it says only that the run
 measured the file. The head comes from rekordbox through `analyze adopt`.
 
 ### The tail
 The verbs run over staged files before a landing, in order: `tag folder`,
-`tag guess`, `analyze run` (then `analyze vocals --unscored`), `analyze restamp`,
-`name apply` (`cratekit.cli.tail`).
+`tag guess`, `analyze run`, `analyze restamp`, `name apply`
+(`cratekit.cli.tail`). No step runs the vocal model (U974): a new track's vocal
+level and `vox` My Tag come from rekordbox after the visit, through `analyze adopt`.
 `crate sync land`, `label sync --go` and `sync bandcamp` run it; no landing is
 planned unless every step succeeded, and a stale tail job is replaced, not
 resumed. Its restamp leaves out the files its `analyze run` just scored
@@ -884,8 +885,9 @@ reading into its file (U973): see vocal detector.
 ### Vocal detector
 What scored a file's `voxlevel`, in its `voxdetector` tag (U973): `rekordbox`
 for the percent of frames at or above `analysis.rekordbox_vocal_strength` that
-`analyze adopt` writes from the rekordbox vocal reading, absent for Cratekit's
-model. A level is held to its detector's cut, `analysis.rekordbox_vocal_cut` for
+`analyze adopt` writes from the rekordbox vocal reading, `panns-cnn14` for a
+level `analyze vocals` scored with Cratekit's model (U974), and absent on one the
+model scored before U974, which reads as the model's. A level is held to its detector's cut, `analysis.rekordbox_vocal_cut` for
 rekordbox's and the calibrated cut for the model's, by one answer every reader
 asks (`metadata_cli.clears_vocal_cut`).
 
@@ -1015,7 +1017,7 @@ How `analyze run` uses a pool without changing the job's order
 (`analysis/ahead.py`, U241). Worker processes measure the waiting files' heads
 (tempo, drift, energy, and no key since U343) through the pool's **work stream**
 (`core/pool.py`, results read one position at a time), and the driver reads
-each head when it reaches that item, then scores vocals and writes. A head
+each head when it reaches that item, then writes, with no vocal score since U974. A head
 measured ahead is used only if the file's identity and the settings it was
 measured under still stand; otherwise the item is measured in the driver.
 

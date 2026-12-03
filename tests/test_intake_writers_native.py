@@ -215,7 +215,15 @@ def test_one_file_becomes_one_row_and_one_playlist_under_the_adopted_root(
         "action": land_cli.PLAYLIST, "playlist": path.stem, "id": str(playlist_id), "tree": INTAKE,
         "session": playlist["session"],
     }
-    assert acted["data"]["totals"] == {"count": 1, "added": 1, "already present": 0, "memberships": 1}
+    assert acted["data"]["totals"] == {
+        "count": 1, "added": 1, "already present": 0, "memberships": 1,
+        # U974: a blocked tag reads no level, and still says where the level comes from.
+        land_cli.VOCAL_LEVELS_TOTAL: (
+            "1 added row(s) get no vox My Tag at this landing, as vox-not-written "
+            "says; a level a file does not carry yet comes from rekordbox through "
+            "crate analyze adopt after the visit"
+        ),
+    }
     # U127: uncalibrated, the row joins with no vox My Tag and the second warning says why.
     warning, vox = acted["warnings"]
     assert warning["code"] == land_cli.AWAITING_ANALYSIS
@@ -326,6 +334,22 @@ def test_intake_file_tags_its_row_vox_from_the_files_score(native_library, silen
         assert adopt_placements.vox_tagged(db) == {str(content_id)}
     finally:
         rb_writer.close_db(db)
+    assert [w["code"] for w in acted["warnings"]] == [land_cli.AWAITING_ANALYSIS]
+
+
+def test_intake_file_of_a_file_with_no_level_says_where_it_comes_from_and_warns_nothing(
+        native_library, silence):
+    """U974 through ``intake file``: no level, no tag, one line on each screen, no warning."""
+    from tests.test_intake_land_vox_native import _calibrate, _seed_vocals
+    cfg, _root = native_library
+    _calibrate(cfg)
+    _seed_vocals(cfg)
+    path = _single(cfg, silence)
+    code, acted, refused = _two_acts(_file(path))
+    assert code == int(ExitCode.OK), acted
+    said = "1 file(s) carry no vocal level and get no tag, since " + land_cli.VOCAL_LEVELS_LATER
+    assert refused["cause"]["detail"]["shown"]["vox My Tag"].endswith(said)
+    assert acted["data"]["totals"][land_cli.VOCAL_LEVELS_TOTAL] == said
     assert [w["code"] for w in acted["warnings"]] == [land_cli.AWAITING_ANALYSIS]
 
 

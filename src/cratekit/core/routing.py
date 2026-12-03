@@ -499,6 +499,9 @@ def rates(taxonomy: Taxonomy, bucket_id: str) -> bool:
 #: The ``voxdetector`` tag's value on a level rekordbox's Vocal analysis scored
 #: (U973). A file with no such tag, or any other value, was scored by the model.
 DETECTOR_REKORDBOX = "rekordbox"
+#: The value ``analyze vocals`` writes beside a level the model scored (U974),
+#: naming the model, so a file says what scored it whoever reads it.
+DETECTOR_MODEL = "panns-cnn14"
 
 
 class VocalCut(float):

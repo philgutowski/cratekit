@@ -103,7 +103,8 @@ FIELDS: dict[str, TagSpec] = {
     "voxgenderconf": TagSpec(
         "voxgenderconf", "TXXX:VoxGenderConf", "----:com.apple.iTunes:VoxGenderConf"
     ),
-    # U973, what scored ``voxlevel``: ``rekordbox``, or absent for Cratekit's model.
+    # U973, what scored ``voxlevel``: ``rekordbox``, or the model (``panns-cnn14``
+    # since U974, absent on a level it scored before).
     "voxdetector": TagSpec(
         "voxdetector", "TXXX:VoxDetector", "----:com.apple.iTunes:VoxDetector"
     ),

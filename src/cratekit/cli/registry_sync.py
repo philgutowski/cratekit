@@ -52,17 +52,8 @@ SYNC_VERBS: tuple[Entry, ...] = (
         # explicit gate.
         writes=frozenset({"files"}), destructive=True,
         doctor_checks=("library.mounted", "rekordbox.closed", "credential.provider"),
-        gates=(
-            # Asked only when the vocal model cannot score (U181). Ordinary:
-            # it writes nothing the pass would not, so ``-d`` answers it.
-            GateSpec(
-                name="sync.land.without-vocals", options=("go", "stop"),
-                prompt=(
-                    "Take the pass although the vocal model cannot score here, so "
-                    "every row it lands carries no voxlevel and no vox My Tag?"
-                ),
-            ),
-        ),
+        # No gate of its own since U974: the pass runs no vocal model, so it
+        # asks nothing about one, and it stops at the landing's gate.
     ),
     Entry(
         name="sync.night",

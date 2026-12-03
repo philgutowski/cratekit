@@ -669,9 +669,6 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # planner cannot say how many stars it means; refused at plan time.
         "rating-scale-unknown": ExitCode.PRECONDITION,
         "module-extras-missing": ExitCode.MODULE_UNAVAILABLE,
-        # U181. ``crate sync land`` stopped because the vocal model cannot score.
-        # Not the extra's code: what is missing may be the model's files.
-        "vocal-scoring-unavailable": ExitCode.PRECONDITION,
         "credential-missing": ExitCode.PRECONDITION,
         # The ``core.secrets`` presence sidecar is unreadable: no answer, unlike
         # ``credential-missing`` (R-116). An OS refusal reclassifies it.

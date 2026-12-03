@@ -58,14 +58,16 @@ FAVORITES_COLOUR_HELD = "favorites-colour-held"
 #: it does on request and not on sight.
 AWAITING_ANALYSIS = "rows-await-analysis"
 
-#: The vox My Tag (U127): a file whose score could not be read, and a landing
-#: that wrote no tag at all.
-VOX_UNSCORED = "vox-unscored"
+#: The vox My Tag (U127): a landing that wrote no tag at all, or a tag that
+#: does not read back.
 VOX_NOT_WRITTEN = "vox-not-written"
 
-#: On the gate screen when more than half the added rows carry no voxlevel
-#: (U181): the shape of a batch analysed while the vocal model could not load.
-VOX_MOSTLY_UNSCORED = "vox-mostly-unscored"
+#: Where a row landed with no vocal level gets one (U974), said once on the gate
+#: screen and once on the applied envelope, never as a warning: a sync pass runs
+#: no vocal model, so every batch lands so.
+VOCAL_LEVELS_LATER = native.VOCAL_LEVELS_LATER
+#: The applied envelope's total that says it.
+VOCAL_LEVELS_TOTAL = "vocal levels"
 
 #: A variable row with no dyn My Tag after the commit (U157), named so the
 #: person still runs it with Dynamic.
@@ -337,30 +339,30 @@ def vox_fact(rows: native.NativePlan) -> str:
     return (
         f"{len(rows.vox_tagged())} of {len(adding)} added row(s), each whose voxlevel "
         f"is at or above the cut {rows.vox_cut:g}"
-        + (f"; {unscored} file(s) carry no score and get no tag" if unscored else "")
+        + (f"; {unlevelled(unscored)}" if unscored else "")
     )
 
 
-def vox_plan_warnings(rows: native.NativePlan, *, folder: Path) -> list[dict[str, str]]:
-    """The gate screen's warning when most added rows carry no score, else none (U181).
+def unlevelled(count: int) -> str:
+    """The one line a landing says about rows with no vocal level (U974)."""
+    return f"{count} file(s) carry no vocal level and get no tag, since {VOCAL_LEVELS_LATER}"
 
-    Most of a batch unscored is a batch analysed with no vocal model loaded,
-    so it is a warning with its own code a caller can lift.
+
+def with_vocal_levels(totals: dict[str, Any], collection: native.NativeLanded) -> dict[str, Any]:
+    """The applied totals, saying where the rows landed with no level get one (U974).
+
+    A BLOCKED TAG READS NO LEVEL, so its rows are counted as untagged with the
+    block named as the cause, never called unscored.
     """
-    adding = rows.to_add()
-    unscored = rows.vox_unscored()
-    if not adding or 2 * len(unscored) <= len(adding):
-        return []
-    return [
-        _note(
-            VOX_MOSTLY_UNSCORED,
-            f"{len(unscored)} of the {len(adding)} row(s) this landing adds carry "
-            f"no voxlevel, so they join with no vox My Tag; a batch this unscored "
-            f"was analysed with no vocal model loaded. Check crate doctor's "
-            f"install.extras row, score them with crate analyze vocals --unscored "
-            f"{folder}, then plan the landing again",
+    if collection.vox_unscored:
+        totals[VOCAL_LEVELS_TOTAL] = unlevelled(len(collection.vox_unscored))
+    elif collection.vox_blocked and collection.added:
+        totals[VOCAL_LEVELS_TOTAL] = (
+            f"{len(collection.added)} added row(s) get no vox My Tag at this landing, "
+            f"as {VOX_NOT_WRITTEN} says; a level a file does not carry yet comes from "
+            f"rekordbox through crate analyze adopt after the visit"
         )
-    ]
+    return totals
 
 
 def dyn_fact(rows: native.NativePlan) -> str:
@@ -413,9 +415,6 @@ def _native_shown(rows: native.NativePlan, *, folder: Path, target: Path) -> dic
         shown.update(favorites_facts(rows.favorites))
     if rows.labels is not None:
         shown.update(label_filing.facts(rows.labels))
-    warned = vox_plan_warnings(rows, folder=folder)
-    if warned:
-        shown["warnings"] = warned
     if rows.twins:
         shown["custom playlist twins"] = twin_facts(rows.twins)
     return shown
@@ -495,6 +494,7 @@ def _native_reported(payload: dict, landed: landing.LandedNative) -> dict:
     dyned = sum(1 for row in collection.added if row.dyn)
     if dyned:
         totals["dyn tagged"] = dyned
+    with_vocal_levels(totals, collection)
     if collection.playlist_id:
         items.append(playlist_item(collection))
     items.extend(
@@ -732,8 +732,9 @@ def dyn_warnings(collection: native.NativeLanded) -> list[dict[str, str]]:
 def vox_warnings(collection: native.NativeLanded) -> list[dict[str, str]]:
     """What a person reads about the vox My Tag a native write gave its rows, or did not (U127).
 
-    A file with no score is named, never tagged on a guess; a landing that
-    could tag nothing says why and names the step owed.
+    A landing that could tag nothing says why and names the step owed. A file
+    with no level is never tagged on a guess and NEVER WARNED ABOUT (U974): the
+    applied totals say where its level comes from (:func:`with_vocal_levels`).
     """
     if not collection.added:
         return []
@@ -759,18 +760,7 @@ def vox_warnings(collection: native.NativeLanded) -> list[dict[str, str]]:
     if collection.vox_blocked:
         said = "no row joined with the vox My Tag, so none reaches a with vox playlist: "
         return [*warnings, _note(VOX_NOT_WRITTEN, said + collection.vox_blocked)]
-    if not collection.vox_unscored:
-        return warnings
-    names = ", ".join(path.name for path in collection.vox_unscored)
-    return [
-        *warnings,
-        _note(
-            VOX_UNSCORED,
-            f"{len(collection.vox_unscored)} file(s) carry no voxlevel to read, so "
-            f"their rows got no vox My Tag: {names}; run crate analyze vocals on "
-            f"them and then crate metadata mytags-vocals --apply",
-        ),
-    ]
+    return warnings
 
 
 def unfiled_reason(ctx, medium: ingest.IntakeMedium) -> str:

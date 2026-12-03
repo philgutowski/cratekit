@@ -87,10 +87,8 @@ def green(**overrides) -> _Probes:
         # own support folder, nor (U224) its Applications or state folders.
         deadca7_home=lambda: None,
         deadca7_installed=lambda: (),
-        # U181. A copy whose vocal model can score, so no green run imports
-        # torch, and a library never scored, so no upgrade adds an extra.
+        # U181. A copy whose vocal model can score, so no green run imports torch.
         vocal_requirement=lambda: None,
-        vocals_scored=lambda _cfg: False,
     )
     defaults.update(overrides)
     return _Probes(**defaults)

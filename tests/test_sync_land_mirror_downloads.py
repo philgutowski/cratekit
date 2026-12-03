@@ -24,7 +24,6 @@ from tests.test_sync_all import _playlist, _tracks, _warmup_and_peak, bind_playl
 from tests.test_sync_land import _account, _all_jobs, _cancel, _ready, _summary
 from tests.test_sync_land import machine as machine  # noqa: PLC0414
 from tests.test_sync_land import tail as tail  # noqa: PLC0414
-from tests.test_sync_land import vocal_model as vocal_model  # noqa: PLC0414
 
 MIRRORED = "pl-jazz-med"
 

@@ -60,8 +60,7 @@ def writable(native_library):
 
 def _codes(acted: dict) -> list[str]:
     """The warnings this unit owns or shares, but the vox tag's, which U127 tests."""
-    vox = {land_cli.VOX_NOT_WRITTEN, land_cli.VOX_UNSCORED}
-    return [w["code"] for w in acted["warnings"] if w["code"] not in vox]
+    return [w["code"] for w in acted["warnings"] if w["code"] != land_cli.VOX_NOT_WRITTEN]
 
 
 def _warning(acted: dict, code: str) -> str:

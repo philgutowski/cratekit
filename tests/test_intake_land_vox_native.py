@@ -150,9 +150,10 @@ def test_a_landed_level_is_held_to_the_cut_of_what_scored_it(calibrated, silence
     assert (_content_id(cfg, "One.flac") in _vox_tagged(cfg)) is tagged
 
 
-def test_the_tag_is_written_under_the_vocals_category_and_a_file_with_no_score_is_named(
+def test_the_tag_is_written_under_the_vocals_category_and_a_file_with_no_level_waits_on_adopt(
         calibrated, silence):
-    """The vocals verb's writer, counted under its own key; an unscored file is named."""
+    """The vocals verb's writer, counted under its own key; a file with no level is
+    counted, says where its level comes from, and is warned about nowhere (U974)."""
     cfg = calibrated
     _scored(cfg, silence, "One.flac", 60)
     _scored(cfg, silence, "Two.flac", 30)
@@ -169,11 +170,12 @@ def test_the_tag_is_written_under_the_vocals_category_and_a_file_with_no_score_i
     counts = {change.tree: change.created for change in record.change.trees}
     assert counts[metadata_cli.CHANGE_KEY] == 2
     assert acted["data"]["totals"]["vox tagged"] == 2
-    assert "1 file(s) carry no score" in refused["cause"]["detail"]["shown"]["vox My Tag"]
+    said = "1 file(s) carry no vocal level and get no tag, since " + land_cli.VOCAL_LEVELS_LATER
+    assert refused["cause"]["detail"]["shown"]["vox My Tag"].endswith("; " + said)
+    assert acted["data"]["totals"][land_cli.VOCAL_LEVELS_TOTAL] == said
+    assert "crate analyze adopt after the visit" in said
     codes = [w["code"] for w in acted["warnings"]]
-    assert codes == [land_cli.AWAITING_ANALYSIS, land_cli.VOX_UNSCORED]
-    message = acted["warnings"][1]["message"]
-    assert "Unscored.flac" in message and "One.flac" not in message
+    assert codes == [land_cli.AWAITING_ANALYSIS], "a file with no level is warned about nowhere"
 
 
 def test_a_library_with_another_category_only_gains_the_vocals_category(cfg, silence):
@@ -186,23 +188,37 @@ def test_a_library_with_another_category_only_gains_the_vocals_category(cfg, sil
 
 
 # Never a guess
-def test_a_batch_mostly_unscored_carries_a_warning_with_its_code_on_the_gate_screen(
+def test_a_batch_landed_wholly_unscored_tags_none_says_why_and_warns_nothing(
         calibrated, silence):
-    """U181: over half the added rows unscored warns, naming the way on; one in two does not."""
+    """U974: every batch lands with no level now, so the gate screen and the applied
+    envelope each say it in one line, and nothing is a warning (U181's went)."""
+    cfg = calibrated
+    for name in ("One.flac", "Two.flac", "Three.flac"):
+        _scored(cfg, silence, name, None)
+    shown = land._shown(land._land())
+    assert shown["vox My Tag"] == (
+        "0 of 3 added row(s), each whose voxlevel is at or above the cut 5; 3 file(s) "
+        "carry no vocal level and get no tag, since vocal levels come from rekordbox "
+        "through crate analyze adopt after the visit"
+    )
+    assert "warnings" not in shown
+    acted, _refused = land._lands()
+    assert _vox_tagged(cfg) == set()
+    assert [w["code"] for w in acted["warnings"]] == [land_cli.AWAITING_ANALYSIS]
+    assert acted["data"]["totals"][land_cli.VOCAL_LEVELS_TOTAL].startswith("3 file(s)")
+    assert "vox tagged" not in acted["data"]["totals"]
+
+
+def test_a_batch_whose_every_file_carries_a_level_says_nothing_of_later_levels(
+        calibrated, silence):
+    """A batch scored by hand is tagged as before, with no line about adopt."""
     cfg = calibrated
     _scored(cfg, silence, "One.flac", 60)
-    _scored(cfg, silence, "Two.flac", None)
     shown = land._shown(land._land())
-    assert "1 file(s) carry no score" in shown["vox My Tag"]
-    assert "warnings" not in shown
-    _scored(cfg, silence, "Three.flac", None)
-    shown = land._shown(land._land())
-    assert "2 file(s) carry no score" in shown["vox My Tag"], "the line stays"
-    (warned,) = shown["warnings"]
-    assert warned["code"] == land_cli.VOX_MOSTLY_UNSCORED
-    assert "2 of the 3 row(s)" in warned["message"]
-    assert "crate analyze vocals --unscored" in warned["message"]
-    assert "install.extras" in warned["message"]
+    assert "rekordbox" not in shown["vox My Tag"]
+    acted, _refused = land._lands()
+    assert land_cli.VOCAL_LEVELS_TOTAL not in acted["data"]["totals"]
+    assert _vox_tagged(cfg) == {_content_id(cfg, "One.flac")}
 
 
 def _uncalibrated(cfg: config.Config) -> str:
@@ -242,6 +258,14 @@ def test_a_tag_that_cannot_be_written_tags_nothing_says_why_and_lands_the_batch(
         land_cli.AWAITING_ANALYSIS, land_cli.VOX_NOT_WRITTEN,
     ]
     assert said in acted["warnings"][1]["message"]
+    # U974: no reason sends a person to score with the model before the visit, and
+    # the gate line and the applied total each say where the level comes from.
+    shown = refused["cause"]["detail"]["shown"]["vox My Tag"]
+    assert land_cli.VOCAL_LEVELS_LATER in shown
+    total = acted["data"]["totals"][land_cli.VOCAL_LEVELS_TOTAL]
+    assert total.startswith("1 added row(s) get no vox My Tag at this landing, as vox-not-written")
+    assert total.endswith("comes from rekordbox through crate analyze adopt after the visit")
+    assert "analyze run" not in shown and "analyze vocals" not in shown
 
 
 def test_a_tag_written_under_a_removed_category_is_said_and_never_counted(calibrated, silence):
