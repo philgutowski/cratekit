@@ -880,7 +880,9 @@ each strength 1 to 4. It reads `read`, `absent` (analysed with Vocal off),
 whose value was measured). The check's json items carry it beside the file's
 `voxlevel` and its `vox` My Tag; its default output counts the rows in one line.
 It never moves the check's verdict. `crate analyze adopt` takes a `read` row's
-reading into its file (U973): see vocal detector.
+reading into its file (U973): see vocal detector. Over `--library` it takes it
+only for a file carrying no level (U1031), and `crate audit vocals` names each
+`no-level` row's reading, or why there is none.
 
 ### Vocal detector
 What scored a file's `voxlevel`, in its `voxdetector` tag (U973): `rekordbox`
@@ -1048,7 +1050,8 @@ BPM column, a grid or a tempo tag. A title with no head is **stamped** (U342):
 given the naming engine's head of rekordbox's key and tempo before the whole
 title, both halves or none. Its scope is a landing by default; `--library`
 (U1018) takes every active row of the collection, for a title audit of the
-whole library.
+whole library, and gives rekordbox's vocal level to a row whose file carries
+none (U1031).
 
 *Avoid:* adoption, `crate adopt`, which takes a library's playlists over; and
 re-stamping, which is `analyze restamp`'s energy tag alone.
