@@ -820,3 +820,57 @@ def test_the_deal_route_takes_the_order_and_refuses_an_unknown_one(served):
         ("2", "2026-02-03"), ("1", "2025-06-01")]
     _phone, other = _pair(served)
     assert _ids(_get(served, f"{API}/deal?order=oldest", other)) == ["1", "2"]
+
+
+# ── U1058: each phone's share ────────────────────────────────────────────────
+
+
+def test_the_shares_say_this_phone_and_all_phones_and_a_revoked_phone_holds_nothing(served):
+    mine, token = _pair(served, "mine")
+    theirs, other = _pair(served, "theirs")
+    _clip(served, "2")
+    with store.open_store(served.cfg) as held:
+        for phone, row in ((mine, "1"), (theirs, "2"), (theirs, "1")):
+            held.conn.execute(
+                "INSERT INTO dealt (phone, content_id, dealt_at, after_arrival) VALUES (?, ?, ?, 0)",
+                (phone, row, "2026-12-01T11:00:00.000000Z"))
+        held.conn.commit()
+    assert _post(served, f"{API}/answers", _batch(
+        _answer(mine, "a", "dislike", content_id="3"), _answer(mine, "b", "favorite", content_id="4"),
+    ), token).status == 200
+    assert _post(served, f"{API}/answers", _batch(_answer(theirs, "c", "dislike", content_id="5")),
+                 other).status == 200
+    with store.open_store(served.cfg) as held:
+        arrival = next(r.arrival for r in store.history(held) if r.answer.answer_id == "c")
+        store.settle(held, [arrival], answers.State.APPLIED)
+    reply = _get(served, f"{API}/shares", token)
+    assert reply.status == 200
+    assert reply.json() == {
+        "version": 1,
+        "phone": {"waiting": 2, "applied": 0, "held": 1},
+        # Row 1 is held by both phones and counted once.
+        "phones": {"waiting": 2, "applied": 1, "held": 2},
+    }
+    assert _get(served, f"{API}/shares", other).json()["phone"] == {"waiting": 0, "applied": 1, "held": 2}
+    with store.open_store(served.cfg) as held:
+        phones.revoke(held, theirs, NOW)
+    assert _get(served, f"{API}/shares", token).json()["phones"] == {"waiting": 2, "applied": 1, "held": 1}
+    # The status reply is as it was: the shares are a route of their own.
+    assert set(_get(served, f"{API}/status", token).json()) == {
+        "version", "reason", "last_apply", "waiting", "applying"}
+
+
+def test_phones_lists_the_tracks_each_phone_holds(library):  # noqa: F811
+    app = service.App(config.load())
+    with store.open_store(app.cfg) as held:
+        code, _expires = phones.new_code(held, datetime.now(timezone.utc))
+    phone = _post(app, f"{API}/pair", {"code": code, "name": "mine"}).json()["phone"]
+    with store.open_store(app.cfg) as held:
+        held.conn.execute(
+            "INSERT INTO dealt (phone, content_id, dealt_at, after_arrival) VALUES (?, '1', ?, 0)",
+            (phone, phones.stamp(datetime.now(timezone.utc))))
+        held.conn.commit()
+    code, out, err = _drive(["swipe", "phones"])
+    assert code == int(ExitCode.OK), err or out
+    [item] = json.loads(out)["data"]["items"]
+    assert item["label"] == "mine" and item["held"] == 1

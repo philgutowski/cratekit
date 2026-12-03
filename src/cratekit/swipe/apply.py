@@ -308,11 +308,16 @@ def plan_apply(
     stands on the row: a later dislike from another phone is then no effect.
     """
     context = context or rules.Context()
+    named = removed_by_swipe(records)
     swiped = plan.plan_swipe(
         cfg, db, declared=declared, registry=registry, records=records,
         dislikes=plan.waiting_dislikes(history), context=context,
+        # A dislike a removal names is finished by its own answer, never joined (U1058).
+        joined={
+            arrival: kept for arrival, joined in plan.joined_dislikes(history).items()
+            if (kept := tuple(one for one in joined if one not in named))
+        },
     )
-    named = removed_by_swipe(records)
     standing = {one.arrival: one for one in swiped.answers}
     finishing = tuple(
         standing.get(one.arrival)
@@ -500,6 +505,14 @@ def _reason(one: plan.Planned) -> str:
     return f"{one.why}: {', '.join(one.kept_by)}" if one.kept_by else one.why
 
 
+def _with_joined(settled: Iterable[plan.Planned]) -> list[tuple[int, answers.State, str]]:
+    """Each settled dislike's state and reason, and the same for every dislike joined to it (U1058)."""
+    return [
+        (arrival, answers.State(one.answer), _reason(one))
+        for one in settled for arrival in (one.arrival, *one.joined)
+    ]
+
+
 def apply(
     cfg: config.Config,
     db: Any,
@@ -611,11 +624,14 @@ def apply(
             for one in done
         ],
         settled=[
-            *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.settled),
+            # U1058: each other dislike of a row, settled with the one that stands.
+            *((arrival, answers.State.APPLIED, plan.JOINED_WHY) for one in done for arrival in one.joined),
+            *_with_joined(again.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in again.favoured.placed),
             *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.favoured.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in again.voiced.applied),
-            *((one.arrival, answers.State.KEPT, plan.MARKED_WHY) for one in again.marking),
+            *((arrival, answers.State.KEPT, plan.MARKED_WHY)
+              for one in again.marking for arrival in (one.arrival, *one.joined)),
             *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.voiced.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in genred.applied),
             *((one.arrival, answers.State(one.answer), one.why) for one in again.genred.settled),

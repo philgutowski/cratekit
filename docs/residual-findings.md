@@ -3244,3 +3244,39 @@ Read only paths, or a refile behind its own gate.
 
 **Closes when:** a test drives `crate set build`, a band move and `crate vocals
 audit` over a file rekordbox scored between the two cuts. Ledger only.
+
+---
+
+## R-2500. A dislike another phone's later answer replaced stays waiting, counted among that phone's answers waiting
+
+**Found:** at the build of #1342, U1058, 2026-12-02.
+
+**The mechanism.** Latest swipe wins across phones (`answers.latest`), so a dislike from phone B made before phone A's Keep of the same track never stands and no pass plans or settles it; it stays `waiting`, as a like does, and `swipe/status.py` counts it in B's answers waiting. It is left waiting on purpose: an undo of A's later answer lets it stand again.
+
+**Measured cost.** Not driven past the store: B's Stats and the menu's Phones line show one answer waiting that only a change on another phone would apply. No row is removed or kept wrongly.
+
+**Closes when:** a pass settles a replaced dislike with a reason naming the answer that replaced it, or the counts leave out answers that do not stand. Ledger only.
+
+---
+
+## R-2501. A phone paired again with its old id left unrevoked still splits that one person's deal
+
+**Found:** at the review of #1342, U1058, 2026-12-02.
+
+**The mechanism.** Pairing again mints a new phone id and leaves the old one live until `crate swipe phones --revoke` names it. `deck.order` regroups rows by every phone not revoked, so the old id's standing answers inside their waits and its unanswered deals are dealt after the rest to the new id (`src/cratekit/swipe/deck.py`, `_groups`).
+
+**Measured cost.** Driven by the round one review: with an unrevoked old id in the history, 500 of 500 random deals to the new id differed from the one phone order; with it revoked, none did. Nothing is hidden, only dealt later, and the guide now says to revoke the old id.
+
+**Closes when:** a pairing can name the phone it replaces and revokes it, or the regrouping reads only phones synced within some window. Ledger only.
+
+---
+
+## R-2502. Which phone applied a digest is remembered only while the swipe service runs, and only for a full apply
+
+**Found:** at the build of #1342, U1058, 2026-12-02.
+
+**The mechanism.** `service.App` keeps each digest a phone's Approve applied in memory (`_applied`), so after a restart of `crate swipe serve`, or after an Approve that ended partly applied, a second phone's Approve of that digest gets the plain stale or nothing waits refusal with no `applied_by`, which the phone says as Not approved.
+
+**Measured cost.** Not driven: it needs a service restart, or a partly applied run, between two phones' Approves of one digest. Nothing is written twice either way; only the second phone's line is the older wording.
+
+**Closes when:** the store records the digest beside each applied run (a schema change), or Phillip says the in memory record is enough. Ledger only.

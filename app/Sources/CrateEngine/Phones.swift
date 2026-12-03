@@ -10,6 +10,9 @@ public struct PairedPhone: Equatable, Sendable {
     public let revokedAt: String?
     /// The latest answer or deal the phone asked for, nil if it never synced.
     public let lastSynced: String?
+    /// The tracks dealt to it that it has not answered yet (U1058), nil from an
+    /// engine before it.
+    public var held: Int? = nil
 
     /// The phone's dislikes never remove a track: its cap is `mark`.
     public var neverRemoves: Bool { cap == PhoneCap.mark.rawValue }
@@ -29,7 +32,8 @@ public enum PhoneList {
                 cap: try item.text("cap", in: what),
                 pairedAt: try item.text("paired_at", in: what),
                 revokedAt: try item.optionalText("revoked_at", in: what),
-                lastSynced: try item.optionalText("last_synced", in: what))
+                lastSynced: try item.optionalText("last_synced", in: what),
+                held: try item.optionalCount("held", in: what))
         }
         return all.filter { $0.revokedAt == nil }
     }
@@ -55,6 +59,7 @@ public enum PhoneList {
     /// counts by phone id. A glance that could not be read says so rather
     /// than showing none waiting.
     /// Given `now`, when it last synced reads as a relative time, as the menu says times (U1041).
+    /// The tracks it holds unanswered follow, when the engine says (U1058).
     public static func line(_ phone: PairedPhone, waiting: Readable<SwipeFacts>?, now: Date? = nil) -> String {
         let synced = phone.lastSynced.map { at -> String in
             guard let now, let seconds = MenuSummary.seconds(since: at, at: now) else { return "last synced \(at)" }
@@ -70,6 +75,7 @@ public enum PhoneList {
             let number = facts.waiting[phone.phone] ?? 0
             count = number == 1 ? "1 answer waiting" : "\(number) answers waiting"
         }
-        return "\(phone.label): \(synced), \(count)"
+        let held = phone.held.map { $0 == 1 ? ", 1 track held" : ", \($0) tracks held" } ?? ""
+        return "\(phone.label): \(synced), \(count)\(held)"
     }
 }

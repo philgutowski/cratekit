@@ -14,6 +14,14 @@ Never dealt: a removed row, a row whose standing swipe across every phone is a
 dislike still waiting or already applied, and a row dealt to this phone that no
 swipe of its has answered since, until that deal is ``unanswered`` days old.
 
+Several phones on one library (U1058) split the work without hiding any row:
+that order is kept within three groups, dealt one after another. First the rows
+no other phone holds or answered; then a row whose standing swipe came from
+another phone and is still inside that swipe's wait; last a row another phone
+holds in a deal it has not answered, until that deal is ``unanswered`` days old
+(:func:`holding`). A phone that is ``revoked`` regroups nothing. With one phone
+every row is in the first group, so the order is the one phone order exactly.
+
 Layer: modules.
 """
 
@@ -24,7 +32,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from cratekit.swipe.answers import Kind, Recorded, State, latest
+from cratekit.swipe.answers import Kind, Latest, Recorded, State, latest
 
 #: The default waits, in days (decision 7), and how long a dealt row nobody
 #: answered is held back before it may be dealt again.
@@ -82,6 +90,43 @@ def instant(text: str) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
+def _answered(history: Sequence[Recorded]) -> dict[str, dict[str, Recorded]]:
+    """Each phone's own standing swipe per row."""
+    phones = {r.answer.phone for r in history}
+    return {
+        phone: {
+            content_id: held.swipe for content_id, held in latest(
+                r for r in history if r.answer.phone == phone).items() if held.swipe is not None
+        }
+        for phone in phones
+    }
+
+
+def _unanswered(deal: Dealt, own: Mapping[str, Recorded], *, now: datetime, waits: Waits) -> bool:
+    """Whether ``deal`` still holds its row from its phone: no swipe of that phone
+    arrived after it, and it is not ``unanswered`` days old."""
+    swipe = own.get(deal.content_id)
+    if swipe is not None and swipe.arrival > deal.after_arrival:
+        return False
+    return now < instant(deal.dealt_at) + timedelta(days=waits.unanswered)
+
+
+def holding(
+    history: Sequence[Recorded],
+    dealt: Iterable[Dealt],
+    *,
+    now: datetime,
+    waits: Waits = Waits(),
+) -> dict[str, frozenset[str]]:
+    """The rows each phone holds now: dealt to it, unanswered, and not ``unanswered`` days old."""
+    by_phone = _answered(history)
+    held: dict[str, set[str]] = {}
+    for deal in dealt:
+        if _unanswered(deal, by_phone.get(deal.phone, {}), now=now, waits=waits):
+            held.setdefault(deal.phone, set()).add(deal.content_id)
+    return {phone: frozenset(rows) for phone, rows in held.items()}
+
+
 def order(
     rows: Iterable[str],
     history: Sequence[Recorded],
@@ -94,8 +139,12 @@ def order(
     seed: int = 0,
     sort: str = SHUFFLE,
     added: Mapping[str, str] | None = None,
+    revoked: Collection[str] = frozenset(),
 ) -> list[str]:
     """Every row this phone may be dealt now, in the order it is dealt.
+
+    ``revoked`` names the phones whose deals and answers no longer regroup a row
+    for another phone (U1058).
 
     ``sort`` is one of :data:`ORDERS`. By :data:`NEWEST` or :data:`OLDEST` the
     never judged rows, then the lapsed ones, are each in the order of ``added``,
@@ -106,6 +155,7 @@ def order(
         raise ValueError(f"a deal is ordered by one of {', '.join(ORDERS)}, not {sort!r}")
     everyone = latest(history)
     mine = latest(r for r in history if r.answer.phone == phone)
+    dealt = tuple(dealt)
     pending: Mapping[str, Dealt] = {d.content_id: d for d in dealt if d.phone == phone}
     fresh: list[str] = []
     lapsed: list[tuple[datetime, str]] = []
@@ -132,9 +182,37 @@ def order(
     later = [content_id for _until, content_id in sorted(lapsed)]
     if sort == SHUFFLE:
         random.Random(seed).shuffle(fresh)
-        return fresh + later
-    days = added or {}
-    return by_day(fresh, days, newest=sort == NEWEST) + by_day(later, days, newest=sort == NEWEST)
+        dealt_order = fresh + later
+    else:
+        days = added or {}
+        dealt_order = by_day(fresh, days, newest=sort == NEWEST) + by_day(later, days, newest=sort == NEWEST)
+    group = _groups(everyone, history, dealt, phone=phone, now=now, waits=waits, revoked=revoked)
+    return sorted(dealt_order, key=lambda content_id: group.get(content_id, FREE))
+
+
+#: The groups a deal is regrouped into (U1058), dealt in this order.
+FREE, ANSWERED_ELSEWHERE, HELD_ELSEWHERE = 0, 1, 2
+
+
+def _groups(
+    everyone: Mapping[str, Latest], history: Sequence[Recorded], dealt: Sequence[Dealt], *,
+    phone: str, now: datetime, waits: Waits, revoked: Collection[str],
+) -> dict[str, int]:
+    """Each row whose standing swipe another live phone gave inside its wait, or that
+    another live phone holds unanswered, by group."""
+    found: dict[str, int] = {}
+    for content_id, held in everyone.items():
+        swipe = held.swipe
+        if swipe is None or swipe.answer.phone == phone or swipe.answer.phone in revoked:
+            continue
+        until = instant(swipe.answer.phone_time) + timedelta(days=waits.days(swipe.answer.kind))
+        if now < until:
+            found[content_id] = ANSWERED_ELSEWHERE
+    others = [d for d in dealt if d.phone != phone and d.phone not in revoked]
+    for rows in holding(history, others, now=now, waits=waits).values():
+        for content_id in rows:
+            found[content_id] = HELD_ELSEWHERE
+    return found
 
 
 def by_day(rows: Sequence[str], added: Mapping[str, str], *, newest: bool) -> list[str]:
@@ -153,5 +231,6 @@ def _row_key(content_id: str) -> tuple[int, str]:
 __all__ = [
     "DEFAULT_DISLIKE_KEPT_DAYS", "DEFAULT_FAVORITE_DAYS", "DEFAULT_LIKE_DAYS",
     "DEFAULT_SKIP_DAYS", "DEFAULT_UNANSWERED_DAYS", "NEWEST", "OLDEST", "ORDERS", "SHUFFLE",
-    "Dealt", "Waits", "by_day", "instant", "order",
+    "ANSWERED_ELSEWHERE", "FREE", "HELD_ELSEWHERE", "Dealt", "Waits", "by_day", "holding", "instant",
+    "order",
 ]

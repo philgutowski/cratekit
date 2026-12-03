@@ -298,6 +298,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         # U1053: Sift approves on its own, and the swipe screen shows only the music.
         "auto_approve", "auto_approve_refused", "auto_approve_never_removes", "auto_approve_offline", "cover_size",
         "auto_approve_closed_midflight", "auto_approve_overlapping_reads",
+        # U1058: several phones on one library, two browser contexts against one Mac.
+        "several_phones",
     }
 
 
@@ -475,6 +477,16 @@ def test_the_swipe_screen_holds_no_approval_and_the_cache_moved_for_u1053() -> N
     assert version >= 14
 
 
+def test_stats_reads_the_shares_and_the_cache_moved_for_u1058() -> None:
+    """U1058: Stats reads each phone's share, and the worker's cache moved past U1057's."""
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "api.shares()" in script and "error.appliedBy" in script
+    assert 'id="stats-shares"' in (WEB / "index.html").read_text(encoding="utf-8")
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 16
+
+
 def test_the_heart_reads_the_deals_favourite_and_the_cache_moved_for_u1063() -> None:
     """U1063: the heart shows held from the deal's ``favorite``, and the installed app updates.
 
@@ -487,4 +499,4 @@ def test_the_heart_reads_the_deals_favourite_and_the_cache_moved_for_u1063() -> 
     assert ".act.favorite.held" in (WEB / "app.css").read_text(encoding="utf-8")
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
-    assert version >= 16
+    assert version >= 17

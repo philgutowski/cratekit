@@ -32,10 +32,11 @@ final class SwipeTests: XCTestCase {
     }
 
     static func phone(_ id: String, _ label: String, cap: String = "remove", revoked: String = "null",
-                      synced: String = "null") -> String {
-        """
+                      synced: String = "null", held: String? = nil) -> String {
+        let holding = held.map { ", \"held\": " + $0 } ?? ""
+        return """
         {"phone": "\(id)", "label": "\(label)", "cap": "\(cap)", "paired_at": "2026-01-01T00:00:00Z",
-         "revoked_at": \(revoked), "last_synced": \(synced)}
+         "revoked_at": \(revoked), "last_synced": \(synced)\(holding)}
         """
     }
 
@@ -105,6 +106,23 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(PhoneList.line(phones[1], waiting: facts), "iPad: never synced, 0 answers waiting")
         XCTAssertEqual(PhoneList.line(phones[1], waiting: .unreadable("locked")), "iPad: never synced, answers waiting could not be read")
         XCTAssertEqual(PhoneList.line(phones[1], waiting: nil), "iPad: never synced, answers waiting not read yet")
+    }
+
+    func testEachPhoneLineSaysTheTracksItHolds() throws {
+        // U1058: a phone's paired name, its answers waiting and the tracks it holds unanswered.
+        let loaded = PhoneList.loaded(Self.result(Self.phones([
+            Self.phone("p1", "Second phone", held: "12"),
+            Self.phone("p2", "Spare", held: "1"),
+            Self.phone("p3", "Older engine"),
+        ])))
+        let phones = try XCTUnwrap(loaded.value)
+        XCTAssertEqual(phones.map(\.held), [12, 1, nil])
+        let facts = Readable.value(SwipeFacts(waiting: ["p1": 2], lastApply: nil, reason: .none))
+        XCTAssertEqual(PhoneList.line(phones[0], waiting: facts), "Second phone: never synced, 2 answers waiting, 12 tracks held")
+        XCTAssertEqual(PhoneList.line(phones[1], waiting: facts), "Spare: never synced, 0 answers waiting, 1 track held")
+        XCTAssertEqual(PhoneList.line(phones[2], waiting: facts), "Older engine: never synced, 0 answers waiting")
+        let wrong = PhoneList.loaded(Self.result(Self.phones([Self.phone("p1", "Bad", held: "\"many\"")])))
+        XCTAssertNil(wrong.value)
     }
 
     /// A fake crate whose answers are queued per verb, recording every call.
@@ -283,6 +301,7 @@ final class SwipeTests: XCTestCase {
         let phones = PhoneList.loaded(CrateRunner.read(try Fixtures.data("swipe_phones"), status: 0, stderr: ""))
         XCTAssertEqual(phones.value?.map(\.label), ["Fixture phone"])
         XCTAssertNotNil(phones.value?.first?.lastSynced)
+        XCTAssertEqual(phones.value?.first?.held, 1)
         let pairing = PairingCode.loaded(CrateRunner.read(try Fixtures.data("swipe_pair"), status: 0, stderr: ""))
         XCTAssertEqual(pairing.value?.cap, "mark")
         XCTAssertEqual(try Self.scanned(try XCTUnwrap(pairing.value).payload), pairing.value?.code)

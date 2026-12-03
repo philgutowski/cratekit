@@ -166,3 +166,22 @@ def test_the_spellings_kept_here_are_the_engines():
     assert (status.WAITED, status.PARTLY, status.OFF) == (auto_apply.WAITED, auto_apply.PARTLY, auto_apply.OFF)
     assert status.APPLIED == auto_apply.APPLIED
     assert (status.RUN_REKORDBOX, status.RUN_BACKUP) == (auto_apply.REKORDBOX, auto_apply.BACKUP)
+
+
+def test_the_joined_reason_is_the_plans(held):
+    from cratekit.swipe import plan
+
+    assert status.JOINED == plan.JOINED_WHY
+
+
+def test_a_dislike_settled_with_the_one_that_stood_is_not_counted_again(held):
+    """U1058: two phones disliked one track, one removal; the last apply says one."""
+    from cratekit.swipe import plan
+
+    applied(held, answer(held, "p1", "dislike"), "run-one")
+    joined = answer(held, "p2", "dislike")
+    applied(held, joined, "run-one")
+    assert facts(held)["last_apply"]["removed"] == 2
+    with held.immediate() as conn:
+        conn.execute("UPDATE answers SET reason = ? WHERE arrival = ?", (plan.JOINED_WHY, joined))
+    assert facts(held)["last_apply"]["removed"] == 1

@@ -84,7 +84,10 @@ def pair(ctx: Any) -> Envelope:
 
 
 def list_phones(ctx: Any) -> Envelope:
-    """The phones ever paired, each with its cap, a revoked one with when."""
+    """The phones ever paired, each with its cap, a revoked one with when, and the rows
+    each holds in a deal it has not answered (U1058)."""
+    from cratekit.swipe import deal_cli
+
     cfg = load_config(_ORIGIN)
     with store.open_store(cfg) as held:
         if ctx.args.revoke is not None:
@@ -93,8 +96,9 @@ def list_phones(ctx: Any) -> Envelope:
             phone, cap = ctx.args.cap
             phones.set_cap(held, phone.strip(), cap.strip())
         listed = phones.listed(held)
-    return ctx.envelope(data={"queue": QUEUE, "items": [p.to_json() for p in listed],
-                              "unresolved": 0})
+        holding = store.holding(held.conn, now=_now(), waits=deal_cli.waits(cfg))
+    items = [{**p.to_json(), "held": len(holding.get(p.phone, ()))} for p in listed]
+    return ctx.envelope(data={"queue": QUEUE, "items": items, "unresolved": 0})
 
 
 def run_until_stopped(server: Any) -> None:
