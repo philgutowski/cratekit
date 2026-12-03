@@ -304,7 +304,7 @@
         "title": "repository commit hook"
       },
       {
-        "detail": "the vocal model can score here, so analysed tracks carry a voxlevel",
+        "detail": "the vocal model can score here, so crate analyze vocals can run; a sync pass does not need it, since vocal levels come from rekordbox through crate analyze adopt after the visit",
         "key": "install.extras",
         "remedy": null,
         "status": "ok",

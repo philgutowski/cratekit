@@ -36,13 +36,6 @@
         "title": "preflight"
       },
       {
-        "detail": "the vocals module is off on this profile, so the pass does not ask whether the vocal model can score",
-        "key": "sync.land.vocal-model",
-        "remedy": null,
-        "status": "info",
-        "title": "vocal-model"
-      },
-      {
         "detail": "sync all queued 1 job(s) under run id-fixture-1",
         "key": "sync.land.sync",
         "remedy": null,
@@ -90,13 +83,6 @@
         "remedy": null,
         "status": "ok",
         "title": "analyze"
-      },
-      {
-        "detail": "the vocals module is off on this profile, so no staged file was scored for vocals after analyze run",
-        "key": "sync.land.rescore",
-        "remedy": null,
-        "status": "info",
-        "title": "rescore"
       },
       {
         "detail": "crate analyze restamp job id-fixture-7 succeeded over /fixture/staging, leaving out no staged file, since analyze run job id-fixture-6 scored none of them in this pass under the calibration active now with its energy tag still reading that level",
@@ -288,9 +274,7 @@
         "land"
       ],
       "stopped_at": "backup-acknowledgment-missing",
-      "sync_run": "id-fixture-1",
-      "vocal_rescore": "off",
-      "vocal_scoring": "off"
+      "sync_run": "id-fixture-1"
     }
   },
   "ended": "2026-01-01T00:00:00+00:00",

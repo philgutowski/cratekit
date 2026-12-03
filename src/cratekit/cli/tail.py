@@ -4,13 +4,14 @@ Each step is the existing verb run through the real dispatcher in this
 process, under its own run and gates, so nothing a step decides is decided
 again here, and every queued job is driven to settled through its ``--job``
 command. The order is fixed: ``tag folder``, ``tag guess`` (U172), ``analyze
-run`` and the vocal rescore (U181), ``analyze restamp``, ``name apply``, then
-the landing, over the absolute staging path (U169). A step that does not
-succeed ends the chain, so a landing is never planned over files the tail
-skipped, and a stale tail job is replaced, never resumed. The chain stops
-where a person must act, at the landing's gate or the backup acknowledgment,
-which it never mints. Nothing here starts a backup, opens rekordbox or writes
-a beat grid.
+run``, ``analyze restamp``, ``name apply``, then the landing, over the
+absolute staging path (U169). No step runs the vocal model (U974): a track's
+vocal level comes from rekordbox after the visit, through ``analyze adopt``.
+A step that does not succeed ends the chain, so a landing is never planned
+over files the tail skipped, and a stale tail job is replaced, never resumed.
+The chain stops where a person must act, at the landing's gate or the backup
+acknowledgment, which it never mints. Nothing here starts a backup, opens
+rekordbox or writes a beat grid.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from typing import Any, Callable
 from cratekit.cli import gates, registry, render
 from cratekit.cli import progress as progress_writer
 from cratekit.cli.output import load_config
-from cratekit.core import config, jobs, profiles, tags
+from cratekit.core import config, jobs, tags
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import drift
@@ -73,21 +74,12 @@ ALL_SCORED = "scored-by-run"
 LEFT_OUT = "left_out"
 
 #: The genre guess run right after ``tag folder`` (U172), not queued, and the
-#: flag naming the pass whose playlists vote. Spelled here, not imported, as
-#: the vocals verb below is; a test holds the words to the registry's.
+#: flag naming the pass whose playlists vote. Spelled here, not imported, since
+#: this module imports no feature module at its top; a test holds the words to
+#: the registry's.
 GUESS_VERB = "tag.guess"
 GUESS_WORDS: tuple[str, ...] = ("tag", "guess")
 PASS_FLAG = "--pass"
-
-#: The row the vocal rescore reports under, ``<namespace>.rescore`` (U181).
-RESCORE = "rescore"
-
-#: The vocal rescore after ``analyze run`` (U181), over staged files the run
-#: already measured and no voxlevel. Spelled here, since this module imports no feature
-#: module at its top; a test holds the flag to the verb's own.
-VOCALS_VERB = "analyze.vocals"
-VOCALS_WORDS: tuple[str, ...] = ("analyze", "vocals")
-VOCALS_UNSCORED = "--unscored"
 
 #: ``name apply``'s confirm, not explicit, so the chain answers it inline.
 NAME_GATE = "name.apply.confirm"
@@ -275,7 +267,7 @@ class Chain:
     def note(self, name: str, status: str, detail: str) -> None:
         """A row of its own, ``<namespace>.<name>``, that is not a step's (U181).
 
-        For what a step does beside its verb, such as the vocal rescore.
+        For what a step does beside its verb, such as the genre guess.
         """
         self.checks.append(
             {
@@ -593,82 +585,6 @@ def refused_stop(error: CratekitError, envelope: Mapping[str, Any] | None) -> Cr
     )
 
 
-def vocals_unavailable() -> str | None:
-    """Why the vocal model cannot score in this process, or None (U181).
-
-    Asked before the tail runs, since ``analyze run``'s worker binds the
-    loader in this process and a bound loader reads as able.
-    """
-    from cratekit.analysis import vocals  # noqa: PLC0415 - a feature module, asked once
-
-    return vocals.unavailable()
-
-
-def vocals_on(cfg: config.Config) -> bool:
-    """Whether this profile switches on the vocals module, ``analyze vocals`` with it.
-
-    With the module off, nothing here asks the model for scores.
-    """
-    membership = profiles.resolve(cfg.profile.name, dict(cfg.modules.explicit))
-    return registry.entry(VOCALS_VERB).available_to(membership)
-
-
-def rescore(chain: Chain, folder: Path, cfg: config.Config, *, unable: str | None) -> None:
-    """Score every staged file analyze run measured with no voxlevel, as part of the analyze step.
-
-    ``analyze run`` skips a file it already measured (R-277, U343), so such a file is
-    never scored again by it; ``analyze vocals --unscored`` queues exactly
-    those. ``unable`` is :func:`vocals_unavailable`; when set nothing is
-    queued and the row says so.
-    """
-    if not vocals_on(cfg):
-        chain.summary["vocal_rescore"] = "off"
-        chain.note(
-            RESCORE,
-            "info",
-            "the vocals module is off on this profile, so no staged file was "
-            "scored for vocals after analyze run",
-        )
-        return
-    if unable is not None:
-        chain.summary["vocal_rescore"] = "skipped"
-        chain.note(
-            RESCORE,
-            "info",
-            f"staged files analyze run measured with no voxlevel were not scored, since "
-            f"the vocal model cannot score here: {unable}",
-        )
-        return
-    try:
-        replace_stale(chain, ANALYZE, VOCALS_VERB, folder, cfg)
-    except CratekitError as exc:
-        raise Stop(ANALYZE, rebuilt(exc, exc.cause.at(chain.namespace))) from exc
-    envelope = required(chain, ANALYZE, [*VOCALS_WORDS, VOCALS_UNSCORED, str(folder)])
-    job_id = str((envelope.get("data") or {}).get("job_id") or "")
-    if envelope.get("outcome") == str(Outcome.NO_OP) or not job_id:
-        chain.summary["vocal_rescore"] = 0
-        chain.note(
-            RESCORE,
-            "ok",
-            f"every staged file analyze run measured carries a voxlevel, so no vocal "
-            f"score was owed over {folder}",
-        )
-        return
-    with jobs.open_store() as store:
-        job = jobs.get(store, job_id)
-        count = len(jobs.items(store, job_id))
-    job = settle(chain, ANALYZE, job)
-    if job.state is not jobs.JobState.SUCCEEDED:
-        raise Stop(ANALYZE, job_error(chain, job))
-    chain.summary["vocal_rescore"] = count
-    chain.note(
-        RESCORE,
-        "ok",
-        f"crate analyze vocals job {job.job_id} scored the {count} staged file(s) "
-        f"analyze run measured with no voxlevel over {folder}",
-    )
-
-
 def guess_argv(folder: Path, pass_name: str | None = None) -> list[str]:
     """``tag guess`` over ``folder``, with the pass whose playlists vote when there is one."""
     return [*GUESS_WORDS, str(folder), *([PASS_FLAG, pass_name] if pass_name else [])]
@@ -929,14 +845,10 @@ def through_name(
     """
     folder = folder.expanduser().absolute()
     chain.summary["staging"] = str(folder)
-    # Asked before the first step (U181), see :func:`vocals_unavailable`.
-    unable = vocals_unavailable()
     for step, verb, words in TAIL:
         tail_step(chain, step, verb, words, folder, cfg)
         if step == TAG:
             guess(chain, folder, pass_name)
-        if step == ANALYZE:
-            rescore(chain, folder, cfg, unable=unable)
     name(chain, folder, cfg)
     return folder
 
@@ -1070,16 +982,12 @@ __all__ = [
     "REKORDBOX_STEPS",
     "REHEARSE",
     "REHEARSE_FLAG",
-    "RESCORE",
     "RESTAMP",
     "SCORED_BY_FLAG",
     "SESSION_ACTOR",
     "STEPS",
     "TAG",
     "TAIL",
-    "VOCALS_UNSCORED",
-    "VOCALS_VERB",
-    "VOCALS_WORDS",
     "Attend",
     "Attended",
     "Chain",
@@ -1104,7 +1012,6 @@ __all__ = [
     "rehearse",
     "replace_stale",
     "required",
-    "rescore",
     "restamp_left_out",
     "run",
     "settle",
@@ -1112,7 +1019,5 @@ __all__ = [
     "summary_of",
     "tail_step",
     "through_name",
-    "vocals_on",
-    "vocals_unavailable",
     "with_steps",
 ]

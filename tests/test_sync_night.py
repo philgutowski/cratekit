@@ -42,7 +42,7 @@ from tests.test_sync_land import (
     Tail,
     _backup_missing,
     _enqueue,
-    _model_cannot_score,
+    _no_model,
     _ok,
     _ready,
     _refused,
@@ -52,7 +52,6 @@ from tests.test_sync_land import (
 machine = land.machine
 full = land.full
 tail = land.tail
-vocal_model = land.vocal_model
 
 ENTRY = registry.entry("sync.night")
 SOURCE = Path(sync_night.__file__)
@@ -296,18 +295,15 @@ def test_a_night_pass_that_needs_the_acknowledgment_stops_there_and_mints_none(
     assert session.read_acknowledgment(cfg) is None, "the night minted an acknowledgment"
 
 
-def test_a_night_pass_the_vocal_model_cannot_score_waits_at_that_gate_and_queues_nothing(
-    full, monkeypatch, tail
-):
+def test_a_night_pass_with_no_vocal_model_reaches_the_landing_gate(full, monkeypatch, tail):
+    """U974: a machine with no ``vocals`` extra is asked nothing and lands as any other."""
     cfg, script = _ready(full, monkeypatch, "101")
-    _model_cannot_score(monkeypatch)
+    _no_model(monkeypatch)
     code, envelope = drive(["sync", "night"])
     record = _status()
-    assert record["outcome"] == sync_night.WAITING, (code, envelope)
-    assert record["gate"] == "sync.land.without-vocals"
-    assert code == int(ExitCode.PENDING_HUMAN)
-    with jobs.open_store() as store:
-        assert jobs.list_jobs(store) == (), "the pass queued work behind an unanswered gate"
+    assert record["outcome"] == sync_night.WAITING_GATE, (code, envelope)
+    assert record["gate"] == tail_chain.LAND_GATE
+    assert ("analyze", "vocals") not in tail.verbs()
 
 
 # 3. The refusals before any call
@@ -317,7 +313,7 @@ def test_a_night_pass_the_vocal_model_cannot_score_waits_at_that_gate_and_queues
     "argv",
     [
         ["-d", "intake.land.native=apply", "sync", "night"],
-        ["-d", "sync.land.without-vocals=go", "sync", "night"],
+        ["-d", "name.apply.confirm=apply", "sync", "night"],
         ["--calls", "50", "sync", "night"],
         ["--calls-per-hour", "5000", "sync", "night"],
     ],
