@@ -1974,7 +1974,7 @@ crate swipe deal phone-a --count 20 --playlist 1234
   by its id, each with its row id, artist, title, genre, file location, the
   model's vocals answer, the energy band the file's level files it in and
   whether its genre folder splits by energy at all, any hand answer from a
-  phone, whether it is Pink, and the day it was added to the library
+  phone, whether it is a favourite now (Pink, or in All Favorites, U1063), and the day it was added to the library
   (rekordbox's Date Added, or null).
   Tracks this phone never swiped come first, shuffled; then those whose wait
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
@@ -2256,7 +2256,12 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   and a short drag springs back and answers nothing. Four buttons give the
   same answers: a cross for Delete, an arrow for Skip, a heart for Favourite
   and a check for Keep. Keep and Delete are the phone's words for a like and a
-  dislike, which the Mac stores, lists and acts on as before (U1021).
+  dislike, which the Mac stores, lists and acts on as before (U1021). The heart
+  shows filled in, ringed in pink, on a track that is a favourite already
+  (Pink, or in All Favorites), and at once when you press it (U1063); pressing
+  it on a favourite still sends a favourite, which places nothing for a track
+  already in All Favorites, its month and its genre's Favorites and fills in
+  whichever of those it lacks, and never takes the favourite off.
 - **Undo a Delete at once.** After a Delete, an Undo shows for five seconds;
   a tap puts the same track back on top and the Mac never sees the Delete.
   The next swipe, the five seconds ending, or opening History, Stats, the

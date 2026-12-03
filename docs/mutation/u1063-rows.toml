@@ -1,0 +1,63 @@
+name = "u1063"
+pass_kind = "light"
+
+[[rows]]
+id = "F1_home_members"
+description = "favourites: leave All Favorites' members out, so a favourite placed there but not Pink deals as no favourite"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_apply_favourites.py"]
+old = '''    return frozenset(rows | placement.members(db, home.source_id))'''
+new = '''    return frozenset(rows)'''
+
+[[rows]]
+id = "F2_pink_read"
+description = "favourites: drop the Pink read, so a Pink row outside All Favorites deals as no favourite"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        rows.update(colour.pink_content_ids(db))'''
+new = '''        rows.update(())'''
+
+[[rows]]
+id = "F3_unreadable_home_refuses"
+description = "favourites: let a home that cannot be resolved refuse the whole deal instead of naming no member"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_apply_favourites.py"]
+old = '''        home = placement.resolve_home(db, placement.source_name(declared))
+    except CratekitError:
+        return frozenset(rows)'''
+new = '''        home = placement.resolve_home(db, placement.source_name(declared))
+    except KeyError:
+        return frozenset(rows)'''
+
+[[rows]]
+id = "F4_unreadable_taxonomy_refuses"
+description = "deal_items: let an unreadable taxonomy refuse the deal instead of reading favourites by colour alone"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_apply_favourites.py"]
+old = '''    try:
+        declared = active_taxonomy.load(cfg)
+    except CratekitError:
+        declared = None'''
+new = '''    declared = active_taxonomy.load(cfg)'''
+
+[[rows]]
+id = "F5_every_row_a_favourite"
+description = "deal_items: deal every row as a favourite, so the phone holds the heart on every track"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_apply_favourites.py"]
+old = '''            "favorite": content_id in favoured,'''
+new = '''            "favorite": True,'''
+
+[[rows]]
+id = "F6_cache_version"
+description = "sw.js: keep the old shell cache name, so a phone keeps the shell without the held heart"
+file = "src/cratekit/swipe/web/sw.js"
+surface = "user"
+tests = ["tests/test_swipe_web.py"]
+old = '''const CACHE = "sift-shell-18";'''
+new = '''const CACHE = "sift-shell-17";'''

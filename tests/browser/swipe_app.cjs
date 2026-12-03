@@ -2619,6 +2619,83 @@ const scenarios = {
     return page;
   },
 
+  async favourite_held(browser) {
+    // U1063: a track the Mac dealt as a favourite shows the heart held, with its label.
+    const fake = new Fake({ address: () => ({ favorite: true }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    const heart = await page.$eval(".act.favorite", (b) => [b.classList.contains("held"), b.getAttribute("aria-label")]);
+    assert.deepEqual(heart, [true, "Favourite, already a favourite"]);
+    // The card's stamp is unchanged, and the press still records one favourite answer.
+    const id = await shownId(page);
+    await page.click(".act.favorite");
+    await page.waitForFunction((was) => document.querySelector("#card").dataset.id !== was, id);
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]), [[id, "favorite"]]);
+    return page;
+  },
+
+  async favourite_plain(browser) {
+    // U1063: a track that is no favourite shows the usual heart.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    const heart = await page.$eval(".act.favorite", (b) => [b.classList.contains("held"), b.getAttribute("aria-label")]);
+    assert.deepEqual(heart, [false, "Favourite"]);
+    return page;
+  },
+
+  async favourite_old_pack(browser) {
+    // U1063: a track dealt with no favourite field, a pack from before it, shows the usual heart.
+    const fake = new Fake({ address: () => ({ favorite: undefined }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    assert.equal(await page.$eval(".act.favorite", (b) => b.classList.contains("held")), false);
+    return page;
+  },
+
+  async favourite_pressed_offline(browser) {
+    // U1063: offline, a favourite answered on this phone holds the heart at once for that
+    // track, and the next card, no favourite, shows the usual heart.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    await loaded(page, fake, 2);
+    await offline(page, true);
+    const atOnce = await page.evaluate(() => {
+      const button = document.querySelector(".act.favorite");
+      button.click();
+      return [button.classList.contains("held"), button.getAttribute("aria-label")];
+    });
+    assert.deepEqual(atOnce, [true, "Favourite, already a favourite"]);
+    await page.waitForFunction((was) => document.querySelector("#card").dataset.id !== was, id);
+    assert.equal(await page.$eval(".act.favorite", (b) => b.classList.contains("held")), false);
+    assert.deepEqual((await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind]), [[id, "favorite"]]);
+    return page;
+  },
+
+  async favourite_undone_shows_the_usual_heart(browser) {
+    // U1063 review: a favourite pressed and then undone from History leaves no held heart
+    // when its track comes back round.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    await loaded(page, fake, 2);
+    await page.click(".act.favorite");
+    await page.waitForFunction((was) => document.querySelector("#card").dataset.id !== was, id);
+    await page.click("#history-button");
+    await page.click("#history-list .undo >> nth=0");
+    await page.click("#screen-history [data-close]");
+    for (let i = 0; i < 30 && (await shownId(page)) !== id; i += 1) {
+      const now = await shownId(page);
+      await page.click(".act.skip");
+      await page.waitForFunction((was) => document.querySelector("#card").dataset.id !== was, now);
+    }
+    assert.equal(await shownId(page), id, "the undone track comes back round");
+    const heart = await page.$eval(".act.favorite", (b) => [b.classList.contains("held"), b.getAttribute("aria-label")]);
+    assert.deepEqual(heart, [false, "Favourite"]);
+    return page;
+  },
+
   async energy_no_split(browser) {
     // A bucket with no energy split disables the buttons, with a note.
     const fake = new Fake({ address: () => ({ energy_split: false, energy_band: null }) });
