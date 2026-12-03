@@ -343,22 +343,6 @@ def _no_live_discogs():
 
 
 @pytest.fixture(autouse=True)
-def _no_live_cyanite():
-    """Refuse the Cyanite trial's shipped send, a paid upload (U245)."""
-    from cratekit.tagging import cyanite
-
-    def refused(request):
-        raise AssertionError(
-            f"a test reached the shipped Cyanite send, {request.method} "
-            f"{request.url}; hand the run a recorded send"
-        )
-
-    with _own_patch() as monkeypatch:
-        monkeypatch.setattr(cyanite, "_requests_send", refused)
-        yield
-
-
-@pytest.fixture(autouse=True)
 def _forget_cover_memory():
     """Start and end every test with no remembered picture, fetch or run (U260, U281).
 

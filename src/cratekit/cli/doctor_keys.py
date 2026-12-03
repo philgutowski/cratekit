@@ -133,8 +133,6 @@ CREDENTIALS_BY_CHECK: Mapping[str, tuple[secrets.Credential, ...]] = MappingProx
         "credential.bandcamp": (secrets.Credential.BANDCAMP_SESSION,),
         # Never fails: without it catalogue lookups go to the account (U205).
         "credential.catalogue": catalogue_api.CREDENTIALS,
-        # Only the Cyanite trial script spends it, so it never fails (U245).
-        "credential.cyanite": (secrets.Credential.CYANITE_KEY,),
         # Never fails: without it the tagging verbs skip Discogs (U244).
         "credential.discogs": (secrets.Credential.DISCOGS_TOKEN,),
         "credential.provider": (secrets.Credential.PROVIDER_SESSION,),
@@ -152,7 +150,6 @@ _CREDENTIAL_REMEDY: Mapping[str, Remedy] = MappingProxyType(
     {
         "credential.bandcamp": Remedy.AUTHENTICATE_PROVIDER,
         "credential.catalogue": Remedy.SET_CREDENTIAL,
-        "credential.cyanite": Remedy.SET_CREDENTIAL,
         "credential.discogs": Remedy.SET_CREDENTIAL,
         "credential.provider": Remedy.AUTHENTICATE_PROVIDER,
         "credential.recognition": Remedy.SET_CREDENTIAL,
@@ -164,13 +161,6 @@ _CREDENTIAL_REMEDY: Mapping[str, Remedy] = MappingProxyType(
 #: in the finding since "no verb needs it" would be false.
 _SPENT_WHEN_ASKED: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {"credential.bandcamp": ("acquire bandcamp", "acquire bandcamp-fetch")}
-)
-
-
-#: Credentials only a trial script spends, and that script, named in the
-#: finding so the credential's purpose is clear (U245).
-_SPENT_BY_TRIAL: Mapping[str, str] = MappingProxyType(
-    {"credential.cyanite": "the Cyanite trial, scripts/cyanite_trial.py"}
 )
 
 
@@ -362,16 +352,6 @@ def _check_credential(key: str, inputs: _Inputs) -> Finding:
                 f"ask Discogs only with it, and without it record Discogs as not "
                 f"asked and leave those files askable. To record it: "
                 f"{searchers.DISCOGS_LOGIN_STEPS}"
-            ),
-        )
-    if not inputs.required(key) and key in _SPENT_BY_TRIAL:
-        return Finding(
-            key=key,
-            title=title,
-            status=Status.INFO,
-            detail=(
-                f"not recorded ({', '.join(missing)}); no verb uses it, only "
-                f"{_SPENT_BY_TRIAL[key]}, which refuses without it naming crate login"
             ),
         )
     if not inputs.required(key):

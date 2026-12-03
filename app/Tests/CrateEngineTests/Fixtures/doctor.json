@@ -115,13 +115,6 @@
         "title": "credentials for the catalogue app"
       },
       {
-        "detail": "recorded: cyanite-key",
-        "key": "credential.cyanite",
-        "remedy": null,
-        "status": "ok",
-        "title": "credentials for cyanite"
-      },
-      {
         "detail": "recorded: discogs-token",
         "key": "credential.discogs",
         "remedy": null,
@@ -319,11 +312,11 @@
       }
     ],
     "summary": {
-      "checked": 45,
+      "checked": 44,
       "counts": {
         "fail": 0,
         "info": 15,
-        "ok": 30
+        "ok": 29
       },
       "failing": 0
     }
