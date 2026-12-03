@@ -315,3 +315,15 @@ def test_an_analysis_path_that_climbs_out_is_unreadable_never_missing(heard):
 
     reading = rc.row_vocal(heard, SimpleNamespace(AnalysisDataPath="/PIONEER/../../x.DAT"))
     assert reading.state == rc.UNREADABLE and "climbs out" in reading.why
+
+
+def test_a_level_that_is_not_a_whole_number_is_no_level_to_both(heard):
+    """R-2343: the audit sorts a voxlevel of 4.0 no-level, so adopt gives it rekordbox's."""
+    cfg = heard
+    assert tags.write_tags(_file(cfg, "Charlie"), {"voxlevel": "4.0"})
+    charlie = _id(cfg, "Charlie")
+    with plan_handle(cfg, library=True) as plan:
+        vocal = {item.content_id: item.vocal for item in plan.items}[charlie]
+    _, envelope = drive(AUDIT)
+    assert (vocal.action, vocal.voxlevel, vocal.new_voxlevel) == (head_vocal.WRITE, "4.0", "30")
+    assert f"{va.NO_LEVEL}.{charlie}" in _checks(envelope)

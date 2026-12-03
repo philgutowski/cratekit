@@ -1,0 +1,257 @@
+name = "u1031"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_climbing_path_read_as_missing"
+description = "row_vocal: an analysis path that climbs out of the share reads as missing, not unreadable"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_check.py", "tests/test_crate_audit.py"]
+old = '''        return VocalReading(state=UNREADABLE, why=str(exc))
+    return read_vocal(analysis)'''
+new = '''        return VocalReading(state=MISSING, why=str(exc))
+    return read_vocal(analysis)'''
+
+[[rows]]
+id = "M02_share_ignores_floor"
+description = "VocalReading.at: the share at strength 1 whatever the floor"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_check.py", "tests/test_crate_audit.py"]
+old = '''        return self.shares[VOCAL_STRENGTHS.index(floor)]'''
+new = '''        return self.shares[0]'''
+
+[[rows]]
+id = "M03_library_rescored"
+description = "read: unlevelled ignored, so the library rescores every level a file carries"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''    if unlevelled:
+        carried = _carried(resolve)'''
+new = '''    if False:
+        carried = _carried(resolve)'''
+
+[[rows]]
+id = "M04_no_path_guard_gone"
+description = "_carried: a row naming no file is read for tags"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''    if path is None or missing:
+        return None
+    try:
+        held'''
+new = '''    try:
+        held'''
+
+[[rows]]
+id = "M05_unreadable_tags_crash"
+description = "_carried: a file whose tags cannot be read raises through the library plan"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''        level, _detector = metadata_cli.read_vocal_level(path)
+    except (tags.TagReadFailed, ValueError):'''
+new = '''        level, _detector = metadata_cli.read_vocal_level(path)
+    except ZeroDivisionError:'''
+
+[[rows]]
+id = "M06_no_level_carried"
+description = "_carried: a file with no level is carried, so no unlevelled row takes rekordbox's"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''    if level is None:
+        return None
+    voxlevel, detector'''
+new = '''    voxlevel, detector'''
+
+[[rows]]
+id = "M07_raw_string_is_a_level"
+description = "_carried: any voxlevel text is a level, so a 4.0 the audit calls no-level is never given one"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''    if level is None:
+        return None
+    voxlevel, detector'''
+new = '''    if not held["voxlevel"]:
+        return None
+    voxlevel, detector'''
+
+[[rows]]
+id = "M08_library_reads_no_vocal"
+description = "plan_row: the library reads no vocal reading, as before U1031"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''    if item.reason in (GONE, NOT_ANALYSED):
+        return item'''
+new = '''    if unlevelled or item.reason in (GONE, NOT_ANALYSED):
+        return item'''
+
+[[rows]]
+id = "M09_scope_never_unlevelled"
+description = "plan_adopt: the library scope is not unlevelled, so the model's levels are rescored"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''    unlevelled = scope.kind == rc.SCOPE_LIBRARY'''
+new = '''    unlevelled = False'''
+
+[[rows]]
+id = "M10_every_scope_unlevelled"
+description = "plan_adopt: every scope is unlevelled, so a landing's model level is never replaced"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''    unlevelled = scope.kind == rc.SCOPE_LIBRARY'''
+new = '''    unlevelled = True'''
+
+[[rows]]
+id = "M11_level_carried_constant"
+description = "vocal_changes: level_carried is a constant, not a count"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''"level_carried": sum(1 for v in vocals if v.action == head_vocal.LEVEL_CARRIED)'''
+new = '''"level_carried": 1'''
+
+[[rows]]
+id = "M12_audit_reads_every_row"
+description = "_with_reading: every row's analysis file is read, not a no-level row's"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''    if row.kind != NO_LEVEL:
+        return row
+    judged'''
+new = '''    judged'''
+
+[[rows]]
+id = "M13_unanalysed_read"
+description = "_with_reading: a row rekordbox never analysed is read as analysed"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''    analysed = judged.action == analyzed.CLEAR'''
+new = '''    analysed = True'''
+
+[[rows]]
+id = "M14_audit_floor_ignored"
+description = "_with_reading: the audit names the share at strength 1 whatever the floor"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''reading.at(cfg.analysis.rekordbox_vocal_strength)'''
+new = '''reading.at(1)'''
+
+[[rows]]
+id = "M15_audit_truncates"
+description = "_with_reading: the level is truncated, not rounded as adopt rounds it"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''int(round(reading.at('''
+new = '''int((reading.at('''
+
+[[rows]]
+id = "M16_outside_root_promised"
+description = "_with_reading: a file outside the root is named read"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''    if path is not None and not adopt_scan.within_root('''
+new = '''    if False and not adopt_scan.within_root('''
+
+[[rows]]
+id = "M17_outside_root_message"
+description = "_reading: an outside-root row is told adopt gives it its level"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''    if row.reading == OUTSIDE_ROOT:
+        return heard'''
+new = '''    if False:
+        return heard'''
+
+[[rows]]
+id = "M18_clears_by_model_cut"
+description = "_reading: the clears clause holds rekordbox's level to the model's cut"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''row.rekordbox_level, metadata_cli.DETECTOR_REKORDBOX, cut'''
+new = '''row.rekordbox_level, None, cut'''
+
+[[rows]]
+id = "M19_reading_state_ignores_analysed"
+description = "reading_state: a row never analysed takes the reading's state"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''    if not analysed or reading is None:
+        return NOT_ANALYSED'''
+new = '''    if reading is None:
+        return NOT_ANALYSED'''
+
+[[rows]]
+id = "M20_counts_every_row"
+description = "no_level_readings: every row counted, not the no-level rows"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''        if row.kind == NO_LEVEL:
+            found[row.reading] += 1'''
+new = '''        if row.reading:
+            found[row.reading] += 1'''
+
+[[rows]]
+id = "M21_no_reading_said"
+description = "describe: a no-level row says nothing of rekordbox's reading"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''return f"its file carries no vocal level, and it {tag}; " + _reading(row, cut)'''
+new = '''return f"its file carries no vocal level, and it {tag}"'''
+
+[[rows]]
+id = "M22_summary_drops_readings"
+description = "audit_vocals: the summary drops the no_level counts"
+file = "src/cratekit/vocals/audit.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_crate_audit.py"]
+old = '''            "no_level": no_level_readings(found.rows),
+'''
+new = ''''''
+
+[[rows]]
+id = "M23_hand_no_ignored"
+description = "judge (U973, sampled): a standing No is not handed to the tagger"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''        level, None, cut, hand or None, detector=DETECTOR'''
+new = '''        level, None, cut, None, detector=DETECTOR'''
+
+[[rows]]
+id = "M24_vocal_out_of_digest"
+description = "Item.digested (U973, sampled): the vocal answer is out of the digest, so a level written after the gate is not stale"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''            "vocal": self.vocal.digested(),
+'''
+new = ''''''
+
+[[rows]]
+id = "M25_unread_reading_written"
+description = "read (U973, sampled): a reading not read is planned as a write"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_vocal_no_level_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py"]
+old = '''    if reading.state != rc.READ:
+        return Vocal(action=reading.state, why=reading.why)'''
+new = '''    if False:
+        return Vocal(action=reading.state, why=reading.why)'''
