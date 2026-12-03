@@ -444,10 +444,9 @@ DEFAULT_PROVIDER_CALLS_PER_COMMAND = 500
 DEFAULT_PROVIDER_ISRC_CACHE_DAYS = 30
 
 
-#: How many calls each identity (the account session, Cratekit's app
-#: credentials) may make in any sixty minutes across every process reading the
-#: one gate (U278), below the default pacing so a day of reads cannot use up
-#: what a label go needs. Raised for one run with ``--calls-per-hour``.
+#: How many calls the account session may make in any sixty minutes across
+#: every process reading the one gate (U278), below the default pacing so a day
+#: of reads cannot use up what a label go needs. Raised for one run with ``--calls-per-hour``.
 DEFAULT_PROVIDER_CALLS_PER_HOUR = 1500
 
 
@@ -476,7 +475,7 @@ class ProviderConfig:
     call any process made; ``cooldown_s`` holds the breaker after a rate limit
     survives the retry ladder; ``calls_per_command`` is per command, never per
     day (U193); ``isrc_cache_days`` reuses an ISRC answer, zero asking every
-    time (U206); ``calls_per_hour`` is each identity's budget in the one gate,
+    time (U206); ``calls_per_hour`` is the account's budget in the one gate,
     of which ``reserve_share`` is barred to read-only commands (U278);
     ``night_calls`` and ``night_calls_per_hour`` only lower these for the night
     pass (U293).

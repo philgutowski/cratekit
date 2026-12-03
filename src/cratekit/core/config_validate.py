@@ -400,7 +400,7 @@ def _validate_provider(data: Mapping) -> list[str]:
     hour = _dig(data, key)
     if hour is not None and (not isinstance(hour, int) or isinstance(hour, bool) or hour < 1):
         problems.append(
-            f"{key} must be a positive whole number of calls each identity may make "
+            f"{key} must be a positive whole number of calls the account may make "
             f"to the streaming provider in an hour, found {hour!r}. There is no value "
             f"that switches the budget off; raise it for one run with --calls-per-hour."
         )

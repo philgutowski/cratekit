@@ -524,8 +524,8 @@ KEBAB_LITERALS = {
     'core/routing.py': ['not-judged', 'panns-cnn14'],
     'core/secrets.py': [
         'bandcamp-session',  # 2026-10-28, U176
-        'catalogue-app-id',  # 2026-11-05, U205
-        'catalogue-app-key',  # 2026-11-05, U205
+        'catalogue-app-id',  # 2026-11-05, U205; 2026-12-03, U1071, a retired name now
+        'catalogue-app-key',  # 2026-11-05, U205; 2026-12-03, U1071, a retired name now
         'credential-index-unreadable',
         'cyanite-key',  # 2026-12-03, U1070, kept only as a retired name read by nothing
         'discogs-token',  # 2026-11-12, U244

@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.acquire import adapter as acquire_adapter
-from cratekit.acquire import isrc_screen, match, provider_session
+from cratekit.acquire import match, provider_session
 from cratekit.adopt import artifacts as adopt_artifacts
 from cratekit.adopt import shell as adopt_shell
 from cratekit.analysis import artifacts as analysis_artifacts
@@ -1066,22 +1066,3 @@ def test_a_review_question_is_addressed_by_the_three_fields_the_exact_test_compa
 
     folded = {"artist": "beyonce", "title": "halo remastered", "version": "extended mix"}
     assert typed.folded_row() == folded
-
-
-def test_a_screen_leaves_out_every_code_the_cache_already_answers(monkeypatch):
-    """A batch about an answered code would be the one request a second run still paid."""
-    asked: list[tuple[object, list[str]]] = []
-    held = {("GBAYE0000001", "US"), ("", "US")}
-    cache = SimpleNamespace(holds=lambda code, country: (code, country) in held)
-    screen = isrc_screen.Screen.__new__(isrc_screen.Screen)
-    monkeypatch.setattr(isrc_screen.isrc_cache, "country_of", lambda client: "US")
-    def screen_all(self, client, codes):
-        asked.append((client, list(codes)))
-        return len(asked[-1][1])
-
-    monkeypatch.setattr(isrc_screen.Screen, "screen", screen_all)
-
-    sent = screen.screen_uncached("the client", cache, ["GBAYE0000001", "GBAYE0000002", None, "USRC10000003"])
-
-    assert asked == [("the client", ["GBAYE0000002", "USRC10000003"])]
-    assert sent == 2

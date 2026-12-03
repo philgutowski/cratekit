@@ -538,31 +538,6 @@ def test_the_held_session_asks_whose_it_is_once_per_process(cfg, monkeypatch):
     assert calls == ["asked"]
 
 
-# ── The app identity ────────────────────────────────────────────────────────
-
-
-def test_catalogue_lookups_under_the_app_are_not_checked(cfg, monkeypatch):
-    """The app client is built with no record read, whoever the account is."""
-    from cratekit.acquire import catalogue_api
-
-    for name in catalogue_api.CREDENTIALS:
-        secrets.set(str(name), "FAKE-app-value")
-    monkeypatch.setattr(provider_session, "CATALOGUE_TRANSPORT_FACTORY", lambda: Transport())
-
-    def unexpected(*args, **kwargs):
-        raise AssertionError("the app client consulted the account binding")
-
-    monkeypatch.setattr(account_binding, "require", unexpected)
-    monkeypatch.setattr(account_binding, "read", unexpected)
-    bind(cfg, MINE)
-    built = provider_session.catalogue_client(
-        SimpleNamespace(country_code="GB", user=SimpleNamespace(id=int(THEIRS))),
-        gate=provider_session.provider_gate.Gate(),
-    )
-
-    assert built is not None
-
-
 # ── Downloads ───────────────────────────────────────────────────────────────
 
 

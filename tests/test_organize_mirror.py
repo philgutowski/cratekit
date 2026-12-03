@@ -140,16 +140,14 @@ def test_soul_with_six_playlists_and_no_mirror_plans_one_folder_and_six_playlist
     assert area.facts[account_mirror.PLAN_FACT].startswith("13 account request(s) in ")
 
 
-def test_the_plan_screens_every_code_its_rows_will_ask_before_asking_any(world):
-    """U207: every code is screened once before the first match; a linked row never again."""
+def test_the_plan_asks_every_code_once_and_a_linked_row_never_again(world):
     codes = {n: f"GBAAA24{n:05d}" for n in (1, 2, 3)}
     world.mirror(single("Soul", "Soul Low", *(row(n, isrc=code) for n, code in codes.items())))
     world.run()
-    assert world.account.screened == [tuple(codes.values())]
     assert [asked["isrc"] for asked in world.account.matches] == list(codes.values())
     world.plan()
-    # Every row was linked by the first apply: nothing is screened again.
-    assert world.account.screened == [tuple(codes.values())]
+    # Every row was linked by the first apply: nothing is asked again.
+    assert [asked["isrc"] for asked in world.account.matches] == list(codes.values())
 
 
 def test_a_second_run_plans_nothing_writes_nothing_and_asks_no_match_again(world):

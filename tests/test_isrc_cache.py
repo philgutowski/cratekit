@@ -481,8 +481,8 @@ def test_the_setting_reaches_the_cache_both_openers_build(tmp_path, monkeypatch)
     from cratekit.acquire import provider_session
     root = tmp_path / "library"
     built = config.from_dict(valid_data(root, provider={"isrc_cache_days": 4}))
-    # U261: both openers take the held session, so the stand in has no app client.
-    held = SimpleNamespace(client=Client({}), app=None)
+    # U261: both openers take the held session.
+    held = SimpleNamespace(client=Client({}))
     monkeypatch.setattr(provider_session, "session_for", lambda cfg=None: held)
     assert tidal_account.open_account(built)._cache.days == 4
     assert tidal_catalogue.open_catalogue(built)._cache.days == 4
@@ -623,18 +623,3 @@ def test_doctor_tells_a_file_that_does_not_parse_from_one_that_cannot_be_read(mo
         scoped.setattr(Path, "read_text", _refusing(path))
         unreadable = _doctor_note()
     assert "could not be read" in unreadable.detail
-
-
-@pytest.mark.parametrize("seam", ["account", "catalogue"])
-def test_the_batch_screen_is_handed_only_codes_the_cache_cannot_answer(clock, monkeypatch, seam):
-    from cratekit.acquire import isrc_screen
-    handed: list[list[str]] = []
-    monkeypatch.setattr(
-        isrc_screen.Screen, "screen", lambda self, client, codes: handed.append(list(codes)) or 0)
-    made = cache(clock)
-    account(Client({ONE: single()}), made).match_track(identity="1", isrc=ONE)
-    client = Client({})
-    adapter_ = account(client, made) if seam == "account" else catalogue(client, made, monkeypatch)
-    adapter_.screen_isrcs([ONE, TWO, "QZAAA2600003"])
-    assert handed == [[TWO, "QZAAA2600003"]]
-    assert client.asked == []

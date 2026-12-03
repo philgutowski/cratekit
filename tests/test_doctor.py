@@ -396,7 +396,7 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
         "library.db_containment", "library.trash", "taxonomy.active", "taxonomy.schema",
         "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
         "library.playlist_numbers", "keychain.reachable", "keychain.approval",
-        "credential.bandcamp", "credential.catalogue", "credential.discogs",
+        "credential.bandcamp", "credential.discogs",
         "credential.provider", "credential.recognition", "account.binding",
         *(f"binary.{name}" for name in doctor.BINARY_NAMES), "adapter.contract",
         *(f"backup.age.{portion}" for portion in backup_facts.PORTIONS), "backup.acknowledgment",
@@ -4911,6 +4911,25 @@ def test_a_cyanite_key_left_in_the_keychain_is_never_asked_about_or_reported(con
     # The detail is not searched for the bare word: the temporary folder carries this test's name.
     assert not [f for f in with_key.findings if "cyanite" in f.key or "cyanite-key" in f.detail]
     assert "cyanite-key" not in {str(member) for member in secrets.Credential}
+
+
+def test_the_retired_app_credentials_left_in_the_keychain_are_never_asked_about_or_reported(
+    configured,
+):
+    """U1071: the app pair is read by nothing, so doctor reads the same with or without it."""
+    retired = {"catalogue-app-id", "catalogue-app-key"}
+    asked: list[str] = []
+
+    def recorded_only_the_pair(name: str) -> bool:
+        asked.append(name)
+        return name in retired
+
+    with_pair = doctor.run(configured, probes=probes(credential_recorded=recorded_only_the_pair))
+    without = doctor.run(configured, probes=probes(credential_recorded=lambda _name: False))
+    assert asked and not retired & set(asked)
+    assert with_pair.findings == without.findings
+    assert not [f for f in with_pair.findings if any(name in f.detail for name in retired)]
+    assert not retired & {str(member) for member in secrets.Credential}
 
 
 def test_setup_offers_the_discogs_token_where_a_tagging_verb_is_switched_on():

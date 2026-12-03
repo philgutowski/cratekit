@@ -287,14 +287,13 @@ counts calls and rate limits, and allows one call in flight. Settings are
 - **Call ceiling**: most calls per `crate` invocation,
   `[provider] calls_per_command` (500), raised for one run with `--calls N`; a
   command at it parks and prints the command that continues.
-- **Identities**: `account` (the person's session) and `app` (Cratekit's own
-  credentials, used only by `acquire/catalogue_api.py`), counted apart under one
-  interval, breaker and ceiling.
+- **Identity**: `account`, the person's session, the only one; Cratekit's own
+  app credentials were retired with U1071.
 - **One gate per account**: the state file and its lock live under
   `config.provider_gate_dir`, which `CRATEKIT_STATE_DIR` never moves
   (`CRATEKIT_PROVIDER_GATE_DIR` does), so a copy run and the live run read one
   gate (U278).
-- **Hour's budget**: most calls per identity in any sixty minutes, across every
+- **Hour's budget**: most calls on the account in any sixty minutes, across every
   command and process, `[provider] calls_per_hour` (1,500), raised for one run
   with `--calls-per-hour N`; a call past it parks as `provider-budget`.
 - **Reserve**: the share of the hour a command that only reads never spends,
@@ -1391,13 +1390,6 @@ removed. An edit on the account to a WIP playlist is held, never carried. An ISR
 A library row the account mirror could not match, in the ledger's
 `mirror_misses` with what it was asked under; not asked again until that changes
 or `crate organize --rematch`.
-
-### ISRC screen
-`acquire/isrc_screen.py`: one catalogue API request for up to twenty ISRCs
-asking which exist; absent codes are not found, present ones are still looked up
-alone. Used by `sync pair`, the account mirror and `intake missing`.
-
-*Avoid:* the ISRC cache, which keeps answers across runs.
 
 ### Frozen mirror plan
 The library and matches the mirror plan read on the run that showed its gate,

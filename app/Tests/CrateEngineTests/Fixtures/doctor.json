@@ -108,13 +108,6 @@
         "title": "credentials for bandcamp"
       },
       {
-        "detail": "recorded in this installation: catalogue-app-id, catalogue-app-key. ISRC lookups and track reads go under Cratekit's app credentials whenever the keychain gives both values, and a run that finds one missing says so and asks the account; the label crawl and every read or write of the account's own things stay on the account session; the provider gate has counted 0 calls on the account and 0 under Cratekit's app credentials",
-        "key": "credential.catalogue",
-        "remedy": null,
-        "status": "ok",
-        "title": "credentials for the catalogue app"
-      },
-      {
         "detail": "recorded: discogs-token",
         "key": "credential.discogs",
         "remedy": null,
@@ -269,7 +262,7 @@
         "title": "ISRC answers kept"
       },
       {
-        "detail": "in the last hour 0 of 1500 calls on the account and 0 of 1500 under Cratekit's app credentials; reads stop at 1125 and 375 kept for writes and downloads; no cooldown; read from /fixture-state/state/cratekit/provider_gate.json, where CRATEKIT_PROVIDER_GATE_DIR points",
+        "detail": "in the last hour 0 of 1500 calls on the account; reads stop at 1125 and 375 kept for writes and downloads; no cooldown; read from /fixture-state/state/cratekit/provider_gate.json, where CRATEKIT_PROVIDER_GATE_DIR points",
         "key": "provider.budget",
         "remedy": null,
         "status": "info",
@@ -312,11 +305,11 @@
       }
     ],
     "summary": {
-      "checked": 44,
+      "checked": 43,
       "counts": {
         "fail": 0,
         "info": 15,
-        "ok": 29
+        "ok": 28
       },
       "failing": 0
     }

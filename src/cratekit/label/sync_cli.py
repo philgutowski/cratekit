@@ -1017,7 +1017,7 @@ def _sweep_check(
     """Say what a walk over every followed label may cost, or refuse it before
     its first call when the account's hour cannot hold it outside the reserve (U278).
 
-    The label crawl is the account's (U205). A gate file that cannot be read
+    The label crawl is the account's. A gate file that cannot be read
     is read as the gate reads it, as nothing spent, and said.
     """
     calls, listed = _estimate(entries, document)

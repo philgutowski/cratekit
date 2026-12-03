@@ -15,13 +15,12 @@ from typing import Any
 import keyring
 import pytest
 
-from cratekit.acquire import catalogue_api, provider_session
+from cratekit.acquire import provider_session
 from cratekit.core import config, provider_gate, secrets
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import Remedy
 from cratekit.label import catalogue, tidal_catalogue
 from cratekit.modules.outbound import account, tidal_account
-from tests.test_catalogue_app import AppTransport, record_app
 from tests.test_config import valid_data
 
 SESSION = secrets.Credential.PROVIDER_SESSION
@@ -264,51 +263,37 @@ def test_a_process_resolving_both_seams_validates_the_session_once(factory, cfg,
     assert first._session is second._session is factory.built[0]
 
 
-def test_the_app_client_is_held_with_the_session_and_asks_one_token(cfg, monkeypatch):
-    """R-1218: two openers in one process share one app client and ask one token."""
-    use(monkeypatch, Factory(country_code="GB"))
+def test_lookups_go_under_the_account_session_with_old_app_items_still_held(cfg, monkeypatch):
+    """U1071: the app pair left in the index and keychain from before changes
+    nothing. Both openers look up through the account's own client, counted on
+    the account, and the two items are neither read nor removed."""
+    factory = use(monkeypatch, Factory(country_code="GB"))
     record()
-    record_app()
-    transport = AppTransport()
-    monkeypatch.setattr(provider_session, "CATALOGUE_TRANSPORT_FACTORY", lambda: transport)
+    retired = ("catalogue-app-id", "catalogue-app-key")
+    for name in retired:
+        keyring.set_password(secrets.SERVICE, name, "FAKE-old-value")
+    secrets._index_write(secrets._index_read() | frozenset(retired))
+    asked: list[str] = []
+    real_get = keyring.get_password
+
+    def get_password(service: str, username: str):
+        asked.append(username)
+        return real_get(service, username)
+
+    monkeypatch.setattr(keyring, "get_password", get_password)
 
     found = catalogue.resolve(cfg)
     remote = account.resolve(cfg)
+    held = provider_session.held()
+    assert held is not None
+    before = held.gate.window_spend(provider_gate.ACCOUNT)
+    found._lookups.read()
 
-    assert isinstance(found._lookups, catalogue_api.AppCatalogue)
-    assert remote._lookups is found._lookups
-    found._lookups.get_tracks_by_isrc("GBAAA2400001")
-    remote._lookups.get_tracks_by_isrc("GBAAA2400001")
-    tokens = [one for one in transport.sent if one["url"] == catalogue_api.TOKEN_URL]
-    assert len(tokens) == 1
-
-
-def test_an_app_recorded_after_the_open_is_picked_up_by_the_next_resolve(cfg, monkeypatch):
-    use(monkeypatch, Factory(country_code="GB"))
-    record()
-    monkeypatch.setattr(provider_session, "CATALOGUE_TRANSPORT_FACTORY", AppTransport)
-
-    assert catalogue.resolve(cfg)._lookups is not None
-    assert not isinstance(catalogue.resolve(cfg)._lookups, catalogue_api.AppCatalogue)
-    record_app()
-    assert isinstance(catalogue.resolve(cfg)._lookups, catalogue_api.AppCatalogue)
-
-
-def test_a_lost_app_value_is_noted_on_every_resolve_that_falls_back(cfg, monkeypatch):
-    """The spend line's note is cleared per command, so a reuse must make it again."""
-    use(monkeypatch, Factory(country_code="GB"))
-    record()
-    record_app()
-    keyring.delete_password(secrets.SERVICE, str(catalogue_api.CREDENTIALS[0]))
-    monkeypatch.setattr(provider_session, "CATALOGUE_TRANSPORT_FACTORY", AppTransport)
-    provider_gate._APP_LOST.clear()
-
-    catalogue.resolve(cfg)
-    assert provider_gate.app_lost() == (str(catalogue_api.CREDENTIALS[0]),)
-    provider_gate._APP_LOST.clear()
-    catalogue.resolve(cfg)
-    assert provider_gate.app_lost() == (str(catalogue_api.CREDENTIALS[0]),)
-    provider_gate._APP_LOST.clear()
+    assert found._lookups is remote._lookups is factory.built[0]
+    assert held.gate.window_spend(provider_gate.ACCOUNT) == before + 1
+    assert not set(asked) & set(retired), "an app item was read"
+    assert all(real_get(secrets.SERVICE, name) for name in retired)
+    assert frozenset(retired) <= secrets._index_read()
 
 
 def test_other_gate_settings_open_a_session_of_their_own(factory, cfg, tmp_path):

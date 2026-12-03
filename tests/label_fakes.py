@@ -31,8 +31,6 @@ PROTOCOL_METHODS = frozenset(
         "release_artist",
         "tracks_for_isrc",
         "search_tracks",
-        # U207. Reads only: which codes intake missing will ask the provider files nothing under.
-        "screen_isrcs",
     }
 )
 
@@ -179,8 +177,6 @@ class FakeCatalogue:
         #: not a failure.
         self.isrcs = dict(isrcs or {})
         self.isrcs_asked_for: list[str] = []
-        #: Every ``screen_isrcs`` call, its codes in the order given (U207).
-        self.screened: list[tuple[str, ...]] = []
         #: The provider's hits for each search, keyed by the artist and title as the
         #: seam was handed them, in order; absent is nothing. A long list is paged.
         self.searches = dict(searches or {})
@@ -253,11 +249,6 @@ class FakeCatalogue:
         except KeyError as exc:
             # The seam's own exception, as ``release_tracks`` raises it.
             raise ReleaseUnresolvable(f"no catalogue release {release_id!r}") from exc
-
-    def screen_isrcs(self, codes) -> int:
-        """Recorded, and asks nothing: this catalogue has no batch form (U207)."""
-        self.screened.append(tuple(codes))
-        return 0
 
     def tracks_for_isrc(self, isrc: str) -> tuple[Any, ...]:
         self.isrcs_asked_for.append(isrc)

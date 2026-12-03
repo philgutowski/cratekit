@@ -25,7 +25,7 @@ from cratekit.cli import doctor, registry
 from cratekit.core import config, jobs, provider_gate
 from cratekit.core.cause import REASONS, CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.core.provider_gate import ACCOUNT, APP, BUDGET, Gate, GateSettings
+from cratekit.core.provider_gate import ACCOUNT, BUDGET, Gate, GateSettings
 from cratekit.intake import rehearsal
 from cratekit.label import kept_listing, kept_reads, playlists_cli
 from cratekit.label import registry as labels
@@ -188,16 +188,26 @@ def test_the_window_frees_as_its_oldest_minute_ages_out(gate, clock):
         assert len(spend_calls(gate, 1)) == 1
 
 
-def test_one_identity_at_its_line_leaves_the_other_open(gate):
+def test_a_file_holding_the_retired_app_share_reads_as_the_account_alone(paths, clock):
+    """U1071: a file an older copy wrote with an ``app`` share still reads; the
+    app minutes count against nothing, and the next write drops them."""
+    state, _ = paths
+    state.parent.mkdir(parents=True)
+    bucket = str(provider_gate._bucket(clock.now))
+    state.write_text(json.dumps({
+        "calls": 9, "rate_limited": 0, "last_call": 0,
+        "identities": {"account": {"calls": 3, "rate_limited": 0}, "app": {"calls": 6, "rate_limited": 0}},
+        "window": {"account": {bucket: 3}, "app": {bucket: 6}},
+    }))
+    gate = make_gate(paths, clock)
+    assert gate.window_spend(ACCOUNT) == 3
     with provider_gate.command():
-        spend_calls(gate, 6, identity=ACCOUNT)
-        error, _ = refused(gate, identity=ACCOUNT)
-        assert error.cause.detail["identity"] == ACCOUNT
-        assert len(spend_calls(gate, 6, identity=APP)) == 6
-        app_error, _ = refused(gate, identity=APP)
-    assert app_error.cause.detail["identity"] == APP
-    assert gate.window_spend(ACCOUNT) == 6
-    assert gate.window_spend(APP) == 6
+        assert len(spend_calls(gate, 3)) == 3
+        refused(gate)
+    written = json.loads(state.read_text())
+    assert written["calls"] == 12
+    assert set(written["window"]) == {ACCOUNT}
+    assert "identities" not in written
 
 
 def test_a_file_written_before_the_window_reads_as_nothing_spent(paths, clock):
@@ -282,9 +292,9 @@ def test_two_processes_count_toward_one_window(paths, tmp_path):
     assert Gate(GateSettings(), path=state, lock_path=lock).window_spend(ACCOUNT) == 10
 
 
-@pytest.mark.parametrize("identity", [ACCOUNT, APP], ids=["account", "app-credentials"])
-def test_a_minute_stamped_in_the_future_counts_for_an_hour_from_now_and_no_longer(gate, clock, identity):
+def test_a_minute_stamped_in_the_future_counts_for_an_hour_from_now_and_no_longer(gate, clock):
     """Calls stamped ahead still count and free an hour after now (round one, R4)."""
+    identity = ACCOUNT
     ahead = clock.now
     clock.now += 30 * 86_400
     with provider_gate.command():
@@ -436,16 +446,15 @@ def _budget_finding(standing, *, now: float = 1_700_000_000.0):
     return doctor._check_provider_budget(SimpleNamespace(probes=probes, cfg=None))
 
 
-def test_doctor_shows_each_identitys_spend_against_its_line_and_the_reserve(paths, clock):
+def test_doctor_shows_the_accounts_spend_against_its_line_and_the_reserve(paths, clock):
     gate = make_gate(paths, clock, per_hour=1500)
     with provider_gate.command():
         spend_calls(gate, 3)
-        spend_calls(gate, 2, identity=APP)
     finding = _budget_finding(provider_gate.read_standing(clock.now, path=paths[0]), now=clock.now)
     assert finding.key == doctor.BUDGET_CHECK
     assert finding.status is doctor.Status.INFO
-    assert "3 of 1500 calls on the account" in finding.detail
-    assert "2 of 1500 under Cratekit's app credentials" in finding.detail
+    assert "3 of 1500 calls on the account;" in finding.detail
+    assert "app credentials" not in finding.detail
     assert "reads stop at 1125" in finding.detail
     assert "375 kept for writes and downloads" in finding.detail
     assert "no cooldown" in finding.detail
@@ -469,7 +478,6 @@ def test_doctor_names_an_identity_at_its_read_line_and_when_it_frees(paths, cloc
     finding = _budget_finding(standing, now=clock.now)
     frees = oldest + provider_gate.BUCKET_S + provider_gate.WINDOW_S
     assert f"the account is at its read line until {provider_gate.iso(frees)}" in finding.detail
-    assert "the app credentials is at" not in finding.detail
 
 
 def test_doctor_says_an_unreadable_gate_rather_than_nothing_spent(paths, clock):

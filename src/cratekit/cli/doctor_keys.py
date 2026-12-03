@@ -7,7 +7,6 @@ from types import MappingProxyType
 
 from cratekit import acquire
 from cratekit.acquire import adapter as adapter_contract
-from cratekit.acquire import catalogue_api
 from cratekit.cli.doctor_model import Finding, Status, _Inputs, _unchecked
 from cratekit.core import (
     binaries,
@@ -131,8 +130,6 @@ CREDENTIALS_BY_CHECK: Mapping[str, tuple[secrets.Credential, ...]] = MappingProx
         # Declared by no verb, so it reports and never fails; the verbs that
         # spend it are in ``_SPENT_WHEN_ASKED`` (U176).
         "credential.bandcamp": (secrets.Credential.BANDCAMP_SESSION,),
-        # Never fails: without it catalogue lookups go to the account (U205).
-        "credential.catalogue": catalogue_api.CREDENTIALS,
         # Never fails: without it the tagging verbs skip Discogs (U244).
         "credential.discogs": (secrets.Credential.DISCOGS_TOKEN,),
         "credential.provider": (secrets.Credential.PROVIDER_SESSION,),
@@ -149,7 +146,6 @@ CREDENTIALS_BY_CHECK: Mapping[str, tuple[secrets.Credential, ...]] = MappingProx
 _CREDENTIAL_REMEDY: Mapping[str, Remedy] = MappingProxyType(
     {
         "credential.bandcamp": Remedy.AUTHENTICATE_PROVIDER,
-        "credential.catalogue": Remedy.SET_CREDENTIAL,
         "credential.discogs": Remedy.SET_CREDENTIAL,
         "credential.provider": Remedy.AUTHENTICATE_PROVIDER,
         "credential.recognition": Remedy.SET_CREDENTIAL,
@@ -181,71 +177,6 @@ def _required_credentials(inputs: _Inputs) -> tuple[str, ...]:
         for check, names in sorted(CREDENTIALS_BY_CHECK.items())
         if inputs.required(check)
         for name in names
-    )
-
-
-def _gate_counts(inputs: _Inputs) -> str:
-    """What the provider gate has counted under each identity, as one clause.
-
-    An unreadable state file is said, never shown as nothing spent.
-    """
-    spent = inputs.probes.provider_spend()
-    if spent is None:
-        return (
-            "the provider gate's state file could not be read, so how many calls "
-            "each identity made is not known"
-        )
-    limited = (
-        f", of which {spent.account_rate_limited} and {spent.app_rate_limited} were "
-        f"answered with a rate limit"
-        if spent.rate_limited
-        else ""
-    )
-    return (
-        f"the provider gate has counted {spent.account_calls} calls on the account and "
-        f"{spent.app_calls} under Cratekit's app credentials{limited}"
-    )
-
-
-def _check_catalogue(key: str, inputs: _Inputs) -> Finding:
-    """Where catalogue lookups go, and what each identity has spent (U205).
-
-    Never a failure, since without the app every lookup goes to the account.
-    One value of two is not set up, since one alone cannot ask for a token.
-    """
-    names = CREDENTIALS_BY_CHECK[key]
-    title = "credentials for the catalogue app"
-    missing = [str(n) for n in names if not inputs.probes.credential_recorded(str(n))]
-    counts = _gate_counts(inputs)
-    if not missing:
-        return Finding(
-            key=key,
-            title=title,
-            status=Status.OK,
-            detail=(
-                # Doctor never reads a value, so this says recorded, not usable.
-                f"recorded in this installation: {', '.join(str(n) for n in names)}. "
-                f"ISRC lookups and track reads go under Cratekit's app credentials "
-                f"whenever the keychain gives both values, and a run that finds one "
-                f"missing says so and asks the account; the label crawl and every "
-                f"read or write of the account's own things stay on the account "
-                f"session; {counts}"
-            ),
-        )
-    return Finding(
-        key=key,
-        title=title,
-        status=Status.INFO,
-        detail=(
-            f"not recorded ({', '.join(missing)}), so catalogue lookups go to the "
-            f"account session, beside its playlists, hearts and downloads"
-            + (
-                ", since one value without the other cannot ask for a token"
-                if len(missing) < len(names)
-                else ""
-            )
-            + f"; {counts}. To move them: {catalogue_api.LOGIN_STEPS}"
-        ),
     )
 
 
@@ -329,8 +260,6 @@ def _check_account_binding(inputs: _Inputs) -> Finding:
 
 
 def _check_credential(key: str, inputs: _Inputs) -> Finding:
-    if key == "credential.catalogue":
-        return _check_catalogue(key, inputs)
     names = CREDENTIALS_BY_CHECK[key]
     title = f"credentials for {key.split('.', 1)[1]}"
     missing = [str(n) for n in names if not inputs.probes.credential_recorded(str(n))]

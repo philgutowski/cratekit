@@ -138,6 +138,22 @@ def test_a_retired_key_left_in_the_index_and_keychain_is_never_read_listed_or_re
     assert "cyanite-key" in mac.items, "nothing deletes a keychain item"
 
 
+@pytest.mark.parametrize("retired", ["catalogue-app-id", "catalogue-app-key"])
+def test_a_retired_app_credential_left_in_the_index_and_keychain_is_never_read_or_removed(
+    mac, retired
+):
+    """U1071: the app credentials' pair, recorded before the lookups were retired."""
+    mac.hold(SESSION, "live", "night")
+    mac.hold(retired, "old", "elsewhere")
+    _index(SESSION, retired)
+
+    assert secrets.access(interaction=False) == {SESSION: secrets.Access.READABLE}
+    assert secrets.recorded() == {SESSION}
+    assert [call[1] for call in mac.calls] == [SESSION]
+    assert secrets._index_read() == {SESSION, retired}, "the index is left as it was"
+    assert retired in mac.items, "nothing deletes a keychain item"
+
+
 # The save
 
 

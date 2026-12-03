@@ -61,6 +61,8 @@ LOSSLESS_EXTENSION = "flac"
 
 #: Where the provider says whose a session is, the endpoint streamrip's login asks.
 SESSIONS_URL = "https://api.tidal.com/v1/sessions"
+#: Where the account session's token is refreshed.
+TOKEN_URL = "https://auth.tidal.com/v1/oauth2/token"
 
 
 def quality_tier(settings: AdapterSettings) -> int:
