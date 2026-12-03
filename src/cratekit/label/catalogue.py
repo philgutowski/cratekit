@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import importlib
 import re
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -387,12 +387,6 @@ class Catalogue(Protocol):
 
         Raises :class:`ReleaseUnresolvable` for a release the provider has
         nothing for.
-        """
-
-    def screen_isrcs(self, codes: Iterable[str]) -> int:
-        """Ask in batches which codes the provider files nothing under (U207).
-
-        Raises nothing for a batch it could not answer; returns the requests made.
         """
 
     def tracks_for_isrc(self, isrc: str) -> tuple[Any, ...]:

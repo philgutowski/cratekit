@@ -16,10 +16,8 @@ vendored import and a removal, as it scans ``tidal_account``.
 * ``has_heart`` answers from ONE paged read of the favourites per adapter, and
   the seam hands a run one adapter: asking per candidate, a sweep of a thousand
   hearts would make a thousand listing calls.
-* Catalogue lookups (the ISRC and the exact track) go to ``_lookups``, the app
-  client when the opener built one (U205), else the account session; the
-  account's own hearts, playlists and folders are read through the account
-  session only.
+* Catalogue lookups (the ISRC and the exact track) go to ``_lookups``, the
+  account session, as the account's own hearts, playlists and folders do.
 
 Layer: modules.
 """
@@ -217,18 +215,6 @@ class Reads:
 
     # ── matching ────────────────────────────────────────────────────────────
 
-    def screen_isrcs(self, codes: Iterable[str]) -> int:
-        """Ask the catalogue which of ``codes`` it files anything under, in batches (U207).
-
-        BEFORE A PLAN'S LOOKUPS, NEVER INSTEAD OF THEM: a code a batch answered
-        as filed under nothing is answered not found by :meth:`match_track`
-        with no request, and every other code is still asked alone there, so
-        :meth:`_among` sees every release. Only the app client is asked (see
-        ``acquire.isrc_screen``). Returns the requests made. A code the ISRC
-        cache answers (U206) is not screened, since its lookup makes no request.
-        """
-        return self._screen.screen_uncached(self._lookups, self._cache, codes)
-
     def match_track(
         self, *, identity: str, isrc: str = "", title: str = "", artist: str = "",
         agree: bool = False, album: str = "", any_agreeing: bool = False,
@@ -254,9 +240,7 @@ class Reads:
         self._ties.discard(key)
         wanted = str(isrc or "").strip()
         if wanted:
-            # A code a batch answered as filed under nothing (U207) is the empty
-            # answer this lookup would give; every other is remembered or asked.
-            found = _ABSENT if self._screen.absent(wanted) else self._isrc_tracks(wanted)
+            found = self._isrc_tracks(wanted)
             tracks = {} if found is _ABSENT else {_identifier(one): one for one in found or ()}
             tracks.pop("", None)
             if len(tracks) == 1 and not agree:
@@ -289,7 +273,6 @@ class Reads:
         (``isrc_cache.said_not_found``); never an ``InvalidISRC`` or anything
         the ladder raised.
         """
-        # The country of the client that is ASKED, the app client when open.
         country = isrc_cache.country_of(self._lookups)
         held = self._cache.recall(wanted, country)
         if held is not None:

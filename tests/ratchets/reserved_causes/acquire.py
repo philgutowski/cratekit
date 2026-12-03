@@ -32,9 +32,6 @@ KEBAB_LITERALS = {
         'unavailable-permanent',
         'unavailable-transient',
     ],
-    # 2026-11-05, U205: the app credentials' catalogue client refuses a rejected
-    # or unreadable app credential.
-    'acquire/catalogue_api.py': ['credential-missing'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'acquire/cli.py': [
         'acquire-refused',  # 2026-11-01, U169: the warning naming a declined track.
@@ -133,8 +130,6 @@ KEBAB_LITERALS = {
 NAMED_WITHOUT_OWN = {
     # 2026-11-01, U177: a file that would not take its label.
     'acquire/bandcamp_cli.py': ['bandcamp-label-unwritten'],
-    # 2026-11-05, U205: a rejected or unreadable app credential.
-    'acquire/catalogue_api.py': ['credential-missing'],
     'acquire/adapter.py': [
         'adapter-broken',
         'auth-failed',
@@ -148,8 +143,6 @@ NAMED_WITH_OWN = {
     # 2026-10-28, U176: the plan's disposition enum.
     # 2026-11-01, U177: a file that would not take its label.
     'acquire/bandcamp_cli.py': ['bandcamp-label-unwritten', 'not-downloadable'],
-    # 2026-11-05, U205: a rejected or unreadable app credential.
-    'acquire/catalogue_api.py': ['credential-missing'],
     'acquire/adapter.py': [
         'adapter-broken',
         'auth-failed',
@@ -177,7 +170,6 @@ NAMED_WITH_OWN = {
 }
 
 NAMED_WITH_INTEGER = frozenset({
-    'acquire/catalogue_api.py',  # 2026-11-05, U207: the ISRC batch's floor and ceiling.
     'acquire/match_identity.py',  # 2026-11-22, U305: match.py split.
 })
 
@@ -213,8 +205,6 @@ LITERAL_HOLDERS = {
         'unavailable-permanent',
         'unavailable-transient',
     ],
-    # 2026-11-05, U205: a rejected or unreadable app credential.
-    'acquire/catalogue_api.py': ['credential-missing'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'acquire/cli.py': [
         'adapter-broken',
@@ -241,6 +231,5 @@ LITERAL_HOLDERS = {
 }
 
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
-    'acquire/catalogue_api.py',  # 2026-11-05, U207: the ISRC batch's floor and ceiling.
     'acquire/match_identity.py',  # 2026-11-22, U305: match.py split.
 })

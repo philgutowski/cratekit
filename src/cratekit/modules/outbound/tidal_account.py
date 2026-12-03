@@ -51,7 +51,7 @@ from typing import Any
 # whether THIS module imports, and the answer has to include the client library.
 import tidalapi  # noqa: F401
 
-from cratekit.acquire import catalogue_api, isrc_cache, isrc_screen, listing, provider_session
+from cratekit.acquire import isrc_cache, listing, provider_session
 from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.modules.outbound import account, kinds, ledger, pairs
 
@@ -223,13 +223,11 @@ class TidalAccount(Reads):
 
     def __init__(
         self, session: Any, *, sleep: Callable[[float], None] | None = None, cfg: Any = None,
-        catalogue: Any = None, cache: isrc_cache.Cache | None = None,
+        cache: isrc_cache.Cache | None = None,
     ) -> None:
         self._session = session
-        #: Where catalogue lookups go: the app client when the opener built one (U205).
-        self._lookups = catalogue if catalogue is not None else session
-        #: The codes a batch answered as filed under nothing (U207).
-        self._screen = isrc_screen.Screen()
+        #: Where catalogue lookups go: the account session, the only identity (U1071).
+        self._lookups = session
         #: The configuration whose outbound ledger says which playlists the
         #: product made (R-836). None refuses every removal: a ledger that
         #: cannot be named cannot say yes.
@@ -270,10 +268,6 @@ class TidalAccount(Reads):
             return listing.fetch_with_retry(
                 attempt, limit=0, offset=0, max_retries=retries, sleep=self._sleep
             )
-        except catalogue_api.AppCredentialsRejected as exc:
-            # THE APP'S CREDENTIAL, NOT THE ACCOUNT'S. Read as the account's it
-            # would be a wait, and the held account the wrong thing to forget.
-            raise catalogue_api.rejected(exc, doing) from exc
         except Exception as exc:  # noqa: BLE001 - translated, never swallowed
             raise account.provider_failure(exc, doing) from exc
 
@@ -1161,7 +1155,7 @@ def open_account(cfg: Any = None) -> TidalAccount:
     interval and cooldown off (R-705); None means the gate's own defaults.
     """
     held = provider_session.session_for(cfg)
-    return TidalAccount(held.client, cfg=cfg, catalogue=held.app)
+    return TidalAccount(held.client, cfg=cfg)
 
 
 __all__ = [

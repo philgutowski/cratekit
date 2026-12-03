@@ -866,7 +866,7 @@ def _check_night_pass(inputs: _Inputs) -> Finding:
 def _check_provider_budget(inputs: _Inputs) -> Finding:
     """Where the account stands in the hour, off the one gate (U278).
 
-    Each identity's calls against the budget, the read line, any identity at it
+    The account's calls against the budget, the read line, whether it is at it
     and any cooldown, from the shared gate file it names. A note, since the gate
     refuses each call itself; an unreadable file is said, never shown as empty.
     """
@@ -882,23 +882,17 @@ def _check_provider_budget(inputs: _Inputs) -> Finding:
     standing = inputs.probes.provider_standing(inputs.probes.now.timestamp())
     if standing is None:
         detail = (
-            f"the provider gate's state file could not be read, so what each identity "
-            f"spent in the last hour is not known; each may make {budget} calls an "
+            f"the provider gate's state file could not be read, so what the account "
+            f"spent in the last hour is not known; it may make {budget} calls an "
             f"hour, {lines}"
         )
         return Finding(key=BUDGET_CHECK, title="the hour's provider budget", status=Status.INFO,
                        detail=detail)
     account = standing.spent(provider_gate.ACCOUNT)
-    app = standing.spent(provider_gate.APP)
-    said = [
-        f"in the last hour {account} of {budget} calls on the account and {app} of "
-        f"{budget} under Cratekit's app credentials; {lines}"
-    ]
-    for identity, spent in ((provider_gate.ACCOUNT, account), (provider_gate.APP, app)):
-        if spent >= read:
-            who = "the account" if identity == provider_gate.ACCOUNT else "the app credentials"
-            frees = provider_gate.iso(standing.frees_at(identity, read))
-            said.append(f"{who} is at its read line until {frees}")
+    said = [f"in the last hour {account} of {budget} calls on the account; {lines}"]
+    if account >= read:
+        frees = provider_gate.iso(standing.frees_at(provider_gate.ACCOUNT, read))
+        said.append(f"the account is at its read line until {frees}")
     if standing.cooling():
         said.append(
             f"cooling down until {provider_gate.iso(float(standing.lifts_at or 0))}, every "

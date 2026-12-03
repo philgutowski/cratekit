@@ -6,11 +6,7 @@ read goes through ``acquire.listing``, since a listing that quietly returns one
 page looks exactly like a short one. A guard scans this file for a direct
 paging call. Nothing here imports ``cratekit._vendor``, the downloader.
 
-ISRC lookups go under the app client when one is set up (U205); every other
-read stays on the account session. The account's own playlists, hearts and
-playlists by reference are the account's business, and the label crawl stays
-there until a unit probes the official API's cursor paging, which differs from
-the limit and offset paging ``acquire.listing`` stops on a declared count with.
+Every read, ISRC lookups included, goes under the account session (U1071).
 
 The failure contract is ``Catalogue``'s: :meth:`TidalCatalogue.artist_for` and
 :meth:`TidalCatalogue.playlist_for` raise a named ``LookupError`` or
@@ -25,7 +21,7 @@ from __future__ import annotations
 import re
 import time
 from collections import deque
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -33,7 +29,7 @@ from typing import Any
 # imports, client library included.
 import tidalapi
 
-from cratekit.acquire import catalogue_api, isrc_cache, isrc_screen, listing, provider_session
+from cratekit.acquire import isrc_cache, listing, provider_session
 from cratekit.core.cause import CratekitError, answered_not_found
 from cratekit.label import harvest, kept_listing, registry
 from cratekit.label import verify as label_verify
@@ -268,14 +264,11 @@ class TidalCatalogue:
     """Every provider read the ``Catalogue`` seam declares, over one logged in client."""
 
     def __init__(
-        self, session: Any, *, catalogue: Any = None, cache: isrc_cache.Cache | None = None
+        self, session: Any, *, cache: isrc_cache.Cache | None = None
     ) -> None:
         self._session = session
-        #: Where ISRC lookups go: the app client when the opener built one
-        #: (U205), else the account session, exactly as before.
-        self._lookups = catalogue if catalogue is not None else session
-        #: The codes a batch answered as filed under nothing (U207).
-        self._screen = isrc_screen.Screen()
+        #: Where ISRC lookups go: the account session, the only identity (U1071).
+        self._lookups = session
         #: The count the last hearts listing published, None when it published none.
         self.hearts_declared: int | None = None
         #: What the provider already answered for an ISRC (U206).
@@ -722,36 +715,22 @@ class TidalCatalogue:
         """The name of the artist one release is filed under, in one album read."""
         return artist_name(self._album(release_id))
 
-    def screen_isrcs(self, codes: Iterable[str]) -> int:
-        """Ask the catalogue which of ``codes`` it files anything under, in batches.
-
-        Before the lookups, never instead of them (U207); only the app client is
-        asked. Returns the requests made.
-        """
-        # A code the ISRC cache answers is not screened (U206).
-        return self._screen.screen_uncached(self._lookups, self._cache, codes)
-
     def tracks_for_isrc(self, isrc: str) -> tuple[Any, ...]:
         """The provider's tracks for one ISRC, on the one retry ladder.
 
         Only a not found is an answer, the empty tuple, never retried. Everything
         else, ``InvalidISRC`` included (the client folds most HTTP errors into it),
         climbs the ladder and is re-raised. An answer is kept in the ISRC cache
-        (U206), a not found only when ``isrc_cache.said_not_found``. Under the app
-        client when set up (U205), whose rejected credential climbs the ladder too.
+        (U206), a not found only when ``isrc_cache.said_not_found``.
         """
         wanted = str(isrc or "").strip()
         if not wanted:
             raise ValueError("no ISRC was given to look up")
-        if self._screen.absent(wanted):
-            # A batch already answered this spelling as filed under nothing (U207).
-            return ()
         lookup = getattr(self._lookups, "get_tracks_by_isrc", None)
         if not callable(lookup):
             # A client without the method cannot be asked, and waiting on the
             # ladder cannot grow one.
             raise LookupError("the provider client exposes no ISRC lookup")
-        # The country of the client asked (U205).
         country = isrc_cache.country_of(self._lookups)
         held = self._cache.recall(wanted, country)
         if held is not None:
@@ -775,10 +754,7 @@ class TidalCatalogue:
             return tuple(found or ())
 
         isrc_cache.asked()
-        try:
-            result = listing.fetch_with_retry(attempt, limit=0, offset=0, sleep=_pause)
-        except catalogue_api.AppCredentialsRejected as exc:
-            raise catalogue_api.rejected(exc, f"look up the ISRC {wanted}") from exc
+        result = listing.fetch_with_retry(attempt, limit=0, offset=0, sleep=_pause)
         if answered:
             self._cache.remember(wanted, country, answered[-1])
         return result
@@ -818,7 +794,6 @@ def open_catalogue(cfg: Any = None) -> TidalCatalogue:
     held = provider_session.session_for(cfg)
     return TidalCatalogue(
         held.client,
-        catalogue=held.app,
         cache=isrc_cache.Cache.from_config(cfg),
     )
 

@@ -313,7 +313,7 @@ def test_parking_parks_a_session_refusal_of_either_scope_and_nothing_else():
 
     for other in (
         refuse("unavailable-transient", "x", scope=Scope.ITEM, origin=("outbound", "account")),
-        refuse("unavailable-transient", "x", scope=Scope.RUN, origin=("acquire", "catalogue_api")),
+        refuse("unavailable-transient", "x", scope=Scope.RUN, origin=("acquire", "streamrip")),
         refuse("outbound-account-unbound", "x", scope=Scope.RUN, origin=("outbound", "account")),
     ):
         with pytest.raises(CratekitError) as passed, account_binding.parking():
@@ -407,7 +407,7 @@ def test_a_session_rejected_mid_run_parks_and_the_renewed_resume_lands_every_hea
     assert hearted == ["one", "two", "three"]
 
 
-# ── R-2192: app credentials rejected on a lookup, a provider down at the open ──
+# ── R-2192: a provider down at the open ──
 
 
 def test_parking_parks_a_provider_not_reached_at_either_open():
@@ -418,48 +418,6 @@ def test_parking_parks_a_provider_not_reached_at_either_open():
             raise down
         assert parked.value.cause.reason == "unavailable-transient"
         assert parked.value.__cause__ is down
-
-
-def test_a_sweep_whose_app_credentials_are_rejected_parks_and_resumes_once_recorded(
-    cfg, queue, monkeypatch
-):
-    """R-2192: every heart's lookup refused for Cratekit's app credentials, the
-    401 the adapter turns into ``catalogue_api.rejected``. The sweep blocks with
-    all three hearts queued after one login, and SUCCEEDS once they are recorded
-    again, rather than failing each heart."""
-    from cratekit.acquire import catalogue_api
-
-    store, root = queue
-    bind(cfg, MINE)
-    hearted: list[str] = []
-    recorded = {"again": False}
-
-    def heart(_payload, track_id, _cfg, _remote):
-        if not recorded["again"]:
-            rejected = catalogue_api.AppCredentialsRejected("401 Unauthorized", status=401)
-            raise catalogue_api.rejected(rejected, f"look up {track_id}") from rejected
-        hearted.append(track_id)
-        return {}
-
-    monkeypatch.setattr(favorites_cli, "run_heart_item", heart)
-    login = signed_in(monkeypatch, MINE)
-    job = jobs.enqueue(store, handler_key="sync.favorites", payload={}, cfg=cfg,
-                       item_ids=list(ITEMS))
-
-    first = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
-
-    assert first.job.state is jobs.JobState.BLOCKED
-    assert first.job.cause.reason == "credential-missing"
-    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.PENDING)
-    assert len(login.built) == 1
-    assert hearted == []
-
-    recorded["again"] = True
-    second = handlers.run_job(store, jobs.get(store, job.job_id), root=root)
-
-    assert second.job.state is jobs.JobState.SUCCEEDED
-    assert _states(store, job) == dict.fromkeys(ITEMS, jobs.ItemState.DONE)
-    assert hearted == list(ITEMS)
 
 
 class _Down(binding.Client):

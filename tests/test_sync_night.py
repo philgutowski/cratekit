@@ -1134,9 +1134,7 @@ def net(monkeypatch):
 
 
 def test_the_provider_hosts_are_the_clients_own_auth_and_api_hosts():
-    assert set(sync_night.provider_hosts()) == {
-        "auth.tidal.com", "api.tidal.com", "openapi.tidal.com"
-    }
+    assert set(sync_night.provider_hosts()) == {"auth.tidal.com", "api.tidal.com"}
 
 
 def test_offline_throughout_refuses_after_the_wait_and_opens_and_holds_nothing(
@@ -1193,7 +1191,7 @@ def test_online_at_once_runs_with_no_pause_and_no_added_field(plain, one_pass, n
     assert not {"hosts", "checked", sync_night.OFFLINE} & set(_status())
 
 
-@pytest.mark.parametrize("host", ["auth.tidal.com", "api.tidal.com", "openapi.tidal.com"])
+@pytest.mark.parametrize("host", ["auth.tidal.com", "api.tidal.com"])
 def test_one_host_down_and_the_others_up_refuses(plain, one_pass, net, host):
     net(down={host})
 

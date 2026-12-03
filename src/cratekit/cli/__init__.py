@@ -524,11 +524,7 @@ def _provider_spend() -> provider_gate.Spend:
 
 
 def _with_provider_spend(envelope: Envelope, before: provider_gate.Spend) -> Envelope:
-    """The envelope with one spend line added when this run reached the provider.
-
-    Account calls and app credential calls are named apart (U205), so a run
-    shows whether its catalogue lookups left the account.
-    """
+    """The envelope with one spend line added when this run reached the provider."""
     spent = _provider_spend().since(before)
     if spent.calls == 0:
         return envelope
@@ -538,23 +534,9 @@ def _with_provider_spend(envelope: Envelope, before: provider_gate.Spend) -> Env
         if spent.rate_limited == 0
         else f"{spent.rate_limited} answered with a rate limit"
     )
-    app = "none" if spent.app_calls == 0 else str(spent.app_calls)
-    lost = provider_gate.app_lost()
-    why = (
-        f". {' and '.join(lost)} {'is' if len(lost) == 1 else 'are'} recorded in this "
-        f"installation and missing from the keychain, so the catalogue lookups went "
-        f"to the account; record {'it' if len(lost) == 1 else 'them'} again with "
-        f"crate login NAME --from-file PATH"
-        if lost
-        else ""
-    )
     entry = {
         "code": PROVIDER_SPEND,
-        "message": (
-            f"{calls} to the streaming provider this run, {limited}; "
-            f"{spent.account_calls} on the account and {app} under Cratekit's app "
-            f"credentials{why}"
-        ),
+        "message": f"{calls} to the streaming provider this run, {limited}",
     }
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry))
 

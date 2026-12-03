@@ -71,11 +71,6 @@ class Credential(StrEnum):
     #: The Bandcamp session cookie, whose ``identity`` value is the login (U176).
     #: Recorded from a file, since the sign in form carries a CAPTCHA.
     BANDCAMP_SESSION = "bandcamp-session"
-    #: Cratekit's own provider app id and key, exchanged for a client
-    #: credentials token (U205). Catalogue lookups use them when both are
-    #: recorded, else the account session.
-    CATALOGUE_APP_ID = "catalogue-app-id"
-    CATALOGUE_APP_KEY = "catalogue-app-key"
     #: A Discogs personal access token (U244), sent only to Discogs' API.
     #: Optional: without one Discogs is recorded as not asked.
     DISCOGS_TOKEN = "discogs-token"
@@ -621,10 +616,13 @@ def exists(name: str) -> bool:
     return str(name) in _index_read()
 
 
-#: Names of credentials whose feature Phillip retired (U1070). An index may
-#: still list one and a keychain still hold it; neither is read, listed or
-#: deleted, so the record and approval paths never meet an item nothing uses.
-RETIRED_CREDENTIALS: frozenset[str] = frozenset({"cyanite-key"})
+#: Names of credentials whose feature Phillip retired (U1070, and the app
+#: credentials' pair with U1071). An index may still list one and a keychain
+#: still hold it; neither is read, listed or deleted, so the record and
+#: approval paths never meet an item nothing uses.
+RETIRED_CREDENTIALS: frozenset[str] = frozenset(
+    {"catalogue-app-id", "catalogue-app-key", "cyanite-key"}
+)
 
 
 def recorded() -> frozenset[str]:
