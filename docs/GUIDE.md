@@ -464,8 +464,12 @@ installed, with any way the login item differs from what this build writes,
 and the address Tailscale gives the Mac, or why there is none. It offers
 Install the swipe service when no login item is there (`crate swipe serve
 --install`) and Restart the swipe service when one is, which runs
-`--uninstall` and then `--install` on the port the service was read on,
-installing nothing when the uninstall refuses. Phones lists each phone `crate swipe phones` lists that is not
+`--uninstall` and then `--install` on the port the service was read on.
+An uninstall that refuses installs nothing, unless the service is then read
+not loaded, when the refusal was only launchd finishing the bootout late and
+the install runs anyway (R-2297). A Restart that ends with the service not
+loaded and answering opens the row with Swipe service is down and offers
+Install, until a read finds it up. Phones lists each phone `crate swipe phones` lists that is not
 revoked, with when it last synced and its answers waiting, from the glance,
 and the tracks it holds in a deal it has not answered (U1058);
 each phone's submenu has Never removes, which sets its cap to `mark` when on
@@ -869,8 +873,11 @@ on launchd, so it runs overnight without being typed:
   missing or relative, a log outside the state it carries); `crate schedule
   install` replaces it. A value changed by hand to another absolute directory
   is not something it can tell from one install wrote.
-- `remove` with nothing installed changes no schedule. A bootout launchd does not
-  confirm keeps the plist, so `show` still reads what launchd holds.
+- `remove` with nothing installed changes no schedule. launchd answers a
+  bootout before the agent has gone, so the read after it is repeated up
+  to twenty times a quarter second apart, about five seconds when launchd
+  answers each read at once, while launchd still holds the agent (R-2297); a bootout launchd does not confirm by then keeps the plist, so
+  `show` still reads what launchd holds.
 - launchd fires a night the Mac slept through when it wakes. On any platform
   but macOS the three verbs refuse naming it (`schedule-platform-unsupported`);
   there, run `crate sync night` from your own scheduler or by hand.
@@ -2086,7 +2093,9 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   rather than taking a track out with its file left in place; a Trash that
   passes this check and still refuses the move leaves the file, as below. The
   row's warning stands until a run of the service applies, since an apply
-  from Terminal is not kept as one. `--uninstall` unloads it and deletes it, and with
+  from Terminal is not kept as one. `--uninstall` unloads it and deletes it,
+  reading launchd again for about five seconds for the bootout to settle as
+  `schedule remove` does, and with
   nothing installed does nothing. All three refuse on a platform without
   launchd and as root. `crate schedule show --swipe-serve` and `crate schedule
   remove --swipe-serve` do what `--installed` and `--uninstall` do and work with

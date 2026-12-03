@@ -600,6 +600,8 @@ def _no_live_launchd():
 
     with _own_patch() as monkeypatch:
         monkeypatch.setattr(schedule, "launchctl", refused)
+        # A bootout's settle never sleeps in a test (R-2297).
+        monkeypatch.setattr(schedule, "pause", lambda seconds: None)
         monkeypatch.setattr(schedule, "platform", lambda: "linux")
         yield reached
     if reached:

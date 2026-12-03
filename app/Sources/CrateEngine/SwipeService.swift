@@ -17,6 +17,10 @@ public struct ServiceReading: Equatable, Sendable {
     /// Why there is no address, empty when there is one.
     public let addressSaid: String
 
+    /// Read not loaded, or not answering: down after a Restart (R-2297).
+    /// launchd unread while it answers is not down, since absence is not read.
+    public var down: Bool { !answering || loaded == "not loaded" }
+
     public var state: ServiceState {
         if answering { return .answering }
         return installed ? .stopped : .notInstalled
@@ -78,8 +82,14 @@ public enum ServiceAction: Hashable, Sendable {
 }
 
 public enum ServiceMenu {
-    /// The swipe row's lines.
-    public static func lines(_ service: Loaded<ServiceReading>) -> [MenuLine] {
+    /// The swipe row's lines, opening with the service down when a Restart
+    /// left it so (R-2297).
+    public static func lines(_ service: Loaded<ServiceReading>, down: Bool = false) -> [MenuLine] {
+        let read = readLines(service)
+        return down ? [MenuLine(.problem, "Swipe service is down")] + read : read
+    }
+
+    private static func readLines(_ service: Loaded<ServiceReading>) -> [MenuLine] {
         switch service {
         case .notYet:
             return [MenuLine(.item, "Swipe service: not read yet")]
@@ -109,10 +119,10 @@ public enum ServiceMenu {
 
     /// What the row offers: Install when no login item is there, Restart when
     /// one is, and both when its plist differs from what this build writes,
-    /// since Install replaces it.
-    public static func actions(_ service: Loaded<ServiceReading>) -> [ServiceAction] {
+    /// since Install replaces it, or when a Restart left the service down.
+    public static func actions(_ service: Loaded<ServiceReading>, down: Bool = false) -> [ServiceAction] {
         guard let reading = service.value else { return [.install] }
         if !reading.installed { return [.install] }
-        return reading.problems.isEmpty ? [.restart] : [.install, .restart]
+        return reading.problems.isEmpty && !down ? [.restart] : [.install, .restart]
     }
 }

@@ -98,7 +98,7 @@ struct DetailView: View {
             case .sync:
                 return DetailBlock(.sync, block.lines + sync.lines)
             case .phones:
-                return DetailBlock(.phones, ServiceMenu.lines(swipe.state.service) + block.lines + stuck.lines)
+                return DetailBlock(.phones, ServiceMenu.lines(swipe.state.service, down: swipe.state.serviceDown) + block.lines + stuck.lines)
             case .older:
                 let said = detail.dismissal.map { [MenuLine(.item, "Last dismiss: \($0)")] } ?? []
                 return DetailBlock(.older, block.lines + said)

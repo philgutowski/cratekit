@@ -624,3 +624,115 @@ def test_a_tailscale_on_path_comes_before_the_mac_apps_binary(monkeypatch, tmp_p
     assert swipe_login.tailscale_status() == ({"from": "path"}, "")
     monkeypatch.setattr(shutil, "which", lambda name: None)
     assert swipe_login.tailscale_status() == ({"from": "app"}, "")
+
+
+# R-2297: launchd answers a bootout before the item has gone.
+
+
+class Lingering:
+    """The login item's launchd, still printing it loaded for ``prints`` reads after a bootout."""
+
+    def __init__(self, mac: FakeLaunchd, prints: int) -> None:
+        self.mac, self.left, self.leaving = mac, prints, False
+
+    def __call__(self, *args: str) -> schedule.Answer:
+        if args[0] == "bootout" and swipe_login.LABEL in self.mac.agents:
+            self.mac.said.append(args)
+            self.leaving = True
+            return schedule.Answer(0, "")
+        if args[0] == "print" and self.leaving:
+            if self.left:
+                self.mac.said.append(args)
+                self.left -= 1
+                return schedule.Answer(0, "state = running")
+            self.mac.agents.pop(swipe_login.LABEL, None)
+            self.leaving = False
+        return self.mac(*args)
+
+
+@pytest.fixture
+def pauses(monkeypatch) -> list[float]:
+    waited: list[float] = []
+    monkeypatch.setattr(schedule, "pause", waited.append)
+    return waited
+
+
+def _reads_after_bootout(mac: FakeLaunchd) -> int:
+    words = mac.words()
+    return words[len(words) - words[::-1].index("bootout"):].count("print")
+
+
+def test_an_uninstall_whose_bootout_settles_on_the_third_read_removes_the_plist(
+        mac, agents, monkeypatch, pauses):
+    exited(drive(["swipe", "serve", "--install"]))
+    monkeypatch.setattr(schedule, "launchctl", Lingering(mac, prints=2))
+
+    envelope = exited(drive(["swipe", "serve", "--uninstall"]))
+
+    assert _summary(envelope)["booted_out"] is True
+    assert not (agents / swipe_login.PLIST_NAME).exists()
+    assert _reads_after_bootout(mac) == 3
+    assert pauses == [schedule.SETTLE_EVERY, schedule.SETTLE_EVERY]
+
+
+def test_a_replace_whose_bootout_settles_late_installs_the_new_port(mac, agents, monkeypatch,
+                                                                     pauses):
+    exited(drive(["swipe", "serve", "--install"]))
+    monkeypatch.setattr(schedule, "launchctl", Lingering(mac, prints=4))
+
+    envelope = exited(drive(["swipe", "serve", "--install", "--port", "9006"]))
+
+    assert _summary(envelope)["replaced"] is True
+    assert _plist(agents)["ProgramArguments"][-1] == "9006"
+    assert len(pauses) == 4
+
+
+def test_a_bootout_that_never_settles_refuses_after_the_bound_and_keeps_the_plist(
+        mac, agents, pauses):
+    exited(drive(["swipe", "serve", "--install"]))
+    mac.held = True
+
+    envelope = exited(drive(["swipe", "serve", "--uninstall"]), ExitCode.PRECONDITION)
+
+    assert "launchd still holds the login item" in envelope["cause"]["message"]
+    assert (agents / swipe_login.PLIST_NAME).exists()
+    assert _reads_after_bootout(mac) == 1 + schedule.SETTLE_READS
+    assert pauses == [schedule.SETTLE_EVERY] * schedule.SETTLE_READS
+    assert schedule.SETTLE_EVERY * schedule.SETTLE_READS <= 5
+
+
+def test_an_unreadable_launchd_after_a_bootout_is_never_waited_into_absent(
+        mac, agents, monkeypatch, pauses):
+    exited(drive(["swipe", "serve", "--install"]))
+    real = mac.__call__
+
+    def unreadable_after_bootout(*args: str) -> schedule.Answer:
+        if args[0] == "print" and "bootout" in mac.words():
+            mac.said.append(args)
+            return schedule.Answer(5, "Input/output error")
+        return real(*args)
+
+    monkeypatch.setattr(schedule, "launchctl", unreadable_after_bootout)
+    envelope = exited(drive(["swipe", "serve", "--uninstall"]), ExitCode.PRECONDITION)
+
+    assert "launchctl answered 5" in envelope["cause"]["message"]
+    assert (agents / swipe_login.PLIST_NAME).exists()
+    assert _reads_after_bootout(mac) == 1 and pauses == []
+
+
+def test_a_failed_load_whose_bootout_settles_late_still_removes_the_plist(
+        mac, agents, monkeypatch, pauses):
+    lingering = Lingering(mac, prints=1)
+
+    def bootstrap_then_fail(*args: str) -> schedule.Answer:
+        if args[0] == "bootstrap":
+            mac(*args)
+            return schedule.Answer(5, "Bootstrap failed")
+        return lingering(*args)
+
+    monkeypatch.setattr(schedule, "launchctl", bootstrap_then_fail)
+    envelope = exited(drive(["swipe", "serve", "--install"]), ExitCode.PRECONDITION)
+
+    assert "so nothing is installed" in envelope["cause"]["message"]
+    assert not (agents / swipe_login.PLIST_NAME).exists()
+    assert pauses == [schedule.SETTLE_EVERY]

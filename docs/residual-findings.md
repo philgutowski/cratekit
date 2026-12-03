@@ -3488,3 +3488,25 @@ too. Ledger only.
 **Measured cost.** Driven in `tests/test_intake_land_vox_native.py` over each of the three blocked states, and in `tests/test_intake_land_native.py` and `tests/test_intake_writers_native.py`. Nothing false is said, and review round two's probe of a hand level of 60 on a blocked library reads true under this wording. The count does not separate the rows whose file carries a level from the rest.
 
 **Closes when:** the blocked plan reads each added row's level, as an unblocked plan does, and the total separates the two. Ledger only: a wording refinement.
+
+---
+
+## R-2515. A Restart that worked can read the swipe service down until the menu opens again, since the read comes before the port answers
+
+**Found:** at the review of #1347, R-2297, 2026-12-03.
+
+**The mechanism.** `SwipePanel.restart()` reads `crate swipe serve --installed`
+as soon as `--install` returns, and `--install` waits only for launchd to read
+the item loaded, not for the new process to answer its port. A read that finds
+it loaded and not yet answering sets `serviceDown`, so the row says Swipe
+service is down with Install offered; the next menu open reads it up and clears
+the line. `testARestartReadLoadedButSilentIsDown` holds the behaviour, which
+the card's "not answering" asks for.
+
+**Measured cost.** Not driven: the container has no launchd and cannot time
+the service's start. At worst a false down line for one menu opening, never a
+service left down.
+
+**Closes when:** the attended Restart check reads three Restarts loaded and
+answering with no down line, or the install's read waits briefly for the port.
+Ledger only.
