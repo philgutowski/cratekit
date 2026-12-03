@@ -632,10 +632,15 @@ def test_a_tagged_row_a_hand_answered_no_is_neither_under_the_cut_nor_not_gained
     assert (vocal.under_cut, vocal.no_vox, vocal.gains_vox) == (False, "", False)
 
 
-def test_the_library_scope_reads_no_vocal_reading(heard):
+def test_the_library_scope_rescores_no_level_a_file_carries(heard):
+    """U1031: over the whole library a file carrying a level keeps it, its reading unread."""
     cfg = heard
+    for stem in READINGS:
+        assert tags.write_tags(_file(cfg, stem), {"voxlevel": "7"})
     with plan_handle(cfg, library=True) as plan:
-        assert {item.vocal.action for item in plan.items} == {head_vocal.NOT_READ}
+        actions = {item.title.rsplit(" - ", 1)[-1]: item.vocal.action for item in plan.items}
+    assert {actions[stem] for stem in READINGS} == {head_vocal.LEVEL_CARRIED}
+    assert not any(item.vocal.writes for item in plan.items)
 
 
 def test_the_vocals_tagger_holds_a_level_to_its_detector_s_cut(tmp_path, silence, monkeypatch):
