@@ -114,6 +114,8 @@ def mac(monkeypatch) -> FakeSecurity:
     """The macOS seam bound to the double, run unattended unless a test says otherwise."""
     fake = FakeSecurity()
     monkeypatch.setattr(secrets, "_security", lambda: fake)
+    # The interpreters are names, never paths; each is taken as on disk.
+    monkeypatch.setattr(secrets, "_on_disk", lambda program: True)
     monkeypatch.setattr(secrets, "interpreter", lambda: fake.program)
     monkeypatch.setattr(secrets, "attended", lambda: False)
     return fake

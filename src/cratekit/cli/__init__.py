@@ -619,7 +619,8 @@ def _with_access_lost(envelope: Envelope, before: int) -> Envelope:
         "message": (
             f"the keychain took the new value but not its list of approved programs "
             f"({', '.join(dict.fromkeys(met))}), so another Cratekit Python may now be "
-            f"asked before it reads it; run {module.allow_command()} from each one"
+            f"asked before it reads it; run the crate keychain allow beside each other "
+            f"Python, at the Mac"
         ),
     }
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry))

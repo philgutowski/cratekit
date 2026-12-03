@@ -114,13 +114,17 @@ class CredentialBackendUnavailable(CredentialError):
     remedy = Remedy.INSTALL_KEYCHAIN_BACKEND
 
 
-class KeychainSaveHeld(CredentialBackendUnavailable):
-    """An unattended save left an item other recorded interpreters read untouched (U1061).
+class KeychainSaveHeld(CredentialError):
+    """A save left an item other recorded interpreters read untouched (U1061).
 
-    macOS leaves a changed item readable by its writer alone, so the save
-    keeps the old value rather than lock the others out; a refreshed provider
-    session is noted as not stored and the next run refreshes again.
+    macOS leaves a changed item readable by its writer alone, so a refresh,
+    or any save with nobody at a terminal, keeps the old value rather than
+    lock the others out; a refreshed provider session is noted as not stored
+    and the next run refreshes again. Recorded again at a terminal, a value
+    is changed and named.
     """
+
+    remedy = Remedy.SET_CREDENTIAL
 
 
 class CredentialMissing(CredentialError):
@@ -324,7 +328,14 @@ def _keep() -> tuple[str, ...]:
     return tuple(sorted({*approved_programs(), interpreter()}))
 
 
-def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | None:
+def _on_disk(program: str) -> bool:
+    """Whether a recorded interpreter still exists; a removed one reads nothing."""
+    return os.path.exists(program)
+
+
+def _mac_save(
+    security: keychain_mac.Security, name: str, value: str, *, refresh: bool = False,
+) -> str | None:
     """Save without locking a recorded interpreter out, and read it back.
 
     Never a delete and an add, which drops every program allowed to read it.
@@ -333,15 +344,17 @@ def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | N
     place change, with an access object or without, leaving the item readable
     by its writer alone, and the one with an access object raised a password
     dialog per program even unattended (U1061). So a save of the value already
-    held changes nothing; with another interpreter approved, an unattended
-    save is held, the item untouched, and an attended one changes the value
-    only and names the item in :func:`access_not_kept`.
+    held changes nothing, and with another approved interpreter on disk a
+    ``refresh`` (a value the program refreshed for itself) or any save with
+    nobody at a terminal is held, the item untouched. Only a person recording
+    a new value at a terminal changes it, and the item is named in
+    :func:`access_not_kept`.
     """
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
     interaction = attended()
     me = interpreter()
-    others = [program for program in approved_programs() if program != me]
+    others = [program for program in approved_programs() if program != me and _on_disk(program)]
     kept: str | None = None
     try:
         # Never asks: it only tells an absent item, and the value held, apart.
@@ -353,12 +366,16 @@ def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | N
             if status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
                 kept = f"{name} with Security status {status}"
                 status = security.add(SERVICE, name, value)
-        elif others and not interaction and found != keychain_mac.INTERACTION_NOT_ALLOWED:
+        elif found == keychain_mac.INTERACTION_NOT_ALLOWED and not interaction:
+            # Never an update this program may not read: its reach is unmeasured.
+            status = found
+        elif others and (refresh or not interaction):
             raise KeychainSaveHeld(
                 f"the keychain item {name!r} was not changed: macOS leaves a changed "
                 f"item readable by the program that changed it alone, and "
-                f"{len(others)} other recorded Cratekit Python(s) read it, so an "
-                f"unattended save leaves it as it was (U1061). It holds what it held",
+                f"{len(others)} other recorded Cratekit Python(s) may read it, so "
+                f"{'a refresh' if refresh else 'a save with nobody at a terminal'} "
+                f"leaves it as it was (U1061). It holds what it held",
                 name=name,
             )
         else:
@@ -493,8 +510,13 @@ def get(name: str) -> str:
     return value
 
 
-def set(name: str, value: str) -> None:
+def set(name: str, value: str, *, refresh: bool = False) -> None:
     """Record a credential and note its NAME in the presence index.
+
+    ``refresh`` says the value is one the program refreshed for itself, such
+    as a provider session's new token, rather than one a person is recording:
+    on macOS it never changes an item another recorded interpreter reads
+    (U1061), and raises :class:`KeychainSaveHeld` instead.
 
     Shadows the builtin inside this module; callers reach it as
     ``secrets.set``. An empty value is refused, since backends disagree on
@@ -520,7 +542,7 @@ def set(name: str, value: str) -> None:
     with _index_locked("record"):
         security = _security()
         if security is not None:
-            stored = _mac_save(security, str(name), value)
+            stored = _mac_save(security, str(name), value, refresh=refresh)
         else:
             try:
                 keyring.set_password(SERVICE, str(name), value)
@@ -577,9 +599,9 @@ def get_json(name: str) -> dict:
     return payload
 
 
-def set_json(name: str, payload: dict) -> None:
+def set_json(name: str, payload: dict, *, refresh: bool = False) -> None:
     """Store a multi-field credential as one blob, sorted so rewrites are stable."""
-    set(name, json.dumps(payload, sort_keys=True))
+    set(name, json.dumps(payload, sort_keys=True), refresh=refresh)
 
 
 # Presence, without retrieval

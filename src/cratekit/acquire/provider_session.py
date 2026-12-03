@@ -548,7 +548,8 @@ def write_back(name: str, path: Path, *, codec: Codec = JSON, stored: dict | Non
         unchanged = _canonical(refreshed)
         if unchanged is not None and unchanged == _canonical(stored):
             return False
-    secrets.set_json(name, refreshed)
+    # A refresh, never changing an item another recorded Python reads (U1061).
+    secrets.set_json(name, refreshed, refresh=True)
     return True
 
 

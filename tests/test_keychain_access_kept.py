@@ -34,6 +34,8 @@ def mac(monkeypatch) -> FakeSecurity:
     """The seam bound to the double; ``fake.program`` is the interpreter running."""
     fake = FakeSecurity()
     monkeypatch.setattr(secrets, "_security", lambda: fake)
+    # The interpreters are names, never paths; each is taken as on disk.
+    monkeypatch.setattr(secrets, "_on_disk", lambda program: True)
     monkeypatch.setattr(secrets, "attended", lambda: False)
     monkeypatch.setattr(secrets, "interpreter", lambda: fake.program)
     return fake
@@ -196,7 +198,7 @@ def test_an_unattended_save_this_program_may_not_read_asks_nobody(mac):
     with pytest.raises(secrets.KeychainApprovalNeeded):
         secrets.set(SESSION, "new")
 
-    assert [call[2] for call in mac.calls] == [False, False]
+    assert mac.calls == [("read", SESSION, False)], "never an update it may not read"
     assert mac.items[SESSION]["value"] == "old"
 
 
@@ -210,7 +212,73 @@ def test_an_attended_save_the_person_denies_is_never_asked_twice(mac, monkeypatc
     with pytest.raises(secrets.CredentialBackendUnavailable):
         secrets.set(SESSION, "new")
 
+    assert mac.calls[0] == ("read", SESSION, False), "the first read never asks"
     assert [call for call in mac.calls if call[0] == "update"] == [("update", SESSION, True)]
+    assert mac.items[SESSION]["value"] == "old"
+
+
+def test_a_refresh_at_a_terminal_is_held_too(mac, monkeypatch):
+    """Review round one: a person's account verb refreshing the session keeps the night reading."""
+    mac.hold(SESSION, "old", *PROGRAMS)
+    _index(SESSION)
+    secrets.approve("night")
+    mac.program = "checkout"
+    monkeypatch.setattr(secrets, "attended", lambda: True)
+
+    with pytest.raises(secrets.KeychainSaveHeld) as held:
+        secrets.set(SESSION, "refreshed", refresh=True)
+
+    assert "a refresh" in str(held.value)
+    assert mac.items[SESSION] == {"value": "old", "allowed": set(PROGRAMS)}
+    assert _readable_by(mac, "night") == {SESSION: secrets.Access.READABLE}
+
+
+def test_a_provider_refresh_at_a_terminal_is_noted_not_stored_and_the_night_still_reads(
+    mac, monkeypatch, tmp_path,
+):
+    from cratekit.acquire import provider_session  # noqa: PLC0415
+
+    mac.hold(SESSION, json.dumps({"access_token": "a", "refresh_token": "r"}), *PROGRAMS)
+    _index(SESSION)
+    secrets.approve("night")
+    mac.program = "checkout"
+    monkeypatch.setattr(secrets, "attended", lambda: True)
+    path = tmp_path / "refreshed.json"
+    path.write_text(json.dumps({"access_token": "b", "refresh_token": "r"}))
+
+    with pytest.raises(secrets.KeychainSaveHeld):
+        provider_session.write_back(SESSION, path)
+
+    mac.program = "night"
+    assert secrets.get_json(SESSION) == {"access_token": "a", "refresh_token": "r"}
+
+
+def test_a_recorded_interpreter_no_longer_on_disk_holds_nothing(mac, monkeypatch):
+    """Review round one: an upgraded Python left in the record never blocks a save."""
+    mac.hold(SESSION, "old", "night")
+    _index(SESSION)
+    secrets.approve("gone")
+    monkeypatch.setattr(secrets, "_on_disk", lambda program: program != "gone")
+
+    secrets.set(SESSION, "new", refresh=True)
+
+    assert mac.items[SESSION]["value"] == "new"
+
+
+def test_a_held_login_names_no_keychain_backend_to_install(mac, tmp_path):
+    """Review round one: the keychain works, so the remedy is to record it again."""
+    mac.hold(SESSION, "old", *PROGRAMS)
+    _index(SESSION)
+    secrets.approve("installed")
+    source = tmp_path / "session.txt"
+    source.write_text(CANARY)
+
+    code, envelope = drive(["login", SESSION, "--from-file", str(source)])
+
+    assert code != 0
+    assert envelope["cause"]["remediation"]["remedy"] == "set-credential"
+    assert "nobody at a terminal" in envelope["cause"]["message"]
+    assert CANARY not in json.dumps(envelope)
     assert mac.items[SESSION]["value"] == "old"
 
 
@@ -576,5 +644,5 @@ def test_the_probe_refuses_a_call_left_waiting_and_still_deletes_its_keychain(mo
 
     assert probe.main(["/opt/night/python"]) == 1
 
-    assert "refused, nothing was asked" in capsys.readouterr().err
+    assert "refused and stopped" in capsys.readouterr().err
     assert mac.calls[-1][1] == "delete-keychain"

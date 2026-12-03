@@ -71,12 +71,13 @@ item's access), and after three Allows the other interpreters still could
 not read it. No in place change has been seen to keep the others, so an
 update never carries an access object, and a save reads first with
 interaction not allowed: the value already held changes nothing; an absent
-item is added naming every approved interpreter; an existing item another
-approved interpreter reads is left untouched when nobody is at a terminal
-(`KeychainSaveHeld`, so a refreshed provider session is reported not stored
-and the next run refreshes again, as runs did for days while U1052's -50
-refused every save), and changed in place with `keychain-access-not-kept`
-naming it when somebody is. The probe no longer changes an access, which
+item is added naming every approved interpreter still on disk; an existing
+item another one may read is left untouched by a refresh and by any save
+with nobody at a terminal (`KeychainSaveHeld`, so a refreshed provider
+session is reported not stored and the next run refreshes again, as runs did
+for days while U1052's -50 refused every save), and changed in place with
+`keychain-access-not-kept` naming it only when a person records a value at a
+terminal. The probe no longer changes an access, which
 asked for its throwaway keychain's password; it prints what each program's
 read answers after a value change, beside the decrypt and partition lists.
 

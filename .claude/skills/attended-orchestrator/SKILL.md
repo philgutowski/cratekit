@@ -113,7 +113,7 @@ prompt nobody saw).
   `~/Library/LaunchAgents/cratekit.sync-night.plist`). macOS approves each
   program per item, and a changed item keeps only the program that changed
   it, so a save with nobody at a terminal leaves an item another recorded
-  interpreter reads untouched (U1061): `keychain_touch.py` records the one
+  interpreter reads untouched: `keychain_touch.py` records the one
   running it once every item reads, and prints `approved`. A copy from
   before the keychain allow record records nothing, so a save by another
   changes the item and leaves it locked out; a

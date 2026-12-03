@@ -6,9 +6,11 @@
 Run at the Mac, naming two or more Python interpreters (the Cratekit ones).
 It never touches the login keychain: it makes a throwaway keychain in a new
 temporary directory with a random password, and on it one item with a made up
-value trusting every named program. Then it changes the value from the first
-program, through the Security calls with interaction not allowed, the way a
-Cratekit save changes an existing item, and after each step prints three lists:
+value trusting every named program, added by the ``security`` tool (Cratekit
+adds with ``SecItemAdd``, so the partition list may differ). Then it changes
+the value from the first program with interaction not allowed, through the
+legacy ``SecKeychainItemModifyAttributesAndData`` (Cratekit calls
+``SecItemUpdate``), and after each step prints three lists:
 
 1. the programs the item's access lets decrypt it (``dump-keychain -a``);
 2. its partition list, the per item restriction macOS also applies;
@@ -208,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         steps = probe(args.programs)
     except Refused as exc:
-        print(f"refused, nothing was asked: {exc}", file=sys.stderr)
+        print(f"refused and stopped, with nothing answered: {exc}", file=sys.stderr)
         return 1
     for step, lists in steps.items():
         print(f"{step}:")

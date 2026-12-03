@@ -287,7 +287,7 @@ def test_a_defect_in_the_write_back_still_raises(monkeypatch, noted):
     use(monkeypatch, Factory(refresh_to=REFRESHED))
     record()
 
-    def broken(name, payload):
+    def broken(name, payload, **_how):
         raise RuntimeError("a defect in the write")
 
     monkeypatch.setattr(secrets, "set_json", broken)
