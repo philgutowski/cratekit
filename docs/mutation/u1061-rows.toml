@@ -133,7 +133,7 @@ new = '''            if status != keychain_mac.OK:
 id = "M14_probe_password_on_stdin"
 description = "probe: hand each program no password, so its unlock fails"
 file = "scripts/keychain_access_probe.py"
-surface = "script"
+surface = "maintainer"
 tests = ["tests/test_keychain_access_kept.py"]
 old = '''    out = _run([program, "-I", "-c", HELPER, keychain, SERVICE, ACCOUNT, action, value], unlock + "\n")'''
 new = '''    out = _run([program, "-I", "-c", HELPER, keychain, SERVICE, ACCOUNT, action, value])'''
@@ -142,7 +142,7 @@ new = '''    out = _run([program, "-I", "-c", HELPER, keychain, SERVICE, ACCOUNT
 id = "M15_probe_timeout_refuses"
 description = "probe: let a call wait on a dialog without a limit"
 file = "scripts/keychain_access_probe.py"
-surface = "script"
+surface = "maintainer"
 tests = ["tests/test_keychain_access_kept.py"]
 old = '''    except subprocess.TimeoutExpired as exc:
         raise Refused(f"{args[0]} waited {WAIT_SECONDS}s, as on a dialog, and was stopped") from exc'''
@@ -153,7 +153,7 @@ new = '''    except subprocess.TimeoutExpired:
 id = "M16_probe_partition_entry"
 description = "probe: read the description of every entry as a partition list"
 file = "scripts/keychain_access_probe.py"
-surface = "script"
+surface = "maintainer"
 tests = ["tests/test_keychain_access_kept.py"]
 old = '''            within = "partition_id" in stripped.split(":", 1)[-1].split()'''
 new = '''            within = True'''
@@ -162,7 +162,7 @@ new = '''            within = True'''
 id = "M17_probe_reads_each_program"
 description = "probe: read only as the first program, so the others' loss is never seen"
 file = "scripts/keychain_access_probe.py"
-surface = "script"
+surface = "maintainer"
 tests = ["tests/test_keychain_access_kept.py"]
 old = '''        "reads": [f"{program}: {_as(program, keychain, unlock, 'read')}" for program in programs],'''
 new = '''        "reads": [f"{program}: {_as(programs[0], keychain, unlock, 'read')}" for program in programs],'''
