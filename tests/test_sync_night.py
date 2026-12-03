@@ -1285,17 +1285,18 @@ def test_the_menu_titles_an_offline_night_whole(plain, one_pass, net):
     assert len(f"Night pass was refused: {cause}") <= 56
 
 
-def test_the_offline_words_name_the_macs_own_clock(plain, one_pass, net, monkeypatch):
+def test_the_offline_words_name_the_macs_own_clock(plain, one_pass, net):
     import time
 
-    monkeypatch.setenv("TZ", "America/Los_Angeles")
-    time.tzset()
-    try:
-        net()
-        exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
-        line = _status()["line"]
-    finally:
-        monkeypatch.undo()
+    net()
+    with pytest.MonkeyPatch.context() as zone:
+        zone.setenv("TZ", "America/Los_Angeles")
         time.tzset()
+        try:
+            exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+            line = _status()["line"]
+        finally:
+            zone.undo()
+            time.tzset()
     # 03:00 UTC on 2026-11-22 is 19:00 the evening before on the Pacific coast.
     assert "no internet at 19:00, no calls" in line
