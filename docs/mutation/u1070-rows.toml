@@ -1,0 +1,22 @@
+name = "u1070"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_retired_vocabulary_skip"
+description = "_build_vocabularies: drop the skip of a retired source, so a copy still holding [vocabulary.cyanite] is refused at load"
+file = "src/cratekit/core/taxonomy_build.py"
+surface = "user"
+tests = ["tests/test_vocabulary.py", "tests/test_taxonomy.py"]
+old = '''        if source in RETIRED_VOCABULARY_SOURCES:
+            continue'''
+new = '''        if False:
+            continue'''
+
+[[rows]]
+id = "M2_retired_credential_unread"
+description = "recorded: answer the index whole, so a leftover cyanite-key is read by the keychain approval check and keychain allow"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_keychain_access_kept.py", "tests/test_doctor.py"]
+old = '''    return _index_read() - RETIRED_CREDENTIALS'''
+new = '''    return _index_read()'''
