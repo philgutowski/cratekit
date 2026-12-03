@@ -151,6 +151,8 @@ ALLOWED_IMPORTS = frozenset({
     "__future__", "argparse", "os", "plistlib", "sys", "collections.abc", "dataclasses",
     "pathlib", "typing", "cratekit.cli", "cratekit.cli.output", "cratekit.core",
     "cratekit.core.cause", "cratekit.core.exit_codes",
+    # The settle's pause between reads, which starts no process (R-2297).
+    "time",
 })
 
 #: Attribute names that start a process, refused through any module.
@@ -944,3 +946,43 @@ def test_install_and_show_agree_on_the_environment_shape(mac):
     assert installed["data"]["summary"]["schedule"]["environment"] == (
         shown["data"]["summary"]["schedule"]["environment"]
     )
+
+
+def test_a_remove_whose_bootout_settles_late_removes_the_plist(mac, agents, monkeypatch):
+    """R-2297: launchd answers the bootout before the agent has gone."""
+    drive(["schedule", "install"])
+    waited: list[float] = []
+    monkeypatch.setattr(schedule, "pause", waited.append)
+    lingering = {"prints": 0}
+
+    def late(*args):
+        if args[0] == "bootout":
+            lingering["prints"] = 2
+            mac.calls.append(args)
+            return schedule.Answer(0, "")
+        if args[0] == "print" and lingering["prints"]:
+            lingering["prints"] -= 1
+            if not lingering["prints"]:
+                mac.loaded.pop(schedule.LABEL)
+            mac.calls.append(args)
+            return schedule.Answer(0, "state = running")
+        return mac(*args)
+
+    monkeypatch.setattr(schedule, "launchctl", late)
+
+    envelope = exited(drive(["schedule", "remove"]))
+    assert envelope["outcome"] == "ok"
+    assert not (agents / schedule.PLIST_NAME).exists()
+    assert waited == [schedule.SETTLE_EVERY] * 2
+
+
+def test_a_remove_launchd_never_lets_go_reads_it_to_the_bound(mac, agents, monkeypatch):
+    """R-2297: the bound is the same as the login item's, and then it refuses."""
+    drive(["schedule", "install"])
+    waited: list[float] = []
+    monkeypatch.setattr(schedule, "pause", waited.append)
+    mac.stuck = True
+
+    exited(drive(["schedule", "remove"]), ExitCode.PRECONDITION)
+    assert (agents / schedule.PLIST_NAME).exists()
+    assert len(waited) == schedule.SETTLE_READS

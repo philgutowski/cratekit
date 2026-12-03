@@ -25,6 +25,7 @@ import argparse
 import os
 import plistlib
 import sys
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -65,6 +66,10 @@ LAUNCHCTL_TIMEOUT = 60
 
 #: What ``launchctl print`` answers for a service launchd does not have.
 NOT_LOADED_CODE = 113
+# launchd answers a bootout before the agent has gone (R-2297), so a read after
+# one is repeated every SETTLE_EVERY seconds, at most SETTLE_READS more times.
+SETTLE_EVERY = 0.25
+SETTLE_READS = 20
 
 #: The system's own directories, last on the agent's PATH.
 SYSTEM_PATH: tuple[str, ...] = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
@@ -208,6 +213,26 @@ def loaded(label: str = LABEL) -> tuple[str, Answer]:
     if answer.code == NOT_LOADED_CODE:
         return NOT_LOADED, answer
     return UNKNOWN, answer
+
+
+def pause(seconds: float) -> None:
+    """Wait between reads, the one place this module sleeps; every test replaces it."""
+    time.sleep(seconds)
+
+
+def settled(label: str = LABEL) -> tuple[str, Answer]:
+    """:func:`loaded` after a bootout, read again while launchd still holds it.
+
+    Stops at the first not loaded or unknown, or after :data:`SETTLE_READS`
+    more reads; unknown is never waited out into absent (R-2297).
+    """
+    state, answer = loaded(label)
+    for _read in range(SETTLE_READS):
+        if state != LOADED:
+            break
+        pause(SETTLE_EVERY)
+        state, answer = loaded(label)
+    return state, answer
 
 
 # ---------------------------------------------------------------------------
@@ -514,7 +539,7 @@ def _boot_out(what: str) -> bool:
     if state == NOT_LOADED:
         return False
     out = launchctl("bootout", _service())
-    after, check = loaded()
+    after, check = settled()
     if after != NOT_LOADED:
         if not out.ok:
             said: Answer | None = out
@@ -574,7 +599,7 @@ def _install(crate: Path, at: tuple[int, int]) -> tuple[Path, Path, dict[str, st
         # Nothing half installed: boot out again, and remove the plist only once
         # launchd reads it absent, so show and remove still find what it holds.
         launchctl("bootout", _service())
-        after, _after_answer = loaded()
+        after, _after_answer = settled()
         failed = answer if not answer.ok else check
         if after != NOT_LOADED:
             raise _launchctl_failed(
