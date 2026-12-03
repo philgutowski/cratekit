@@ -72,6 +72,9 @@ public struct GateScreen: Equatable, Sendable {
     public let verdictLines: [String]
     /// The counts the swipe apply gate leads with (U1012), empty for any other gate.
     public let counts: [GateFact]
+    /// The few plain lines the window opens on (U1064), nil for a gate with
+    /// no mapping, which is shown by its facts.
+    public let summary: GateSummary?
 
     /// The landing's own gate (`tail.LAND_GATE`), the one that carries a verdict.
     public static let landingGate = SyncEnding.landingGate
@@ -137,6 +140,7 @@ public struct GateScreen: Equatable, Sendable {
                 verdictLines.append("and \(Int(more)) more line(s)")
             }
         }
+        let counts = name == swipeApplyGate ? swipeCounts(shown, cut: gate["cut"]) : []
         return GateScreen(
             runId: runId, verb: verb, name: name,
             kind: gate["kind"]?.stringValue, prompt: gate["prompt"]?.stringValue,
@@ -145,7 +149,36 @@ public struct GateScreen: Equatable, Sendable {
             facts: facts(shown, leaving: name == landingGate ? [verdictFact] : []),
             cut: cutLines(gate["cut"]), missing: missing,
             verdict: verdict, verdictLines: verdictLines,
-            counts: name == swipeApplyGate ? swipeCounts(shown, cut: gate["cut"]) : [])
+            counts: counts,
+            // A screen that was not kept has nothing to summarise.
+            summary: missing != nil ? nil : GateSummary.of(
+                name: name, shown: shown, cut: gate["cut"], verdict: verdict, counts: counts))
+    }
+
+    /// Every fact the screen carries, as lines, for the window's Details
+    /// (U1064), so the summary loses nothing the engine shows.
+    public var detailLines: [String] {
+        var made = ["\(verb) at \(name), run \(runId)"]
+        if let prompt { made.append(prompt) }
+        made.append("digest: \(digest ?? "none")")
+        made.append(explicit == true ? "explicit: answered only as a separate act" : "not explicit")
+        made.append(writesDatabase ? "writes the rekordbox database" : "writes no database")
+        if let missing {
+            made += ["No screen can be shown: \(missing.reason)", "show it again: \(missing.command)"]
+        }
+        made += cut
+        if let verdict { made.append(verdict.words) }
+        made += verdictLines
+        for count in counts + facts {
+            switch count {
+            case .line(let name, let value):
+                made.append("\(name): \(value)")
+            case .list(let name, let items):
+                made.append("\(name):")
+                made += items.map { "  \($0)" }
+            }
+        }
+        return made
     }
 
     /// The swipe apply gate's counts, each the length of the lists it adds
@@ -235,6 +268,19 @@ public struct GateScreen: Equatable, Sendable {
                 + " applies a landing only over a rehearsal that is equal or differs only in paths"
         }
         return nil
+    }
+
+    /// The buttons the window offers (U1064), the no answers first. On a
+    /// summarised gate an option that cannot be answered is left out, since
+    /// the summary says why; on any other it stays, shown disabled.
+    public var offeredOptions: [String] {
+        let shown = summary == nil ? options : options.filter { unavailable($0) == nil }
+        return shown.filter(isNoAnswer) + shown.filter { !isNoAnswer($0) }
+    }
+
+    /// The option Return answers: apply, only when it can be answered.
+    public var defaultOption: String? {
+        options.contains("apply") && unavailable("apply") == nil ? "apply" : nil
     }
 
     /// The one confirmation an answer asks, or nil when it asks none: every

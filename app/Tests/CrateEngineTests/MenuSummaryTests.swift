@@ -77,6 +77,38 @@ final class MenuSummaryTests: XCTestCase {
 
     // MARK: Phillip's screenshot
 
+    /// U1064: Phillip's menu showed two entries for one waiting landing and
+    /// the pass's commands as lines; a Sync pass stopped at its landing now
+    /// leaves the glance's one action for that gate and no command.
+    func testASyncPassStoppedAtItsLandingGivesOneActionForTheGateAndNoCommand() throws {
+        guard case .reading(let glance) = StatusOutcome(
+            CrateRunner.read(try Fixtures.data("status_gate"), status: 0, stderr: "")) else {
+            return XCTFail("status_gate did not read as a glance")
+        }
+        func ending(_ name: String) throws -> SyncEnding {
+            let data = try Fixtures.data(name)
+            let code = try XCTUnwrap(JSONDecoder().decode(JSONValue.self, from: data)["exit_code"]?.numberValue)
+            return SyncEnding(CrateRunner.read(data, status: Int32(code), stderr: ""))
+        }
+        let stopped = try ending("sync_land_gate")
+        guard case .atGate = stopped else { return XCTFail("sync_land_gate is not the landing's stop") }
+        XCTAssertEqual(MenuSummary.pending(after: stopped), [])
+        let made = MenuSummary.of(
+            Self.state(glance), pending: MenuSummary.pending(after: stopped),
+            now: StatusFixtureTests.heldNow)
+        let landing = made.needsYou.filter { $0.target == .gate(runId: "run-fixture-landing") }
+        XCTAssertEqual(landing.map(\.title), ["Landing approval (started 3 h ago)..."])
+        XCTAssertEqual(made.needsYou.count, 1, "\(made.needsYou)")
+        XCTAssertNil(made.night, "the night pass waiting at the same gate is no second entry")
+        for title in made.titles + [made.sync, made.library, made.phones] {
+            XCTAssertFalse(title.contains("crate ") || title.contains("--"), title)
+        }
+        // The acknowledgment stop still leaves its own action.
+        XCTAssertEqual(
+            MenuSummary.pending(after: try ending("sync_land_acknowledgment")).map(\.title),
+            ["Acknowledge the backup..."])
+    }
+
     func testTheScreenshotLeadsWithAPlainVerdictAndTheSwipes() throws {
         let made = Self.summary(try Self.screenshotGlance())
         XCTAssertEqual(made.verdict, "Needs you: 48 swipes, 2 approvals")

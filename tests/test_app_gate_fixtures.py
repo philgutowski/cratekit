@@ -20,7 +20,10 @@ import pytest
 
 from cratekit.cli import output
 from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import drift
+from tests import test_intake_land_dyn_native as dyn_suite
 from tests import test_intake_land_native as land
+from tests import test_intake_land_vox_native as vox_suite
 from tests.cli_drive import drive
 from tests.test_app_fixtures import FIXTURES, check, gate_fixed, text_of
 from tests.test_app_fixtures import places as places  # noqa: PLC0414
@@ -68,12 +71,24 @@ def none(cfg, silence, tmp_path) -> list[str]:
     return land._land()
 
 
+def tagged(cfg, silence, tmp_path) -> list[str]:
+    """Two more adds, one scored for the vocal tag and one whose tempo moves (U1064)."""
+    vox_suite._calibrate(cfg)
+    vox_suite._seed_vocals(cfg)
+    vox_suite._add_rows(cfg, vox_suite._my_tag(dyn_suite.MOOD_ID, "Mood", "root", "mood"))
+    vox_suite._scored(cfg, silence, "Midnight.flac", 60)
+    dyn_suite._read(cfg, silence, "Drift.flac", "4.4", drift.VARIABLE)
+    _rehearse()
+    return land._land()
+
+
 #: Each landing fixture, how its landing is brought to the gate, and its verdict.
 LANDINGS: dict[str, tuple[Callable[..., list[str]], str]] = {
     "run_show_landing_equal": (equal, "equal"),
     "run_show_landing_paths": (paths, "differs-in-paths"),
     "run_show_landing_writes": (writes, "differs-in-writes"),
     "run_show_landing_none": (none, "none"),
+    "run_show_landing_tags": (tagged, "equal"),
 }
 
 

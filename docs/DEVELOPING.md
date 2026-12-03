@@ -409,8 +409,9 @@ read at a held clock; the `sync_land_*` fixtures are `crate --progress json
 sync land` over the sync land suite's fakes, one per ending, and the progress
 stream to the gate as the lines it wrote; the `run_show_*`, `decide_*` and
 `ack_*` fixtures are the gate window's (U968), each digest, run id, instant and
-minted playlist row put in fixed form, and the four `run_show_landing_*` are a
-real native landing at each rehearsal verdict, written by
+minted playlist row put in fixed form, and the `run_show_landing_*` are a
+real native landing at each rehearsal verdict, with `run_show_landing_tags` an
+equal one whose adds carry a vocal and a dyn row (U1064), written by
 `tests/test_app_gate_fixtures.py`; and the `swipe_*` fixtures are the
 swipe menu's three verbs with their secrets, clock, launchd and `tailscale`
 held. Regenerate with `REGEN=1 .venv/bin/python -m pytest

@@ -414,20 +414,28 @@ glance.
 Its **gate window** answers a waiting gate and the backup acknowledgment
 (U968). It opens from a gate's action under the verdict, a landing gate a Sync
 stopped at among them, from Open... on an older gate, and from Acknowledge
-the backup... when a Sync stopped at the acknowledgment. Every gate
-shows through the same screen, read fresh from `crate --output json run show
-RUN`: the prompt, the digest in short form, whether the gate is explicit and
-whether it writes the database, the facts the gate showed (a scalar as a line,
-a list as a list, in key order), the cut when the run kept the screen short,
-and a button per option. A gate with no screen to show names its reason and
-the command that shows it again, and offers no answer. For the landing's gate,
-`intake.land.native`, the rehearsal's verdict comes first, in words: equal,
-differs only in paths, differs in what is written, or no rehearsal; apply is
-unavailable, with the reason, unless it is equal or differs only in paths,
-and the engine refuses the app's answer there in any case (U964). Every option
-but the no answer (`abort`, `stop` or `skip`), and every option of an explicit
-gate, asks one confirmation that names the digest and says when the gate
-writes the database. The answer is `crate --output json --progress json run
+the backup... when a Sync stopped at the acknowledgment. Every gate is read
+fresh from `crate --output json run show RUN`. The landing's gate,
+`intake.land.native`, and the swipe apply gate open on a few plain lines
+(U1064): for a landing, how many tracks are added and into which playlist and
+folder, each track by title and artist with the vocal or dyn tag it gets, and
+the rehearsal's verdict in one sentence (equal, differs only in paths,
+differs in what is written, or no rehearsal); for a swipe apply, one sentence
+per kind of change with a count above zero, then each track with its removal,
+favourite, genre, vocals answer, or energy band and folder move in words.
+Everything else the gate carries, the prompt, the digest, whether the gate is
+explicit and writes the database, every fact in key order and the cut when the
+run kept the screen short, sits under **Details**, closed by default. Any
+other gate shows those facts directly, under its verdict line where it has
+one. A gate with no screen to show names its reason and the command that
+shows it again, and offers no answer. The buttons, **Abort** then **Apply**,
+stay below the scroll however long the plan; Apply is the default only when it
+can be answered, and on a landing whose verdict is not equal or differs only
+in paths it is not offered at all, the summary saying why, and the engine
+refuses the app's answer there in any case (U964). Every option but the no
+answer (`abort`, `stop` or `skip`), and every option of an explicit gate, asks
+one confirmation that names the digest and says when the gate writes the
+database. The answer is `crate --output json --progress json run
 decide RUN GATE OPTION --actor app --expect-digest DIGEST --continue`, its
 progress shown as Sync shows it and its envelope at the end. When it is
 refused because the plan moved since the screen was shown, the window shows
@@ -437,11 +445,13 @@ it has not shown in that window. At the acknowledgment the window offers
 app`, shows the ages it read or its refusal with the remedy, and when one is
 on record continues the stopped pass with its `--pass-run`, as Sync would,
 when the glance allows a pass. Retiring every old gate at once stays in the terminal; the menu's Dismiss answers one.
-The swipe apply gate, `swipe.apply.confirm`, shows through the same screen
-with the phone's five counts first (U1012): remove, favourite, genres,
-vocals and energy, each the length of the lists the gate showed. A list the run cut
-short is counted with what it left out, and a list the screen does not hold
-reads `not shown`, never 0.
+The swipe apply gate's sentences count the phone's five (U1012): remove,
+favourite, genres, vocals and energy, each the length of the lists the gate
+showed, and under Details as lines. A list the run cut short is counted with
+what it left out, and a list the screen does not hold reads `not shown`, never
+0. After an apply the window says what happened in a line or two, the clauses
+that are only zeros left out, then every other warning in full, such as a file
+that stayed where it was; the whole envelope is under Details.
 
 A phone's answers stuck on the Mac notify only when they need you (U1012). The
 app posts one notification when answers wait and the glance's reason is
