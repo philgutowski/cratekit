@@ -756,8 +756,14 @@ session record keeps each file's old `voxlevel` and `voxdetector` (under
 `head_adopt_vocal_before`) and whether the row carried `vox`, the capture keeps
 the My Tags, and a restore puts both back. A file that refuses its vocal write
 is named for what it kept, its old level and no new `vox`, and its row gains
-none. `--library` takes no vocal reading: scoring the back catalogue is a later
-decision, so over the whole library adopt writes titles alone.
+none. `--library` never scores the back catalogue again: a file that already
+carries a vocal level, the model's or rekordbox's, keeps it and its reading is
+not read. A row whose file carries no level (an `audit vocals` `no-level` row
+it names `read`) takes rekordbox's reading by the same rules and in the same
+gate; a file outside the library root is left, as adopt leaves its title, so over the
+whole library adopt writes titles and gives the unlevelled rows their levels
+(U1031); the gate's `changes.vocal.level_carried` counts the files left with
+their own.
 
 **One answer to whether a file has vocals.** A file whose `voxdetector` says
 `rekordbox` is held to rekordbox's cut, any other file to the model's
@@ -2606,7 +2612,13 @@ crate inbox rotate
   `untagged-vocal`, `tagged-under-cut`, `no-level`, `hand-differs` (a phone
   answer and the `vox` tag disagree), `file-unreadable` or `no-file`; `crate
   metadata mytags-vocals --apply` tags an `untagged-vocal` row that never
-  carried the tag. Each lists the rows to act on, every line opening with the
+  carried the tag. A `no-level` row names rekordbox's own vocal reading, read
+  as adopt reads it: the level it would take at the strength floor and
+  whether that clears rekordbox's cut, which `crate analyze adopt --library`
+  gives it (`read`), or `outside-root` when its file lies outside the library
+  root, which adopt leaves; or why there is none (`not-analysed`, `absent` for
+  a row analysed with Vocal off, `missing`, `unreadable`), counted under the
+  summary's `no_level`. Each lists the rows to act on, every line opening with the
   track's artist and title, up to `--limit` (200), and ends with a line
   counting every kind whatever the limit.
 - Audits and reports are read only. `audit duplicates` never deletes and

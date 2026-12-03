@@ -74,11 +74,13 @@ KEBAB_LITERALS = {
         'analyze-adopt-unwritten',
     ],
     # 2026-12-02, U973: what adopt does with rekordbox's vocal reading, and why not.
+    # 2026-12-03, U1031: a file over the whole library that carries its own level.
     'analysis/head_vocal.py': [
         'file-unread',
         'hand-answers-unread',
         'hand-no',
         'held-out',
+        'level-carried',
         'not-read',
         'taken-off-by-hand',
         'vox-category-missing',
