@@ -1,6 +1,7 @@
 // The phone screen: one track at a time, a swipe answers it, the next is already loaded.
 
 import * as api from "./api.js";
+import { NEW_SOURCE } from "./api.js";
 import { bindDrag, flyOff } from "./gesture.js";
 import { Outbox, QUICK_UNDO_MS, SWIPES } from "./outbox.js";
 import { FIT, ORDERS, ORDER_KEY, PACK_SIZES, Pack, SIZE_KEY, wantedOrder, wantedSetting } from "./pack.js";
@@ -39,6 +40,8 @@ const SOURCE_KEY = "swipe.source";
 const GENRES_KEY = "swipe.genres";
 // The Mac's playlist tree with each playlist's members, kept for offline (U1045).
 const TREE_KEY = "swipe.tree";
+// New downloads as the Mac last gave it, `{days, since, count}`, kept for offline (U1068).
+const NEW_KEY = "swipe.new";
 
 const KIND_LABEL = {
   like: "Kept", dislike: "Deleted", skip: "Skipped", favorite: "Favourited",
@@ -58,6 +61,7 @@ let paused = false;
 // the Mac's reply to the answers names its answer as recorded.
 const pack = new Pack({ onChange: () => queue.fill() });
 pack.setMembers(keptTree() || []);
+pack.setNew(keptNew());
 const outbox = new Outbox({ onChange: renderSaved, onReadBack: (results) => pack.readBack(results).catch(() => 0)
   .finally(() => { refreshStatus(); }) });
 const queue = new TrackQueue({ pack, onChange: renderDeck, source: source.id });
@@ -270,6 +274,11 @@ function renderDeck() {
   $("#unsaved-retry").hidden = !unsaved || outbox.saving();
   $("#deck-loading").hidden = status !== "loading";
   $("#deck-empty").hidden = status !== "empty";
+  // New downloads empty says so in plain words (U1068).
+  const fresh = source.id === NEW_SOURCE;
+  $("#empty-title").textContent = fresh ? `Nothing new in the last ${newDays()} days` : "Nothing left here";
+  $("#empty-line").textContent = fresh ? "Every track added lately is answered or waiting. Sync to bring in more."
+    : "Every track from this source is answered or waiting.";
   $("#deck-error").textContent = queue.error && queue.error.status !== 401 ? queue.error.message : "";
   app.dataset.deck = status;
   if (!busy) {
@@ -531,7 +540,15 @@ function choose(id, name) {
   show("deck");
 }
 
-$("#screen-source .choice").addEventListener("click", () => choose("", "Whole library"));
+$('#screen-source .choice[data-playlist=""]').addEventListener("click", () => choose("", "Whole library"));
+// New downloads starts newest first (U1068); the order chosen after still applies.
+$("#new-choice").addEventListener("click", () => {
+  if (source.id !== NEW_SOURCE) {
+    try { localStorage.setItem(ORDER_KEY, "newest"); } catch { /* the deal still asks newest */ }
+    showOrder();
+  }
+  choose(NEW_SOURCE, "New downloads");
+});
 
 /** The deck's order (U1046), kept on the phone: a change takes the held deck again
  * from the pack in the new order at once, with no connection needed, and later
@@ -615,7 +632,26 @@ async function refreshTree() {
   const items = reply.items || [];
   pack.setMembers(items);
   keepTree(items);
+  // A Mac before U1068 names no window, and New downloads is not offered.
+  const window_ = reply.new && typeof reply.new.since === "string" ? reply.new : null;
+  pack.setNew(window_);
+  try { localStorage.setItem(NEW_KEY, JSON.stringify(window_)); } catch { /* read online only */ }
   return items;
+}
+
+function keptNew() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(NEW_KEY) || "null");
+    return kept && typeof kept.since === "string" ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The days New downloads reaches back, as the Mac last gave them. */
+function newDays() {
+  const kept = keptNew();
+  return kept && Number.isInteger(kept.days) ? kept.days : 30;
 }
 
 /** The tree as the Mac gave it, kept so the sheet and the pack read it offline. */
@@ -638,13 +674,26 @@ function keptTree() {
 async function showLoaded(open) {
   const leaves = [...document.querySelectorAll("#tree button.leaf")]
     .filter((leaf) => $("small", leaf).dataset.tracks !== undefined);
-  const ids = [...new Set(["", source.id, ...leaves.map((leaf) => leaf.dataset.playlist)])];
+  const window_ = keptNew();
+  const ids = [...new Set(["", source.id, ...(window_ ? [NEW_SOURCE] : []),
+    ...leaves.map((leaf) => leaf.dataset.playlist)])];
   const held = await pack.counts(ids).catch(() => new Map());
   const on = (id) => held.get(id) || 0;
   $("#loaded-note").textContent = `On this phone: ${on("")} tracks ready offline`
     + (source.id ? `, ${on(source.id)} of them in ${source.name}` : "");
-  const whole = $("#screen-source .choice");
+  const whole = $('#screen-source .choice[data-playlist=""]');
   whole.classList.toggle("current", source.id === "");
+  // New downloads (U1068): the Mac's count of tracks in it with no answer, read
+  // when it last answered, and how many of them this phone holds now.
+  const fresh = $("#new-choice");
+  fresh.hidden = !window_;
+  if (window_) {
+    const days = Number.isInteger(window_.days) ? window_.days : 30;
+    const mac = Number.isInteger(window_.count) && open ? `${window_.count} new in the last ${days} days, ` : "";
+    $("#new-count").textContent = `${mac}${on(NEW_SOURCE) ? `${on(NEW_SOURCE)} on this phone` : "none on this phone"}`;
+    fresh.classList.toggle("current", source.id === NEW_SOURCE);
+    fresh.disabled = !open && source.id !== NEW_SOURCE && !on(NEW_SOURCE);
+  }
   whole.disabled = !open && source.id !== "" && !on("");
   for (const leaf of leaves) {
     const id = leaf.dataset.playlist;

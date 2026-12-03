@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import secrets
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -68,8 +68,11 @@ def build_deal(parser: argparse.ArgumentParser, entry: Any) -> None:
                         help="deal only from this playlist, by its id")
     parser.add_argument("--seed", type=int, default=None,
                         help="the shuffle's seed, for a deal that can be repeated")
-    parser.add_argument("--order", choices=deck.ORDERS, default=deck.SHUFFLE,
-                        help="shuffle (the default), or newest or oldest added first")
+    parser.add_argument("--order", choices=deck.ORDERS, default=None,
+                        help="shuffle (the default), or newest or oldest added first; "
+                             "newest for --source new")
+    parser.add_argument("--source", choices=deck.SOURCES, default=None,
+                        help="new: only tracks added in the last swipe.new_days days (U1068)")
     parser.set_defaults(_handler=deal)
 
 
@@ -135,8 +138,14 @@ def playlists(ctx: Any) -> Envelope:
     return ctx.envelope(data={"queue": QUEUE, "items": tree(config.load()), "unresolved": 0})
 
 
-def _scope(db: Any, live: Mapping[str, Any], playlist: str | None) -> set[str]:
-    """The rows a deal draws from: every live row, or one playlist's."""
+def _scope(db: Any, live: Mapping[str, Any], playlist: str | None,
+           since: str | None = None) -> set[str]:
+    """The rows a deal draws from: every live row, one playlist's, or with ``since``
+    every live row added on or after that day, New downloads (U1068)."""
+    if since is not None:
+        from cratekit.write.collection_export import day_added
+
+        return {cid for cid, row in live.items() if deck.is_new(day_added(row), since)}
     if playlist is None:
         return set(live)
     wanted = playlist.strip()
@@ -151,6 +160,25 @@ def _scope(db: Any, live: Mapping[str, Any], playlist: str | None) -> set[str]:
             origin=_ORIGIN, detail={"playlist": wanted},
         )
     return _members(db, live).get(wanted, set())
+
+
+def new_since(cfg: config.Config, today: date | None = None) -> str:
+    """The first day New downloads holds, by the Mac's own date (U1068)."""
+    return deck.window_start(today or date.today(), cfg.swipe.new_days)
+
+
+def new_downloads(cfg: config.Config, today: date | None = None) -> dict[str, Any]:
+    """New downloads as the source sheet shows it (U1068): its window in days, its
+    first day, and how many live rows in it have no standing swipe from any phone."""
+    from cratekit.write.collection_export import day_added
+
+    since = new_since(cfg, today)
+    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
+        rows = {cid for cid, row in _live_rows(db).items() if deck.is_new(day_added(row), since)}
+    with store.open_store(cfg) as held:
+        standing = answers.latest(store.history(held))
+    count = sum(1 for cid in rows if cid not in standing or standing[cid].swipe is None)
+    return {"days": cfg.swipe.new_days, "since": since, "count": count}
 
 
 def favourites(db: Any, declared: taxonomy.Taxonomy | None) -> frozenset[str]:
@@ -261,15 +289,30 @@ def waits(cfg: config.Config) -> deck.Waits:
 def deal_items(
     cfg: config.Config, phone: str, *, count: int, playlist: str | None,
     seed: int | None, keep: Callable[[str], bool] | None = None,
-    released: Sequence[str] = (), order: str = deck.SHUFFLE,
+    released: Sequence[str] = (), order: str | None = None,
+    source: str | None = None, today: date | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """The next tracks for one phone, recorded as dealt to it, and how many more
     could be dealt. ``keep``, when given, is the test a row must pass to be dealt
     at all: the service deals only rows with a clip (U993). ``released`` names
     the rows the phone let go unanswered (U1027, U1045).
     ``order`` deals by :func:`deck.order`'s shuffle or by the day added (U1046),
-    and each item carries that day as ``added``, or None when the row has none."""
+    and each item carries that day as ``added``, or None when the row has none.
+    ``source`` :data:`deck.NEW` deals New downloads (U1068), with no playlist, newest
+    first unless ``order`` names another; with no ``order`` any other deal shuffles."""
     from cratekit.write.collection_export import day_added
+
+    if source is not None and (source not in deck.SOURCES or playlist is not None):
+        raise refuse(
+            "swipe-source-invalid",
+            f"a deal names one of {', '.join(deck.SOURCES)} as its source, with no playlist,"
+            f" not {source!r}" + (f" with playlist {playlist!r}" if playlist is not None else ""),
+            steps=("deal from a playlist or from New downloads, not both",),
+            origin=_ORIGIN, detail={"source": source, "playlist": playlist},
+        )
+    if order is None:
+        order = deck.NEWEST if source == deck.NEW else deck.SHUFFLE
+    since = new_since(cfg, today) if source == deck.NEW else None
 
     seed = seed if seed is not None else secrets.randbits(32)
     # A deal is never refused over the taxonomy: an unreadable one, which doctor
@@ -281,7 +324,7 @@ def deal_items(
         declared = None
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         live = _live_rows(db)
-        scope = _scope(db, live, playlist)
+        scope = _scope(db, live, playlist, since)
         if keep is not None:
             scope = {content_id for content_id in scope if keep(content_id)}
         favoured = favourites(db, declared)
@@ -325,5 +368,5 @@ def deal(ctx: Any) -> Envelope:
     """The next tracks for one phone, recorded as dealt to it."""
     items, left = deal_items(config.load(), ctx.args.phone, count=ctx.args.count,
                              playlist=ctx.args.playlist, seed=ctx.args.seed,
-                             order=ctx.args.order)
+                             order=ctx.args.order, source=ctx.args.source)
     return ctx.envelope(data={"queue": QUEUE, "items": items, "unresolved": left})

@@ -126,10 +126,15 @@ export async function pair(code, name) {
 
 export const playlists = () => call(PATHS.playlists);
 
+/** New downloads' id as the phone keeps a source (U1068); no playlist id has an @. */
+export const NEW_SOURCE = "@new";
+
 export function deal(count, playlist, released = [], order = "shuffle") {
   const query = new URLSearchParams({ count: String(count) });
-  if (order && order !== "shuffle") query.set("order", order);
-  if (playlist) query.set("playlist", playlist);
+  // New downloads is newest first unless the phone sends its order, so it always does.
+  if (order && (order !== "shuffle" || playlist === NEW_SOURCE)) query.set("order", order);
+  if (playlist === NEW_SOURCE) query.set("source", "new");
+  else if (playlist) query.set("playlist", playlist);
   if (released.length) query.set("released", released.join(","));
   return call(`${PATHS.deal}?${query}`);
 }

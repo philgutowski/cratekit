@@ -142,6 +142,8 @@ export class Pack {
     this.released = new Set();
     // Each playlist's members by its id, from the Mac's tree (U1045); empty until read.
     this.members = new Map();
+    // New downloads' first day, from the Mac's playlists reply (U1068); null until read.
+    this.newSince = null;
     // The ids the deck holds in memory, never let go to make room (U1045); the
     // deck sets it, since a membership read later can move a shown card outside.
     this.showing = () => new Set();
@@ -163,10 +165,21 @@ export class Pack {
     this.members = members;
   }
 
+  /** New downloads as the Mac last gave it, `{days, since, count}`, or null (U1068). */
+  setNew(window) {
+    this.newSince = window && typeof window.since === "string" ? window.since : null;
+  }
+
   /** Whether a held row belongs to this source: Whole library holds every row, a
-   * playlist the rows dealt from it and those its members name. */
+   * playlist the rows dealt from it and those its members name, and New downloads
+   * the rows added on or after its first day, by the day each carries (U1068). */
   holds(source, row) {
-    if (source === "" || row.source === source) return true;
+    if (source === "") return true;
+    if (source === api.NEW_SOURCE && this.newSince) {
+      const added = row.track ? row.track.added : row.added;
+      return typeof added === "string" && added >= this.newSince;
+    }
+    if (row.source === source) return true;
     const members = this.members.get(source);
     return Boolean(members && members.has(row.content_id));
   }
@@ -288,7 +301,8 @@ export class Pack {
         cursor.onsuccess = () => {
           const at = cursor.result;
           if (!at) { resolve(found); return; }
-          found.push({ source: at.value.source, content_id: at.value.content_id });
+          found.push({ source: at.value.source, content_id: at.value.content_id,
+            added: at.value.track ? at.value.track.added : null });
           at.continue();
         };
       });
