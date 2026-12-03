@@ -65,7 +65,6 @@ crate login NAME --from-file PATH
 | `provider-session` | The streaming account session, used to list and download. Obtaining it is two commands at a browser: see [`adapters.md`](adapters.md). Delete the plaintext token file afterwards, and after a download run, which can write it back. |
 | `bandcamp-session` | The browser's bandcamp.com cookie, for the Bandcamp verbs. |
 | `identify-key`, `identify-signing-key` | The recognition service's key and signing value, for `intake set` and `intake identify`. |
-| `catalogue-app-id`, `catalogue-app-key` | Optional. Cratekit's own app on the provider's developer platform. With both recorded, catalogue lookups go under the app rather than your account; doctor says where lookups go and how many calls each side made. |
 | `discogs-token` | Optional. A personal access token from your Discogs account's developer settings. With it, `tag folder`, `tag retag`, `tag suggest --catalogue`, `tag backlog --catalogue` and `tag campaign --catalogue` ask Discogs first, and Beatport only when Discogs gives no genre; without it Discogs is recorded as not asked on every file that needs a genre and Beatport is asked as before, a file Beatport misses stays askable rather than `no-hit`, and the sweep's summary and a warning say how many files Discogs was not asked about. A token Discogs refuses does not stop Beatport being asked: a file Beatport settles is tagged as before, a file it cannot settle fails with the token's refusal while the sweep goes on, and the sweep warns how many files Discogs was not read for because it refused the token. Setup links it as its own step, checking the token with Discogs before storing it (above); doctor reports it and never fails on it. |
 
 On macOS each keychain item keeps a list of the programs allowed to read it,
@@ -147,9 +146,8 @@ from the first account session that opens, and that run says so in a
 account with the record before it calls the account, and a session signed in
 as another account, or one that does not say which account it is, is refused
 with `provider-account-mismatch`: sign in as the recorded account with
-`crate login provider-session`. Cratekit's app credentials, used for catalogue
-lookups, are never checked themselves, but a verb reaches them only through the
-account's sign in, so a catalogue lookup is refused under a mismatch too. A
+`crate login provider-session`. Catalogue lookups go under the same session,
+so a catalogue lookup is refused under a mismatch too. A
 download, a hearts sweep, an export or a label import job refused this way is
 blocked rather than failed, after one sign in: its items stay queued, and
 `crate job resume` runs them once the right account is signed in.
@@ -281,9 +279,8 @@ Every call to the streaming provider is counted in one gate per account,
 shared by every command, every process and every copy run, whatever
 `CRATEKIT_STATE_DIR` says. The one exception is the `streamrip` adapter, which
 asks the gate before it opens anything and is parked while it cools, but whose
-calls are not yet counted. Each identity, the account session and Cratekit's
-app credentials, may make `[provider] calls_per_hour` calls (1,500) in any
-sixty minutes. A command that only reads stops a quarter short of that
+calls are not yet counted. The account session may make
+`[provider] calls_per_hour` calls (1,500) in any sixty minutes. A command that only reads stops a quarter short of that
 (`[provider] reserve_share`, 0.25), so 375 calls an hour are always kept for
 the commands that write the account or download: a label go, `sync land`, an
 export, an organize apply. `--report` runs and `label sync`'s asking read;
@@ -293,7 +290,7 @@ frees, and keeps what it did. The line holds whatever `--calls` says, so a
 raised ceiling never spends the reserve, and a `--calls` above the whole hour
 is refused before any call. A first `sync pair` plan of a few thousand calls
 needs `--calls-per-hour` as well as `--calls`. `crate doctor`'s `provider.budget` line shows
-where each identity stands in the hour and any cooldown.
+where the account stands in the hour and any cooldown.
 
 ## Before every session
 
@@ -3583,7 +3580,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | A blocked job | `job show` gives the cause, usually a review item or a credential. |
 | A resume that refuses the same way | `crate job cancel JOB_ID` and queue a fresh one. |
 | `provider-call-ceiling` | The command hit the provider call ceiling (`[provider] calls_per_command`, 500). Run the printed command; `--calls N` raises it for one run, as `crate --calls N job resume JOB_ID`, with `--calls-per-hour` beside it when N is above the hour's budget, 1,500. |
-| `provider-budget` | The account, or the app credentials, has made as many provider calls in the last hour as this command may (`[provider] calls_per_hour`, 1,500, reads stopping at 1,125), counted across every command and copy. Wait until the time it names, then run it again or `crate job resume JOB_ID`; `crate --calls-per-hour N` raises the hour for one run. A `--calls` above the whole hour is refused the same way: lower it, or raise the hour with it. A `label sync` walk over every label refuses first when its estimate will not fit; ask one label with `--next --label NAME`, or one genre's labels with `--genre GENRE`. |
+| `provider-budget` | The account has made as many provider calls in the last hour as this command may (`[provider] calls_per_hour`, 1,500, reads stopping at 1,125), counted across every command and copy. Wait until the time it names, then run it again or `crate job resume JOB_ID`; `crate --calls-per-hour N` raises the hour for one run. A `--calls` above the whole hour is refused the same way: lower it, or raise the hour with it. A `label sync` walk over every label refuses first when its estimate will not fit; ask one label with `--next --label NAME`, or one genre's labels with `--genre GENRE`. |
 | `provider-night-budget` | The night pass has made as many provider calls as its line allows, the lower of what is left of `[provider] night_calls` (1,200, noon to noon, counted across every process) and one command's ceiling (500), or what it spent cannot be read. A stop at the line needs nothing: the night pass's next firing continues it, or continue it at the Mac with `crate sync land --pass-run RUN`. A spend that cannot be read refuses every firing of that night and names the ledger and the gate's state file to look at; the next night starts afresh. |
 | `staging-held` | Another pass is downloading into the staging folder (`sync land`, `label sync --go` or `sync night`), named in the message, or `crate schedule install` or `remove` is changing the night's schedule. Wait for it to end, then run this again. |
 | `schedule-launchctl-failed` | launchctl refused to load or unload the night pass's agent; its own words are in the message. An install that failed at the load leaves nothing installed, unless launchd may still hold the agent, when its plist is kept and the message says so; a bootout of the earlier agent that failed leaves it installed as it was. Read `crate schedule show`, then run the verb again. |
@@ -3694,7 +3691,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `provider.cooldown_s` | 900 |
 | `provider.calls_per_command` | 500 |
 | `provider.isrc_cache_days` | 30 (0 turns the ISRC cache off) |
-| `provider.calls_per_hour` | 1500 (per identity, over any sixty minutes) |
+| `provider.calls_per_hour` | 1500 (over any sixty minutes) |
 | `provider.reserve_share` | 0.25 (kept for writes and downloads) |
 | `provider.night_calls` | 1200 (the night pass's budget, noon to noon, every firing) |
 | `provider.night_calls_per_hour` | 600 (the hour the night pass holds the account to) |
