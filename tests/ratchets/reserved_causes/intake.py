@@ -103,9 +103,8 @@ KEBAB_LITERALS = {
         'land-native',
         'rehearsal-verdict-refused',  # 2026-12-01, U964: the app's answer refused.
         'rows-await-analysis',
-        'vox-mostly-unscored',
+        # 2026-12-03, U974: vox-mostly-unscored and vox-unscored left, no warning now.
         'vox-not-written',
-        'vox-unscored',
     ],
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/native_plan.py': ['collection-unreadable', 'intake-list-unusable', 'tree-unconverged'],

@@ -329,6 +329,22 @@ def test_intake_file_tags_its_row_vox_from_the_files_score(native_library, silen
     assert [w["code"] for w in acted["warnings"]] == [land_cli.AWAITING_ANALYSIS]
 
 
+def test_intake_file_of_a_file_with_no_level_says_where_it_comes_from_and_warns_nothing(
+        native_library, silence):
+    """U974 through ``intake file``: no level, no tag, one line on each screen, no warning."""
+    from tests.test_intake_land_vox_native import _calibrate, _seed_vocals
+    cfg, _root = native_library
+    _calibrate(cfg)
+    _seed_vocals(cfg)
+    path = _single(cfg, silence)
+    code, acted, refused = _two_acts(_file(path))
+    assert code == int(ExitCode.OK), acted
+    said = "1 file(s) carry no vocal level and get no tag, since " + land_cli.VOCAL_LEVELS_LATER
+    assert refused["cause"]["detail"]["shown"]["vox My Tag"].endswith(said)
+    assert acted["data"]["totals"][land_cli.VOCAL_LEVELS_TOTAL] == said
+    assert [w["code"] for w in acted["warnings"]] == [land_cli.AWAITING_ANALYSIS]
+
+
 def test_a_file_already_in_the_collection_gains_a_membership_and_no_second_row(
         native_library, silence):
     cfg, _root = native_library
