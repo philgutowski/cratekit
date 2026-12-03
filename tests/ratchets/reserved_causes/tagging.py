@@ -28,7 +28,6 @@ KEBAB_LITERALS = {
         'tag-folder-unnamed',
     ],
     # 2026-11-01, U172: tag guess joined, its engine and its verb.
-    'tagging/cyanite.py': ['utf-8'],  # 2026-11-13, U245
     'tagging/guess.py': ['tag-guess'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'tagging/guess_cli.py': [

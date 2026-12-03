@@ -396,7 +396,7 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
         "library.db_containment", "library.trash", "taxonomy.active", "taxonomy.schema",
         "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
         "library.playlist_numbers", "keychain.reachable", "keychain.approval",
-        "credential.bandcamp", "credential.catalogue", "credential.cyanite", "credential.discogs",
+        "credential.bandcamp", "credential.catalogue", "credential.discogs",
         "credential.provider", "credential.recognition", "account.binding",
         *(f"binary.{name}" for name in doctor.BINARY_NAMES), "adapter.contract",
         *(f"backup.age.{portion}" for portion in backup_facts.PORTIONS), "backup.acknowledgment",
@@ -4896,15 +4896,21 @@ def test_the_discogs_token_is_reported_never_failed_and_says_how_to_record_it(co
     assert doctor._check_credential("credential.discogs", recorded).status is OK
 
 
-def test_the_cyanite_key_is_reported_never_failed_and_names_the_trial(configured):
-    """U245: the Cyanite key is INFO naming the trial, and setup never offers it."""
-    inputs = doctor._Inputs(configured, None, probes(credential_recorded=lambda _name: False))
-    finding = checked(doctor._check_credential("credential.cyanite", inputs), INFO)
-    assert "scripts/cyanite_trial.py" in finding.detail
-    assert "crate login" in finding.detail
-    recorded = doctor._Inputs(configured, None, probes(credential_recorded=lambda _name: True))
-    assert doctor._check_credential("credential.cyanite", recorded).status is OK
-    assert not doctor.offered("credential.cyanite", profiles.resolve("full"))
+def test_a_cyanite_key_left_in_the_keychain_is_never_asked_about_or_reported(configured):
+    """U1070: the retired trial's key is read by nothing, so doctor reads the same with or without it."""
+    asked: list[str] = []
+
+    def recorded_only_cyanite(name: str) -> bool:
+        asked.append(name)
+        return name == "cyanite-key"
+
+    with_key = doctor.run(configured, probes=probes(credential_recorded=recorded_only_cyanite))
+    without = doctor.run(configured, probes=probes(credential_recorded=lambda _name: False))
+    assert asked and "cyanite-key" not in asked
+    assert with_key.findings == without.findings
+    # The detail is not searched for the bare word: the temporary folder carries this test's name.
+    assert not [f for f in with_key.findings if "cyanite" in f.key or "cyanite-key" in f.detail]
+    assert "cyanite-key" not in {str(member) for member in secrets.Credential}
 
 
 def test_setup_offers_the_discogs_token_where_a_tagging_verb_is_switched_on():

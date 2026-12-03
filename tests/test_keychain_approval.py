@@ -118,6 +118,19 @@ def _index(*names: str) -> None:
     secrets._index_write(names)
 
 
+def test_a_retired_key_left_in_the_index_and_keychain_is_never_read_listed_or_removed(mac):
+    """U1070: a cyanite-key recorded before the trial was retired stops no approval."""
+    mac.hold(SESSION, "live", "night")
+    mac.hold("cyanite-key", "old", "elsewhere")
+    _index(SESSION, "cyanite-key")
+
+    assert secrets.access(interaction=False) == {SESSION: secrets.Access.READABLE}
+    assert secrets.recorded() == {SESSION}
+    assert [call[1] for call in mac.calls] == [SESSION]
+    assert secrets._index_read() == {SESSION, "cyanite-key"}, "the index is left as it was"
+    assert "cyanite-key" in mac.items, "nothing deletes a keychain item"
+
+
 # The save
 
 
