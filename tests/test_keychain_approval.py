@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 import dataclasses
+import json
 import sys
 import types
 
@@ -45,10 +46,12 @@ class FakeSecurity:
     program not on the list refuses when interaction is not allowed; with it
     allowed, ``answer`` is the person's: Always Allow adds the program.
 
-    A data change with no access object leaves the writer alone on the list,
-    as A251 measured on the Mac (U1054); one naming ``programs`` trusts
-    exactly those. ``access_status``, when set, is the keychain refusing an
-    access object, as a save naming programs or an add naming them.
+    Any data change leaves the writer alone on the list, as A251 measured on
+    the Mac: with no access object at sitting 116 (U1054), and with one naming
+    ``programs`` at sitting 118, where each program also raised a password
+    dialog, counted in ``dialogs``, with interaction not allowed (U1061). An
+    add naming ``programs`` trusts exactly those. ``access_status``, when set,
+    is the keychain refusing an add's access object.
     """
 
     def __init__(self, program: str = "night") -> None:
@@ -58,6 +61,7 @@ class FakeSecurity:
         self.calls: list[tuple[str, str, bool | None]] = []
         self.status: int | None = None
         self.access_status: int | None = None
+        self.dialogs = 0
 
     def hold(self, name: str, value: str, *allowed: str) -> None:
         self.items[name] = {"value": value, "allowed": set(allowed)}
@@ -88,16 +92,17 @@ class FakeSecurity:
         item = self.items.get(account)
         if item is None:
             return keychain_mac.ITEM_NOT_FOUND
-        if programs and self.access_status is not None:
-            return self.access_status
+        # The Mac asked for the login password once per program, unattended too.
+        self.dialogs += len(programs)
         status = self._admit(item, interaction)
         if status == keychain_mac.OK:
             item["value"] = value
-            item["allowed"] = set(programs) or {self.program}
+            item["allowed"] = {self.program}
         return status
 
     def add(self, service, account, value, *, programs=()):
         self.calls.append(("add", account, None))
+        self.saved_with = tuple(programs)
         if programs and self.access_status is not None:
             return self.access_status
         self.items[account] = {"value": value, "allowed": set(programs) or {self.program}}
@@ -109,6 +114,8 @@ def mac(monkeypatch) -> FakeSecurity:
     """The macOS seam bound to the double, run unattended unless a test says otherwise."""
     fake = FakeSecurity()
     monkeypatch.setattr(secrets, "_security", lambda: fake)
+    # The interpreters are names, never paths; each is taken as on disk.
+    monkeypatch.setattr(secrets, "_on_disk", lambda program: True)
     monkeypatch.setattr(secrets, "interpreter", lambda: fake.program)
     monkeypatch.setattr(secrets, "attended", lambda: False)
     return fake
@@ -134,25 +141,26 @@ def test_a_retired_key_left_in_the_index_and_keychain_is_never_read_listed_or_re
 # The save
 
 
-def test_saving_an_existing_item_again_keeps_every_program_it_allows(mac):
-    mac.hold(SESSION, "old", "night", "installed", "checkout")
+def test_saving_an_existing_item_others_read_unattended_keeps_every_program_it_allows(mac):
+    """U1061: the item is left as it was rather than changed for its writer alone."""
+    mac.hold(SESSION, json.dumps({"expiry": "old"}), "night", "installed", "checkout")
     _index(SESSION)
     for program in ("installed", "checkout"):
         secrets.approve(program)
 
-    secrets.set_json(SESSION, {"expiry": "new"})
+    with pytest.raises(secrets.KeychainSaveHeld):
+        secrets.set_json(SESSION, {"expiry": "new"})
 
     assert mac.items[SESSION]["allowed"] == {"night", "installed", "checkout"}
-    assert secrets.get_json(SESSION) == {"expiry": "new"}
-    assert [call[0] for call in mac.calls[:2]] == ["update", "read"]
-    assert all(call[0] != "add" for call in mac.calls)
+    assert secrets.get_json(SESSION) == {"expiry": "old"}
+    assert all(call[0] not in ("add", "update") for call in mac.calls)
 
 
 def test_a_first_save_adds_the_item_and_records_its_name(mac):
     secrets.set(SESSION, "first")
 
     assert mac.items[SESSION] == {"value": "first", "allowed": {"night"}}
-    assert [call[0] for call in mac.calls] == ["update", "add", "read"]
+    assert [call[0] for call in mac.calls] == ["read", "add", "read"]
     assert secrets.exists(SESSION)
 
 
@@ -165,8 +173,8 @@ def test_a_save_the_keychain_will_not_make_in_place_is_refused_and_never_deleted
 
     assert "Security status -25299" in str(raised.value)
     assert mac.items[SESSION] == {"value": "old", "allowed": {"night", "installed"}}
-    # The save naming the approved programs, then the plain one (U1054); never an add.
-    assert [call[0] for call in mac.calls] == ["update", "update"]
+    # One update, never an add and never a second try (U1061).
+    assert [call[0] for call in mac.calls] == ["read", "update"]
 
 
 def test_an_unattended_save_this_program_may_not_make_stops_and_changes_nothing(mac):
@@ -742,7 +750,7 @@ def test_a_refused_save_warns_with_its_security_status(mac, monkeypatch):
     assert label == "CredentialBackendUnavailable with Security status -50"
     assert provider_session.failure_label(OSError("disk")) == "OSError"
     assert mac.items[SESSION]["value"] == "old"
-    assert [call[0] for call in mac.calls] == ["update", "update"]
+    assert [call[0] for call in mac.calls] == ["read", "update"]
 
 
 # The small pieces
@@ -810,6 +818,7 @@ def test_a_save_whose_seam_raises_is_the_typed_keychain_refusal(mac, monkeypatch
     def _broken(*_a, **_k):
         raise OSError("the framework went away")
 
+    monkeypatch.setattr(mac, "read", _broken)
     monkeypatch.setattr(mac, "update", _broken)
     with pytest.raises(secrets.CredentialBackendUnavailable):
         secrets.set(SESSION, "new")

@@ -64,11 +64,30 @@ and this one. A refused access object saves the value plainly and warns
 `keychain-access-not-kept` by name. `scripts/keychain_access_probe.py`
 measures the list across an update on a throwaway keychain.
 
+U1061 then measured at sitting 118 that the access object did not hold
+either: the save raised one login password dialog per program, with
+interaction not allowed and only Allow offered (a request to change the
+item's access), and after three Allows the other interpreters still could
+not read it. No in place change has been seen to keep the others, so an
+update never carries an access object, and a save reads first with
+interaction not allowed: the value already held changes nothing; an absent
+item is added naming every approved interpreter still on disk; an existing
+item another one may read is left untouched by a refresh and by any save
+with nobody at a terminal (`KeychainSaveHeld`, so a refreshed provider
+session is reported not stored and the next run refreshes again, as runs did
+for days while U1052's -50 refused every save), and changed in place with
+`keychain-access-not-kept` naming it only when a person records a value at a
+terminal. The probe no longer changes an access, which
+asked for its throwaway keychain's password; it prints what each program's
+read answers after a value change, beside the decrypt and partition lists.
+
 ## Prevention
 
-- An in place update does not keep the access list on its own: a save names
-  every approved interpreter in an access object, and the Security double
-  drops the others on a plain data change, as the Mac does.
+- No in place update keeps the other programs, with an access object or
+  without, and an access object on an update raises a dialog even
+  unattended: never change an item another approved interpreter reads
+  without a person there, and the Security double drops the others on every
+  update and counts the dialogs, as the Mac does (U1061).
 - Never save a keychain credential through `keyring.set_password` on macOS
   where more than one program reads it; go through `core.secrets.set`.
 - A job that meets `keychain-approval-needed` must park, not fail its items:

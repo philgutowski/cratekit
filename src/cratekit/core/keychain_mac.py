@@ -9,10 +9,11 @@ unattended night sat for hours on a prompt nobody could answer.
 This module is the call boundary and nothing more: an item is updated in place
 (``SecItemUpdate``), never deleted and added again, added only when absent, its
 value handed over as CFData (U1052), and
-read with user interaction allowed or not. On the Mac a data change through
-``SecItemUpdate`` alone was measured to drop every other program from the
-access list (U1054), so a save also hands over an explicit access object
-naming every approved interpreter. Each call returns the Security
+read with user interaction allowed or not. An add names every approved
+interpreter in an access object (U1054). An update never does: at sitting 118
+an update carrying one raised a password dialog per program, with interaction
+not allowed, and still left the item readable by its writer alone (U1061).
+Each call returns the Security
 status, so the policy lives in ``core.secrets`` and a test drives it through a
 double of :class:`Security`. It never logs or returns a value except the one
 read it was asked for.
@@ -55,11 +56,8 @@ class Security(Protocol):
     def read(self, service: str, account: str, *, interaction: bool) -> tuple[int, str | None]:
         """The item's value, or None, with the status of the read."""
 
-    def update(
-        self, service: str, account: str, value: str, *, interaction: bool,
-        programs: tuple[str, ...] = (),
-    ) -> int:
-        """Replace the value of an existing item; ``programs``, when given, its access list."""
+    def update(self, service: str, account: str, value: str, *, interaction: bool) -> int:
+        """Replace the value of an existing item, never its access (U1061)."""
 
     def add(self, service: str, account: str, value: str, *, programs: tuple[str, ...] = ()) -> int:
         """Add an item that does not exist yet, trusting ``programs`` when given."""
@@ -177,20 +175,10 @@ class MacSecurity:
             return status, None
         return status, api.cfstr_to_str(data)
 
-    def update(
-        self, service: str, account: str, value: str, *, interaction: bool,
-        programs: tuple[str, ...] = (),
-    ) -> int:
+    def update(self, service: str, account: str, value: str, *, interaction: bool) -> int:
         api = self._api
-        try:
-            access = self._access(programs)
-        except _AccessRefused as refused:
-            return refused.status
         query = self._query(service, account, interaction=interaction)
-        fields: dict[str, Any] = {"kSecValueData": self._data(value)}
-        if access is not None:
-            fields["kSecAttrAccess"] = access
-        change = api.create_query(**fields)
+        change = api.create_query(kSecValueData=self._data(value))
         with self._asking(interaction):
             return int(self._update(query, change))
 
