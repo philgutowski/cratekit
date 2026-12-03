@@ -4,7 +4,9 @@ It is ``crate sync land`` dispatched in this process, nothing decided again,
 plus what running unattended needs, each refused before any provider call: it
 takes no ``-d`` and no raised ``--calls`` line, so every explicit gate waits for
 the session; it refuses while the library root or the staging folder is on a
-drive that is not mounted, as a Mac asleep on battery leaves it (U982); it runs
+drive that is not mounted, as a Mac asleep on battery leaves it (U982); it waits
+up to two minutes for the provider's hosts to answer and refuses, holding no lock
+and opening no budget, when they do not (U1069); it runs
 alone, refusing beside rekordbox, a live job driver or the staging lock; it refuses while staging holds anything a landing would take
 (R-1499); it holds the night's call budget (:mod:`cratekit.core.night_budget`);
 and it continues its own pass when waiting is what mends the stop.
@@ -21,10 +23,12 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import time
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from cratekit.cli import gates, registry, tail
 from cratekit.cli.output import Envelope, PendingHumanAction
@@ -86,6 +90,8 @@ CONTINUES: frozenset[str] = frozenset(
 REFUSAL_KEY = "night_refusal"
 NO_ANSWER = "answer"
 OCCUPIED = "staging"
+#: No connection to the provider when the firing checked (U1069).
+OFFLINE = "offline"
 
 #: The record's field saying whether the machine drew from its battery as the
 #: pass started, written only when that was read (U982).
@@ -351,6 +357,53 @@ def _drives_mounted(cfg: config.Config) -> None:
             ) from exc
 
 
+#: The pause and the clock the connection check waits by; the suite names them.
+_pause = time.sleep
+_monotonic = time.monotonic
+
+
+def provider_hosts() -> tuple[str, ...]:
+    """The provider's auth and API hosts, read off the clients' own addresses."""
+    # At call time, so loading the verb list does not load both clients.
+    from cratekit.acquire import catalogue_api, streamrip  # noqa: PLC0415
+
+    urls = (catalogue_api.TOKEN_URL, catalogue_api.API_ROOT, streamrip.SESSIONS_URL)
+    return tuple(dict.fromkeys(str(urlsplit(url).hostname) for url in urls))
+
+
+def _local_time(moment: datetime) -> str:
+    return moment.astimezone().strftime("%H:%M")
+
+
+def _online() -> None:
+    """Refuse when a provider host does not answer within the wait (U1069).
+
+    Before the staging lock, the budget and any call, so an offline firing holds
+    and spends nothing. Every host must answer, since the pass needs auth and
+    the API alike.
+    """
+    began = _clock()
+    down = preflight.reachable(
+        provider_hosts(),
+        wait=preflight.REACH_WAIT_SECONDS,
+        probe=preflight.connects,
+        sleep=_pause,
+        clock=_monotonic,
+    )
+    if not down:
+        return
+    checked = _clock()
+    raise refuse(
+        "refused-by-policy",
+        f"the Mac had no connection to the provider: {', '.join(down)} did not answer "
+        f"from {_local_time(began)} to {_local_time(checked)}, so crate sync night "
+        f"took no lock, opened no budget and made no call",
+        steps=("nothing to do once the Mac is online; the next night runs as usual",),
+        origin=_ORIGIN,
+        detail={REFUSAL_KEY: OFFLINE, "hosts": list(down), "checked": _iso(checked)},
+    )
+
+
 def _nothing_waits(cfg: config.Config, last: Mapping[str, Any] | None) -> None:
     """Refuse a new pass while the staging folder holds what a landing would take."""
     staging, held = _staged(cfg)
@@ -607,7 +660,14 @@ def _refused(
     else:
         line_head = "refused"
     step = cause.remediation.steps[0] if cause.remediation.steps else None
-    line = f"night of {firing.night}: {line_head}: {cause.message}"
+    if (cause.detail or {}).get(REFUSAL_KEY) == OFFLINE:
+        # Plain words first, the clause the menu bar app shows as the cause (U1069).
+        line = (
+            f"night of {firing.night}: refused: no internet at "
+            f"{_local_time(_clock())}, nothing tried; {cause.message}"
+        )
+    else:
+        line = f"night of {firing.night}: {line_head}: {cause.message}"
     # The firing's own act and power, kept beside an owed record's (U982).
     refusal = {"outcome": REFUSED, "night": firing.night, "run_id": firing.run_id,
                "ended": _iso(_clock()), "reason": cause.reason, "line": line, "next": step,
@@ -648,6 +708,7 @@ def sync_night(ctx: Context) -> Envelope:
         _no_answer(ctx)
         cfg = tail.load_config(_ORIGIN)
         _drives_mounted(cfg)
+        _online()
         with staging_lock.held("crate sync night", run_id=ctx.run.run_id):
             # Read again under the lock, so no other firing rewrites it meanwhile.
             try:
@@ -836,6 +897,7 @@ __all__ = [
     "CONTINUES",
     "LAND_ARGV",
     "NOTHING",
+    "OFFLINE",
     "OUTCOMES",
     "REFUSED",
     "STATUS_KEY",
@@ -846,6 +908,7 @@ __all__ = [
     "WAITING_ACK",
     "WAITING_GATE",
     "build",
+    "provider_hosts",
     "read_status",
     "status_path",
     "sync_night",
