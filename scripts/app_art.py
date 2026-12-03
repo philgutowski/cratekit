@@ -14,6 +14,9 @@ stroked, `path` of absolute M, L, H, V, Z and circular A, `use` with translate
 and a uniform scale), exact horizontal coverage and sixteen sub rows a pixel,
 then a PNG written with zlib. It uses only arithmetic and square roots, which
 IEEE rounds the same on every machine, and no trigonometry, which it does not.
+An image is compared by its header and decompressed rows, so the pixels must
+match byte for byte while the deflate stream, which the linked zlib decides,
+may differ.
 """
 
 from __future__ import annotations
@@ -274,6 +277,29 @@ def _colour(text: str) -> tuple[int, int, int]:
     return (int(text[1:3], 16), int(text[3:5], 16), int(text[5:7], 16))
 
 
+# The attributes each element may carry; any other would draw in a browser and
+# not here, so an edit that uses one is refused rather than rendered wrong.
+ALLOWED = {
+    "g": {"id", "display"},
+    "rect": {"x", "y", "width", "height", "rx", "fill"},
+    "circle": {"cx", "cy", "r", "fill", "stroke", "stroke-width"},
+    "path": {"id", "d", "fill", "fill-rule"},
+    "use": {"href", XLINK, "transform", "fill"},
+}
+
+
+def _allowed(el: ElementTree.Element) -> str:
+    tag = el.tag.removeprefix(SVG)
+    if tag not in ALLOWED:
+        raise ValueError(f"element {tag!r} is outside the subset this renderer draws")
+    extra = set(el.attrib) - ALLOWED[tag]
+    if extra:
+        raise ValueError(
+            f"{tag} attribute(s) {sorted(extra)} are outside the subset this renderer draws"
+        )
+    return tag
+
+
 def layers(svg_text: str, group: str, size: int) -> list[Layer]:
     """The group's shapes in paint order, scaled to `size` pixels."""
     root = ElementTree.fromstring(svg_text)
@@ -283,16 +309,17 @@ def layers(svg_text: str, group: str, size: int) -> list[Layer]:
     found = defs.get(group)
     if found is None:
         raise ValueError(f"no group {group!r} in the mark")
+    _allowed(found)
     scale = Transform(size / VIEW)
     made = []
     for el in found:
-        tag = el.tag.removeprefix(SVG)
+        tag = _allowed(el)
         at = parse_transform(el.get("transform")).then(scale)
         fill = el.get("fill")
         if tag == "use":
             href = el.get("href") or el.get(XLINK) or ""
             el = defs[href.removeprefix("#")]
-            tag = el.tag.removeprefix(SVG)
+            tag = _allowed(el)
             fill = el.get("fill") or fill
         if tag == "rect":
             x, y = at.point(float(el.get("x", 0)), float(el.get("y", 0)))
@@ -317,7 +344,7 @@ def layers(svg_text: str, group: str, size: int) -> list[Layer]:
                 raise ValueError("only the nonzero fill rule is in the subset")
             shape = parse_path(el.get("d"), at)
         else:
-            raise ValueError(f"element {tag!r} is outside the subset this renderer draws")
+            raise ValueError(f"element {tag!r} cannot be drawn on its own")
         made.append(Layer(shape, _colour(fill or "")))
     return made
 
@@ -398,11 +425,36 @@ def rendered(svg_text: str | None = None) -> dict[Path, bytes]:
     return {path: render(text, group, size) for path, (group, size) in targets().items()}
 
 
+def image(data: bytes) -> tuple[bytes, bytes]:
+    """A PNG's header and its decompressed rows: the image itself, byte for
+    byte, whichever zlib the interpreter links compressed it."""
+    header = b""
+    compressed = b""
+    at = 8
+    while at + 8 <= len(data):
+        (length,) = struct.unpack(">I", data[at : at + 4])
+        kind, body = data[at + 4 : at + 8], data[at + 8 : at + 8 + length]
+        if kind == b"IHDR":
+            header = body
+        elif kind == b"IDAT":
+            compressed += body
+        at += 12 + length
+    try:
+        return header, zlib.decompress(compressed)
+    except zlib.error:
+        return header, b""
+
+
+def same(path: Path, data: bytes) -> bool:
+    if not path.is_file():
+        return False
+    committed = path.read_bytes()
+    return committed == data or (data[:8] == committed[:8] and image(committed) == image(data))
+
+
 def stale(made: dict[Path, bytes]) -> list[Path]:
-    """Every image whose committed bytes differ, and any stray in the iconset."""
-    differ = [
-        path for path, data in made.items() if not path.is_file() or path.read_bytes() != data
-    ]
+    """Every image whose committed image differs, and any stray in the iconset."""
+    differ = [path for path, data in made.items() if not same(path, data)]
     strays = sorted(set(ICONSET.glob("*")) - set(made)) if ICONSET.is_dir() else []
     return differ + strays
 
@@ -421,8 +473,11 @@ def main(argv: list[str] | None = None) -> int:
     for path in sorted(set(ICONSET.glob("*")) - set(made)):
         path.unlink()
     for path, data in made.items():
-        path.write_bytes(data)
-        print(f"wrote {path.relative_to(ROOT)}")
+        # An image already the same is left, so a render under another zlib
+        # rewrites nothing.
+        if not same(path, data):
+            path.write_bytes(data)
+            print(f"wrote {path.relative_to(ROOT)}")
     return 0
 
 

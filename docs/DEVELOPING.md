@@ -419,8 +419,10 @@ held. Regenerate with `REGEN=1 .venv/bin/python -m pytest
 tests/test_app_fixtures.py tests/test_app_gate_fixtures.py` and read the diff. The
 app's images are rendered from `app/Art/mark.svg`, its one source, by
 `.venv/bin/python scripts/app_art.py render`, standard library only so the
-bytes match on Linux and the Mac; `tests/test_app_art.py` fails when a
-committed image differs from what the SVG renders (`app/Art/README.md` has
+pixels match byte for byte on Linux and the Mac; `tests/test_app_art.py`
+fails when a committed image's header or decompressed rows differ from what
+the SVG renders, whichever zlib compressed it, or when the SVG uses anything
+outside the subset the renderer draws (`app/Art/README.md` has
 the geometry). On a Mac with a Swift toolchain,
 from `app/`: `swift build`, `swift test`, and `scripts/bundle.sh`, which
 bundles the release build into `build/CratekitBar.app` with `LSUIElement` set,

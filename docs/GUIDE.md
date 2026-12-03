@@ -382,7 +382,7 @@ circling arrows while a job runs, a crossed octagon for a problem, and three
 dots before its first reading, each its own shape; a word the app does not
 know, from a newer `crate`, is a problem. The tooltip and a screen reader say
 the verdict in words. The same record, in colour, is the app's icon in Finder
-and its windows.
+and on its notifications.
 
 It runs `crate --output json status` by the path in its settings, every
 minute and when the menu opens, never two status calls at once. A

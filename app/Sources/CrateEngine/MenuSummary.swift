@@ -52,10 +52,21 @@ public struct MenuSummary: Equatable, Sendable {
 
     public static func olderTitle(_ count: Int) -> String { "Older (\(count))" }
 
-    /// The SF Symbol of this summary's badge on the menu bar's mark (U1067),
-    /// and of the window's verdict: a filled shape per tone, so the state
-    /// never reads by colour alone.
+    /// The SF Symbol of this summary's badge on the menu bar's mark (U1067):
+    /// a filled shape per tone, so the state never reads by colour alone.
     public var symbolName: String { Self.badge(tone) }
+
+    /// The window's verdict symbol, the outline the menu bar showed before
+    /// the mark, kept so the window is unchanged.
+    public var verdictSymbolName: String {
+        switch tone {
+        case .reading: return "ellipsis.circle"
+        case .good: return "checkmark.circle"
+        case .working: return "arrow.triangle.2.circlepath"
+        case .needsYou: return "hand.raised"
+        case .problem: return "xmark.octagon"
+        }
+    }
 
     public static func badge(_ tone: Tone) -> String {
         switch tone {

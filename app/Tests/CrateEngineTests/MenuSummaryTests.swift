@@ -198,6 +198,7 @@ final class MenuSummaryTests: XCTestCase {
         XCTAssertEqual(made.sync, "Sync now")
         XCTAssertTrue(made.syncEnabled)
         XCTAssertEqual(made.symbolName, "checkmark.circle.fill")
+        XCTAssertEqual(made.verdictSymbolName, "checkmark.circle")
     }
 
     func testOnlyOldGatesLeaveTheVerdictAllGood() throws {

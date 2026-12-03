@@ -3,7 +3,8 @@
 Cratekit's menu bar app's mark (U1067): a CK monogram on the centre label of a
 vinyl record. `mark.svg` is the one source; every PNG here is rendered from it
 by `scripts/app_art.py render`, and `scripts/app_art.py check` (run by
-`tests/test_app_art.py`) fails when any differs. Never edit a PNG by hand.
+`tests/test_app_art.py`) fails when any image's pixels differ. Never edit a
+PNG by hand.
 
 Geometry, on the 1024 unit square of the `viewBox`, centred on 512, 512:
 
@@ -22,4 +23,5 @@ Geometry, on the 1024 unit square of the `viewBox`, centred on 512, 512:
 
 The renderer reads only the subset this file uses: `rect` with `rx`, `circle`
 filled or stroked, `path` of absolute M, L, H, V, Z and circular A under the
-nonzero rule, `use` with translate and a uniform scale, and `#rrggbb` fills.
+nonzero rule, `use` with translate and a uniform scale, and `#rrggbb` fills,
+and it refuses any other element or attribute rather than draw it wrong.

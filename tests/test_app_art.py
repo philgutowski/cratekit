@@ -129,6 +129,10 @@ def test_a_stray_file_in_the_iconset_is_stale(tmp_path, monkeypatch):
         '<path id="x" d="m 0 0 l 1 1 z"/>',
         '<path id="x" fill-rule="evenodd" d="M 0 0 L 1 1 Z"/>',
         '<ellipse id="x" cx="1" cy="1" rx="1" ry="2"/>',
+        '<path id="x" d="M 0 0 A 10 20 0 0 1 5 5 Z"/>',
+        '<path id="x" d="M 0 0 A 10 10 30 0 1 5 5 Z"/>',
+        '<rect id="x" x="0" y="0" width="9" height="9" rx="2" ry="3"/>',
+        '<circle id="x" cx="5" cy="5" r="5" opacity="0.5"/>',
     ],
 )
 def test_svg_outside_the_subset_is_refused(fragment):
@@ -159,3 +163,70 @@ def test_the_swift_mark_reads_the_name_the_script_writes():
     assert {name.split(art.RETINA)[0].removesuffix(".png") for name in art.MENU_BAR} == {
         "MenuBarMark"
     }
+
+
+def _svg(body: str, view: str = "0 0 1024 1024") -> str:
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view}">'
+        '<defs><path id="p" d="M 0 0 L 9 0 L 9 9 Z"/></defs>' + body + "</svg>"
+    )
+
+
+@pytest.mark.parametrize(
+    "svg",
+    [
+        _svg(
+            '<g id="menubar"><circle cx="5" cy="5" r="5" fill="#000000"/></g>', view="0 0 512 512"
+        ),
+        _svg('<g id="menubar"><use href="#p" transform="scale(2 3)" fill="#000000"/></g>'),
+        _svg('<g id="menubar"><use href="#p" transform="rotate(30)" fill="#000000"/></g>'),
+        _svg('<g id="menubar"><use href="#p" stroke="#000000" fill="#000000"/></g>'),
+        _svg('<g id="menubar" transform="translate(5 5)"><use href="#p" fill="#000000"/></g>'),
+        _svg('<g id="icon"><use href="#p" fill="#000000"/></g>'),
+    ],
+)
+def test_a_mark_drawn_beyond_the_subset_is_refused(svg):
+    with pytest.raises(ValueError):
+        art.layers(svg, "menubar", 18)
+
+
+def test_the_subset_itself_draws():
+    svg = _svg(
+        '<g id="menubar"><use href="#p" transform="translate(5 5) scale(2)" fill="#000000"/></g>'
+    )
+    assert len(art.layers(svg, "menubar", 18)) == 1
+
+
+def test_an_image_compressed_by_another_zlib_is_the_same_image(tmp_path, made):
+    path = art.ART / "MenuBarMark.png"
+    rows = art.image(made[path])[1]
+    other = _with_idat(made[path], zlib.compress(rows, 1))
+    assert other != made[path]
+    target = tmp_path / "MenuBarMark.png"
+    target.write_bytes(other)
+    assert art.same(target, made[path])
+    changed = bytearray(rows)
+    changed[-1] ^= 0xFF
+    target.write_bytes(_with_idat(made[path], zlib.compress(bytes(changed), 9)))
+    assert not art.same(target, made[path])
+    assert not art.same(tmp_path / "absent.png", made[path])
+
+
+def _with_idat(data: bytes, compressed: bytes) -> bytes:
+    """`data` with its image data chunk replaced by `compressed`."""
+    head = data[: data.index(b"IDAT") - 4]
+    end = data[data.index(b"IEND") - 4 :]
+    chunk = struct.pack(">I", len(compressed)) + b"IDAT" + compressed
+    return head + chunk + struct.pack(">I", zlib.crc32(b"IDAT" + compressed)) + end
+
+
+def test_render_leaves_an_image_already_the_same(tmp_path, monkeypatch, made):
+    target = tmp_path / "MenuBarMark.png"
+    rows = art.image(made[art.ART / "MenuBarMark.png"])[1]
+    kept = _with_idat(made[art.ART / "MenuBarMark.png"], zlib.compress(rows, 1))
+    target.write_bytes(kept)
+    monkeypatch.setattr(art, "ICONSET", tmp_path / "AppIcon.iconset")
+    monkeypatch.setattr(art, "ROOT", tmp_path)
+    monkeypatch.setattr(art, "targets", lambda: {target: ("menubar", 18)})
+    assert art.main(["render"]) == 0
+    assert target.read_bytes() == kept
