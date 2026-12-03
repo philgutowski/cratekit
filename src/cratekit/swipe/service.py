@@ -2,7 +2,7 @@
 
 Version 1 of the routes U995 wrote into ``web/contract.json`` beside this file,
 implemented exactly: the pairing exchange, the playlist tree, a deal of tracks
-that have a clip, a clip, a cover, the active taxonomy's genres, a batch of
+that have a clip, a clip, a cover, the active taxonomy's genre folders, a batch of
 answers in, this phone's history and the Mac's status (U1009), read by
 :func:`cratekit.swipe.status.facts`, the function ``crate status``'s glance
 reads, and changing nothing; and since U1010 the counts of what waits at the
@@ -381,11 +381,16 @@ class App:
         return Response(200, found.read_bytes(), _MEDIA.get(found.suffix, "application/octet-stream"))
 
     def _genres(self, **_ignored: Any) -> Response:
-        from cratekit.tagging import suggest
+        from cratekit.swipe import genres
 
-        declared = active_taxonomy.load(self.cfg)
-        genres = [b.display for b in declared.buckets if suggest.suggestable(declared, b.display)]
-        return _reply(200, {"taxonomy": self.cfg.taxonomy.template, "genres": genres})
+        # EVERY GENRE FOLDER A WORD FILES INTO (U1064-b), non electronic ones
+        # included; ``genres`` keeps its shape for an older phone, the words alone.
+        offered = genres.folders(active_taxonomy.load(self.cfg))
+        return _reply(200, {
+            "taxonomy": self.cfg.taxonomy.template,
+            "genres": [one.genre for one in offered],
+            "folders": [one.to_json() for one in offered],
+        })
 
     def _answers(self, *, phone: str, body: bytes, **_ignored: Any) -> Response:
         from cratekit.swipe.cli import _is_genre

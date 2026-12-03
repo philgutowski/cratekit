@@ -157,7 +157,7 @@ class Fake {
     if (match) return route.fulfill({ status: 200, contentType: "audio/wav", body: this.tone ? toneWav(this.toneSeconds ? this.toneSeconds(Number(match[1])) : 12) : silentWav(this.clipBytes) });
     match = url.pathname.match(/^\/api\/v1\/cover\/(\d+)$/);
     if (match) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: cover(match[1]) });
-    if (url.pathname === "/api/v1/genres") return json(200, { version: 1, taxonomy: "house", genres: GENRES });
+    if (url.pathname === "/api/v1/genres") return json(200, this.genresReply || { version: 1, taxonomy: "house", genres: GENRES });
     if (url.pathname === "/api/v1/playlists") {
       if (this.treeDelay) await new Promise((resolve) => setTimeout(resolve, this.treeDelay));
       return json(200, { version: 1, items: [
@@ -2542,6 +2542,42 @@ const scenarios = {
     await send(page);
     await settle(page, fake, 2);
     assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind, a.value]), held);
+    return page;
+  },
+
+  async genre_folders(browser) {
+    // U1064-b: every genre folder by its name, its parent beside it, sending the word that files it.
+    const fake = new Fake();
+    fake.genresReply = { version: 1, taxonomy: "house", genres: ["Deep House", "Techno", "NonElectronic / Pop", "Rock"],
+      folders: [
+        { genre: "Deep House", folder: "Deep House", parent: null },
+        { genre: "Techno", folder: "Techno", parent: null },
+        { genre: "NonElectronic / Pop", folder: "Pop", parent: "NonElectronic" },
+        { genre: "Rock", folder: "Rock", parent: "NonElectronic" },
+      ] };
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    await page.click("#genre-change");
+    await page.waitForSelector("#genre-list button");
+    const shown = () => page.$$eval("#genre-list button", (b) => b.map((x) => [x.textContent, x.dataset.in || "", x.classList.contains("current")]));
+    const own = fake.track(Number(id)).genre;
+    assert.deepEqual(await shown(), [["Deep House", "", own === "Deep House"], ["Techno", "", own === "Techno"],
+      ["Pop", "NonElectronic", false], ["Rock", "NonElectronic", false]], "each folder by its name, a sub with its parent, the track's own marked");
+    const beside = await page.$eval('#genre-list button[data-in]', (b) => getComputedStyle(b, "::after").content);
+    assert.equal(beside, '"NonElectronic"', "the parent is drawn beside the folder's name");
+    await page.click('#genre-list button:text-is("Pop")');
+    assert.equal(await shownId(page), id);
+    const held = (await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind, o.answer.value]);
+    assert.deepEqual(held, [[id, "genre", "NonElectronic / Pop"]], "the folder's word is sent, never its name");
+    await page.click("#genre-change");
+    await page.waitForSelector("#genre-list button.current");
+    assert.deepEqual((await shown()).filter((one) => one[2]).map((one) => one[0]), ["Pop"], "the chosen folder is marked");
+    // An older Mac's reply, genres alone, offers each genre by its word.
+    fake.genresReply = null;
+    await page.click("#screen-genres [data-close]");
+    await page.click("#genre-change");
+    await page.waitForFunction(() => document.querySelectorAll("#genre-list button").length === 5);
+    assert.deepEqual((await shown()).map((one) => one[0]), GENRES);
     return page;
   },
 
