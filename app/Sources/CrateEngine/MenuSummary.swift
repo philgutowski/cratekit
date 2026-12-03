@@ -133,6 +133,14 @@ public struct PhoneFacts: Equatable, Sendable {
 }
 
 extension MenuSummary {
+    /// The action the app's last pass leaves the menu: the backup
+    /// acknowledgment it stopped at. A pass stopped at its landing leaves
+    /// none, since the glance's gate is that landing's one action (U1064).
+    public static func pending(after ending: SyncEnding?) -> [MenuAction] {
+        guard case .some(.atAcknowledgment(_, _, let passRun)) = ending else { return [] }
+        return [MenuAction("Acknowledge the backup...", .acknowledgment(passRun: passRun))]
+    }
+
     /// The summary of what the app knows at `now`. `syncRunning` is the app's
     /// own pass; `pending` is an action the app's last pass left, the backup
     /// acknowledgment, put first.

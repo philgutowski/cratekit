@@ -77,8 +77,9 @@ public enum GatePhase: Equatable, Sendable {
     /// shown again, when an answer was refused because the offer moved.
     case showing(GateScreen, note: String?)
     case answering(GateScreen, option: String, progress: SyncProgress)
-    /// The answer's envelope, as lines; nothing is left to answer here.
-    case answered([MenuLine])
+    /// The answer's envelope, as lines, and what it did in a line or two
+    /// when the result has a plain form (U1064); nothing is left to answer here.
+    case answered([MenuLine], plain: [String])
     case failed(String)
 
     /// The screen this view has shown and may answer, nil in every other phase.
@@ -263,7 +264,7 @@ public final class GateSession: @unchecked Sendable {
                 note: "The answer was refused because the plan moved since it was shown: "
                     + cause.message + ". This is the run's current screen; nothing more was sent.")
         }
-        return .answered(envelopeLines(envelope, status: status))
+        return .answered(envelopeLines(envelope, status: status), plain: GateResult.plain(envelope))
     }
 }
 

@@ -73,11 +73,9 @@ final class StatusModel: ObservableObject {
 
     /// The menu's summary, the app's own pass and its acknowledgment folded in.
     func summary(phones: PhoneFacts, sync: SyncModel) -> MenuSummary {
-        var pending: [MenuAction] = []
-        if case .some(.atAcknowledgment(_, _, let passRun)) = sync.ending {
-            pending.append(MenuAction("Acknowledge the backup...", .acknowledgment(passRun: passRun)))
-        }
-        return MenuSummary.of(state, phones: phones, syncRunning: sync.phase.isRunning, pending: pending)
+        MenuSummary.of(
+            state, phones: phones, syncRunning: sync.phase.isRunning,
+            pending: MenuSummary.pending(after: sync.ending))
     }
     /// Each phone's answers waiting, or why they could not be read: a failed
     /// status call is said, never shown as not read yet.

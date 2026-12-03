@@ -169,7 +169,7 @@ final class GateTests: XCTestCase {
             ["--progress", "json", "run", "decide", shown.runId, shown.name, "apply",
              "--actor", "app", "--expect-digest", try XCTUnwrap(shown.digest), "--continue"])
         XCTAssertEqual(CrateRunner.arguments(for: call).prefix(2), ["--output", "json"])
-        guard case .answered(let lines) = after else { return XCTFail("not answered: \(after)") }
+        guard case .answered(let lines, _) = after else { return XCTFail("not answered: \(after)") }
         XCTAssertFalse(lines.isEmpty)
         // Answered, nothing is left to answer from this view.
         guard case .refused = made.answer("apply", confirmedOn: made.phase.shownScreen) else {
