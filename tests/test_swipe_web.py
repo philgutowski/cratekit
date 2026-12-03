@@ -355,7 +355,7 @@ def test_the_top_controls_are_glass_and_the_cache_moved_for_u1044() -> None:
     The behaviour is held by the browser scenario ``floating_glass``.
     """
     css = (WEB / "app.css").read_text(encoding="utf-8")
-    glass = css.split("\n.source, .icon, .close, .sheet-head h2 {", 1)[1].split("}", 1)[0]
+    glass = css.split("\n.source::before, .icon::before, .close::before, .sheet-head h2::before {", 1)[1].split("}", 1)[0]
     assert "backdrop-filter: blur(" in glass and "background: var(--glass);" in glass
     veil = css.split("\n.topbar::before, .sheet::before {", 1)[1].split("}", 1)[0]
     assert "position: absolute;" in veil and "fixed" not in veil and "pointer-events: none;" in veil
@@ -366,6 +366,22 @@ def test_the_top_controls_are_glass_and_the_cache_moved_for_u1044() -> None:
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 10
+
+
+def test_the_controls_content_carries_no_filter_and_the_cache_moved_for_u1060() -> None:
+    """U1060: the glass is a layer behind each control, never on the element drawing it.
+
+    The behaviour is held by the browser scenarios ``topbar_above_glow`` and ``floating_glass``.
+    """
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    content = css.split("\n.source, .icon, .close, .sheet-head h2 {", 1)[1].split("}", 1)[0]
+    for word in ("filter", "mask", "opacity", "background"):
+        assert word not in content
+    assert "position: relative;" in content and "isolation: isolate;" in content
+    layer = css.split("\n.source::before, .icon::before, .close::before, .sheet-head h2::before {", 1)[1].split("}", 1)[0]
+    assert "position: absolute;" in layer and "z-index: -1;" in layer and "pointer-events: none;" in layer
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', (WEB / "sw.js").read_text(encoding="utf-8")).group(1))
+    assert version >= 19
 
 
 def test_the_frame_takes_the_screen_only_in_an_iphones_home_screen_app() -> None:
