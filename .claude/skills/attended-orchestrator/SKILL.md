@@ -318,7 +318,12 @@ shell wrapper around `claude`. The variable may be unset in the session's shell 
 on another account's folder; set to empty, the worker takes the checkout as
 its config folder and writes its caches and session files there, which
 failed three tests of sitting 116's battery. The `:?` refuses the launch
-when it is empty: then name the account folder this session runs on. The permission mode is `auto`, never a mode
+when it is empty: then name the account folder this session runs on. Read
+which folder that is from the session's own process, `ps eww -o command= -p
+$PPID`: a process that carries no `CLAUDE_CONFIG_DIR` runs on the default
+folder, and its worker is launched with `env -u CLAUDE_CONFIG_DIR` in place
+of the `env CLAUDE_CONFIG_DIR=...` above, as that account's own launcher
+does (sitting 118). The permission mode is `auto`, never a mode
 that bypasses checks, and desktop control is barred, both measured at
 sitting 112. Each run starts with a fresh context and ends when its report
 is written, so a worker never fills up: an order too large for one run is
