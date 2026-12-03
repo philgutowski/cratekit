@@ -1,0 +1,139 @@
+name = "r2297"
+pass_kind = "light"
+
+[[rows]]
+id = "P1_settle_no_reread"
+description = "settled: read launchd once, never again while it still holds the agent, so a bootout settled late refuses as before R-2297"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''    for _read in range(SETTLE_READS):'''
+new = '''    for _read in range(0):'''
+
+[[rows]]
+id = "P2_settle_stops_on_unknown"
+description = "settled: keep reading through unknown, so an unreadable launchd can be waited into absent and the plist removed"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''        if state != LOADED:
+            break'''
+new = '''        if state == NOT_LOADED:
+            break'''
+
+[[rows]]
+id = "P3_settle_no_pause"
+description = "settled: read again with no pause between reads, so the twenty reads pass in a blink"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''        pause(SETTLE_EVERY)
+        state, answer = loaded(label)'''
+new = '''        state, answer = loaded(label)'''
+
+[[rows]]
+id = "P4_pause_no_sleep"
+description = "pause: return at once, so the bound holds no time on real launchd"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''    time.sleep(seconds)'''
+new = '''    time.sleep(0)'''
+
+[[rows]]
+id = "P5_settle_every_zero"
+description = "SETTLE_EVERY: no wait between reads"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''SETTLE_EVERY = 0.25'''
+new = '''SETTLE_EVERY = 0.0'''
+
+[[rows]]
+id = "P6_settle_reads_two"
+description = "SETTLE_READS: two more reads, half a second, too short for launchd"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''SETTLE_READS = 20'''
+new = '''SETTLE_READS = 2'''
+
+[[rows]]
+id = "P7_settle_reads_unbounded"
+description = "SETTLE_READS: a thousand reads, so a bootout that never settles waits minutes before it refuses"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''SETTLE_READS = 20'''
+new = '''SETTLE_READS = 1000'''
+
+[[rows]]
+id = "P8_schedule_boot_out_single_read"
+description = "schedule._boot_out: read once after the bootout, so crate schedule remove refuses a bootout settled late"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''    out = launchctl("bootout", _service())
+    after, check = settled()'''
+new = '''    out = launchctl("bootout", _service())
+    after, check = loaded()'''
+
+[[rows]]
+id = "P9_schedule_failed_load_single_read"
+description = "schedule._install: the failed load's cleanup reads once, so a plist launchd already dropped is kept"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''        after, _after_answer = settled()'''
+new = '''        after, _after_answer = loaded()'''
+
+[[rows]]
+id = "P10_swipe_boot_out_single_read"
+description = "swipe_login._boot_out: read once after the bootout, the R-2297 refusal of crate swipe serve --uninstall"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''    after, check = schedule.settled(LABEL)'''
+new = '''    after, check = schedule.loaded(LABEL)'''
+
+[[rows]]
+id = "P11_swipe_failed_load_single_read"
+description = "swipe_login.install: the failed load's cleanup reads once, so a plist launchd already dropped is kept"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''        if schedule.settled(LABEL)[0] != schedule.NOT_LOADED:'''
+new = '''        if schedule.loaded(LABEL)[0] != schedule.NOT_LOADED:'''
+
+[[rows]]
+id = "P12_swipe_boot_out_ignores_state"
+description = "swipe_login._boot_out: go on whatever launchd reads after the settle, so the plist goes while launchd holds it (existing guard)"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''    if after != schedule.NOT_LOADED:
+        said: schedule.Answer | None = out'''
+new = '''    if False:
+        said: schedule.Answer | None = out'''
+
+[[rows]]
+id = "P13_schedule_boot_out_ignores_state"
+description = "schedule._boot_out: go on whatever launchd reads after the settle (existing guard)"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''    after, check = settled()
+    if after != NOT_LOADED:'''
+new = '''    after, check = settled()
+    if False:'''
+
+[[rows]]
+id = "P14_loaded_unknown_as_absent"
+description = "loaded: read any failed print as not loaded, so unknown is absent (existing guard the settle relies on)"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_swipe_login_item.py"]
+old = '''    if answer.code == NOT_LOADED_CODE:
+        return NOT_LOADED, answer'''
+new = '''    if answer.code != 0:
+        return NOT_LOADED, answer'''

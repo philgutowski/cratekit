@@ -18,6 +18,9 @@ from typing import Any
 import pytest
 
 from cratekit.cli import registry, schedule, sync_night
+
+# Taken before the autouse fixture swaps it, so one test reads the real sleep.
+from cratekit.cli.schedule import pause as real_pause
 from cratekit.core import binaries, config
 from cratekit.core.exit_codes import ExitCode
 from tests._sync_builders import exited
@@ -151,6 +154,8 @@ ALLOWED_IMPORTS = frozenset({
     "__future__", "argparse", "os", "plistlib", "sys", "collections.abc", "dataclasses",
     "pathlib", "typing", "cratekit.cli", "cratekit.cli.output", "cratekit.core",
     "cratekit.core.cause", "cratekit.core.exit_codes",
+    # The settle's pause between reads, which starts no process (R-2297).
+    "time",
 })
 
 #: Attribute names that start a process, refused through any module.
@@ -944,3 +949,87 @@ def test_install_and_show_agree_on_the_environment_shape(mac):
     assert installed["data"]["summary"]["schedule"]["environment"] == (
         shown["data"]["summary"]["schedule"]["environment"]
     )
+
+
+def test_a_remove_whose_bootout_settles_late_removes_the_plist(mac, agents, monkeypatch):
+    """R-2297: launchd answers the bootout before the agent has gone."""
+    drive(["schedule", "install"])
+    waited: list[float] = []
+    monkeypatch.setattr(schedule, "pause", waited.append)
+    lingering = {"prints": 0}
+
+    def late(*args):
+        if args[0] == "bootout":
+            lingering["prints"] = 2
+            mac.calls.append(args)
+            return schedule.Answer(0, "")
+        if args[0] == "print" and lingering["prints"]:
+            lingering["prints"] -= 1
+            if not lingering["prints"]:
+                mac.loaded.pop(schedule.LABEL)
+            mac.calls.append(args)
+            return schedule.Answer(0, "state = running")
+        return mac(*args)
+
+    monkeypatch.setattr(schedule, "launchctl", late)
+
+    envelope = exited(drive(["schedule", "remove"]))
+    assert envelope["outcome"] == "ok"
+    assert not (agents / schedule.PLIST_NAME).exists()
+    assert waited == [schedule.SETTLE_EVERY] * 2
+
+
+def test_a_remove_launchd_never_lets_go_reads_it_to_the_bound(mac, agents, monkeypatch):
+    """R-2297: the bound is the same as the login item's, and then it refuses."""
+    drive(["schedule", "install"])
+    waited: list[float] = []
+    monkeypatch.setattr(schedule, "pause", waited.append)
+    mac.stuck = True
+
+    exited(drive(["schedule", "remove"]), ExitCode.PRECONDITION)
+    assert (agents / schedule.PLIST_NAME).exists()
+    assert len(waited) == schedule.SETTLE_READS
+
+
+def test_the_settle_really_sleeps_for_a_few_seconds_in_all(monkeypatch):
+    """R-2297: the pause is a real sleep, and the bound is seconds, not a blink."""
+    slept: list[float] = []
+    monkeypatch.setattr(schedule.time, "sleep", slept.append)
+    real_pause(0.5)
+    assert slept == [0.5]
+    assert 0.1 <= schedule.SETTLE_EVERY and 2 <= schedule.SETTLE_EVERY * schedule.SETTLE_READS <= 5
+
+
+def test_a_failed_load_whose_bootout_settles_late_removes_the_plist(mac, agents, monkeypatch):
+    """R-2297: the failed load's cleanup reads its bootout through the settle too."""
+    waited: list[float] = []
+    monkeypatch.setattr(schedule, "pause", waited.append)
+    lingering = {"prints": 0, "bootstrapped": False}
+
+    def late(*args):
+        if args[0] == "bootstrap":
+            lingering["bootstrapped"] = True
+            return mac(*args)
+        if args[0] == "print" and lingering["bootstrapped"]:
+            # The read back after the load answers what nobody can read.
+            lingering["bootstrapped"] = False
+            mac.calls.append(args)
+            return schedule.Answer(5, "Input/output error")
+        if args[0] == "bootout":
+            lingering["prints"] = 2
+            mac.calls.append(args)
+            return schedule.Answer(0, "")
+        if args[0] == "print" and lingering["prints"]:
+            lingering["prints"] -= 1
+            if not lingering["prints"]:
+                mac.loaded.pop(schedule.LABEL)
+            mac.calls.append(args)
+            return schedule.Answer(0, "state = running")
+        return mac(*args)
+
+    monkeypatch.setattr(schedule, "launchctl", late)
+
+    envelope = exited(drive(["schedule", "install"]), ExitCode.PRECONDITION)
+    assert "so nothing is installed" in envelope["cause"]["message"]
+    assert not (agents / schedule.PLIST_NAME).exists()
+    assert waited == [schedule.SETTLE_EVERY] * 2

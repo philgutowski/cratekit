@@ -45,8 +45,8 @@ struct SwipeMenuView: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        MenuLinesView(lines: ServiceMenu.lines(model.state.service))
-        ForEach(ServiceMenu.actions(model.state.service), id: \.self) { action in
+        MenuLinesView(lines: ServiceMenu.lines(model.state.service, down: model.state.serviceDown))
+        ForEach(ServiceMenu.actions(model.state.service, down: model.state.serviceDown), id: \.self) { action in
             switch action {
             case .install:
                 Button("Install the swipe service") { Task { await model.install() } }

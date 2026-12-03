@@ -297,7 +297,7 @@ def _state_read(what: str) -> str:
 def _boot_out(what: str) -> None:
     """Boot the agent out, going on only once launchd reads it absent."""
     out = schedule.launchctl("bootout", schedule._service(LABEL))
-    after, check = schedule.loaded(LABEL)
+    after, check = schedule.settled(LABEL)
     if after != schedule.NOT_LOADED:
         said: schedule.Answer | None = out
         if out.ok:
@@ -380,7 +380,7 @@ def install(ctx: Context) -> Envelope:
         failed = answer if not answer.ok else check
         # Nothing half installed: the plist goes only once launchd reads it absent.
         schedule.launchctl("bootout", schedule._service(LABEL))
-        if schedule.loaded(LABEL)[0] != schedule.NOT_LOADED:
+        if schedule.settled(LABEL)[0] != schedule.NOT_LOADED:
             raise _launchctl_failed(
                 "the login item could not be loaded, and launchd may still hold it, so its "
                 "plist is kept; crate swipe serve --uninstall takes it away", failed)
