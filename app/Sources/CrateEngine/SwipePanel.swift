@@ -142,7 +142,7 @@ public actor SwipePanel {
         var install = true
         if case .failure(let problem) = SwipeVerbs.data(await call(SwipeVerbs.uninstall), verb: "swipe serve --uninstall") {
             keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
-            install = state.service.value?.loaded == "not loaded"
+            install = false
             if !install { state.actionProblem = problem.message }
         }
         if install {
