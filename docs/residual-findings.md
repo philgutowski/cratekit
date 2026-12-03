@@ -3670,3 +3670,27 @@ Ledger only.
 **Measured cost.** Not driven. The reviewer read the drawing handler as correct; the card's attended check on the Mac reads the icon in both appearances, which would show a wrong badge at once.
 
 **Closes when:** a Swift test reads the composed image's bitmap and finds the ring clear and the badge's pixels in the corner, or the attended check reads it right. Ledger only.
+
+---
+
+## R-2529. The night pass's connection check does not bound a name lookup, so an offline refusal can come a round past its two minutes
+
+**Found:** at the review of #1361, U1069, 2026-12-03.
+
+**The mechanism.** `preflight.connects` gives `socket.create_connection` a three second timeout, which bounds the connect but not the resolver's lookup before it. A round probes three hosts in turn, so a resolver that stalls after wake makes a round slower than the five second pause, and a round begun just before the deadline finishes after it.
+
+**Measured cost.** Driven with a stand in `getaddrinfo` that sleeps two seconds and then fails: `connects` returned False after 2.0 s against a 0.5 s timeout. Time only: an offline firing holds no lock and opens no budget while it waits. A slow macOS resolver after a real wake was not driven.
+
+**Closes when:** each round's lookups are bounded by a deadline of their own (a lookup on a worker thread joined with a timeout), or the guide names the bound as about two minutes plus one round. Ledger only: maintainer facing, no data, no false report.
+
+---
+
+## R-2530. A refusal kept over a stopped pass is shown by the menu bar as the reason that pass stopped
+
+**Found:** at the review of #1361, U1069, 2026-12-03.
+
+**The mechanism.** `_refused` keeps an owed record whole and puts the refused firing's words in front of its line. The record's `outcome` stays `stopped`, so `MenuSummary.nightAction` titles it `Night pass stopped:` with the first clause's cause, which is now the refusal's. A pass stopped on the night's budget, then refused offline, reads `Night pass stopped: no internet at 03:00, no calls`.
+
+**Measured cost.** Driven in a scratch test at the review: the record's line and outcome as above; the Swift app was not run. The pass still continues at the next firing, and `--last` and doctor say both the refusal and `still owed`. The shape predates U1069 for every refusal kept over an owed record (U982); U1069 adds one instance.
+
+**Closes when:** the menu reads `firing.outcome` for the verb when the top outcome is owed, or the line keeps the owed pass's cause first. Ledger only: the words are true of the latest firing and nothing is lost.
