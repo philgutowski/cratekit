@@ -3351,3 +3351,68 @@ wrongly; the word sent files the track where the person chose.
 **Closes when:** the deal item or the genres reply says which folder a track's
 genre files into, and the sheet marks that folder and labels the card with the
 folder's name. Ledger only.
+
+---
+
+## R-2506. Sift holds the heart on a favourite that a swipe up still fills in, a Pink row outside All Favorites or one with no month
+
+**Found:** at the review of #1351, U1063, 2026-12-03.
+
+**The mechanism.** The deal's `favorite` reads a favourite as `sync favorites`
+does, Pink or a live member of All Favorites (`swipe/deal_cli.py`
+`favourites`), while a swipe up plans nothing only for a row already in All
+Favorites and filed in a dated playlist beside it (`favorites/add.py`
+`plan_dated`). A Pink row outside All Favorites, or a row in All Favorites
+with no month, shows the held heart and a swipe up still places it, add only,
+at the gated apply.
+
+**Measured cost.** Driven by the review on the swipe apply fixture: row 3, in
+All Favorites with no month, deals held and plans a new month; a row made Pink
+by hand deals held and plans All Favorites, its month and its genre's
+Favorites. The write is the ordinary favourite placement the next `sync
+favorites` would make anyway; GUIDE says so. The producer, a hand drag or a
+Pink colour set in rekordbox, was not driven.
+
+**Closes when:** the phone is told the difference, or Phillip decides the held
+heart means fully placed. Ledger only: nothing is lost or written that a
+person did not ask for.
+
+---
+
+## R-2507. The repair rows test of an id above the inode bound fails on a container whose temporary files take inodes under two million
+
+**Found:** at the battery of #1351, U1063, 2026-12-03.
+
+**The mechanism.** `tests/test_repair_rows.py::test_an_id_above_the_bound_that_is_the_files_inode_is_not_random`
+stores a fresh temporary file's own inode as the row's id and expects it to
+read as above the fixture's bound of 2,000,000. On ext4 an inode is whatever
+the filesystem hands out, so the test passes only while fresh files take
+inodes over that number.
+
+**Measured cost.** On this cloud container every temporary location gave
+inodes near 650,000 to 690,000 by 02:00 UTC, and the test failed alone at
+main's 718164c1e and on the branch; it passed in the baselines at 3eed2a8d0
+and 951b84387, measured when the inodes ran higher. So `cloud_battery.py
+compare` can name it newly failing on a branch that touches nothing it reads.
+No user pays.
+
+**Closes when:** the test builds its file's inode into the fixture's bound,
+or sets the bound under the inode it reads. Ledger only, maintainer facing.
+
+---
+
+## R-2508. A favourite given by Sift's swipe up gesture never shows the held heart, only a press of the button does
+
+**Found:** at the review of #1351, U1063, 2026-12-03.
+
+**The mechanism.** `app.js` holds the heart at once only in the button's
+click handler, where the card flies off after; a swipe up answers as the card
+leaves and the next track is drawn, so the held state is never shown for it.
+The brief left the stamp and the gesture unchanged.
+
+**Measured cost.** Driven by the review with an observer on the button: a
+swipe up leaves it plain while the favourite reaches the outbox. Nothing is
+lost; the card's own stamp names the answer before it is let go.
+
+**Closes when:** a later Sift card wants the heart to flash on the gesture
+too. Ledger only.
