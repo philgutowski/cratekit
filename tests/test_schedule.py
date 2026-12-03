@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from cratekit.cli import registry, schedule, sync_night
+
 # Taken before the autouse fixture swaps it, so one test reads the real sleep.
 from cratekit.cli.schedule import pause as real_pause
 from cratekit.core import binaries, config
