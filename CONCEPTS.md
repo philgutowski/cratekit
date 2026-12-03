@@ -1050,8 +1050,8 @@ BPM column, a grid or a tempo tag. A title with no head is **stamped** (U342):
 given the naming engine's head of rekordbox's key and tempo before the whole
 title, both halves or none. Its scope is a landing by default; `--library`
 (U1018) takes every active row of the collection, for a title audit of the
-whole library, and gives rekordbox's vocal level to a row whose file carries
-none (U1031).
+whole library, and gives rekordbox's vocal level to a row whose file, inside
+the library root, carries none (U1031).
 
 *Avoid:* adoption, `crate adopt`, which takes a library's playlists over; and
 re-stamping, which is `analyze restamp`'s energy tag alone.

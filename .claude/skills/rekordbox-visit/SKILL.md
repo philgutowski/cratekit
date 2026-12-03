@@ -434,7 +434,8 @@ so report it. The visit adopts over its landing only;
 `crate analyze adopt --library` (U1018) is the same verb over every analysed
 title in the collection, for a title audit of the whole library that Phillip asks for, never
 a step of this visit; it also gives rekordbox's vocal level to each row whose
-file carries none, the `no-level` rows `crate audit vocals` lists (U1031). Over INBOX / Analyze, an intake tree that cannot be read
+file, inside the library root, carries none, the `no-level` rows `crate audit
+vocals` names `read` (U1031). Over INBOX / Analyze, an intake tree that cannot be read
 refuses before the gate with its own reason: stop and report it. An exit with `analyze-adopt-unwritten`
 means the named files did not take what was planned, each named with what its
 row kept (its old title, or its old vocal level and no new `vox`), and the

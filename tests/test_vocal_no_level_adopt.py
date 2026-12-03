@@ -218,3 +218,100 @@ def test_the_audit_names_the_level_adopt_writes_at_the_strength_floor(heard, flo
         named = {row.content_id: row for row in va.audit(moved, db, {}).rows}[charlie]
 
     assert (written, named.rekordbox_level, named.reading) == (str(level), level, rc.READ)
+
+
+# 4. What review round one drove
+
+
+def _outside_root(cfg):
+    """Charlie's file moved beside the root and reached by a prefix rule, as rekordbox's
+    sampler presets are (U956); the config that maps it."""
+    import shutil
+
+    from cratekit.core.config import PrefixMapping
+
+    charlie = _id(cfg, "Charlie")
+    source = _file(cfg, "Charlie")
+    sampler = cfg.library.root.parent / "Sampler"
+    sampler.mkdir()
+    shutil.move(str(source), str(sampler / source.name))
+    _query(cfg, "UPDATE djmdContent SET FolderPath = ? WHERE ID = ?",
+           "/Users/someone/Sampler/" + source.name, charlie)
+    rule = PrefixMapping(from_prefix="/Users/someone/Sampler", to_prefix=str(sampler))
+    return charlie, replace(cfg, library=replace(cfg.library, location_prefix_map=(rule,)))
+
+
+def test_a_file_outside_the_root_is_never_promised_a_level_adopt_leaves(heard):
+    charlie, mapped = _outside_root(heard)
+
+    with rb_writer.read_only_copy(mapped.library.db_path, cfg=mapped) as db:
+        found = va.audit(mapped, db, {})
+    row = {one.content_id: one for one in found.rows}[charlie]
+    with plan_handle(mapped, library=True) as plan:
+        item = {one.content_id: one for one in plan.items}[charlie]
+
+    assert (row.kind, row.reading, row.rekordbox_level) == (va.NO_LEVEL, va.OUTSIDE_ROOT, 30)
+    said = va.describe(row, found.cut)
+    assert "outside the library root" in said and "--library gives it" not in said
+    assert (item.vocal.action, item.vocal.writes) == (head_vocal.FILE_UNREAD, False)
+    assert va.no_level_readings(found.rows)[va.OUTSIDE_ROOT] == 1
+
+
+def _no_level_unreadable(cfg, stem: str) -> None:
+    """The file's bytes spoiled, so its tags cannot be read."""
+    _file(cfg, stem).write_bytes(b"not audio at all" * 64)
+
+
+def test_an_unreadable_file_under_the_library_is_named_never_a_crash(heard):
+    cfg = heard
+    _no_level_unreadable(cfg, "Charlie")
+    with plan_handle(cfg, library=True) as plan:
+        charlie = {item.content_id: item.vocal for item in plan.items}[_id(cfg, "Charlie")]
+    assert (charlie.action, charlie.writes) == (head_vocal.FILE_UNREAD, False)
+
+
+def test_a_row_naming_no_file_under_the_library_is_named_never_a_crash(heard):
+    cfg = heard
+    _query(cfg, "UPDATE djmdContent SET FolderPath = '' WHERE ID = ?", _id(cfg, "Charlie"))
+    with plan_handle(cfg, library=True) as plan:
+        charlie = {item.content_id: item.vocal for item in plan.items}[_id(cfg, "Charlie")]
+    assert (charlie.action, charlie.writes) == (head_vocal.FILE_UNREAD, False)
+
+
+def test_a_share_that_is_not_whole_is_rounded_as_adopt_rounds_it(heard):
+    """Two frames of three heard: 66.7 percent, named and written as 67."""
+    cfg = heard
+    _two_ex(cfg, "Charlie").write_bytes(extended(pvdi(bytes([1, 1, 0]))))
+    charlie = _id(cfg, "Charlie")
+    with plan_handle(cfg, library=True) as plan:
+        written = {item.content_id: item.vocal for item in plan.items}[charlie].new_voxlevel
+    _, envelope = drive(AUDIT)
+    assert written == "67"
+    assert "vocals on 67 percent" in _checks(envelope)[f"{va.NO_LEVEL}.{charlie}"]["detail"]
+
+
+def test_a_level_between_the_two_cuts_is_held_to_rekordbox_s(heard):
+    """The model's cut here is 12 and rekordbox's 10: 11 clears rekordbox's alone."""
+    cfg = heard
+    _two_ex(cfg, "Charlie").write_bytes(extended(pvdi(bytes([1] * 11 + [0] * 89))))
+    _, envelope = drive(AUDIT)
+    assert float(envelope["data"]["summary"]["cut"]) > 11
+    detail = _checks(envelope)[f"{va.NO_LEVEL}.{_id(cfg, 'Charlie')}"]["detail"]
+    assert "11 percent of it, which clears rekordbox's cut of 10" in detail
+
+
+def test_the_gate_counts_every_file_left_with_its_own_level(heard):
+    cfg = heard
+    for stem in ("Bravo", "Echo"):
+        assert tags.write_tags(_file(cfg, stem), {"voxlevel": "7"})
+    with plan_handle(cfg, library=True) as plan:
+        carried = sum(1 for item in plan.items if item.vocal.action == head_vocal.LEVEL_CARRIED)
+        counted = plan.changes["vocal"]["level_carried"]
+    assert carried == counted == 3  # Alpha, Bravo, Echo
+
+
+def test_an_analysis_path_that_climbs_out_is_unreadable_never_missing(heard):
+    from types import SimpleNamespace
+
+    reading = rc.row_vocal(heard, SimpleNamespace(AnalysisDataPath="/PIONEER/../../x.DAT"))
+    assert reading.state == rc.UNREADABLE and "climbs out" in reading.why

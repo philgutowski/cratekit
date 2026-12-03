@@ -100,7 +100,7 @@ def build(parser, entry) -> None:
         help=(
             "adopt rekordbox's key and tempo on every analysed row of the collection, "
             "for a title audit of the whole library, and rekordbox's vocal level on a "
-            "row whose file carries none"
+            "row whose file, inside the library root, carries none"
         ),
     )
     parser.add_argument(
