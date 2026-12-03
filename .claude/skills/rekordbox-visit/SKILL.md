@@ -395,7 +395,7 @@ reading reads: `read`, `absent`, `missing` or `unreadable`. Every analysed
 row whose `rekordbox_vocal.state` in `data.summary.items` is `absent`,
 `missing` or `unreadable` is named in the sitting record, by its title and
 that state. It never stops the visit and never holds the adopt or the
-clear, since nothing reads the value until U973.
+clear; the adopt below takes every `read` row's reading (U973).
 
 On done, give every title that differs rekordbox's key and tempo, and every
 title with no head one built from them (`stamped`, U342), before the clear,
@@ -406,9 +406,12 @@ while the rows are still in INBOX / Analyze:
 It needs the backup acknowledgment, which the session mints with `crate
 session ack --as session` as CLAUDE.md's backup acknowledgment rule says, the
 clear below reading the same one, and stops at its own gate, `analyze.adopt.confirm`, listing every row before and after with
-its key relation and tempo. It writes the row's title in the database and the
-file's title tag and key tag, and never the Key or BPM columns, a grid or a
-file name. That gate is a database write, so it is answered by CLAUDE.md's
+its key relation and tempo, and its vocal level before and after and whether
+it gains `vox` (U973). It writes the row's title in the database and the
+file's title tag and key tag; on a row rekordbox read with Vocal on, the
+file's `voxlevel` and a `voxdetector` of `rekordbox`, and the `vox` My Tag
+where the level reaches rekordbox's cut, 10 by default; never the Key or BPM
+columns, a grid, a vocal gender or a file name. That gate is a database write, so it is answered by CLAUDE.md's
 rehearsal rule as the clear's is, with one difference: **the rehearsal stops
 at the gate and never goes past it**, since the copy's rows name the real
 files and an apply on the copy would write their tags. The rehearsed digest
@@ -431,9 +434,16 @@ so report it. The visit adopts over its landing only;
 title in the collection, for a title audit of the whole library that Phillip asks for, never
 a step of this visit. Over INBOX / Analyze, an intake tree that cannot be read
 refuses before the gate with its own reason: stop and report it. An exit with `analyze-adopt-unwritten`
-means the named files could not take their new title, their rows kept the old
-one, and the rest landed, with every row left still named in the warnings:
-report them and go on to the clear. **The clear's
+means the named files did not take what was planned, each named with what its
+row kept (its old title, or its old vocal level and no new `vox`), and the
+rest landed, with every row left still named in the warnings:
+report them and go on to the clear. The vocal half's warnings go in the
+sitting record as they read: `adopt-vocal-unread` names the rows with no
+reading and their state, `adopt-vox-under-cut` the rows tagged `vox` that
+keep it under the cut, `adopt-vox-not-gained` the rows that clear it and why
+none gained it, and `adopt-vox-to-file` the rows that gained `vox` and wait on
+`crate route resort` for their genre folder's `with vox`, which the sync
+pass's closing report names. **The clear's
 rehearsal copy is taken after the live adopt**, since the clear's digest covers
 each row's title and a copy taken before it rehearses the old titles. Then
 take the analysed rows out of the playlist:
@@ -479,6 +489,7 @@ runs in the order they ran and the Analysis Mode the last OK set; both
 processes confirmed gone; `crate analyze check`'s verdict, grids, key
 agreement and the titles that differ; the rows with no vocal reading, each
 with its state; `crate analyze adopt`'s rehearsed and
-live digests, the rows written and the rows left; the clear's rehearsed and
+live digests, the rows written, the vocal levels written and the rows that
+gained `vox`, and the rows left; the clear's rehearsed and
 live digests and what it read back. A
 visit that stopped records where and what the screen or the verb said.

@@ -23,7 +23,7 @@ from typing import Any
 
 from cratekit.cli import output
 from cratekit.cli.output import Envelope, confirm_gate, digest_of, load_config
-from cratekit.core import analysis_store, config, locations, rb_writer, session, tags
+from cratekit.core import analysis_store, config, locations, rb_writer, routing, session, tags
 from cratekit.core.cause import Cause, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.write import routing_pass, trees
@@ -59,6 +59,36 @@ DEFAULT_VOCAL_THRESHOLD = 12.0
 
 STATE_KEY_VOCAL_CALIBRATION = "vocal_calibration"
 
+#: The detector a level rekordbox scored names in ``voxdetector``, and the one
+#: answer to whether a level clears the cut for its detector (U973), handed on
+#: here so a feature package asks the vocals verb rather than the core.
+DETECTOR_REKORDBOX = routing.DETECTOR_REKORDBOX
+clears_vocal_cut = routing.clears_vocal_cut
+
+
+def read_vocal_level(path: Path) -> tuple[int | None, str | None]:
+    """The file's ``voxlevel`` and what scored it, through one container open (U973).
+
+    A level that is not a whole number is None, as :func:`tags.read_vox_from_file`
+    reads it; no ``voxdetector`` is None, a level the model scored.
+    """
+    values = tags.read_tags(path, ("voxlevel", "voxdetector"))
+    level = tags.whole_number(values["voxlevel"], field="voxlevel", path=path)
+    return level, values["voxdetector"]
+
+
+def mark_model_scored(path: Path) -> bool:
+    """Take ``voxdetector`` off a file whose level the model has just written (U973)."""
+    return tags.clear_tags(path, ("voxdetector",))
+
+
+def with_rekordbox(cfg: config.Config, model: float | None) -> float | None:
+    """The model's cut carrying rekordbox's beside it, from the settings (U973); None stays None."""
+    if model is None:
+        return None
+    return routing.VocalCut(model, rekordbox=cfg.analysis.rekordbox_vocal_cut)
+
+
 #: A person's two vocals answers, as the phone sends them (U999).
 HAND_YES = "yes"
 HAND_NO = "no"
@@ -75,7 +105,12 @@ class HandAnswers(dict):
 
 
 def vocal_tag_values(
-    voxlevel: int | None, voxgender: str | None, cut: float, hand: str | None = None
+    voxlevel: int | None,
+    voxgender: str | None,
+    cut: float,
+    hand: str | None = None,
+    *,
+    detector: str | None = None,
 ) -> list[str]:
     """The My Tag values a track should carry: the one answer to whether it has vocals.
 
@@ -83,11 +118,12 @@ def vocal_tag_values(
     ``yes`` gives ``vox`` whatever the score, a hand ``no`` gives none of the
     three. With no hand answer, nothing below the with-vox cut. Gender stays the
     model's, read only for a with-vox track, so a gendered value always comes
-    with vox. Any other hand value is no hand answer.
+    with vox. Any other hand value is no hand answer. The level is held to its
+    ``detector``'s cut by :func:`clears_vocal_cut` (U973).
     """
     if hand == HAND_NO:
         return []
-    if hand != HAND_YES and (voxlevel is None or voxlevel < cut):
+    if hand != HAND_YES and not clears_vocal_cut(voxlevel, detector, cut):
         return []
     values = [VALUE_VOX]
     if voxgender == "M":
@@ -102,13 +138,16 @@ def vocal_cut(cfg: config.Config) -> float:
     was fitted. An unreadable file refuses in :func:`load_vocal_threshold`.
     """
     threshold = load_vocal_threshold(cfg)
-    return DEFAULT_VOCAL_THRESHOLD if threshold is None else threshold
+    if threshold is None:
+        return with_rekordbox(cfg, DEFAULT_VOCAL_THRESHOLD)
+    return threshold
 
 
 def load_vocal_threshold(cfg: config.Config) -> float | None:
-    """The fitted with-vox cut from :func:`load_vocal_calibration`, or None."""
+    """The fitted with-vox cut from :func:`load_vocal_calibration`, or None, carrying
+    rekordbox's cut beside it (U973)."""
     record = load_vocal_calibration(cfg)
-    return None if record is None else record["threshold"]
+    return None if record is None else with_rekordbox(cfg, record["threshold"])
 
 
 def load_vocal_calibration(cfg: config.Config) -> dict[str, Any] | None:
@@ -353,8 +392,9 @@ def _plan_from(
         answer = hand.get(str(row.content_id))
         if answer not in (HAND_YES, HAND_NO):
             answer = None
+        level, detector = read_vocal_level(path)
         values = vocal_tag_values(
-            tags.read_vox_from_file(path), tags.read_voxgender_from_file(path), cut, answer
+            level, tags.read_voxgender_from_file(path), cut, answer, detector=detector
         )
         taken_off = withheld.get(str(row.content_id), frozenset())
         values = [value for value in values if value not in taken_off]
@@ -471,6 +511,10 @@ def _record_mytags_commit(
         ),
         cfg,
     )
+
+
+#: The vocals verb's commit record, for a verb that writes ``vox`` in its own commit (U973).
+record_mytags_commit = _record_mytags_commit
 
 
 def commit_vocal_tags(

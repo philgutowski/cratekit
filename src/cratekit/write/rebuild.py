@@ -124,9 +124,11 @@ class Truth:
     #: The second genre folder's word (U340), filed beside the genre's own by
     #: :func:`cratekit.core.routing.second_bucket`.
     second_genre: str | None = None
+    #: What scored ``voxlevel`` (U973): ``rekordbox``, or None for the model.
+    voxdetector: str | None = None
 
 
-_TRUTH_FIELDS = ("genre", "energylevel", "voxlevel", "secondgenre")
+_TRUTH_FIELDS = ("genre", "energylevel", "voxlevel", "secondgenre", "voxdetector")
 
 
 def read_truth(path: Path) -> Truth:
@@ -143,6 +145,7 @@ def read_truth(path: Path) -> Truth:
         energy=tags.whole_number(values["energylevel"], field="energylevel", path=path),
         voxlevel=tags.whole_number(values["voxlevel"], field="voxlevel", path=path),
         second_genre=values["secondgenre"],
+        voxdetector=values["voxdetector"],
     )
 
 
@@ -243,7 +246,7 @@ def derive_from_taxonomy(
             if vocal_threshold is not None and (
                 carries_vox(entry.location)
                 if carries_vox is not None
-                else routing.routes_with_vox(entry.voxlevel, vocal_threshold)
+                else routing.routes_with_vox(entry.voxlevel, vocal_threshold, entry.voxdetector)
             ):
                 out.extend(
                     DeclaredPlacement(entry.location, bucket_id, sub_class.id)

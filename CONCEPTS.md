@@ -879,7 +879,16 @@ each strength 1 to 4. It reads `read`, `absent` (analysed with Vocal off),
 `missing` (no `.2EX`) or `unreadable` (off the layout measured on 7.2.x in a field
 whose value was measured). The check's json items carry it beside the file's
 `voxlevel` and its `vox` My Tag; its default output counts the rows in one line.
-A report only: it never moves the check's verdict.
+It never moves the check's verdict. `crate analyze adopt` takes a `read` row's
+reading into its file (U973): see vocal detector.
+
+### Vocal detector
+What scored a file's `voxlevel`, in its `voxdetector` tag (U973): `rekordbox`
+for the percent of frames at or above `analysis.rekordbox_vocal_strength` that
+`analyze adopt` writes from the rekordbox vocal reading, absent for Cratekit's
+model. A level is held to its detector's cut, `analysis.rekordbox_vocal_cut` for
+rekordbox's and the calibrated cut for the model's, by one answer every reader
+asks (`metadata_cli.clears_vocal_cut`).
 
 ### Pending register
 `tests/_pending.py`: the one declaration of guards whose subject does not exist

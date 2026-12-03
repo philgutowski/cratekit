@@ -24,6 +24,14 @@ analyze adopt`. The tempo is measured for the drift, which marks a track whose
 tempo moves so rekordbox analyses it as such, and is never written. Energy is
 what the routing verbs read when they decide where a track belongs.
 
+The vocal score is the model's until the visit. When rekordbox analyses a track
+with Vocal on, `crate analyze adopt` writes rekordbox's own reading in its place,
+the percent of frames rekordbox heard a voice in, with a `voxdetector` tag
+saying `rekordbox` scored it, and gives the track the `vox` My Tag when that
+percent reaches `analysis.rekordbox_vocal_cut` (10 by default). Every verb holds
+such a level to that cut and the model's levels to the model's, so the two
+never meet one number.
+
 ```bash
 crate analyze run /path/to/staging
 ```
@@ -133,7 +141,9 @@ not a number, is refused with nothing written. This one does write: it records
 the cut as set by hand with the date, reports the cut it replaced, and leaves the
 energy calibration alone. It takes no folder, because fitting and setting in one
 call would leave you guessing which one won. A later calibrate over a folder
-replaces the hand cut and says so in its report.
+replaces the hand cut and says so in its report. This is the model's cut: a
+level rekordbox scored is held to `analysis.rekordbox_vocal_cut` in the
+settings, and a calibration fits only the model's levels.
 
 ## Validate asks a different question from calibrate
 

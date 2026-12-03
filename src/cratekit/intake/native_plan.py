@@ -280,8 +280,8 @@ def _vox_plan(
         if row.action != ADD:
             scored.append(row)
             continue
-        level = tags.read_vox_from_file(row.source)
-        values = metadata_cli.vocal_tag_values(level, None, cut)
+        level, detector = metadata_cli.read_vocal_level(row.source)
+        values = metadata_cli.vocal_tag_values(level, None, cut, detector=detector)
         scored.append(replace(row, voxlevel=level, vox=metadata_cli.VALUE_VOX in values))
     return scored, cut, ""
 

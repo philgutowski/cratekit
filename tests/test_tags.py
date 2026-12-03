@@ -45,6 +45,7 @@ ALL_FIELDS = {
     "voxlevel": 55,
     "voxgender": "F",
     "voxgenderconf": 80,
+    "voxdetector": "rekordbox",
     "isrc": "ZZ0000000001",
     "album": "Probe Album",
     "date": "2021-03-05",

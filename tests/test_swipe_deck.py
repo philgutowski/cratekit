@@ -355,14 +355,15 @@ def _set_location(library, content_id, location):
 @pytest.mark.parametrize(("above", "said"), [(0, "yes"), (-1, "no")])
 def test_the_model_vocals_answer_is_the_files_level_against_the_cut(
         library, monkeypatch, above, said):
-    from cratekit.swipe import deal_cli
     from cratekit.write.metadata_cli import vocal_cut
 
     track = library.library.root / "Music" / "a.flac"
     track.write_bytes(b"synthesized")
     _set_location(library, "2", str(track))
     cut = vocal_cut(library)
-    monkeypatch.setattr(deal_cli.tags, "read_vox_from_file", lambda path: int(cut) + above)
+    from cratekit.write import metadata_cli
+
+    monkeypatch.setattr(metadata_cli, "read_vocal_level", lambda path: (int(cut) + above, None))
     code, out, err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
     assert code == int(ExitCode.OK), err or out
     assert json.loads(out)["data"]["items"][0]["vocals"] == said

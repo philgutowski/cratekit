@@ -92,6 +92,7 @@ def classify(
     resolved: bool,
     cut: float,
     readable: bool = True,
+    detector: str | None = None,
 ) -> str:
     """The kind of one row, pure: the tagger's answer against the tag it carries.
 
@@ -105,7 +106,9 @@ def classify(
         return FILE_UNREADABLE
     if hand is None and level is None:
         return NO_LEVEL
-    wants = metadata_cli.VALUE_VOX in metadata_cli.vocal_tag_values(level, None, cut, hand)
+    wants = metadata_cli.VALUE_VOX in metadata_cli.vocal_tag_values(
+        level, None, cut, hand, detector=detector
+    )
     if wants == tagged:
         return AGREES
     if hand is not None:
@@ -133,7 +136,9 @@ def audit(cfg: config.Config, db: Any, hand: Mapping[str, str]) -> VocalAudit:
         path = paths.get(content_id)
         readable = path is None or _readable(path)
         # The tagger's own read of the level, so the two never parse it apart.
-        level = tags.read_vox_from_file(path) if path is not None and readable else None
+        level, detector = (
+            metadata_cli.read_vocal_level(path) if path is not None and readable else (None, None)
+        )
         answer = hand.get(content_id)
         tagged = content_id in carrying
         rows.append(
@@ -143,7 +148,7 @@ def audit(cfg: config.Config, db: Any, hand: Mapping[str, str]) -> VocalAudit:
                 title=str(getattr(content, "Title", "") or ""),
                 kind=classify(
                     level=level, tagged=tagged, hand=answer, resolved=path is not None,
-                    cut=cut, readable=readable,
+                    cut=cut, readable=readable, detector=detector,
                 ),
                 level=level,
                 tagged=tagged,
