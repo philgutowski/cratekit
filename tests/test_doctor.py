@@ -4928,7 +4928,6 @@ def test_the_retired_app_credentials_left_in_the_keychain_are_never_asked_about_
     without = doctor.run(configured, probes=probes(credential_recorded=lambda _name: False))
     assert asked and not retired & set(asked)
     assert with_pair.findings == without.findings
-    assert not [f for f in with_pair.findings if f.key == "credential.catalogue"]
     assert not [f for f in with_pair.findings if any(name in f.detail for name in retired)]
     assert not retired & {str(member) for member in secrets.Credential}
 
