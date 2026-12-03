@@ -67,7 +67,7 @@ struct DetailView: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Label(summary.verdict, systemImage: summary.symbolName)
+                    Label(summary.verdict, systemImage: summary.verdictSymbolName)
                         .font(.title2)
                         .foregroundStyle(colour(summary.tone))
                     ForEach(blocks) { block in

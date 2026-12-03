@@ -1,0 +1,432 @@
+{
+  "name": "u1067",
+  "pass_kind": "light",
+  "branch": "cloud/1360-the-menu-bar-app-s-mark-is-a-ck",
+  "head": "419d2bd66",
+  "when": "2026-12-03 08:31 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 25872,
+  "baseline_exit": 1,
+  "pytest_runs": 15,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 176,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-03 08:20 UTC for commit `419d2bd66d86`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 1,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to scripts/app_art.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "scripts/app_art.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "f60261adb32d28d6",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 25872,
+    "baseline_collected": 25872,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "M1_ring_hole",
+      "description": "Ring.spans: fill every stroked circle as a disc, so the grooves and the rim lose their hole",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "838adb3b373aa8c9",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_every_committed_image_rebuilds_from_the_svg_byte_for_byte"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if abs(dy) >= self.inner:",
+      "new": "        if True:"
+    },
+    {
+      "id": "M2_arc_sweep",
+      "description": "_on_arc: read a clockwise arc's range as anticlockwise, so the C's outer arc covers the wrong side",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "77eac70297538fa2",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_every_committed_image_rebuilds_from_the_svg_byte_for_byte"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if arc.sweep == 1:",
+      "new": "    if arc.sweep == 0:"
+    },
+    {
+      "id": "M3_transform_order",
+      "description": "parse_transform: apply transforms left to right, so translate then scale scales the translation",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "6d4ac2efcc177e4d",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_every_committed_image_rebuilds_from_the_svg_byte_for_byte",
+        "tests/test_app_art.py::test_the_menu_bar_images_are_black_on_clear_at_18_points"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    for name, args in reversed(re.findall(r\"(\\w+)\\s*\\(([^)]*)\\)\", text or \"\")):",
+      "new": "    for name, args in re.findall(r\"(\\w+)\\s*\\(([^)]*)\\)\", text or \"\"):"
+    },
+    {
+      "id": "M4_uniform_scale",
+      "description": "parse_transform: accept a non uniform scale and draw it with the first factor alone",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "bbc9e066a8372822",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_a_mark_drawn_beyond_the_subset_is_refused[svg1]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        elif name == \"scale\" and (len(values) == 1 or values[0] == values[1]):",
+      "new": "        elif name == \"scale\":"
+    },
+    {
+      "id": "M5_path_commands",
+      "description": "parse_path: drop the refusal of relative and curve commands",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "bcd168c086a6fa47",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_svg_outside_the_subset_is_refused[<path id=\"x\" d=\"M 0 0 C 1 1 2 2 3 3 Z\"/>]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if re.search(r\"[mlhvaqtcsz]|[QTCS]\", d):",
+      "new": "    if False:"
+    },
+    {
+      "id": "M6_circular_arc",
+      "description": "parse_path: draw an elliptical or rotated arc as a circle of its first radius",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "5cbd02b068334e81",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_svg_outside_the_subset_is_refused[<path id=\"x\" d=\"M 0 0 A 10 10 30 0 1 5 5 Z\"/>]",
+        "tests/test_app_art.py::test_svg_outside_the_subset_is_refused[<path id=\"x\" d=\"M 0 0 A 10 20 0 0 1 5 5 Z\"/>]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            if rx != ry or rotation != 0:",
+      "new": "            if False:"
+    },
+    {
+      "id": "M7_attributes",
+      "description": "_allowed: drop the refusal of an attribute the renderer does not draw",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "39b1fe555771bace",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 4,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_a_mark_drawn_beyond_the_subset_is_refused[svg3]",
+        "tests/test_app_art.py::test_a_mark_drawn_beyond_the_subset_is_refused[svg4]",
+        "tests/test_app_art.py::test_svg_outside_the_subset_is_refused[<circle id=\"x\" cx=\"5\" cy=\"5\" r=\"5\" opacity=\"0.5\"/>]",
+        "tests/test_app_art.py::test_svg_outside_the_subset_is_refused[<rect id=\"x\" x=\"0\" y=\"0\" width=\"9\" height=\"9\" rx=\"2\" ry=\"3\"/>]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    extra = set(el.attrib) - ALLOWED[tag]",
+      "new": "    extra = set()"
+    },
+    {
+      "id": "M8_view_box",
+      "description": "layers: drop the refusal of a viewBox other than 1024",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "ae509d24539aae74",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_a_mark_drawn_beyond_the_subset_is_refused[svg0]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if root.get(\"viewBox\") != \"0 0 1024 1024\":",
+      "new": "    if False:"
+    },
+    {
+      "id": "M9_same_pixels",
+      "description": "same: read any PNG with the same signature as the same image, pixels unread",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "74e9135e1023f649",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_an_image_compressed_by_another_zlib_is_the_same_image"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return committed == data or (data[:8] == committed[:8] and image(committed) == image(data))",
+      "new": "    return committed == data or data[:8] == committed[:8]"
+    },
+    {
+      "id": "M10_same_bytes_only",
+      "description": "same: compare the deflate stream alone, so another zlib reads stale",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "d858de4cc296dcbd",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_an_image_compressed_by_another_zlib_is_the_same_image",
+        "tests/test_app_art.py::test_render_leaves_an_image_already_the_same"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return committed == data or (data[:8] == committed[:8] and image(committed) == image(data))",
+      "new": "    return committed == data"
+    },
+    {
+      "id": "M11_strays",
+      "description": "stale: never name a stray file in the iconset",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "41496e0c5ead8206",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_a_stray_file_in_the_iconset_is_stale"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    strays = sorted(set(ICONSET.glob(\"*\")) - set(made)) if ICONSET.is_dir() else []",
+      "new": "    strays = []"
+    },
+    {
+      "id": "M12_check_exit",
+      "description": "main: check exits 0 even when an image differs",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "2cb214c0c413d3d7",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_check_names_an_image_that_differs"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        return 1 if found else 0",
+      "new": "        return 0"
+    },
+    {
+      "id": "M13_render_rewrites",
+      "description": "main: render rewrites an image already the same",
+      "file": "scripts/app_art.py",
+      "kind": "mutation",
+      "surface": "maintainer",
+      "pairs_with": null,
+      "fingerprint": "a647cd3bbda18c3e",
+      "subset": [
+        "tests/test_app_art.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 26,
+      "baseline_collected": 26,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_app_art.py::test_render_leaves_an_image_already_the_same"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not same(path, data):",
+      "new": "        if True:"
+    }
+  ],
+  "dropped": []
+}
