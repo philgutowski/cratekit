@@ -75,7 +75,7 @@
             "energy_band": "low, medium, high or null: the band the model's level files the track in, through routing.energy_sub over the active taxonomy (U1023)",
             "energy_split": "true, false or null: whether the track's bucket splits by energy into three bands; false disables the energy buttons, null (the taxonomy could not be read) or an absent field leaves them live with no model mark, a hand answer still shown",
             "hand_energy": "low, medium, high or null: the standing hand energy answer",
-            "favorite": "true or false",
+            "favorite": "true or false: whether the track is a favourite now, Pink or a live member of All Favorites, as sync favorites reads one (U1063); the phone shows its heart held for true, the usual heart for false or an absent field",
             "added": "the day the track was added to the rekordbox library, YYYY-MM-DD, or null when it has none (U1046)",
             "clip": "the address of this track's clip, a path under the prefix",
             "cover": "the address of this track's cover, a path under the prefix, or null"
