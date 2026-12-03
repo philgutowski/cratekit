@@ -184,7 +184,8 @@ def _calibrate_vocals(
             "vocal cut",
             "skipped",
             f"no track under {folder} carries a vocal score yet, so there is no "
-            f"distribution to cut; run `crate analyze run` over it first",
+            f"distribution to cut; score it with `crate analyze vocals` first, or "
+            f"set the cut with --vocal-cut (a sync pass scores no vocals since U974)",
             Remedy.FIX_COMMAND_LINE,
         )
     threshold = otsu_threshold(scores)

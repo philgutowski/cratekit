@@ -23,6 +23,13 @@ tags:
   - "xdist"
 ---
 
+## Since U974
+
+On 2026-12-03 U974 took the vocal rescore out of the tail, and `analyze run`
+binds no vocal loader, so this trap no longer reaches the tail's verbs. The
+lesson stands for any process wide seam a test leaves bound across an xdist
+worker, `analyze vocals`'s loader among them.
+
 ## The trap
 
 `vocals.unavailable()` answers None, able to score, whenever a loader is bound

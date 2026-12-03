@@ -43,7 +43,6 @@ from tests.test_sync_land import (  # noqa: F401 - fixtures by name
     full,
     machine,
     tail,
-    vocal_model,
 )
 from tests.test_sync_land_staged import ISRC, _rows
 

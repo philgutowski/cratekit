@@ -25,13 +25,11 @@ from cratekit.cli import output, progress, sync_land
 from cratekit.cli import tail as tail_chain
 from cratekit.core import jobs
 from cratekit.core.exit_codes import ExitCode
-from tests.test_sync_land import (  # noqa: F401 - a fixture
+from tests.test_sync_land import (
     Tail,
     _machine,
-    _model_cannot_score,
     _ready,
     _summary,
-    vocal_model,
 )
 
 REPO = Path(__file__).resolve().parent.parent
@@ -168,37 +166,6 @@ def test_sync_land_streams_its_steps_in_order_each_job_then_end_then_the_envelop
     ended = next(i for i, (name, text) in enumerate(kinds) if '"kind":"end"' in text)
     (written,) = [i for i, (name, _text) in enumerate(kinds) if name == "out"]
     assert ended < written
-
-
-def test_a_pass_continued_by_run_decide_streams_its_steps_and_jobs_as_events(
-    tmp_path, monkeypatch, tail
-):
-    """The recorded line keeps no root options, so the continuation takes the caller's writer."""
-    _ready(_machine(tmp_path, monkeypatch, "full"), monkeypatch, "101")
-    _model_cannot_score(monkeypatch)
-    out, err = io.StringIO(), io.StringIO()
-    assert cli.run(FLAGGED, stdout=out, stderr=err) == int(ExitCode.DECISION_REQUIRED)
-    stopped = json.loads(out.getvalue())
-    run_id = stopped["run_id"]
-    answer = [
-        "--output", "json", "--progress", "json", "run", "decide", run_id,
-        sync_land.WITHOUT_VOCALS, sync_land.WITHOUT_VOCALS_GO, "--continue",
-    ]
-    out, err = io.StringIO(), io.StringIO()
-
-    code = cli.run(answer, stdout=out, stderr=err)
-
-    assert code == int(ExitCode.PENDING_HUMAN)
-    envelope = json.loads(out.getvalue())
-    events = _events(err.getvalue())
-    assert all(output.progress_problems(event) == [] for event in events)
-    assert not [line for line in err.getvalue().split('{"schema"')[0].splitlines() if line]
-    steps = [event for event in events if event["kind"] == "step"]
-    assert {event["name"] for event in steps} >= {tail_chain.TAG, tail_chain.LAND}
-    assert {(event["verb"], event["run_id"]) for event in steps} == {("sync.land", run_id)}
-    assert [event for event in events if event["kind"] == "job"]
-    assert events[-1]["kind"] == "end"
-    assert (events[-1]["exit_code"], events[-1]["run_id"]) == (code, envelope["run_id"])
 
 
 def test_end_carries_the_envelopes_run_when_the_verb_was_refused_before_its_run(

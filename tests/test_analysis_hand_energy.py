@@ -58,8 +58,8 @@ def test_a_landings_analysis_keeps_a_hand_level_and_writes_the_rest(cfg, folder,
 
     assert tags.read_energy_from_file(banded) == 2, "the person's level stands"
     assert tags.read_tag(banded, "energyhand") == "2026-11-30"
-    assert tags.read_vox_from_file(banded) is not None, "the rest of the measurement lands"
-    assert tags.read_tag(banded, "analyzed") == "1"
+    assert tags.read_vox_from_file(banded) is None, "U974: the run writes no vocal level"
+    assert tags.read_tag(banded, "analyzed") == "1", "the rest of the measurement lands"
     assert tags.read_energy_from_file(model) == 6, "an unmarked file takes the model's level"
 
 

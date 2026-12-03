@@ -1,0 +1,260 @@
+name = "u974"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_run_scores_vocals_again"
+description = "handle_run: score the partial with the vocal model again before the finalize, so a run writes the model's level"
+file = "src/cratekit/analysis/cli.py"
+surface = "user"
+tests = ["tests/test_analysis_workers.py", "tests/test_analysis_ahead.py", "tests/test_restamp_scored_by.py", "tests/test_vocals_cli.py"]
+old = '''    _finalize(cfg, path, partial)'''
+new = '''    _finalize(cfg, path, __import__("cratekit.analysis.vocals", fromlist=["analyse"]).analyse(partial))'''
+
+[[rows]]
+id = "M02_finalize_writes_a_default_level"
+description = "_finalize: write a voxlevel of 0 when the run measured none, over a level the file carried"
+file = "src/cratekit/analysis/cli.py"
+surface = "user"
+tests = ["tests/test_analysis_workers.py", "tests/test_restamp_scored_by.py", "tests/test_vocals_cli.py"]
+old = '''        "energylevel": level,'''
+new = '''        "energylevel": level,
+        "voxlevel": scored.get("voxlevel", 0),'''
+
+[[rows]]
+id = "M03_bind_defaults_binds_the_loader"
+description = "_bind_defaults: bind the shipped vocal loader again, so a run holds the model"
+file = "src/cratekit/analysis/cli.py"
+surface = "maintainer"
+tests = ["tests/test_analysis_workers.py", "tests/test_analysis_ahead.py"]
+old = '''        light.bind_detect(_BOUND_DETECT)
+    return settings'''
+new = '''        light.bind_detect(_BOUND_DETECT)
+    from cratekit.analysis import vocals as _v
+
+    if not _v.loader_bound():
+        _v.bind_loader(lambda: None)
+    return settings'''
+
+[[rows]]
+id = "M04_ahead_keeps_back_a_model"
+description = "_open_ahead: keep back a vocal worker's gibibyte again, so the pool is narrower than memory affords"
+file = "src/cratekit/analysis/cli.py"
+surface = "user"
+tests = ["tests/test_analysis_ahead.py", "tests/test_analysis_workers.py"]
+old = '''    return ahead.open_session(job.job_id, waiting, settings)'''
+new = '''    return ahead.open_session(
+        job.job_id, waiting, settings, reserve_bytes=ahead.pool.DEFAULT_MEMORY_RESERVE_BYTES + 1024 ** 3
+    )'''
+
+[[rows]]
+id = "M05_batch_runs_the_vocal_pool"
+description = "run_batch: run the vocal pool over the light results again"
+file = "src/cratekit/analysis/run.py"
+surface = "maintainer"
+tests = ["tests/test_analysis.py", "tests/test_analysis_workers.py"]
+old = '''    results.extend(_as_result(item) for item in partials)'''
+new = '''    from cratekit.analysis import vocals as _v
+
+    results.extend(_as_result(item) for item in _v.run(partials))'''
+
+[[rows]]
+id = "M06_resume_skip_ignores_the_mark"
+description = "already_analyzed: read only a head on the name, so a run since U343 measures its own files again (sample of the unit's existing guards)"
+file = "src/cratekit/analysis/run.py"
+surface = "user"
+tests = ["tests/test_analysis.py", "tests/test_analysis_workers.py"]
+old = '''    return has_head(path.name, template=template) or marked(path)'''
+new = '''    return has_head(path.name, template=template)'''
+
+[[rows]]
+id = "M07_tail_rescores_again"
+description = "through_name: queue analyze vocals --unscored after the run again, a vocal step in the tail"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_label_sync_go.py", "tests/test_restamp_scored_by.py", "tests/test_progress_json.py"]
+old = '''            guess(chain, folder, pass_name)'''
+new = '''            guess(chain, folder, pass_name)
+        if step == ANALYZE:
+            required(chain, ANALYZE, ["analyze", "vocals", "--unscored", str(folder)])'''
+
+[[rows]]
+id = "M08_pass_notes_the_vocal_model"
+description = "_sync_land: say the vocal-model preflight row again"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_app_fixtures.py", "tests/test_progress_json.py"]
+old = '''        raise tail.with_steps(exc, f"then run it again: {again}") from None
+    run_id = taken'''
+new = '''        raise tail.with_steps(exc, f"then run it again: {again}") from None
+    report.note("vocal-model", "ok", "the vocal model can score here")
+    run_id = taken'''
+
+[[rows]]
+id = "M09_pass_declares_the_vocal_gate"
+description = "sync.land's entry: declare the sync.land.without-vocals gate again"
+file = "src/cratekit/cli/registry_sync.py"
+surface = "user"
+tests = ["tests/test_sync_land.py", "tests/test_gate_names.py", "tests/test_cli_contract.py"]
+old = '''        # No gate of its own since U974: the pass runs no vocal model, so it
+        # asks nothing about one, and it stops at the landing's gate.
+    ),'''
+new = '''        gates=(
+            GateSpec(
+                name="sync.land.without-vocals", options=("go", "stop"),
+                prompt="Take the pass although the vocal model cannot score here?",
+            ),
+        ),
+    ),'''
+
+[[rows]]
+id = "M10_vocals_writes_no_detector"
+description = "analyze vocals handle: write the level without voxdetector, so a level over rekordbox's keeps naming rekordbox"
+file = "src/cratekit/vocals/cli.py"
+surface = "user"
+tests = ["tests/test_vocals_cli.py", "tests/test_adopt_vocal_reading.py"]
+old = '''            {"voxlevel": level, "voxgender": gender, "voxgenderconf": conf, "voxdetector": detector},'''
+new = '''            {"voxlevel": level, "voxgender": gender, "voxgenderconf": conf},'''
+
+[[rows]]
+id = "M11_vocals_unchanged_ignores_detector"
+description = "analyze vocals handle: compare against the previous detector, so a level with none never gains the model's name"
+file = "src/cratekit/vocals/cli.py"
+surface = "user"
+tests = ["tests/test_vocals_cli.py", "tests/test_adopt_vocal_reading.py"]
+old = '''        level, gender, conf, detector'''
+new = '''        level, gender, conf, previous_detector'''
+
+[[rows]]
+id = "M12_model_detector_names_rekordbox"
+description = "DETECTOR_MODEL: spell the model's detector as rekordbox, holding a model level to rekordbox's cut"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_vocals_cli.py", "tests/test_adopt_vocal_reading.py", "tests/test_routing_parity.py"]
+old = '''DETECTOR_MODEL = "panns-cnn14"'''
+new = '''DETECTOR_MODEL = "rekordbox"'''
+
+[[rows]]
+id = "M13_one_cut_for_every_detector"
+description = "clears_vocal_cut: hold every level to the model's cut (sample of U973's guard this unit's detector meets)"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_routing_parity.py", "tests/test_intake_land_vox_native.py"]
+old = '''    if detector == DETECTOR_REKORDBOX and isinstance(cut, VocalCut):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M14_gate_line_drops_the_adopt_sentence"
+description = "vox_fact: say nothing of the files with no level on the gate screen"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py", "tests/test_intake_land_dyn_native.py"]
+old = '''        + (f"; {unlevelled(unscored)}" if unscored else "")'''
+new = '''        + ""'''
+
+[[rows]]
+id = "M15_applied_total_never_set"
+description = "with_vocal_levels: never add the vocal levels total"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py"]
+old = '''    if collection.vox_unscored:
+        totals[VOCAL_LEVELS_TOTAL]'''
+new = '''    if False:
+        totals[VOCAL_LEVELS_TOTAL]'''
+
+[[rows]]
+id = "M16_applied_total_counts_every_added_row"
+description = "with_vocal_levels: count every added row rather than the rows with no level"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py"]
+old = '''        totals[VOCAL_LEVELS_TOTAL] = unlevelled(len(collection.vox_unscored))'''
+new = '''        totals[VOCAL_LEVELS_TOTAL] = unlevelled(len(collection.added))'''
+
+[[rows]]
+id = "M17_intake_land_skips_the_total"
+description = "_native_reported: intake land's applied envelope leaves the vocal levels total out"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_vox_native.py"]
+old = '''    with_vocal_levels(totals, collection)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M18_intake_file_skips_the_total"
+description = "intake file's _native_reported: leave the vocal levels total out"
+file = "src/cratekit/intake/file_cli.py"
+surface = "user"
+tests = ["tests/test_intake_writers_native.py"]
+old = '''    land_cli.with_vocal_levels(totals, landed)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M19_landing_warns_unscored_again"
+description = "vox_warnings: warn about the files with no level again"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py", "tests/test_intake_land_dyn_native.py"]
+old = '''        return [*warnings, _note(VOX_NOT_WRITTEN, said + collection.vox_blocked)]
+    return warnings'''
+new = '''        return [*warnings, _note(VOX_NOT_WRITTEN, said + collection.vox_blocked)]
+    if collection.vox_unscored:
+        return [*warnings, _note("vox-unscored", "run crate analyze vocals on them")]
+    return warnings'''
+
+[[rows]]
+id = "M20_gate_screen_warns_again"
+description = "_native_shown: put a mostly unscored warning on the gate screen again"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py"]
+old = '''        shown.update(label_filing.facts(rows.labels))'''
+new = '''        shown.update(label_filing.facts(rows.labels))
+    if rows.vox_unscored():
+        shown["warnings"] = [_note("vox-mostly-unscored", "score them first")]'''
+
+[[rows]]
+id = "M21_adopt_sentence_says_before"
+description = "native.VOCAL_LEVELS_LATER: say the levels come before the visit, on every landing line and blocked reason"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py", "tests/test_intake_land.py", "tests/test_doctor.py"]
+old = '''    "vocal levels come from rekordbox through crate analyze adopt after the visit"'''
+new = '''    "vocal levels come from rekordbox through crate analyze adopt before the visit"'''
+
+[[rows]]
+id = "M22_doctor_ok_speaks_of_landed_rows"
+description = "install.extras ok: say analysed tracks carry a voxlevel again, the pass's need"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_doctor.py", "tests/test_app_fixtures.py"]
+old = '''                "the vocal model can score here, so crate analyze vocals can run; "'''
+new = '''                "the vocal model can score here, so analysed tracks carry a voxlevel; "'''
+
+[[rows]]
+id = "M23_doctor_absent_says_nothing_of_the_pass"
+description = "install.extras absent: drop the sentence that a pass does not need the extra"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '''            f"vocals cannot run here; a sync pass does not need it, since "
+            f"{_LEVELS_LATER}. For crate analyze vocals, reinstall with: "'''
+new = '''            f"vocals cannot run here. For crate analyze vocals, reinstall with: "'''
+
+[[rows]]
+id = "M24_doctor_upgrade_adds_vocals"
+description = "_check_release: add the vocals extra to the upgrade command again"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_doctor.py"]
+old = '''release_upgrade_command(origin.url, tag, origin.extras)'''
+new = '''release_upgrade_command(origin.url, tag, tuple(sorted({*origin.extras, VOCALS_EXTRA})))'''
+
+[[rows]]
+id = "M25_blocked_landing_says_nothing"
+description = "with_vocal_levels: a landing whose vox tag is blocked adds no vocal levels total"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py"]
+old = '''    elif collection.vox_blocked and collection.added:'''
+new = '''    elif False:'''

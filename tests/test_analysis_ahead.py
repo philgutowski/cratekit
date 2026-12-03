@@ -309,7 +309,8 @@ def test_memory_overrules_a_wide_core_count(cfg, silence, tmp_path, monkeypatch)
     """Sixty four cores and room for two workers is two workers, and the line says memory."""
     folder = fill(tmp_path / "tight", silence)
     cost = light.costliest(list(folder.iterdir()))
-    reserve = pool.DEFAULT_MEMORY_RESERVE_BYTES + vocals.VOCAL_WORKER_BYTES
+    # U974: the driver holds no vocal model, so only the default is kept back.
+    reserve = pool.DEFAULT_MEMORY_RESERVE_BYTES
     # Enough, after the reserve and the headroom, for two workers and not three.
     available = reserve + (2 * cost * 100) // pool.DEFAULT_HEADROOM_PERCENT + cost // 2
     machine(monkeypatch, core_count=64, available=available)

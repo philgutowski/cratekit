@@ -47,11 +47,6 @@ def _held(go: Path, waited: list[bool]):
 
 
 def test_child(tmp_path, monkeypatch):
-    from cratekit.analysis import vocals
-
-    monkeypatch.setattr(vocals, "_VOCAL_LOADER", lambda: object())
-    monkeypatch.setattr(vocals, "_VOCAL_MODEL", None)
-    monkeypatch.setattr(vocals, "_VOCAL_FAILED", False)
     monkeypatch.setattr(progress, "WATCH_SECONDS", 0.02)
     _cfg, script = _machine(tmp_path, monkeypatch, "slim")
     _account(monkeypatch, script, "101")

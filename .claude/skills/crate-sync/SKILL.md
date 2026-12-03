@@ -90,7 +90,9 @@ landing rehearsed on a disposable copy of its own (U964), and the live landing
 planned and stopped at its gate. `analyze run` measures no key and
 writes no head (U343), so every title lands bare and the visit's `crate
 analyze adopt` gives each a head built from rekordbox's key and tempo, naming
-any it leaves. Read `data.summary.stopped_at` and the exit
+any it leaves. No step runs the vocal model (U974): the pass asks nothing about
+the `vocals` extra, and every row lands with no vocal level and no `vox` My Tag
+until the visit's adopt gives it rekordbox's. Read `data.summary.stopped_at` and the exit
 status:
 
 - **It stopped at `intake.land.native`.** The pass is downloaded, tagged,
@@ -181,7 +183,8 @@ that rehearsal is `data.summary.rehearsal.verdict`, beside
 
 Read the applied envelope for the report: the rows added, the batch folder on
 the volume, the playlists the batch joined, the rows that got the `vox` My
-Tag, and every warning.
+Tag (only a file scored by hand carries a level by then), the `vocal levels`
+total saying the rest wait on the visit's adopt, and every warning.
 
 ## 4. The rekordbox visit and its check
 

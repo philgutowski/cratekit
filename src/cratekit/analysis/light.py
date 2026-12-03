@@ -159,7 +159,7 @@ def plan(
     """The light pool for these files: as wide as memory affords, up to the cores less two.
 
     ``cost`` None is the batch's costliest track. ``reserve_bytes`` is raised
-    by a caller that scores vocals in the driver.
+    by a caller holding memory of its own in the driver.
     """
     return pool.plan_pool(
         worker_bytes=costliest(paths) if cost is None else cost,

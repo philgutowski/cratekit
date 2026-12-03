@@ -227,9 +227,7 @@ KEBAB_LITERALS = {
         'sync-land-download-refused',
         'sync-land-intake-left-open',
         'sync-land-tail-unrecorded',  # 2026-11-11, R-1499: a tail record not kept.
-        'sync-land-without-vocals',  # 2026-11-01, U181
-        'vocal-model',  # 2026-11-01, U181
-        'vocal-scoring-unavailable',  # 2026-11-01, U181
+        # 2026-12-03, U974: the vocal gate's three left with the gate.
     ],
     # 2026-11-25, U960: crate status's glance, whose attention word is no cause.
     'cli/status_glance.py': ['backup-due', 'swipes-waiting'],
@@ -326,10 +324,8 @@ NAMED_WITHOUT_OWN = {
     'cli/verbs/account.py': ['provider-account-mismatch'],
     # 2026-10-28, U152: the sync pass driver's two stops and the unasked write.
     # 2026-11-01, U190: the two stops moved to ``cli/tail.py`` with the landing.
-    'cli/sync_land.py': [
-        'outbound-export-required',
-        'vocal-scoring-unavailable',  # 2026-11-01, U181
-    ],
+    # 2026-12-03, U974: vocal-scoring-unavailable left with the vocal gate.
+    'cli/sync_land.py': ['outbound-export-required'],
     # 2026-11-01, U190: the landing's two stops, lifted out of the sync pass driver.
     'cli/tail.py': [
         'backup-acknowledgment-missing',
@@ -343,10 +339,8 @@ NAMED_WITH_OWN = {
     'cli/verbs/account.py': ['provider-account-mismatch'],
     # 2026-10-28, U152: the sync pass driver's two stops and the unasked write.
     # 2026-11-01, U190: the two stops moved to ``cli/tail.py`` with the landing.
-    'cli/sync_land.py': [
-        'outbound-export-required',
-        'vocal-scoring-unavailable',  # 2026-11-01, U181
-    ],
+    # 2026-12-03, U974: vocal-scoring-unavailable left with the vocal gate.
+    'cli/sync_land.py': ['outbound-export-required'],
     # 2026-11-01, U190: the landing's two stops, lifted out of the sync pass driver.
     'cli/tail.py': [
         'backup-acknowledgment-missing',
@@ -371,7 +365,7 @@ LITERAL_HOLDERS = {
         'job-unknown',  # 2026-11-01, U183: a --pass-run that names no pass.
         'outbound-export-required',
         'refused-by-policy',  # 2026-11-11, R-1499: a pass beside another download.
-        'vocal-scoring-unavailable',  # 2026-11-01, U181
+        # 2026-12-03, U974: vocal-scoring-unavailable left with the vocal gate.
     ],
     # 2026-11-01, U190: the tail and the landing, lifted out of the sync pass driver.
     # 2026-11-21, U293: the night pass joined.

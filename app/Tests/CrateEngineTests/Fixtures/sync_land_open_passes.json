@@ -32,13 +32,6 @@
         "title": "preflight"
       },
       {
-        "detail": "the vocals module is off on this profile, so the pass does not ask whether the vocal model can score",
-        "key": "sync.land.vocal-model",
-        "remedy": null,
-        "status": "info",
-        "title": "vocal-model"
-      },
-      {
         "detail": "sync all queued nothing new, and 2 earlier passes hold open intake jobs: run-fixture-one, run-fixture-two",
         "key": "sync.land.sync",
         "remedy": null,
@@ -70,8 +63,7 @@
         "sync"
       ],
       "stopped_at": "sync",
-      "sync_run": "id-fixture-1",
-      "vocal_scoring": "off"
+      "sync_run": "id-fixture-1"
     }
   },
   "ended": "2026-01-01T00:00:00+00:00",

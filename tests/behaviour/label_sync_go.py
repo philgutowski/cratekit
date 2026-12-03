@@ -14,7 +14,6 @@ from tests.acquire_fakes import FakeSource
 from tests.test_label_sync import bind
 from tests.test_label_sync_go import GATE, land_every
 from tests.test_label_sync_go import installed as installed  # noqa: PLC0414
-from tests.test_label_sync_go import no_vocal_model as no_vocal_model  # noqa: PLC0414
 from tests.test_label_sync_go import script as script  # noqa: PLC0414
 from tests.test_label_sync_go import tail as tail  # noqa: PLC0414
 

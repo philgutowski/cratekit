@@ -17,9 +17,9 @@ ABSOLUTE, because ``jobs.spawn`` starts the resume child in the resuming
 process's working directory. ``analyze restamp --recursive`` (U93) makes the
 path more than one segment. ``analyze run`` takes no such flag.
 
-THE SEAMS ARE BOUND AT CALL TIME: the detector, the vocal model loader, the
-decoder and the feature extractor are module state looked up when a worker
-runs, so a test binds a fake, and a fresh process binds the shipped defaults,
+THE SEAMS ARE BOUND AT CALL TIME: the detector, the feature extractor, and
+for ``analyze vocals`` the vocal model loader and its decoder, are module state
+looked up when a worker runs, so a test binds a fake, and a fresh process binds the shipped defaults,
 each importing the heavy stack lazily. The child ``crate job resume`` spawns
 inherits nothing a test patched (R-226).
 
@@ -36,9 +36,9 @@ import functools
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
-from cratekit.analysis import ahead, artifacts, decode, detect, energy, light, run, vocals
+from cratekit.analysis import ahead, artifacts, decode, detect, energy, light, run
 from cratekit.cli.output import Envelope, load_config, no_job
-from cratekit.core import config, jobs, naming, pool, tags
+from cratekit.core import config, jobs, naming, tags
 from cratekit.core.cause import CratekitError, Outcome, rebuilt, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.core.naming import NameTemplate
@@ -145,16 +145,6 @@ def committed_summary(cfg: config.Config, job_id: str) -> dict[str, Any]:
         if reason is not None:
             reasons[str(reason)] = reasons.get(str(reason), 0) + 1
     return {"reports": len(reports), "by_status": statuses, "by_vocal_reason": reasons}
-
-
-def _unscored_vocals_warning(summary: Mapping[str, Any]) -> dict[str, str] | None:
-    """The warning a run carries when the model was never there to score.
-
-    ``analyze.run`` declares the ``analysis`` extra and the model lives behind
-    ``vocals``, so a machine with only the first finalizes every track with no
-    vocal tags under a plain success. This lifts that onto the envelope.
-    """
-    return vocals.unscored_warning(summary, verb="analysed")
 
 
 def build(parser, entry) -> None:
@@ -331,12 +321,8 @@ def _open_ahead(cfg: config.Config, store, job) -> ahead.Session:
     except CratekitError:
         # AN UNREADABLE CALIBRATION IS EACH ITEM'S TO REFUSE, by name.
         return ahead.note_unopened(job.job_id, "the energy calibration could not be read")
-    reserve = pool.DEFAULT_MEMORY_RESERVE_BYTES
-    if waiting and (vocals.loader_bound() or vocals.missing_requirement() is None):
-        # THE DRIVER WILL HOLD A VOCAL MODEL while the workers run, not yet
-        # loaded at planning, so its declared cost is kept back here.
-        reserve += vocals.VOCAL_WORKER_BYTES
-    return ahead.open_session(job.job_id, waiting, settings, reserve_bytes=reserve)
+    # THE DRIVER HOLDS NO VOCAL MODEL (U974), so nothing beyond the default is kept back.
+    return ahead.open_session(job.job_id, waiting, settings)
 
 
 @contextlib.contextmanager
@@ -449,9 +435,6 @@ def _resume(ctx, cfg: config.Config, job_id: str) -> Envelope:
             )
             # HOW MANY WORKERS THE RUN USED, AND WHY (U241), off the record.
             summary["checks"] = [_pool_check(artifacts.pool_record(cfg, job.job_id))]
-            unscored = _unscored_vocals_warning(summary)
-            if unscored is not None:
-                warnings = (*warnings, unscored)
         return ctx.envelope(
             data=jobs.reported(store, job, {"analysis": summary}),
             warnings=warnings,
@@ -621,7 +604,8 @@ def _bind_defaults(cfg: config.Config) -> ahead.Settings | None:
 
     Rebound every call because the partial carries the calibration, which may
     change between two jobs one process drives. A test's binding is left
-    alone. Answers the settings the detector was bound under (U241).
+    alone. Answers the settings the detector was bound under (U241). NO VOCAL
+    LOADER IS BOUND (U974): the run asks the model nothing.
     """
     global _BOUND_DETECT
     settings: ahead.Settings | None = None
@@ -635,10 +619,6 @@ def _bind_defaults(cfg: config.Config) -> ahead.Settings | None:
             drift_cut=cfg.analysis.drift_cut,
         )
         light.bind_detect(_BOUND_DETECT)
-    if not vocals.loader_bound():
-        from cratekit.analysis import vocal
-
-        vocals.bind_loader(vocal.default_loader)
     return settings
 
 
@@ -694,8 +674,10 @@ def _finalize(cfg: config.Config, path: Path, scored: Mapping[str, Any]) -> None
     the visit, through ``analyze adopt``. A title is written only on a file
     with none, its stem, so adopt can stamp it (:func:`_untitled`). The mark
     rides the same write, so a file is marked exactly when its values landed.
-    An absent level or vocal score writes no tag, which routing reads as
-    unscored. The drift level only when measured, its verdict whenever given
+    An absent level writes no tag, which routing reads as unscored. NO VOCAL
+    TAG IS WRITTEN (U974): the level comes from rekordbox after the visit,
+    through ``analyze adopt``, and one a person scored with ``analyze vocals``
+    stands. The drift level only when measured, its verdict whenever given
     (U157). AN ENERGY LEVEL SET BY HAND STANDS (U1024): a file whose level a
     person chose, or whose mark cannot be read, keeps it, and the rest lands.
     """
@@ -705,9 +687,6 @@ def _finalize(cfg: config.Config, path: Path, scored: Mapping[str, Any]) -> None
     fields = {
         "title": _untitled(cfg, path),
         "energylevel": level,
-        "voxlevel": scored.get("voxlevel"),
-        "voxgender": scored.get("voxgender"),
-        "voxgenderconf": scored.get("voxgenderconf"),
         "driftlevel": _drift_level(scored.get("drift")),
         "drift": scored.get("drift_verdict"),
         run.MARK_FIELD: run.MARK_VALUE,
@@ -726,7 +705,7 @@ def handle_run(job, item, cfg) -> jobs.Produced:
     """Analyse ONE file, the per item worker behind ``analyze.run``.
 
     A file already measured is skipped unread. Otherwise the light measure,
-    the vocal score, then the finalize; a measure with no decode or no tempo
+    then the finalize, with no vocal score (U974); a measure with no decode or no tempo
     is a terminal skip with nothing written. The file keeps its name (U343).
     The configuration is the frozen one (KTD9).
     """
@@ -761,13 +740,12 @@ def handle_run(job, item, cfg) -> jobs.Produced:
         return artifacts.produced(
             cfg, job, item, {"item": item.item_id, "path": str(path), "status": partial["terminal"]}
         )
-    scored = vocals.analyse(partial)
     # THE SLICE THE ENERGY WAS MEASURED OVER IS CENTRED ON THE FILE'S LENGTH,
     # which libsndfile estimates from the size of an MP3 with no Xing header,
     # so the tag write below can move it (U344 review): read before and after.
-    measured = scored.get("energy") is not None
+    measured = partial.get("energy") is not None
     before = slice_length(path) if measured else None
-    _finalize(cfg, path, scored)
+    _finalize(cfg, path, partial)
     held = measured and before is not None and slice_length(path) == before
     return artifacts.produced(
         cfg,
@@ -777,15 +755,11 @@ def handle_run(job, item, cfg) -> jobs.Produced:
             "item": item.item_id,
             "path": str(path),
             "status": "analyzed",
-            "tempo": int(scored.get("rate", scored.get("bpm"))),
-            "energy": scored.get("energy"),
-            "energy_status": scored.get("energy_status"),
-            "vocal_active": bool(scored.get("vocal_active")),
-            "vocal_reason": scored.get("vocal_reason"),
-            "voxlevel": scored.get("voxlevel"),
-            "voxgender": scored.get("voxgender"),
-            "drift": scored.get("drift"),
-            "drift_verdict": scored.get("drift_verdict"),
+            "tempo": int(partial.get("rate", partial.get("bpm"))),
+            "energy": partial.get("energy"),
+            "energy_status": partial.get("energy_status"),
+            "drift": partial.get("drift"),
+            "drift_verdict": partial.get("drift_verdict"),
             # WHICH CALIBRATION THE LEVEL IS UNDER, so the tail's restamp leaves
             # this file out only while that calibration is still the one (U344).
             SCORED_UNDER: _scored_under(cfg, settings),

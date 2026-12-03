@@ -344,17 +344,6 @@ def _vocal_requirement() -> tuple[str, str] | None:
     return None if vocal_scoring.loader_bound() else vocal_scoring.requirement()
 
 
-def _vocals_scored(cfg: config.Config | None) -> bool:
-    """Whether this library has ever scored a track for vocals (U181).
-
-    Read as a recorded vocal calibration, since reading every file for a
-    voxlevel costs more than doctor may spend.
-    """
-    if cfg is None:
-        return False
-    return config.state_path(metadata_cli.STATE_KEY_VOCAL_CALIBRATION, cfg).is_file()
-
-
 def _deadca7_home() -> Path | None:
     """DEADCA7's support folder under this account, where its push backups land.
 
@@ -450,9 +439,6 @@ class Probes:
     release_tags: Callable[[str], tuple[str, ...] | None] = _release_tags
     #: Why the vocal model cannot score here, a kind and a sentence, or None (U181).
     vocal_requirement: Callable[[], tuple[str, str] | None] = _vocal_requirement
-    #: Whether this library has ever scored a track for vocals (U181), which
-    #: decides whether an upgrade command keeps the vocals extra.
-    vocals_scored: Callable[[config.Config | None], bool] = _vocals_scored
     #: Where DEADCA7's push backups land on this machine, or None (U185).
     deadca7_home: Callable[[], Path | None] = _deadca7_home
     #: The places whose presence says DEADCA7 is installed here (U224), a

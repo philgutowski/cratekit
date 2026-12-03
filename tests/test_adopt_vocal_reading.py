@@ -154,8 +154,9 @@ def test_every_container_takes_the_detector_tag_and_no_key_tempo_or_grid(tmp_pat
     handle = mutagen.File(path)
     keys = {str(key).lower() for key in (handle.tags or {}).keys()}
     assert not keys & {name.lower() for name in FORBIDDEN_TAG_KEYS}, keys
-    assert metadata_cli.mark_model_scored(path)
-    assert metadata_cli.read_vocal_level(path) == (40, None)
+    # U974: the model's level names the model, in every container too.
+    assert tags.write_tags(path, {"voxdetector": metadata_cli.DETECTOR_MODEL})
+    assert metadata_cli.read_vocal_level(path) == (40, "panns-cnn14")
 
 
 # 4. Each reader that compares a level with the cut
