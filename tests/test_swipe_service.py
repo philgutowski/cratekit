@@ -464,6 +464,28 @@ def test_the_playlists_and_the_genres_are_versioned_json(served):
     assert genres["taxonomy"] == served.cfg.taxonomy.template
 
 
+def test_the_genres_route_offers_every_genre_folder_and_keeps_the_old_shape(served):
+    """U1065: every genre folder a word files into, non electronic ones included;
+    ``genres`` stays the words alone, so an older phone offers the same folders."""
+    from cratekit.core import active_taxonomy
+    from cratekit.swipe import genres as genre_folders
+    from cratekit.swipe.cli import _is_genre
+
+    _phone, token = _pair(served)
+    reply = _get(served, f"{API}/genres", token).json()
+    offered = genre_folders.folders(active_taxonomy.load(served.cfg))
+    assert reply["folders"] == [one.to_json() for one in offered]
+    assert reply["genres"] == [one["genre"] for one in reply["folders"]]
+    assert all(isinstance(word, str) for word in reply["genres"])
+    rock = {"genre": "Rock", "folder": "Rock", "parent": "NonElectronic"}
+    pop = {"genre": "NonElectronic / Pop", "folder": "Pop", "parent": "NonElectronic"}
+    assert rock in reply["folders"] and pop in reply["folders"]
+    assert reply["genres"][0] == "Deep House" and "NonElectronic" not in reply["genres"]
+    batch = json.dumps({"answers": [{"kind": "genre", "value": "x"}]})
+    accepts = _is_genre(served.cfg, batch)
+    assert all(accepts(word) for word in reply["genres"]), "a genre the phone offers is never refused"
+
+
 def test_the_playlists_route_names_each_playlists_live_members(served):
     """U1045: the phone filters the tracks it holds by playlist, so the route gives
     each plain playlist its live rows; a folder names none."""

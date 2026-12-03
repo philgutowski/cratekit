@@ -118,9 +118,12 @@
         "taxonomy": "the active taxonomy's name",
         "genres": [
           "text"
+        ],
+        "folders": [
+          {"genre": "text, the word an answer carries", "folder": "text, the folder's name", "parent": "text, the bucket folder holding it, or null for a bucket's own"}
         ]
       },
-      "note": "exactly the names an answer's genre may carry: each listed genre passes the test parse_batch is given, cratekit.tagging.suggest.suggestable over the active taxonomy, so a genre the phone offers is never refused; the phone asks again each time its chooser opens"
+      "note": "the names the phone offers, each passing the test parse_batch is given, cratekit.tagging.suggest.suggestable over the active taxonomy, so a genre the phone offers is never refused; the phone asks again each time its chooser opens. Since U1065 they are one word for every genre folder a word files into, read from the taxonomy by cratekit.swipe.genres.folders: each bucket's own folder in the taxonomy's order, then a source filed bucket's style subs and every genre sub, alphabetical, never the catch all, a working folder, or a folder only a word that does not name it reaches; folders names each, the phone showing the folder and sending its genre, and an older phone reading genres alone"
     },
     "answers": {
       "method": "POST",

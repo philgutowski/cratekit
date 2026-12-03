@@ -659,11 +659,13 @@ async function loadGenres() {
   }
   const track = queue.current;
   const held = track ? (track.genreLocal || track.genre) : "";
-  list.replaceChildren(...(reply.genres || []).map((genre) => {
+  list.replaceChildren(...offeredFolders(reply).map(({ genre, folder, parent }) => {
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = genre;
+    button.textContent = folder;
+    // The bucket folder holding it, drawn beside the name (U1065).
+    if (parent) button.dataset.in = parent;
     button.classList.toggle("current", genre === held);
     button.addEventListener("click", () => {
       const now = queue.current;
@@ -681,11 +683,25 @@ async function loadGenres() {
   }));
 }
 
+/** The genre folders a genres reply offers (U1065): its `folders`, each shown by
+ * its name and sending its genre; from an older Mac, or a list kept before, each
+ * genre named as itself. */
+function offeredFolders(reply) {
+  const given = (Array.isArray(reply.folders) ? reply.folders : [])
+    .filter((one) => one && typeof one.genre === "string" && one.genre);
+  if (given.length) {
+    return given.map((one) => ({ genre: one.genre, folder: one.folder || one.genre, parent: one.parent || "" }));
+  }
+  return (reply.genres || []).map((genre) => ({ genre, folder: genre, parent: "" }));
+}
+
 /** Ask the Mac for its genres and keep the answer for a time with no connection. */
 async function keepGenres() {
   const reply = await api.genres();
   try {
-    localStorage.setItem(GENRES_KEY, JSON.stringify({ taxonomy: reply.taxonomy || "", genres: reply.genres || [] }));
+    localStorage.setItem(GENRES_KEY, JSON.stringify({
+      taxonomy: reply.taxonomy || "", genres: reply.genres || [], folders: reply.folders || [],
+    }));
   } catch { /* shown this time only */ }
   return reply;
 }
