@@ -151,7 +151,7 @@ public struct GateScreen: Equatable, Sendable {
             verdict: verdict, verdictLines: verdictLines,
             counts: counts,
             // A screen that was not kept has nothing to summarise.
-            summary: missing != nil ? nil : GateSummary.of(
+            summary: GateSummary.of(
                 name: name, shown: shown, cut: gate["cut"], verdict: verdict, counts: counts))
     }
 
