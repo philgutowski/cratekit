@@ -1084,21 +1084,50 @@ def test_the_shipped_decoder_reads_at_the_models_rate_and_is_absent_without_the_
     # With the extra installed the absence cannot be driven, and a skip would go uncounted.
 
 
+def _asked(monkeypatch) -> list[str]:
+    """A loader and a decoder that record each ask and score a voice, as the model would.
+
+    A recorder, never a raise: the vocal pass catches a loader's exception and
+    reports it as a reason, so a raising loader would pass unseen.
+    """
+    asked: list[str] = []
+
+    def loader():
+        asked.append("loader")
+        return _FakeModel()
+
+    def decoder(path):
+        asked.append("decoder")
+        return voiced()(path)
+
+    monkeypatch.setattr(vocals, "_VOCAL_LOADER", loader)
+    monkeypatch.setattr(vocals, "_VOCAL_MODEL", None)
+    monkeypatch.setattr(vocals, "_DECODER", decoder)
+    return asked
+
+
 def test_run_batch_asks_no_vocal_model_and_keeps_the_light_measure(tmp_path, monkeypatch):
     """U974: a bound loader and decoder are never called by the run's batch."""
     from cratekit.analysis.run import run_batch
 
-    def never(*_args):
-        raise AssertionError("the run asked the vocal model")
-
-    monkeypatch.setattr(vocals, "_VOCAL_LOADER", never)
-    monkeypatch.setattr(vocals, "_DECODER", never)
+    asked = _asked(monkeypatch)
     path = tmp_path / "track.flac"
     path.write_bytes(b"not-audio")
     (result,) = run_batch([path], detect=detector())
     assert result.energy == 6 and result.bpm == 124
     assert result.energy_status == energy.STATUS_CALIBRATED
     assert not hasattr(result, "voxlevel")
+    assert asked == [], "the run's batch asked the vocal model"
+
+
+def test_an_analyze_job_never_asks_the_vocal_model(cfg, folder, silence, monkeypatch):
+    """U974: the per item worker asks a bound model nothing, so a run costs no model's time."""
+    place(folder, silence, "a")
+    monkeypatch.setattr(light, "_DETECT", detector())
+    asked = _asked(monkeypatch)
+    resumed_ok(queued("run", folder))
+    assert tags.read_tag(folder / "a.flac", "analyzed") == "1"
+    assert asked == [], "the run asked the vocal model"
 
 
 def _energy_bucket() -> tuple[taxonomy.Taxonomy, taxonomy.Bucket]:
