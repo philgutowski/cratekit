@@ -82,7 +82,7 @@ public actor SwipePanel {
 
     private func keepService(_ service: Loaded<ServiceReading>) {
         state.service = service
-        if service.value?.down == false { state.serviceDown = false }
+        if service.value != nil { state.serviceDown = false }
         if let reading = service.value, reading.installed {
             loginItemPort = reading.port
         }
