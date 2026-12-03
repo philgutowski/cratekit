@@ -375,10 +375,14 @@ only then runs `crate --output json run decide RUN GATE abort --actor app
 only the run record changes. A gate that no longer waits there is not
 answered.
 
-Its icon follows the verdict: a check for all good, a raised hand with the
-count beside it when something needs you, circling arrows while a job runs,
-a crossed octagon for a problem, and three dots before its first reading; a
-word the app does not know, from a newer `crate`, is a problem.
+Its icon is Cratekit's mark, a record with CK on its label, always shown,
+and the verdict is a small badge in its corner: a check for all good, a
+raised hand with the count beside the icon when something needs you,
+circling arrows while a job runs, a crossed octagon for a problem, and three
+dots before its first reading, each its own shape; a word the app does not
+know, from a newer `crate`, is a problem. The tooltip and a screen reader say
+the verdict in words. The same record, in colour, is the app's icon in Finder
+and on its notifications.
 
 It runs `crate --output json status` by the path in its settings, every
 minute and when the menu opens, never two status calls at once. A

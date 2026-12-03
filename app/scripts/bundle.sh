@@ -19,6 +19,15 @@ cp "$bin/CratekitBar" "$app/Contents/MacOS/CratekitBar"
 cp Bundle/Info.plist "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"
 
+# The mark (U1067), rendered from Art/mark.svg by scripts/app_art.py: the menu
+# bar's template at 1x and 2x, and the app icon built from its iconset here,
+# since iconutil runs only on a Mac.
+cp Art/MenuBarMark*.png "$app/Contents/Resources/"
+iconutil -c icns Art/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist")" = "AppIcon"
+test -s "$app/Contents/Resources/AppIcon.icns"
+test "$(ls "$app/Contents/Resources/"MenuBarMark*.png | wc -l)" -eq 2
+
 # "-" is the ad hoc identity: a signature with no certificate behind it.
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"

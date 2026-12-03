@@ -7,7 +7,7 @@ import Foundation
 /// phone id, ISO time or flag reaches a title here; the window keeps them.
 public struct MenuSummary: Equatable, Sendable {
     /// How the verdict reads, which sets the icon.
-    public enum Tone: Equatable, Sendable {
+    public enum Tone: Equatable, Sendable, CaseIterable {
         case reading
         case good
         case working
@@ -52,14 +52,29 @@ public struct MenuSummary: Equatable, Sendable {
 
     public static func olderTitle(_ count: Int) -> String { "Older (\(count))" }
 
-    /// The SF Symbol the menu bar draws for this summary, a shape per tone.
-    public var symbolName: String {
+    /// The SF Symbol of this summary's badge on the menu bar's mark (U1067):
+    /// a filled shape per tone, so the state never reads by colour alone.
+    public var symbolName: String { Self.badge(tone) }
+
+    /// The window's verdict symbol, the outline the menu bar showed before
+    /// the mark, kept so the window is unchanged.
+    public var verdictSymbolName: String {
         switch tone {
         case .reading: return "ellipsis.circle"
         case .good: return "checkmark.circle"
         case .working: return "arrow.triangle.2.circlepath"
         case .needsYou: return "hand.raised"
         case .problem: return "xmark.octagon"
+        }
+    }
+
+    public static func badge(_ tone: Tone) -> String {
+        switch tone {
+        case .reading: return "ellipsis.circle.fill"
+        case .good: return "checkmark.circle.fill"
+        case .working: return "arrow.triangle.2.circlepath.circle.fill"
+        case .needsYou: return "hand.raised.circle.fill"
+        case .problem: return "xmark.octagon.fill"
         }
     }
 

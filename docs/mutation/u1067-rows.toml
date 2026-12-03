@@ -1,0 +1,119 @@
+name = "u1067"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_ring_hole"
+description = "Ring.spans: fill every stroked circle as a disc, so the grooves and the rim lose their hole"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''        if abs(dy) >= self.inner:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "M2_arc_sweep"
+description = "_on_arc: read a clockwise arc's range as anticlockwise, so the C's outer arc covers the wrong side"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''    if arc.sweep == 1:'''
+new = '''    if arc.sweep == 0:'''
+
+[[rows]]
+id = "M3_transform_order"
+description = "parse_transform: apply transforms left to right, so translate then scale scales the translation"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''    for name, args in reversed(re.findall(r"(\w+)\s*\(([^)]*)\)", text or "")):'''
+new = '''    for name, args in re.findall(r"(\w+)\s*\(([^)]*)\)", text or ""):'''
+
+[[rows]]
+id = "M4_uniform_scale"
+description = "parse_transform: accept a non uniform scale and draw it with the first factor alone"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''        elif name == "scale" and (len(values) == 1 or values[0] == values[1]):'''
+new = '''        elif name == "scale":'''
+
+[[rows]]
+id = "M5_path_commands"
+description = "parse_path: drop the refusal of relative and curve commands"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''    if re.search(r"[mlhvaqtcsz]|[QTCS]", d):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M6_circular_arc"
+description = "parse_path: draw an elliptical or rotated arc as a circle of its first radius"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''            if rx != ry or rotation != 0:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M7_attributes"
+description = "_allowed: drop the refusal of an attribute the renderer does not draw"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''    extra = set(el.attrib) - ALLOWED[tag]'''
+new = '''    extra = set()'''
+
+[[rows]]
+id = "M8_view_box"
+description = "layers: drop the refusal of a viewBox other than 1024"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''    if root.get("viewBox") != "0 0 1024 1024":'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M9_same_pixels"
+description = "same: read any PNG with the same signature as the same image, pixels unread"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''    return committed == data or (data[:8] == committed[:8] and image(committed) == image(data))'''
+new = '''    return committed == data or data[:8] == committed[:8]'''
+
+[[rows]]
+id = "M10_same_bytes_only"
+description = "same: compare the deflate stream alone, so another zlib reads stale"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''    return committed == data or (data[:8] == committed[:8] and image(committed) == image(data))'''
+new = '''    return committed == data'''
+
+[[rows]]
+id = "M11_strays"
+description = "stale: never name a stray file in the iconset"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''    strays = sorted(set(ICONSET.glob("*")) - set(made)) if ICONSET.is_dir() else []'''
+new = '''    strays = []'''
+
+[[rows]]
+id = "M12_check_exit"
+description = "main: check exits 0 even when an image differs"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''        return 1 if found else 0'''
+new = '''        return 0'''
+
+[[rows]]
+id = "M13_render_rewrites"
+description = "main: render rewrites an image already the same"
+file = "scripts/app_art.py"
+surface = "maintainer"
+tests = ["tests/test_app_art.py"]
+old = '''        if not same(path, data):'''
+new = '''        if True:'''

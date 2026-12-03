@@ -40,7 +40,13 @@ struct CratekitBarApp: App {
         } label: {
             let summary = model.summary(phones: swipe.facts, sync: sync)
             HStack(spacing: 2) {
-                Image(systemName: summary.symbolName)
+                // The record with the state's badge; the plain symbol when
+                // the app runs unbundled and has no mark in its resources.
+                if let mark = MenuBarMark.image(badge: summary.symbolName) {
+                    Image(nsImage: mark)
+                } else {
+                    Image(systemName: summary.symbolName)
+                }
                 if let badge = summary.badge { Text(badge) }
             }
             .accessibilityLabel(summary.label)
