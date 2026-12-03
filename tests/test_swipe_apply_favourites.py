@@ -434,3 +434,28 @@ def test_a_placement_that_does_not_read_back_stops_before_any_row_leaves(
     assert out["cause"]["reason"] == "session-committed-unverified", out
     assert "1" in _rows(cfg) and _file(cfg, "1").exists()
     assert {state for state, _ in _states(cfg).values()} == {WAITING}
+
+
+def test_a_track_the_deal_shows_as_a_favourite_plans_nothing_when_swiped_up_again(
+    home, db, tmp_path, offline
+):
+    """U1063. Row 2, placed by a first pass, deals as a favourite, and a second swipe up
+    of it plans no write: the phone's highlighted button never asks for a second placement."""
+    from cratekit.core import active_taxonomy
+    from cratekit.swipe import deal_cli
+
+    cfg = home
+    _ready(db, cfg)
+    _record(tmp_path, cfg, ("2", "favorite", "2026-11-20T10:00:00Z"))
+    assert _answer(_gated())[0] == int(ExitCode.OK)
+    items, _left = deal_cli.deal_items(cfg, "phone-b", count=10, playlist=None, seed=1)
+    flags = {item["content_id"]: item["favorite"] for item in items}
+    assert flags["2"] is True and flags["1"] is False
+    _record(tmp_path, cfg, ("2", "favorite", "2026-11-21T10:00:00Z"), ids="b")
+    with store.open_store(cfg) as held:
+        waiting = favourites.waiting(store.history(held))
+    with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
+        planned = favourites.plan_favourites(
+            cfg, copy, declared=active_taxonomy.load(cfg), favourites=waiting)
+    assert [one.content_id for one in planned.placed] == ["2"]
+    assert planned.writes is False and planned.added is not None and planned.added.writes is False

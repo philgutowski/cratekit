@@ -296,6 +296,79 @@ def test_deal_gives_every_live_row_once_with_its_facts(library):
     assert len(data["items"]) == 1 and data["unresolved"] == 1
 
 
+def _all_favorites(*rows: str, name: str = "All Favorites", playlist: str = "40") -> None:
+    """A favourites home on the disposable library holding these rows live."""
+    from pyrekordbox.db6 import tables
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from tests.test_rb_writer_db import _row
+
+    engine = create_engine(f"sqlite:///{rb_writer.live_db_path()}")
+    with Session(engine) as session:
+        session.add(_row(tables.DjmdPlaylist, ID=playlist, Name=name, Attribute=0,
+                         ParentID="root", Seq=2, rb_local_deleted=0))
+        for n, row in enumerate(rows):
+            session.add(_row(tables.DjmdSongPlaylist, ID=f"{playlist}{n}", PlaylistID=playlist,
+                             ContentID=row, TrackNo=n + 1, rb_local_deleted=0))
+        session.commit()
+    engine.dispose()
+
+
+def _favourite_flags(phone: str = "phone-a") -> dict[str, bool]:
+    code, out, err = _drive(["swipe", "deal", phone, "--seed", "3"])
+    assert code == int(ExitCode.OK), err or out
+    return {item["content_id"]: item["favorite"] for item in json.loads(out)["data"]["items"]}
+
+
+def test_a_row_in_all_favorites_deals_as_a_favourite_beside_a_pink_one(library):
+    """U1063. Row 1 is Pink, row 2 is in All Favorites: both deal as favourites."""
+    _all_favorites("2")
+    assert _favourite_flags() == {"1": True, "2": True}
+
+
+def test_a_membership_marked_removed_names_no_favourite(library):
+    """U1063. A row whose All Favorites membership rekordbox marked removed is no favourite."""
+    _all_favorites("2")
+    import sqlite3
+    from contextlib import closing
+
+    with closing(sqlite3.connect(rb_writer.live_db_path())) as conn:
+        conn.execute("UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE PlaylistID = '40'")
+        conn.commit()
+    assert _favourite_flags() == {"1": True, "2": False}
+
+
+def test_a_doubled_home_names_no_member_and_refuses_no_deal(library):
+    """U1063. Two playlists named All Favorites resolve no home: only the Pink row is a
+    favourite, and the deal is not refused."""
+    _all_favorites("2")
+    _all_favorites("2", playlist="41")
+    assert _favourite_flags() == {"1": True, "2": False}
+
+
+def test_an_unreadable_taxonomy_reads_favourites_by_colour_alone(library, monkeypatch):
+    """U1063. The home is named by the taxonomy; with none readable the deal still deals."""
+    from cratekit.core import active_taxonomy
+    from cratekit.core.cause import refuse
+
+    def unreadable(_cfg):
+        raise refuse("config-unusable", "no taxonomy", origin=("test", "deck"))
+
+    _all_favorites("2")
+    monkeypatch.setattr(active_taxonomy, "load", unreadable)
+    assert _favourite_flags() == {"1": True, "2": False}
+
+
+def test_a_favourite_does_not_move_a_row_in_the_deal(library):
+    """U1063. The flag is read beside the deal: one seed deals one order either way."""
+    code, out, _err = _drive(["swipe", "deal", "phone-a", "--seed", "11"])
+    before = [item["content_id"] for item in json.loads(out)["data"]["items"]]
+    _all_favorites("2")
+    code, out, _err = _drive(["swipe", "deal", "phone-b", "--seed", "11"])
+    assert [item["content_id"] for item in json.loads(out)["data"]["items"]] == before
+
+
 def test_a_playlist_deal_holds_only_its_live_rows(library):
     code, out, err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
     assert code == int(ExitCode.OK), err or out

@@ -5,7 +5,8 @@ kind and live track count. ``deal`` gives a phone its next tracks by
 :func:`cratekit.swipe.deck.order`, from the whole library or one playlist, and
 records what it dealt beside the answers. Each dealt track carries the model's
 vocals answer and its energy band (U1023) beside the standing hand answers, and
-the day it was added to the library, which ``--order`` may deal by (U1046). Both read the database through
+the day it was added to the library, which ``--order`` may deal by (U1046), and
+whether it is a favourite now, Pink or in All Favorites (U1063). Both read the database through
 ``rb_writer.read_only_copy`` and nothing else, and neither writes anything but
 the swipe module's own store.
 
@@ -152,14 +153,27 @@ def _scope(db: Any, live: Mapping[str, Any], playlist: str | None) -> set[str]:
     return _members(db, live).get(wanted, set())
 
 
-def _pink(db: Any) -> frozenset[str]:
-    """The favourite rows, read as Pink; a library with no Pink colour has none."""
-    from cratekit.favorites import colour
+def favourites(db: Any, declared: taxonomy.Taxonomy | None) -> frozenset[str]:
+    """The rows that are favourites now, as ``sync favorites`` reads one (U1063): Pink,
+    or a live member of All Favorites, the home the favourites placement fills.
 
+    A colour or a home that cannot be read names no favourite, so the phone shows
+    its usual button; a deal is never refused over it.
+    """
+    from cratekit.favorites import colour, placement
+
+    rows: set[str] = set()
     try:
-        return frozenset(colour.pink_content_ids(db))
+        rows.update(colour.pink_content_ids(db))
     except CratekitError:
-        return frozenset()
+        pass
+    if declared is None:
+        return frozenset(rows)
+    try:
+        home = placement.resolve_home(db, placement.source_name(declared))
+    except CratekitError:
+        return frozenset(rows)
+    return frozenset(rows | placement.members(db, home.source_id))
 
 
 def _track_file(cfg: config.Config, location: str) -> Path | None:
@@ -258,12 +272,19 @@ def deal_items(
     from cratekit.write.collection_export import day_added
 
     seed = seed if seed is not None else secrets.randbits(32)
+    # A deal is never refused over the taxonomy: an unreadable one, which doctor
+    # names, deals the energy split unknown and reads favourites by colour alone.
+    declared: taxonomy.Taxonomy | None = None
+    try:
+        declared = active_taxonomy.load(cfg)
+    except CratekitError:
+        declared = None
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         live = _live_rows(db)
         scope = _scope(db, live, playlist)
         if keep is not None:
             scope = {content_id for content_id in scope if keep(content_id)}
-        pink = _pink(db)
+        favoured = favourites(db, declared)
         facts = {
             cid: {
                 "artist": str(getattr(row, "ArtistName", "") or ""),
@@ -281,14 +302,6 @@ def deal_items(
             count=count, seed=seed, released=released, sort=order,
             added={cid: fact["added"] for cid, fact in facts.items() if fact["added"]})
     cut = _cut(cfg)
-    # A deal is never refused over the band: an unreadable taxonomy, which doctor
-    # names, deals the split unknown and the phone leaves the buttons live.
-    declared: taxonomy.Taxonomy | None = None
-    if chosen:
-        try:
-            declared = active_taxonomy.load(cfg)
-        except CratekitError:
-            declared = None
     items = []
     for content_id in chosen:
         fact = facts[content_id]
@@ -303,7 +316,7 @@ def deal_items(
             "energy_band": band,
             "energy_split": split,
             "hand_energy": hand.energy.answer.value if hand and hand.energy else None,
-            "favorite": content_id in pink,
+            "favorite": content_id in favoured,
         })
     return items, left
 
