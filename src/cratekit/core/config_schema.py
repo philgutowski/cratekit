@@ -547,6 +547,8 @@ class SwipeConfig:
     #: U1040. How many clips ``crate sync night`` cuts in one firing, the rest
     #: left for the next; about a second each, measured on a six minute file.
     night_clips: int = 500
+    #: U1068. How many days back Sift's New downloads reaches, by Date Added.
+    new_days: int = 30
 
 
 @dataclass(frozen=True, slots=True)

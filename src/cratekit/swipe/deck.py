@@ -30,7 +30,7 @@ from __future__ import annotations
 import random
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from cratekit.swipe.answers import Kind, Latest, Recorded, State, latest
 
@@ -77,6 +77,23 @@ SHUFFLE = "shuffle"
 NEWEST = "newest"
 OLDEST = "oldest"
 ORDERS = (SHUFFLE, NEWEST, OLDEST)
+
+
+#: The New downloads source (U1068): a deal may name it in place of a playlist.
+NEW = "new"
+SOURCES = (NEW,)
+
+
+def window_start(today: date, days: int) -> str:
+    """The first day New downloads holds, as a deal item spells ``added``: ``days``
+    before ``today``, so a row added 30 days ago is new and one added 31 is not."""
+    return (today - timedelta(days=days)).isoformat()
+
+
+def is_new(added: str | None, since: str) -> bool:
+    """Whether a row added on ``added`` falls in the window from ``since``; a row
+    with no day is never new."""
+    return bool(added) and str(added) >= since
 
 
 #: The dislike states that keep a row from every phone: still to be applied, or
@@ -230,7 +247,7 @@ def _row_key(content_id: str) -> tuple[int, str]:
 
 __all__ = [
     "DEFAULT_DISLIKE_KEPT_DAYS", "DEFAULT_FAVORITE_DAYS", "DEFAULT_LIKE_DAYS",
-    "DEFAULT_SKIP_DAYS", "DEFAULT_UNANSWERED_DAYS", "NEWEST", "OLDEST", "ORDERS", "SHUFFLE",
+    "DEFAULT_SKIP_DAYS", "DEFAULT_UNANSWERED_DAYS", "NEW", "NEWEST", "OLDEST", "ORDERS", "SHUFFLE",
     "ANSWERED_ELSEWHERE", "FREE", "HELD_ELSEWHERE", "Dealt", "Waits", "by_day", "holding", "instant",
-    "order",
+    "SOURCES", "is_new", "order", "window_start",
 ]

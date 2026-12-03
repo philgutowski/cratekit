@@ -148,6 +148,19 @@ class Fake {
       if (this.refuseDeal) return json(503, { version: 1, error: { code: "swipe-rekordbox-running", message: this.refuseDeal } });
       const count = Number(url.searchParams.get("count"));
       const tracks = [];
+      if (url.searchParams.get("source") === "new") {
+        // U1068: New downloads, the tracks not yet dealt whose day is in the window.
+        this.dealtNew = this.dealtNew || new Set();
+        for (let n = 1; tracks.length < count && n <= this.total; n += 1) {
+          const track = this.track(n);
+          if (n >= this.next && !this.dealtNew.has(n) && track.added && track.added >= this.newWindow.since) {
+            this.dealtNew.add(n);
+            tracks.push(track);
+          }
+        }
+        this.dealt.push({ query: url.search, ids: tracks.map((t) => String(t.content_id)) });
+        return json(200, { version: 1, left: 0, tracks });
+      }
       while (tracks.length < count && this.next <= this.total) tracks.push(this.track(this.next++));
       this.dealt.push({ query: url.search, ids: tracks.map((t) => String(t.content_id)) });
       return json(200, { version: 1, left: this.total - this.next + 1, tracks });
@@ -167,7 +180,7 @@ class Fake {
         ] },
         { id: "13", name: "Digging", kind: "playlist", tracks: 80, children: [], members: this.members["13"] },
         { id: "14", name: "Elsewhere", kind: "playlist", tracks: 1, children: [], members: this.members["14"] },
-      ] });
+      ], ...(this.newWindow ? { new: this.newWindow } : {}) });
     }
     if (url.pathname === "/api/v1/answers") {
       const body = request.postDataJSON();
@@ -1109,8 +1122,8 @@ const scenarios = {
     assert.equal(Number(await shownId(page)) % 3, 0, "Digging deals its members");
     assert.equal(fake.log.filter((r) => r.path === "/api/v1/deal").length, deals, "offline, no deal reaches the Mac");
     await page.click("#source-button");
-    await page.waitForFunction(() => !document.querySelector("#screen-source .choice").disabled);
-    await page.click("#screen-source .choice");
+    await page.waitForFunction(() => !document.querySelector("#screen-source .choice[data-playlist=\"\"]").disabled);
+    await page.click("#screen-source .choice[data-playlist=\"\"]");
     await page.waitForFunction(() => document.querySelector("#source-name").textContent === "Whole library");
     assert.equal((await packRows(page)).length, 12, "every row is still held");
     return page;
@@ -3091,6 +3104,89 @@ const scenarios = {
     assert.ok(await page.isVisible("#deck-empty"));
     assert.ok(!(await page.isVisible("#card")));
     await shot(page, "empty");
+    return page;
+  },
+
+  async new_downloads(browser) {
+    // U1068: New downloads sits above Whole library with the Mac's count; offline a
+    // held track belongs to it by its day added, newest first; and empty, it says so.
+    // The fake's days run January to April, every seventh none: March on is new.
+    const since = "2026-03-01";
+    const fake = new Fake();
+    fake.newWindow = { days: 30, since, count: 17 };
+    const page = await open(browser, fake, { packSize: 12 });
+    await startDeck(page);
+    await packed(page, 12);
+    await page.click("#source-button");
+    await page.waitForFunction(() => !document.querySelector("#new-choice").hidden
+      && /on this phone/.test(document.querySelector("#new-count").textContent));
+    const held = (await packRows(page)).map((row) => Number(row.content_id));
+    const day = (n) => fake.track(n).added;
+    const fresh = held.filter((n) => day(n) && day(n) >= since);
+    assert.ok(fresh.length && fresh.length < held.length, `the pack holds some new tracks, ${fresh}`);
+    assert.equal(await page.textContent("#new-count"), `17 new in the last 30 days, ${fresh.length} on this phone`);
+    assert.ok(await page.$eval("#new-choice", (el) => el.nextElementSibling.dataset.playlist === ""),
+      "New downloads sits above Whole library");
+    await page.click("#screen-source [data-close]");
+    // Offline: the count is the pack's, and the deck is the held new tracks, newest first.
+    await offline(page, true);
+    await page.click("#source-button");
+    await page.waitForFunction((n) => document.querySelector("#new-count").textContent === `${n} on this phone`, fresh.length);
+    assert.ok(!(await page.$eval("#new-choice", (el) => el.disabled)), "a source with tracks here can be chosen offline");
+    await page.click("#new-choice");
+    await page.waitForFunction(() => document.querySelector("#source-name").textContent === "New downloads");
+    assert.equal(await page.evaluate(() => localStorage.getItem("swipe.order")), "newest", "it starts newest first");
+    const newest = [...fresh].sort((a, b) => (day(a) === day(b) ? a - b : day(a) < day(b) ? 1 : -1)).map(String);
+    await page.waitForFunction((id) => document.querySelector("#card").dataset.id === id, newest[0]);
+    const seen = [];
+    for (let i = 1; i < fresh.length; i += 1) seen.push(await swipe(page, "skip"));
+    seen.push(await shownId(page));
+    assert.deepEqual(seen, newest, "every held new track, newest first, and nothing older");
+    const box = await page.locator("#card").boundingBox();
+    await drag(page, 0, box.height * 0.45);
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck !== "card");
+    // Online again: the deal names the source and the order, and no playlist, and
+    // deals only new tracks.
+    await offline(page, false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => document.querySelector("#app").dataset.deck === "card", null, { timeout: 30000 });
+    const next = Number(await shownId(page));
+    assert.ok(day(next) >= since && !held.includes(next), `a new track dealt online, ${next}`);
+    const asked = fake.log.filter((r) => r.path === "/api/v1/deal" && /source=new/.test(r.query));
+    assert.ok(asked.length && asked.every((r) => /order=newest/.test(r.query) && !/playlist=/.test(r.query)), "a deal for New downloads");
+    // The order chosen after still applies, the shuffle sent by name.
+    await page.click("#source-button");
+    await page.click('#deck-order [data-order="shuffle"]');
+    assert.equal(await page.getAttribute('#deck-order [data-order="shuffle"]', "aria-pressed"), "true");
+    await page.click("#screen-source [data-close]");
+    await page.evaluate(async () => {
+      const api = await import("./api.js");
+      const { wantedOrder } = await import("./pack.js");
+      await api.deal(1, api.NEW_SOURCE, [], wantedOrder());
+    });
+    const last = fake.log.filter((r) => r.path === "/api/v1/deal").pop();
+    assert.equal(last.query, "?count=1&order=shuffle&source=new", "the phone's order overrides newest");
+    await shot(page, "new_downloads");
+    // A Mac before U1068 names no window, and New downloads is not offered.
+    const old = new Fake();
+    const before = await open(browser, old, { packSize: 6 });
+    await startDeck(before);
+    await before.click("#source-button");
+    await before.waitForSelector('#tree button[data-playlist="11"]', { state: "attached" });
+    assert.ok(await before.$eval("#new-choice", (el) => el.hidden), "an older Mac offers no New downloads");
+    await before.context().close();
+    // A window with nothing in it says so in plain words.
+    const none = new Fake();
+    none.newWindow = { days: 30, since: "2027-01-01", count: 0 };
+    const empty = await open(browser, none, { packSize: 6 });
+    await startDeck(empty);
+    await empty.click("#source-button");
+    await empty.waitForFunction(() => /^0 new in the last 30 days/.test(document.querySelector("#new-count").textContent));
+    await empty.click("#new-choice");
+    await empty.waitForFunction(() => document.querySelector("#app").dataset.deck === "empty");
+    assert.equal(await empty.textContent("#empty-title"), "Nothing new in the last 30 days");
+    await shot(empty, "new_downloads_empty");
+    await empty.context().close();
     return page;
   },
 

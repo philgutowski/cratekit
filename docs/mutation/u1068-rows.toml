@@ -1,0 +1,85 @@
+name = "u1068"
+pass_kind = "light"
+
+[[rows]]
+id = "N1_window_one_day_short"
+description = "window_start: the window starts a day later, so a track added exactly new_days ago is not new"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_new_downloads.py", "tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    return (today - timedelta(days=days)).isoformat()'''
+new = '''    return (today - timedelta(days=days - 1)).isoformat()'''
+
+[[rows]]
+id = "N2_edge_day_excluded"
+description = "is_new: the first day of the window is left out"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_new_downloads.py", "tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    return bool(added) and str(added) >= since'''
+new = '''    return bool(added) and str(added) > since'''
+
+[[rows]]
+id = "N3_no_day_is_new"
+description = "is_new: a row with no Date Added is read as new"
+file = "src/cratekit/swipe/deck.py"
+surface = "user"
+tests = ["tests/test_swipe_new_downloads.py", "tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    return bool(added) and str(added) >= since'''
+new = '''    return str(added) >= since'''
+
+[[rows]]
+id = "N4_scope_ignores_window"
+description = "_scope: a New downloads deal draws from the whole library"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_new_downloads.py", "tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    if since is not None:
+        from cratekit.write.collection_export import day_added'''
+new = '''    if False:
+        from cratekit.write.collection_export import day_added'''
+
+[[rows]]
+id = "N5_new_not_newest_first"
+description = "deal_items: New downloads with no order sent shuffles instead of newest first"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_new_downloads.py", "tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''        order = deck.NEWEST if source == deck.NEW else deck.SHUFFLE'''
+new = '''        order = deck.SHUFFLE'''
+
+[[rows]]
+id = "N6_count_ignores_answers"
+description = "new_downloads: the count includes rows already answered"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_new_downloads.py", "tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''    count = sum(1 for cid in rows if cid not in standing or standing[cid].swipe is None)'''
+new = '''    count = len(rows)'''
+
+[[rows]]
+id = "N7_unknown_source_dealt"
+description = "service._deal: an unknown source is not refused, so it deals the whole library"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_new_downloads.py", "tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''        if source is not None and source not in deck.SOURCES:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "N8_source_with_playlist"
+description = "service._deal: a deal naming a source and a playlist is not refused, so it deals New downloads"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_new_downloads.py", "tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''        if source is not None and playlist is not None:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "N9_setting_unvalidated"
+description = "_validate_swipe: swipe.new_days is not checked, so zero or a string reaches the window"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_swipe_new_downloads.py", "tests/test_config.py", "tests/test_swipe_deck.py"]
+old = '''                 "unanswered_days", "new_days"):'''
+new = '''                 "unanswered_days"):'''

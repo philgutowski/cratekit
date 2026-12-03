@@ -1534,7 +1534,10 @@ by `swipe apply`.
 
 ### Swipe deal
 The tracks one phone is given next (U986): rows it never swiped first,
-shuffled, then rows whose wait has lapsed, the longest lapsed first. A wait is
+shuffled, or by the day added under Newest or Oldest added (U1046), then rows
+whose wait has lapsed, the longest lapsed first. A deal draws from the whole
+library, one playlist, or New downloads, the rows added in the last
+`swipe.new_days` days, newest first by default (U1068). A wait is
 read from that phone's own standing swipe; a track dealt and not swiped there
 is held back for `swipe.unanswered_days`, unless the phone names it as
 released, let go to make room for another source or by a switch mid deal

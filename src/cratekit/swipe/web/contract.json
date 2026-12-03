@@ -46,9 +46,14 @@
               "the same shape"
             ]
           }
-        ]
+        ],
+        "new": {
+          "days": "swipe.new_days, the window New downloads reaches back (U1068)",
+          "since": "YYYY-MM-DD, the first day it holds, the Mac's date less days: a held track whose added is on or after it belongs to New downloads",
+          "count": "how many live rows in the window have a clip, as the deal needs, and no standing swipe from any phone"
+        }
       },
-      "note": "items is crate swipe playlists' tree as it stands; only a node of kind playlist can be dealt from"
+      "note": "items is crate swipe playlists' tree as it stands; only a node of kind playlist can be dealt from; new is the service's only, an older Mac's reply has none and the phone then offers no New downloads"
     },
     "deal": {
       "method": "GET",
@@ -57,8 +62,9 @@
       "query": {
         "count": "how many tracks, 1 to 50",
         "playlist": "a playlist id, absent for the whole library",
+        "source": "new for New downloads (U1068), every live row added since the playlists reply's new.since, newest first unless order says otherwise; never with playlist; absent for the whole library or a playlist; anything else is refused with 400",
         "released": "row ids joined by commas, at most 1000, that this phone let go unanswered, to make room for another source or from a deal stopped by a switch; their unanswered hold on this phone ends before the deal; absent or empty for none",
-        "order": "shuffle, newest or oldest (U1046): never judged rows first, then lapsed waits, each shuffled or by the day added, newest or oldest first, a row with no day last; absent for shuffle; anything else is refused with 400"
+        "order": "shuffle, newest or oldest (U1046): never judged rows first, then lapsed waits, each shuffled or by the day added, newest or oldest first, a row with no day last; absent for shuffle, or for newest with source new (U1068); anything else is refused with 400"
       },
       "reply": {
         "version": 1,
