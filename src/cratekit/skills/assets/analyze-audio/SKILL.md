@@ -14,9 +14,8 @@ a person has to rediscover.
 
 ## What a pass produces, and what it refuses to produce
 
-A pass reads one file and returns a measured tempo, how far it drifts, an energy
-level and the vocal scores, and writes the drift, the energy and the vocals to
-the file's tags with a mark saying the pass measured it, and its stem as the
+A pass reads one file and returns a measured tempo, how far it drifts and an
+energy level, and writes the drift and the energy to the file's tags with a mark saying the pass measured it, and its stem as the
 title tag of a file that has none, a lossy marker in the stem set before it. It measures no key and
 writes no head and no name: the key and the tempo a DJ reads in the head come
 from rekordbox's own analysis after the visit, given to the title by `crate
@@ -24,13 +23,16 @@ analyze adopt`. The tempo is measured for the drift, which marks a track whose
 tempo moves so rekordbox analyses it as such, and is never written. Energy is
 what the routing verbs read when they decide where a track belongs.
 
-The vocal score is the model's until the visit. When rekordbox analyses a track
-with Vocal on, `crate analyze adopt` writes rekordbox's own reading in its place,
-the percent of frames rekordbox heard a voice in, with a `voxdetector` tag
-saying `rekordbox` scored it, and gives the track the `vox` My Tag when that
-percent reaches `analysis.rekordbox_vocal_cut` (10 by default). Every verb holds
-such a level to that cut and the model's levels to the model's, so the two
-never meet one number.
+A pass runs no vocal model. A new track's vocal level comes from rekordbox:
+when it analyses the track with Vocal on, `crate analyze adopt` writes
+rekordbox's own reading, the percent of frames rekordbox heard a voice in, with
+a `voxdetector` tag saying `rekordbox` scored it, and gives the track the `vox`
+My Tag when that percent reaches `analysis.rekordbox_vocal_cut` (10 by
+default). `crate analyze vocals` still scores a folder with Cratekit's model, by
+hand, for a file that will never be analysed in rekordbox; it needs the
+`vocals` extra, and writes `voxdetector` as `panns-cnn14`. Every verb holds
+rekordbox's level to rekordbox's cut and the model's levels to the model's, so
+the two never meet one number.
 
 ```bash
 crate analyze run /path/to/staging
