@@ -519,6 +519,18 @@ mutation tables are records of what was true when written, never rewritten.
    The merge bar's floor still decides what holds a merge of code; this rule
    is part of a card being done.
 
+## Retired code goes, decided by Phillip on 2026-12-03
+
+Code for a feature nobody wants is cost with no use (U1070). **When Phillip
+retires a feature**, by dropping a provider, closing an idea or a card as not
+planned because the thing itself is no longer wanted, or replacing a verb,
+the session that records the decision files a removal card the same day with
+the `file-card` skill, naming the code, tests, docs, keys and settings to
+remove, and what an older copy or keychain still holding them needs to keep
+working. A removal never rewrites a historical record (Docs always current
+names them) and never edits the guard suites. The coordinator's board
+grooming includes a check for retired features whose code remains.
+
 ## Local and attended work, releases
 
 `docs/METHOD-local.md` holds the local board commands, the queue's order, the
