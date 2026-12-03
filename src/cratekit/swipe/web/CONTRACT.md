@@ -24,8 +24,8 @@ exactly. `contract.json` beside this file is the same contract as data, and
 | route | what |
 |---|---|
 | `POST /api/v1/pair` | `{code, name}` gives `{phone, token}`; 403 for a wrong, used or expired code, 429 for too many tries |
-| `GET /api/v1/playlists` | `{items}`, the tree `crate swipe playlists` gives, each `playlist` node also naming its live rows as `members` (U1045); only a `playlist` node is dealt from |
-| `GET /api/v1/deal?count=N[&playlist=ID][&released=ID,ID][&order=O]` | `order` is `shuffle` (the default), `newest` or `oldest` (U1046): never judged rows still come first and lapsed waits after, each group by the day the track was added to the library, a row with no day last, and anything else is refused with 400. `released` names the rows this phone let go unanswered, to make room for another source or from a deal stopped by a switch, at most 1000, and ends their unanswered hold on this phone before the deal (U1027); a row it answered keeps its wait, and a row never dealt to it changes nothing. `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
+| `GET /api/v1/playlists` | `{items, new}`, the tree `crate swipe playlists` gives, each `playlist` node also naming its live rows as `members` (U1045); only a `playlist` node is dealt from; `new` is New downloads' window and count (U1068), below |
+| `GET /api/v1/deal?count=N[&playlist=ID][&source=new][&released=ID,ID][&order=O]` | `source=new` deals New downloads (U1068), below; `order` is `shuffle` (the default), `newest` or `oldest` (U1046): never judged rows still come first and lapsed waits after, each group by the day the track was added to the library, a row with no day last, and anything else is refused with 400. `released` names the rows this phone let go unanswered, to make room for another source or from a deal stopped by a switch, at most 1000, and ends their unanswered hold on this phone before the deal (U1027); a row it answered keeps its wait, and a row never dealt to it changes nothing. `{left, tracks, swipes}`, each track `crate swipe deal`'s item plus `clip` and `cover` (a path, or null for no cover), and `swipes` what this phone's like and dislike do now (U1003): `like` is `keep` or `playlist`, `dislike` is `remove` or `mark`, the weaker of the library's setting and the phone's cap; no route changes either; 404 for an unknown playlist |
 | `GET /api/v1/clip/{content_id}` | the clip's bytes |
 | `GET /api/v1/cover/{content_id}` | the cover's bytes |
 | `GET /api/v1/genres` | `{taxonomy, genres, folders}`: `genres` the names the phone offers, each passing `suggest.suggestable` over the active taxonomy, the test `parse_batch` is given, so an offered genre is never refused (an answer may carry any name that passes, more than are offered). Since U1065 they are one word for every genre folder a word files into (`swipe/genres.py`'s `folders`): each bucket's own folder in the taxonomy's order, then a source filed bucket's style subs, NonElectronic's among them, and every genre sub, alphabetical; never the catch all, a parent folder of style subs, a working folder, or a folder only a word that does not name it reaches (a style sub is offered by its own name or a source word ending in it). `folders` gives each as `{genre, folder, parent}`, `parent` null for a bucket's own; the phone shows the folder, its parent beside it, and sends its `genre`, which differs only where the folder's name would file elsewhere (NonElectronic's Pop sends `NonElectronic / Pop`). The version stays 1: `genres` keeps its shape, so an older phone offers the same folders by their words |
@@ -54,6 +54,20 @@ back only an answer not yet sent, so it is never sent as an `undo` kind; the
 quick Undo a Delete offers for five seconds (U1021) is the same undo, inside
 the hold. The phone's words Keep and Delete are its labels for `like` and
 `dislike`; the kinds sent are unchanged.
+
+New downloads (U1068): the `playlists` reply also carries `new`, `{days,
+since, count}`: `days` is `swipe.new_days` (30 as shipped), `since` the first
+day the window holds, the Mac's date less `days`, and `count` how many live
+tracks added on or after it have no standing swipe from any phone. A deal with
+`source=new` (never with `playlist`) draws only from live tracks whose `added`
+is on or after `since`, newest first unless `order` names another order, and
+by the same rules as every source otherwise; any other `source` is refused
+with 400. The phone offers New downloads above Whole library only when the
+reply carries `new`, sends `source=new` with its order always, chooses Newest
+added when the source is chosen, and offline counts a held track as New
+downloads' when its `added` is on or after the `since` it kept. The version
+stays 1: an older phone never sends `source`, and an older Mac's reply has no
+`new`, so the phone offers nothing it could not deal.
 
 Favourite (U1063): each deal item's `favorite` is true when the track is a
 favourite now, Pink or a live member of All Favorites as `sync favorites` reads

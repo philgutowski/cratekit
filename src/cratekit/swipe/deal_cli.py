@@ -2,7 +2,8 @@
 
 ``playlists`` gives the library's playlist tree, each node with its id, name,
 kind and live track count. ``deal`` gives a phone its next tracks by
-:func:`cratekit.swipe.deck.order`, from the whole library or one playlist, and
+:func:`cratekit.swipe.deck.order`, from the whole library, one playlist or New
+downloads, the tracks added in the last ``swipe.new_days`` days (U1068), and
 records what it dealt beside the answers. Each dealt track carries the model's
 vocals answer and its energy band (U1023) beside the standing hand answers, and
 the day it was added to the library, which ``--order`` may deal by (U1046), and
