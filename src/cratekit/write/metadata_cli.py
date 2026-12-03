@@ -63,6 +63,7 @@ STATE_KEY_VOCAL_CALIBRATION = "vocal_calibration"
 #: answer to whether a level clears the cut for its detector (U973), handed on
 #: here so a feature package asks the vocals verb rather than the core.
 DETECTOR_REKORDBOX = routing.DETECTOR_REKORDBOX
+DETECTOR_MODEL = routing.DETECTOR_MODEL
 clears_vocal_cut = routing.clears_vocal_cut
 
 
@@ -75,11 +76,6 @@ def read_vocal_level(path: Path) -> tuple[int | None, str | None]:
     values = tags.read_tags(path, ("voxlevel", "voxdetector"))
     level = tags.whole_number(values["voxlevel"], field="voxlevel", path=path)
     return level, values["voxdetector"]
-
-
-def mark_model_scored(path: Path) -> bool:
-    """Take ``voxdetector`` off a file whose level the model has just written (U973)."""
-    return tags.clear_tags(path, ("voxdetector",))
 
 
 def with_rekordbox(cfg: config.Config, model: float | None) -> float | None:

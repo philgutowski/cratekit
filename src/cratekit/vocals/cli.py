@@ -4,7 +4,9 @@ R-277: ``analyze.run`` skips a file it already measured, its resume marker (its
 mark since U343, or a head on the name before), so a track finalized with no
 voxlevel is never scored again, and ``analyze.restamp`` rewrites energy only.
 This verb scores every audio file, measured or not, and writes only the three
-vocal tags.
+vocal tags and ``voxdetector`` naming the model (U974). It is the one verb that
+runs the model: a sync pass runs none, and a track's level otherwise comes from
+rekordbox after the visit, through ``analyze adopt``.
 
 THE MODEL MODULE IS NEVER IMPORTED AT MODULE SCOPE: ``cli.jobs.argv_for``
 imports this module to build a resume line, and the model imports torch,
@@ -31,7 +33,8 @@ _ORIGIN = ("vocals", "cli")
 #: queued nothing (U181).
 NONE_UNSCORED = "none-unscored"
 
-#: The flag that queues only what ``analyze run`` will never score again.
+#: The flag that queues only the files carrying no vocal level, which
+#: ``analyze run`` never scores (U974).
 UNSCORED = "--unscored"
 
 
@@ -296,23 +299,17 @@ def handle(job, item, cfg) -> jobs.Produced:
     gender = scored.get("voxgender")
     conf = scored.get("voxgenderconf")
     written = False
+    detector = metadata_cli.DETECTOR_MODEL
     if (previous_level, previous_gender, previous_conf, previous_detector) != (
-        level, gender, conf, None
+        level, gender, conf, detector
     ):
+        # THE LEVEL IS THE MODEL'S NOW, AND SAYS SO IN THE SAME WRITE (U973,
+        # U974): a detector left naming rekordbox would hold it to rekordbox's
+        # cut. ``analyze adopt`` takes rekordbox's back.
         _write_or_refuse(
             path,
-            {"voxlevel": level, "voxgender": gender, "voxgenderconf": conf},
+            {"voxlevel": level, "voxgender": gender, "voxgenderconf": conf, "voxdetector": detector},
         )
-        # THE LEVEL IS THE MODEL'S NOW (U973): a detector left naming rekordbox
-        # would hold it to rekordbox's cut. ``analyze adopt`` takes rekordbox's back.
-        if previous_detector is not None and not metadata_cli.mark_model_scored(path):
-            raise refuse(
-                "analysis-write-failed",
-                f"the vocal scores were written onto {path.name} and the tag naming "
-                f"rekordbox as their detector could not be taken off",
-                origin=_ORIGIN,
-                detail={"path": str(path), "stage": "tags", "kind": "voxdetector"},
-            )
         written = True
     return artifacts.produced(
         cfg,
