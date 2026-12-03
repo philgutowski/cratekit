@@ -3176,3 +3176,71 @@ A251 is already open for it.
 **Measured cost.** At sitting 117 the count of short clips A250 asks for was read from the JSON form instead; a person following A250's step 3 or U1049's instructions at a terminal sees nothing to read.
 
 **Closes when:** the human form of `swipe clips status` prints the held, short and no cover counts and the bytes, with a test that reads them. Ledger only.
+
+---
+
+## R-2497. A row analyze adopt gives the vox My Tag is not in its genre folder's with vox until crate route resort runs
+
+**Found:** at the build of #1102, U973, 2026-12-02.
+
+**The mechanism.** `crate analyze adopt` adds the `vox` My Tag inside its one
+guarded commit (`analysis/head_adopt.apply_adopt`), and that commit holds no
+tree writer: the landing files its new rows through adoption's own
+`file_plan` in a second commit (`intake/filing.py`), which adopt has no plan
+for. The card's Approach allowed stopping short, so the row is tagged and the
+answer names `crate route resort` under `adopt-vox-to-file`.
+
+**Measured cost.** Driven in `tests/test_adopt_vocal_reading.py`: a row over
+rekordbox's cut carries `vox` after the apply and holds no `with vox`
+membership until a resort. A DJ who skips the named step sees the track tagged
+in rekordbox and missing from the vocal sub until the next resort or rebuild.
+
+**Closes when:** adopt files a gained row into its genre folder's `with vox`
+through adoption's own writer, behind the same gate, or the sync pass runs the
+resort after the visit. Ledger only: the step is named on every answer that
+owes it, and the next resort files it.
+
+---
+
+## R-2498. A library with no vocal calibration routes no vocal sub, even for a level rekordbox scored and its own cut
+
+**Found:** at the build of #1102, U973, 2026-12-02.
+
+**The mechanism.** Every routing reader takes the cut from
+`metadata_cli.load_vocal_threshold`, which answers None with no calibration
+file (R-276), and a None cut routes nothing. Since U973 a level rekordbox
+scored has its own cut in the settings, `analysis.rekordbox_vocal_cut`, which
+needs no calibration, yet it is carried only on a model cut that exists. The
+tagger (`vocal_cut`) and `analyze adopt` use the default, so such a row is
+tagged `vox` and the rebuild still leaves the vocal dimension uncompared.
+`analyze run`, which writes the model's level on intake files, also leaves a
+`voxdetector` it finds, where `analyze vocals` takes it off.
+
+**Measured cost.** Not driven on a library: every library in use is
+calibrated, and no intake file carries a `voxdetector`. Read from the source.
+
+**Closes when:** a library with rekordbox levels and no model calibration
+routes them by rekordbox's cut, and `analyze run`'s write takes a found
+`voxdetector` off as `analyze vocals` does. Ledger only.
+
+---
+
+## R-2499. Three places that hand a file's vocal detector to the one cut answer kill no test
+
+**Found:** at the reviews of #1102, U973, 2026-12-02.
+
+**The mechanism.** U973 threads `voxdetector` to `clears_vocal_cut` from every
+reader. Three of those hand offs are covered by no test: the set builder's
+command line wrapping `--vox-threshold` in rekordbox's cut
+(`setbuilder/cli.py`, `_emit`), the band moves' two `rebuild.Truth`
+constructions in `organize/mirror_edits.py`, and the vocals audit's call site
+passing the detector to `classify` (`vocals/audit.py`). Each was reverted
+alone by the reviews and every test still passed; the functions they call are
+tested directly.
+
+**Measured cost.** None driven: a revert would hold a level rekordbox scored to
+the model's cut in a set ranking, a band move's vocal sub, or an audit line.
+Read only paths, or a refile behind its own gate.
+
+**Closes when:** a test drives `crate set build`, a band move and `crate vocals
+audit` over a file rekordbox scored between the two cuts. Ledger only.
