@@ -118,6 +118,12 @@ final class GateSummaryTests: XCTestCase {
         XCTAssertNil(shown.summary)
         XCTAssertEqual(shown.offeredOptions.sorted(), shown.options.sorted())
         XCTAssertNil(try screen("run_show_missing").summary, "a screen not kept is not summarised")
+        // A landing whose screen was not kept is never read as nothing added.
+        let lost = try screen(
+            "run_show_landing_equal", replacing: "\"screen_missing\": null",
+            with: "\"screen_missing\": {\"reason\": \"no screen was kept\", \"command\": \"crate run show id-fixture-1\"}")
+        XCTAssertNil(lost.summary)
+        XCTAssertNotNil(lost.unavailable("apply"))
     }
 
     func testDetailsHoldEveryFactTheFixtureCarries() throws {
