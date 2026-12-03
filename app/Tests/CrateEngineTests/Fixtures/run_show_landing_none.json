@@ -92,7 +92,7 @@
             "rehearsal_run": null,
             "verdict": "none"
           },
-          "vox My Tag": "none, the library has no vocal calibration, so no score can be read against a cut; run crate analyze calibrate and then crate metadata mytags-vocals --apply"
+          "vox My Tag": "none, the library has no vocal calibration, so no level a file carries can be read against the model's cut; vocal levels come from rekordbox through crate analyze adopt after the visit, with the vox My Tag at rekordbox's cut, and a level scored by hand is tagged by crate analyze calibrate and then crate metadata mytags-vocals --apply"
         },
         "writes_database": true
       },

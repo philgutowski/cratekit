@@ -26,7 +26,7 @@ from tests.cli_drive import drive
 from tests.intake.test_workers import Track
 from tests.test_config import valid_data
 from tests.test_sync_all import _playlist, bind_playlists
-from tests.test_sync_land import tail, vocal_model  # noqa: F401 - fixtures
+from tests.test_sync_land import tail  # noqa: F401 - a fixture
 
 FILES, PLAYLISTS, PER = 24, 3, 4
 HOUR_NS = 3600 * 1_000_000_000

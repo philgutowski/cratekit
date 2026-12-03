@@ -106,7 +106,8 @@ VOX_UNCALIBRATED = (
 VOX_NO_CATEGORY = (
     "the library holds no My Tag category to copy a new one's shape from, so the "
     "Vocals category cannot be made; make any My Tag in rekordbox, and then "
-    f"{VOCAL_LEVELS_LATER}, with the vox My Tag"
+    f"{VOCAL_LEVELS_LATER}, with the vox My Tag, and a level scored by hand is "
+    "tagged by crate metadata mytags-vocals --apply"
 )
 #: The calibration is there and cannot be read.
 VOX_UNREADABLE = (

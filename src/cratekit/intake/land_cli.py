@@ -342,9 +342,15 @@ UNFILED = "unfiled"
 #: What the bridge's gate screen says of the vox My Tag (U127), on a
 #: calibrated library; :func:`bridge_vox_fact` says the rest.
 BRIDGE_VOX_NONE = "not written, the xml bridge carries no My Tag"
+#: On the bridge ``analyze adopt`` reads no landing, and a sync pass scores no
+#: vocals (U974), so a row's level comes only by hand.
+BRIDGE_VOX_BY_HAND = (
+    "on the xml bridge crate analyze adopt reads no landing, so a row gets a vocal "
+    "level only by hand: crate analyze vocals over its files"
+)
 BRIDGE_VOX_OWED = (
-    f"{BRIDGE_VOX_NONE}; {native.VOCAL_LEVELS_LATER}, with the vox My Tag, once "
-    f"rekordbox has imported and analysed the batch"
+    f"{BRIDGE_VOX_NONE}; {BRIDGE_VOX_BY_HAND}, then, once rekordbox has imported "
+    f"the batch, crate metadata mytags-vocals --apply"
 )
 
 
@@ -423,9 +429,17 @@ def bridge_vox_fact(cfg: config.Config) -> str:
     try:
         cut = metadata_cli.load_vocal_threshold(cfg)
     except CratekitError as exc:
-        return f"{BRIDGE_VOX_NONE}, and " + native.VOX_UNREADABLE.format(why=exc.cause.message)
+        return (
+            f"{BRIDGE_VOX_NONE}, and the vocal calibration could not be read "
+            f"({exc.cause.message}); {BRIDGE_VOX_BY_HAND}, then crate analyze calibrate "
+            f"again and crate metadata mytags-vocals --apply"
+        )
     if cut is None:
-        return f"{BRIDGE_VOX_NONE}, and {native.VOX_UNCALIBRATED}"
+        return (
+            f"{BRIDGE_VOX_NONE}, and the library has no vocal calibration; "
+            f"{BRIDGE_VOX_BY_HAND}, then crate analyze calibrate and crate metadata "
+            f"mytags-vocals --apply"
+        )
     return BRIDGE_VOX_OWED
 
 

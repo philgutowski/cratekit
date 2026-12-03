@@ -29,7 +29,6 @@ from tests.test_sync_land import (  # noqa: F401 - fixtures by name
     _summary,
     machine,
     tail,
-    vocal_model,
 )
 
 VERDICT = {

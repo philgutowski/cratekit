@@ -351,14 +351,16 @@ def unlevelled(count: int) -> str:
 def with_vocal_levels(totals: dict[str, Any], collection: native.NativeLanded) -> dict[str, Any]:
     """The applied totals, saying where the rows landed with no level get one (U974).
 
-    A BLOCKED TAG READS NO LEVEL, so its rows are said as unread, never as unscored.
+    A BLOCKED TAG READS NO LEVEL, so its rows are counted as untagged with the
+    block named as the cause, never called unscored.
     """
     if collection.vox_unscored:
         totals[VOCAL_LEVELS_TOTAL] = unlevelled(len(collection.vox_unscored))
     elif collection.vox_blocked and collection.added:
         totals[VOCAL_LEVELS_TOTAL] = (
             f"{len(collection.added)} added row(s) get no vox My Tag at this landing, "
-            f"since {VOCAL_LEVELS_LATER}"
+            f"as {VOX_NOT_WRITTEN} says; a level a file does not carry yet comes from "
+            f"rekordbox through crate analyze adopt after the visit"
         )
     return totals
 

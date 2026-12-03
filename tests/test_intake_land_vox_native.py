@@ -262,7 +262,9 @@ def test_a_tag_that_cannot_be_written_tags_nothing_says_why_and_lands_the_batch(
     # the gate line and the applied total each say where the level comes from.
     shown = refused["cause"]["detail"]["shown"]["vox My Tag"]
     assert land_cli.VOCAL_LEVELS_LATER in shown
-    assert land_cli.VOCAL_LEVELS_LATER in acted["data"]["totals"][land_cli.VOCAL_LEVELS_TOTAL]
+    total = acted["data"]["totals"][land_cli.VOCAL_LEVELS_TOTAL]
+    assert total.startswith("1 added row(s) get no vox My Tag at this landing, as vox-not-written")
+    assert total.endswith("comes from rekordbox through crate analyze adopt after the visit")
     assert "analyze run" not in shown and "analyze vocals" not in shown
 
 

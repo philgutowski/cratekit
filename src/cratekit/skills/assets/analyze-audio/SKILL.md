@@ -1,6 +1,6 @@
 ---
 name: analyze-audio
-description: Analyse audio for tempo, drift, energy and vocals, and run the calibration around it. Use when a folder of new tracks has not been analysed, when somebody says analyse, calibrate, validate, restamp, re-rate the energy, or fit the threshold, when an analysis job is sitting in the queue and nothing is moving, or when a recalibration has to be carried across the back catalogue.
+description: Analyse audio for tempo, drift and energy, score vocals by hand, and run the calibration around it. Use when a folder of new tracks has not been analysed, when somebody says analyse, calibrate, validate, restamp, re-rate the energy, or fit the threshold, when an analysis job is sitting in the queue and nothing is moving, or when a recalibration has to be carried across the back catalogue.
 ---
 
 # Analysing audio

@@ -1160,7 +1160,8 @@ the audio is written: no tempo, grid, key or waveform. Files go straight to
 default), so no shelve follows. A row whose tempo moves (drift from `analyze
 run` at or over `analysis.drift_cut`, 1.5 by default) carries the `dyn` My
 Tag. A row whose file carries a vocal level (one scored by hand with `analyze
-vocals`) carries the `vox` My Tag when the level clears its detector's cut; a
+vocals`) carries the `vox` My Tag when the level clears its detector's cut, on
+a library with a vocal calibration and a My Tag category to copy; a
 sync pass scores no vocals (U974), so most rows land with no level and no
 `vox`, and the gate's `vox My Tag` line and the applied answer's `vocal levels`
 total each say so in one line: vocal levels come from rekordbox through `crate

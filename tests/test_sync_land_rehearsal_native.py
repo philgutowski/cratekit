@@ -31,7 +31,6 @@ from tests.test_intake_land_native import machine as machine  # noqa: PLC0414
 from tests.test_intake_land_native import native_library as native_library  # noqa: PLC0414
 from tests.test_intake_land_rehearse import _areas
 from tests.test_sync_land import Tail, _ready, _summary
-from tests.test_sync_land import vocal_model as vocal_model  # noqa: PLC0414
 
 
 @pytest.fixture

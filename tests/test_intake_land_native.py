@@ -330,6 +330,12 @@ def test_three_files_become_three_rows_and_one_playlist_under_the_adopted_root(
     assert _members(cfg, str(playlist_id)) == [str(row[0]) for row in rows]
     assert acted["data"]["totals"] == {
         "count": 3, "landed": 3, "refused": 0, "added": 3, "already present": 0, "memberships": 3,
+        # U974: the blocked tag's cause named, and where a level comes from.
+        land_cli.VOCAL_LEVELS_TOTAL: (
+            "3 added row(s) get no vox My Tag at this landing, as vox-not-written says; "
+            "a level a file does not carry yet comes from rekordbox through crate "
+            "analyze adopt after the visit"
+        ),
     }
     # U127: no vocal calibration here, so no row is tagged vox and the landing says why.
     assert [w["code"] for w in acted["warnings"]] == [
