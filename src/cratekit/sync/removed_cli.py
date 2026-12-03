@@ -204,9 +204,9 @@ def warnings_of(plan: removed.RemovedPlan) -> list[dict[str, str]]:
                 "code": RECORDS_UNREADABLE,
                 "message": (
                     f"{plan.unreadable} session record(s) could not be read, so a "
-                    f"playlist a landing downloaded, the folder it filed into, or the "
-                    f"twin it made may be unknown here; a row that needed one is kept "
-                    f"or left out, never offered on its account"
+                    f"playlist a landing downloaded or the folder it filed into may be "
+                    f"unknown here; a row that needed one is kept or left out, never "
+                    f"offered on its account"
                 ),
             }
         )
@@ -494,8 +494,6 @@ def sync_removed(ctx) -> Envelope:
         plan = removed.plan_removed(
             cfg,
             db,
-            declared=declared,
-            registry=registry,
             records=records,
             found=found,
             reads=reads,

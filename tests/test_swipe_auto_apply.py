@@ -34,7 +34,7 @@ from tests.test_session_ack_by_session import _backed_up
 from tests.test_swipe_apply import _database, _file, _rows, _sized, _states, _trashed
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
 from tests.test_swipe_apply_favourites import _live
-from tests.test_swipe_plan import _hand_made
+from tests.test_swipe_plan import _kept_by
 from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_swipe_plan import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_swipe_plan import cfg as cfg  # noqa: PLC0414
@@ -115,7 +115,7 @@ def _ready(tree, db, cfg) -> None:
     tree.playlist(DEEP, "Med", "1", "2", "3", "4")
     tree.playlist(DEEP, FAVORITES.display, "3")
     tree.source("3")
-    _hand_made(db, "Warmup", "2")
+    _kept_by(db, "Warmup", "2")
     _closed(db)
     _sized(cfg)
 

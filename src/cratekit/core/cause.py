@@ -714,6 +714,8 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "swipe-store-unusable": ExitCode.PRECONDITION,
         # U990. The walk of the playlist memberships could not be shown whole.
         "swipe-plan-incomplete": ExitCode.PRECONDITION,
+        # U1059. A keep folder the setting names is at the tree's root never or twice.
+        "keep-folder-unresolved": ExitCode.PRECONDITION,
         # U986. A deal named a playlist id that is not a live plain playlist.
         "swipe-playlist-unknown": ExitCode.PRECONDITION,
         # U993. A revoke named a phone never paired with this library.

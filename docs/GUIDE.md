@@ -1308,19 +1308,33 @@ not been measured.
 
 - **Offered**: the pass downloaded it, its file is where the pass's landing
   filed it, no other synced playlist on the account and none of your hearts
-  still holds it, and only Cratekit's own filing holds it in rekordbox (its
-  INBOX playlists, the genre tree once it is database native, its custom
-  playlist twin).
+  still holds it, and no playlist under a keep folder holds it in rekordbox
+  (below).
 - **Kept**: a track the library held before the pass, one whose file the pass
   did not bring, one still on another synced playlist (by its id, its ISRC,
-  or its artist and title), one in any other playlist, All Favorites and
-  label year playlists included, and one a table rekordbox's removal was
+  or its artist and title), one in a playlist under a keep folder, and one a
+  table rekordbox's removal was
   never measured on names (a sampler slot, say; a My Tag no longer keeps it). Each is shown with what keeps it. A
   synced playlist is one a pass swept, queued or took, one still titled
   with the old `DOWNLOADED ` prefix, a pair, or one a landing downloaded.
 - **Left**: a track no single row holds now: none does, two claim its file,
   its match waits on a question you have not answered, it was deleted on
   purpose, or the pass never brought a file for it.
+- **The keep folders** (U1059). A playlist keeps a track only when it sits
+  in one of the folders `library.keep_folders` names, or anywhere beneath
+  one: WIP, GIG READY, ARCHIVE and Bandcamp Purchases as shipped, each found
+  by its exact name, case as written, at the root of the playlist tree.
+  Every other playlist keeps nothing: INBOX, BY GENRE + ENERGY with its
+  genre Favorites, INSPIRATION, Record Labels and its year playlists, MOODS,
+  TOOLBOX, Genre Trivia!, the custom playlist twins, All Favorites and its
+  dated playlists, Liked and Disliked, and a playlist at the root outside
+  every folder. `crate swipe plan` reads the same rule. A keep folder that is
+  not at the root, or is there twice, refuses the whole plan
+  (`keep-folder-unresolved`, naming the folder) with nothing offered, and a
+  membership whose playlist row is missing keeps the track, named by the
+  playlist's id, as does a playlist whose parents do not reach the root (a
+  parent row missing, or marked removed). The plan's digest covers the folders, so changing the
+  setting moves it.
 - A synced playlist or the hearts not read whole (unreadable, short of the
   count declared, or empty with nothing saying they hold none) stop every
   offer, and are named, save the hearts short only by what the provider
@@ -1771,17 +1785,12 @@ crate swipe unheart
   (a file outside the library, say), `kept` when a playlist of yours holds it
   (each named) or a table rekordbox's removal was never measured on names it
   (a live My Tag does not: it leaves with the track),
-  and otherwise `offered` for removal. A playlist counts as Cratekit's, and
-  protects nothing, when it is in the intake tree or the routing tree (genre
-  Favorites included, and anything under either root), is a recorded twin,
-  is Liked or Disliked (U1003), or is All Favorites or a playlist beside it named by date (a month,
-  `Undated`, a quarter) that a favourites placement recorded making; so a
-  favourite can be offered, and a playlist of your own made under one of
-  those trees does not protect a track. A dated playlist beside All Favorites
-  that no placement recorded making, one you named `2019-06` yourself say, is
-  yours and keeps the row, as does a month made before its making was
-  recorded (by a split or a mirror before R-2239, say). A playlist Cratekit cannot prove its own
-  keeps the row, and a label year playlist still does. The plan carries a
+  and otherwise `offered` for removal. A playlist of yours is one under a
+  keep folder, by `sync removed`'s rule (U1059): every other playlist,
+  Cratekit's own and yours alike, keeps nothing, so a track only in
+  INSPIRATION, a genre playlist or Disliked is offered, and a keep folder
+  missing from the root, or there twice, refuses the plan
+  (`keep-folder-unresolved`) with nothing offered. The plan carries a
   digest and the count of memberships a removal would renumber; it refuses,
   `swipe-plan-incomplete`, when the walk of the playlist memberships cannot be
   shown whole. No service is called, and like the other two verbs it makes
@@ -3634,6 +3643,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `library.sets_dir` | `"Set_Recordings"` |
 | `library.state_dirname` | `".cratekit"` |
 | `library.location_prefix_map` | `[]` (setup offers a rule when rekordbox records paths under another base) |
+| `library.keep_folders` | `["WIP", "GIG READY", "ARCHIVE", "Bandcamp Purchases"]` (the root folders whose playlists keep a disliked or removed track; at least one) |
 | `paths.download_staging` | required, where downloads land first |
 | `profile.name` | required, `slim`, `full` or `custom` |
 | `modules.<module>` | unset (the profile decides; `true` or `false` overrides it) |

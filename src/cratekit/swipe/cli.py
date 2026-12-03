@@ -170,7 +170,7 @@ def payload(planned: Any) -> dict[str, Any]:
 
 def plan_verb(ctx: Any) -> Envelope:
     """Answer each waiting dislike on a read only copy of the database. Writes nothing."""
-    from cratekit.core import rb_writer, session, tree_registry
+    from cratekit.core import rb_writer
     from cratekit.swipe import plan
 
     cfg = config.load()
@@ -180,12 +180,8 @@ def plan_verb(ctx: Any) -> Envelope:
         context = store.read_context(held, cfg)
     if not dislikes:
         return ctx.envelope(data=payload(plan.digested(plan.SwipePlan())), outcome=Outcome.NO_OP)
-    declared = active_taxonomy.load(cfg)
-    registry = tree_registry.read(cfg)
-    records, _unreadable = session.scan_log(cfg)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         planned = plan.plan_swipe(
-            cfg, db, declared=declared, registry=registry, records=records, dislikes=dislikes,
-            context=context, joined=plan.joined_dislikes(history),
+            cfg, db, dislikes=dislikes, context=context, joined=plan.joined_dislikes(history),
         )
     return ctx.envelope(data=payload(planned))

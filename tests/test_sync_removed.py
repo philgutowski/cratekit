@@ -23,7 +23,7 @@ import pytest
 from cratekit.acquire import match
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli import registry
-from cratekit.core import config, jobs, rb_writer, session, tree_registry
+from cratekit.core import config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import cli as intake_cli
@@ -49,6 +49,7 @@ from tests.test_intake_land_native import machine as machine  # noqa: PLC0414
 from tests.test_intake_land_native import native_library as native_library  # noqa: PLC0414
 from tests.test_intake_land_native import silence as silence  # noqa: PLC0414
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
+from tests.test_swipe_plan import _keep_folder, keep_folders
 
 VERB = ["sync", "removed"]
 SUNSET = "Sunset Warmup"
@@ -215,10 +216,20 @@ def _opened(cfg: config.Config):
         rb_writer.close_db(handle)
 
 
-def _hand_made(cfg: config.Config, name: str, *titles: str) -> str:
-    """A playlist a person made at the playlist root, holding ``titles``' rows."""
+def _hand_made(cfg: config.Config, name: str, *titles: str, under: tuple[str, ...] = ()) -> str:
+    """A playlist a person made at the end of ``under``, holding ``titles``' rows.
+
+    ``under`` starts at one of the keep folders :func:`_five` made when it names
+    one (U1059), and every folder after it is made.
+    """
     with _opened(cfg) as handle:
-        made = handle.create_playlist(name)
+        parent = None
+        for folder in under:
+            parent = (
+                _keep_folder(handle, folder) if parent is None and folder in config.DEFAULT_KEEP_FOLDERS
+                else handle.create_playlist_folder(folder, parent=parent)
+            )
+        made = handle.create_playlist(name, parent=parent)
         for title in titles:
             handle.add_to_playlist(made, _row(cfg, title))
         handle.session.commit()
@@ -226,7 +237,10 @@ def _hand_made(cfg: config.Config, name: str, *titles: str) -> str:
 
 
 def _five(cfg: config.Config, silence: Path, *, also: dict | None = None, codes: bool = False) -> None:
-    """Three owned and two new on Sunset Warmup, swept and landed; ``also`` adds playlists."""
+    """Three owned and two new on Sunset Warmup, swept and landed; ``also`` adds playlists.
+    The library holds the shipped keep folders, empty (U1059)."""
+    with _opened(cfg) as handle:
+        keep_folders(handle)
     _owned(cfg, silence, ("Held1", "Held2", "Held3"))
     swept(
         cfg,
@@ -314,20 +328,116 @@ def test_a_track_still_on_another_synced_playlist_is_kept_by_id_isrc_and_recordi
     assert answers["New4"]["removed_from"] == [DEEP]
 
 
-def test_a_track_in_a_playlist_of_yours_is_kept_and_its_own_filing_keeps_nothing(
+def test_a_track_in_a_playlist_under_a_keep_folder_is_kept_and_all_favorites_keeps_nothing(
     five_landed, monkeypatch
 ):
     cfg = five_landed
-    _hand_made(cfg, "Warmup Picks", "New1")
+    _hand_made(cfg, "Closing", "New1", under=("GIG READY", "2026", "Sets"))
     _hand_made(cfg, "All Favorites", "New2")
     sunset(monkeypatch, "Held1")
 
     answers = _by_title(_run())
 
     assert answers["New1"]["why"] == removed.IN_YOURS
-    assert answers["New1"]["kept_by"] == ["Warmup Picks"]
-    assert answers["New2"]["why"] == removed.IN_YOURS
-    assert answers["New2"]["kept_by"] == ["All Favorites"]
+    assert answers["New1"]["kept_by"] == ["Closing"]
+    assert answers["New2"]["action"] == removed.OFFERED
+
+
+#: U1059. Every place outside a keep folder a track can sit in, as folders then the playlist.
+ELSEWHERE = {
+    "INSPIRATION": ("INSPIRATION", "Late night"),
+    "a label year playlist": ("Record Labels", "Defected", "Defected 2025"),
+    "MOODS": ("MOODS", "Rainy"),
+    "Genre Trivia!": ("Genre Trivia!", "Speaker Tests"),
+    "a genre playlist": ("BY GENRE + ENERGY", "Deep House", "Med"),
+    "a root playlist": ("Warmup",),
+    "Liked": ("Liked",),
+    "Disliked": ("Disliked",),
+}
+
+
+@pytest.mark.parametrize("where", sorted(ELSEWHERE))
+def test_a_track_held_only_outside_the_keep_folders_is_offered(five_landed, monkeypatch, where):
+    *folders, name = ELSEWHERE[where]
+    _hand_made(five_landed, name, "New1", under=tuple(folders))
+    sunset(monkeypatch, "Held1", "New2")
+
+    assert _by_title(_run())["New1"]["action"] == removed.OFFERED
+
+
+def test_bandcamp_purchases_keeps_and_the_setting_at_one_folder_keeps_only_that_folder(
+    five_landed, monkeypatch
+):
+    cfg = five_landed
+    _hand_made(cfg, "2026-10", "New1", under=("Bandcamp Purchases",))
+    _hand_made(cfg, "Old Sets", "New2", under=("ARCHIVE",))
+    sunset(monkeypatch, "Held1")
+
+    shipped = _run()
+    assert [_by_title(shipped)[title]["kept_by"] for title in ("New1", "New2")] == [
+        ["2026-10"], ["Old Sets"],
+    ]
+    _keeping(monkeypatch, cfg, "ARCHIVE")
+    narrowed = _run()
+    assert _by_title(narrowed)["New1"]["action"] == removed.OFFERED
+    assert _by_title(narrowed)["New2"]["kept_by"] == ["Old Sets"]
+    assert narrowed["data"]["digest"] != shipped["data"]["digest"]
+
+
+def _keeping(monkeypatch, cfg: config.Config, *folders: str) -> None:
+    """The verb reads ``folders`` as its keep folders."""
+    keeping = dataclasses.replace(cfg, library=dataclasses.replace(cfg.library, keep_folders=folders))
+    monkeypatch.setattr(config, "load", lambda *args, **kwargs: keeping)
+
+
+def test_the_digest_moves_with_the_setting_alone(five_landed, monkeypatch):
+    cfg = five_landed
+    sunset(monkeypatch, "Held1", "New2")
+    shipped = _run()
+    _keeping(monkeypatch, cfg, "WIP", "GIG READY", "ARCHIVE")
+    moved = _run()
+    assert moved["data"]["items"] == shipped["data"]["items"]
+    assert moved["data"]["digest"] != shipped["data"]["digest"]
+
+
+@pytest.mark.parametrize("found", [0, 2])
+def test_a_keep_folder_missing_or_doubled_refuses_with_nothing_offered_or_written(
+    five_landed, monkeypatch, found
+):
+    cfg = five_landed
+    if found:
+        with _opened(cfg) as handle:
+            handle.create_playlist_folder("WIP")
+            handle.session.commit()
+    else:
+        _keeping(monkeypatch, cfg, "WIP", "Sets To Play")
+    sunset(monkeypatch, "Held1", "New2")
+    before = _digest(cfg)
+
+    out = failed(drive(VERB))
+
+    assert out["cause"]["reason"] == removed.KEEP_UNRESOLVED
+    assert out["cause"]["detail"] == {"folder": "WIP" if found else "Sets To Play", "found": found}
+    assert out["pending_human_action"] is None
+    assert _digest(cfg) == before
+
+
+def test_a_membership_whose_playlist_row_is_missing_keeps_the_track_named_by_its_id(
+    five_landed, monkeypatch
+):
+    cfg = five_landed
+    _sql(
+        cfg,
+        "INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, rb_local_deleted) "
+        "VALUES ('orphan', '424242', ?, 1, 0)",
+        _row(cfg, "New1"),
+    )
+    sunset(monkeypatch, "Held1", "New2")
+
+    answers = _by_title(_run())
+
+    assert answers["New1"]["why"] == removed.IN_YOURS
+    assert answers["New1"]["kept_by"] == ["424242"]
 
 
 def test_the_landings_own_playlists_keep_nothing(land, monkeypatch):
@@ -623,6 +733,8 @@ def test_a_file_another_pass_filed_is_not_this_pass_s_file(
 ):
     """Each report's pass is asked of its own landing's folder, never of any pass's."""
     cfg, _root = native_library
+    with _opened(cfg) as handle:
+        keep_folders(handle)
     other = missing_cli.synced_name(OTHER_RUN)
     swept(cfg, {"pl-a": (SUNSET, ("New1", "New2"))})
     swept(cfg, {"pl-b": (DEEP, ("New1", "New6"))}, run_id=OTHER_RUN)
@@ -641,38 +753,13 @@ def test_a_file_another_pass_filed_is_not_this_pass_s_file(
     assert answers["New1"]["why"] == removed.NOT_THIS_PASS
 
 
-def test_a_genre_playlist_of_a_native_routing_tree_keeps_nothing(land, monkeypatch):
-    from datetime import date
-
-    from cratekit.core import active_taxonomy
-
+def test_a_genre_playlist_of_a_routing_tree_keeps_nothing_on_the_bridge_too(land, monkeypatch):
+    """The tree a node sits in no longer matters: only a keep folder keeps (U1059)."""
     cfg = land()
-    declared = active_taxonomy.load(cfg)
-    with _opened(cfg) as handle:
-        folder = handle.create_playlist_folder("Genres")
-        genre = handle.create_playlist("Deep House", parent=folder)
-        handle.add_to_playlist(genre, _row(cfg, "New1"))
-        handle.session.commit()
-        root_id = str(folder.ID)
-    native = tree_registry.read(cfg).with_record(
-        tree_registry.TreeRecord(
-            tree_id=declared.tree.id,
-            mode=tree_registry.Mode.DATABASE,
-            cutover_on=date(2026, 10, 1),
-            root_id=root_id,
-            source=next(iter(tree_registry.DerivationSource)),
-        )
-    )
+    _hand_made(cfg, "Deep House", "New1", under=("Genres",))
     sunset(monkeypatch, "Held1", "New2")
 
-    bridged = _by_title(_run())
-    monkeypatch.setattr(tree_registry, "read", lambda _cfg: native)
-    filed = _by_title(_run())
-
-    # On the bridge the genre playlist cannot be told from a person's: kept.
-    assert bridged["New1"]["why"] == removed.IN_YOURS
-    assert bridged["New1"]["kept_by"] == ["Deep House"]
-    assert filed["New1"]["action"] == removed.OFFERED
+    assert _by_title(_run())["New1"]["action"] == removed.OFFERED
 
 
 def _damage_reports(job_id: str) -> None:
@@ -822,17 +909,6 @@ def test_a_path_is_under_a_folder_only_past_a_separator_and_in_one_unicode_form(
     assert not removed._under("/music/2026/Batch 2/a.flac", ["/music/2026/Batch"])
     assert not removed._under("/music/2026/Batch/a.flac", [""])
     assert removed._under("/music/Cafe\u0301/a.flac", ["/music/Café"])
-
-
-def test_a_routing_tree_on_the_bridge_names_no_playlist_of_the_pass(native_library):
-    cfg, _root = native_library
-    from cratekit.core import active_taxonomy
-
-    declared = active_taxonomy.load(cfg)
-    registry_now = tree_registry.read(cfg)
-    assert not registry_now.is_database_native(declared.tree.id)
-    with _opened(cfg) as handle:
-        assert removed._routing_nodes(handle, declared, registry_now) == frozenset()
 
 
 # U288: the gate, and the offered rows taken out of the collection
@@ -1095,7 +1171,7 @@ def test_a_plan_that_moved_before_the_write_refuses_with_nothing_written(one_off
     def moved_first(cfg_, _plan):
         # A person puts the offered track in their own playlist between the
         # gate and the write, so it is kept and the plan moved.
-        _hand_made(cfg_, "Mine", "New1")
+        _hand_made(cfg_, "Mine", "New1", under=("WIP",))
         seen["tables"] = _every_table(cfg_)
 
     _before_the_write(monkeypatch, moved_first)

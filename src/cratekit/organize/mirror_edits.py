@@ -1032,8 +1032,8 @@ def write(
                 done.joined += placed.added
                 done.coloured = len(placed.coloured)
                 done.made = list(placed.created)
-                # RECORDED AS A PLACEMENT RECORDS IT, so ``swipe plan`` reads a
-                # month made here as Cratekit's (R-2239).
+                # RECORDED AS A PLACEMENT RECORDS IT (R-2239); since U1059
+                # no planner reads it.
                 record.detail[placement.PLACED_KEY] = placed.to_json()
             db.session.flush()
             rb_writer.commit_guarded(db, removals=(rb_writer.MEMBERSHIP_TABLE,))

@@ -59,6 +59,13 @@ LIBRARY_ROOT_TOKEN = "{library.root}"
 DEFAULT_PROCESSED_DIR = "Processed_Tracks"
 
 
+#: U1059. The keep folders as shipped, Phillip's list of 2026-12-02.
+DEFAULT_KEEP_FOLDERS: tuple[str, ...] = ("WIP", "GIG READY", "ARCHIVE", "Bandcamp Purchases")
+
+
+KEEP_FOLDERS_KEY = "library.keep_folders"
+
+
 @dataclass(frozen=True, slots=True)
 class LibraryConfig:
     """Where the library is, what proves it is the right one, and how it is laid out."""
@@ -85,6 +92,10 @@ class LibraryConfig:
     #: Ordered, first match wins, since one prefix can be another's prefix.
     #: Populated at setup from what the database contains.
     location_prefix_map: tuple[PrefixMapping, ...] = ()
+    #: U1059. The folders at the playlist tree's root whose playlists keep a
+    #: disliked or removed track in the collection, by exact name; every other
+    #: playlist keeps nothing. Decided by Phillip on 2026-12-02.
+    keep_folders: tuple[str, ...] = DEFAULT_KEEP_FOLDERS
 
 
 @dataclass(frozen=True, slots=True)

@@ -205,8 +205,7 @@ def _context(cfg, phone, cap, **settings) -> rules.Context:
 
 def _planned(tree, context, *dislikes):
     return plan.plan_swipe(
-        tree.cfg, tree.db, declared=DECLARED, registry=tree.registry, records=(),
-        dislikes=dislikes, context=context,
+        tree.cfg, tree.db, dislikes=dislikes, context=context,
     )
 
 
@@ -241,8 +240,9 @@ def test_a_row_in_liked_alone_is_offered_by_a_removing_dislike(tree, db):
     context = rules.Context(playlists={marks.LIKED: (str(liked.ID),)})
     (one,) = _planned(tree, context, _dislike(tree.cfg, "1")).answers
     assert one.answer == plan.OFFERED
-    (kept,) = _planned(tree, rules.Context(), _dislike(tree.cfg, "1")).answers
-    assert kept.answer == plan.KEPT and kept.kept_by == ("Liked",)
+    # U1059: recorded or not, a playlist outside the keep folders keeps nothing.
+    (unrecorded,) = _planned(tree, rules.Context(), _dislike(tree.cfg, "1")).answers
+    assert unrecorded.answer == plan.OFFERED and unrecorded.kept_by == ()
 
 
 def test_a_cap_lowered_after_an_answer_was_recorded_and_before_it_was_applied_marks(tree, db, tmp_path):

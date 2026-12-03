@@ -458,13 +458,12 @@ def test_a_retired_downloaded_playlist_offers_none_of_its_tracks_and_holds_none_
     # One sighting: gone, still holding what its pass recorded (U287).
     assert first["New1"]["why"] == removed.ON_ANOTHER and first["New1"]["kept_by"] == [DEEP]
     # Retired: none of Deep Cuts' own tracks is a removal, and the account's
-    # playlist keeps nothing. What keeps New1 now is the rekordbox twin the
-    # landing made of Deep Cuts, a playlist of the person's, which is U287's
-    # rule for a twin of a playlist the track did not leave.
+    # playlist keeps nothing. Nor does the rekordbox twin the landing made of
+    # Deep Cuts, which sits in no keep folder (U1059), so New1 is offered.
     answers = _by_title(out)
     assert "New3" not in answers
-    assert answers["New1"]["why"] == removed.IN_YOURS
-    assert answers["New1"]["kept_by"] == [DEEP]
+    assert answers["New1"]["action"] == removed.OFFERED
+    assert answers["New1"]["kept_by"] == []
     assert _playlists(out)["pl-b"]["state"] == removed.RETIRED
 
 

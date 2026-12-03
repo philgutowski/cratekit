@@ -392,8 +392,7 @@ def _unreadable(unreadable: Any) -> list[dict[str, str]]:
             "code": RECORDS_UNREADABLE,
             "message": (
                 f"{len(unreadable)} session record(s) could not be read, so a row a stopped "
-                f"swipe apply removed may not be shown to finish, and a recorded twin may be "
-                f"unknown to the plan"
+                f"swipe apply removed may not be shown to finish"
             ),
         }
     ]

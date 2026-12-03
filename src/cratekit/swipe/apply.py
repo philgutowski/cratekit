@@ -310,8 +310,7 @@ def plan_apply(
     context = context or rules.Context()
     named = removed_by_swipe(records)
     swiped = plan.plan_swipe(
-        cfg, db, declared=declared, registry=registry, records=records,
-        dislikes=plan.waiting_dislikes(history), context=context,
+        cfg, db, dislikes=plan.waiting_dislikes(history), context=context,
         # A dislike a removal names is finished by its own answer, never joined (U1058).
         joined={
             arrival: kept for arrival, joined in plan.joined_dislikes(history).items()
