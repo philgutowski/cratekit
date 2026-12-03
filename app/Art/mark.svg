@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Cratekit's mark (U1067): a CK monogram on the centre label of a vinyl
+       record. Drawn once here; scripts/app_art.py renders every image the app
+       uses from it. Geometry in README.md beside this file. -->
+  <defs>
+    <!-- The monogram, placed on the origin, 266 wide and 160 tall: the C one
+         ring segment, the K a stem and two arms, every contour clockwise so
+         they join under the nonzero rule. Two paths, so the menu bar can set
+         the letters further apart. -->
+    <path id="c" fill-rule="nonzero" d="M 6.45 53.53 A 80 80 0 1 1 6.45 -53.53 L -20.3 -29.44 A 44 44 0 1 0 -20.3 29.44 Z"/>
+    <path id="k" fill-rule="nonzero" d="M 27 -80 H 63 V 80 H 27 Z M 63 0 L 93 -80 L 133 -80 L 103 0 Z M 63 0 L 103 0 L 133 80 L 93 80 Z"/>
+  </defs>
+  <g id="icon">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="#27384f"/>
+    <circle cx="512" cy="512" r="372" fill="#111316"/>
+    <circle cx="512" cy="512" r="345" fill="none" stroke="#30353d" stroke-width="5"/>
+    <circle cx="512" cy="512" r="318" fill="none" stroke="#30353d" stroke-width="5"/>
+    <circle cx="512" cy="512" r="291" fill="none" stroke="#30353d" stroke-width="5"/>
+    <circle cx="512" cy="512" r="264" fill="none" stroke="#30353d" stroke-width="5"/>
+    <circle cx="512" cy="512" r="237" fill="none" stroke="#30353d" stroke-width="5"/>
+    <circle cx="512" cy="512" r="198" fill="#e4572e"/>
+    <use xlink:href="#c" href="#c" transform="translate(512 512) scale(1.14)" fill="#fbf3e4"/>
+    <use xlink:href="#k" href="#k" transform="translate(512 512) scale(1.14)" fill="#fbf3e4"/>
+    <circle cx="512" cy="512" r="10" fill="#27384f"/>
+  </g>
+  <g id="menubar" display="none">
+    <circle cx="512" cy="512" r="484" fill="none" stroke="#000000" stroke-width="56"/>
+    <use xlink:href="#c" href="#c" transform="translate(467 512) scale(2.1)" fill="#000000"/>
+    <use xlink:href="#k" href="#k" transform="translate(557 512) scale(2.1)" fill="#000000"/>
+  </g>
+</svg>
