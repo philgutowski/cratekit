@@ -89,54 +89,25 @@ def _beatport_page(tracks: list[dict]) -> str:
     return f"<html>{script}{json.dumps(payload)}</script></html>"
 
 
-def _traxsource_page(rows: list[tuple[str, str, str]]) -> str:
-    parts = ["<html>"]
-    for index, (artist, title, genre) in enumerate(rows, start=1):
-        parts.append(
-            f'<div data-trid="{index}" class="trk-row"><div class="trk-cell title"><a '
-            f'href="#">{title}</a></div><div class="trk-cell artists"><a class="com-artists" '
-            f'href="#">{artist}</a></div><div class="trk-cell genre"><a href="#">{genre}</a></div>'
-            "</div>")
-    parts.append("</html>")
-    return "".join(parts)
-
-
-BANDCAMP_TRACK_URL = "https://example.bandcamp.com/track/sunrise-mood"
-
-#: A listing thumbnail, ``_7``; the searcher asks for ``_10``, the original.
-BANDCAMP_LISTING_ART = "https://f4.bcbits.com/img/a0123456789_7.jpg"
-BANDCAMP_PAGE_ART = "https://f4.bcbits.com/img/a0123456789_5.jpg"
-BANDCAMP_ORIGINAL = "https://f4.bcbits.com/img/a0123456789_10.jpg"
-
-
-def _bandcamp_search_page(
-        entries: list[tuple[str, str, str, str]], *, art: str | None = BANDCAMP_LISTING_ART) -> str:
-    parts = ["<html><ul>"]
-    for url, heading, artist, genre in entries:
-        cell = f'<div class="genre"> genre: {genre} </div>' if genre else ""
-        picture = f'<div class="art"><img src="{art}" class="thumb"></div>' if art else ""
-        parts.append(
-            '<li class="searchresult track">'
-            f"{picture}"
-            f'<div class="heading"><a href="{url}">{heading}</a></div>'
-            f'<div class="subhead"> by {artist} </div>'
-            f"{cell}</li>")
-    parts.append("</ul></html>")
-    return "".join(parts)
-
-
-def _bandcamp_track_page(tags: list[str], *, og_image: str | None = None) -> str:
-    head = f'<meta property="og:image" content="{og_image}">' if og_image else ""
-    body = "".join(f'<a class="tag" href="#">{tag}</a>' for tag in tags)
-    return f"<html><head>{head}</head>{body}</html>"
-
-
 UNREACHABLE = searchers.Fetched(note="synthetic transport failure")
 EMPTY_BEATPORT = _beatport_page([])
-EMPTY_TRAXSOURCE = _traxsource_page([])
-EMPTY_BANDCAMP = _bandcamp_search_page([])
-#: A Bandcamp listing for the track that names no genre, so its page is read.
-GENRELESS_LISTING = _bandcamp_search_page([(BANDCAMP_TRACK_URL, TITLE, ARTIST, "")])
+
+#: The only shop a walk can still name (U1072).
+BEATPORT_WALK = (searchers.BEATPORT,)
+
+
+class _Discogs:
+    """A fake Discogs asker giving one fixed answer, so no token or socket is needed."""
+
+    def __init__(self, answer: searchers.Answer) -> None:
+        self.answer = answer
+
+    def ask(self, artist, title, *, track=None):
+        return searchers.SourceOutcome(searchers.DISCOGS, self.answer, note="synthetic")
+
+
+DISCOGS_MISS = _Discogs(searchers.Answer.MISS)
+DISCOGS_DOWN = _Discogs(searchers.Answer.UNREACHABLE)
 
 
 def _routed(routes: dict[str, str | searchers.Fetched], seen: list[str] | None = None):
@@ -153,48 +124,37 @@ def _routed(routes: dict[str, str | searchers.Fetched], seen: list[str] | None =
     return fetch
 
 
-def _all_three(
-        *, beatport: str | searchers.Fetched = EMPTY_BEATPORT,
-        traxsource: str | searchers.Fetched = EMPTY_TRAXSOURCE,
-        bandcamp: str | searchers.Fetched = EMPTY_BANDCAMP,
-        track_page: str | searchers.Fetched | None = None, seen: list[str] | None = None):
-    """The three shops' search pages, each an empty result unless named."""
-    routes: dict[str, str | searchers.Fetched] = {}
-    if track_page is not None:
-        routes["/track/"] = track_page
-    routes[searchers.BEATPORT_SEARCH] = beatport
-    routes[searchers.TRAXSOURCE_SEARCH] = traxsource
-    routes[searchers.BANDCAMP_SEARCH] = bandcamp
-    return _routed(routes, seen)
+def _shop(*, beatport: str | searchers.Fetched = EMPTY_BEATPORT, seen: list[str] | None = None):
+    """Beatport's search page, an empty result unless named."""
+    return _routed({searchers.BEATPORT_SEARCH: beatport}, seen)
 
 
-def _no_hit(hit) -> bool:
+def _no_hit(hit, walk=BEATPORT_WALK) -> bool:
     """The decline every source earned by answering MISS: a hit with no genre (R-791)."""
     return (
         hit is not None and hit.genre is None and hit.source == "" and hit.unread == ()
-        and len(hit.answers) == len(searchers.SCRAPED_WALK)
+        and len(hit.answers) == len(walk)
     )
 
 
-def _searcher(fetch, *, naps: list[float] | None = None, pacing=None):
-    """The searcher over the scraped walk, which keeps the two shop parsers driven."""
+def _searcher(fetch, *, naps: list[float] | None = None, pacing=None, walk=BEATPORT_WALK,
+              discogs=None):
+    """The searcher over ``walk``, Beatport alone unless named."""
     sleep = naps.append if naps is not None else lambda _seconds: None
     return searchers.catalogue_searcher(
-        TAXONOMY, fetch=fetch, sleep=sleep, pacing=pacing, walk=searchers.SCRAPED_WALK)
+        TAXONOMY, fetch=fetch, sleep=sleep, pacing=pacing, walk=walk, discogs=discogs)
 
 
-def _hit(*, naps: list[float] | None = None, pacing=None, **pages):
-    """The scraped walk's hit for ARTIST and TITLE over :func:`_all_three`'s pages."""
-    return _searcher(_all_three(**pages), naps=naps, pacing=pacing)(ARTIST, TITLE)
+def _hit(*, naps: list[float] | None = None, pacing=None, walk=BEATPORT_WALK, discogs=None,
+         **pages):
+    """The walk's hit for ARTIST and TITLE over :func:`_shop`'s page."""
+    search = _searcher(_shop(**pages), naps=naps, pacing=pacing, walk=walk, discogs=discogs)
+    return search(ARTIST, TITLE)
 
 
 def _row(genre: str, *, artist: str = ARTIST, title: str = TITLE) -> str:
     """A Beatport page of one row for the track, carrying ``genre``."""
     return _beatport_page([_beatport_track(artist, title, genre)])
-
-
-def _track_pages(seen: list[str]) -> list[str]:
-    return [url for url in seen if "/track/" in url]
 
 
 # A. The walk, and the order it takes
@@ -208,92 +168,57 @@ def test_a_beatport_match_carries_the_tag_the_source_name_and_the_raw_genre():
     assert hit.art_url == "", "a row naming no release picture names no picture"
 
 
-@pytest.mark.parametrize("beatport", [EMPTY_BEATPORT, UNREACHABLE], ids=["miss", "unreachable"])
-def test_a_beatport_miss_or_silence_falls_through_to_traxsource_which_names_itself(beatport):
-    """A silence from one catalogue must not decide the answer for the others."""
-    hit = _hit(beatport=beatport, traxsource=_traxsource_page([(ARTIST, TITLE, BUCKET_GENRE)]))
-    assert hit is not None
-    assert hit.source == searchers.TRAXSOURCE
-    assert hit.genre == BUCKET_GENRE
-    assert hit.art_url == ""
-
-
-def test_a_bandcamp_listing_genre_costs_one_fetch_and_its_picture_is_the_original():
-    """A track page the listing already answered is a pace wait for nothing."""
-    seen: list[str] = []
-    listing = [(BANDCAMP_TRACK_URL, TITLE, ARTIST, BUCKET_GENRE.lower())]
-    hit = _hit(bandcamp=_bandcamp_search_page(listing), seen=seen)
-    assert hit is not None
-    assert hit.source == searchers.BANDCAMP
-    assert hit.genre == BUCKET_GENRE
-    assert hit.art_url == BANDCAMP_ORIGINAL
-    assert not _track_pages(seen)
-
-
-def test_a_bandcamp_listing_with_no_genre_spends_a_second_fetch_on_the_track_page():
-    """The genre on the track page costs one more paced wait, never an unpaced fetch."""
-    naps: list[float] = []
-    seen: list[str] = []
-    page = _bandcamp_track_page([BUCKET_GENRE.lower()])
-    hit = _hit(bandcamp=GENRELESS_LISTING, track_page=page, seen=seen, naps=naps)
-    assert hit is not None
-    assert hit.genre == BUCKET_GENRE
-    assert _track_pages(seen) == [BANDCAMP_TRACK_URL]
-    assert len(naps) == len(seen)
+@pytest.mark.parametrize("retired", [searchers.TRAXSOURCE, searchers.BANDCAMP])
+@pytest.mark.parametrize("before", [(), BEATPORT_WALK], ids=["alone", "after beatport"])
+def test_a_walk_naming_a_retired_searcher_is_refused(retired, before):
+    """U1072: the name stays in SOURCES for old records, but no walk may ask it."""
+    with pytest.raises(ValueError, match=retired):
+        searchers.catalogue_searcher(
+            TAXONOMY, fetch=_shop(), sleep=lambda _s: None, walk=(*before, retired))
 
 
 # B. The two refusals, and the decline that is not one
-def test_three_sources_that_all_answered_with_no_match_decline():
-    """Three catalogues answering without the track is absence, a decline, not failure."""
+def test_a_source_that_answered_with_no_match_declines():
+    """A catalogue answering without the track is absence, a decline, not failure."""
     hit = _hit()
     assert _no_hit(hit)
-    assert [said.answer for said in hit.answers] == ["miss"] * 3
+    assert [said.answer for said in hit.answers] == ["miss"]
 
 
 def test_a_source_that_never_answered_raises_rather_than_declining():
-    """Three silences is not an absence: the refusal is typed and names the network."""
+    """A silence is not an absence: the refusal is typed and names the network."""
     with pytest.raises(CratekitError) as raised:
-        _hit(beatport=UNREACHABLE, traxsource=UNREACHABLE, bandcamp=UNREACHABLE)
+        _hit(beatport=UNREACHABLE)
     cause = raised.value.cause
     assert cause.reason == searchers.UNREACHABLE_REASON
     assert cause.remediation.remedy is Remedy.RETRY_LATER
-    assert sorted(cause.detail["sources"]) == sorted(searchers.SCRAPED_WALK)
+    assert cause.detail["sources"] == [searchers.BEATPORT]
 
 
 def test_one_source_that_answered_holds_back_the_refusal():
     """A catalogue did answer, so an ordinary bootleg is no failed job."""
-    hit = _hit(beatport=UNREACHABLE, traxsource=UNREACHABLE)
+    hit = _hit(beatport=UNREACHABLE, walk=searchers.WALK, discogs=DISCOGS_MISS)
     assert hit is not None and hit.genre is None and hit.source == ""
-    assert hit.unread == (searchers.BEATPORT, searchers.TRAXSOURCE)
+    assert hit.unread == (searchers.BEATPORT,)
 
 
-_MOVED_ROW = '<html><div data-trid="1" class="trk-row"><span>moved</span></div></html>'
-
-
-@pytest.mark.parametrize(
-    ("pages", "source"),
-    [
-        ({"beatport": "<html>a page this parser has never seen</html>"}, searchers.BEATPORT),
-        ({"beatport": UNREACHABLE, "traxsource": _MOVED_ROW}, searchers.TRAXSOURCE),
-    ],
-    ids=["beatport payload missing", "traxsource rows unread"])
-def test_a_page_that_parsed_to_nothing_recognizable_raises_its_own_refusal(pages, source):
-    """AE6. A markup change is a permanent defect; a row parser claims it only for rows unread."""
+def test_a_page_that_parsed_to_nothing_recognizable_raises_its_own_refusal():
+    """AE6. A markup change is a permanent defect, not an outage."""
     with pytest.raises(CratekitError) as raised:
-        _hit(**{"traxsource": UNREACHABLE, "bandcamp": UNREACHABLE, **pages})
+        _hit(beatport="<html>a page this parser has never seen</html>")
     cause = raised.value.cause
     assert cause.reason == searchers.PARSE_BREAK_REASON
     assert cause.reason != searchers.UNREACHABLE_REASON
     assert cause.remediation.remedy is Remedy.REPORT_DEFECT
-    assert cause.detail["sources"] == [source]
-    assert source in " ".join(cause.remediation.steps)
+    assert cause.detail["sources"] == [searchers.BEATPORT]
+    assert searchers.BEATPORT in " ".join(cause.remediation.steps)
 
 
-def test_a_traxsource_page_with_no_rows_at_all_is_a_miss_rather_than_a_parse_break():
+def test_a_beatport_page_with_no_rows_at_all_is_a_miss_rather_than_a_parse_break():
     """A search that found nothing must not be reported as a scraper that broke."""
-    hit = _hit(beatport=UNREACHABLE, bandcamp=UNREACHABLE)
+    hit = _hit(walk=searchers.WALK)
     assert hit is not None and hit.genre is None
-    assert [said.answer for said in hit.answers] == ["unreachable", "miss", "unreachable"]
+    assert [said.answer for said in hit.answers] == [searchers.NOT_ASKED, "miss"]
 
 
 # C. Resolution through the shipped resolver
@@ -351,8 +276,8 @@ def test_an_unknown_source_genre_a_taxonomy_calls_too_coarse_is_a_plain_decline(
     assert (answer.off_taxonomy, answer.tag) == (True, "Bootleg")
     assert other.is_too_coarse_as_source("Bootleg")
     hit = searchers.catalogue_searcher(
-        other, fetch=_all_three(beatport=_row("Bootleg")), sleep=lambda _seconds: None,
-        walk=searchers.SCRAPED_WALK)(ARTIST, TITLE)
+        other, fetch=_shop(beatport=_row("Bootleg")), sleep=lambda _seconds: None,
+        walk=BEATPORT_WALK)(ARTIST, TITLE)
     assert hit is not None
     assert hit.genre is None
     assert hit.off_taxonomy is False
@@ -363,8 +288,11 @@ def test_an_unknown_source_genre_a_taxonomy_calls_too_coarse_is_a_plain_decline(
 def test_the_pacer_sleeps_before_every_fetch_including_the_first():
     """A pacer waiting only BETWEEN touches opens every run with a burst."""
     naps: list[float] = []
-    _hit(naps=naps)
-    assert len(naps) == 3
+    seen: list[str] = []
+    search = _searcher(_shop(seen=seen), naps=naps)
+    search(ARTIST, TITLE)
+    search(ARTIST, TITLE)
+    assert len(naps) == len(seen) == 2
     assert all(nap >= searchers.MIN_INTERVAL_S for nap in naps)
 
 
@@ -373,7 +301,10 @@ def test_jitter_is_drawn_from_the_injected_random_source():
 
     def schedule(seed: int) -> list[float]:
         naps: list[float] = []
-        _hit(pacing=searchers.Pacer(entropy=random.Random(seed), sleep=naps.append))
+        search = _searcher(
+            _shop(), pacing=searchers.Pacer(entropy=random.Random(seed), sleep=naps.append))
+        for _ in range(3):
+            search(ARTIST, TITLE)
         return naps
     assert schedule(1) == schedule(1)
     assert schedule(1) != schedule(2)
@@ -439,7 +370,7 @@ def test_the_default_fetch_passes_its_timeout_to_the_http_getter():
 def test_an_artist_and_title_that_need_escaping_reach_the_seam_as_a_quoted_url():
     """An unescaped ampersand truncates the query and reports another page as a miss."""
     seen: list[str] = []
-    _searcher(_all_three(seen=seen))("Fred & Ginger", "Trois / Quatre?")
+    _searcher(_shop(seen=seen))("Fred & Ginger", "Trois / Quatre?")
     first = seen[0]
     assert first.startswith(searchers.BEATPORT_SEARCH)
     assert " " not in first
@@ -476,7 +407,7 @@ def _with_art(track: dict, uri: str) -> dict:
 
 
 def _beatport_only(tracks: list[dict]):
-    return _all_three(beatport=_beatport_page(tracks), traxsource="", bandcamp="")
+    return _shop(beatport=_beatport_page(tracks))
 
 
 def _pictured(uri) -> object:
@@ -514,20 +445,6 @@ def test_a_release_picture_that_is_not_a_web_address_is_no_picture(uri):
     hit = _pictured(uri)
     assert hit is not None and hit.genre == BUCKET_GENRE
     assert hit.art_url == ""
-
-
-def test_a_bandcamp_listing_with_a_genre_and_no_picture_reads_the_track_pages_og_image():
-    naps: list[float] = []
-    seen: list[str] = []
-    row = (BANDCAMP_TRACK_URL, TITLE, ARTIST, BUCKET_GENRE.lower())
-    listing = _bandcamp_search_page([row], art=None)
-    page = _bandcamp_track_page(["gqom"], og_image=BANDCAMP_PAGE_ART)
-    hit = _hit(bandcamp=listing, track_page=page, seen=seen, naps=naps)
-    assert hit is not None
-    assert hit.genre == BUCKET_GENRE, "the listing's genre wins over the page's tags"
-    assert hit.art_url == BANDCAMP_ORIGINAL
-    assert _track_pages(seen) == [BANDCAMP_TRACK_URL]
-    assert len(naps) == len(seen), "the page touch was not paced"
 
 
 def test_the_image_fetch_is_paced_and_answers_the_bytes():
@@ -575,34 +492,23 @@ CLOUDFLARE_INTERSTITIAL = (
     '<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script>'
     "</body></html>"
 )
-BANDCAMP_CLIENT_CHALLENGE = (
+CLIENT_CHALLENGE = (
     "<!DOCTYPE html><html><head><title>Client Challenge</title></head>"
     '<body><div id="loading-error" hidden>A required part of this site '
     "couldn't load.</div><script src=\"/challenge.js\"></script></body></html>"
 )
 
 
-def _over_the_wire(routes: dict[str, _Response], seen: list[str] | None = None):
-    """The shipped searcher over the shipped fetch, with a getter answering by URL."""
+def _wire(*, title=TITLE, beatport=None, walk=searchers.WALK, discogs=DISCOGS_MISS):
+    """The hit over the shipped fetch, Beatport answering an empty 200 unless named."""
+    reply = beatport or _Response(200, EMPTY_BEATPORT)
 
     def get(url, headers, timeout):
-        if seen is not None:
-            seen.append(url)
-        for marker, reply in routes.items():
-            if url.startswith(marker) or marker in url:
-                return reply
+        if url.startswith(searchers.BEATPORT_SEARCH):
+            return reply
         raise OSError(f"no route for {url}")
     fetch = searchers.default_fetch(get=get, sleep=lambda _s: None)
-    return _searcher(fetch)
-
-
-def _wire(*, seen=None, track=None, title=TITLE, beatport=None, traxsource=None, bandcamp=None):
-    """The hit over the wire, each shop answering an empty 200 unless named."""
-    routes = {} if track is None else {"/track/": track}
-    routes[searchers.BEATPORT_SEARCH] = beatport or _Response(200, EMPTY_BEATPORT)
-    routes[searchers.TRAXSOURCE_SEARCH] = traxsource or _Response(200, EMPTY_TRAXSOURCE)
-    routes[searchers.BANDCAMP_SEARCH] = bandcamp or _Response(200, EMPTY_BANDCAMP)
-    return _over_the_wire(routes, seen)(ARTIST, title)
+    return _searcher(fetch, walk=walk, discogs=discogs)(ARTIST, title)
 
 
 def _said(hit) -> list[tuple[str, str]]:
@@ -611,20 +517,16 @@ def _said(hit) -> list[tuple[str, str]]:
 
 _FORBIDDEN = _Response(403, CLOUDFLARE_INTERSTITIAL)
 _RETITLED = CLOUDFLARE_INTERSTITIAL.replace("Just a moment...", "Verifying")
-_CHALLENGED = _Response(200, BANDCAMP_CLIENT_CHALLENGE)
+_CHALLENGED = _Response(200, CLIENT_CHALLENGE)
 
 
-def test_a_bandcamp_client_challenge_page_is_blocked_rather_than_a_miss():
+def test_a_client_challenge_page_is_blocked_rather_than_a_miss():
     """A 200 with no rows whose title is a bot check is no empty result."""
-    hit = _wire(bandcamp=_CHALLENGED)
+    hit = _wire(beatport=_CHALLENGED)
     assert hit.genre is None and hit.source == ""
-    assert _said(hit) == [
-        (searchers.BEATPORT, "miss"),
-        (searchers.TRAXSOURCE, "miss"),
-        (searchers.BANDCAMP, "blocked"),
-    ]
-    assert hit.unread == (searchers.BANDCAMP,)
-    assert "Client Challenge" in hit.answers[2].note
+    assert _said(hit) == [(searchers.DISCOGS, "miss"), (searchers.BEATPORT, "blocked")]
+    assert hit.unread == (searchers.BEATPORT,)
+    assert "Client Challenge" in hit.answers[1].note
 
 
 @pytest.mark.parametrize(
@@ -637,108 +539,81 @@ def test_a_bandcamp_client_challenge_page_is_blocked_rather_than_a_miss():
         (_Response(503), "unreachable"),
     ],
     ids=["403 interstitial", "title on a 200", "spent 429", "challenge script", "503 outage"])
-def test_a_fallbacks_refusal_is_blocked_and_its_outage_unreachable(reply, word):
+def test_a_shops_refusal_is_blocked_and_its_outage_unreachable(reply, word):
     """Refused by status, challenge title or Cloudflare's script is BLOCKED; a fall, an outage."""
-    hit = _wire(traxsource=reply)
-    assert _said(hit)[1] == (searchers.TRAXSOURCE, word)
-    assert hit.unread == (searchers.TRAXSOURCE,)
+    hit = _wire(beatport=reply)
+    assert _said(hit)[1] == (searchers.BEATPORT, word)
+    assert hit.unread == (searchers.BEATPORT,)
     if reply.status_code == 403:
         assert "403" in hit.answers[1].note
 
 
-def test_a_beatport_miss_beside_two_blocked_fallbacks_is_not_a_no_hit():
-    """R-791's cost: a file no catalogue carries when two were never read."""
-    hit = _wire(traxsource=_FORBIDDEN, bandcamp=_CHALLENGED)
-    assert not _no_hit(hit)
+def test_a_beatport_miss_beside_an_unasked_discogs_is_not_a_no_hit():
+    """R-791's cost: a file no catalogue carries when one was never read."""
+    hit = _wire(discogs=None)
+    assert not _no_hit(hit, searchers.WALK)
     assert hit.genre is None
-    assert hit.unread == (searchers.TRAXSOURCE, searchers.BANDCAMP)
-    assert [answer for _source, answer in _said(hit)] == ["miss", "blocked", "blocked"]
+    assert hit.unread == (searchers.DISCOGS,)
+    assert [answer for _source, answer in _said(hit)] == [searchers.NOT_ASKED, "miss"]
 
 
-def test_three_misses_on_real_empty_listings_are_still_a_no_hit():
+def test_misses_on_real_empty_listings_are_still_a_no_hit():
     hit = _wire()
-    assert _no_hit(hit)
-    assert [answer for _source, answer in _said(hit)] == ["miss", "miss", "miss"]
+    assert _no_hit(hit, searchers.WALK)
+    assert [answer for _source, answer in _said(hit)] == ["miss", "miss"]
 
 
 def test_a_match_records_the_sources_it_never_reached_as_not_asked():
-    """Every record lists three answers, never an absent entry to guess at."""
-    hit = _wire(beatport=_Response(200, _row(BUCKET_GENRE)))
+    """Every record lists every answer, never an absent entry to guess at."""
+    walk = (searchers.BEATPORT, searchers.DISCOGS)
+    hit = _wire(beatport=_Response(200, _row(BUCKET_GENRE)), walk=walk)
     assert hit.genre == BUCKET_GENRE
     assert _said(hit) == [
         (searchers.BEATPORT, "matched"),
-        (searchers.TRAXSOURCE, searchers.NOT_ASKED),
-        (searchers.BANDCAMP, searchers.NOT_ASKED),
+        (searchers.DISCOGS, searchers.NOT_ASKED),
     ]
     assert hit.answers[0].source_genre == BUCKET_GENRE
     assert hit.unread == ()
 
 
 def _unreachable(**replies):
-    """The cause of the refusal the walk raises over ``replies``."""
+    """The cause of the refusal the walk raises over ``replies``, beside Discogs down."""
     with pytest.raises(CratekitError) as raised:
-        _wire(**replies)
+        _wire(discogs=DISCOGS_DOWN, **replies)
     return raised.value.cause
 
 
-def test_beatport_answering_403_is_blocked_like_the_fallbacks():
+def test_beatport_answering_403_is_blocked_rather_than_an_outage():
     """U281: Beatport's 403 on every lookup from 2026-11-13 is a refusal, not an outage."""
-    cause = _unreachable(beatport=_FORBIDDEN, traxsource=_Response(503), bandcamp=_Response(503))
+    cause = _unreachable(beatport=_FORBIDDEN)
     assert cause.reason == searchers.UNREACHABLE_REASON
-    assert cause.detail["answers"] == ["blocked", "unreachable", "unreachable"]
-    assert cause.detail["notes"][0] == "the catalogue refused this client, HTTP 403"
+    assert cause.detail["answers"] == ["unreachable", "blocked"]
+    assert cause.detail["notes"][1] == "the catalogue refused this client, HTTP 403"
 
 
-def test_three_refusals_raise_unreachable_and_say_the_fallbacks_were_blocked():
+def test_a_refusal_beside_an_outage_raises_unreachable_and_says_which_was_blocked():
     """With no MISS the file is refused, and a network check will not move a bot check."""
-    cause = _unreachable(beatport=_Response(503), traxsource=_FORBIDDEN, bandcamp=_CHALLENGED)
+    cause = _unreachable(beatport=_CHALLENGED)
     assert cause.reason == searchers.UNREACHABLE_REASON
-    assert cause.detail["answers"] == ["unreachable", "blocked", "blocked"]
-    steps = " ".join(cause.remediation.steps)
-    assert "traxsource, bandcamp refused this client" in steps
-
-
-@pytest.mark.parametrize(
-    ("reply", "word"), [(_CHALLENGED, "blocked"), (_Response(503), "unreachable")],
-    ids=["challenge", "outage"])
-def test_a_bandcamp_track_page_unread_is_not_a_miss(reply, word):
-    """The listing named the track and its page went unread: no absence."""
-    hit = _wire(track=reply, bandcamp=_Response(200, GENRELESS_LISTING))
-    assert _said(hit)[2] == (searchers.BANDCAMP, word)
-    assert hit.unread == (searchers.BANDCAMP,)
+    assert cause.detail["answers"] == ["unreachable", "blocked"]
+    assert "beatport refused this client" in " ".join(cause.remediation.steps)
 
 
 def test_a_track_called_just_a_moment_in_a_real_listing_is_not_a_challenge():
     """The check reads the page TITLE, so a row carrying the phrase is a result."""
     title = "Just a moment..."
-    row = _traxsource_page([(ARTIST, title, BUCKET_GENRE)])
-    hit = _wire(title=title, traxsource=_Response(200, row))
-    assert hit.source == searchers.TRAXSOURCE and hit.genre == BUCKET_GENRE
+    hit = _wire(title=title, beatport=_Response(200, _row(BUCKET_GENRE, title=title)))
+    assert hit.source == searchers.BEATPORT and hit.genre == BUCKET_GENRE
 
 
 def test_the_interstitial_title_written_with_one_ellipsis_character_is_blocked():
     page = "<html><head><title>Just a moment\N{HORIZONTAL ELLIPSIS}</title></head></html>"
-    hit = _wire(bandcamp=_Response(200, page))
-    assert _said(hit)[2] == (searchers.BANDCAMP, "blocked")
-
-
-def test_a_bandcamp_track_page_that_is_gone_is_a_dead_listing_and_still_a_miss():
-    """A 404 track page is no answer about the track, and not unreachable either."""
-    assert _no_hit(_wire(track=_Response(404), bandcamp=_Response(200, GENRELESS_LISTING)))
-
-
-def test_a_blocked_bandcamp_track_page_stops_the_walk_over_further_listings():
-    """Every further track page is a paced request to a catalogue that refused."""
-    seen: list[str] = []
-    second = "https://other.bandcamp.com/track/sunrise-mood"
-    listing = [(BANDCAMP_TRACK_URL, TITLE, ARTIST, ""), (second, TITLE, ARTIST, "")]
-    _wire(seen=seen, track=_CHALLENGED, bandcamp=_Response(200, _bandcamp_search_page(listing)))
-    assert _track_pages(seen) == [BANDCAMP_TRACK_URL]
+    hit = _wire(beatport=_Response(200, page))
+    assert _said(hit)[1] == (searchers.BEATPORT, "blocked")
 
 
 def test_a_match_after_an_unreachable_source_names_it_in_unread_too():
     """The record's two fields agree, though the match decides the disposition."""
-    row = _traxsource_page([(ARTIST, TITLE, BUCKET_GENRE)])
-    hit = _wire(beatport=_Response(503), traxsource=_Response(200, row))
-    assert hit.source == searchers.TRAXSOURCE
-    assert hit.unread == (searchers.BEATPORT,)
+    hit = _wire(beatport=_Response(200, _row(BUCKET_GENRE)), discogs=DISCOGS_DOWN)
+    assert hit.source == searchers.BEATPORT
+    assert hit.unread == (searchers.DISCOGS,)
