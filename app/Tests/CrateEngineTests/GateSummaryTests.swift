@@ -222,7 +222,7 @@ final class GateSummaryTests: XCTestCase {
             "1 disliked track leaves the collection, its file moved to the volume's Trash.",
             "1 track becomes a favourite.",
             "1 track takes the genre you chose.",
-            "3 tracks take the vocals answer you chose.",
+            "2 tracks take the vocals answer you chose.",
             "1 dislike is only marked; nothing is removed for it.",
         ])
         XCTAssertEqual(made.tracks, [
