@@ -432,9 +432,10 @@ shows it again, and offers no answer. The buttons, **Abort** then **Apply**,
 stay below the scroll however long the plan; Apply is the default only when it
 can be answered, and on a landing whose verdict is not equal or differs only
 in paths it is not offered at all, the summary saying why, and the engine
-refuses the app's answer there in any case (U964). Every option but the no answer (`abort`, `stop` or `skip`), and every
-option of an explicit gate, asks one confirmation that names the digest and says when the gate
-writes the database. The answer is `crate --output json --progress json run
+refuses the app's answer there in any case (U964). Every option but the no
+answer (`abort`, `stop` or `skip`), and every option of an explicit gate, asks
+one confirmation that names the digest and says when the gate writes the
+database. The answer is `crate --output json --progress json run
 decide RUN GATE OPTION --actor app --expect-digest DIGEST --continue`, its
 progress shown as Sync shows it and its envelope at the end. When it is
 refused because the plan moved since the screen was shown, the window shows
@@ -449,7 +450,8 @@ favourite, genres, vocals and energy, each the length of the lists the gate
 showed, and under Details as lines. A list the run cut short is counted with
 what it left out, and a list the screen does not hold reads `not shown`, never
 0. After an apply the window says what happened in a line or two, the clauses
-that are only zeros left out, with the whole message under Details.
+that are only zeros left out, then every other warning in full, such as a file
+that stayed where it was; the whole envelope is under Details.
 
 A phone's answers stuck on the Mac notify only when they need you (U1012). The
 app posts one notification when answers wait and the glance's reason is

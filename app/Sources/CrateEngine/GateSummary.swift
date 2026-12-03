@@ -75,7 +75,8 @@ public struct GateSummary: Equatable, Sendable {
                                   title: item["row"]?["Title"]?.stringValue)
             return tags.isEmpty ? named : "\(named), gets \(tags.joined(separator: " and "))"
         }
-        lines += leftOut(cut, list: "items")
+        // The cut counts every row of the plan, not only the adds.
+        lines += leftOut(cut, list: "items", noun: ("row", "rows"))
         return GateSummary(
             headline: headline, tracks: lines, verdict: verdict.words + ".",
             blocked: verdict.appMayApply ? nil : notApplied)
@@ -221,10 +222,12 @@ public struct GateSummary: Equatable, Sendable {
     }
 
     /// The line a cut list ends on, empty when the list is whole.
-    static func leftOut(_ cut: JSONValue?, list: String) -> [String] {
+    static func leftOut(
+        _ cut: JSONValue?, list: String, noun: (String, String) = ("track", "tracks")
+    ) -> [String] {
         guard let left = cut?["lists"]?[list]?["left_out"]?.numberValue, left > 0 else { return [] }
         let count = Int(left)
-        return ["and \(count) more \(count == 1 ? "track" : "tracks"), which this screen left out"]
+        return ["and \(count) more \(count == 1 ? noun.0 : noun.1), which this screen left out"]
     }
 
     /// `name under ROOT (row N)` without its row.

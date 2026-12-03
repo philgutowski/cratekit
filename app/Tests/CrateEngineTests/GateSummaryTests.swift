@@ -241,7 +241,7 @@ final class GateSummaryTests: XCTestCase {
         let landing = try XCTUnwrap(try screen(
             "run_show_landing_equal", replacing: "\"cut\": null", with: "\"cut\": \(cut)").summary)
         XCTAssertFalse(landing.headline.contains { $0.hasPrefix("No track gets the vocal tag") }, "\(landing.headline)")
-        XCTAssertEqual(landing.tracks.last, "and 2 more tracks, which this screen left out")
+        XCTAssertEqual(landing.tracks.last, "and 2 more rows, which this screen left out")
         let swipe = try XCTUnwrap(try swipe(Self.swipeShown, cut: cut).summary)
         XCTAssertFalse(swipe.headline.joined().contains("already at it"), "\(swipe.headline)")
     }
