@@ -2300,7 +2300,9 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   NonElectronic's Pop is written as `NonElectronic / Pop`, since `Pop` files
   into Dance / Pop. The catch all, Electronica / Other, is not offered: its
   name is too coarse to write, and the words that reach it, such as Electro,
-  are genres of their own nobody chose by choosing the folder. Neither button moves the card on.
+  are genres of their own nobody chose by choosing the folder. Nor is
+  a folder that only another genre's word reaches, since choosing it would
+  write that other genre. Neither button moves the card on.
 - **Energy.** Three buttons, Low, Med and High, sit under Vocals: the band
   the model's energy level files the track in within its genre folder is
   marked, and a tap records your band, held offline and undoable like a

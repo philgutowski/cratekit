@@ -41,7 +41,7 @@ from typing import Any
 
 from cratekit.adopt import placements
 from cratekit.adopt.plan import UNREAD, Placements
-from cratekit.core import config, convergence, routing, taxonomy, tree_registry
+from cratekit.core import config, convergence, taxonomy, tree_registry
 from cratekit.swipe import answers, plan
 from cratekit.tagging import genre_set, suggest
 from cratekit.write import rebuild, trees
@@ -298,8 +298,10 @@ def _word(
 
 def _names(word: str, folder: str) -> bool:
     """Whether a source word names a style sub: its own name, or a combined word
-    whose last part is that name, as ``NonElectronic / Pop`` names Pop."""
-    return word.rsplit(" / ", 1)[-1].strip().casefold() == folder.casefold()
+    ending in that whole name, as ``NonElectronic / Pop`` names Pop. A name may
+    itself hold `` / `` (a Dance / Pop sub)."""
+    said, name = word.strip().casefold(), folder.strip().casefold()
+    return said == name or said.endswith(f" / {name}")
 
 
 def folders(declared: taxonomy.Taxonomy) -> tuple[Folder, ...]:
@@ -335,21 +337,17 @@ def folders(declared: taxonomy.Taxonomy) -> tuple[Folder, ...]:
                 if word:
                     rest.append(Folder(word, sub.display, bucket.display))
             continue
-
-        def in_genre_sub(word: str, bucket_id: str = bucket.id) -> Any:
-            return routing.genre_sub(declared, bucket_id, word)
-
+        # A WORD A GENRE SUB TAKES FILES INTO THAT SUB, never the bucket's own folder.
+        # The loader lets no two genre subs share a source, so each word reaches one.
+        taken = frozenset(word for genre in bucket.genre_subs for word in genre.sources)
         word = _word(
             declared, (bucket.display, *bucket.aliases), (bucket.id, None),
-            fits=lambda word: in_genre_sub(word) is None,
+            fits=lambda word, taken=taken: word not in taken,
         )
         if word:
             own.append(Folder(word, bucket.display))
         for genre in bucket.genre_subs:
-            word = _word(
-                declared, genre.sources, (bucket.id, None),
-                fits=lambda word, sub_id=genre.id: getattr(in_genre_sub(word), "id", None) == sub_id,
-            )
+            word = _word(declared, genre.sources, (bucket.id, None))
             if word:
                 rest.append(Folder(word, genre.display, bucket.display))
     rest.sort(key=lambda one: (one.folder.casefold(), one.parent.casefold()))

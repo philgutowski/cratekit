@@ -101,6 +101,22 @@ def test_a_bucket_never_takes_its_genre_subs_word():
     assert offered[("Minimal / Deep Tech", "Rominimal")] == "Rominimal"
 
 
+@pytest.mark.parametrize(("word", "folder", "names"), [
+    ("Pop", "Pop", True), ("NonElectronic / Pop", "Pop", True), (" pop ", "Pop", True),
+    ("Dance / Pop", "Dance / Pop", True), ("NonElectronic / Dance / Pop", "Dance / Pop", True),
+    ("Bollywood", "Caribbean", False), ("K-Pop", "Pop", False), ("Popcorn", "Pop", False),
+    ("Pop / Rock", "Pop", False),
+])
+def test_a_source_word_names_a_style_sub_only_by_its_whole_name(word, folder, names):
+    assert genres._names(word, folder) is names
+
+
+def test_a_style_sub_whose_name_holds_a_slash_is_offered_by_the_word_naming_it():
+    text = SHIPPED.replace('id = "pop"\ndisplay = "Pop"', 'id = "pop"\ndisplay = "Dance / Pop"', 1)
+    text = text.replace('"NonElectronic / Pop"', '"NonElectronic / Dance / Pop"')
+    assert _variant(text)[("NonElectronic", "Dance / Pop")] == "NonElectronic / Dance / Pop"
+
+
 def test_a_genre_sub_is_offered_by_the_tagger_word_its_sources_name_first():
     text = SHIPPED.replace('display = "Rominimal"\nsources = ["Rominimal"]',
                            'display = "Romanian Minimal"\nsources = ["Rominimal", "Romanian Minimal"]', 1)
