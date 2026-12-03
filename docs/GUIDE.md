@@ -2995,6 +2995,12 @@ crate metadata mytags-vocals [--apply]
   the key to rekordbox. The answer's `head_agreement` records how far the
   run's tempo agreed with rekordbox's (2026-09-30, 299 files) and carries no
   key counts; `scripts/head_agreement.py --analyse` measures the tempo alone.
+- `analyze run` runs no vocal model since U974: on the same set (`stages`,
+  three passes each, interleaved, on a four core Linux container, the base
+  timed with the shipped architecture's untrained weights) the run took 280.6
+  to 343.8 seconds before, 209 to 276 of them the vocal decode and model, and
+  66.7 to 69.8 after, its decode, tempo, drift and energy the same. On the Mac
+  at sitting 94 the vocal half was 87 of 122 seconds over 20 library tracks.
 - The analysis reads every file the installed librosa reads exactly as it
   always did. A stereo track is mixed to mono with one add rather than
   librosa's mean, the same samples bit for bit and about a quarter of a

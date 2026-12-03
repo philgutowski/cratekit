@@ -215,10 +215,10 @@ new = '''        shown.update(label_filing.facts(rows.labels))
 
 [[rows]]
 id = "M21_adopt_sentence_says_before"
-description = "VOCAL_LEVELS_LATER: say the levels come before the visit"
-file = "src/cratekit/intake/land_native.py"
+description = "native.VOCAL_LEVELS_LATER: say the levels come before the visit, on every landing line and blocked reason"
+file = "src/cratekit/intake/native.py"
 surface = "user"
-tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py"]
+tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py", "tests/test_intake_land.py", "tests/test_doctor.py"]
 old = '''    "vocal levels come from rekordbox through crate analyze adopt after the visit"'''
 new = '''    "vocal levels come from rekordbox through crate analyze adopt before the visit"'''
 
@@ -251,10 +251,10 @@ old = '''release_upgrade_command(origin.url, tag, origin.extras)'''
 new = '''release_upgrade_command(origin.url, tag, tuple(sorted({*origin.extras, VOCALS_EXTRA})))'''
 
 [[rows]]
-id = "M25_doctor_lines_say_before"
-description = "doctor's _LEVELS_LATER: say the levels come before the visit"
-file = "src/cratekit/cli/doctor_state.py"
+id = "M25_blocked_landing_says_nothing"
+description = "with_vocal_levels: a landing whose vox tag is blocked adds no vocal levels total"
+file = "src/cratekit/intake/land_native.py"
 surface = "user"
-tests = ["tests/test_doctor.py", "tests/test_app_fixtures.py"]
-old = '''_LEVELS_LATER = "vocal levels come from rekordbox through crate analyze adopt after the visit"'''
-new = '''_LEVELS_LATER = "vocal levels come from rekordbox through crate analyze adopt before the visit"'''
+tests = ["tests/test_intake_land_vox_native.py", "tests/test_intake_writers_native.py"]
+old = '''    elif collection.vox_blocked and collection.added:'''
+new = '''    elif False:'''
