@@ -156,13 +156,28 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   right: calc(-1 * max(14px, env(safe-area-inset-right)));
 }
 
-/* Glass buttons (U1044): each control floats on its own. */
+/* Glass buttons (U1044): each control floats on its own. The glass is a layer
+   behind the content (U1060): WebKit may composite an element with a backdrop
+   filter at reduced scale, softening its own text and icons, so the element that
+   draws them keeps its edge and shadow and carries no filter, mask or opacity. */
 .source, .icon, .close, .sheet-head h2 {
+  position: relative;
+  isolation: isolate;
   border: 1px solid var(--glass-edge);
+  /* Transparent, or a button's own default fill would cover the glass. */
+  background: transparent;
+  box-shadow: var(--glass-shadow);
+}
+.source::before, .icon::before, .close::before, .sheet-head h2::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   background: var(--glass);
   -webkit-backdrop-filter: blur(18px) saturate(1.6);
   backdrop-filter: blur(18px) saturate(1.6);
-  box-shadow: var(--glass-shadow);
+  pointer-events: none;
 }
 /* Stats (U1048): the Mac's status line lives in the Stats sheet now; while the
    Mac waits on something, a dot on the Stats button says so. */

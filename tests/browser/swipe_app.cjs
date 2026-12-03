@@ -3418,7 +3418,37 @@ const scenarios = {
         assert.match(report.glowImage, /^radial-gradient\(/, `the glow is still a radial light in ${label}`);
         assert.deepEqual(report.notFlat, [], `nothing filtered or translucent holds the top bar in ${label}`);
         assert.equal(report.isolated, "isolate", `#app keeps its own stacking context in ${label}`);
+        // U1060: the element drawing each control's text and icon, and every
+        // ancestor, has no filter, backdrop filter, mask or opacity under 1; the
+        // glass is a layer behind it. Each sheet head's title and close too.
+        const soft = (selectors) => {
+          const flat = (el) => {
+            const style = getComputedStyle(el);
+            const backdrop = style.backdropFilter || style.webkitBackdropFilter || "none";
+            const mask = style.maskImage || style.webkitMaskImage || "none";
+            return style.filter === "none" && backdrop === "none" && mask === "none" && Number(style.opacity) === 1;
+          };
+          const out = [];
+          for (const s of selectors) {
+            const found = document.querySelector(s);
+            if (!found) { out.push(`${s} missing`); continue; }
+            // The svg and the words inside it draw the control too, so they are walked.
+            const chain = [...found.querySelectorAll("*")];
+            for (let el = found; el; el = el.parentElement) chain.push(el);
+            for (const el of chain) {
+              if (!flat(el)) out.push(`${s}: ${el.id || el.getAttribute("class") || el.tagName}`);
+            }
+          }
+          return out;
+        };
+        const controls = ["#stats-button", "#source-button", "#pause-button", "#history-button"];
+        assert.deepEqual(await page.evaluate(soft, controls), [], `no control's content is filtered, masked or translucent in ${label}`);
         if (one.label === "Safari tab") await shot(page, `topbar-sharp-${scheme}`);
+        await page.click("#history-button");
+        await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "history");
+        await page.waitForTimeout(300);
+        const heads = ["#history-title", "#screen-history .close"];
+        assert.deepEqual(await page.evaluate(soft, heads), [], `no sheet head's content is filtered, masked or translucent in ${label}`);
         await page.close();
       }
     }
@@ -3439,15 +3469,22 @@ const scenarios = {
       const el = document.querySelector(s);
       const style = getComputedStyle(el);
       const box = el.getBoundingClientRect();
-      const tail = style.backgroundColor.match(/\/\s*([\d.]+)\s*\)$/) || style.backgroundColor.match(/^rgba\(.*,\s*([\d.]+)\)$/);
-      return { s, backdrop: style.backdropFilter || style.webkitBackdropFilter || "none",
-        alpha: tail ? Number(tail[1]) : 1, w: box.width, h: box.height, edge: style.borderTopStyle };
+      // U1060: the fill and the blur are on the layer behind the content.
+      const glass = getComputedStyle(el, "::before");
+      const tail = glass.backgroundColor.match(/\/\s*([\d.]+)\s*\)$/) || glass.backgroundColor.match(/^rgba\(.*,\s*([\d.]+)\)$/);
+      return { s, backdrop: glass.backdropFilter || glass.webkitBackdropFilter || "none",
+        alpha: tail ? Number(tail[1]) : 1, w: box.width, h: box.height, edge: style.borderTopStyle,
+        behind: glass.position === "absolute" && Number(glass.zIndex) < 0 && style.isolation === "isolate",
+        // The element's own fill is clear, so nothing covers the glass layer.
+        clear: style.backgroundColor === "rgba(0, 0, 0, 0)" || style.backgroundColor === "transparent" };
     });
     const checkGlass = (rows, label) => {
       for (const row of rows) {
         assert.match(row.backdrop, /blur\(/, `${row.s} blurs what is behind it in ${label}`);
         assert.ok(row.alpha > 0.2 && row.alpha < 0.95, `${row.s} is translucent in ${label}, alpha ${row.alpha}`);
         assert.equal(row.edge, "solid", `${row.s} has its light edge in ${label}`);
+        assert.ok(row.behind, `${row.s}'s glass sits behind its content in ${label}`);
+        assert.ok(row.clear, `${row.s}'s own fill does not cover its glass in ${label}`);
         assert.ok(row.h >= 40 && row.w >= 40, `${row.s} is at least 40 px in ${label}, ${row.w} by ${row.h}`);
       }
     };
