@@ -293,6 +293,10 @@ class VocalReading:
         """The length the frames cover, which is the track's."""
         return self.frames * VOCAL_FRAME_SAMPLES / VOCAL_SAMPLE_RATE
 
+    def at(self, floor: int) -> float:
+        """The percent of frames at or above the strength ``floor``, read or not (U1031)."""
+        return self.shares[VOCAL_STRENGTHS.index(floor)]
+
     def as_dict(self) -> dict[str, Any]:
         read = self.state == READ
         return {
@@ -346,6 +350,17 @@ def read_vocal(path: Path | None) -> VocalReading:
             for level in VOCAL_STRENGTHS
         ),
     )
+
+
+def row_vocal(cfg: config.Config, content: Any) -> VocalReading:
+    """rekordbox's vocal reading on one collection row, the one read adopt and the
+    vocals audit share (U1031), so the two never read rekordbox apart."""
+    stored = str(getattr(content, "AnalysisDataPath", "") or "")
+    try:
+        analysis = analysis_store.analysis_file(cfg, stored)
+    except ValueError as exc:
+        return VocalReading(state=UNREADABLE, why=str(exc))
+    return read_vocal(analysis)
 
 
 def file_voxlevel(
@@ -1070,6 +1085,7 @@ __all__: Sequence[str] = (
     "read_vocal",
     "reference_tempo",
     "resolve_scope",
+    "row_vocal",
     "tempo_differs",
     "vocal_frames",
     "vox_marked",

@@ -32,7 +32,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from cratekit.core import analysis_store, config, rb_writer, tags
+from cratekit.core import config, rb_writer, tags
 from cratekit.core.cause import CratekitError
 from cratekit.intake import rekordbox_check as rc
 from cratekit.write import metadata_cli
@@ -53,6 +53,10 @@ CARRIED = "carried"
 HELD = "held-out"
 NOT_READ = "not-read"
 FILE_UNREAD = "file-unread"
+#: Over the whole library, a file that carries a level the tagger reads keeps it,
+#: whoever scored it, and its reading is never read (U1031): only a row with no
+#: level is the back catalogue's to take rekordbox's.
+LEVEL_CARRIED = "level-carried"
 #: The states a reading is named with on the screen, never written.
 UNREAD = (rc.ABSENT, rc.MISSING, rc.UNREADABLE, FILE_UNREAD)
 
@@ -163,21 +167,23 @@ def read(
     *,
     floor: int,
     resolve: Callable[[], tuple[Path | None, str]],
+    unlevelled: bool = False,
 ) -> Vocal:
     """One analysed row's reading and its file's two tags, its ``vox`` not yet judged.
 
     ``resolve`` answers the row's file or why there is none, asked only when
     rekordbox's reading was read, so a row analysed with Vocal off reads no file.
+    ``unlevelled`` (the whole library, U1031) first leaves a file carrying a level
+    as :data:`LEVEL_CARRIED`; a file it cannot read is read on as any other.
     """
-    stored = str(getattr(content, "AnalysisDataPath", "") or "")
-    try:
-        analysis = analysis_store.analysis_file(cfg, stored)
-    except ValueError as exc:
-        return Vocal(action=rc.UNREADABLE, why=str(exc))
-    reading = rc.read_vocal(analysis)
+    if unlevelled:
+        carried = _carried(resolve)
+        if carried is not None:
+            return carried
+    reading = rc.row_vocal(cfg, content)
     if reading.state != rc.READ:
         return Vocal(action=reading.state, why=reading.why)
-    percent = reading.shares[rc.VOCAL_STRENGTHS.index(floor)]
+    percent = reading.at(floor)
     path, missing = resolve()
     if path is None or missing:
         return Vocal(action=FILE_UNREAD, why=missing or "the row names no file", percent=percent)
@@ -195,6 +201,30 @@ def read(
         new_voxlevel=str(level_of(percent)),
         detector=detector,
         new_detector=DETECTOR,
+    )
+
+
+def _carried(resolve: Callable[[], tuple[Path | None, str]]) -> Vocal | None:
+    """The file's own level when the tagger reads one, as the vocals audit reads it,
+    else None: no file, tags not read, or no level that is a whole number."""
+    path, missing = resolve()
+    if path is None or missing:
+        return None
+    try:
+        held = tags.read_tags_checked(path, ("voxlevel", "voxdetector"))
+        level, _detector = metadata_cli.read_vocal_level(path)
+    except (tags.TagReadFailed, ValueError):
+        return None
+    if level is None:
+        return None
+    voxlevel, detector = str(held["voxlevel"] or ""), str(held["voxdetector"] or "")
+    return Vocal(
+        action=LEVEL_CARRIED,
+        path=str(path),
+        voxlevel=voxlevel,
+        new_voxlevel=voxlevel,
+        detector=detector,
+        new_detector=detector,
     )
 
 
@@ -299,8 +329,8 @@ def tag_vox(cfg: config.Config, db: Any, content_ids: Sequence[str]) -> int:
 
 
 __all__: Sequence[str] = (
-    "CARRIED", "DETECTOR", "FILE_UNREAD", "HELD", "NOT_READ", "NO_VOX_HAND", "NO_VOX_HAND_UNREAD",
-    "NO_VOX_NO_CATEGORY", "NO_VOX_TAG_UNREAD", "NO_VOX_TAKEN_OFF", "RECORD_KEY", "UNREAD", "WRITE",
+    "CARRIED", "DETECTOR", "FILE_UNREAD", "HELD", "LEVEL_CARRIED", "NOT_READ", "NO_VOX_HAND",
+    "NO_VOX_HAND_UNREAD", "NO_VOX_NO_CATEGORY", "NO_VOX_TAG_UNREAD", "NO_VOX_TAKEN_OFF", "RECORD_KEY", "UNREAD", "WRITE",
     "Library", "Vocal", "before", "cut_of", "fields", "judge", "level_of", "read", "read_library",
     "read_back_vox", "reads_back", "tag_vox",
 )

@@ -11,18 +11,28 @@ tagger reads as present and this as absent, R-2063):
 - ``agrees``: the tag is what the tagger would give it;
 - ``untagged-vocal``: the level clears the cut and the row carries no ``vox``;
 - ``tagged-under-cut``: the row carries ``vox`` and its level is under the cut;
-- ``no-level``: the file carries no vocal level, so nothing can say;
+- ``no-level``: the file carries no vocal level, so nothing can say yet;
 - ``hand-differs``: a person's standing answer and the tag disagree;
 - ``no-file``: no file was found for the row, so no level could be read;
 - ``file-unreadable``: its file was found and its tags could not be read.
 
 A hand answer is read first, as the tagger reads it, so a row a person decided
-needs no level and a hand answer the tag honours is never listed. Every kind
+needs no level and a hand answer the tag honours is never listed.
+
+A ``no-level`` row names rekordbox's own vocal reading (U1031), read as
+``crate analyze adopt`` reads it (:func:`cratekit.intake.rekordbox_check.row_vocal`):
+``read``, with the level it would take at the strength floor, whether that
+clears rekordbox's cut, and ``crate analyze adopt --library`` as the verb that
+gives it; ``outside-root``, read but its file outside the library root, which
+adopt leaves by adoption's own test (U956); or why there is none,
+``not-analysed``, ``absent`` (analysed with Vocal off), ``missing`` or
+``unreadable``. The summary counts them under
+``no_level``. Only a ``no-level`` row's analysis file is read. Every kind
 but ``agrees`` is listed by artist, title and content id, and the summary
 counts all seven.
 
-WRITES NOTHING: a copy of the database, read, and each file's vocal level,
-read. It refuses while rekordbox or its agent runs, and when most rows record
+WRITES NOTHING: a copy of the database, read, each file's vocal level, read,
+and each ``no-level`` row's extended analysis file, read. It refuses while rekordbox or its agent runs, and when most rows record
 an unmapped path, with ``metadata mytags-vocals``'s cause.
 
 Layer: modules, so it reads the swipe answers store (KTD23) through
@@ -31,15 +41,18 @@ Layer: modules, so it reads the swipe answers store (KTD23) through
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from cratekit.adopt import scan as adopt_scan
 from cratekit.cli import output
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import config, rb_writer, tags
 from cratekit.core.cause import Outcome
+from cratekit.intake import analyzed
+from cratekit.intake import rekordbox_check as rc
 from cratekit.modules import audit_listing
 from cratekit.vocals import mytags
 from cratekit.write import metadata_cli, trees, vox_tag
@@ -62,6 +75,14 @@ LISTED: tuple[str, ...] = (
     HAND_DIFFERS, UNTAGGED_VOCAL, TAGGED_UNDER_CUT, NO_LEVEL, FILE_UNREADABLE, NO_FILE,
 )
 
+#: What rekordbox read on a ``no-level`` row (U1031): its reading, or why none.
+NOT_ANALYSED = "not-analysed"
+#: Read, and its file outside the library root, which ``analyze adopt`` never writes.
+OUTSIDE_ROOT = "outside-root"
+READINGS: tuple[str, ...] = (
+    rc.READ, OUTSIDE_ROOT, NOT_ANALYSED, rc.ABSENT, rc.MISSING, rc.UNREADABLE,
+)
+
 #: How many rows a run lists before it says it stopped, as ``audit coverage``.
 DEFAULT_LIMIT = 200
 
@@ -73,6 +94,12 @@ class Row(audit_listing.Sorted):
     level: int | None = None
     tagged: bool = False
     hand: str | None = None
+    #: A ``no-level`` row's reading state, empty on every other kind (U1031).
+    reading: str = ""
+    #: The level rekordbox's reading gives at the strength floor, when read.
+    rekordbox_level: int | None = None
+    #: Why a ``no-level`` row has no reading of rekordbox's.
+    why: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +143,33 @@ def classify(
     return UNTAGGED_VOCAL if wants else TAGGED_UNDER_CUT
 
 
+def reading_state(*, analysed: bool, reading: rc.VocalReading | None) -> str:
+    """What rekordbox read on one ``no-level`` row, pure: not analysed, or the reading's state."""
+    if not analysed or reading is None:
+        return NOT_ANALYSED
+    return reading.state
+
+
+def _with_reading(cfg: config.Config, row: Row, content: Any, path: Path | None) -> Row:
+    """A ``no-level`` row with rekordbox's reading, as adopt reads it; any other as it is.
+
+    A FILE OUTSIDE THE ROOT IS NAMED SO (review round one): adopt leaves it by
+    adoption's own test, so the audit never promises a level adopt does not write."""
+    if row.kind != NO_LEVEL:
+        return row
+    judged = analyzed.judge(row.content_id, content)
+    analysed = judged.action == analyzed.CLEAR
+    reading = rc.row_vocal(cfg, content) if analysed else None
+    state = reading_state(analysed=analysed, reading=reading)
+    if state != rc.READ or reading is None:
+        return replace(row, reading=state, why=judged.why if reading is None else reading.why)
+    # ROUNDED AS ADOPT ROUNDS IT (``head_vocal.level_of``), so the level named is the one written.
+    level = int(round(reading.at(cfg.analysis.rekordbox_vocal_strength)))
+    if path is not None and not adopt_scan.within_root(str(path), Path(cfg.library.root)):
+        state = OUTSIDE_ROOT
+    return replace(row, reading=state, rekordbox_level=level)
+
+
 def audit(cfg: config.Config, db: Any, hand: Mapping[str, str]) -> VocalAudit:
     """Sort every active row on ``db``. Reads each resolved file's vocal level; writes nothing.
 
@@ -141,8 +195,7 @@ def audit(cfg: config.Config, db: Any, hand: Mapping[str, str]) -> VocalAudit:
         )
         answer = hand.get(content_id)
         tagged = content_id in carrying
-        rows.append(
-            Row(
+        row = Row(
                 content_id=content_id,
                 artist=str(getattr(content, "ArtistName", "") or ""),
                 title=str(getattr(content, "Title", "") or ""),
@@ -153,8 +206,8 @@ def audit(cfg: config.Config, db: Any, hand: Mapping[str, str]) -> VocalAudit:
                 level=level,
                 tagged=tagged,
                 hand=answer if answer in (metadata_cli.HAND_YES, metadata_cli.HAND_NO) else None,
-            )
         )
+        rows.append(_with_reading(cfg, row, content, path))
     return VocalAudit(walk.totals, cut, tuple(rows))
 
 
@@ -180,10 +233,36 @@ def describe(row: Row, cut: float) -> str:
     if row.kind == TAGGED_UNDER_CUT:
         return f"it carries vox and its vocal level {row.level} is under the cut of {cut:g}"
     if row.kind == NO_LEVEL:
-        return f"its file carries no vocal level, and it {tag}"
+        return f"its file carries no vocal level, and it {tag}; " + _reading(row, cut)
     if row.kind == FILE_UNREADABLE:
         return f"its file's tags could not be read, so its vocal level was not, and it {tag}"
     return f"no file was found for it, so its vocal level was not read, and it {tag}"
+
+
+def _reading(row: Row, cut: float) -> str:
+    """What rekordbox read on a ``no-level`` row, and what gives it that level."""
+    if row.rekordbox_level is None:
+        return f"rekordbox has no vocal reading for it: {row.why}"
+    clears = metadata_cli.clears_vocal_cut(
+        row.rekordbox_level, metadata_cli.DETECTOR_REKORDBOX, cut
+    )
+    held = float(getattr(cut, "rekordbox", cut))
+    heard = (
+        f"rekordbox heard vocals on {row.rekordbox_level} percent of it, which "
+        f"{'clears' if clears else 'is under'} rekordbox's cut of {held:g}; "
+    )
+    if row.reading == OUTSIDE_ROOT:
+        return heard + "its file lies outside the library root, so crate analyze adopt leaves it"
+    return heard + "crate analyze adopt --library gives it that level"
+
+
+def no_level_readings(rows: Sequence[Row]) -> dict[str, int]:
+    """How many ``no-level`` rows each reading state holds, every state named."""
+    found = dict.fromkeys(READINGS, 0)
+    for row in rows:
+        if row.kind == NO_LEVEL:
+            found[row.reading] += 1
+    return found
 
 
 def build(parser: Any, entry: Any) -> None:
@@ -206,7 +285,12 @@ def audit_vocals(ctx: Any) -> Envelope:
         limit=ctx.args.limit,
         describe=lambda row: describe(row, cut if cut is not None else 0.0),
         noun="vocals",
-        summary={**found.totals.as_dict(), "cut": cut, "library": str(cfg.library.root)},
+        summary={
+            **found.totals.as_dict(),
+            "cut": cut,
+            "library": str(cfg.library.root),
+            "no_level": no_level_readings(found.rows),
+        },
     )
     if found.totals.majority_unmapped:
         return output.from_cause(
@@ -221,8 +305,8 @@ def audit_vocals(ctx: Any) -> Envelope:
 
 
 __all__ = [
-    "AGREES", "FILE_UNREADABLE", "HAND_DIFFERS", "KINDS", "LISTED", "NO_FILE", "NO_LEVEL",
-    "TAGGED_UNDER_CUT",
+    "AGREES", "FILE_UNREADABLE", "HAND_DIFFERS", "KINDS", "LISTED", "NOT_ANALYSED", "NO_FILE", "OUTSIDE_ROOT",
+    "NO_LEVEL", "READINGS", "TAGGED_UNDER_CUT",
     "UNTAGGED_VOCAL", "Row", "VocalAudit", "audit", "audit_vocals", "build", "classify",
-    "describe",
+    "describe", "no_level_readings", "reading_state",
 ]

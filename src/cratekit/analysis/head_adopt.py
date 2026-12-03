@@ -38,7 +38,8 @@ THE SCOPE is ``analyze check``'s: a named pass or landing session, else INBOX /
 Analyze. When that playlist is empty the scope is empty, never the check's fall
 back to every unanalysed row, so the back catalogue is never in scope unasked.
 ``--library`` asks for it (U1018): every active row of the collection, planned
-by the same rules.
+by the same rules, save that a file already carrying a vocal level keeps it
+unread, so only a row with none takes rekordbox's reading (U1031).
 
 A TITLE WHOSE HEAD THIS ENGINE CANNOT READ IS NAMED (U1018, R-1986, R-1989): a
 key and tempo at its front, spaced as the engine writes them, that the parser
@@ -458,19 +459,21 @@ def plan_row(
     template: NameTemplate,
     rules: Sequence[Any],
     floor: int | None = None,
-    vocal: bool = True,
+    unlevelled: bool = False,
 ) -> Item:
     """One row's item: its head left with why, agreeing, adopting, or stamped, and
     rekordbox's vocal reading on an analysed row, its ``vox`` not yet judged (U973).
-    ``vocal`` False reads no vocal reading, as over the whole library."""
+    ``unlevelled`` reads a reading only for a file carrying no level, as over the
+    whole library (U1031)."""
     item = _plan_head(cfg, content_id, content, keys=keys, template=template, rules=rules)
-    if not vocal or item.reason in (GONE, NOT_ANALYSED):
+    if item.reason in (GONE, NOT_ANALYSED):
         return item
     vocal = head_vocal.read(
         cfg,
         content,
         floor=cfg.analysis.rekordbox_vocal_strength if floor is None else floor,
         resolve=lambda: _resolved(cfg, content, rules),
+        unlevelled=unlevelled,
     )
     return replace(item, vocal=vocal)
 
@@ -599,13 +602,14 @@ def plan_adopt(
     rules = locations.prefix_rules(cfg.resolved_prefix_map())
     floor = cfg.analysis.rekordbox_vocal_strength
     cut = head_vocal.cut_of(cfg)
-    # THE BACK CATALOGUE'S VOCAL LEVELS ARE NOT THIS VERB'S TO SCORE (U973, out of
-    # scope; review round one): ``--library`` audits titles, its rows' vocals untouched.
-    vocal = scope.kind != rc.SCOPE_LIBRARY
+    # THE BACK CATALOGUE'S LEVELS ARE NOT THIS VERB'S TO RESCORE (U973): over
+    # ``--library`` a file carrying a level keeps it, and only a row with none takes
+    # rekordbox's reading (U1031).
+    unlevelled = scope.kind == rc.SCOPE_LIBRARY
     items: list[Item] = [
         plan_row(
             cfg, content_id, rows.get(content_id), keys=keys, template=template, rules=rules,
-            floor=floor, vocal=vocal,
+            floor=floor, unlevelled=unlevelled,
         )
         for content_id in scope.content_ids
     ]
@@ -652,6 +656,7 @@ def vocal_changes(items: Sequence[Item]) -> dict[str, Any]:
         "under_cut": sum(1 for v in vocals if v.under_cut),
         "held": sum(1 for v in vocals if v.action == head_vocal.HELD),
         "carried": sum(1 for v in vocals if v.action == head_vocal.CARRIED),
+        "level_carried": sum(1 for v in vocals if v.action == head_vocal.LEVEL_CARRIED),
         "unread": dict(sorted(unread.items())),
     }
 
