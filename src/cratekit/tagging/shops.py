@@ -1,4 +1,4 @@
-"""The scraped record shops, Beatport, Traxsource and Bandcamp, asked by artist and title.
+"""The scraped record shop, Beatport, asked by artist and title.
 
 Each search is handed the fetch, the pacer and ``query``, the one escaping of
 the question :mod:`cratekit.tagging.searchers` owns, and answers a
@@ -7,7 +7,8 @@ read goes through :func:`~cratekit.tagging.catalogues.unread_outcome`, so a
 refusal of this client is BLOCKED and an outage UNREACHABLE.
 
 THE PICTURE RIDES THE GENRE'S ROW: both come off the one row that matched, or
-a file wears another record's cover. Traxsource names none.
+a file wears another record's cover. Traxsource and Bandcamp, scraped here
+before, are retired (U1072).
 
 Layer: modules.
 """
@@ -16,42 +17,28 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from cratekit.core import routing
-from cratekit.core.taxonomy import Taxonomy
 from cratekit.tagging import titles
 from cratekit.tagging.catalogues import (
-    _DASH,
-    _GONE_STATUSES,
-    BANDCAMP,
     BEATPORT,
-    TRAXSOURCE,
     Answer,
     Fetch,
     Pacer,
     SourceOutcome,
-    _artist_matches,
     _artist_parts,
     _identifies,
     _normalized,
-    _title_matches,
     _words,
     unread_outcome,
 )
 
 BEATPORT_SEARCH = "https://www.beatport.com/search"
-TRAXSOURCE_SEARCH = "https://www.traxsource.com/search/tracks"
-BANDCAMP_SEARCH = "https://bandcamp.com/search"
 
 #: The escaped query a search sends, ``searchers._query``.
 Query = Callable[[str, str], str]
-
-#: Release descriptors a Bandcamp seller types among the genres. No genre word
-#: appears here: a tag too coarse to write is the taxonomy's judgement to make.
-_TAG_NOISE = frozenset({"edit", "edits", "remix", "remixes", "extended mix"})
 
 _NEXT_DATA = re.compile(
     r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.DOTALL
@@ -213,187 +200,3 @@ def _search_beatport(
     return SourceOutcome(
         BEATPORT, Answer.MATCHED, source_genre=pick.genre, art_url=pick.art_url
     )
-
-
-_TRAX_ROW = re.compile(r'data-trid="\d+"')
-_TRAX_TITLE = re.compile(r'class="trk-cell title".*?<a[^>]*>([^<]+)</a>', re.DOTALL)
-_TRAX_ARTISTS = re.compile(r'class="com-artists"[^>]*>([^<]+)</a>')
-_TRAX_GENRE = re.compile(r'class="trk-cell genre".*?<a[^>]*>([^<]+)</a>', re.DOTALL)
-
-
-def _traxsource_rows(page: str) -> list[str]:
-    """The result rows, sliced at their own markers: a match to a closing tag
-    breaks when a row gains a nested element."""
-    starts = [found.start() for found in _TRAX_ROW.finditer(page)]
-    if not starts:
-        return []
-    bounds = [*starts, len(page)]
-    return [page[bounds[index] : bounds[index + 1]] for index in range(len(starts))]
-
-
-def _search_traxsource(
-    artist: str,
-    title: str,
-    *,
-    fetch: Fetch,
-    pacer: Pacer,
-    query: Query,
-    track: str | None = None,
-    **_: Any,
-) -> SourceOutcome:
-    pacer.wait()
-    page = fetch(f"{TRAXSOURCE_SEARCH}?term={query(artist, title if track is None else track)}&page=1")
-    refused = unread_outcome(TRAXSOURCE, page)
-    if refused is not None:
-        return refused
-
-    rows = _traxsource_rows(page.text or "")
-    titles_read = 0
-    for row in rows:
-        found_title = _TRAX_TITLE.search(row)
-        if not found_title:
-            continue
-        titles_read += 1
-        found_genre = _TRAX_GENRE.search(row)
-        if not found_genre:
-            continue
-        found_artist = _TRAX_ARTISTS.search(row)
-        credited = found_artist.group(1).strip() if found_artist else ""
-        if not _title_matches(title, found_title.group(1).strip(), artist=artist):
-            continue
-        if credited and not _artist_matches(artist, credited):
-            continue
-        return SourceOutcome(
-            TRAXSOURCE, Answer.MATCHED, source_genre=found_genre.group(1).strip()
-        )
-
-    if rows and titles_read == 0:
-        # Rows present and none read is the only evidence of a redesign.
-        return SourceOutcome(
-            TRAXSOURCE,
-            Answer.PARSE_BREAK,
-            note="result rows are present and none of them parsed",
-        )
-    return SourceOutcome(TRAXSOURCE, Answer.MISS)
-
-
-_BC_RESULT = re.compile(r'class="searchresult.*?</li>', re.DOTALL)
-_BC_HEADING = re.compile(
-    r'class="heading">\s*<a[^>]*href="(https://[^"]+bandcamp\.com/track/[^"]+)"[^>]*>'
-    r"\s*(.*?)\s*</a>",
-    re.DOTALL,
-)
-_BC_SUBHEAD = re.compile(r'class="subhead">\s*(.*?)\s*</div>', re.DOTALL)
-_BC_BY = re.compile(r"by\s+(.*?)$")
-_BC_LISTING_GENRE = re.compile(r'class="genre">\s*genre:\s*(.*?)\s*</div>', re.DOTALL)
-_BC_TAG = re.compile(r'<a class="tag"[^>]*>([^<]+)</a>')
-_BC_LISTING_ART = re.compile(r'<img src="(https://f4\.bcbits\.com/img/[^"]+)"')
-_BC_OG_IMAGE = re.compile(r'<meta property="og:image"\s+content="([^"]+)"')
-_BC_IMAGE_SIZE = re.compile(r"_\d+\.jpg$")
-
-
-def _bandcamp_art(found: re.Match[str] | None) -> str:
-    """The picture a listing or a track page names, at ``_10``, the original
-    upload, or empty."""
-    if found is None:
-        return ""
-    return _BC_IMAGE_SIZE.sub("_10.jpg", _web_url(found.group(1)))
-
-
-def _bandcamp_credited(entry: str) -> str:
-    subhead = _BC_SUBHEAD.search(entry)
-    if not subhead:
-        return ""
-    credited = _BC_BY.search(subhead.group(1).strip())
-    return credited.group(1).strip() if credited else ""
-
-
-def _bandcamp_heading_matches(title: str, heading: str, artist: str) -> bool:
-    # A heading is sometimes "Artist - Title". Only a head naming the artist is
-    # dropped, and then never read: "Sunrise Mood - Original Mix" is a title
-    # and its version, never a title "Original Mix" (R-1631).
-    head, dash, rest = heading.partition(_DASH)
-    if dash and _artist_matches(artist, head):
-        return _title_matches(title, rest, artist=artist)
-    return _title_matches(title, heading, artist=artist)
-
-
-def _bandcamp_tag(tags: Sequence[str], declared: Taxonomy) -> str:
-    """Choose one tag out of a seller's free text list: the first the declared
-    taxonomy recognises, capitalised location tags skipped, else the first
-    remaining tag raw, so the decline names a string a person can alias."""
-    candidates = [tag for tag in tags if tag == tag.lower() and tag not in _TAG_NOISE]
-    for tag in candidates:
-        suggestion = routing.suggest_tag(declared, tag)
-        if suggestion.bucket_id is not None and not suggestion.declined:
-            return tag
-    return candidates[0] if candidates else ""
-
-
-def _search_bandcamp(
-    artist: str,
-    title: str,
-    *,
-    fetch: Fetch,
-    pacer: Pacer,
-    declared: Taxonomy,
-    query: Query,
-    track: str | None = None,
-) -> SourceOutcome:
-    pacer.wait()
-    page = fetch(f"{BANDCAMP_SEARCH}?q={query(artist, title if track is None else track)}&item_type=t")
-    refused = unread_outcome(BANDCAMP, page)
-    if refused is not None:
-        return refused
-
-    entries = _BC_RESULT.findall(page.text or "")
-    headings_read = 0
-    # A matched listing whose track page could not be read is no miss: it is
-    # held while a later listing may answer. A block ends the walk over
-    # listings, and a gone page, 404 or 410, is a dead listing passed over,
-    # or the file would stay undecidable while the dead link is listed.
-    track_unread: SourceOutcome | None = None
-    for entry in entries:
-        heading = _BC_HEADING.search(entry)
-        if not heading:
-            continue
-        headings_read += 1
-        track_url, text = heading.group(1).split("?")[0], heading.group(2).strip()
-        if not _bandcamp_heading_matches(title, text, artist):
-            continue
-        credited = _bandcamp_credited(entry)
-        if credited and not _artist_matches(artist, credited):
-            continue
-
-        listed = _BC_LISTING_GENRE.search(entry)
-        genre = listed.group(1).strip() if listed else ""
-        art_url = _bandcamp_art(_BC_LISTING_ART.search(entry))
-        if not genre or not art_url:
-            # The track page, a second paced touch, usually carries the genre
-            # and the picture; the listing's own answer wins where it gave one.
-            pacer.wait()
-            track_page = fetch(track_url)
-            unread = unread_outcome(BANDCAMP, track_page)
-            if unread is None:
-                text = track_page.text or ""
-                genre = genre or _bandcamp_tag(_BC_TAG.findall(text), declared)
-                art_url = art_url or _bandcamp_art(_BC_OG_IMAGE.search(text))
-            elif not genre and unread.answer is Answer.BLOCKED:
-                track_unread = unread
-                break
-            elif not genre and track_page.status not in _GONE_STATUSES:
-                track_unread = track_unread or unread
-        if genre:
-            return SourceOutcome(
-                BANDCAMP, Answer.MATCHED, source_genre=genre, art_url=art_url
-            )
-
-    if entries and headings_read == 0:
-        return SourceOutcome(
-            BANDCAMP,
-            Answer.PARSE_BREAK,
-            note="search results are present and none of them parsed",
-        )
-    if track_unread is not None:
-        return track_unread
-    return SourceOutcome(BANDCAMP, Answer.MISS)

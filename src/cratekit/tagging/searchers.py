@@ -4,9 +4,9 @@ DISCOGS, THEN BEATPORT (U282). Discogs, :mod:`cratekit.tagging.discogs`, is
 asked first: it answers per release with styles collectors tagged, and in the
 live trial of 2026-11-13 matched nine of ten files while Beatport refused every
 lookup. Beatport is asked when Discogs gives no genre, and for the cover, which
-Discogs never names. Traxsource and Bandcamp, :mod:`cratekit.tagging.shops`
-with Beatport, answer this machine with bot challenges (R-791), so they stay
-off the default walk. What every source shares is
+Discogs never names, :mod:`cratekit.tagging.shops`. Traxsource and Bandcamp,
+which answered this machine with bot challenges (R-791), are no longer searched
+(U1072); a record naming them still summarises. What every source shares is
 :mod:`cratekit.tagging.catalogues`; this module holds the fetch, the walk and
 the decision, and keeps every name its callers read off it.
 
@@ -68,7 +68,6 @@ from cratekit.tagging.catalogues import (
     NOT_SENT,
     PARSE_BREAK_REASON,
     REFUSALS_BEFORE_STOP,
-    SCRAPED_WALK,
     SOURCES,
     TRAXSOURCE,
     UNREACHABLE_REASON,
@@ -109,13 +108,9 @@ from cratekit.tagging.discogs import (
     discogs_headers,
 )
 from cratekit.tagging.shops import (
-    BANDCAMP_SEARCH,
     BEATPORT_IMAGE_EDGE,
     BEATPORT_SEARCH,
-    TRAXSOURCE_SEARCH,
-    _search_bandcamp,
     _search_beatport,
-    _search_traxsource,
 )
 from cratekit.tagging.shops import _beatport_best as _beatport_best
 from cratekit.tagging.tag import FetchImage, Searcher, SearchHit, SourceAnswer
@@ -399,8 +394,6 @@ def choose_word(
 _SEARCHES: Mapping[str, Callable[..., SourceOutcome]] = MappingProxyType(
     {
         BEATPORT: _search_beatport,
-        TRAXSOURCE: _search_traxsource,
-        BANDCAMP: _search_bandcamp,
     }
 )
 
@@ -654,7 +647,7 @@ def catalogue_searcher(
 ) -> Searcher:
     """Build the searcher that asks the walk's catalogues, in order.
 
-    ``walk`` names each of :data:`SOURCES` at most once. ``discogs`` is the
+    ``walk`` names each source it can ask, Discogs and Beatport, at most once. ``discogs`` is the
     asker; with none, Discogs has no token and is ``not-asked``, so a direct
     caller never reaches the keychain. An explicit ``pacing`` keeps its own
     sleep, the more specific object meaning it. ``refusals`` is the run's
@@ -666,10 +659,13 @@ def catalogue_searcher(
     question over the shops after it, :func:`_pictured`.
     """
     order = tuple(walk)
-    unknown = [source for source in order if source not in SOURCES]
+    # Only a source this module can ask: a retired searcher's name stays in
+    # SOURCES for old records and is refused here (U1072).
+    askable = (DISCOGS, *_SEARCHES)
+    unknown = [source for source in order if source not in askable]
     if unknown or len(set(order)) != len(order):
         raise ValueError(
-            f"a walk names each of {', '.join(SOURCES)} at most once, not {order!r}"
+            f"a walk names each of {', '.join(askable)} at most once, not {order!r}"
         )
     naps = time.sleep if sleep is None else sleep
     pacer = Pacer(sleep=naps) if pacing is None else pacing
@@ -880,15 +876,15 @@ def reset_images() -> None:
 
 
 __all__ = [
-    "BANDCAMP", "BANDCAMP_SEARCH", "BEATPORT", "BEATPORT_IMAGE_EDGE", "BEATPORT_SEARCH",
+    "BANDCAMP", "BEATPORT", "BEATPORT_IMAGE_EDGE", "BEATPORT_SEARCH",
     "CLOUDFLARE_CHALLENGE", "CREDENTIAL_REASON", "DISCOGS", "DISCOGS_API", "DISCOGS_CREDENTIAL",
     "DISCOGS_IDENTITY", "DISCOGS_LOGIN_STEPS", "DISCOGS_NO_TOKEN", "DISCOGS_RELEASE",
     "DISCOGS_RELEASES_READ", "DISCOGS_REMAINING_FLOOR", "DISCOGS_REMAINING_HEADER",
     "DISCOGS_RESULTS_PER_PAGE", "DISCOGS_SEARCH", "DISCOGS_SLOWDOWN_S", "DISCOGS_TOKEN_LOST",
     "DISCOGS_TOKEN_REFUSED", "DISCOGS_DETAIL", "DISCOGS_UNASKED_NOTES", "HEADERS", "IMAGE_MEMORY",
     "JITTER_FRACTION", "MIN_INTERVAL_S", "NOT_ASKED", "NOT_SENT", "PARSE_BREAK_REASON",
-    "SCRAPED_WALK", "RATE_LIMIT_ATTEMPTS", "RATE_LIMIT_BASE_WAIT_S", "REFUSALS_BEFORE_STOP",
-    "REQUEST_TIMEOUT_S", "SOURCES", "TRAXSOURCE", "TRAXSOURCE_SEARCH", "REFUSED_DETAIL",
+    "RATE_LIMIT_ATTEMPTS", "RATE_LIMIT_BASE_WAIT_S", "REFUSALS_BEFORE_STOP",
+    "REQUEST_TIMEOUT_S", "SOURCES", "TRAXSOURCE", "REFUSED_DETAIL",
     "UNREACHABLE_REASON", "UNREAD_ANSWERS", "WALK", "Answer", "DiscogsAsker", "Fetch", "Fetched",
     "NotAsked", "Pacer", "Refusals", "SourceOutcome", "TokenCheck", "TokenVerdict",
     "catalogue_searcher", "check_discogs_token", "choose_word", "default_fetch",
