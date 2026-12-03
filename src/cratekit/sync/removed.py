@@ -41,7 +41,8 @@ EACH ROW GETS ONE ANSWER, the first that holds:
 * ``kept, in a playlist of yours``: a live membership in a playlist under one
   of the keep folders, ``library.keep_folders`` (U1059); every other playlist
   keeps nothing. A keep folder at the tree's root never or twice refuses the
-  plan, and a membership whose playlist row is missing keeps;
+  plan, and a membership whose playlist row is missing, or whose playlist's
+  parents do not reach the root, keeps;
 * ``kept, named by a table rekordbox's removal was never measured on``: the
   removal would refuse it (U288);
 * ``offered``.
