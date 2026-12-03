@@ -2546,7 +2546,7 @@ const scenarios = {
   },
 
   async genre_folders(browser) {
-    // U1064-b: every genre folder by its name, its parent beside it, sending the word that files it.
+    // U1065: every genre folder by its name, its parent beside it, sending the word that files it.
     const fake = new Fake();
     fake.genresReply = { version: 1, taxonomy: "house", genres: ["Deep House", "Techno", "NonElectronic / Pop", "Rock"],
       folders: [

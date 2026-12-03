@@ -465,7 +465,7 @@ def test_the_playlists_and_the_genres_are_versioned_json(served):
 
 
 def test_the_genres_route_offers_every_genre_folder_and_keeps_the_old_shape(served):
-    """U1064-b: every genre folder a word files into, non electronic ones included;
+    """U1065: every genre folder a word files into, non electronic ones included;
     ``genres`` stays the words alone, so an older phone offers the same folders."""
     from cratekit.core import active_taxonomy
     from cratekit.swipe import genres as genre_folders

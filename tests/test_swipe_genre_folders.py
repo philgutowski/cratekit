@@ -1,4 +1,4 @@
-"""U1064-b: Sift's genre list is every genre folder a genre word files into.
+"""U1065: Sift's genre list is every genre folder a genre word files into.
 
 The list is read from the taxonomy, the tree organize and adoption file into:
 each bucket's own folder in the taxonomy's order, then the source filed
@@ -13,7 +13,7 @@ import json
 
 import pytest
 
-from cratekit.core import taxonomy
+from cratekit.core import routing, taxonomy
 from cratekit.core.cause import CratekitError
 from cratekit.swipe import answers, genres
 from cratekit.tagging import suggest
@@ -60,6 +60,52 @@ def test_each_word_files_a_row_into_its_own_folder():
         sub = next((s for s in bucket.subs if s.display == one.folder), None)
         assert place[1] == (sub.id if sub is not None and bucket.sub_by_source else None), one
     assert len({one.genre for one in FOLDERS}) == len(FOLDERS)
+
+
+def test_a_genre_subs_word_files_into_the_genre_sub_and_a_buckets_into_none():
+    """The genre sub is a folder beside the bands: its word must reach it, a bucket's must not."""
+    for one in FOLDERS:
+        if not one.parent:
+            bucket = next(b for b in DECLARED.buckets if b.display == one.folder)
+            assert routing.genre_sub(DECLARED, bucket.id, one.genre) is None, one
+    rominimal = BY_NAME[("Minimal / Deep Tech", "Rominimal")]
+    assert routing.genre_sub(DECLARED, "minimal_deep_tech", rominimal.genre).id == "rominimal"
+
+
+# Variants of the shipped taxonomy, as another library's copy may read.
+SHIPPED = taxonomy.shipped_template_text("default")
+
+
+def _variant(text: str) -> dict[tuple[str, str], str]:
+    assert text != SHIPPED
+    return {(one.parent, one.folder): one.genre for one in genres.folders(taxonomy.load_taxonomy(text))}
+
+
+def test_a_style_sub_no_word_names_is_left_out_rather_than_given_another_genre():
+    """With Caribbean's own row, alias and tag rows gone, only Bollywood, Latin and
+    the like reach the folder: none names it, so it is not offered."""
+    text = SHIPPED.replace('  { source = "Caribbean", sub = "caribbean" },\n', "")
+    text = text.replace('  "Caribbean",\n  "Classical",', '  "Classical",', 1)
+    text = "\n".join(line for line in text.split("\n") if 'tag = "Caribbean"' not in line)
+    offered = _variant(text)
+    assert ("NonElectronic", "Caribbean") not in offered
+    assert offered[("NonElectronic", "Pop")] == "NonElectronic / Pop"
+
+
+def test_a_bucket_never_takes_its_genre_subs_word():
+    """With the bucket's own name too coarse, its folder is not offered by Rominimal,
+    which files into the genre sub, and the genre sub keeps its own entry."""
+    text = SHIPPED.replace("too_coarse_as_source = [", 'too_coarse_as_source = [\n  "Minimal / Deep Tech",', 1)
+    offered = _variant(text)
+    assert offered.get(("", "Minimal / Deep Tech")) != "Rominimal"
+    assert offered[("Minimal / Deep Tech", "Rominimal")] == "Rominimal"
+
+
+def test_a_genre_sub_is_offered_by_the_tagger_word_its_sources_name_first():
+    text = SHIPPED.replace('display = "Rominimal"\nsources = ["Rominimal"]',
+                           'display = "Romanian Minimal"\nsources = ["Rominimal", "Romanian Minimal"]', 1)
+    text = text.replace('  "Minimal / Deep Tech",\n  "Rominimal",\n', '  "Minimal / Deep Tech",\n  "Romanian Minimal",\n  "Rominimal",\n', 1)
+    assert _variant(text)[("Minimal / Deep Tech", "Romanian Minimal")] == "Rominimal"
 
 
 @pytest.mark.parametrize("name", [

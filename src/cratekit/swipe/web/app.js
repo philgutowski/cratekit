@@ -664,7 +664,7 @@ async function loadGenres() {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = folder;
-    // The bucket folder holding it, drawn beside the name (U1064-b).
+    // The bucket folder holding it, drawn beside the name (U1065).
     if (parent) button.dataset.in = parent;
     button.classList.toggle("current", genre === held);
     button.addEventListener("click", () => {
@@ -683,7 +683,7 @@ async function loadGenres() {
   }));
 }
 
-/** The genre folders a genres reply offers (U1064-b): its `folders`, each shown by
+/** The genre folders a genres reply offers (U1065): its `folders`, each shown by
  * its name and sending its genre; from an older Mac, or a list kept before, each
  * genre named as itself. */
 function offeredFolders(reply) {

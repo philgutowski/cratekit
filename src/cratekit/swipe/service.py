@@ -383,7 +383,7 @@ class App:
     def _genres(self, **_ignored: Any) -> Response:
         from cratekit.swipe import genres
 
-        # EVERY GENRE FOLDER A WORD FILES INTO (U1064-b), non electronic ones
+        # EVERY GENRE FOLDER A WORD FILES INTO (U1065), non electronic ones
         # included; ``genres`` keeps its shape for an older phone, the words alone.
         offered = genres.folders(active_taxonomy.load(self.cfg))
         return _reply(200, {

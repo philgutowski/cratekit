@@ -278,7 +278,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         "switch_midfill",
         # U1046: the deck by the day added.
         "deck_order",
-        # U1064-b: every genre folder by its name, sending its word.
+        # U1065: every genre folder by its name, sending its word.
         "genre_folders",
         # U1028: the clip's waveform, its playhead and seeking.
         "waveform_draws", "waveform_seeks", "waveform_playhead", "waveform_offline", "waveform_undecodable",

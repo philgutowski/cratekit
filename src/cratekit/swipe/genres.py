@@ -25,7 +25,7 @@ Each row's standing genre answer still waiting gets the first answer that holds:
   cannot be read, the volume away included, so the answer waits for it while
   nothing else in the pass is held back.
 
-And since U1064-b, :func:`folders`: the genre folders the phone offers, read from the
+And since U1065, :func:`folders`: the genre folders the phone offers, read from the
 taxonomy with the word that files each, for the service's genre route.
 
 Layer: modules. It writes nothing; the verb hands it a read only copy, and the
@@ -34,14 +34,14 @@ pass its write handle, which :func:`apply_genres` writes through ``tag set``.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from cratekit.adopt import placements
 from cratekit.adopt.plan import UNREAD, Placements
-from cratekit.core import config, convergence, taxonomy, tree_registry
+from cratekit.core import config, convergence, routing, taxonomy, tree_registry
 from cratekit.swipe import answers, plan
 from cratekit.tagging import genre_set, suggest
 from cratekit.write import rebuild, trees
@@ -260,7 +260,7 @@ def said(planned: GenrePlan) -> Mapping[int, str]:
     return shown
 
 
-# The genre folders the phone offers (U1064-b).
+# The genre folders the phone offers (U1065).
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,19 +286,20 @@ def _word(
     declared: taxonomy.Taxonomy,
     candidates: Iterable[str],
     place: tuple[str, str | None],
-    among: Iterable[str] | None = None,
+    fits: Callable[[str], bool] = lambda _word: True,
 ) -> str:
-    """The first candidate ``tag set`` writes that files a row at ``place``, or empty.
-
-    ``among``, for a genre sub, is the source words that file into it, since its
-    folder shares the bucket's place."""
-    allowed = None if among is None else frozenset(among)
+    """The first candidate ``tag set`` writes that files a row at ``place`` and
+    ``fits`` the folder, or empty when none does."""
     for word in candidates:
-        if allowed is not None and word not in allowed:
-            continue
-        if suggest.suggestable(declared, word) and declared.named_folder(word) == place:
+        if suggest.suggestable(declared, word) and declared.named_folder(word) == place and fits(word):
             return word
     return ""
+
+
+def _names(word: str, folder: str) -> bool:
+    """Whether a source word names a style sub: its own name, or a combined word
+    whose last part is that name, as ``NonElectronic / Pop`` names Pop."""
+    return word.rsplit(" / ", 1)[-1].strip().casefold() == folder.casefold()
 
 
 def folders(declared: taxonomy.Taxonomy) -> tuple[Folder, ...]:
@@ -308,11 +309,16 @@ def folders(declared: taxonomy.Taxonomy) -> tuple[Folder, ...]:
     by name, a source filed bucket's style subs (its own folder only holds
     them) and every genre sub. The taxonomy is what organize and adoption file
     by, so these are the genre tree's folders. THE CATCH ALL IS LEFT OUT: its
-    name is too coarse to write, and a word that reaches it (Electro, Acapella)
-    would put a genre on the file nobody chose. A folder no declared word
-    places is never offered, since no answer could file a track there. Working
-    folders (months, Undated, quarters, sub classes such as Favorites, energy
-    bands, INBOX, WIP) are not genre places, so they never appear.
+    name is too coarse to write, and the words that reach it (Electro, Acapella)
+    are genres of their own a person did not choose by choosing the folder.
+
+    A FOLDER IS OFFERED ONLY BY A WORD THAT NAMES IT: a style sub by its name
+    or a source word ending in it, a genre sub by its sources in the order the
+    tagger writes them, a bucket by its name or an alias no genre sub takes. A
+    folder no such word places is left out, since writing another genre to
+    reach it would put a word on the file nobody chose. Working folders
+    (months, Undated, quarters, sub classes such as Favorites, energy bands,
+    INBOX, WIP) are not genre places, so they never appear.
     """
     own: list[Folder] = []
     rest: list[Folder] = []
@@ -321,30 +327,33 @@ def folders(declared: taxonomy.Taxonomy) -> tuple[Folder, ...]:
             continue
         if bucket.sub_by_source is not None:
             for sub in bucket.subs:
-                sources = [word for word, to in bucket.sub_by_source.map.items() if to == sub.id]
+                sources = [
+                    word for word, to in bucket.sub_by_source.map.items()
+                    if to == sub.id and _names(word, sub.display)
+                ]
                 word = _word(declared, (sub.display, *sources), (bucket.id, sub.id))
                 if word:
                     rest.append(Folder(word, sub.display, bucket.display))
             continue
-        word = _word(declared, (bucket.display, *bucket.aliases), (bucket.id, None))
+
+        def in_genre_sub(word: str, bucket_id: str = bucket.id) -> Any:
+            return routing.genre_sub(declared, bucket_id, word)
+
+        word = _word(
+            declared, (bucket.display, *bucket.aliases), (bucket.id, None),
+            fits=lambda word: in_genre_sub(word) is None,
+        )
         if word:
             own.append(Folder(word, bucket.display))
         for genre in bucket.genre_subs:
             word = _word(
-                declared, (genre.display, *genre.sources), (bucket.id, None), among=genre.sources
+                declared, genre.sources, (bucket.id, None),
+                fits=lambda word, sub_id=genre.id: getattr(in_genre_sub(word), "id", None) == sub_id,
             )
             if word:
                 rest.append(Folder(word, genre.display, bucket.display))
     rest.sort(key=lambda one: (one.folder.casefold(), one.parent.casefold()))
-    offered: list[Folder] = []
-    words: set[str] = set()
-    for one in (*own, *rest):
-        # ONE FOLDER A WORD: two entries with one word would file to one place.
-        if one.genre not in words:
-            words.add(one.genre)
-            offered.append(one)
-    return tuple(offered)
-
+    return (*own, *rest)
 
 __all__ = [
     "ALREADY", "DISLIKED", "GENRE", "Folder", "GenrePlan", "GenresWritten", "MULTI_VALUED",

@@ -2291,15 +2291,16 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   model's answer and any hand answer; a hand answer outranks the model from
   the moment the Mac records it, and `crate swipe apply` sets the tag. The genre button verifies the genre with
   a tap; the button beside it opens every genre folder to choose another,
-  the non electronic ones included (U1064-b): each genre bucket in the
+  the non electronic ones included (U1065): each genre bucket in the
   taxonomy's order, then NonElectronic's folders (Classical, Rock, Pop and
   the rest) and a genre sub such as Rominimal, alphabetical, each with the
   folder holding it beside its name. Choosing one writes the genre that files
   the track there on the next `crate swipe apply`, through `tag set`, as any
   genre chosen does;
   NonElectronic's Pop is written as `NonElectronic / Pop`, since `Pop` files
-  into Dance / Pop. The catch all, Electronica / Other, is not offered, since
-  no real genre word files a track there. Neither button moves the card on.
+  into Dance / Pop. The catch all, Electronica / Other, is not offered: its
+  name is too coarse to write, and the words that reach it, such as Electro,
+  are genres of their own nobody chose by choosing the folder. Neither button moves the card on.
 - **Energy.** Three buttons, Low, Med and High, sit under Vocals: the band
   the model's energy level files the track in within its genre folder is
   marked, and a tap records your band, held offline and undoable like a

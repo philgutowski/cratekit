@@ -93,7 +93,7 @@ def test_a_chosen_genre_is_planned_by_tag_set_and_nothing_is_written(machine, si
 
 
 def test_a_non_electronic_genre_is_planned_as_a_write_into_its_folder(machine, silence):
-    """U1064-b: a folder under NonElectronic chosen on the phone is ``tag set``'s write,
+    """U1065: a folder under NonElectronic chosen on the phone is ``tag set``'s write,
     filing the row in that folder, as a bucket's genre is."""
     cfg = machine
     build(cfg, silence, Track("10", MELODIC, MELODIC), Track("11", MELODIC, MELODIC))
