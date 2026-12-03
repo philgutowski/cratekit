@@ -501,4 +501,4 @@ def test_the_heart_reads_the_deals_favourite_and_the_cache_moved_for_u1063() -> 
     assert ".act.favorite.held" in (WEB / "app.css").read_text(encoding="utf-8")
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
-    assert version >= 17
+    assert version >= 18
