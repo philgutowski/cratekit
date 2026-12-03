@@ -473,3 +473,18 @@ def test_the_swipe_screen_holds_no_approval_and_the_cache_moved_for_u1053() -> N
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 14
+
+
+def test_the_heart_reads_the_deals_favourite_and_the_cache_moved_for_u1063() -> None:
+    """U1063: the heart shows held from the deal's ``favorite``, and the installed app updates.
+
+    The behaviour is held by the browser scenarios ``favourite_held``, ``favourite_plain``,
+    ``favourite_old_pack``, ``favourite_pressed_offline`` and
+    ``favourite_undone_shows_the_usual_heart``.
+    """
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "track.favorite === true" in app and '"Favourite, already a favourite"' in app
+    assert ".act.favorite.held" in (WEB / "app.css").read_text(encoding="utf-8")
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 16
