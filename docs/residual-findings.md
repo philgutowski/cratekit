@@ -3610,3 +3610,51 @@ Ledger only.
 **Measured cost.** Not driven on a real database: the reviewer saw the producer only in a fake `_Db`, and whether any live row with a bytes ID is analysed with Vocal on and carries no level is unmeasured. Where it occurs, the audit's sentence is false for that row, and the adopt's own warning names it as unread.
 
 **Closes when:** the audit reads the same bytes ID rule as the library scope, naming such a row apart from `read`, or the library scope reads bytes IDs. Ledger only.
+
+---
+
+## R-2524. A missing keep folder reads on the phone as the plan refused, without naming the folder
+
+**Found:** at the build of #1344, U1059, 2026-12-03.
+
+**The mechanism.** `swipe.auto_apply.classify` has no entry for `keep-folder-unresolved`, so an unattended pass that a missing or doubled keep folder refused shows the waiting answers as "waits: the plan refused, so nothing was written". The refusal's own message names the folder and the fix; the phone's line does not.
+
+**Measured cost.** Read from the code, not driven on a phone. Nothing is written either way; the person learns which folder only by running `crate swipe plan`.
+
+**Closes when:** the classifier gives the reason its own line naming the folder. Ledger only.
+
+---
+
+## R-2525. A NULL removal marker on any playlist row now refuses both removal planners
+
+**Found:** at the review of #1344, U1059, 2026-12-03.
+
+**The mechanism.** `sync.removed.keep_nodes` reads every row of the playlist table through `rb_writer.node_removed`, which refuses a row whose `rb_local_deleted` is NULL (`soft-delete-marker-unreadable`). So one such row anywhere in the tree refuses `crate swipe plan`, `crate swipe apply` and `crate sync removed`, where `sync removed` on main read NULL as live through its SQL `COALESCE`.
+
+**Measured cost.** Driven by the round one review on a disposable copy with one playlist row's marker set to NULL: both planners refused with nothing written. A blocked verb, the conservative side. Reachability unmeasured: `swipe deal`'s tree read already reads every node the same way and works on the live library, so no producer is known.
+
+**Closes when:** a library with such a row is seen, and the marker is read as removed or as live by a decision recorded in rb_writer. Ledger only.
+
+---
+
+## R-2526. An empty library.keep_folders is refused at load, a call made without Phillip
+
+**Found:** at the build of #1344, U1059, 2026-12-03.
+
+**The mechanism.** `config_validate._validate_keep_folders` refuses an empty list, since a list naming no folder would let every playlist keep nothing and every disliked or removed track leave. The card did not say; the session took the side that removes less.
+
+**Measured cost.** None today: the shipped list names four folders. A DJ who wants no playlist to protect a track cannot say so, and keeps one empty folder named in the list instead.
+
+**Closes when:** Phillip says whether an empty list should mean that no playlist keeps a track. Ledger only.
+
+---
+
+## R-2527. The favourites placement record is written by four writers and read by none since U1059
+
+**Found:** at the review of #1344, U1059, 2026-12-03.
+
+**The mechanism.** `favorites_placed` (`placement.PLACED_KEY`) was written so `swipe plan` could tell a dated playlist Cratekit made beside All Favorites from one a person named alike (R-2239). U1059 made every playlist outside the keep folders keep nothing, so `swipe.plan.recorded_months`, its one reader, went. `organize/mirror_edits.py`, `favorites/split.py`, `favorites/backfill.py` and `intake/native.py` still write it on their session records.
+
+**Measured cost.** None to a person: a few keys on each session record. The two tests that read it through the removed reader went with it.
+
+**Closes when:** a later unit either reads it again or removes the four writes, by METHOD's Retired code goes. Ledger only.
