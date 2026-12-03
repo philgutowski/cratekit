@@ -1,0 +1,124 @@
+name = "u1069"
+pass_kind = "light"
+
+[[rows]]
+id = "N1_no_wait"
+description = "reachable: answer the first round's hosts down at once, so a Mac still rejoining Wi-Fi is refused with no wait"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''        if not down or left <= 0:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "N2_pause_when_up"
+description = "reachable: keep pausing while every host answers, so an online night waits out the whole wait"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''        if not down or left <= 0:'''
+new = '''        if left <= 0:'''
+
+[[rows]]
+id = "N3_truthy_answer"
+description = "_answers: read any truthy probe answer as a host answering"
+file = "src/cratekit/core/preflight.py"
+surface = "maintainer"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''        return probe(host) is True'''
+new = '''        return bool(probe(host))'''
+
+[[rows]]
+id = "N4_raise_reads_up"
+description = "_answers: read a probe that raises as the host answering, so a broken resolver runs the pass"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''        return probe(host) is True
+    except Exception:  # noqa: BLE001 - a probe that fails reads as no answer, never a crash
+        return False'''
+new = '''        return probe(host) is True
+    except Exception:  # noqa: BLE001 - a probe that fails reads as no answer, never a crash
+        return True'''
+
+[[rows]]
+id = "N5_connect_failure_up"
+description = "connects: read a refused or unresolved connect as the host answering"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''            return True
+    except (OSError, ValueError):
+        return False'''
+new = '''            return True
+    except (OSError, ValueError):
+        return True'''
+
+[[rows]]
+id = "N6_wait_zero"
+description = "REACH_WAIT_SECONDS zero, so the night pass gives up at its first round"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''REACH_WAIT_SECONDS = 120.0'''
+new = '''REACH_WAIT_SECONDS = 0.0'''
+
+[[rows]]
+id = "N7_check_skipped"
+description = "_online: return whatever the hosts answered, so an offline night opens its budget and dispatches"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''    if not down:
+        return
+    checked = _clock()'''
+new = '''    if True:
+        return
+    checked = _clock()'''
+
+[[rows]]
+id = "N8_check_not_called"
+description = "sync_night: drop the connection check before the staging lock"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''        _online()
+'''
+new = '''
+'''
+
+[[rows]]
+id = "N9_one_host_dropped"
+description = "provider_hosts: leave the session host out, so a night whose api host is down still runs"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''    urls = (catalogue_api.TOKEN_URL, catalogue_api.API_ROOT, streamrip.SESSIONS_URL)'''
+new = '''    urls = (catalogue_api.TOKEN_URL, catalogue_api.API_ROOT)'''
+
+[[rows]]
+id = "N10_plain_words_lost"
+description = "_refused: an offline night's line loses its plain words, so --last, doctor and the menu read a generic refusal"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''            f"night of {firing.night}: refused: no internet at "'''
+new = '''            f"night of {firing.night}: refused: the provider at "'''
+
+[[rows]]
+id = "N11_pause_past_wait"
+description = "reachable: pause a whole round past the wait, so a refusal comes later than the two minutes said"
+file = "src/cratekit/core/preflight.py"
+surface = "maintainer"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''        sleep(min(every, left))'''
+new = '''        sleep(every)'''
+
+[[rows]]
+id = "N12_timeout_dropped"
+description = "connects: drop its timeout, so a connect that hangs holds the night past its wait"
+file = "src/cratekit/core/preflight.py"
+surface = "user"
+tests = ["tests/test_preflight_reachable.py", "tests/test_sync_night.py"]
+old = '''        with socket.create_connection((host, port), timeout=timeout):'''
+new = '''        with socket.create_connection((host, port), timeout=None):'''
