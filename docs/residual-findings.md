@@ -453,6 +453,10 @@ track kept, not removed.
 **Closes when:** `sync removed` reads the recorded playlists too, or the
 difference is a decision. Ledger only.
 
+**Closed 2026-12-03, U1059 (issue #1344).** Liked and Disliked sit outside
+every keep folder, so neither keeps a track from `sync removed` or `swipe
+apply`.
+
 ---
 
 ## R-2306. The gate's memberships renumbered is too low when Liked gains a row after one the same pass removes

@@ -483,8 +483,8 @@ def _record_split_commit(
 ) -> None:
     """Record a commit on the session, as rows created and rows changed under the favourites key.
 
-    THE MONTHS IT WROTE AND MADE ARE RECORDED as a placement records them, so
-    ``swipe plan`` reads a month the split made as Cratekit's (R-2239).
+    THE MONTHS IT WROTE AND MADE ARE RECORDED as a placement records them
+    (R-2239); since U1059 no planner reads them.
     """
     if placed is not None and (placed.months or placed.created):
         record.detail[placement.PLACED_KEY] = placed.to_json()

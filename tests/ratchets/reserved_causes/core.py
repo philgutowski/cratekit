@@ -119,6 +119,7 @@ KEBAB_LITERALS = {
         'job-not-retryable',
         'job-schema-mismatch',
         'job-unknown',
+        'keep-folder-unresolved',  # 2026-12-03, U1059
         'keychain-approval-needed',  # 2026-12-01, U1013
         'label-catalogue-unbound',
         'label-heard-ambiguous',

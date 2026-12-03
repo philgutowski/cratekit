@@ -13,17 +13,14 @@ the first answer that holds:
 * ``kept, named by a table rekordbox's removal was never measured on``;
 * ``offered``.
 
-A PLAYLIST OF YOURS is a live membership outside every tree Cratekit made: the
-intake tree, the routing tree with its genre folders and their Favorites, every
-recorded twin of an account playlist, Liked and Disliked (U1003), and the favourites home with the dated
-playlists beside it that a favourites placement recorded making (R-2239). A
-playlist beside All Favorites named like a month, ``Undated`` or a quarter that
-no session record says Cratekit made is a person's: the name alone proves
-nothing, since a person may name a playlist alike. The first three are
+A PLAYLIST OF YOURS is a live membership in a playlist under one of the keep
+folders, ``library.keep_folders``, each found by exact name at the playlist
+tree's root (U1059); every other playlist keeps nothing, INBOX, the genre
+folders, Liked and Disliked and a playlist at the root among them. The test is
 ``sync removed``'s, through the functions both planners call. EVERY DOUBT KEEPS
-THE ROW: a bridge tree, an unanchored root or a favourites home that cannot be
-resolved names nothing, and a membership whose playlist row is missing is a
-person's, named by its id. A label year playlist keeps the row (R-1823).
+THE ROW: a keep folder at the root never or twice refuses the plan, a
+membership whose playlist row is missing keeps, named by its id, and so does
+a playlist whose parents do not reach the root.
 
 A ROW TWO PHONES DISLIKED IS ONE REMOVAL (U1058): the latest dislike stands and
 is answered; every other dislike of the row still waiting is ``joined`` to it and
@@ -44,9 +41,8 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from cratekit.cli.output import digest_of
-from cratekit.core import config, locations, rb_writer, session, taxonomy, tree_registry
+from cratekit.core import config, locations, rb_writer
 from cratekit.core.cause import CratekitError, Remedy, refuse
-from cratekit.favorites import placeholders, placement
 from cratekit.intake import set_playlist
 from cratekit.swipe import answers, rules
 from cratekit.sync import removed
@@ -120,6 +116,8 @@ class SwipePlan:
     answers: tuple[Planned, ...] = ()
     #: The memberships removing the offered rows would renumber (R-1830).
     renumbered: int = 0
+    #: U1059. The keep folders the plan read, so a changed setting moves the digest.
+    keep: tuple[str, ...] = ()
     digest: str = ""
 
     @property
@@ -131,11 +129,12 @@ class SwipePlan:
 
 
 def identity(plan: SwipePlan) -> dict[str, Any]:
-    """What the digest covers: every answer with its memberships, and the renumbering."""
+    """What the digest covers: every answer with its memberships, the renumbering and the keep folders."""
     return {
         "kind": "swipe-plan",
         "answers": [one.identity() for one in plan.answers],
         "renumbered": plan.renumbered,
+        "keep": list(plan.keep),
     }
 
 
@@ -174,68 +173,6 @@ def joined_dislikes(history: Iterable[answers.Recorded]) -> dict[int, tuple[int,
         ):
             joined.setdefault(arrival, []).append(one.arrival)
     return {arrival: tuple(sorted(found)) for arrival, found in joined.items()}
-
-
-def recorded_months(records: Iterable[session.SessionRecord]) -> frozenset[str]:
-    """Every dated playlist a favourites placement recorded making, by id.
-
-    Read from ``favorites_placed``, which a placement writes on its session only
-    once its commit is witnessed: each month it wrote to, by name and row, and the
-    names it made. ONLY A MADE ONE COUNTS: a month the placement found live and
-    filed into may be one a person made first. An entry that cannot be read names
-    nothing, so it keeps.
-    """
-    found: set[str] = set()
-    for record in records:
-        placed = record.detail.get(placement.PLACED_KEY)
-        if not isinstance(placed, Mapping):
-            continue
-        created = placed.get("created")
-        months = placed.get("months")
-        if not isinstance(created, list) or not isinstance(months, list):
-            continue
-        made = {str(name) for name in created}
-        for month in months:
-            if isinstance(month, Mapping) and month.get("id") and str(month.get("name", "")) in made:
-                found.add(str(month["id"]))
-    return frozenset(found)
-
-
-def _favourites_nodes(
-    db: Any, declared: taxonomy.Taxonomy, records: Sequence[session.SessionRecord]
-) -> frozenset[str]:
-    """All Favorites and the dated playlists beside it a placement recorded making, or nothing
-    when the home cannot be resolved."""
-    try:
-        home = placement.resolve_home(db, placement.source_name(declared))
-    except CratekitError:
-        return frozenset()
-    made = recorded_months(records)
-    return frozenset(
-        {
-            home.source_id,
-            *(row for name, row in home.present.items() if placeholders.is_filing(name) and row in made),
-        }
-    )
-
-
-def own_nodes(
-    db: Any,
-    *,
-    declared: taxonomy.Taxonomy,
-    registry: tree_registry.Registry,
-    records: Sequence[session.SessionRecord],
-    swiped: Iterable[str] = (),
-) -> frozenset[str]:
-    """Every playlist node Cratekit made, by id; a node in doubt is not among them.
-    ``swiped`` is every playlist the answers store records making to mirror the answers."""
-    return frozenset().union(
-        removed.tree_nodes(db, declared.intake.id, registry),
-        removed.tree_nodes(db, declared.tree.id, registry),
-        *removed.recorded_twins(records).values(),
-        _favourites_nodes(db, declared, records),
-        {str(one) for one in swiped},
-    )
 
 
 def _incomplete(message: str, detail: Mapping[str, Any]) -> CratekitError:
@@ -331,9 +268,6 @@ def plan_swipe(
     cfg: config.Config,
     db: Any,
     *,
-    declared: taxonomy.Taxonomy,
-    registry: tree_registry.Registry,
-    records: Sequence[session.SessionRecord],
     dislikes: Sequence[answers.Recorded],
     context: rules.Context | None = None,
     joined: Mapping[int, tuple[int, ...]] | None = None,
@@ -365,14 +299,11 @@ def plan_swipe(
         resolve = set_playlist.collection_rows(cfg, db)
         ids = [one.content_id for one in standing]
         members = held_memberships(db, ids)
-        own = own_nodes(
-            db, declared=declared, registry=registry, records=records,
-            swiped=(one for ids in context.playlists.values() for one in ids),
-        )
+        keep = removed.keep_nodes(db, cfg.library.keep_folders)
         unmeasured = rb_writer.CollectionRemoval.held(db, ids)
         answered = {
             one.arrival: _answer(
-                one, resolve((one.dealt.location,)), held_by=members.get(one.content_id, ()), own=own,
+                one, resolve((one.dealt.location,)), held_by=members.get(one.content_id, ()), keep=keep,
                 unmeasured=unmeasured.get(one.content_id, {}),
             )
             for one in standing
@@ -382,6 +313,7 @@ def plan_swipe(
     plan = SwipePlan(
         answers=tuple(planned),
         renumbered=len(rb_writer.CollectionRemoval.renumbering(db, offered)) if offered else 0,
+        keep=tuple(cfg.library.keep_folders),
     )
     return digested(plan)
 
@@ -391,7 +323,7 @@ def _answer(
     resolved: tuple[str, str, str],
     *,
     held_by: Sequence[tuple[str, str]],
-    own: frozenset[str],
+    keep: removed.Keeping,
     unmeasured: Mapping[str, int],
 ) -> Planned:
     """The answer a row still the phone's track gets, the first that holds."""
@@ -399,7 +331,7 @@ def _answer(
     row_id, _path, why = resolved
     if row_id != one.content_id:
         return replace(one, answer=LEFT, why=TWO_ROWS if why == set_playlist.AMBIGUOUS_ROWS else NOT_ITS_FILE)
-    yours = removed.in_yours(held_by, own)
+    yours = removed.in_yours(held_by, keep)
     if yours:
         return replace(one, answer=KEPT, why=IN_YOURS, kept_by=yours)
     if unmeasured:

@@ -114,6 +114,7 @@ KEBAB_LITERALS = {
     'sync/removed.py': [
         'decision-stale',
         'intake-list-unusable',
+        'keep-folder-unresolved',  # 2026-12-03, U1059: the keep folders' refusal.
         'session-committed-unverified',
         'sync-removed',
     ],
@@ -191,7 +192,7 @@ NAMED_WITHOUT_OWN = {
     # 2026-11-05, U221.
     'sync/release_cli.py': ['sync-release-not-a-twin', 'sync-release-unnamed'],
     # 2026-11-21, U320: the reader's refusal of rows a playlist served.
-    'sync/removed.py': ['intake-list-unusable'],
+    'sync/removed.py': ['intake-list-unusable', 'keep-folder-unresolved'],  # U1059 joined 2026-12-03.
 }
 
 NAMED_WITH_OWN = {
@@ -212,7 +213,7 @@ NAMED_WITH_OWN = {
     # 2026-11-05, U221.
     'sync/release_cli.py': ['sync-release-not-a-twin', 'sync-release-unnamed'],
     # 2026-11-21, U320: the reader's refusal of rows a playlist served.
-    'sync/removed.py': ['intake-list-unusable'],
+    'sync/removed.py': ['intake-list-unusable', 'keep-folder-unresolved'],  # U1059 joined 2026-12-03.
 }
 
 NAMED_WITH_INTEGER = frozenset({
@@ -246,7 +247,9 @@ LITERAL_HOLDERS = {
     'sync/release_cli.py': ['sync-release-not-a-twin', 'sync-release-unnamed'],
     # 2026-11-21, U288: the removal's stale plan and unverified read back.
     # 2026-11-21, U320: the reader's refusal of rows a playlist served.
-    'sync/removed.py': ['decision-stale', 'intake-list-unusable', 'session-committed-unverified'],
+    'sync/removed.py': [  # U1059 joined the keep folders' refusal, 2026-12-03.
+        'decision-stale', 'intake-list-unusable', 'keep-folder-unresolved', 'session-committed-unverified',
+    ],
     'sync/run.py': ['sync-source-lookups-failed'],
     # 2026-11-12, U242: the strip verb joined.
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.

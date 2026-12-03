@@ -25,7 +25,7 @@ from tests.test_genre_favorites import AFRO, DECLARED, DEEP, FAVORITES, _closed
 from tests.test_swipe_apply import VERB, _answer, _database, _file, _gated, _rows, _sized, _states
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
 from tests.test_swipe_apply_favourites import _live
-from tests.test_swipe_plan import _hand_made
+from tests.test_swipe_plan import _kept_by
 from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_swipe_plan import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_swipe_plan import cfg as cfg  # noqa: PLC0414
@@ -56,7 +56,7 @@ def _prepare(tree, db, cfg, silence, *, favourites: bool = False, yours: bool = 
         tree.playlist(DEEP, FAVORITES.display, "3")
         tree.source("3")
     if yours:
-        _hand_made(db, "Warmup", "2")
+        _kept_by(db, "Warmup", "2")
     genre = db.add_genre(DEEP.display)
     for row in ("1", "2", "3"):
         shutil.copyfile(silence, _file(cfg, row))
