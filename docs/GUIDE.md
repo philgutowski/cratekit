@@ -867,9 +867,9 @@ on launchd, so it runs overnight without being typed:
   install` replaces it. A value changed by hand to another absolute directory
   is not something it can tell from one install wrote.
 - `remove` with nothing installed changes no schedule. launchd answers a
-  bootout before the agent has gone, so the read after it is repeated every
-  quarter second for up to five seconds while launchd still holds the agent
-  (R-2297); a bootout launchd does not confirm by then keeps the plist, so
+  bootout before the agent has gone, so the read after it is repeated up
+  to twenty times a quarter second apart, about five seconds when launchd
+  answers each read at once, while launchd still holds the agent (R-2297); a bootout launchd does not confirm by then keeps the plist, so
   `show` still reads what launchd holds.
 - launchd fires a night the Mac slept through when it wakes. On any platform
   but macOS the three verbs refuse naming it (`schedule-platform-unsupported`);
@@ -2082,7 +2082,7 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   passes this check and still refuses the move leaves the file, as below. The
   row's warning stands until a run of the service applies, since an apply
   from Terminal is not kept as one. `--uninstall` unloads it and deletes it,
-  reading launchd for up to five seconds for the bootout to settle as
+  reading launchd again for about five seconds for the bootout to settle as
   `schedule remove` does, and with
   nothing installed does nothing. All three refuse on a platform without
   launchd and as root. `crate schedule show --swipe-serve` and `crate schedule

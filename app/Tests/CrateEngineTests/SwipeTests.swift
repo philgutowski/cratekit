@@ -286,6 +286,25 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(after.serviceDown)
     }
 
+    /// An answering service launchd could not be read for, or a reading that
+    /// failed, is never called down: absence is not read as evidence.
+    func testARestartReadUnknownButAnsweringOrUnreadIsNotDown() async {
+        let fake = FakeCrate()
+        let ok = Self.result("{\"checks\": [], \"summary\": {}}")
+        fake.answer(SwipeVerbs.service.arguments,
+                    Self.result(Self.service(installed: true, loaded: "unknown", answering: true)),
+                    Self.result("{}", cause: Self.refusal, status: 2))
+        fake.answer(SwipeVerbs.uninstall.arguments, ok, ok)
+        fake.answer(SwipeVerbs.install(port: nil).arguments, ok)
+        fake.answer(SwipeVerbs.install(port: 8473).arguments, ok)
+        let swipe = panel(fake)
+        let unknown = await swipe.restart()
+        XCTAssertFalse(unknown.serviceDown)
+        let unread = await swipe.restart()
+        XCTAssertFalse(unread.serviceDown)
+        XCTAssertEqual(ServiceMenu.lines(unread.service, down: unread.serviceDown).first?.kind, .problem)
+    }
+
     func testAReadStartedBeforeARevokeNeverBringsTheRevokedPhoneBack() async throws {
         let fake = FakeCrate()
         let gate = DispatchSemaphore(value: 0)

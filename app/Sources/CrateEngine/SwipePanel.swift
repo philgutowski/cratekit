@@ -9,8 +9,8 @@ public struct SwipePanelState: Equatable, Sendable {
     public var pairing: Loaded<PairingCode>?
     /// Why the last action did not happen, cleared when the next one starts.
     public var actionProblem: String?
-    /// Set when a Restart's last read found the service not loaded and
-    /// answering, kept until a read finds it so (R-2297).
+    /// Set when a Restart's last read found the service not loaded or not
+    /// answering, kept until a read finds it loaded and answering (R-2297).
     public var serviceDown = false
 
     public init() {}
@@ -82,7 +82,7 @@ public actor SwipePanel {
 
     private func keepService(_ service: Loaded<ServiceReading>) {
         state.service = service
-        if service.value?.up == true { state.serviceDown = false }
+        if service.value?.down == false { state.serviceDown = false }
         if let reading = service.value, reading.installed {
             loginItemPort = reading.port
         }
@@ -134,7 +134,7 @@ public actor SwipePanel {
     /// on, then read the service. There is no restart verb. An uninstall that
     /// refused while launchd then reads the item not loaded only settled late
     /// (R-2297), so the install runs anyway; any other refusal installs nothing.
-    /// A last read that is not loaded and answering marks the service down.
+    /// A last read of not loaded or not answering marks the service down.
     @discardableResult
     public func restart() async -> SwipePanelState {
         state.actionProblem = nil
@@ -152,7 +152,7 @@ public actor SwipePanel {
             }
             keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
         }
-        state.serviceDown = state.service.value?.up != true
+        state.serviceDown = state.service.value?.down == true
         return state
     }
 
