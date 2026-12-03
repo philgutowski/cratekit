@@ -123,6 +123,6 @@ public enum ServiceMenu {
     public static func actions(_ service: Loaded<ServiceReading>, down: Bool = false) -> [ServiceAction] {
         guard let reading = service.value else { return [.install] }
         if !reading.installed { return [.install] }
-        return reading.problems.isEmpty && !down ? [.restart] : [.install, .restart]
+        return reading.problems.isEmpty ? [.restart] : [.install, .restart]
     }
 }
