@@ -241,9 +241,10 @@ def test_an_analyze_job_runs_pending_to_done_and_the_files_carry_the_result(
     assert tags.read_tag(done, "title") == "a", "a file with no title takes its stem, no head"
     assert tags.read_tag(done, "analyzed") == "1", "the resume mark"
     assert tags.read_energy_from_file(done) == 6
-    assert tags.read_vox_from_file(done) is not None
-    assert tags.read_vox_from_file(done) > 0
-    assert tags.read_voxgender_from_file(done) == "M", "the model's call, not a constant"
+    # U974: a model bound and able to score is still not asked; the level is rekordbox's.
+    assert tags.read_tags(done, ("voxlevel", "voxgender", "voxgenderconf", "voxdetector")) == {
+        "voxlevel": None, "voxgender": None, "voxgenderconf": None, "voxdetector": None
+    }
 
     reports = {report["item"]: report for report in artifacts.committed(cfg, job.job_id)}
     assert set(reports) == {"a.flac", "b.flac"}
@@ -251,8 +252,7 @@ def test_an_analyze_job_runs_pending_to_done_and_the_files_carry_the_result(
     assert reports["a.flac"]["path"] == str(done)
     assert "renamed_to" not in reports["a.flac"] and "camelot" not in reports["a.flac"]
     assert reports["a.flac"]["tempo"] == 124
-    assert reports["a.flac"]["vocal_active"] is True
-    assert reports["a.flac"]["voxlevel"] > 0
+    assert not {"vocal_active", "vocal_reason", "voxlevel", "voxgender"} & set(reports["a.flac"])
     assert resumed["data"]["progress"]["analysis"]["by_status"] == {"analyzed": 2}
 
 
@@ -328,7 +328,7 @@ def test_a_worker_process_with_nothing_bound_binds_the_shipped_defaults(cfg, mon
     monkeypatch.setattr(energy, "load_calibration", lambda cfg_: None)
     analysis_cli._bind_defaults(cfg)
     assert light.bound()
-    assert vocals.loader_bound()
+    assert not vocals.loader_bound(), "U974: the run binds no vocal model"
     assert light._DETECT.func is detect.analyse_file
     assert light._DETECT.keywords == {
         "calibration": None,
@@ -1034,26 +1034,23 @@ def test_an_oversize_track_is_never_warned_about_as_a_missing_model(monkeypatch)
     assert warning is not None and warning["message"].startswith("1 track(s)")
 
 
-def test_a_run_over_an_oversize_track_reports_it_and_writes_no_vox_tag(
-    cfg, folder, silence, monkeypatch
-):
-    """The vocal half only, through the verb with the cap at a byte (R-583)."""
-    place(folder, silence, "a", voxlevel=42, voxgender="F")
+def test_a_run_keeps_every_vocal_tag_a_file_already_carries(cfg, folder, silence, monkeypatch):
+    """U974: a level scored by hand, or by an earlier pass, stands through a run."""
+    place(
+        folder, silence, "a",
+        voxlevel=42, voxgender="F", voxgenderconf=70, voxdetector="panns-cnn14",
+    )
     bind_scoring(monkeypatch)
-    monkeypatch.setattr(vocals, "VOCAL_MAX_BYTES", 1)
     job = queued("run", folder)
     resumed = resumed_ok(job)
-    assert resumed["data"]["progress"]["analysis"]["by_vocal_reason"] == {
-        vocals.REASON_AUDIO_TOO_LARGE: 1
-    }
-    assert resumed["warnings"] == [], "no install makes this file decodable"
+    assert resumed["warnings"] == []
     report = {item["item"]: item for item in artifacts.committed(cfg, job.job_id)}["a.flac"]
-    assert report["vocal_active"] is False
-    assert report["vocal_reason"] == vocals.REASON_AUDIO_TOO_LARGE
-    assert report["voxlevel"] is None and report["voxgender"] is None
+    assert report["status"] == "analyzed" and "voxlevel" not in report
     final = Path(report["path"])
-    assert tags.read_vox_from_file(final) == 42, "the vox tag already on the file was kept"
-    assert tags.read_voxgender_from_file(final) == "F"
+    assert tags.read_tags(final, ("voxlevel", "voxgender", "voxgenderconf", "voxdetector")) == {
+        "voxlevel": "42", "voxgender": "F", "voxgenderconf": "70", "voxdetector": "panns-cnn14"
+    }
+    assert tags.read_tag(final, "analyzed") == "1", "the mark landed beside them"
 
 
 def test_a_model_that_did_not_load_is_a_named_absence(monkeypatch):
@@ -1087,21 +1084,21 @@ def test_the_shipped_decoder_reads_at_the_models_rate_and_is_absent_without_the_
     # With the extra installed the absence cannot be driven, and a skip would go uncounted.
 
 
-def test_run_batch_threads_the_decoder_through_to_the_vocal_pass(tmp_path, monkeypatch):
+def test_run_batch_asks_no_vocal_model_and_keeps_the_light_measure(tmp_path, monkeypatch):
+    """U974: a bound loader and decoder are never called by the run's batch."""
     from cratekit.analysis.run import run_batch
 
+    def never(*_args):
+        raise AssertionError("the run asked the vocal model")
+
+    monkeypatch.setattr(vocals, "_VOCAL_LOADER", never)
+    monkeypatch.setattr(vocals, "_DECODER", never)
     path = tmp_path / "track.flac"
     path.write_bytes(b"not-audio")
-    results = run_batch(
-        [path],
-        detect=detector(),
-        vocal_loader=_FakeModel,
-        decode=voiced(),
-    )
-    assert results[0].vocal_active is True
-    assert results[0].voxlevel > 0
-    assert results[0].energy == 6
-    assert results[0].energy_status == energy.STATUS_CALIBRATED
+    (result,) = run_batch([path], detect=detector())
+    assert result.energy == 6 and result.bpm == 124
+    assert result.energy_status == energy.STATUS_CALIBRATED
+    assert not hasattr(result, "voxlevel")
 
 
 def _energy_bucket() -> tuple[taxonomy.Taxonomy, taxonomy.Bucket]:
@@ -1744,21 +1741,21 @@ def test_a_model_whose_inference_raises_is_a_named_absence_with_the_head_intact(
     assert (scored["camelot"], scored["rate"]) == ("8A", 124)
 
 
-def test_a_run_with_no_model_loaded_warns_on_the_envelope(cfg, folder, silence, monkeypatch):
-    """The ``analysis`` extra without ``vocals`` says so on the envelope as items do."""
+def test_a_run_with_no_model_loaded_warns_nothing_of_it(cfg, folder, silence, monkeypatch):
+    """U974: the ``analysis`` extra without ``vocals`` is a whole run, nothing missing."""
     place(folder, silence, "a")
 
     def no_model():
         raise ImportError("panns_inference")
 
     bind_scoring(monkeypatch, loader=no_model)
+    monkeypatch.setattr(vocals, "missing_requirement", lambda: "the 'vocals' extra is not here")
     job = queued("run", folder)
     resumed = resumed_ok(job)
-    assert [w["code"] for w in resumed["warnings"]] == [vocals.REASON_MODEL_UNAVAILABLE]
-    assert "cratekit[vocals]" in resumed["warnings"][0]["message"]
-    assert resumed["data"]["progress"]["analysis"]["by_vocal_reason"] == {
-        vocals.REASON_MODEL_UNAVAILABLE: 1
-    }
+    assert resumed["warnings"] == []
+    assert resumed["data"]["progress"]["analysis"]["by_vocal_reason"] == {}
+    assert tags.read_tag(folder / "a.flac", "analyzed") == "1"
+    assert tags.read_tag(folder / "a.flac", "voxlevel") is None
 
 
 def test_a_run_with_the_model_loaded_carries_no_vocal_warning(cfg, folder, silence, monkeypatch):

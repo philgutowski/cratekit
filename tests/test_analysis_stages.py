@@ -129,14 +129,12 @@ def _stage_script():
     return module
 
 
-def test_the_scripts_stage_names_are_the_detectors_and_the_vocal_passs():
-    """The instrument prints what the shipped functions time, under the same names."""
+def test_the_scripts_stage_names_are_the_detectors_alone():
+    """The instrument prints what the run times, under the same names; no vocal stage (U974)."""
     module = _stage_script()
-    assert tuple(key for key, _words in module.STAGE_WORDS) == (
-        *detect.STAGES,
-        "vocal_decode",
-        "vocal_model",
-    )
+    assert tuple(key for key, _words in module.STAGE_WORDS) == tuple(detect.STAGES)
+    with pytest.raises(SystemExit):
+        module.build_parser().parse_args(["stages", "anywhere", "--untrained-model"])
     assert len(module.SYNTHETIC_SET) >= 20, "the card asks for a set of at least twenty"
     lengths = [row[0] for row in module.SYNTHETIC_SET]
     assert min(lengths) < 30 and max(lengths) > 600, "the set is not of mixed length"
@@ -160,7 +158,7 @@ def test_the_stage_table_has_a_row_per_stage_and_none_for_a_key():
     assert totals["tempo_drift"] == 2.0 and "chroma_key" not in totals
     table = module.stage_table(
         {"tracks": 1, "audio_seconds": 60.0, "wall_seconds": 6.0, "energy_against": "x",
-         "vocals": "left out", "totals": totals}
+         "totals": totals}
     )
     assert "| tempo and drift | 2.0 | 33% |" in table
     assert "key" not in table

@@ -167,7 +167,7 @@ def open_session(
     """Plan the light pool over ``paths`` and stand ready to measure them ahead.
 
     Nothing is spawned until the first head is asked for. ``reserve_bytes`` is
-    what the planner keeps back, raised by a caller holding a vocal model. A
+    what the planner keeps back, raised by a caller holding memory of its own. A
     session already open for the job is closed first.
     """
     close_session(job_id)
