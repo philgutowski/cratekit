@@ -39,8 +39,15 @@ public struct GateSummary: Equatable, Sendable {
         _ shown: [String: JSONValue], cut: JSONValue?, verdict: RehearsalVerdict
     ) -> GateSummary {
         let items = (shown["items"]?.arrayValue ?? []).filter { $0["action"]?.stringValue == added }
-        let adds = shown["adds"]?.numberValue.map { Int($0) } ?? items.count
+        let itemsCut = !leftOut(cut, list: "items").isEmpty
         var headline: [String]
+        guard let adds = shown["adds"]?.numberValue.map({ Int($0) }) else {
+            // A screen cut to its digest holds no count; never read that as none.
+            return GateSummary(
+                headline: ["What this landing adds is not shown here; Details says how to see the whole plan."],
+                tracks: [], verdict: verdict.words + ".",
+                blocked: verdict.appMayApply ? nil : notApplied)
+        }
         if adds == 0 {
             headline = ["Nothing is added to the collection."]
         } else {
@@ -56,7 +63,7 @@ public struct GateSummary: Equatable, Sendable {
                 let count = Int(present)
                 headline.append("\(tracks(count)) already in the collection \(count == 1 ? "is" : "are") left as \(count == 1 ? "it is" : "they are").")
             }
-            if !items.contains(where: { $0["vox"]?.boolValue == true }) {
+            if !itemsCut, !items.contains(where: { $0["vox"]?.boolValue == true }) {
                 headline.append("No track gets the vocal tag; Details says why.")
             }
         }
@@ -71,12 +78,11 @@ public struct GateSummary: Equatable, Sendable {
         lines += leftOut(cut, list: "items")
         return GateSummary(
             headline: headline, tracks: lines, verdict: verdict.words + ".",
-            blocked: verdict.appMayApply
-                ? nil
-                : "The app does not apply this landing: it applies one only over a rehearsal"
-                    + " that is equal or differs only in paths. Abort it, or land it again"
-                    + " after a new rehearsal.")
+            blocked: verdict.appMayApply ? nil : notApplied)
     }
+
+    static let notApplied = "The app does not apply this landing: it applies one only over a rehearsal"
+        + " that is equal or differs only in paths. Abort it, or land it again after a new rehearsal."
 
     // MARK: the swipe apply
 
@@ -93,7 +99,11 @@ public struct GateSummary: Equatable, Sendable {
             "takes the genre " + (item["chosen"]?.stringValue ?? "chosen")
         }),
         (action: "vocals", said: { item in
-            item["chosen"]?.stringValue == "no" ? "is marked as having no vocals" : "is marked as having vocals"
+            switch item["chosen"]?.stringValue {
+            case "no": return "is marked as having no vocals"
+            case "yes": return "is marked as having vocals"
+            default: return "takes the vocals answer you chose"
+            }
         }),
         (action: "energy", said: { item in energyMove(item) }),
         (action: "marked", said: { _ in "is marked disliked and stays in the collection" }),
@@ -111,7 +121,9 @@ public struct GateSummary: Equatable, Sendable {
     ]
 
     static func swipe(_ shown: [String: JSONValue], cut: JSONValue?, counts: [GateFact]) -> GateSummary {
-        let items = shown["items"]?.arrayValue ?? []
+        let items = (shown["items"]?.arrayValue ?? []).map { withVocalsAnswer($0, shown) }
+        // Counts read off the kept items alone are said only of a whole list.
+        let itemsCut = !leftOut(cut, list: "items").isEmpty
         var headline: [String] = []
         for count in counts {
             guard case .line(let name, let value) = count, let sentence = swipeSentences[name] else { continue }
@@ -123,7 +135,7 @@ public struct GateSummary: Equatable, Sendable {
             var said = sentence(number)
             if name == "energy" {
                 let already = items.filter { $0["action"]?.stringValue == "energy" && sameLevel($0) }.count
-                if already > 0 {
+                if already > 0, !itemsCut {
                     said += "; \(already == number ? "all" : String(already)) already at it"
                         + " \(already == 1 ? "is" : "are") only marked as set by hand"
                 }
@@ -132,7 +144,7 @@ public struct GateSummary: Equatable, Sendable {
             headline.append(said + ".")
         }
         let marked = items.filter { $0["action"]?.stringValue == "marked" }.count
-        if marked > 0 {
+        if marked > 0, !itemsCut {
             headline.append("\(marked) \(marked == 1 ? "dislike is" : "dislikes are") only marked; nothing is removed for \(marked == 1 ? "it" : "them").")
         }
         if headline.isEmpty { headline = ["This apply changes no track; it settles the answers waiting."] }
@@ -145,6 +157,30 @@ public struct GateSummary: Equatable, Sendable {
         }
         lines += leftOut(cut, list: "items")
         return GateSummary(headline: headline, tracks: lines, verdict: nil, blocked: nil)
+    }
+
+    /// A vocals item with its yes or no, which the engine's item does not
+    /// carry (`apply_cli._item`): read off its line in the `vocals` fact,
+    /// `artist - title: location (yes: ...)`. Unread, the item stays as it is
+    /// and is said without a direction, never guessed.
+    static func withVocalsAnswer(_ item: JSONValue, _ shown: [String: JSONValue]) -> JSONValue {
+        guard item["action"]?.stringValue == "vocals", item["chosen"] == nil,
+              case .object(var members) = item,
+              let title = item["title"]?.stringValue
+        else { return item }
+        let artist = item["artist"]?.stringValue ?? ""
+        let lead = "\(artist) - \(title): "
+        let answers = (shown["vocals"]?.arrayValue ?? []).compactMap(\.stringValue)
+            .filter { $0.hasPrefix(lead) }
+            .compactMap { line -> String? in
+                guard let open = line.range(of: " (", options: .backwards) else { return nil }
+                let word = line[open.upperBound...].prefix { $0 != ":" && $0 != "," && $0 != ")" }
+                return ["yes", "no"].contains(String(word)) ? String(word) : nil
+            }
+        // Two lines for one name that disagree are no answer.
+        guard let answer = answers.first, Set(answers).count == 1 else { return item }
+        members["chosen"] = .string(answer)
+        return .object(members)
     }
 
     /// An energy item's band and folder move in words, from `energies.said`:
@@ -211,11 +247,15 @@ public enum GateResult {
     /// `apply_cli.APPLIED`, the swipe apply's message of what it did.
     public static let swipeApplied = "swipe-apply-applied"
 
+    /// Every other warning follows in full, since each says what did not happen.
     public static func plain(_ envelope: Envelope) -> [String] {
         guard let message = envelope.warnings.first(where: {
             $0["code"]?.stringValue == swipeApplied
         })?["message"]?.stringValue else { return [] }
-        return plain(applied: message)
+        let others = envelope.warnings
+            .filter { $0["code"]?.stringValue != swipeApplied }
+            .compactMap { $0["message"]?.stringValue }
+        return plain(applied: message) + others
     }
 
     /// The applied message's `; ` clauses, each kept only when it names a

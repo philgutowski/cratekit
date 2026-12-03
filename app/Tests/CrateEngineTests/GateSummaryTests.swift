@@ -208,18 +208,21 @@ final class GateSummaryTests: XCTestCase {
             [{"action": "offered", "artist": "A", "title": "One"},
              {"action": "favourite", "artist": "B", "title": "Two", "month": "2026-11"},
              {"action": "genre", "artist": "C", "title": "Three", "chosen": "Deep House"},
-             {"action": "vocals", "artist": "D", "title": "Four", "chosen": "no"},
+             {"action": "vocals", "artist": "D", "title": "Four"},
+             {"action": "vocals", "artist": null, "title": "Six"},
+             {"action": "vocals", "artist": "G", "title": "Seven"},
              {"action": "marked", "artist": "E", "title": "Five"}]
             """
         let made = try XCTUnwrap(try swipe(
             "{\"offered\": [\"A - One: /x/1\"], \"to finish\": [], \"favourites\": [\"B - Two: /x/2\"],"
-                + " \"genres\": [\"C - Three: /x/3\"], \"vocals\": [\"D - Four: /x/4\"],"
+                + " \"genres\": [\"C - Three: /x/3\"], \"vocals\": [\"D - Four: /x/4 (no: takes off vox, male vox)\","
+                + " \" - Six: /x/6 (yes: vox)\"],"
                 + " \"energy bands\": [], \"digest\": \"sha256:abc\", \"count\": 5, \"items\": \(items)}").summary)
         XCTAssertEqual(made.headline, [
             "1 disliked track leaves the collection, its file moved to the volume's Trash.",
             "1 track becomes a favourite.",
             "1 track takes the genre you chose.",
-            "1 track takes the vocals answer you chose.",
+            "3 tracks take the vocals answer you chose.",
             "1 dislike is only marked; nothing is removed for it.",
         ])
         XCTAssertEqual(made.tracks, [
@@ -227,8 +230,38 @@ final class GateSummaryTests: XCTestCase {
             "Two, by B: becomes a favourite, in 2026-11",
             "Three, by C: takes the genre Deep House",
             "Four, by D: is marked as having no vocals",
+            "Six: is marked as having vocals",
+            "Seven, by G: takes the vocals answer you chose",
             "Five, by E: is marked disliked and stays in the collection",
         ])
+    }
+
+    func testACutListSaysNoCountOfWhatItMayHaveLeftOut() throws {
+        let cut = "{\"limit\": 2, \"lists\": {\"items\": {\"kept\": 1, \"left_out\": 2}}}"
+        let landing = try XCTUnwrap(try screen(
+            "run_show_landing_equal", replacing: "\"cut\": null", with: "\"cut\": \(cut)").summary)
+        XCTAssertFalse(landing.headline.contains { $0.hasPrefix("No track gets the vocal tag") }, "\(landing.headline)")
+        XCTAssertEqual(landing.tracks.last, "and 2 more tracks, which this screen left out")
+        let swipe = try XCTUnwrap(try swipe(Self.swipeShown, cut: cut).summary)
+        XCTAssertFalse(swipe.headline.joined().contains("already at it"), "\(swipe.headline)")
+    }
+
+    func testALandingWhoseCountIsNotShownNeverReadsAsNothing() throws {
+        let made = try XCTUnwrap(try screen(
+            "run_show_landing_equal", replacing: "\"adds\": 1,", with: "").summary)
+        XCTAssertEqual(made.headline, ["What this landing adds is not shown here; Details says how to see the whole plan."])
+    }
+
+    func testDetailsKeepTheCutThePromptAndWhatTheGateIs() throws {
+        let shown = try screen("run_show_cut")
+        let details = shown.detailLines
+        for line in shown.cut { XCTAssertTrue(details.contains(line), line) }
+        XCTAssertTrue(details.contains { $0.contains("kept this screen short") })
+        if let prompt = shown.prompt { XCTAssertTrue(details.contains(prompt)) }
+        XCTAssertTrue(details.contains("writes the rekordbox database"))
+        XCTAssertTrue(details.contains { $0.hasPrefix("explicit") || $0 == "not explicit" })
+        let missing = try screen("run_show_missing")
+        XCTAssertTrue(missing.detailLines.contains { $0.hasPrefix("No screen can be shown: ") })
     }
 
     // MARK: the result
@@ -260,6 +293,15 @@ final class GateSummaryTests: XCTestCase {
             of: "\"warnings\": []",
             with: "\"warnings\": [{\"code\": \"\(GateResult.swipeApplied)\", \"message\": \"\(Self.applied)\"}]")
         XCTAssertEqual(GateResult.plain(try envelope(Data(warned.utf8))).count, 1)
+        // What did not happen stays in view, in full.
+        let stayed = text.replacingOccurrences(
+            of: "\"warnings\": []",
+            with: "\"warnings\": [{\"code\": \"\(GateResult.swipeApplied)\", \"message\": \"\(Self.applied)\"},"
+                + " {\"code\": \"swipe-apply-files-stayed\", \"message\": \"track 1.flac: stays where it is\"}]")
+        XCTAssertEqual(GateResult.plain(try envelope(Data(stayed.utf8))), [
+            "35 energy band(s) chosen applied, 35 band membership(s) left and 57 joined.",
+            "track 1.flac: stays where it is",
+        ])
         XCTAssertEqual(GateResult.plain(try envelope(Fixtures.data("ack_minted"))), [])
     }
 }

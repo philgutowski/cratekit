@@ -214,8 +214,10 @@ struct ScreenView: View {
                 Text(line)
             }
             if let refusal { Label(refusal, systemImage: "hand.raised") }
-            ForEach(screen.options.compactMap(screen.unavailable), id: \.self) { why in
-                Text(why).foregroundColor(.secondary)
+            if screen.missing == nil {
+                ForEach(screen.options.compactMap(screen.unavailable), id: \.self) { why in
+                    Text(why).foregroundColor(.secondary)
+                }
             }
         }
     }
