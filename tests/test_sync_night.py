@@ -1095,3 +1095,208 @@ def test_last_has_no_power_row_over_an_owed_pass_when_the_refused_firing_read_no
     assert f"sync.night.{sync_night.POWER_KEY}" not in {
         row["key"] for row in envelope["data"]["checks"]
     }
+
+
+# U1069: the connection is checked first, after a short wait
+
+
+class _Net:
+    """The provider's hosts as the check sees them, on a clock only its pauses move."""
+
+    def __init__(self, down: set[str] | None = None, *, back_at: float | None = None) -> None:
+        self.now = 0.0
+        self.down = set(sync_night.provider_hosts()) if down is None else down
+        self.back_at = back_at
+        self.pauses: list[float] = []
+        self.probed: list[str] = []
+
+    def connects(self, host: str, *args: Any, **kwargs: Any) -> bool:
+        self.probed.append(host)
+        if self.back_at is not None and self.now >= self.back_at:
+            return True
+        return host not in self.down
+
+    def pause(self, seconds: float) -> None:
+        self.pauses.append(seconds)
+        self.now += seconds
+
+
+@pytest.fixture
+def net(monkeypatch):
+    def bind(down: set[str] | None = None, *, back_at: float | None = None) -> _Net:
+        stand_in = _Net(down, back_at=back_at)
+        monkeypatch.setattr(preflight, "connects", stand_in.connects)
+        monkeypatch.setattr(sync_night, "_pause", stand_in.pause)
+        monkeypatch.setattr(sync_night, "_monotonic", lambda: stand_in.now)
+        return stand_in
+
+    return bind
+
+
+def test_the_provider_hosts_are_the_clients_own_auth_and_api_hosts():
+    assert set(sync_night.provider_hosts()) == {
+        "auth.tidal.com", "api.tidal.com", "openapi.tidal.com"
+    }
+
+
+def test_offline_throughout_refuses_after_the_wait_and_opens_and_holds_nothing(
+    plain, one_pass, net
+):
+    offline = net()
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+
+    cause = envelope["cause"]
+    assert cause["detail"][sync_night.REFUSAL_KEY] == sync_night.OFFLINE
+    assert set(cause["detail"]["hosts"]) == set(sync_night.provider_hosts())
+    assert offline.now >= preflight.REACH_WAIT_SECONDS, "it gave up before the wait"
+    assert offline.now < preflight.REACH_WAIT_SECONDS + preflight.REACH_EVERY_SECONDS
+    assert one_pass.calls == []
+    assert not night_budget.ledger_path().exists(), "the night was charged offline"
+    record = _status()
+    assert record["outcome"] == sync_night.REFUSED
+    at = NIGHT_AT.astimezone().strftime("%H:%M")
+    assert f"no internet at {at}, no calls" in record["line"]
+    assert "no connection to the provider" in record["line"]
+
+
+def test_an_offline_night_is_said_first_beside_a_held_staging_lock(
+    plain, one_pass, net, foreign
+):
+    """Checked before the lock is taken, so an offline firing never holds or meets it."""
+    foreign(verb="crate sync land")
+    net()
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+
+    assert envelope["cause"]["detail"][sync_night.REFUSAL_KEY] == sync_night.OFFLINE
+
+
+def test_a_connection_back_inside_the_wait_runs_the_pass(plain, one_pass, net):
+    waking = net(back_at=30.0)
+
+    exited(drive(["sync", "night"]))
+
+    assert one_pass.calls == [list(sync_night.LAND_ARGV)]
+    assert 30.0 <= waking.now < preflight.REACH_WAIT_SECONDS
+    assert _status()["outcome"] != sync_night.REFUSED
+
+
+def test_online_at_once_runs_with_no_pause_and_no_added_field(plain, one_pass, net):
+    online = net(down=set())
+
+    exited(drive(["sync", "night"]))
+
+    assert online.pauses == []
+    assert set(online.probed) == set(sync_night.provider_hosts())
+    assert one_pass.calls == [list(sync_night.LAND_ARGV)]
+    assert not {"hosts", "checked", sync_night.OFFLINE} & set(_status())
+
+
+@pytest.mark.parametrize("host", ["auth.tidal.com", "api.tidal.com", "openapi.tidal.com"])
+def test_one_host_down_and_the_others_up_refuses(plain, one_pass, net, host):
+    net(down={host})
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+
+    assert envelope["cause"]["detail"]["hosts"] == [host]
+    assert one_pass.calls == []
+
+
+def test_a_probe_that_raises_reads_as_offline_never_a_crash(plain, one_pass, net, monkeypatch):
+    net()
+
+    def broken(host, *args, **kwargs):
+        raise RuntimeError("resolver gone")
+
+    monkeypatch.setattr(preflight, "connects", broken)
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+
+    assert envelope["cause"]["detail"][sync_night.REFUSAL_KEY] == sync_night.OFFLINE
+    assert one_pass.calls == []
+
+
+def test_last_and_doctor_say_an_offline_night_in_plain_words(plain, one_pass, net):
+    net()
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+    words = f"no internet at {NIGHT_AT.astimezone().strftime('%H:%M')}, no calls"
+
+    last = exited(drive(["sync", "night", "--last"]))
+
+    assert words in last["data"]["checks"][0]["detail"]
+    assert words in _doctor_row(plain).detail
+
+
+def test_the_next_firing_after_an_offline_refusal_runs_as_normal(plain, net, monkeypatch):
+    offline = net()
+    refused = _standing(monkeypatch)
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+    assert refused.calls == []
+
+    offline.down = set()
+    later = datetime(2026, 11, 23, 3, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(sync_night, "_clock", lambda: later)
+    nxt = _standing(monkeypatch)
+    exited(drive(["sync", "night"]))
+    assert nxt.calls == [list(sync_night.LAND_ARGV)]
+
+
+def test_an_offline_firing_keeps_the_pass_the_next_night_continues(plain, net, monkeypatch):
+    _standing(monkeypatch, _stopped_by(provider_gate.NIGHT))
+    drive(["sync", "night"])
+    assert _status()["continue_pass"] == "pass-1"
+
+    offline = net()
+    drive(["sync", "night"])
+    record = _status()
+    assert record["continue_pass"] == "pass-1"
+    assert record["firing"]["outcome"] == sync_night.REFUSED
+    assert "still owed" in record["line"] and "no internet" in record["line"]
+
+    offline.down = set()
+    later = datetime(2026, 11, 23, 3, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(sync_night, "_clock", lambda: later)
+    nxt = _standing(monkeypatch)
+    exited(drive(["sync", "night"]))
+    assert nxt.calls == [["sync", "land", "--pass-run", "pass-1"]]
+
+
+def test_an_offline_lines_first_clause_ends_in_the_plain_words_the_menu_shows(
+    plain, one_pass, net
+):
+    """The app's ``MenuSummary.plainNight`` shows the first clause's last ``": "`` part."""
+    net()
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+    words = f"no internet at {NIGHT_AT.astimezone().strftime('%H:%M')}, no calls"
+
+    clause = _status()["line"].split(";", 1)[0]
+
+    assert clause.split(": ")[-1] == words
+    assert not set("()'\"`[]{}=") & set(words) and "crate " not in words
+
+
+def test_the_menu_titles_an_offline_night_whole(plain, one_pass, net):
+    """``MenuSummary.nightAction`` clips ``Night pass was refused: `` and the cause at 56."""
+    net()
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+    cause = _status()["line"].split(";", 1)[0].split(": ")[-1]
+
+    assert len(f"Night pass was refused: {cause}") <= 56
+
+
+def test_the_offline_words_name_the_macs_own_clock(plain, one_pass, net):
+    import time
+
+    net()
+    with pytest.MonkeyPatch.context() as zone:
+        zone.setenv("TZ", "America/Los_Angeles")
+        time.tzset()
+        try:
+            exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+            line = _status()["line"]
+        finally:
+            zone.undo()
+            time.tzset()
+    # 03:00 UTC on 2026-11-22 is 19:00 the evening before on the Pacific coast.
+    assert "no internet at 19:00, no calls" in line

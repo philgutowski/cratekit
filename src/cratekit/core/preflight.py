@@ -533,6 +533,71 @@ def on_battery() -> bool | None:
     return None
 
 
+# Platform seam: the connection (U1069)
+
+#: How long the night pass waits for the provider to answer, since a Mac that
+#: has just woken can take a minute or more to rejoin its Wi-Fi.
+REACH_WAIT_SECONDS = 120.0
+#: The pause between one round of probes and the next.
+REACH_EVERY_SECONDS = 5.0
+#: How long one connect may take before its host reads as not answering.
+REACH_PROBE_SECONDS = 3.0
+#: The port probed: the provider's HTTPS, which every call it answers uses.
+REACH_PORT = 443
+
+
+def connects(host: str, port: int = REACH_PORT, timeout: float = REACH_PROBE_SECONDS) -> bool:
+    """Whether ``host`` resolves and takes a TCP connection on ``port``.
+
+    A name lookup and a connect, closed at once: never a request, so it costs
+    nothing against any provider's budget. False on any socket failure.
+    """
+    import socket
+
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
+def _answers(probe: Callable[[str], bool], host: str) -> bool:
+    try:
+        return probe(host) is True
+    except Exception:  # noqa: BLE001 - a probe that fails reads as no answer, never a crash
+        return False
+
+
+def reachable(
+    hosts: Sequence[str],
+    *,
+    wait: float = REACH_WAIT_SECONDS,
+    probe: Callable[[str], bool] | None = None,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+    every: float = REACH_EVERY_SECONDS,
+) -> tuple[str, ...]:
+    """The hosts of ``hosts`` that still do not answer after up to ``wait`` seconds.
+
+    Empty when every host answered, at once on a first round that finds them
+    all, with no pause. Each round probes every host; a round that finds one
+    down waits ``every`` seconds and tries again until ``wait`` has passed.
+    Never raises: a probe that raises reads as that host not answering.
+    """
+    import time
+
+    probe = connects if probe is None else probe
+    sleep = time.sleep if sleep is None else sleep
+    clock = time.monotonic if clock is None else clock
+    deadline = clock() + wait
+    while True:
+        down = tuple(host for host in hosts if not _answers(probe, host))
+        left = deadline - clock()
+        if not down or left <= 0:
+            return down
+        sleep(min(every, left))
+
+
 def root_can_be_created(configured_root: Path | str) -> bool:
     """Whether library state may be CREATED under ``configured_root``.
 

@@ -314,6 +314,21 @@ def _no_live_general_catalogue():
 
 
 @pytest.fixture(autouse=True)
+def _no_live_connection_probe():
+    """Answer every host the night pass's connection check probes (U1069).
+
+    The shipped probe is a name lookup and a connect to a provider host, a live
+    reach; here every host answers, so a firing runs as it would online. A test
+    of the probe itself keeps the real one off ``preflight.__dict__`` at import.
+    """
+    from cratekit.core import preflight
+
+    with _own_patch() as monkeypatch:
+        monkeypatch.setattr(preflight, "connects", lambda host, *args, **kwargs: True)
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _no_live_discogs():
     """Fail any test that reaches the live Discogs API through the shipped getter (U283).
 

@@ -798,6 +798,16 @@ unattended run needs, each a refusal before any provider call:
   firing in a dark wake meets the drive away; keep the Mac awake with the
   drive attached at the night's hour, or move the hour with `crate schedule
   install --at`. No grant of Full Disk Access helps here.
+- It then checks for an internet connection: a name lookup and a connect to
+  port 443 of the provider's auth and API hosts (`auth.tidal.com`,
+  `api.tidal.com`, `openapi.tidal.com`), never a request, so it costs no call.
+  A Mac that has just woken can take a minute to rejoin its Wi-Fi, so it tries
+  every five seconds for up to two minutes. If any host still does not answer
+  it refuses with `night_refusal` `offline`, before the staging lock and
+  before the night's budget is opened, and its line, `--last`, doctor and the
+  menu bar app say `no internet at 03:17, no calls`. That is not a failed
+  pass: the next firing runs as usual, and a pass waiting or still to
+  continue is kept.
 - It refuses while rekordbox or `rekordboxAgent` is up, while any job has a
   live driver, and while another pass holds the staging lock.
 - A new night pass refuses while the staging folder holds anything a landing
