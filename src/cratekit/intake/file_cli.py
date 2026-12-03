@@ -159,6 +159,7 @@ def _native_reported(payload: dict, landed: native.NativeLanded) -> dict:
         "already present": len(landed.present),
         "memberships": landed.memberships_added,
     }
+    land_cli.with_vocal_levels(totals, landed)
     return {**payload, "items": [item, land_cli.playlist_item(landed)], "totals": totals}
 
 

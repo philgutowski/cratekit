@@ -26,7 +26,7 @@ from cratekit.cli import gates, output, registry
 from cratekit.core import config, session, tags
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import batch_name, land_cli, landing, native
+from cratekit.intake import batch_name, land_cli, landing
 from tests.test_config import valid_data
 from tests.test_intake_land_native import silence as silence  # noqa: PLC0414 - synthesised once
 from tests.xml_fixtures import _fresh_xml
@@ -168,7 +168,10 @@ def test_the_first_run_stops_at_the_gate_and_an_abort_moves_nothing(
     assert shown["intake file"] == str(_intake(cfg, BATCH))
     # U127: an uncalibrated library is told to calibrate, never to tag from the default cut.
     assert shown["vox My Tag"].startswith(land_cli.BRIDGE_VOX_NONE)
-    assert native.VOX_UNCALIBRATED in shown["vox My Tag"]
+    assert "no vocal calibration" in shown["vox My Tag"]
+    assert "crate analyze calibrate" in shown["vox My Tag"]
+    # U974: adopt reads no bridge landing, so the bridge never sends a person to it.
+    assert "after the visit" not in shown["vox My Tag"]
     assert _staged_names(cfg) == ["One.flac", "Two.flac"]
     assert not _music(cfg, BATCH).exists()
     assert not _intake(cfg, BATCH).exists()
@@ -196,6 +199,8 @@ def test_the_first_run_stops_at_the_gate_and_an_abort_moves_nothing(
     refused = _drove(_land(export, "--name", BATCH), ExitCode.DECISION_REQUIRED)
     shown = refused["cause"]["detail"]["shown"]
     assert shown["vox My Tag"] == land_cli.BRIDGE_VOX_OWED
+    # U974: adopt reads no bridge landing, so the line names the hand route.
+    assert "crate analyze vocals" in shown["vox My Tag"]
     assert "crate metadata mytags-vocals --apply" in shown["vox My Tag"]
 
 

@@ -12,10 +12,10 @@ from importlib import resources
 
 import pytest
 
-from cratekit.core import routing, taxonomy
+from cratekit.core import routing, taxonomy, taxonomy_model
 from cratekit.core.routing import Decline, Match
 from cratekit.core.taxonomy import TaxonomyError, build_taxonomy, default_taxonomy
-from cratekit.tagging import cyanite, published, searchers
+from cratekit.tagging import published, searchers
 from cratekit.tagging.searchers import Fetched
 from cratekit.tagging.tag import SearchHit, SourceAnswer
 from tests.test_catalogue_searcher import _all_three, _beatport_page, _beatport_track
@@ -371,9 +371,24 @@ def test_a_table_nothing_would_read_is_refused_and_not_ignored(default_raw, name
     assert named(default_raw, mutate, *words)
 
 
+def test_a_copy_still_holding_the_retired_cyanite_table_loads_and_reads_nothing_of_it(default_raw):
+    """U1070: a copy written for the retired Cyanite trial keeps loading, its table skipped."""
+    table = {"words": [{"word": "Pop", "tag": "Rock"}, {"word": "", "tag": "nowhere"}]}
+    loaded = built(default_raw, vocabulary(table, "cyanite"))
+    assert [table.source for table in loaded.vocabularies] == [CATALOGUE, "discogs"]
+    assert "cyanite" not in taxonomy.VOCABULARY_SOURCES
+    assert taxonomy_model.RETIRED_VOCABULARY_SOURCES == frozenset({"cyanite"})
+
+
+def test_only_the_retired_name_is_skipped_and_a_near_miss_is_still_refused(default_raw):
+    """U1070: the skip is the exact name, so a misspelling of it still names the fix."""
+    mutate = vocabulary({"words": [{"word": "Pop", "tag": "Rock"}]}, "cyanit")
+    assert named(default_raw, mutate, "[vocabulary.cyanit]", "it would change nothing")
+
+
 def test_the_sources_the_loader_knows_are_the_ones_the_tagger_reads_a_table_for():
-    """The loader cannot import tagging, so its tuple is pinned to the chooser's (U244, U245)."""
-    assert taxonomy.VOCABULARY_SOURCES == (published.SOURCE, searchers.DISCOGS, cyanite.CYANITE)
+    """The loader cannot import tagging, so its tuple is pinned to the chooser's (U244)."""
+    assert taxonomy.VOCABULARY_SOURCES == (published.SOURCE, searchers.DISCOGS)
     assert published.SOURCE == CATALOGUE
     assert not set(taxonomy.VOCABULARY_SOURCES) & set(searchers.SCRAPED_WALK)
 

@@ -10,7 +10,6 @@ import pytest
 from cratekit import acquire
 from cratekit.acquire import cli as acquire_cli
 from cratekit.acquire import listdoc, match_cli
-from cratekit.analysis import vocals
 from cratekit.cli import gates, registry
 from cratekit.cli import tail as tail_chain
 from cratekit.core import config, jobs, provider_gate, review, session
@@ -73,13 +72,6 @@ def tail(monkeypatch) -> Tail:
     stand_in = Tail()
     monkeypatch.setattr(tail_chain, "dispatch", stand_in)
     return stand_in
-
-
-@pytest.fixture(autouse=True)
-def no_vocal_model(monkeypatch) -> None:
-    """The vocal model pinned unable to score, so no rescore joins the tail (R-1115)."""
-    monkeypatch.setattr(vocals, "_VOCAL_LOADER", None)
-    monkeypatch.setattr(vocals, "missing_requirement", lambda: "the vocal model is not installed here")
 
 
 @pytest.fixture

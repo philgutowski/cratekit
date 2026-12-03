@@ -494,8 +494,6 @@ class Rest(Tail):
 def rest(monkeypatch) -> Rest:
     stand_in = Rest()
     monkeypatch.setattr(tail_chain, "dispatch", stand_in)
-    monkeypatch.setattr(tail_chain, "vocals_unavailable", lambda: None)
-    monkeypatch.setattr(tail_chain, "vocals_on", lambda _cfg: False)
     return stand_in
 
 

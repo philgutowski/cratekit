@@ -396,7 +396,7 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
         "library.db_containment", "library.trash", "taxonomy.active", "taxonomy.schema",
         "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
         "library.playlist_numbers", "keychain.reachable", "keychain.approval",
-        "credential.bandcamp", "credential.catalogue", "credential.cyanite", "credential.discogs",
+        "credential.bandcamp", "credential.catalogue", "credential.discogs",
         "credential.provider", "credential.recognition", "account.binding",
         *(f"binary.{name}" for name in doctor.BINARY_NAMES), "adapter.contract",
         *(f"backup.age.{portion}" for portion in backup_facts.PORTIONS), "backup.acknowledgment",
@@ -4896,15 +4896,21 @@ def test_the_discogs_token_is_reported_never_failed_and_says_how_to_record_it(co
     assert doctor._check_credential("credential.discogs", recorded).status is OK
 
 
-def test_the_cyanite_key_is_reported_never_failed_and_names_the_trial(configured):
-    """U245: the Cyanite key is INFO naming the trial, and setup never offers it."""
-    inputs = doctor._Inputs(configured, None, probes(credential_recorded=lambda _name: False))
-    finding = checked(doctor._check_credential("credential.cyanite", inputs), INFO)
-    assert "scripts/cyanite_trial.py" in finding.detail
-    assert "crate login" in finding.detail
-    recorded = doctor._Inputs(configured, None, probes(credential_recorded=lambda _name: True))
-    assert doctor._check_credential("credential.cyanite", recorded).status is OK
-    assert not doctor.offered("credential.cyanite", profiles.resolve("full"))
+def test_a_cyanite_key_left_in_the_keychain_is_never_asked_about_or_reported(configured):
+    """U1070: the retired trial's key is read by nothing, so doctor reads the same with or without it."""
+    asked: list[str] = []
+
+    def recorded_only_cyanite(name: str) -> bool:
+        asked.append(name)
+        return name == "cyanite-key"
+
+    with_key = doctor.run(configured, probes=probes(credential_recorded=recorded_only_cyanite))
+    without = doctor.run(configured, probes=probes(credential_recorded=lambda _name: False))
+    assert asked and "cyanite-key" not in asked
+    assert with_key.findings == without.findings
+    # The detail is not searched for the bare word: the temporary folder carries this test's name.
+    assert not [f for f in with_key.findings if "cyanite" in f.key or "cyanite-key" in f.detail]
+    assert "cyanite-key" not in {str(member) for member in secrets.Credential}
 
 
 def test_setup_offers_the_discogs_token_where_a_tagging_verb_is_switched_on():
@@ -5416,7 +5422,9 @@ def test_a_copy_without_the_vocals_extra_says_so_and_prints_the_reinstall_comman
     assert finding.key == "install.extras"
     assert finding.status is INFO, "it runs inside setup and must not refuse"
     assert "vocals extra is absent" in finding.detail
-    assert "carry no voxlevel" in finding.detail
+    assert "crate analyze vocals cannot run here" in finding.detail
+    assert "a sync pass does not need it" in finding.detail, "U974: not a need of a pass"
+    assert "voxlevel" not in finding.detail and "vox My Tag" not in finding.detail
     assert (
         f'pipx install --force "cratekit[analysis,vocals] @ git+{_REPO_URL}@v0.3.0"'
         in finding.detail
@@ -5426,6 +5434,22 @@ def test_a_copy_without_the_vocals_extra_says_so_and_prints_the_reinstall_comman
 def test_a_copy_whose_vocal_model_can_score_is_ok():
     finding = checked(_extras_finding(None), OK)
     assert "pipx" not in finding.detail
+    assert "crate analyze vocals can run" in finding.detail
+
+
+def test_doctor_says_where_levels_come_from_as_the_landing_says_it():
+    from cratekit.intake import native
+
+    assert doctor_state._LEVELS_LATER == native.VOCAL_LEVELS_LATER
+
+
+def test_a_model_that_cannot_load_says_the_hand_verb_cannot_run_and_the_pass_does_not_need_it():
+    """U974: the row is about ``analyze vocals``, never about what a pass lands."""
+    finding = _extras_finding(("files", "the label table is not at the path"))
+    assert "crate analyze vocals cannot run here" in finding.detail
+    assert "a sync pass does not need it" in finding.detail
+    assert "crate analyze adopt after the visit" in finding.detail
+    assert "vox My Tag" not in finding.detail
 
 
 def test_the_row_reads_the_vocals_modules_own_probe_with_the_loader_bound_or_not(monkeypatch):
@@ -5451,7 +5475,7 @@ def test_missing_model_files_are_named_and_no_reinstall_is_offered_for_them():
 def test_a_copy_not_installed_from_a_release_gets_the_vocals_modules_own_command(monkeypatch):
     monkeypatch.setattr(vocals, "install", lambda: "the vocals module's own command")
     finding = _extras_finding(_NO_EXTRA, origin=doctor.InstallOrigin(kind="editable"))
-    assert "Reinstall with: the vocals module's own command" in finding.detail
+    assert "reinstall with: the vocals module's own command" in finding.detail
 
 
 def test_the_extras_row_never_fails_setup():
@@ -5460,29 +5484,21 @@ def test_the_extras_row_never_fails_setup():
 
 
 @pytest.mark.parametrize(
-    ("scored", "command"),
-    [(True, 'pipx install --force "cratekit[analysis,vocals]'), (False, '"cratekit[analysis]')],
-    ids=["scored-adds-vocals", "never-scored-adds-nothing"])
-def test_an_upgrade_keeps_the_extras_and_adds_vocals_only_for_a_scored_library(scored, command):
-    """A copy that lost the extra would otherwise upgrade without it again."""
-    inputs = doctor._Inputs(
-        None,
-        None,
-        probes(
-            install_origin=lambda: _vcs("0.2.0", ("analysis",)),
-            release_tags=lambda _url: ("v0.3.0",), vocals_scored=lambda _cfg: scored))
-    finding = doctor._check_release(inputs)
-    assert f'{command} @ git+{_REPO_URL}@v0.3.0"' in finding.detail
-
-
-def test_a_library_has_scored_when_a_vocal_calibration_is_recorded(configured):
-    """The shipped probe: the calibration a fit writes only from scored files."""
-    assert doctor_model._vocals_scored(None) is False
-    assert doctor_model._vocals_scored(configured) is False
+    "extras", [("analysis",), ("analysis", "vocals")], ids=["without-vocals", "with-vocals"])
+def test_an_upgrade_keeps_exactly_the_extras_this_copy_carries(configured, extras):
+    """U974: a pass needs no vocal model, so an upgrade adds no extra, a scored library or not."""
     path = config.state_path(metadata_cli.STATE_KEY_VOCAL_CALIBRATION, configured)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text('{"threshold": 12.0}', encoding="utf-8")
-    assert doctor_model._vocals_scored(configured) is True
+    inputs = doctor._Inputs(
+        configured,
+        None,
+        probes(
+            install_origin=lambda: _vcs("0.2.0", extras),
+            release_tags=lambda _url: ("v0.3.0",)))
+    finding = doctor._check_release(inputs)
+    named = f'"cratekit[{",".join(extras)}] @ git+{_REPO_URL}@v0.3.0"'
+    assert f"pipx install --force {named}" in finding.detail
 
 
 def test_a_git_install_of_a_branch_head_names_no_tag_that_does_not_exist(monkeypatch):

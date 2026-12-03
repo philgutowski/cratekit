@@ -39,11 +39,15 @@ SIGNAL_VOX = "vox"
 SIGNAL_PLAYLIST = "playlist"
 SIGNALS = frozenset({SIGNAL_VOX, SIGNAL_PLAYLIST})
 
-# The sources whose words are read through a table of their own (R-799, U244,
-# U245). Record shops are absent: the bucket aliases resolve their words. Any
-# other name is refused at load, since a misspelled table would silently do
-# nothing. The tagging package owns these names; a test pins the two equal.
-VOCABULARY_SOURCES: tuple[str, ...] = ("deezer", "discogs", "cyanite")
+# The sources whose words are read through a table of their own (R-799, U244).
+# Record shops are absent: the bucket aliases resolve their words. Any other
+# name is refused at load, since a misspelled table would silently do nothing.
+# The tagging package owns these names; a test pins the two equal.
+VOCABULARY_SOURCES: tuple[str, ...] = ("deezer", "discogs")
+
+# Sources Phillip retired whose table a copy may still declare: skipped at
+# load, so the copy keeps working, and read by nothing (U1070, Cyanite).
+RETIRED_VOCABULARY_SOURCES: frozenset[str] = frozenset({"cyanite"})
 
 # How many levels a routing tree may nest: root child, folder, sub-playlist
 # (KTD14). Must equal ``cratekit.write.rbxml.TREE_DEPTH``, which imports this

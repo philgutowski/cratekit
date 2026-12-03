@@ -33,7 +33,6 @@ from tests.test_sync_land import (  # noqa: F401 - fixtures by name
     dataclasses_replace_library,
     machine,
     tail,
-    vocal_model,
 )
 
 ISRC = {"101": "GBAAA2601101", "102": "GBAAA2601102", "103": "GBAAA2601103"}

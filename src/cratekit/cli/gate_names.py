@@ -69,7 +69,6 @@ PLAIN_NAMES: Mapping[str, str] = MappingProxyType(
         "swipe.unlist.confirm": "Account playlist removal",
         "sync.all.favorites.confirm": "Full sync hearts",
         "sync.favorites.confirm": "Account hearts",
-        "sync.land.without-vocals": "Landing without vocals",
         "sync.mark.confirm": "Playlists taken",
         "sync.pair.account": "Account playlist pairing",
         "sync.pair.rekordbox": "Library playlist pairing",

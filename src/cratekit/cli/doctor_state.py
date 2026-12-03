@@ -554,16 +554,6 @@ def _release_version(tag: str) -> tuple[int, ...] | None:
     return release if release is not None and len(release) == 3 else None
 
 
-def _kept(inputs: _Inputs, origin: InstallOrigin) -> tuple[str, ...]:
-    """The extras an upgrade keeps: this copy's, plus ``vocals`` once the library scored (U181).
-
-    So an upgrade does not drop the vocals extra and land rows with no score.
-    """
-    if VOCALS_EXTRA in origin.extras or not inputs.probes.vocals_scored(inputs.cfg):
-        return origin.extras
-    return tuple(sorted({*origin.extras, VOCALS_EXTRA}))
-
-
 def release_upgrade_command(url: str, tag: str, extras: Sequence[str]) -> str:
     """The one pipx command that moves this install to ``tag``, keeping its extras."""
     named = f"cratekit[{','.join(extras)}]" if extras else "cratekit"
@@ -571,11 +561,11 @@ def release_upgrade_command(url: str, tag: str, extras: Sequence[str]) -> str:
 
 
 def _check_install_extras(inputs: _Inputs) -> Finding:
-    """Whether the vocal model can score in this copy, and the command if not (U181).
+    """Whether ``crate analyze vocals`` can run in this copy, and the command if not (U181).
 
-    Uses the vocals module's own probe, so it agrees with ``crate sync land``.
-    Never a FAIL, since it runs inside ``crate setup`` and the pass refuses on
-    its own in its preflight.
+    Uses the vocals module's own probe. NEVER A NEED OF A PASS (U974): a sync
+    pass runs no vocal model, and a track's level comes from rekordbox after
+    the visit, so this row is never a FAIL and says so.
     """
     key, title = "install.extras", "installed extras"
     missing = inputs.probes.vocal_requirement()
@@ -584,7 +574,10 @@ def _check_install_extras(inputs: _Inputs) -> Finding:
             key=key,
             title=title,
             status=Status.OK,
-            detail="the vocal model can score here, so analysed tracks carry a voxlevel",
+            detail=(
+                "the vocal model can score here, so crate analyze vocals can run; "
+                f"a sync pass does not need it, since {_LEVELS_LATER}"
+            ),
         )
     from cratekit.analysis import vocals as vocal_scoring
 
@@ -596,8 +589,8 @@ def _check_install_extras(inputs: _Inputs) -> Finding:
             status=Status.INFO,
             detail=(
                 f"the vocals extra is installed and its model cannot load: {said}. "
-                f"Until it can, analysed tracks carry no voxlevel and landed rows "
-                f"get no vox My Tag"
+                f"Until it can, crate analyze vocals cannot run here; a sync pass "
+                f"does not need it, since {_LEVELS_LATER}"
             ),
         )
     return Finding(
@@ -605,9 +598,10 @@ def _check_install_extras(inputs: _Inputs) -> Finding:
         title=title,
         status=Status.INFO,
         detail=(
-            f"the vocals extra is absent from this copy ({said}), so analysed "
-            f"tracks carry no voxlevel and landed rows get no vox My Tag. "
-            f"Reinstall with: {vocals_install_command(inputs.probes.install_origin())}"
+            f"the vocals extra is absent from this copy ({said}), so crate analyze "
+            f"vocals cannot run here; a sync pass does not need it, since "
+            f"{_LEVELS_LATER}. For crate analyze vocals, reinstall with: "
+            f"{vocals_install_command(inputs.probes.install_origin())}"
         ),
     )
 
@@ -633,6 +627,10 @@ def _is_release(version: str) -> bool:
 
 #: The extra that carries the vocal model, as ``pyproject.toml`` names it.
 VOCALS_EXTRA = "vocals"
+
+#: Where a track's vocal level comes from since U974, spelled as the landing's
+#: ``intake.native.VOCAL_LEVELS_LATER``; a test holds the two equal.
+_LEVELS_LATER = "vocal levels come from rekordbox through crate analyze adopt after the visit"
 
 
 def _check_release(inputs: _Inputs) -> Finding:
@@ -714,7 +712,7 @@ def _check_release(inputs: _Inputs) -> Finding:
         status=Status.INFO,
         detail=(
             f"a newer release, {tag}, is published; this copy is {origin.version}. "
-            f"Upgrade with: {release_upgrade_command(origin.url, tag, _kept(inputs, origin))}"
+            f"Upgrade with: {release_upgrade_command(origin.url, tag, origin.extras)}"
         ),
     )
 

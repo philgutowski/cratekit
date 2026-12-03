@@ -1,4 +1,7 @@
-"""Folder-level two-pass: wide measure, then capped vocal finalize.
+"""Folder-level run: the wide light measure, and no vocal model since U974.
+
+A track's vocal level comes from rekordbox after the visit, through ``analyze
+adopt`` (U973); ``analyze vocals`` is the one verb that still runs the model.
 
 RESUME IS A TAG ON THE FILE (U343): ``analyze run`` writes :data:`MARK_FIELD`
 in the same write as the values it measured, so a kill leaves a file either
@@ -13,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from cratekit.analysis import light, vocals
+from cratekit.analysis import light
 from cratekit.core import tags
 from cratekit.core.naming import NameTemplate, has_head
 
@@ -34,12 +37,6 @@ class Result:
     #: Why ``energy`` is what it is: calibrated, uncalibrated, or unmeasurable.
     #: None only on a terminal result that never reached the energy step.
     energy_status: str | None = None
-    vocal_active: bool = False
-    #: Why the vocal pass did not score this track, None when it did.
-    vocal_reason: str | None = None
-    voxlevel: int | None = None
-    voxgender: str | None = None
-    voxgenderconf: int | None = None
     #: How far the tempo moves, a percent, and its verdict (U157). None and
     #: None from a detector that measures no drift, a test's fake above all.
     drift: float | None = None
@@ -75,11 +72,6 @@ def _as_result(payload: dict[str, Any]) -> Result:
         bpm=payload.get("bpm", payload.get("rate")),
         energy=payload.get("energy"),
         energy_status=payload.get("energy_status"),
-        vocal_active=bool(payload.get("vocal_active")),
-        vocal_reason=payload.get("vocal_reason"),
-        voxlevel=payload.get("voxlevel"),
-        voxgender=payload.get("voxgender"),
-        voxgenderconf=payload.get("voxgenderconf"),
         drift=payload.get("drift"),
         drift_verdict=payload.get("drift_verdict"),
     )
@@ -89,13 +81,11 @@ def run_batch(
     paths: Iterable[Path],
     *,
     detect: Callable[[Path], dict[str, Any] | None] | None = None,
-    vocal_loader: Callable[[], Any] | None = None,
-    vocal: bool = True,
-    decode: Callable[[Any], Any] | None = None,
 ) -> list[Result]:
-    """Analyse paths in two pools. A file already analysed is the resume skip.
+    """Analyse paths in the light pool alone. A file already analysed is the resume skip.
 
-    ``decode`` is the vocal pass's decoder seam; None binds the shipped one (U58).
+    NO VOCAL POOL (U974): the run asks the model nothing, so it needs no torch
+    and keeps back no model's memory.
     """
     ordered = [Path(path) for path in paths]
     skipped = [path for path in ordered if already_analyzed(path)]
@@ -107,10 +97,7 @@ def run_batch(
         return results
 
     light.bind_detect(detect)
-    vocals.bind_loader(vocal_loader if vocal else None)
-    vocals.bind_decoder(decode)
     partials = light.run([str(path) for path in pending])
-    finished = vocals.run(partials)
-    results.extend(_as_result(item) for item in finished)
+    results.extend(_as_result(item) for item in partials)
     results.sort(key=lambda item: item.path.name)
     return results

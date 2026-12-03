@@ -73,6 +73,10 @@ File it:
 everywhere. The board workflow labels it `ready` or `blocked` on open, and the
 project's own auto-add workflow puts the card on the board.
 
+A decision that retires a feature (a provider dropped, a card or idea closed
+as not planned because the thing is no longer wanted, a verb replaced) gets
+its removal card the same day, by METHOD's Retired code goes.
+
 ## After filing
 
 Reply with the issue number and title, and one line on where it sits: ready,

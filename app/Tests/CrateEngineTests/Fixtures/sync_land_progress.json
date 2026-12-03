@@ -1,6 +1,5 @@
 [
   "{\"at\": \"2026-01-01T00:00:00+00:00\", \"command\": null, \"detail\": \"rekordbox and backups\", \"index\": 1, \"kind\": \"step\", \"name\": \"preflight\", \"of\": 12, \"run_id\": \"run-fixture\", \"schema\": \"progress/1\", \"verb\": \"sync.land\"}",
-  "{\"at\": \"2026-01-01T00:00:00+00:00\", \"command\": null, \"detail\": \"the vocal model\", \"index\": 1, \"kind\": \"step\", \"name\": \"preflight\", \"of\": 12, \"run_id\": \"run-fixture\", \"schema\": \"progress/1\", \"verb\": \"sync.land\"}",
   "{\"at\": \"2026-01-01T00:00:00+00:00\", \"command\": \"crate sync all\", \"detail\": null, \"index\": 2, \"kind\": \"step\", \"name\": \"sync\", \"of\": 12, \"run_id\": \"run-fixture\", \"schema\": \"progress/1\", \"verb\": \"sync.land\"}",
   "{\"at\": \"2026-01-01T00:00:00+00:00\", \"command\": null, \"detail\": \"the pass is run id-fixture-1; if it stops, continue it with: crate sync land --pass-run id-fixture-1\", \"index\": 2, \"kind\": \"step\", \"name\": \"sync\", \"of\": 12, \"run_id\": \"run-fixture\", \"schema\": \"progress/1\", \"verb\": \"sync.land\"}",
   "{\"at\": \"2026-01-01T00:00:00+00:00\", \"command\": \"crate intake playlist pl-a --job id-fixture-2\", \"detail\": null, \"index\": 3, \"kind\": \"step\", \"name\": \"intake\", \"of\": 12, \"run_id\": \"run-fixture\", \"schema\": \"progress/1\", \"verb\": \"sync.land\"}",
@@ -35,7 +34,6 @@
   "awaiting-human-action: the pass is downloaded, tagged, analysed and named; the pass waits on intake.land.native under run land-run, at its land step",
   "",
   "  [ok  ] sync.land.preflight: rekordbox is closed and no backup is running",
-  "  [note] sync.land.vocal-model: the vocals module is off on this profile, so the pass does not ask whether the vocal model can score",
   "  [ok  ] sync.land.sync: sync all queued 1 job(s) under run id-fixture-1",
   "  [ok  ] sync.land.intake: 1 intake job(s) of run id-fixture-1 succeeded: id-fixture-2",
   "  [ok  ] sync.land.missing: 2 missing track(s) listed as one at /fixture/staging/lists/id-fixture-3_synced.list.json",
@@ -43,7 +41,6 @@
   "  [ok  ] sync.land.tag: crate tag folder job id-fixture-5 succeeded over /fixture/staging",
   "  [ok  ] sync.land.guess: tag guess gave 0 file(s) a genre over /fixture/staging: 0 of 2 carried one before it and 0 after it, 2 still carry none",
   "  [ok  ] sync.land.analyze: crate analyze run job id-fixture-6 succeeded over /fixture/staging",
-  "  [note] sync.land.rescore: the vocals module is off on this profile, so no staged file was scored for vocals after analyze run",
   "  [ok  ] sync.land.restamp: crate analyze restamp job id-fixture-7 succeeded over /fixture/staging, leaving out no staged file, since analyze run job id-fixture-6 scored none of them in this pass under the calibration active now with its energy tag still reading that level",
   "  [ok  ] sync.land.name: name apply ran over /fixture/staging: {\"renamed\": 0}",
   "  [note] sync.land.rehearse: the landing is not rehearsed: the intake tree is on the xml bridge, where a landing writes no database",

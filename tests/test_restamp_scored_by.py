@@ -523,7 +523,8 @@ def test_the_tail_over_the_real_verbs_leaves_every_title_headless_for_the_landin
     cfg, folder, silence, monkeypatch, calibrated, measuring  # noqa: F811
 ):
     """U343, end to end: each file keeps its name, measures and mark, with no head, title head
-    or key, and the landing plans each title as its title tag gives it."""
+    or key, and the landing plans each title as its title tag gives it. U974: with a vocal
+    model bound and able, no step scores a vocal level and no row speaks of one."""
     from cratekit.intake import ingest
     from cratekit.write import naming_cli
 
@@ -537,8 +538,6 @@ def test_the_tail_over_the_real_verbs_leaves_every_title_headless_for_the_landin
         if step == tail_chain.TAG:
             continue
         tail_chain.tail_step(held, step, verb, words, folder, cfg)
-        if step == tail_chain.ANALYZE:
-            tail_chain.rescore(held, folder, cfg, unable=None)
     tail_chain.name(held, folder, cfg)
 
     assert [step for step in held.summary["steps"]] == [
@@ -546,9 +545,14 @@ def test_the_tail_over_the_real_verbs_leaves_every_title_headless_for_the_landin
     ], held.summary
     assert sorted(path.name for path in folder.iterdir()) == [first.name, second.name]
     for path, title in ((first, "Alpha"), (second, "Bravo")):
-        read = tags.read_tags(path, ("title", "initialkey", "analyzed", "energylevel"))
+        read = tags.read_tags(
+            path, ("title", "initialkey", "analyzed", "energylevel", "voxlevel", "voxdetector")
+        )
         assert read == {
             "title": title, "initialkey": None, "analyzed": "1", "energylevel": "6",
+            "voxlevel": None, "voxdetector": None,
         }, path.name
         meta = ingest.file_meta(path, cfg=cfg)
         assert (meta["name"], meta["tonality"]) == (title, ""), path.name
+    assert "vocal_rescore" not in held.summary
+    assert not [c for c in held.checks if "vocal" in c["key"] or c["key"].endswith(".rescore")]

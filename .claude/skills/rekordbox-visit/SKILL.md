@@ -411,7 +411,8 @@ it gains `vox` (U973). It writes the row's title in the database and the
 file's title tag and key tag; on a row rekordbox read with Vocal on, the
 file's `voxlevel` and a `voxdetector` of `rekordbox`, and the `vox` My Tag
 where the level reaches rekordbox's cut, 10 by default; never the Key or BPM
-columns, a grid, a vocal gender or a file name. That gate is a database write, so it is answered by CLAUDE.md's
+columns, a grid, a vocal gender or a file name. A sync pass scores no vocals
+(U974), so this is where a newly landed row first gets a level and `vox`. That gate is a database write, so it is answered by CLAUDE.md's
 rehearsal rule as the clear's is, with one difference: **the rehearsal stops
 at the gate and never goes past it**, since the copy's rows name the real
 files and an apply on the copy would write their tags. The rehearsed digest

@@ -115,13 +115,6 @@
         "title": "credentials for the catalogue app"
       },
       {
-        "detail": "recorded: cyanite-key",
-        "key": "credential.cyanite",
-        "remedy": null,
-        "status": "ok",
-        "title": "credentials for cyanite"
-      },
-      {
         "detail": "recorded: discogs-token",
         "key": "credential.discogs",
         "remedy": null,
@@ -304,7 +297,7 @@
         "title": "repository commit hook"
       },
       {
-        "detail": "the vocal model can score here, so analysed tracks carry a voxlevel",
+        "detail": "the vocal model can score here, so crate analyze vocals can run; a sync pass does not need it, since vocal levels come from rekordbox through crate analyze adopt after the visit",
         "key": "install.extras",
         "remedy": null,
         "status": "ok",
@@ -319,11 +312,11 @@
       }
     ],
     "summary": {
-      "checked": 45,
+      "checked": 44,
       "counts": {
         "fail": 0,
         "info": 15,
-        "ok": 30
+        "ok": 29
       },
       "failing": 0
     }

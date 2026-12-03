@@ -79,9 +79,6 @@ class Credential(StrEnum):
     #: A Discogs personal access token (U244), sent only to Discogs' API.
     #: Optional: without one Discogs is recorded as not asked.
     DISCOGS_TOKEN = "discogs-token"
-    #: A Cyanite access token (U245), sent only to Cyanite's API by
-    #: ``scripts/cyanite_trial.py``, whose paid uploads are opt in per run.
-    CYANITE_KEY = "cyanite-key"
 
 
 class Remedy(StrEnum):
@@ -576,13 +573,19 @@ def exists(name: str) -> bool:
     return str(name) in _index_read()
 
 
+#: Names of credentials whose feature Phillip retired (U1070). An index may
+#: still list one and a keychain still hold it; neither is read, listed or
+#: deleted, so the record and approval paths never meet an item nothing uses.
+RETIRED_CREDENTIALS: frozenset[str] = frozenset({"cyanite-key"})
+
+
 def recorded() -> frozenset[str]:
-    """Every credential name this installation has recorded. Names only.
+    """Every live credential name this installation has recorded. Names only.
 
     Raises rather than answering empty for an unreadable index, as
-    :func:`exists` does.
+    :func:`exists` does. A retired name is left in the index and not answered.
     """
-    return _index_read()
+    return _index_read() - RETIRED_CREDENTIALS
 
 
 def _index_path() -> Path:

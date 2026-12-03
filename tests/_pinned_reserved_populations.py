@@ -302,7 +302,6 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'verb-retired',
     'vocal-calibration-unreadable',
     'vocal-cut-out-of-range',
-    'vocal-scoring-unavailable',  # 2026-11-01, U181: a sync pass told to stop without vocals.
     'whitelist-violation',
     'write-lock-held',
     'yt-dlp-missing',

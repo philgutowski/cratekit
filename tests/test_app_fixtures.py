@@ -446,14 +446,10 @@ def sync_machine(tmp_path, monkeypatch, places):
     The job watcher's own thread is stilled, so a job writes only the event
     after its drive, and the recorded stream is the same on every run.
     """
-    from cratekit.analysis import vocals
     from cratekit.cli import progress
     from cratekit.cli import tail as tail_chain
     from tests.test_sync_land import Tail, _machine
 
-    monkeypatch.setattr(vocals, "_VOCAL_LOADER", lambda: object())
-    monkeypatch.setattr(vocals, "_VOCAL_MODEL", None)
-    monkeypatch.setattr(vocals, "_VOCAL_FAILED", False)
     monkeypatch.setattr(progress._Watch, "_loop", lambda self: None)
     cfg, script = _machine(tmp_path, monkeypatch, "slim")
     stand_in = Tail()

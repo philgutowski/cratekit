@@ -784,7 +784,7 @@ def _ended(
     cause = _cause_of(code, envelope)
     detail = cause.detail or {}
     if int(cause.code) in {int(c) for c in gates.GATE_CODES}:
-        # The pass's own gate, such as ``sync.land.without-vocals``, waits here.
+        # A gate a step of the pass refuses at, other than the landing's, waits here.
         gate = str(detail.get("gate") or cause.reason)
         line = f"{head}: waits for a person at {gate}: {cause.message}; {spend}"
         record = firing.record(

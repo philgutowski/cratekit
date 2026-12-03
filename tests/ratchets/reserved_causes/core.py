@@ -320,7 +320,6 @@ KEBAB_LITERALS = {
         'verb-retired',
         'vocal-calibration-unreadable',
         'vocal-cut-out-of-range',
-        'vocal-scoring-unavailable',  # 2026-11-01, U181
         'whitelist-violation',
         'write-lock-held',
         'yt-dlp-missing',
@@ -520,13 +519,14 @@ KEBAB_LITERALS = {
         'verdict-unreadable',
     ],
     'core/review_groups.py': ['label-release', 'review-selection-invalid'],
-    'core/routing.py': ['not-judged'],
+    # 2026-12-03, U974: the model's detector value joined.
+    'core/routing.py': ['not-judged', 'panns-cnn14'],
     'core/secrets.py': [
         'bandcamp-session',  # 2026-10-28, U176
         'catalogue-app-id',  # 2026-11-05, U205
         'catalogue-app-key',  # 2026-11-05, U205
         'credential-index-unreadable',
-        'cyanite-key',  # 2026-11-13, U245
+        'cyanite-key',  # 2026-12-03, U1070, kept only as a retired name read by nothing
         'discogs-token',  # 2026-11-12, U244
         'identify-key',
         'identify-signing-key',

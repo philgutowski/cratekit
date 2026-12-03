@@ -10,7 +10,8 @@ empty folder you name.
     .venv/bin/python scripts/analyze_stages.py batch /path/to/folder --limit 20
 
 ``stages`` times each stage of the shipped functions, track after track (no key
-since U343, so no harmonic separation and no chroma). ``memory`` measures
+since U343, so no harmonic separation and no chroma; no vocal model since U974,
+which ``analyze run`` no longer asks). ``memory`` measures
 each track's light worker peak in a fresh process against what ``light`` declares
 to the pool. ``batch`` runs one worker, then the pool, and compares the results.
 ``--limit N`` takes N of the sorted audio at an even stride. Energy is scored
@@ -38,8 +39,6 @@ STAGE_WORDS: tuple[tuple[str, str], ...] = (
     ("decode", "decode"),
     ("tempo_drift", "tempo and drift"),
     ("energy", "energy"),
-    ("vocal_decode", "vocal decode"),
-    ("vocal_model", "vocal model"),
 )
 
 #: The fixed synthetic set, so two machines measure one set: seconds, tempo,
@@ -219,50 +218,6 @@ def calibration_for_measuring() -> tuple[Any, str]:
     return stand_in_calibration(), "a stand-in calibration, since the library has none to read"
 
 
-def untrained_model() -> Any:
-    """The shipped architecture with untrained weights: the same arithmetic, so the same cost."""
-    from cratekit.analysis import vocals
-
-    if not vocals.labels_ready():
-        raise SystemExit(
-            f"--untrained-model still needs the label table at {vocals.LABELS}, because "
-            f"the library reads it when it is imported"
-        )
-    import torch
-    from panns_inference import SoundEventDetection, labels
-    from panns_inference.models import Cnn14_DecisionLevelMax
-
-    wrapper = SoundEventDetection.__new__(SoundEventDetection)
-    wrapper.device = "cpu"
-    wrapper.labels = labels
-    wrapper.classes_num = len(labels)
-    torch.manual_seed(0)
-    wrapper.model = Cnn14_DecisionLevelMax(
-        sample_rate=32000, window_size=1024, hop_size=320, mel_bins=64, fmin=50, fmax=14000,
-        classes_num=wrapper.classes_num,
-    )
-    wrapper.model.eval()
-    return wrapper
-
-
-def bind_vocals(args: argparse.Namespace) -> str:
-    """Bind the vocal loader this run measures with, and say which it was."""
-    from cratekit.analysis import vocal, vocals
-
-    if args.no_vocals:
-        vocals.bind_loader(None)
-        return "left out"
-    if args.untrained_model:
-        vocals.bind_loader(untrained_model)
-        return "the shipped architecture with untrained weights, timing only"
-    missing = vocals.missing_requirement()
-    if missing is not None:
-        vocals.bind_loader(None)
-        return f"left out, since the model cannot load here ({missing})"
-    vocals.bind_loader(vocal.default_loader)
-    return "the shipped model"
-
-
 def peak_megabytes() -> float:
     """This process's peak resident memory. Kilobytes on Linux, bytes on darwin."""
     import resource
@@ -272,18 +227,15 @@ def peak_megabytes() -> float:
 
 
 def stages(args: argparse.Namespace) -> int:
-    from cratekit.analysis import detect, light, vocals
+    from cratekit.analysis import detect, light
 
     paths = chosen(args.folder, args.limit)
     calibration, calibration_words = calibration_for_measuring()
-    vocal_words = bind_vocals(args)
     rows: list[dict[str, Any]] = []
     for path in paths:
         timings: dict[str, float] = {}
         started = time.perf_counter()
         found = detect.analyse_file(path, calibration=calibration, timings=timings)
-        if found is not None and found.get("terminal") is None and not args.no_vocals:
-            vocals.analyse({"path": str(path), "terminal": None}, timings=timings)
         rows.append({
             "name": path.name,
             "seconds": light.seconds_of(path),
@@ -301,7 +253,6 @@ def stages(args: argparse.Namespace) -> int:
         "audio_seconds": sum(row["seconds"] for row in rows),
         "wall_seconds": sum(row["wall"] for row in rows),
         "energy_against": calibration_words,
-        "vocals": vocal_words,
         "totals": totals,
         "rows": rows,
     }
@@ -322,7 +273,7 @@ def stage_table(result: dict[str, Any]) -> str:
     wall = result["wall_seconds"] or 1.0
     lines = [
         f"{result['tracks']} tracks, {result['audio_seconds'] / 60:.0f} minutes of audio",
-        f"energy scored against {result['energy_against']}; vocals: {result['vocals']}",
+        f"energy scored against {result['energy_against']}",
         "",
         "| stage | seconds | share |",
         "|---|---|---|",
@@ -378,23 +329,18 @@ def memory(args: argparse.Namespace) -> int:
     return 0
 
 
-def _measure_all(job: str, paths: list[str], settings: Any, no_vocals: bool) -> list[dict]:
-    from cratekit.analysis import ahead, vocals
+def _measure_all(job: str, paths: list[str], settings: Any) -> list[dict]:
+    from cratekit.analysis import ahead
 
-    found = []
-    for path in paths:
-        head = ahead.head(job, path, settings)
-        found.append(head if no_vocals or head.get("terminal") is not None else vocals.analyse(head))
-    return found
+    return [ahead.head(job, path, settings) for path in paths]
 
 
 def batch(args: argparse.Namespace) -> int:
-    from cratekit.analysis import ahead, detect, light, vocals
-    from cratekit.core import config, pool
+    from cratekit.analysis import ahead, detect, light
+    from cratekit.core import config
 
     paths = [str(path) for path in chosen(args.folder, args.limit)]
     calibration, calibration_words = calibration_for_measuring()
-    vocal_words = bind_vocals(args)
     try:
         analysis = config.load().analysis
         window, cut = (analysis.tempo_floor, analysis.tempo_ceiling), analysis.drift_cut
@@ -407,18 +353,13 @@ def batch(args: argparse.Namespace) -> int:
     ahead.bind_shipped(settings.calibration, settings.tempo_window, settings.drift_cut)
 
     started = time.perf_counter()
-    serial = _measure_all("no-session", paths, settings, args.no_vocals)
+    serial = _measure_all("no-session", paths, settings)
     serial_seconds = time.perf_counter() - started
 
-    reserve = pool.DEFAULT_MEMORY_RESERVE_BYTES
-    if vocals.loader_bound():
-        reserve += vocals.VOCAL_WORKER_BYTES
-    session = ahead.open_session(
-        "measured", paths, settings, reserve_bytes=reserve, reserved_cores=args.reserved_cores
-    )
+    session = ahead.open_session("measured", paths, settings, reserved_cores=args.reserved_cores)
     started = time.perf_counter()
     try:
-        pooled = _measure_all("measured", paths, settings, args.no_vocals)
+        pooled = _measure_all("measured", paths, settings)
     finally:
         ahead.close_session("measured")
     pooled_seconds = time.perf_counter() - started
@@ -428,7 +369,6 @@ def batch(args: argparse.Namespace) -> int:
         "tracks": len(paths),
         "audio_seconds": sum(light.seconds_of(path) for path in paths),
         "energy_against": calibration_words,
-        "vocals": vocal_words,
         "one_worker_seconds": serial_seconds,
         "pool_seconds": pooled_seconds,
         "workers": record["workers"],
@@ -443,8 +383,7 @@ def batch(args: argparse.Namespace) -> int:
         print(json.dumps(result, indent=2))
     else:
         print(
-            f"{result['tracks']} tracks, {result['audio_seconds'] / 60:.0f} minutes of audio; "
-            f"vocals: {vocal_words}"
+            f"{result['tracks']} tracks, {result['audio_seconds'] / 60:.0f} minutes of audio"
         )
         print(f"one worker: {serial_seconds:.1f} s, {serial_seconds / max(1, len(paths)):.1f} s a track")
         print(
@@ -475,24 +414,17 @@ def build_parser() -> argparse.ArgumentParser:
         added.set_defaults(run=run)
         return added
 
-    def with_vocals(added: argparse.ArgumentParser) -> None:
-        chosen_model = added.add_mutually_exclusive_group()
-        chosen_model.add_argument("--no-vocals", action="store_true")
-        chosen_model.add_argument("--untrained-model", action="store_true")
-
     alone = commands.add_parser("one-head", help="one file's head and this process's peak memory")
     alone.add_argument("path", type=Path)
     alone.set_defaults(run=one_head)
 
-    timed = measuring("stages", "wall time of each stage, one process", stages)
-    with_vocals(timed)
+    measuring("stages", "wall time of each stage, one process", stages)
     measuring("memory", "peak memory of one light worker per track", memory)
     pooled = measuring("batch", "one worker against the pool this machine affords", batch)
     pooled.add_argument(
         "--reserved-cores", type=int, default=2, metavar="N",
         help="cores kept back from the light pool (the shipped figure is 2)",
     )
-    with_vocals(pooled)
     return parser
 
 

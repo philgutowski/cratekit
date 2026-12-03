@@ -17,7 +17,7 @@ import cratekit.analysis
 from cratekit import cli
 from cratekit.analysis import artifacts, vocals
 from cratekit.analysis import cli as analysis_cli
-from cratekit.cli import handlers, registry, tail
+from cratekit.cli import handlers, registry
 from cratekit.cli import jobs as cli_jobs
 from cratekit.core import config, discovery, jobs, profiles, tags
 from cratekit.core.cause import CratekitError
@@ -527,68 +527,6 @@ def test_unscored_queues_a_file_the_run_marked_with_no_score_and_leaves_the_rest
     assert tags.read_vox_from_file(fresh) is None, "a file not measured is the run's to analyse"
 
 
-def _chain():
-    return tail.Chain(
-        progress=None, namespace="test.chain", title="test chain", steps=tail.STEPS,
-        origin=("test",), again="run it again",
-    )
-
-
-def test_the_tails_rescore_scores_a_headed_file_with_no_score_and_leaves_a_scored_one(
-    cfg, folder, silence, monkeypatch
-):
-    """U181: the analyze step scores a file with no voxlevel and leaves a scored one."""
-    finalized = place(folder, silence, "08A - 124 - finalized")
-    scored = place(folder, silence, "09A - 125 - scored", voxlevel=40)
-    bind_scoring(monkeypatch)
-    chain = _chain()
-
-    tail.rescore(chain, folder, cfg, unable=None)
-
-    assert tags.read_vox_from_file(finalized) is not None
-    assert tags.read_vox_from_file(scored) == 40
-    (row,) = [c for c in chain.checks if c["key"] == "test.chain.rescore"]
-    assert row["status"] == "ok" and "the 1 staged file(s)" in row["detail"]
-    assert chain.summary["vocal_rescore"] == 1
-    job = vocals_job()
-    assert job.state is jobs.JobState.SUCCEEDED
-    assert set(item_states(job.job_id)) == {finalized.name}
-    assert chain.summary["commands"] == [
-        ["crate", "analyze", "vocals", "--unscored", str(folder)],
-        ["crate", "analyze", "vocals", str(folder), "--job", job.job_id],
-    ]
-
-
-def test_the_tails_rescore_asks_nothing_of_a_model_that_cannot_score(cfg, folder, silence):
-    place(folder, silence, "08A - 124 - finalized")
-    chain = _chain()
-    tail.rescore(chain, folder, cfg, unable="the 'vocals' extra is not installed here")
-    assert chain.summary["commands"] == []
-    (row,) = chain.checks
-    assert row["status"] == "info" and "extra is not installed" in row["detail"]
-    assert chain.summary["vocal_rescore"] == "skipped"
-
-
-def test_the_tails_rescore_replaces_a_stale_vocals_job_over_the_folder(
-    cfg, folder, silence, monkeypatch
-):
-    """Like every tail step: a job queued over the folder earlier is cancelled."""
-    place(folder, silence, "08A - 124 - finalized")
-    bind_scoring(monkeypatch)
-    _vocals(folder)
-    stale = vocals_job()
-    chain = _chain()
-    tail.rescore(chain, folder, cfg, unable=None)
-    with jobs.open_store() as store:
-        assert jobs.get(store, stale.job_id).state is jobs.JobState.CANCELLED
-    assert chain.summary["replaced"] == [{"step": "analyze", "job_id": stale.job_id}]
-
-
-def test_the_tail_spells_the_vocals_verb_and_flag_as_the_verb_declares_them():
-    assert registry.entry(tail.VOCALS_VERB).path == tail.VOCALS_WORDS
-    assert tail.VOCALS_UNSCORED == vocals_cli.UNSCORED
-
-
 def test_the_probe_names_a_missing_extra_as_the_extra(monkeypatch):
     """U181. A torch that will not import is the extra, which a reinstall mends."""
     monkeypatch.setitem(sys.modules, "torch", None)
@@ -626,23 +564,11 @@ def test_the_one_test_takes_a_bound_loader_as_able(monkeypatch):
     assert vocals.unavailable() is None
 
 
-def test_a_rescore_job_that_does_not_succeed_ends_the_chain_at_the_analyze_step(
+def test_a_level_the_model_scores_again_names_the_model_not_rekordbox(
     cfg, folder, silence, monkeypatch
 ):
-    """A score that cannot be written fails the job, and the landing is never planned."""
-    place(folder, silence, "08A - 124 - finalized")
-    bind_scoring(monkeypatch)
-    monkeypatch.setattr(tags, "write_tags", lambda _path, _fields: False)
-    chain = _chain()
-    with pytest.raises(tail.Stop) as stopped:
-        tail.rescore(chain, folder, cfg, unable=None)
-    assert stopped.value.step == tail.ANALYZE
-    assert not [c for c in chain.checks if c["status"] == "ok"]
-
-
-def test_a_level_the_model_scores_again_no_longer_names_rekordbox(cfg, folder, silence, monkeypatch):
-    """U973: the model's level written over rekordbox's takes ``voxdetector`` off, so the
-    level is held to the model's cut; ``analyze adopt`` takes rekordbox's back."""
+    """U973, U974: the model's level written over rekordbox's names the model as its
+    detector, so it is held to the model's cut; ``analyze adopt`` takes rekordbox's back."""
     from cratekit.write import metadata_cli
 
     bind_scoring(monkeypatch)
@@ -653,5 +579,41 @@ def test_a_level_the_model_scores_again_no_longer_names_rekordbox(cfg, folder, s
     _resumed(job.job_id)
 
     level, detector = metadata_cli.read_vocal_level(track)
-    assert level is not None and level > 0 and detector is None
+    assert level is not None and level > 0 and detector == "panns-cnn14"
+    assert detector == metadata_cli.DETECTOR_MODEL
     assert _reports(cfg, job.job_id)["08A - 124 - adopted.flac"]["written"] is True
+
+
+def _newest_vocals_job(*seen: str):
+    """The one ``analyze vocals`` job not among ``seen``."""
+    with jobs.open_store() as store:
+        (job,) = [job for job in _vocals_jobs(store) if job.job_id not in seen]
+    return job
+
+
+def test_a_file_scored_by_hand_names_the_model_and_a_second_score_changes_nothing(
+    cfg, folder, silence, monkeypatch
+):
+    """U974: ``analyze vocals`` writes the detector with the level; a level the model
+    scored before, with no detector, gains it once, and then reads unchanged."""
+    from cratekit.write import metadata_cli
+
+    bind_scoring(monkeypatch)
+    fresh = place(folder, silence, "fresh")
+    exited(_vocals(folder))
+    first = vocals_job()
+    _resumed(first.job_id)
+    level, detector = metadata_cli.read_vocal_level(fresh)
+    assert level is not None and detector == "panns-cnn14"
+    assert tags.clear_tags(fresh, ("voxdetector",)), "the level an earlier build left"
+
+    exited(_vocals(folder))
+    second = _newest_vocals_job(first.job_id)
+    _resumed(second.job_id)
+    assert metadata_cli.read_vocal_level(fresh) == (level, "panns-cnn14")
+    assert _reports(cfg, second.job_id)["fresh.flac"]["status"] == "scored"
+
+    exited(_vocals(folder))
+    third = _newest_vocals_job(first.job_id, second.job_id)
+    _resumed(third.job_id)
+    assert _reports(cfg, third.job_id)["fresh.flac"]["status"] == "unchanged"

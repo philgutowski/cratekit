@@ -153,8 +153,8 @@ not carry is left out of the rendered name rather than written as an empty
 segment.
 
 The head, the key and tempo before the title, comes from rekordbox and nothing
-else. `analyze run` writes no head, so a freshly analysed file is named with
-none and lands bare; after the rekordbox visit `analyze adopt` gives the row's
+else. `analyze run` writes no head (and no vocal level, which rekordbox gives
+too), so a freshly analysed file is named with none and lands bare; after the rekordbox visit `analyze adopt` gives the row's
 title and the file's title tag a head built from rekordbox's key and tempo. The
 file name keeps having none, since a landed file is one the collection
 references and this verb never renames; every reader takes the title tag's head

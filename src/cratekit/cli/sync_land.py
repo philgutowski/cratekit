@@ -8,8 +8,9 @@ rehearsal of the landing on a disposable copy (U964) and the landing are
 :mod:`cratekit.cli.tail`'s, shared with ``label sync --go`` (U190).
 Every job is driven to settled, and a tail step that fails ends the pass.
 
-Rules that shape it. With the vocals module on and no model able to score,
-the pass stops at ``sync.land.without-vocals`` (U181). A pass lands only its
+Rules that shape it. The pass runs no vocal model and asks nothing about one
+(U974): a track's vocal level comes from rekordbox after the visit, through
+``analyze adopt``. A pass lands only its
 own staged files: anything else in the staging folder, read through
 :func:`cratekit.intake.beside.beside` before the download, before the tail and
 after it, refuses naming how it lands (U212, R-1499). One pass stages at a
@@ -102,17 +103,6 @@ RECENT_PASSES = 5
 
 #: The seam every step goes through, shared with the tail's other verb.
 Child = tail.Child
-
-#: The preflight's row for the vocal model, ``sync.land.vocal-model`` (U181).
-VOCAL_MODEL = "vocal-model"
-#: The gate a pass asks when the vocal model cannot score here (U181), and the
-#: answer that takes the pass on without vocal scores. Declared on the entry.
-WITHOUT_VOCALS = "sync.land.without-vocals"
-WITHOUT_VOCALS_GO = "go"
-#: The refusal a pass gives when that gate is answered ``stop``.
-VOCALS_UNAVAILABLE = "vocal-scoring-unavailable"
-#: The warning a pass carries when it went on without vocal scores.
-WITHOUT_VOCALS_WARNING = "sync-land-without-vocals"
 
 
 def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
@@ -346,70 +336,6 @@ def _remember(ctx: Context, report: _Pass, pass_run: str) -> None:
         SYNC,
         f"the pass is run {pass_run}; if it stops, continue it with: "
         f"{_continue_command(pass_run)}",
-    )
-
-
-def _vocals(ctx: Context, report: _Pass, cfg: config.Config) -> None:
-    """Stop before the pass when the vocal model cannot score here, until told to go on (U181).
-
-    Asked before anything is queued, since unscored rows are skipped by every
-    later run. The stop is the gate's own refusal, so the run stays resumable;
-    ``go`` goes on with a warning, ``stop`` refuses ``vocal-scoring-unavailable``.
-    A profile with the vocals module off is not asked.
-    """
-    report.say(PREFLIGHT, "the vocal model")
-    if not tail.vocals_on(cfg):
-        report.summary["vocal_scoring"] = "off"
-        report.note(
-            VOCAL_MODEL,
-            "info",
-            "the vocals module is off on this profile, so the pass does not ask "
-            "whether the vocal model can score",
-        )
-        return
-    unable = tail.vocals_unavailable()
-    if unable is None:
-        report.summary["vocal_scoring"] = "available"
-        report.note(VOCAL_MODEL, "ok", "the vocal model can score here")
-        return
-    again = f"crate -d {WITHOUT_VOCALS}={WITHOUT_VOCALS_GO} sync land" + (
-        f" --pass-run {ctx.args.pass_run}" if ctx.args.pass_run else ""
-    )
-    spec = next(gate for gate in ctx.entry.gates if gate.name == WITHOUT_VOCALS)
-    option = ctx.gate.require(
-        spec,
-        context={
-            "vocal model": f"cannot score here: {unable}",
-            "without it": "every row this pass lands carries no voxlevel and no vox My Tag",
-            "nothing queued": "the pass stopped before its first step",
-            "to go on without vocal scores": again,
-        },
-    )
-    if option != WITHOUT_VOCALS_GO:
-        raise refuse(
-            VOCALS_UNAVAILABLE,
-            f"the vocal model cannot score here and {WITHOUT_VOCALS} answered "
-            f"{option}, so the pass stopped before queueing anything: {unable}",
-            remedy=Remedy.RUN_DOCTOR,
-            steps=(f"make the vocal model able to score here, then run the pass again: {unable}",),
-            origin=_ORIGIN,
-            detail={"vocal_model": unable, "gate": WITHOUT_VOCALS, "answered": option},
-        )
-    report.summary["vocal_scoring"] = "skipped"
-    report.note(
-        VOCAL_MODEL,
-        "info",
-        f"the vocal model cannot score here and {WITHOUT_VOCALS} answered "
-        f"{WITHOUT_VOCALS_GO}, so the pass goes on without vocal scores: {unable}",
-    )
-    report.warnings.append(
-        {
-            "code": WITHOUT_VOCALS_WARNING,
-            "message": (
-                f"vocal scoring was skipped, as {WITHOUT_VOCALS} answered, so the rows "
-                f"this pass lands carry no voxlevel and no vox My Tag: {unable}"
-            ),
-        }
     )
 
 
@@ -1259,7 +1185,6 @@ def _sync_land(ctx: Context) -> Envelope:
         # Names the way back (U183).
         again = _continue_command(taken) if taken else "crate sync land"
         raise tail.with_steps(exc, f"then run it again: {again}") from None
-    _vocals(ctx, report, cfg)
     run_id = taken
     try:
         if run_id:
@@ -1346,11 +1271,6 @@ __all__ = [
     "TAG",
     "TAIL",
     "UNRECORDED_WARNING",
-    "VOCAL_MODEL",
-    "VOCALS_UNAVAILABLE",
-    "WITHOUT_VOCALS",
-    "WITHOUT_VOCALS_GO",
-    "WITHOUT_VOCALS_WARNING",
     "build",
     "preflight",
     "sync_land",
