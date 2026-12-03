@@ -91,23 +91,31 @@ struct GateView: View {
     @ObservedObject var sync: SyncModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                switch gate.subject {
-                case .none:
-                    Text("No gate is open here. Choose one from the status menu.")
-                case .some(.gate):
-                    phaseView
-                case .some(.acknowledgment(let passRun)):
-                    acknowledgmentView(passRun)
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    switch gate.subject {
+                    case .none:
+                        Text("No gate is open here. Choose one from the status menu.")
+                    case .some(.gate):
+                        phaseView
+                    case .some(.acknowledgment(let passRun)):
+                        acknowledgmentView(passRun)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
+            // The answer stays in view below the scroll, however long the plan (U1064).
+            if case .gate = gate.subject, let screen = gate.phase.shownScreen, screen.missing == nil {
+                Divider()
+                AnswerBar(screen: screen) { gate.tap($0) }
+                    .padding()
+            }
         }
         .frame(minWidth: 480, minHeight: 360)
         .alert("Confirm the answer", isPresented: $gate.confirmingShown) {
-            Button(gate.confirming?.option ?? "Answer") {
+            Button(gate.confirming.map { $0.option.capitalized } ?? "Answer") {
                 if let asked = gate.confirming { gate.tap(asked.option, confirmedOn: asked.screen) }
             }
             Button("Cancel", role: .cancel) { gate.confirming = nil }
@@ -124,12 +132,21 @@ struct GateView: View {
             Text("Reading run \(run)...")
         case .showing(let screen, let note):
             if let note { Label(note, systemImage: "arrow.triangle.2.circlepath") }
-            ScreenView(screen: screen, refusal: gate.refusal) { gate.tap($0) }
+            ScreenView(screen: screen, refusal: gate.refusal)
         case .answering(let screen, let option, let progress):
             Text("Answered \(option) to \(screen.name); the run continues").bold()
             MenuLinesText(lines: progress.lines)
-        case .answered(let lines):
-            MenuLinesText(lines: lines)
+        case .answered(let lines, let plain):
+            if plain.isEmpty {
+                MenuLinesText(lines: lines)
+            } else {
+                ForEach(Array(plain.enumerated()), id: \.offset) { _, line in Text(line) }
+                DisclosureGroup("Details") {
+                    VStack(alignment: .leading, spacing: 4) { MenuLinesText(lines: lines) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+            }
             Button("Refresh status") { Task { await status.refresh() } }
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle")
@@ -155,68 +172,74 @@ struct GateView: View {
     }
 }
 
-/// One gate's screen: the counts first for the swipe apply gate, the
-/// verdict first for a landing, then the prompt,
-/// the digest, the facts, and a button per option.
+/// One gate's screen (U1064): its plain summary, the rehearsal's verdict and
+/// each track in words, with every fact under a Details disclosure closed by
+/// default. A gate with no summary shows its facts under its verdict line, as
+/// before. The answer buttons are the window's `AnswerBar`.
 struct ScreenView: View {
     let screen: GateScreen
     let refusal: String?
+    @State private var detailsShown = false
+
+    var body: some View {
+        if let summary = screen.summary {
+            ForEach(Array(summary.headline.enumerated()), id: \.offset) { index, line in
+                Text(line).font(index == 0 ? .headline : .body)
+            }
+            if let verdict = summary.verdict {
+                Label(verdict, systemImage: summary.blocked == nil ? "checkmark.seal" : "xmark.seal")
+            }
+            if let blocked = summary.blocked {
+                Label(blocked, systemImage: "hand.raised")
+            }
+            ForEach(Array(summary.tracks.enumerated()), id: \.offset) { _, line in
+                Text(line)
+            }
+            if let refusal { Label(refusal, systemImage: "hand.raised") }
+            DisclosureGroup("Details", isExpanded: $detailsShown) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(screen.detailLines.enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.caption)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+            }
+        } else {
+            if let verdict = screen.verdict {
+                Label(verdict.words, systemImage: verdict.appMayApply ? "checkmark.seal" : "xmark.seal")
+                    .font(.headline)
+            }
+            ForEach(Array(screen.detailLines.enumerated()), id: \.offset) { _, line in
+                Text(line)
+            }
+            if let refusal { Label(refusal, systemImage: "hand.raised") }
+            ForEach(screen.options.compactMap(screen.unavailable), id: \.self) { why in
+                Text(why).foregroundColor(.secondary)
+            }
+        }
+    }
+}
+
+/// The answer buttons, kept below the scroll, each with a capital, as
+/// `GateScreen.offeredOptions` and `defaultOption` choose them.
+struct AnswerBar: View {
+    let screen: GateScreen
     let tap: (String) -> Void
 
     var body: some View {
-        if !screen.counts.isEmpty {
-            // The swipe apply gate's counts lead (U1012), before anything else.
-            Text("This apply would").font(.headline)
-            ForEach(Array(screen.counts.enumerated()), id: \.offset) { _, count in
-                switch count {
-                case .line(let name, let value):
-                    Text("\(name): \(value)").bold()
-                case .list(let name, let items):
-                    Text("\(name): \(items.joined(separator: ", "))").bold()
+        HStack {
+            Spacer()
+            ForEach(screen.offeredOptions, id: \.self) { option in
+                let why = screen.unavailable(option)
+                let button = Button(option.capitalized) { tap(option) }
+                    .disabled(why != nil)
+                    .help(why ?? "")
+                if option == screen.defaultOption {
+                    button.keyboardShortcut(.defaultAction)
+                } else {
+                    button
                 }
-            }
-        }
-        if let verdict = screen.verdict {
-            Label(verdict.words, systemImage: verdict.appMayApply ? "checkmark.seal" : "xmark.seal")
-                .font(.headline)
-            ForEach(Array(screen.verdictLines.enumerated()), id: \.offset) { _, line in
-                Text(line).font(.system(.caption, design: .monospaced))
-            }
-        }
-        Text("\(screen.verb) at \(screen.name), run \(screen.runId)").bold()
-        if let prompt = screen.prompt { Text(prompt) }
-        Text("digest: \(screen.digest.map(GateScreen.short) ?? "none")")
-        Text(screen.explicit == true ? "explicit: answered only as a separate act" : "not explicit")
-        Text(screen.writesDatabase ? "writes the rekordbox database" : "writes no database")
-        if let missing = screen.missing {
-            Label("No screen can be shown: \(missing.reason)", systemImage: "exclamationmark.triangle")
-            Text("show it again: \(missing.command)").textSelection(.enabled)
-        }
-        ForEach(Array(screen.cut.enumerated()), id: \.offset) { _, line in
-            Label(line, systemImage: "scissors")
-        }
-        ForEach(Array(screen.facts.enumerated()), id: \.offset) { _, fact in
-            switch fact {
-            case .line(let name, let value):
-                Text("\(name): \(value)")
-            case .list(let name, let items):
-                Text("\(name):")
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    Text("  \(item)")
-                }
-            }
-        }
-        if let refusal { Label(refusal, systemImage: "hand.raised") }
-        if screen.missing == nil {
-            HStack {
-                ForEach(screen.options, id: \.self) { option in
-                    Button(option) { tap(option) }
-                        .disabled(screen.unavailable(option) != nil)
-                        .help(screen.unavailable(option) ?? "")
-                }
-            }
-            ForEach(screen.options.compactMap(screen.unavailable), id: \.self) { why in
-                Text(why).foregroundColor(.secondary)
             }
         }
     }
