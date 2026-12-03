@@ -348,7 +348,11 @@ class _RefusingSecurity:
         self.status = status
         self.saves: list[str] = []
 
-    def update(self, service, account, value, *, interaction, programs=()):
+    def read(self, service, account, *, interaction):
+        """An item held with another value, so the save is an update (U1061)."""
+        return 0, "held before the refresh"
+
+    def update(self, service, account, value, *, interaction):
         self.saves.append("update")
         return self.status
 
@@ -373,9 +377,9 @@ def test_a_verb_whose_refresh_the_keychain_refused_names_the_security_status(
     said = not_stored(refreshed)
     assert len(said) == 1, refreshed["warnings"]
     assert "CredentialBackendUnavailable with Security status -50" in said[0]
-    # The save naming the approved interpreters, then the plain one (U1054); a
-    # refused save never adds, so never deletes either.
-    assert refusing.saves == ["update", "update"]
+    # One update, never an access object (U1061); a refused save never adds,
+    # so never deletes either.
+    assert refusing.saves == ["update"]
     assert REFRESHED not in json.dumps(refreshed)
 
 

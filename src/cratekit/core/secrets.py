@@ -114,6 +114,15 @@ class CredentialBackendUnavailable(CredentialError):
     remedy = Remedy.INSTALL_KEYCHAIN_BACKEND
 
 
+class KeychainSaveHeld(CredentialBackendUnavailable):
+    """An unattended save left an item other recorded interpreters read untouched (U1061).
+
+    macOS leaves a changed item readable by its writer alone, so the save
+    keeps the old value rather than lock the others out; a refreshed provider
+    session is noted as not stored and the next run refreshes again.
+    """
+
+
 class CredentialMissing(CredentialError):
     """The backend works and holds no entry. Remediation: record the credential."""
 
@@ -263,12 +272,12 @@ def _mac_read(security: keychain_mac.Security, name: str, interaction: bool) -> 
     )
 
 
-#: The warning a run carries when a save stored the value but could not hand
-#: macOS the approved interpreters (U1054).
+#: The warning a run carries when a save stored the value but could not keep
+#: the approved interpreters on its access (U1054, U1061).
 ACCESS_NOT_KEPT = "keychain-access-not-kept"
 
 #: Each item a save in this process stored without its approved interpreters,
-#: as ``name with Security status N``. Only appended to, so the dispatcher
+#: as ``name with Security status N`` or ``name changed in place``. Only appended to, so the dispatcher
 #: diffs it per verb; never a value.
 _ACCESS_NOT_KEPT: list[str] = []
 
@@ -316,31 +325,48 @@ def _keep() -> tuple[str, ...]:
 
 
 def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | None:
-    """Update the item in place, add it only when absent, and read it back.
+    """Save without locking a recorded interpreter out, and read it back.
 
     Never a delete and an add, which drops every program allowed to read it.
-    Each save names every approved interpreter as the item's access, since a
-    data change alone was measured to drop the others (U1054). When the
-    keychain refuses the access, the value is saved plainly and the item is
-    named in :func:`access_not_kept`, so a run warns rather than leaving a
-    locked item silently.
+    An absent item is added naming every approved interpreter (U1054). An
+    existing one is changed only when it must be: the Mac measured every in
+    place change, with an access object or without, leaving the item readable
+    by its writer alone, and the one with an access object raised a password
+    dialog per program even unattended (U1061). So a save of the value already
+    held changes nothing; with another interpreter approved, an unattended
+    save is held, the item untouched, and an attended one changes the value
+    only and names the item in :func:`access_not_kept`.
     """
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
     interaction = attended()
-    programs = _keep()
-    kept: int | None = None
+    me = interpreter()
+    others = [program for program in approved_programs() if program != me]
+    kept: str | None = None
     try:
-        status = security.update(
-            SERVICE, name, value, interaction=interaction, programs=programs,
-        )
-        if status == keychain_mac.ITEM_NOT_FOUND:
-            status = security.add(SERVICE, name, value, programs=programs)
+        # Never asks: it only tells an absent item, and the value held, apart.
+        found, held = security.read(SERVICE, name, interaction=False)
+        if found == keychain_mac.OK and held == value:
+            return held
+        if found == keychain_mac.ITEM_NOT_FOUND:
+            status = security.add(SERVICE, name, value, programs=_keep())
             if status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
-                kept, status = status, security.add(SERVICE, name, value)
-        elif status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
-            # A person's Deny is final: never a second prompt for the plain save.
-            kept, status = status, security.update(SERVICE, name, value, interaction=interaction)
+                kept = f"{name} with Security status {status}"
+                status = security.add(SERVICE, name, value)
+        elif others and not interaction and found != keychain_mac.INTERACTION_NOT_ALLOWED:
+            raise KeychainSaveHeld(
+                f"the keychain item {name!r} was not changed: macOS leaves a changed "
+                f"item readable by the program that changed it alone, and "
+                f"{len(others)} other recorded Cratekit Python(s) read it, so an "
+                f"unattended save leaves it as it was (U1061). It holds what it held",
+                name=name,
+            )
+        else:
+            status = security.update(SERVICE, name, value, interaction=interaction)
+            if status == keychain_mac.OK and others:
+                kept = f"{name} changed in place"
+    except KeychainSaveHeld:
+        raise
     except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
         raise _unavailable("record", name, exc) from exc
     if status == keychain_mac.INTERACTION_NOT_ALLOWED:
@@ -354,7 +380,7 @@ def _mac_save(security: keychain_mac.Security, name: str, value: str) -> str | N
             status=status,
         )
     if kept is not None:
-        _ACCESS_NOT_KEPT.append(f"{name} with Security status {kept}")
+        _ACCESS_NOT_KEPT.append(kept)
     return _mac_read(security, name, interaction)
 
 
@@ -779,6 +805,7 @@ __all__ = [
     "CredentialMissing",
     "CredentialRejected",
     "KeychainApprovalNeeded",
+    "KeychainSaveHeld",
     "Remedy",
     "access",
     "allow_command",
