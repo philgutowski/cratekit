@@ -3280,3 +3280,74 @@ audit` over a file rekordbox scored between the two cuts. Ledger only.
 **Measured cost.** Not driven: it needs a service restart, or a partly applied run, between two phones' Approves of one digest. Nothing is written twice either way; only the second phone's line is the older wording.
 
 **Closes when:** the store records the digest beside each applied run (a schema change), or Phillip says the in memory record is enough. Ledger only.
+
+---
+
+## R-2503. A genre folder no word naming it reaches is never offered to the phone
+
+**Found:** at the build and review of #1354, U1065, 2026-12-03.
+
+**The mechanism.** Sift's genre list (`swipe.genres.folders`) is read from the
+active taxonomy, the tree organize and adoption file into, and offers a folder
+only by a word that names it. Two kinds of folder are left out. A folder made
+by hand inside the genre tree that the taxonomy does not declare: routing
+places a word by the taxonomy alone, so no answer could file a track there. And
+a declared style sub whose only words name another genre (review round one
+drove one: with Caribbean's own row, alias and tag rows taken out of a copy,
+only Bollywood, Latin and the like reach it): offering it would write a genre
+nobody chose.
+
+**Measured cost.** Not driven against a real library: the container has none,
+and whether Phillip's tree or active taxonomy holds either shape is unread. On
+the shipped taxonomy every declared genre folder but the catch all is offered.
+A DJ with such a folder files the track into it on the Mac, as before.
+
+**Closes when:** the folder is declared with its own word (a bucket, or a
+style sub with its name in the source map), which lists it on the phone with
+no code change, or a card decides how the phone should offer a folder no
+naming word reaches. Ledger only.
+
+---
+
+## R-2504. A mirror edit's target genre may be a word that does not name the folder it moves into
+
+**Found:** at review round two of #1354, U1065, 2026-12-03, one file over from the branch.
+
+**The mechanism.** `organize/mirror_edits.target_tags`, asked for the genre a
+move into a NonElectronic style sub writes, answers with the first source word
+the map files there or the bucket's bare name: a move into NonElectronic /
+Caribbean returns `Bollywood` whatever the file's genre, and a move into
+NonElectronic / Rock returns `NonElectronic`, a word the tagger's own check
+refuses. U1065's genre list met the same shape and offers a folder only by a
+word naming it.
+
+**Measured cost.** The function was driven on the shipped taxonomy by the
+review; an account mirror edit end to end was not, so whether that word
+reaches a file's genre tag is unmeasured. If it does, a track gets a genre
+nobody gave it.
+
+**Closes when:** a card drives a mirror edit into a NonElectronic style sub on
+a disposable library and either shows the word never reaches the file or makes
+`target_tags` choose a word naming the folder, as `swipe.genres.folders` does.
+Ledger only until driven; it earns an issue if the drive shows a file written.
+
+---
+
+## R-2505. Sift's genre sheet marks the track's genre word, not the folder it files into
+
+**Found:** at review round one of #1354, U1065, 2026-12-03.
+
+**The mechanism.** `loadGenres` in `swipe/web/app.js` marks a folder current
+when its word equals the track's genre word, as it did before U1065. A track
+whose genre is Indie Rock files into NonElectronic / Rock, yet no folder is
+marked. After a folder is chosen the card's label shows the word sent, so
+NonElectronic's Pop reads `NonElectronic / Pop` while Rock reads `Rock`.
+
+**Measured cost.** Driven in the browser harness by review round one: the
+person cannot see on the sheet which folder a track with an alias genre sits
+in, and the label's wording differs between folders. Nothing is written
+wrongly; the word sent files the track where the person chose.
+
+**Closes when:** the deal item or the genres reply says which folder a track's
+genre files into, and the sheet marks that folder and labels the card with the
+folder's name. Ledger only.

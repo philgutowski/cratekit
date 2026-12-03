@@ -1,0 +1,139 @@
+name = "u1065"
+pass_kind = "light"
+
+[[rows]]
+id = "G1_catch_all_left_out"
+description = "folders: drop the catch all's exclusion, so Electronica / Other is offered with a word such as Electro"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''        if bucket.id == declared.fallback.bucket:
+            continue'''
+new = '''        if False:
+            continue'''
+
+[[rows]]
+id = "G2_source_filed_subs"
+description = "folders: never take the source filed branch, so NonElectronic's style subs are not offered"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''        if bucket.sub_by_source is not None:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "G3_sub_source_words"
+description = "folders: try only a style sub's own name, so NonElectronic's Pop, which no word Pop reaches, is dropped"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''                word = _word(declared, (sub.display, *sources), (bucket.id, sub.id))'''
+new = '''                word = _word(declared, (sub.display,), (bucket.id, sub.id))'''
+
+[[rows]]
+id = "G4_word_files_into_the_folder"
+description = "_word: drop the placement check, so a folder is offered a word that files elsewhere (Pop for NonElectronic's Pop)"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''        if suggest.suggestable(declared, word) and declared.named_folder(word) == place and fits(word):'''
+new = '''        if suggest.suggestable(declared, word) and fits(word):'''
+
+[[rows]]
+id = "G5_word_tag_set_writes"
+description = "_word: drop the suggestable test, so a word tag set refuses could be offered"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''        if suggest.suggestable(declared, word) and declared.named_folder(word) == place and fits(word):'''
+new = '''        if declared.named_folder(word) == place and fits(word):'''
+
+[[rows]]
+id = "G7_rest_alphabetical"
+description = "folders: leave the subs in declaration order, not alphabetical"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''    rest.sort(key=lambda one: (one.folder.casefold(), one.parent.casefold()))'''
+new = '''    pass'''
+
+[[rows]]
+id = "G9_bucket_name_first"
+description = "folders: try a bucket's aliases before its own name, so a bucket is offered by an alias, not the genre an older phone sent"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''            declared, (bucket.display, *bucket.aliases), (bucket.id, None),'''
+new = '''            declared, (*bucket.aliases, bucket.display), (bucket.id, None),'''
+
+[[rows]]
+id = "G10_parent_null_for_a_bucket"
+description = "Folder.to_json: give a bucket's own folder an empty parent, not null, against the contract"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''        return {"genre": self.genre, "folder": self.folder, "parent": self.parent or None}'''
+new = '''        return {"genre": self.genre, "folder": self.folder, "parent": self.parent}'''
+
+[[rows]]
+id = "S1_genres_are_the_words"
+description = "service._genres: give genres as the folder names, so an older phone sends Pop for NonElectronic's Pop"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''            "genres": [one.genre for one in offered],'''
+new = '''            "genres": [one.folder for one in offered],'''
+
+[[rows]]
+id = "S2_folders_given"
+description = "service._genres: leave folders out of the reply, so the phone names each folder by its word"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''            "folders": [one.to_json() for one in offered],'''
+new = ''''''
+
+[[rows]]
+id = "G6_sub_word_names_it"
+description = "folders: drop the naming filter on a style sub's source words, so Caribbean may be offered by Bollywood"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''                    if to == sub.id and _names(word, sub.display)'''
+new = '''                    if to == sub.id'''
+
+[[rows]]
+id = "G8_last_part_names"
+description = "_names: take only the whole word, not a combined word ending in the name, so NonElectronic / Pop no longer names Pop"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''    return said == name or said.endswith(f" / {name}")'''
+new = '''    return said == name'''
+
+[[rows]]
+id = "G11_bucket_not_by_genre_sub_word"
+description = "folders: let a bucket's own folder take a word its genre sub files, so a too coarse bucket name sends Rominimal"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''            fits=lambda word, taken=taken: word not in taken,'''
+new = '''            fits=lambda word, taken=taken: True,'''
+
+[[rows]]
+id = "G12_names_ignores_case_and_spacing"
+description = "_names: compare the words as written, so a source word in another case or spacing no longer names its sub"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''    said, name = word.strip().casefold(), folder.strip().casefold()'''
+new = '''    said, name = word, folder'''
+
+[[rows]]
+id = "G13_genre_sub_source_order"
+description = "folders: try a genre sub's display before its sources, so the phone sends a spelling the tagger does not write first"
+file = "src/cratekit/swipe/genres.py"
+surface = "user"
+tests = ["tests/test_swipe_genre_folders.py", "tests/test_swipe_service.py", "tests/test_swipe_genres.py", "tests/test_swipe_web.py"]
+old = '''            word = _word(declared, genre.sources, (bucket.id, None))'''
+new = '''            word = _word(declared, (genre.display, *genre.sources), (bucket.id, None))'''

@@ -25,13 +25,16 @@ Each row's standing genre answer still waiting gets the first answer that holds:
   cannot be read, the volume away included, so the answer waits for it while
   nothing else in the pass is held back.
 
+And since U1065, :func:`folders`: the genre folders the phone offers, read from the
+taxonomy with the word that files each, for the service's genre route.
+
 Layer: modules. It writes nothing; the verb hands it a read only copy, and the
 pass its write handle, which :func:`apply_genres` writes through ``tag set``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -257,8 +260,101 @@ def said(planned: GenrePlan) -> Mapping[int, str]:
     return shown
 
 
+# The genre folders the phone offers (U1065).
+
+
+@dataclass(frozen=True, slots=True)
+class Folder:
+    """One genre folder a track may be filed into from the phone, and the word that files it.
+
+    ``genre`` is what an answer carries and ``tag set`` writes, ``folder`` the
+    folder's own name, ``parent`` the bucket folder holding it, empty for a
+    bucket's own folder. The word differs from the name only where the name
+    would file elsewhere: NonElectronic's Pop takes ``NonElectronic / Pop``,
+    since ``Pop`` files into Dance / Pop (R-799).
+    """
+
+    genre: str
+    folder: str
+    parent: str = ""
+
+    def to_json(self) -> dict[str, str | None]:
+        return {"genre": self.genre, "folder": self.folder, "parent": self.parent or None}
+
+
+def _word(
+    declared: taxonomy.Taxonomy,
+    candidates: Iterable[str],
+    place: tuple[str, str | None],
+    fits: Callable[[str], bool] = lambda _word: True,
+) -> str:
+    """The first candidate ``tag set`` writes that files a row at ``place`` and
+    ``fits`` the folder, or empty when none does."""
+    for word in candidates:
+        if suggest.suggestable(declared, word) and declared.named_folder(word) == place and fits(word):
+            return word
+    return ""
+
+
+def _names(word: str, folder: str) -> bool:
+    """Whether a source word names a style sub: its own name, or a combined word
+    ending in that whole name, as ``NonElectronic / Pop`` names Pop. A name may
+    itself hold `` / `` (a Dance / Pop sub)."""
+    said, name = word.strip().casefold(), folder.strip().casefold()
+    return said == name or said.endswith(f" / {name}")
+
+
+def folders(declared: taxonomy.Taxonomy) -> tuple[Folder, ...]:
+    """Every genre folder the taxonomy files into that a genre word reaches. Pure.
+
+    Each bucket's own folder in the taxonomy's order first; then, alphabetical
+    by name, a source filed bucket's style subs (its own folder only holds
+    them) and every genre sub. The taxonomy is what organize and adoption file
+    by, so these are the genre tree's folders. THE CATCH ALL IS LEFT OUT: its
+    name is too coarse to write, and the words that reach it (Electro, Acapella)
+    are genres of their own a person did not choose by choosing the folder.
+
+    A FOLDER IS OFFERED ONLY BY A WORD THAT NAMES IT: a style sub by its name
+    or a source word ending in it, a genre sub by its sources in the order the
+    tagger writes them, a bucket by its name or an alias no genre sub takes. A
+    folder no such word places is left out, since writing another genre to
+    reach it would put a word on the file nobody chose. Working folders
+    (months, Undated, quarters, sub classes such as Favorites, energy bands,
+    INBOX, WIP) are not genre places, so they never appear.
+    """
+    own: list[Folder] = []
+    rest: list[Folder] = []
+    for bucket in declared.buckets:
+        if bucket.id == declared.fallback.bucket:
+            continue
+        if bucket.sub_by_source is not None:
+            for sub in bucket.subs:
+                sources = [
+                    word for word, to in bucket.sub_by_source.map.items()
+                    if to == sub.id and _names(word, sub.display)
+                ]
+                word = _word(declared, (sub.display, *sources), (bucket.id, sub.id))
+                if word:
+                    rest.append(Folder(word, sub.display, bucket.display))
+            continue
+        # A WORD A GENRE SUB TAKES FILES INTO THAT SUB, never the bucket's own folder.
+        # The loader lets no two genre subs share a source, so each word reaches one.
+        taken = frozenset(word for genre in bucket.genre_subs for word in genre.sources)
+        word = _word(
+            declared, (bucket.display, *bucket.aliases), (bucket.id, None),
+            fits=lambda word, taken=taken: word not in taken,
+        )
+        if word:
+            own.append(Folder(word, bucket.display))
+        for genre in bucket.genre_subs:
+            word = _word(declared, genre.sources, (bucket.id, None))
+            if word:
+                rest.append(Folder(word, genre.display, bucket.display))
+    rest.sort(key=lambda one: (one.folder.casefold(), one.parent.casefold()))
+    return (*own, *rest)
+
 __all__ = [
-    "ALREADY", "DISLIKED", "GENRE", "GenrePlan", "GenresWritten", "MULTI_VALUED", "NOT_READ_BACK",
-    "UNDECLARED", "UNREADABLE", "VERIFIED", "apply_genres", "held", "identity",
-    "plan_genres", "said", "to_write", "waiting",
+    "ALREADY", "DISLIKED", "GENRE", "Folder", "GenrePlan", "GenresWritten", "MULTI_VALUED",
+    "NOT_READ_BACK", "UNDECLARED", "UNREADABLE", "VERIFIED", "apply_genres", "folders", "held",
+    "identity", "plan_genres", "said", "to_write", "waiting",
 ]
