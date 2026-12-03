@@ -152,7 +152,7 @@ public actor SwipePanel {
             }
             keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
         }
-        state.serviceDown = state.service.value?.down == true
+        state.serviceDown = false
         return state
     }
 
