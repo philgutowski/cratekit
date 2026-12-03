@@ -1322,7 +1322,8 @@ not been measured.
   not at the root, or is there twice, refuses the whole plan
   (`keep-folder-unresolved`, naming the folder) with nothing offered, and a
   membership whose playlist row is missing keeps the track, named by the
-  playlist's id. The plan's digest covers the folders, so changing the
+  playlist's id, as does a playlist whose parents do not reach the root (a
+  parent row missing, or marked removed). The plan's digest covers the folders, so changing the
   setting moves it.
 - A synced playlist or the hearts not read whole (unreadable, short of the
   count declared, or empty with nothing saying they hold none) stop every

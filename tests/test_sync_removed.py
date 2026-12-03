@@ -49,7 +49,7 @@ from tests.test_intake_land_native import machine as machine  # noqa: PLC0414
 from tests.test_intake_land_native import native_library as native_library  # noqa: PLC0414
 from tests.test_intake_land_native import silence as silence  # noqa: PLC0414
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
-from tests.test_rb_writer_db import KEEP_FOLDER_IDS
+from tests.test_swipe_plan import _keep_folder, keep_folders
 
 VERB = ["sync", "removed"]
 SUNSET = "Sunset Warmup"
@@ -219,15 +219,14 @@ def _opened(cfg: config.Config):
 def _hand_made(cfg: config.Config, name: str, *titles: str, under: tuple[str, ...] = ()) -> str:
     """A playlist a person made at the end of ``under``, holding ``titles``' rows.
 
-    ``under`` starts at one of the keep folders the disposable database carries
-    when it names one (U1059), and every folder after it is made.
+    ``under`` starts at one of the keep folders :func:`_five` made when it names
+    one (U1059), and every folder after it is made.
     """
     with _opened(cfg) as handle:
         parent = None
         for folder in under:
-            known = {name: node for node, name in KEEP_FOLDER_IDS.items()}
             parent = (
-                handle.get_playlist(ID=known[folder]) if parent is None and folder in known
+                _keep_folder(handle, folder) if parent is None and folder in config.DEFAULT_KEEP_FOLDERS
                 else handle.create_playlist_folder(folder, parent=parent)
             )
         made = handle.create_playlist(name, parent=parent)
@@ -238,7 +237,10 @@ def _hand_made(cfg: config.Config, name: str, *titles: str, under: tuple[str, ..
 
 
 def _five(cfg: config.Config, silence: Path, *, also: dict | None = None, codes: bool = False) -> None:
-    """Three owned and two new on Sunset Warmup, swept and landed; ``also`` adds playlists."""
+    """Three owned and two new on Sunset Warmup, swept and landed; ``also`` adds playlists.
+    The library holds the shipped keep folders, empty (U1059)."""
+    with _opened(cfg) as handle:
+        keep_folders(handle)
     _owned(cfg, silence, ("Held1", "Held2", "Held3"))
     swept(
         cfg,
@@ -731,6 +733,8 @@ def test_a_file_another_pass_filed_is_not_this_pass_s_file(
 ):
     """Each report's pass is asked of its own landing's folder, never of any pass's."""
     cfg, _root = native_library
+    with _opened(cfg) as handle:
+        keep_folders(handle)
     other = missing_cli.synced_name(OTHER_RUN)
     swept(cfg, {"pl-a": (SUNSET, ("New1", "New2"))})
     swept(cfg, {"pl-b": (DEEP, ("New1", "New6"))}, run_id=OTHER_RUN)

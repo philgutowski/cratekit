@@ -13,6 +13,7 @@ import dataclasses
 import json
 import socket
 import sqlite3
+import unicodedata
 from contextlib import closing
 from types import MappingProxyType
 
@@ -35,7 +36,6 @@ from tests.test_genre_favorites import db as db  # noqa: PLC0414
 from tests.test_genre_favorites import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_genre_favorites import library as library  # noqa: PLC0414
 from tests.test_genre_favorites import tree as tree  # noqa: PLC0414
-from tests.test_rb_writer_db import KEEP_FOLDER_IDS
 
 ACCOUNT = "acct-1"
 
@@ -48,6 +48,14 @@ def titled(request):
     db = request.getfixturevalue("db")
     for content_id in ("1", "2", "3", "4", "5", "6"):
         db.get_content(ID=content_id).Title = f"track {content_id}"
+    db.session.commit()
+    keep_folders(db)
+
+
+def keep_folders(db) -> None:
+    """The shipped keep folders, empty, at the root, as a library holds them (U1059)."""
+    for name in config.DEFAULT_KEEP_FOLDERS:
+        db.create_playlist_folder(name)
     db.session.commit()
 
 
@@ -106,8 +114,12 @@ def _sql(cfg, statement: str, *params) -> None:
 
 
 def _keep_folder(db, name: str):
-    """One of the four keep folders the disposable database carries at its root."""
-    return db.get_playlist(ID={folder: node for node, folder in KEEP_FOLDER_IDS.items()}[name])
+    """One of the keep folders :func:`keep_folders` made at the root."""
+    (folder,) = [
+        row for row in db.get_playlist(Name=name)
+        if str(row.ParentID or "") in rb_writer.ROOT_PARENT_SENTINELS and not rb_writer.node_removed(row)
+    ]
+    return folder
 
 
 def _kept_by(db, name: str, *members: str):
@@ -226,6 +238,39 @@ def test_a_keep_folder_marked_removed_is_not_found(tree, db):
     with pytest.raises(CratekitError) as caught:
         _plan(tree, _dislike(tree.cfg, "1"))
     assert caught.value.cause.detail == {"folder": "WIP", "found": 0}
+
+
+@pytest.mark.parametrize("shape", ["parent missing", "parent marked removed"])
+def test_a_playlist_whose_parents_do_not_reach_the_root_keeps(tree, db, cfg, shape):
+    """Review round one: where such a playlist sits is unknown, so it keeps, as a missing row does."""
+    lost = _nested(db, ("2026",), "Lost", "1", under=_keep_folder(db, "GIG READY"))
+    _nested(db, ("INSPIRATION",), "Late night", "2")
+    if shape == "parent missing":
+        _sql(cfg, "UPDATE djmdPlaylist SET ParentID = '999999' WHERE ID = ?", str(lost.ID))
+    else:
+        _sql(cfg, "UPDATE djmdPlaylist SET rb_local_deleted = 1 WHERE ID = ?", str(lost.ParentID))
+    db.session.expire_all()
+    answered = _plan(tree, _dislike(tree.cfg, "1"), _dislike(tree.cfg, "2", arrival=2)).answers
+    assert [(one.answer, one.kept_by) for one in answered] == [
+        (plan.KEPT, ("Lost",)), (plan.OFFERED, ()),
+    ]
+
+
+def test_a_keep_folder_name_is_read_in_one_unicode_form(tree, db, cfg):
+    """A name the Mac stored decomposed matches the setting written composed."""
+    decomposed = unicodedata.normalize("NFD", "Café")
+    folder = db.create_playlist_folder(decomposed)
+    _hand_made(db, "Mine", "1", parent=folder)
+    answered = _plan(tree, _dislike(tree.cfg, "1"), keep=(unicodedata.normalize("NFC", "Café"),)).answers[0]
+    assert answered.kept_by == ("Mine",)
+
+
+@pytest.mark.parametrize("parent", ["", "0", "None"])
+def test_a_keep_folder_under_any_root_marker_is_found(tree, db, cfg, parent):
+    _hand_made(db, "Warmup", "1", parent=_keep_folder(db, "WIP"))
+    _sql(cfg, "UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", parent, str(_keep_folder(db, "WIP").ID))
+    db.session.expire_all()
+    assert _one(tree).kept_by == ("Warmup",)
 
 
 def test_a_marked_dislike_never_reads_the_keep_folders(tree):

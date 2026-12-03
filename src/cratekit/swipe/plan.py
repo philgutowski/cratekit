@@ -18,8 +18,9 @@ folders, ``library.keep_folders``, each found by exact name at the playlist
 tree's root (U1059); every other playlist keeps nothing, INBOX, the genre
 folders, Liked and Disliked and a playlist at the root among them. The test is
 ``sync removed``'s, through the functions both planners call. EVERY DOUBT KEEPS
-THE ROW: a keep folder at the root never or twice refuses the plan, and a
-membership whose playlist row is missing keeps, named by its id.
+THE ROW: a keep folder at the root never or twice refuses the plan, a
+membership whose playlist row is missing keeps, named by its id, and so does
+a playlist whose parents do not reach the root.
 
 A ROW TWO PHONES DISLIKED IS ONE REMOVAL (U1058): the latest dislike stands and
 is answered; every other dislike of the row still waiting is ``joined`` to it and

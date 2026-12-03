@@ -725,7 +725,8 @@ KEEP_UNRESOLVED = "keep-folder-unresolved"
 class Keeping:
     """The playlists that keep a row from removal (U1059), read once per plan."""
 
-    #: Every live node under a keep folder, the folder included, by id.
+    #: Every live node under a keep folder, the folder included, and every live node
+    #: whose parents do not reach the root, by id.
     nodes: frozenset[str]
     #: Every playlist row the table holds, live or marked removed, by id.
     known: frozenset[str]
@@ -740,7 +741,9 @@ def keep_nodes(db: Any, folders: Iterable[str]) -> Keeping:
     playlist tree's root, from one read of the table. Or REFUSE.
 
     EVERY DOUBT KEEPS THE ROW: a folder at the root never, or twice, refuses
-    the whole plan, so nothing is offered while a keep folder cannot be named.
+    the whole plan, so nothing is offered while a keep folder cannot be named,
+    and a live node whose parents do not reach the root through live nodes (a
+    parent row missing, or marked removed) keeps, since where it sits is unknown.
     """
     children: dict[str, list[str]] = {}
     roots: dict[str, list[str]] = {}
@@ -754,7 +757,8 @@ def keep_nodes(db: Any, folders: Iterable[str]) -> Keeping:
         children.setdefault(parent, []).append(node)
         if parent in rb_writer.ROOT_PARENT_SENTINELS:
             roots.setdefault(_named(getattr(row, "Name", "")), []).append(node)
-    nodes: set[str] = set()
+    rooted = _walk(children, (node for parent in rb_writer.ROOT_PARENT_SENTINELS for node in children.get(parent, ())))
+    nodes = {node for held in children.values() for node in held} - rooted
     for folder in dict.fromkeys(folders):
         found = roots.get(_named(folder), [])
         if len(found) != 1:
@@ -770,13 +774,20 @@ def keep_nodes(db: Any, folders: Iterable[str]) -> Keeping:
                 origin=("sync", "removed", "keep"),
                 detail={"folder": folder, "found": len(found)},
             )
-        pending = [found[0]]
-        while pending:
-            node = pending.pop()
-            if node not in nodes:
-                nodes.add(node)
-                pending.extend(children.get(node, ()))
+        nodes |= _walk(children, found)
     return Keeping(nodes=frozenset(nodes), known=frozenset(known))
+
+
+def _walk(children: Mapping[str, Sequence[str]], start: Iterable[str]) -> set[str]:
+    """Every node from ``start`` down, each once, so a cycle ends."""
+    seen: set[str] = set()
+    pending = list(start)
+    while pending:
+        node = pending.pop()
+        if node not in seen:
+            seen.add(node)
+            pending.extend(children.get(node, ()))
+    return seen
 
 
 def in_yours(held_by: Iterable[tuple[str, str]], keep: Keeping) -> tuple[str, ...]:

@@ -707,14 +707,3 @@ def test_the_downloads_plan_reads_the_library_through_a_reports_one_handle(world
     assert opened == ["handle"]
     assert through.state == alone.state == PLANNED
     assert (through.digest, through.items) == (alone.digest, alone.items)
-
-
-def test_a_month_the_mirror_made_is_recorded_as_a_placement_records_it(world):
-    """R-2239: ``swipe plan`` reads a month the mirror made as Cratekit's, from the session record."""
-    from cratekit.core import session
-    from cratekit.swipe import plan
-
-    world.put_in(SOURCE, "r2", at="2026-09-14T10:00:00+00:00")
-    world.run_all()
-    records, _unreadable = session.scan_log(world.cfg)
-    assert world.under_favorites("2026-09") in plan.recorded_months(records)

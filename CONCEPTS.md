@@ -1459,8 +1459,9 @@ ARCHIVE and Bandcamp Purchases as shipped, each found by exact name at the
 playlist tree's root), or anywhere beneath one. `swipe plan` and `sync
 removed` read it through one shared test. Every other playlist keeps nothing,
 Cratekit's own and a person's alike. Every doubt keeps: a keep folder at the
-root never or twice refuses the plan, and a membership whose playlist row is
-missing keeps, named by its id.
+root never or twice refuses the plan, a membership whose playlist row is
+missing keeps, named by its id, and so does a playlist whose parents do not
+reach the root.
 
 ### Swipe answer
 What one paired phone said about one row (U985): a like, dislike, skip,
