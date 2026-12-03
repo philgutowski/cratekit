@@ -88,6 +88,22 @@ unlike the live one, and the rerun with `history` copied (without its
 snapshots, about 4 MB) matched to the digit. A copy that plans nothing is
 not a rehearsal; compare its counts with the live plan before trusting it.
 
+## A copy for the visit's adopt reads rekordbox's analysis beside it
+
+`crate analyze adopt` reads rekordbox's vocal reading (U971) from the
+extended analysis files in the `share/PIONEER/USBANLZ` folder beside the
+database, so a copy database moved to the volume copies folder finds none.
+At sitting 119 the first copy run of an adopt over 23 rows rekordbox had
+read with Vocal on planned the same 23 titles but wrote no vocal level and
+gained no `vox`, every row saying no extended analysis file was found, and
+its digest differed from the live plan's: a difference in what is written,
+which stops a rehearsal. Copying those rows' analysis folders from the live
+`share/PIONEER/USBANLZ` into the copy's own `share/PIONEER/USBANLZ` (23
+small folders, about 6 MB) made the rerun equal the live digest to the
+digit. Sitting 118's adopt rehearsal matched without them only because its
+rows carried no vocal reading. Copy the analysed rows' folders in before an
+adopt or check rehearsal on any batch analysed with Vocal on.
+
 ## Related
 
 `docs/cutover.md` sitting 13, which also leaves open whether an approved
