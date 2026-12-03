@@ -54,6 +54,16 @@ quick Undo a Delete offers for five seconds (U1021) is the same undo, inside
 the hold. The phone's words Keep and Delete are its labels for `like` and
 `dislike`; the kinds sent are unchanged.
 
+Favourite (U1063): each deal item's `favorite` is true when the track is a
+favourite now, Pink or a live member of All Favorites as `sync favorites` reads
+one, read on the Mac's read only copy when the track is dealt; a colour or a
+home that cannot be read names no favourite. The phone shows the heart button
+held, labelled "Favourite, already a favourite", for true, and at once while a
+favourite it was just given leaves the screen; false or an absent field, a
+pack from before the phone read it, shows the usual heart. Pressing it still
+sends one `favorite` answer, never an unfavourite. The version stays 1: the
+field was already in every deal.
+
 Order (U1046): each deal item carries `added`, the day the track joined the
 library (rekordbox's Date Added) or null. The phone keeps its chosen order,
 Shuffle, Newest added or Oldest added, set on the source sheet, sends it on each

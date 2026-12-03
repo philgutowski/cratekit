@@ -243,6 +243,18 @@ function renderJudge(track) {
   $("#genre-change").disabled = !track;
 }
 
+/** The heart shows a track that is a favourite already (U1063): one the Mac dealt as a
+ * favourite, Pink or in All Favorites, or one this phone has just favourited. A pack
+ * from before the field reads as no favourite. Pressing it still answers favourite. */
+let favouring = "";
+
+function renderFavourite(track) {
+  const button = $(".act.favorite");
+  const held = Boolean(track) && (track.favorite === true || favouring === track.content_id);
+  button.classList.toggle("held", held);
+  button.setAttribute("aria-label", held ? "Favourite, already a favourite" : "Favourite");
+}
+
 function renderDeck() {
   if (app.dataset.screen !== "deck" && app.dataset.screen !== "source" && app.dataset.screen !== "history"
       && app.dataset.screen !== "genres") return;
@@ -265,6 +277,7 @@ function renderDeck() {
     fillCard(under, queue.ready[0] || null);
   }
   renderJudge(track);
+  renderFavourite(track);
   for (const button of document.querySelectorAll(".act")) button.disabled = !track || Boolean(unsaved);
   if (track && audio.dataset.id !== track.content_id) {
     audio.src = track.clipUrl;
@@ -395,6 +408,7 @@ function answer(kind) {
   if (!track) return;
   dismissUndo();
   const given = give(track, kind);
+  favouring = "";
   pack.answered(track.content_id, given.id).catch(() => 0);
   if (kind === "dislike") offerUndo(given);
   // The card is reused: it returns to the middle with no transition, the style
@@ -425,6 +439,10 @@ for (const button of document.querySelectorAll(".act")) {
     busy = true;
     dismissUndo();
     stamp(kind, 1);
+    if (kind === "favorite") {
+      favouring = queue.current.content_id;
+      renderFavourite(queue.current);
+    }
     flyOff(card, kind).then(() => { stamp("", 0); answer(kind); });
   });
 }
