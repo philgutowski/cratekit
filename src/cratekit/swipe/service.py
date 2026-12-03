@@ -283,7 +283,7 @@ class App:
         except CratekitError as exc:
             cause = exc.cause
             status = 404 if cause.reason == "swipe-playlist-unknown" else (
-                400 if cause.reason in ("swipe-batch-invalid", "swipe-source-invalid") else 503)
+                400 if cause.reason == "swipe-batch-invalid" else 503)
             return _error(status, cause.reason, cause.message)
         except Exception as exc:  # noqa: BLE001 - one failed request never stops the service
             print(f"crate swipe serve: {method} {path} failed: {exc!r}", file=sys.stderr)

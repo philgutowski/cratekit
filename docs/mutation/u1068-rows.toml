@@ -68,7 +68,7 @@ new = '''        if False:'''
 
 [[rows]]
 id = "N8_source_with_playlist"
-description = "service._deal and deal_items: a deal naming a source and a playlist is not refused"
+description = "service._deal: a deal naming a source and a playlist is not refused, so it deals New downloads"
 file = "src/cratekit/swipe/service.py"
 surface = "user"
 tests = ["tests/test_swipe_new_downloads.py", "tests/test_swipe_deck.py", "tests/test_swipe_service.py", "tests/test_swipe_web.py"]

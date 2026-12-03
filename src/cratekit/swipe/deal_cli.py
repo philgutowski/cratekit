@@ -65,15 +65,16 @@ def build_deal(parser: argparse.ArgumentParser, entry: Any) -> None:
     parser.add_argument("phone", metavar="PHONE", type=_phone, help="the paired phone asking")
     parser.add_argument("--count", type=_positive, default=DEFAULT_COUNT,
                         help=f"how many tracks to deal (default {DEFAULT_COUNT})")
-    parser.add_argument("--playlist", metavar="ID", default=None,
-                        help="deal only from this playlist, by its id")
+    where = parser.add_mutually_exclusive_group()
+    where.add_argument("--playlist", metavar="ID", default=None,
+                       help="deal only from this playlist, by its id")
     parser.add_argument("--seed", type=int, default=None,
                         help="the shuffle's seed, for a deal that can be repeated")
     parser.add_argument("--order", choices=deck.ORDERS, default=None,
                         help="shuffle (the default), or newest or oldest added first; "
                              "newest for --source new")
-    parser.add_argument("--source", choices=deck.SOURCES, default=None,
-                        help="new: only tracks added in the last swipe.new_days days (U1068)")
+    where.add_argument("--source", choices=deck.SOURCES, default=None,
+                       help="new: only tracks added in the last swipe.new_days days (U1068)")
     parser.set_defaults(_handler=deal)
 
 
@@ -306,14 +307,9 @@ def deal_items(
     first unless ``order`` names another; with no ``order`` any other deal shuffles."""
     from cratekit.write.collection_export import day_added
 
+    # The verb's parser and the service's route refuse both before this.
     if source is not None and (source not in deck.SOURCES or playlist is not None):
-        raise refuse(
-            "swipe-source-invalid",
-            f"a deal names one of {', '.join(deck.SOURCES)} as its source, with no playlist,"
-            f" not {source!r}" + (f" with playlist {playlist!r}" if playlist is not None else ""),
-            steps=("deal from a playlist or from New downloads, not both",),
-            origin=_ORIGIN, detail={"source": source, "playlist": playlist},
-        )
+        raise ValueError(f"a deal names a source of {deck.SOURCES} or a playlist, not {source!r} and {playlist!r}")
     if order is None:
         order = deck.NEWEST if source == deck.NEW else deck.SHUFFLE
     since = new_since(cfg, today) if source == deck.NEW else None

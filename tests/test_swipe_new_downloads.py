@@ -207,3 +207,10 @@ def test_new_downloads_counts_from_the_macs_date(library):  # noqa: F811 - the f
     _set_added("2", "2026-11-02")
     cfg = config.load()
     assert deal_cli.new_downloads(cfg, TODAY) == {"days": 30, "since": "2026-11-03", "count": 1}
+
+
+def test_deal_items_refuses_a_source_beside_a_playlist_or_an_unknown_one(library):  # noqa: F811 - the fixture imported above
+    cfg = config.load()
+    for source, playlist in (("new", "21"), ("old", None)):
+        with pytest.raises(ValueError, match="source"):
+            deal_cli.deal_items(cfg, "phone-a", count=1, playlist=playlist, seed=1, source=source)
