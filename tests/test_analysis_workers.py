@@ -1423,6 +1423,10 @@ def test_calibrate_fits_the_energy_reference_over_a_folder_and_writes_it(
     assert checks["calibrate.vocals"]["status"] == "skipped", (
         "no file carries a vocal score yet, so there is no distribution to cut"
     )
+    said = checks["calibrate.vocals"]["detail"]
+    # U974: the run scores no vocals, so the remedy is the hand verb or the flag, never the run.
+    assert "crate analyze vocals" in said and "--vocal-cut" in said
+    assert "crate analyze run" not in said
     assert envelope["data"]["summary"] == {
         "folder": str(folder), "calibrated": True, "tracks": 12,
         "recursive": False, "sampled": 12,

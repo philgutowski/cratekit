@@ -33,8 +33,8 @@ _ORIGIN = ("vocals", "cli")
 #: queued nothing (U181).
 NONE_UNSCORED = "none-unscored"
 
-#: The flag that queues only the files carrying no vocal level, which
-#: ``analyze run`` never scores (U974).
+#: The flag that queues only the files ``analyze run`` measured that carry no
+#: vocal level (U181); since U974 the run scores none, so that is every one.
 UNSCORED = "--unscored"
 
 

@@ -343,8 +343,8 @@ UNFILED = "unfiled"
 #: calibrated library; :func:`bridge_vox_fact` says the rest.
 BRIDGE_VOX_NONE = "not written, the xml bridge carries no My Tag"
 BRIDGE_VOX_OWED = (
-    f"{BRIDGE_VOX_NONE}; once rekordbox has imported the batch, run crate metadata "
-    f"mytags-vocals --apply to tag its vocal tracks"
+    f"{BRIDGE_VOX_NONE}; {native.VOCAL_LEVELS_LATER}, with the vox My Tag, once "
+    f"rekordbox has imported and analysed the batch"
 )
 
 

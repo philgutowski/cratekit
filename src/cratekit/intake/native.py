@@ -87,22 +87,33 @@ ANALYZE = "Analyze"
 #: Why a playlist member is not in its INBOX playlist when its file made no row (U128).
 NOT_LANDED = "its file did not land"
 
+#: Where a row's vocal level comes from since U974, a sync pass scoring none:
+#: said by every reason below and by the landing's own line.
+VOCAL_LEVELS_LATER = (
+    "vocal levels come from rekordbox through crate analyze adopt after the visit"
+)
+
 #: Why a landing plans no vox My Tag (U127): with no calibration there is no
 #: cut, and the default cut would file a vocal sub the derivation never would.
+#: Adopt holds rekordbox's level to rekordbox's own cut, which needs none.
 VOX_UNCALIBRATED = (
-    "the library has no vocal calibration, so no score can be read against a cut; "
-    "run crate analyze calibrate and then crate metadata mytags-vocals --apply"
+    "the library has no vocal calibration, so no level a file carries can be read "
+    f"against the model's cut; {VOCAL_LEVELS_LATER}, with the vox My Tag at "
+    "rekordbox's cut, and a level scored by hand is tagged by crate analyze "
+    "calibrate and then crate metadata mytags-vocals --apply"
 )
 #: No My Tag category for the writer to copy a row's shape from.
 VOX_NO_CATEGORY = (
     "the library holds no My Tag category to copy a new one's shape from, so the "
-    "Vocals category cannot be made; make any My Tag in rekordbox and then run "
-    "crate metadata mytags-vocals --apply"
+    "Vocals category cannot be made; make any My Tag in rekordbox, and then "
+    f"{VOCAL_LEVELS_LATER}, with the vox My Tag"
 )
 #: The calibration is there and cannot be read.
 VOX_UNREADABLE = (
-    "the vocal calibration could not be read ({why}), so no score can be read against "
-    "a cut; run crate analyze calibrate again and then crate metadata mytags-vocals --apply"
+    "the vocal calibration could not be read ({why}), so no level a file carries "
+    f"can be read against the model's cut; {VOCAL_LEVELS_LATER}, with the vox My "
+    "Tag at rekordbox's cut, and a level scored by hand is tagged by crate analyze "
+    "calibrate again and then crate metadata mytags-vocals --apply"
 )
 
 #: The My Tag every added row whose drift reads variable gets (U157), so Analyze

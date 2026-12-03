@@ -215,7 +215,14 @@ def test_one_file_becomes_one_row_and_one_playlist_under_the_adopted_root(
         "action": land_cli.PLAYLIST, "playlist": path.stem, "id": str(playlist_id), "tree": INTAKE,
         "session": playlist["session"],
     }
-    assert acted["data"]["totals"] == {"count": 1, "added": 1, "already present": 0, "memberships": 1}
+    assert acted["data"]["totals"] == {
+        "count": 1, "added": 1, "already present": 0, "memberships": 1,
+        # U974: a blocked tag reads no level, and still says where the level comes from.
+        land_cli.VOCAL_LEVELS_TOTAL: (
+            "1 added row(s) get no vox My Tag at this landing, since "
+            "vocal levels come from rekordbox through crate analyze adopt after the visit"
+        ),
+    }
     # U127: uncalibrated, the row joins with no vox My Tag and the second warning says why.
     warning, vox = acted["warnings"]
     assert warning["code"] == land_cli.AWAITING_ANALYSIS

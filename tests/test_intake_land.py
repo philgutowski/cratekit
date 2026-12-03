@@ -196,7 +196,7 @@ def test_the_first_run_stops_at_the_gate_and_an_abort_moves_nothing(
     refused = _drove(_land(export, "--name", BATCH), ExitCode.DECISION_REQUIRED)
     shown = refused["cause"]["detail"]["shown"]
     assert shown["vox My Tag"] == land_cli.BRIDGE_VOX_OWED
-    assert "crate metadata mytags-vocals --apply" in shown["vox My Tag"]
+    assert "crate analyze adopt after the visit" in shown["vox My Tag"], "U974"
 
 
 def test_an_answered_run_lands_with_an_import_blocking_nothing(cfg, silence, export, monkeypatch):

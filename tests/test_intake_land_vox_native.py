@@ -258,6 +258,12 @@ def test_a_tag_that_cannot_be_written_tags_nothing_says_why_and_lands_the_batch(
         land_cli.AWAITING_ANALYSIS, land_cli.VOX_NOT_WRITTEN,
     ]
     assert said in acted["warnings"][1]["message"]
+    # U974: no reason sends a person to score with the model before the visit, and
+    # the gate line and the applied total each say where the level comes from.
+    shown = refused["cause"]["detail"]["shown"]["vox My Tag"]
+    assert land_cli.VOCAL_LEVELS_LATER in shown
+    assert land_cli.VOCAL_LEVELS_LATER in acted["data"]["totals"][land_cli.VOCAL_LEVELS_TOTAL]
+    assert "analyze run" not in shown and "analyze vocals" not in shown
 
 
 def test_a_tag_written_under_a_removed_category_is_said_and_never_counted(calibrated, silence):

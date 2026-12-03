@@ -1159,7 +1159,12 @@ the audio is written: no tempo, grid, key or waveform. Files go straight to
 `Music/<processed folder>/<year>/<MM_DD_YY subject>` (`Processed_Tracks` by
 default), so no shelve follows. A row whose tempo moves (drift from `analyze
 run` at or over `analysis.drift_cut`, 1.5 by default) carries the `dyn` My
-Tag.
+Tag. A row whose file carries a vocal level (one scored by hand with `analyze
+vocals`) carries the `vox` My Tag when the level clears its detector's cut; a
+sync pass scores no vocals (U974), so most rows land with no level and no
+`vox`, and the gate's `vox My Tag` line and the applied answer's `vocal levels`
+total each say so in one line: vocal levels come from rekordbox through `crate
+analyze adopt` after the visit. Neither is a warning.
 
 - `--rehearse` copies the database and library state to a scratch folder,
   applies the landing to the copy over clones of the staged files, reports the
@@ -2945,8 +2950,9 @@ crate metadata mytags-vocals [--apply]
   file carrying the mark, or a name carrying a head (what a run before U343
   left), so a file measured before or since is never measured again. A
   track's vocal level comes from rekordbox after the visit, through `analyze
-  adopt`; by hand, `analyze vocals --unscored` scores the files that carry no
-  `voxlevel` with the model and names it in `voxdetector`; a file `analyze adopt` stamped keeps a name with no head and
+  adopt`. By hand, `analyze vocals` scores a folder with the model and names
+  it in `voxdetector`, and `analyze vocals --unscored` scores only the files
+  `analyze run` measured that carry no `voxlevel`; a file `analyze adopt` stamped keeps a name with no head and
   is skipped by its mark. `analyze restamp` writes the energy tag alone. A
   level you chose on the phone (U1024) carries a hand mark, and neither writes
   over it: `analyze run` writes the rest, `analyze restamp` reports the file

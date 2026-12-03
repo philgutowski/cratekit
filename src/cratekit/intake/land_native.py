@@ -65,9 +65,7 @@ VOX_NOT_WRITTEN = "vox-not-written"
 #: Where a row landed with no vocal level gets one (U974), said once on the gate
 #: screen and once on the applied envelope, never as a warning: a sync pass runs
 #: no vocal model, so every batch lands so.
-VOCAL_LEVELS_LATER = (
-    "vocal levels come from rekordbox through crate analyze adopt after the visit"
-)
+VOCAL_LEVELS_LATER = native.VOCAL_LEVELS_LATER
 #: The applied envelope's total that says it.
 VOCAL_LEVELS_TOTAL = "vocal levels"
 
@@ -351,9 +349,17 @@ def unlevelled(count: int) -> str:
 
 
 def with_vocal_levels(totals: dict[str, Any], collection: native.NativeLanded) -> dict[str, Any]:
-    """The applied totals, saying where the rows landed with no level get one (U974)."""
+    """The applied totals, saying where the rows landed with no level get one (U974).
+
+    A BLOCKED TAG READS NO LEVEL, so its rows are said as unread, never as unscored.
+    """
     if collection.vox_unscored:
         totals[VOCAL_LEVELS_TOTAL] = unlevelled(len(collection.vox_unscored))
+    elif collection.vox_blocked and collection.added:
+        totals[VOCAL_LEVELS_TOTAL] = (
+            f"{len(collection.added)} added row(s) get no vox My Tag at this landing, "
+            f"since {VOCAL_LEVELS_LATER}"
+        )
     return totals
 
 

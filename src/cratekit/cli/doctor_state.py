@@ -628,7 +628,8 @@ def _is_release(version: str) -> bool:
 #: The extra that carries the vocal model, as ``pyproject.toml`` names it.
 VOCALS_EXTRA = "vocals"
 
-#: Where a track's vocal level comes from since U974, as the landing says it.
+#: Where a track's vocal level comes from since U974, spelled as the landing's
+#: ``intake.native.VOCAL_LEVELS_LATER``; a test holds the two equal.
 _LEVELS_LATER = "vocal levels come from rekordbox through crate analyze adopt after the visit"
 
 

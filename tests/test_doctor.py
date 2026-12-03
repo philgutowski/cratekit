@@ -5431,6 +5431,12 @@ def test_a_copy_whose_vocal_model_can_score_is_ok():
     assert "crate analyze vocals can run" in finding.detail
 
 
+def test_doctor_says_where_levels_come_from_as_the_landing_says_it():
+    from cratekit.intake import native
+
+    assert doctor_state._LEVELS_LATER == native.VOCAL_LEVELS_LATER
+
+
 def test_a_model_that_cannot_load_says_the_hand_verb_cannot_run_and_the_pass_does_not_need_it():
     """U974: the row is about ``analyze vocals``, never about what a pass lands."""
     finding = _extras_finding(("files", "the label table is not at the path"))
