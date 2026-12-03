@@ -801,7 +801,7 @@ unattended run needs, each a refusal before any provider call:
   every five seconds for up to two minutes. If any host still does not answer
   it refuses with `night_refusal` `offline`, before the staging lock and
   before the night's budget is opened, and its line, `--last`, doctor and the
-  menu bar app say `no internet at 03:17, nothing tried`. That is not a failed
+  menu bar app say `no internet at 03:17, no calls`. That is not a failed
   pass: the next firing runs as usual, and a pass waiting or still to
   continue is kept.
 - It refuses while rekordbox or `rekordboxAgent` is up, while any job has a

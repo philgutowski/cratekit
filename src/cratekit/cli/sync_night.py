@@ -661,10 +661,11 @@ def _refused(
         line_head = "refused"
     step = cause.remediation.steps[0] if cause.remediation.steps else None
     if (cause.detail or {}).get(REFUSAL_KEY) == OFFLINE:
-        # Plain words first, the clause the menu bar app shows as the cause (U1069).
+        # Plain words first, the clause the menu bar app shows as the cause, short
+        # enough that its title is never cut (U1069).
         line = (
             f"night of {firing.night}: refused: no internet at "
-            f"{_local_time(_clock())}, nothing tried; {cause.message}"
+            f"{_local_time(_clock())}, no calls; {cause.message}"
         )
     else:
         line = f"night of {firing.night}: {line_head}: {cause.message}"

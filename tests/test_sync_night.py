@@ -1156,7 +1156,7 @@ def test_offline_throughout_refuses_after_the_wait_and_opens_and_holds_nothing(
     record = _status()
     assert record["outcome"] == sync_night.REFUSED
     at = NIGHT_AT.astimezone().strftime("%H:%M")
-    assert f"no internet at {at}, nothing tried" in record["line"]
+    assert f"no internet at {at}, no calls" in record["line"]
     assert "no connection to the provider" in record["line"]
 
 
@@ -1220,7 +1220,7 @@ def test_a_probe_that_raises_reads_as_offline_never_a_crash(plain, one_pass, net
 def test_last_and_doctor_say_an_offline_night_in_plain_words(plain, one_pass, net):
     net()
     exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
-    words = f"no internet at {NIGHT_AT.astimezone().strftime('%H:%M')}, nothing tried"
+    words = f"no internet at {NIGHT_AT.astimezone().strftime('%H:%M')}, no calls"
 
     last = exited(drive(["sync", "night", "--last"]))
 
@@ -1268,9 +1268,34 @@ def test_an_offline_lines_first_clause_ends_in_the_plain_words_the_menu_shows(
     """The app's ``MenuSummary.plainNight`` shows the first clause's last ``": "`` part."""
     net()
     exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
-    words = f"no internet at {NIGHT_AT.astimezone().strftime('%H:%M')}, nothing tried"
+    words = f"no internet at {NIGHT_AT.astimezone().strftime('%H:%M')}, no calls"
 
     clause = _status()["line"].split(";", 1)[0]
 
     assert clause.split(": ")[-1] == words
     assert not set("()'\"`[]{}=") & set(words) and "crate " not in words
+
+
+def test_the_menu_titles_an_offline_night_whole(plain, one_pass, net):
+    """``MenuSummary.nightAction`` clips ``Night pass was refused: `` and the cause at 56."""
+    net()
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+    cause = _status()["line"].split(";", 1)[0].split(": ")[-1]
+
+    assert len(f"Night pass was refused: {cause}") <= 56
+
+
+def test_the_offline_words_name_the_macs_own_clock(plain, one_pass, net, monkeypatch):
+    import time
+
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
+    time.tzset()
+    try:
+        net()
+        exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+        line = _status()["line"]
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    # 03:00 UTC on 2026-11-22 is 19:00 the evening before on the Pacific coast.
+    assert "no internet at 19:00, no calls" in line

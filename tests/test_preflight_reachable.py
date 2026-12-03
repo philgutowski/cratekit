@@ -81,3 +81,21 @@ def test_the_real_probe_reads_a_name_that_does_not_resolve_as_down(monkeypatch):
 
 def test_the_wait_is_about_two_minutes():
     assert 60 <= preflight.REACH_WAIT_SECONDS <= 180
+
+
+def test_the_last_pause_ends_at_the_wait_never_past_it():
+    clock = Clock()
+    assert _check(lambda host: False, clock, wait=12.0) == ("a", "b")
+    assert clock.now == 12.0
+
+
+def test_the_real_probe_bounds_its_connect_by_its_timeout(monkeypatch):
+    seen: list[float] = []
+
+    def refused(address, timeout):
+        seen.append(timeout)
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(socket, "create_connection", refused)
+    assert REAL_CONNECTS("auth.example") is False
+    assert seen == [preflight.REACH_PROBE_SECONDS]
