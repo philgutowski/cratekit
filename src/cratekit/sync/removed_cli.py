@@ -494,8 +494,6 @@ def sync_removed(ctx) -> Envelope:
         plan = removed.plan_removed(
             cfg,
             db,
-            declared=declared,
-            registry=registry,
             records=records,
             found=found,
             reads=reads,

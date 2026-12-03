@@ -128,6 +128,9 @@ from cratekit.core.config_schema import (
     DEFAULT_INTAKE_STALE_DAYS as DEFAULT_INTAKE_STALE_DAYS,
 )
 from cratekit.core.config_schema import (
+    DEFAULT_KEEP_FOLDERS as DEFAULT_KEEP_FOLDERS,
+)
+from cratekit.core.config_schema import (
     DEFAULT_LABEL_OFFER as DEFAULT_LABEL_OFFER,
 )
 from cratekit.core.config_schema import (
@@ -177,6 +180,9 @@ from cratekit.core.config_schema import (
 )
 from cratekit.core.config_schema import (
     DEFAULT_TEMPO_FLOOR as DEFAULT_TEMPO_FLOOR,
+)
+from cratekit.core.config_schema import (
+    KEEP_FOLDERS_KEY as KEEP_FOLDERS_KEY,
 )
 from cratekit.core.config_schema import (
     MAX_EXPORT_STALE_DAYS as MAX_EXPORT_STALE_DAYS,
@@ -408,6 +414,11 @@ def from_dict(data: Mapping, *, path: Path | None = None) -> Config:
                     volume_id=entry.get(PREFIX_VOLUME_IDENTITY_KEY),
                 )
                 for entry in prefix_raw
+            ),
+            # U1059. Held as a tuple so the frozen config stays hashable.
+            "keep_folders": (
+                tuple(str(one) for one in library_raw["keep_folders"])
+                if library_raw.get("keep_folders") is not None else None
             ),
         },
     )

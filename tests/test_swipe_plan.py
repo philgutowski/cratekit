@@ -1,9 +1,11 @@
-"""U990: ``crate swipe plan`` offers a disliked track for removal unless a playlist made by hand holds it.
+"""U990, U1059: ``crate swipe plan`` offers a disliked track for removal unless a playlist
+under a keep folder holds it.
 
 Driven on the genre favourites suite's disposable database with the routing
 tree cut over, so a row sits in genre folders, their Favorites, All Favorites
-and its month as Cratekit files them, beside playlists a person made. The plan
-writes nothing. D1 applies."""
+and its month as Cratekit files them, beside playlists a person made and the
+four keep folders every disposable database carries. The plan writes nothing.
+D1 applies."""
 
 from __future__ import annotations
 
@@ -12,20 +14,18 @@ import json
 import socket
 import sqlite3
 from contextlib import closing
-from datetime import date
 from types import MappingProxyType
 
 import pytest
 
-from cratekit.core import config, rb_writer, session, tree_registry
+from cratekit.core import config, rb_writer
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.favorites import placement
-from cratekit.intake import ingest
-from cratekit.swipe import answers, plan, store
-from cratekit.sync import removed, twins
+from cratekit.swipe import answers, plan, rules, store
+from cratekit.sync import removed
 from tests.cli_drive import drive
-from tests.test_genre_favorites import DECLARED, DEEP, FAVORITES, SOURCE, TREE, _closed
+from tests.test_config import valid_data
+from tests.test_genre_favorites import DECLARED, DEEP, _closed
 from tests.test_genre_favorites import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_genre_favorites import (
     _release_process_locks as _release_process_locks,  # noqa: PLC0414
@@ -35,6 +35,7 @@ from tests.test_genre_favorites import db as db  # noqa: PLC0414
 from tests.test_genre_favorites import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_genre_favorites import library as library  # noqa: PLC0414
 from tests.test_genre_favorites import tree as tree  # noqa: PLC0414
+from tests.test_rb_writer_db import KEEP_FOLDER_IDS
 
 ACCOUNT = "acct-1"
 
@@ -75,11 +76,14 @@ def _dislike(cfg, content_id: str, *, arrival: int = 1, title: str | None = None
     )
 
 
-def _plan(tree, *dislikes, records=(), registry=None):
-    return plan.plan_swipe(
-        tree.cfg, tree.db, declared=DECLARED, registry=tree.registry if registry is None else registry,
-        records=records, dislikes=dislikes,
-    )
+def _plan(tree, *dislikes, keep=None):
+    """The plan, ``keep`` the keep folders when the test sets them."""
+    cfg = tree.cfg if keep is None else _keeping(tree.cfg, *keep)
+    return plan.plan_swipe(cfg, tree.db, dislikes=dislikes)
+
+
+def _keeping(cfg, *folders):
+    return dataclasses.replace(cfg, library=dataclasses.replace(cfg.library, keep_folders=folders))
 
 
 def _one(tree, content_id: str = "1", **kwargs) -> plan.Planned:
@@ -95,45 +99,31 @@ def _hand_made(db, name: str, *members: str, parent=None):
     return row
 
 
-def _month(tree, source, name: str, *members: str):
-    folder = tree.db.get_playlist(ID=str(source.ParentID))
-    return _hand_made(tree.db, name, *members, parent=folder)
-
-
 def _sql(cfg, statement: str, *params) -> None:
     with closing(sqlite3.connect(cfg.library.db_path)) as conn:
         conn.execute(statement, params)
         conn.commit()
 
 
-def _landing(twin_id: str) -> session.SessionRecord:
-    """A closed landing that recorded ``twin_id`` as the twin of an account playlist."""
-    return session.SessionRecord(
-        session_id="landing-1", workflow=ingest.INTAKE_WORKFLOW, started="2026-11-01T10:00:00Z",
-        state=session.SessionState.CLOSED,
-        detail={twins.RECORD_KEY: [{"id": twin_id, "account": ACCOUNT}]},
-    )
+def _keep_folder(db, name: str):
+    """One of the four keep folders the disposable database carries at its root."""
+    return db.get_playlist(ID={folder: node for node, folder in KEEP_FOLDER_IDS.items()}[name])
 
 
-def _placed(*months, created=None) -> session.SessionRecord:
-    """A closed backfill that recorded placing into ``months``, each a playlist row, made unless ``created`` says."""
-    names = [str(row.Name) for row in months]
-    return session.SessionRecord(
-        session_id="placed-1", workflow="favorites-backfill", started="2026-11-01T10:00:00Z",
-        state=session.SessionState.CLOSED,
-        detail={placement.PLACED_KEY: {
-            "months": [{"name": str(row.Name), "id": str(row.ID), "added": 1} for row in months],
-            "created": names if created is None else list(created),
-        }},
-    )
+def _kept_by(db, name: str, *members: str):
+    """A playlist made by hand under GIG READY, so it keeps its rows."""
+    return _hand_made(db, name, *members, parent=_keep_folder(db, "GIG READY"))
 
 
-def _root_source(db, *members: str):
-    """All Favorites at the playlist root, outside any folder."""
-    return _hand_made(db, SOURCE, *members)
+def _nested(db, path: tuple[str, ...], name: str, *members: str, under=None):
+    """A playlist made by hand at the end of ``path``, each folder made at the root or ``under``."""
+    parent = under
+    for folder in path:
+        parent = db.create_playlist_folder(folder, parent=parent)
+    return _hand_made(db, name, *members, parent=parent)
 
 
-# The kept reasons and the offer
+# The keep folders (U1059)
 
 
 def test_a_row_only_in_its_genre_folder_is_offered(tree):
@@ -142,148 +132,119 @@ def test_a_row_only_in_its_genre_folder_is_offered(tree):
     assert (answered.answer, answered.why, answered.kept_by) == (plan.OFFERED, "", ())
 
 
-def test_a_row_also_in_a_hand_made_playlist_is_kept_and_the_playlist_named(tree, db):
+def test_a_row_also_in_a_playlist_under_a_keep_folder_is_kept_and_the_playlist_named(tree, db):
     tree.playlist(DEEP, "Med", "1")
-    _hand_made(db, "Warmup", "1")
+    _hand_made(db, "Warmup", "1", parent=_keep_folder(db, "WIP"))
     answered = _one(tree)
     assert (answered.answer, answered.why, answered.kept_by) == (plan.KEPT, plan.IN_YOURS, ("Warmup",))
 
 
-def test_a_favourite_in_all_favorites_its_month_and_genre_favorites_only_is_offered(tree):
+#: Every place outside a keep folder a row can sit in, by folder path and playlist name.
+ELSEWHERE = {
+    "INBOX": (("INBOX",), "Sunset 2026-11-01"),
+    "genre Favorites": (("BY GENRE + ENERGY", "Deep House"), "Favorites"),
+    "INSPIRATION": (("INSPIRATION",), "Late night"),
+    "a label year playlist": (("Record Labels", "Defected"), "Defected 2025"),
+    "MOODS": (("MOODS",), "Rainy"),
+    "TOOLBOX": (("TOOLBOX",), "Edits"),
+    "Genre Trivia!": (("Genre Trivia!",), "Speaker Tests"),
+    "Custom Playlists 2026": (("Custom Playlists 2026",), "Summer"),
+    "a root playlist": ((), "Warmup"),
+    "Liked": ((), "Liked"),
+    "Disliked": ((), "Disliked"),
+    "All Favorites": ((), "All Favorites"),
+}
+
+
+@pytest.mark.parametrize("where", sorted(ELSEWHERE))
+def test_a_row_held_only_outside_the_keep_folders_is_offered(tree, db, where):
+    path, name = ELSEWHERE[where]
+    _nested(db, path, name, "1")
+    answered = _one(tree)
+    assert (answered.answer, answered.kept_by) == (plan.OFFERED, ())
+    assert answered.held_in
+
+
+def test_a_playlist_two_levels_under_gig_ready_keeps_and_is_named_alone(tree, db):
+    _nested(db, ("2026", "Sets"), "Closing", "1", under=_keep_folder(db, "GIG READY"))
+    _nested(db, ("INSPIRATION",), "Late night", "1")
+    answered = _one(tree)
+    assert (answered.answer, answered.why, answered.kept_by) == (plan.KEPT, plan.IN_YOURS, ("Closing",))
+
+
+def test_a_playlist_under_bandcamp_purchases_or_archive_keeps(tree, db):
+    _hand_made(db, "2026-11", "1", parent=_keep_folder(db, "Bandcamp Purchases"))
+    _hand_made(db, "Old Sets", "2", parent=_keep_folder(db, "ARCHIVE"))
+    assert _one(tree).kept_by == ("2026-11",)
+    assert _one(tree, "2").kept_by == ("Old Sets",)
+
+
+def test_a_keep_folder_that_is_a_playlist_at_the_root_keeps_its_own_rows(tree, db):
+    _hand_made(db, "Purchased", "1")
+    answered = _plan(tree, _dislike(tree.cfg, "1"), keep=("Purchased",)).answers[0]
+    assert (answered.answer, answered.kept_by) == (plan.KEPT, ("Purchased",))
+
+
+def test_the_setting_at_one_folder_keeps_only_that_folder(tree, db):
+    _hand_made(db, "Warmup", "1", parent=_keep_folder(db, "GIG READY"))
+    _hand_made(db, "Old Sets", "2", parent=_keep_folder(db, "ARCHIVE"))
+    only = _plan(tree, _dislike(tree.cfg, "1"), _dislike(tree.cfg, "2", arrival=2), keep=("ARCHIVE",))
+    assert [(one.answer, one.kept_by) for one in only.answers] == [
+        (plan.OFFERED, ()), (plan.KEPT, ("Old Sets",)),
+    ]
+
+
+def test_a_keep_folder_is_named_as_written_and_only_at_the_root(tree, db):
+    _hand_made(db, "Warmup", "1", parent=_keep_folder(db, "WIP"))
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"), keep=("wip",))
+    assert caught.value.cause.detail == {"folder": "wip", "found": 0}
+    _nested(db, ("INSPIRATION", "Nested"), "Mine", "1")
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"), keep=("Nested",))
+    assert caught.value.cause.detail == {"folder": "Nested", "found": 0}
+
+
+@pytest.mark.parametrize("found", [0, 2])
+def test_a_keep_folder_missing_or_doubled_refuses_with_nothing_offered(tree, db, found):
     tree.playlist(DEEP, "Med", "1")
-    tree.playlist(DEEP, FAVORITES.display, "1")
-    source = tree.source("1")
-    made = (_month(tree, source, "2026-11", "1"), _month(tree, source, "Undated", "1"),
-            _month(tree, source, "2025-Q3", "1"))
-    assert _one(tree, records=(_placed(*made),)).answer == plan.OFFERED
+    if found:
+        db.create_playlist_folder("GIG READY")
+    keep = ("WIP", "GIG READY") if found else ("WIP", "Sets To Play")
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"), keep=keep)
+    cause = caught.value.cause
+    assert cause.reason == removed.KEEP_UNRESOLVED == "keep-folder-unresolved"
+    assert cause.detail == {"folder": keep[1], "found": found}
+    assert repr(keep[1]) in cause.message
 
 
-# R-2239: a dated name alone proves nothing; only a recorded making does
+def test_a_keep_folder_marked_removed_is_not_found(tree, db):
+    folder = _keep_folder(db, "WIP")
+    folder.rb_local_deleted = 1
+    db.session.commit()
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"))
+    assert caught.value.cause.detail == {"folder": "WIP", "found": 0}
 
 
-@pytest.mark.parametrize("name", ["2019-06", "Undated", "2019-Q2"])
-def test_a_hand_made_dated_playlist_beside_a_folder_all_favorites_keeps(tree, name):
-    tree.playlist(DEEP, FAVORITES.display, "1")
-    source = tree.source("1")
-    _month(tree, source, name, "1")
-    answered = _one(tree)
-    assert (answered.answer, answered.why, answered.kept_by) == (plan.KEPT, plan.IN_YOURS, (name,))
-
-
-@pytest.mark.parametrize("name", ["2019-06", "Undated", "2019-Q2"])
-def test_a_hand_made_dated_playlist_beside_a_root_all_favorites_keeps(tree, db, name):
-    _root_source(db, "1")
-    _hand_made(db, name, "1")
-    answered = _one(tree)
-    assert (answered.answer, answered.kept_by) == (plan.KEPT, (name,))
-
-
-@pytest.mark.parametrize("name", ["2019-06", "Undated", "2019-Q2"])
-def test_a_dated_playlist_a_placement_made_at_the_root_keeps_nothing(tree, db, name):
-    _root_source(db, "1")
-    made = _hand_made(db, name, "1")
-    assert _one(tree, records=(_placed(made),)).answer == plan.OFFERED
-
-
-def test_a_month_a_placement_filed_into_but_did_not_make_keeps(tree):
-    source = tree.source("1")
-    found = _month(tree, source, "2019-06", "1")
-    answered = _one(tree, records=(_placed(found, created=()),))
-    assert (answered.answer, answered.kept_by) == (plan.KEPT, ("2019-06",))
-
-
-def test_a_recorded_month_keeps_nothing_only_for_its_own_row(tree):
-    """A month recorded made in one record does not vouch for a twin of its name elsewhere."""
-    source = tree.source("1", "2")
-    made = _month(tree, source, "2026-11", "1")
-    _hand_made(tree.db, "2026-11", "2")
-    assert _one(tree, records=(_placed(made),)).answer == plan.OFFERED
-    assert _one(tree, "2", records=(_placed(made),)).answer == plan.KEPT
-
-
-@pytest.mark.parametrize("detail", [
-    {},
-    {placement.PLACED_KEY: "not a mapping"},
-    {placement.PLACED_KEY: {"months": [{"name": "2019-06", "id": "9"}]}},
-    {placement.PLACED_KEY: {"created": ["2019-06"], "months": "nine"}},
-    {placement.PLACED_KEY: {"created": ["2019-06"], "months": ["nine", {"name": "2019-06"}]}},
-    {placement.PLACED_KEY: {"created": "2019-06", "months": [{"name": "2", "id": "9"}]}},
-])
-def test_a_placement_record_that_cannot_be_read_names_nothing(detail):
-    record = session.SessionRecord(
-        session_id="s", workflow="w", started="2026-11-01T10:00:00Z",
-        state=session.SessionState.CLOSED, detail=detail,
+def test_a_marked_dislike_never_reads_the_keep_folders(tree):
+    """The cap's mark still marks, and asks nothing of a missing keep folder."""
+    planned = plan.plan_swipe(
+        _keeping(tree.cfg, "Sets To Play"), tree.db, dislikes=(_dislike(tree.cfg, "1"),),
+        context=rules.Context(settings=rules.Settings(dislike=rules.MARK)),
     )
-    assert plan.recorded_months((record,)) == frozenset()
+    assert [one.answer for one in planned.answers] == [plan.MARKED]
 
 
-def test_recorded_months_reads_only_the_made_ones_by_row():
-    record = session.SessionRecord(
-        session_id="s", workflow="w", started="2026-11-01T10:00:00Z",
-        state=session.SessionState.CLOSED,
-        detail={placement.PLACED_KEY: {"created": ["2019-06"], "months": [
-            {"name": "2019-06", "id": "9", "added": 1}, {"name": "2019-07", "id": "10", "added": 1},
-        ]}},
-    )
-    assert plan.recorded_months((record,)) == frozenset({"9"})
-
-
-def test_a_favourite_also_in_a_hand_made_playlist_is_kept(tree, db):
-    tree.playlist(DEEP, FAVORITES.display, "1")
-    source = tree.source("1")
-    made = _month(tree, source, "2026-11", "1")
-    _hand_made(db, "Sunday", "1")
-    answered = _one(tree, records=(_placed(made),))
-    assert (answered.answer, answered.kept_by) == (plan.KEPT, ("Sunday",))
-
-
-def test_a_playlist_beside_all_favorites_that_is_not_dated_is_a_persons(tree):
-    source = tree.source("1")
-    _month(tree, source, "Best of", "1")
-    answered = _one(tree)
-    assert (answered.answer, answered.kept_by) == (plan.KEPT, ("Best of",))
-
-
-def test_a_favourites_home_that_cannot_be_resolved_names_nothing(tree, db):
-    """Two playlists of the source's name: neither is Cratekit's, so both keep the row."""
-    tree.source("1")
-    tree.source("1")
-    answered = _one(tree)
-    assert (answered.answer, answered.kept_by) == (plan.KEPT, (FAVORITES.signal_playlist,))
-
-
-def test_a_row_in_a_recorded_twin_only_is_offered_and_an_unrecorded_copy_keeps(tree, db):
-    twin = _hand_made(db, "Account Copy", "1")
-    assert _one(tree, records=(_landing(str(twin.ID)),)).answer == plan.OFFERED
-    answered = _one(tree)
-    assert (answered.answer, answered.kept_by) == (plan.KEPT, ("Account Copy",))
-
-
-def test_a_row_in_a_label_year_playlist_is_kept(tree, db):
-    """R-1823: a label year playlist is not yet told from a person's."""
-    labels = db.create_playlist_folder("Labels")
-    _hand_made(db, "Defected 2025", "1", parent=labels)
-    answered = _one(tree)
-    assert (answered.answer, answered.kept_by) == (plan.KEPT, ("Defected 2025",))
-
-
-def test_a_routing_tree_on_the_bridge_keeps_the_row(tree):
+def test_the_digest_moves_when_the_setting_moves(tree, db):
     tree.playlist(DEEP, "Med", "1")
-    bridge = tree_registry.Registry((
-        tree_registry.TreeRecord(tree_id=TREE, mode=tree_registry.Mode.XML),
-    ))
-    answered = _one(tree, registry=bridge)
-    assert (answered.answer, answered.kept_by) == (plan.KEPT, ("Med",))
-
-
-def test_a_routing_root_that_is_gone_keeps_the_row(tree):
-    tree.playlist(DEEP, "Med", "1")
-    moved = tree_registry.Registry((
-        tree_registry.TreeRecord(
-            tree_id=TREE, mode=tree_registry.Mode.DATABASE, cutover_on=date(2026, 10, 9),
-            root_id="999999", source=tree_registry.DerivationSource.TAXONOMY),
-    ))
-    assert _one(tree, registry=moved).answer == plan.KEPT
+    shipped = _plan(tree, _dislike(tree.cfg, "1"))
+    narrowed = _plan(tree, _dislike(tree.cfg, "1"), keep=("ARCHIVE", "WIP"))
+    assert shipped.keep == config.DEFAULT_KEEP_FOLDERS and narrowed.keep == ("ARCHIVE", "WIP")
+    assert [one.identity() for one in shipped.answers] == [one.identity() for one in narrowed.answers]
+    assert shipped.digest != narrowed.digest
+    assert plan.identity(narrowed)["keep"] == ["ARCHIVE", "WIP"]
 
 
 def test_a_row_a_table_the_removal_never_measured_names_is_kept(tree, cfg):
@@ -306,7 +267,7 @@ def test_a_row_its_live_my_tag_link_alone_names_is_offered(tree, cfg):
 
 
 def test_a_playlist_marked_removed_keeps_nothing_and_a_missing_playlist_row_keeps(tree, db, cfg):
-    gone = _hand_made(db, "Old", "1")
+    gone = _hand_made(db, "Old", "1", parent=_keep_folder(db, "WIP"))
     gone.rb_local_deleted = 1
     db.session.commit()
     assert _one(tree).answer == plan.OFFERED
@@ -351,18 +312,12 @@ def test_a_row_whose_file_is_outside_the_library_is_left(tree, cfg):
     assert (answered.answer, answered.why) == (plan.LEFT, plan.NOT_ITS_FILE)
 
 
-def test_a_row_only_under_a_native_intake_root_is_offered(tree, db, cfg):
+def test_a_row_under_the_native_intake_root_or_the_bridge_is_offered_alike(tree, db):
+    """The tree a node sits in no longer matters: only a keep folder keeps (U1059)."""
     intake = rb_writer.ensure_folder(db, DECLARED.intake.display)
     db.session.commit()
     _hand_made(db, "Batch", "1", parent=intake)
-    both = tree_registry.Registry((
-        tree.registry.record(TREE),
-        tree_registry.TreeRecord(
-            tree_id=DECLARED.intake.id, mode=tree_registry.Mode.DATABASE, cutover_on=date(2026, 10, 9),
-            root_id=str(intake.ID), source=tree_registry.DerivationSource.TAXONOMY),
-    ))
-    assert _one(tree, registry=both).answer == plan.OFFERED
-    assert _one(tree).answer == plan.KEPT
+    assert _one(tree).answer == plan.OFFERED
 
 
 def test_a_row_whose_file_a_second_row_claims_is_left(tree, cfg):
@@ -523,7 +478,7 @@ def _database(cfg) -> bytes:
 def test_the_verb_answers_each_waiting_dislike_and_writes_nothing(tree, db, swipe_on, tmp_path, offline):
     cfg = swipe_on
     tree.playlist(DEEP, "Med", "1", "2", "3")
-    _hand_made(db, "Warmup", "2")
+    _hand_made(db, "Warmup", "2", parent=_keep_folder(db, "GIG READY"))
     _closed(db)
     code, out = drive(["swipe", "record", _batch(tmp_path, cfg, ("1", "dislike"), ("2", "dislike"),
                                                   ("3", "like"))])
@@ -558,8 +513,11 @@ def test_the_verb_with_nothing_waiting_says_so_and_opens_no_database(swipe_on, o
 
 
 def test_the_shared_kept_reason_reads_the_same_for_both_planners():
-    held_by = (("10", "Mine"), ("11", ""), ("12", "Cratekit's"), ("10", "Mine"))
-    assert removed.in_yours(held_by, frozenset({"12"})) == ("Mine", "11")
+    """A keep folder's node keeps by name, a row the table lacks keeps by id, every other keeps nothing."""
+    held_by = (("10", "Mine"), ("11", ""), ("12", "Cratekit's"), ("10", "Mine"), ("13", "Gone"))
+    keep = removed.Keeping(nodes=frozenset({"10"}), known=frozenset({"10", "11", "12"}))
+    assert removed.in_yours(held_by, keep) == ("Mine", "Gone")
+    assert removed.in_yours((("11", ""),), removed.Keeping(nodes=frozenset(), known=frozenset())) == ("11",)
 
 
 # ── several phones (U1058) ───────────────────────────────────────────────────
@@ -587,8 +545,7 @@ def test_two_waiting_dislikes_of_one_row_from_two_phones_plan_as_one_removal(tre
     assert plan.waiting_dislikes(history) == (second,)
     assert plan.joined_dislikes(history) == {2: (1,)}
     swiped = plan.plan_swipe(
-        tree.cfg, tree.db, declared=DECLARED, registry=tree.registry, records=(),
-        dislikes=plan.waiting_dislikes(history), joined=plan.joined_dislikes(history),
+        tree.cfg, tree.db, dislikes=plan.waiting_dislikes(history), joined=plan.joined_dislikes(history),
     )
     (one,) = swiped.answers
     assert (one.answer, one.arrival, one.joined) == (plan.OFFERED, 2, (1,))
@@ -612,8 +569,7 @@ def test_a_plan_with_no_joined_dislike_digests_as_it_did_before(tree):
     tree.playlist(DEEP, "Med", "1")
     dislike = _dislike(tree.cfg, "1")
     planned = plan.plan_swipe(
-        tree.cfg, tree.db, declared=DECLARED, registry=tree.registry, records=(),
-        dislikes=(dislike,), joined=plan.joined_dislikes((dislike,)),
+        tree.cfg, tree.db, dislikes=(dislike,), joined=plan.joined_dislikes((dislike,)),
     )
     assert set(planned.answers[0].identity()) == ONE_PHONE_FIELDS
     assert planned.digest == _plan(tree, dislike).digest
@@ -637,3 +593,24 @@ def test_a_dislike_from_another_phone_after_a_like_plans_the_removal(tree):
     assert standing.arrival == 2
     assert [one.answer for one in _plan(tree, standing).answers] == [plan.OFFERED]
     assert answers.reversals((like, dislike)) == {2: like}
+
+
+# ── the keep folders setting (U1059) ─────────────────────────────────────────
+
+
+@pytest.mark.parametrize("value", [[], [""], ["WIP", "  "], "WIP", ["WIP", 1], {"WIP": 1}], ids=repr)
+def test_a_keep_list_naming_no_folder_is_refused_at_load(tmp_path, value):
+    data = valid_data(tmp_path / "library")
+    data["library"]["keep_folders"] = value
+    assert any("library.keep_folders must be a list of one" in one for one in config.validate(data))
+
+
+def test_the_keep_folders_ship_as_the_four_and_load_as_written(tmp_path):
+    shipped = config.from_dict(valid_data(tmp_path / "library")).library.keep_folders
+    assert shipped == ("WIP", "GIG READY", "ARCHIVE", "Bandcamp Purchases")
+    data = valid_data(tmp_path / "library")
+    data["library"]["keep_folders"] = ["GIG READY", "Bandcamp Purchases"]
+    assert config.validate(data) == []
+    loaded = config.from_dict(data)
+    assert loaded.library.keep_folders == ("GIG READY", "Bandcamp Purchases")
+    assert isinstance(loaded.library.keep_folders, tuple)

@@ -29,7 +29,7 @@ from cratekit.swipe import answers, apply_cli, phones, plan, store
 from cratekit.swipe import apply as engine
 from tests.cli_drive import drive
 from tests.test_genre_favorites import DECLARED, DEEP, _closed
-from tests.test_swipe_plan import _batch, _hand_made
+from tests.test_swipe_plan import _batch, _kept_by
 from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_swipe_plan import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_swipe_plan import cfg as cfg  # noqa: PLC0414
@@ -118,7 +118,7 @@ def _sized(cfg) -> None:
 def _ready(tree, db, tmp_path, cfg, *more: tuple[str, str]) -> None:
     """Row 1 only in its genre folder, row 2 also in a playlist of yours; both disliked."""
     tree.playlist(DEEP, "Med", "1", "2")
-    _hand_made(db, "Warmup", "2")
+    _kept_by(db, "Warmup", "2")
     _closed(db)
     _sized(cfg)
     _record(tmp_path, cfg, ("1", "dislike"), ("2", "dislike"), *more)
@@ -201,7 +201,7 @@ def _untouched(cfg, before: bytes) -> None:
 def test_with_nothing_offered_nothing_is_written_and_no_gate_is_asked(tree, db, on, tmp_path, offline):
     cfg = on
     tree.playlist(DEEP, "Med", "2")
-    _hand_made(db, "Warmup", "2")
+    _kept_by(db, "Warmup", "2")
     _closed(db)
     _record(tmp_path, cfg, ("2", "dislike"))
     before = _database(cfg)
@@ -514,7 +514,7 @@ def test_an_answer_of_abort_writes_nothing(tree, db, on, tmp_path, offline):
 def test_the_engine_with_nothing_to_remove_or_finish_writes_nothing(tree, db, on, tmp_path, offline):
     cfg = on
     tree.playlist(DEEP, "Med", "2")
-    _hand_made(db, "Warmup", "2")
+    _kept_by(db, "Warmup", "2")
     _closed(db)
     _record(tmp_path, cfg, ("2", "dislike"))
     before = _database(cfg)

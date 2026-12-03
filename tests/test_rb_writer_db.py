@@ -70,6 +70,10 @@ _DATABASE_FILES = ("", "-wal", "-shm", "-journal")
 #: The playlist row with a NULL ``Attribute`` every disposable database carries (U979).
 NULL_KIND_ID = "97900"
 
+#: U1059. The shipped keep folders every disposable database carries, by id.
+KEEP_FOLDER_IDS = {"105901": "WIP", "105902": "GIG READY", "105903": "ARCHIVE",
+                   "105904": "Bandcamp Purchases"}
+
 #: SQLite's default database file mode, ``SQLITE_DEFAULT_FILE_PERMISSIONS``.
 _SQLITE_FILE_MODE = 0o644
 
@@ -123,6 +127,10 @@ def _build_from_nothing(db_path: Path, *, with_tag_category: bool, db_version: s
         # THE ROW THE LIVE LIBRARY HOLDS FIVE OF (U979): soft deleted, nameless, no parent,
         # no Seq, no members, and no Attribute, so every library test reads a NULL kind.
         session.add(_row(tables.DjmdPlaylist, ID=NULL_KIND_ID, rb_local_deleted=1))
+        # U1059. The keep folders as shipped, empty, at the root, as a library holds them.
+        for seq, (node, name) in enumerate(KEEP_FOLDER_IDS.items(), start=1):
+            session.add(_row(tables.DjmdPlaylist, ID=node, Name=name, Attribute=1, ParentID="root",
+                             Seq=seq, rb_local_deleted=0))
         if with_tag_category:
             session.add(
                 _row(

@@ -35,6 +35,7 @@ from cratekit.core.config_schema import (
     DEFAULT_RECOGNITION_HOST,
     DEFAULT_TEMPO_CEILING,
     DEFAULT_TEMPO_FLOOR,
+    KEEP_FOLDERS_KEY,
     LIBRARY_ROOT_TOKEN,
     MAX_EXPORT_STALE_DAYS,
     MAX_OPEN_GATE_STALE_DAYS,
@@ -265,6 +266,7 @@ def validate(data: Mapping) -> list[str]:
     problems += _validate_aging_thresholds(data)
     problems += _validate_export_staleness(data)
     problems += _validate_pair_skip_folders(data)
+    problems += _validate_keep_folders(data)
     problems += _validate_pair_order_every_pair(data)
     problems += _validate_open_gate_staleness(data)
     problems += _validate_recognition(data)
@@ -529,6 +531,26 @@ def _validate_pair_skip_folders(data: Mapping) -> list[str]:
             f"{PAIR_SKIP_FOLDERS_KEY} must be a list of rekordbox folder names, found "
             f"{value!r}. A folder that cannot be named would skip nothing, and the "
             f"playlists under it would be paired with the account."
+        ]
+    return []
+
+
+def _validate_keep_folders(data: Mapping) -> list[str]:
+    """The folders whose playlists keep a disliked or removed track (U1059): a list
+    of one name or more. An empty list is refused, since it would let every
+    playlist keep nothing."""
+    value = _dig(data, KEEP_FOLDERS_KEY)
+    if value is None:
+        return []
+    if (
+        not isinstance(value, list | tuple)
+        or not value
+        or not all(isinstance(one, str) and one.strip() for one in value)
+    ):
+        return [
+            f"{KEEP_FOLDERS_KEY} must be a list of one rekordbox folder name or more, found "
+            f"{value!r}. A track is kept from removal only by a playlist under one of "
+            f"these folders, so a list that names none would keep nothing."
         ]
     return []
 

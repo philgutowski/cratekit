@@ -38,9 +38,10 @@ EACH ROW GETS ONE ANSWER, the first that holds:
 * ``kept, held before the pass``: the library owned it when the job ran;
 * ``kept, not this pass's file``: not under its pass's ``filed_batch`` folder;
 * ``kept, on another synced playlist``;
-* ``kept, in a playlist of yours``: a live membership outside the intake and
-  routing trees and its recorded twin. A label year playlist keeps the row,
-  since those are not yet told from a person's (a residual);
+* ``kept, in a playlist of yours``: a live membership in a playlist under one
+  of the keep folders, ``library.keep_folders`` (U1059); every other playlist
+  keeps nothing. A keep folder at the tree's root never or twice refuses the
+  plan, and a membership whose playlist row is missing keeps;
 * ``kept, named by a table rekordbox's removal was never measured on``: the
   removal would refuse it (U288);
 * ``offered``.
@@ -53,6 +54,7 @@ Layer: modules. It opens no database; the verb hands it a read only copy.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -74,7 +76,7 @@ from cratekit.core import (
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import account_playlists, ingest, native, refill, set_playlist
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import playlists, twins, unavailable
+from cratekit.sync import playlists, unavailable
 from cratekit.sync.watermarks import WatermarkStore
 from cratekit.write import trees
 from cratekit.write.row_defaults import watched_roots
@@ -227,6 +229,8 @@ class RemovedPlan:
     unreadable: int = 0
     #: The memberships removing the offered rows would renumber (R-1830).
     renumbered: int = 0
+    #: U1059. The keep folders the plan read, so a changed setting moves the digest.
+    keep: tuple[str, ...] = ()
     digest: str = ""
 
     @property
@@ -238,7 +242,8 @@ class RemovedPlan:
 
 
 def identity(plan: RemovedPlan) -> dict[str, Any]:
-    """What the digest covers: every playlist read, every answer, the partial flag and the renumbering."""
+    """What the digest covers: every playlist read, every answer, the partial flag, the renumbering
+    and the keep folders."""
     return {
         "kind": "sync-removed",
         "playlists": [one.identity() for one in plan.listings],
@@ -246,6 +251,7 @@ def identity(plan: RemovedPlan) -> dict[str, Any]:
         "partial": plan.partial,
         "unreadable": plan.unreadable,
         "renumbered": plan.renumbered,
+        "keep": list(plan.keep),
     }
 
 
@@ -687,48 +693,12 @@ def _under(path: str, folders: Iterable[str]) -> bool:
     return False
 
 
-def recorded_twins(records: Iterable[session.SessionRecord]) -> dict[str, frozenset[str]]:
-    """The custom playlist twins standing landings recorded, by the account playlist they copy."""
-    found: dict[str, set[str]] = {}
-    for record in _standing(records):
-        entries = record.detail.get(twins.RECORD_KEY)
-        if not isinstance(entries, list):
-            continue
-        for entry in entries:
-            if (
-                isinstance(entry, Mapping)
-                and entry.get("id")
-                and entry.get(ingest.INBOX_ACCOUNT_KEY)
-            ):
-                found.setdefault(str(entry[ingest.INBOX_ACCOUNT_KEY]), set()).add(str(entry["id"]))
-    return {key: frozenset(value) for key, value in found.items()}
-
-
-def _routing_nodes(db: Any, declared: taxonomy.Taxonomy, registry: tree_registry.Registry) -> frozenset[str]:
-    """Every live node of the routing tree, when the registry holds it database native."""
-    return tree_nodes(db, declared.tree.id, registry)
-
-
-def tree_nodes(db: Any, tree_id: str, registry: tree_registry.Registry) -> frozenset[str]:
-    """Every live node of one tree Cratekit made, its root included, when the registry holds it database native.
-
-    A BRIDGE TREE OR AN UNANCHORED ROOT NAMES NOTHING, so its memberships keep
-    the row, the side that removes less. ``sync removed`` and ``swipe plan``
-    both read Cratekit's own nodes through it (U990).
-    """
-    if not registry.is_database_native(tree_id):
-        return frozenset()
-    try:
-        root = tree_registry.anchored_root(
-            tree_id, registry, root_exists=lambda root_id: db.get_playlist(ID=root_id) is not None
-        )
-    except CratekitError:
-        return frozenset()
-    return frozenset({str(root), *(str(row.ID) for row in native.inbox_nodes(db, str(root)))})
-
-
 def memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tuple[str, str], ...]]:
-    """Each row's live memberships in live playlists, as (playlist id, name), from SQL."""
+    """Each row's live memberships in playlists not marked removed, as (playlist id, name), from SQL.
+
+    One whose playlist row is missing is read with no name, so :func:`in_yours`
+    keeps the row (U1059).
+    """
     from sqlalchemy import bindparam, text
 
     wanted = sorted({str(one) for one in content_ids})
@@ -736,10 +706,10 @@ def memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tuple[st
         return {}
     statement = text(
         f"SELECT sp.ContentID, sp.PlaylistID, p.Name FROM {rb_writer.MEMBERSHIP_TABLE} sp "
-        f"JOIN {rb_writer.PLAYLIST_TABLE} p ON p.ID = sp.PlaylistID "
+        f"LEFT JOIN {rb_writer.PLAYLIST_TABLE} p ON p.ID = sp.PlaylistID "
         f"WHERE COALESCE(sp.{rb_writer.SOFT_DELETE_COLUMN}, 0) = 0 "
         f"AND COALESCE(p.{rb_writer.SOFT_DELETE_COLUMN}, 0) = 0 "
-        f"AND sp.ContentID IN :ids ORDER BY sp.ContentID, p.ID"
+        f"AND sp.ContentID IN :ids ORDER BY sp.ContentID, sp.PlaylistID"
     ).bindparams(bindparam("ids", expanding=True))
     held: dict[str, list[tuple[str, str]]] = {}
     for content_id, playlist_id, name in db.session.execute(statement, {"ids": wanted}).fetchall():
@@ -747,14 +717,82 @@ def memberships(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[tuple[st
     return {key: tuple(value) for key, value in held.items()}
 
 
-def in_yours(held_by: Iterable[tuple[str, str]], own: frozenset[str]) -> tuple[str, ...]:
-    """The playlists of a person's that hold a row: each live membership outside ``own``, by name, each once.
+#: U1059. Why a plan refuses: a keep folder the setting names is at the tree's root never or twice.
+KEEP_UNRESOLVED = "keep-folder-unresolved"
 
-    THE ONE KEPT REASON BOTH PLANNERS SHARE (U990): ``sync removed`` and
-    ``swipe plan`` each pass the set of Cratekit's own nodes they can prove,
-    and every other playlist is a person's. One with no name is shown by id.
+
+@dataclass(frozen=True, slots=True)
+class Keeping:
+    """The playlists that keep a row from removal (U1059), read once per plan."""
+
+    #: Every live node under a keep folder, the folder included, by id.
+    nodes: frozenset[str]
+    #: Every playlist row the table holds, live or marked removed, by id.
+    known: frozenset[str]
+
+
+def _named(name: Any) -> str:
+    return unicodedata.normalize("NFC", str(name or ""))
+
+
+def keep_nodes(db: Any, folders: Iterable[str]) -> Keeping:
+    """The keep folders' nodes, each folder found by exact name among the live nodes at the
+    playlist tree's root, from one read of the table. Or REFUSE.
+
+    EVERY DOUBT KEEPS THE ROW: a folder at the root never, or twice, refuses
+    the whole plan, so nothing is offered while a keep folder cannot be named.
     """
-    return tuple(dict.fromkeys(name or playlist_id for playlist_id, name in held_by if playlist_id not in own))
+    children: dict[str, list[str]] = {}
+    roots: dict[str, list[str]] = {}
+    known: set[str] = set()
+    for row in list(db.get_playlist()):
+        node = str(row.ID)
+        known.add(node)
+        if rb_writer.node_removed(row):
+            continue
+        parent = str(getattr(row, "ParentID", "") or "")
+        children.setdefault(parent, []).append(node)
+        if parent in rb_writer.ROOT_PARENT_SENTINELS:
+            roots.setdefault(_named(getattr(row, "Name", "")), []).append(node)
+    nodes: set[str] = set()
+    for folder in dict.fromkeys(folders):
+        found = roots.get(_named(folder), [])
+        if len(found) != 1:
+            where = "is not" if not found else f"is {len(found)} times"
+            raise refuse(
+                KEEP_UNRESOLVED,
+                f"the keep folder {folder!r} {where} at the root of the playlist tree, so no "
+                "row can be shown to sit in none of the keep folders; nothing is offered",
+                steps=(
+                    f"make or rename one folder {folder!r} at the root in rekordbox, or "
+                    f"change {config.KEEP_FOLDERS_KEY} in the configuration",
+                ),
+                origin=("sync", "removed", "keep"),
+                detail={"folder": folder, "found": len(found)},
+            )
+        pending = [found[0]]
+        while pending:
+            node = pending.pop()
+            if node not in nodes:
+                nodes.add(node)
+                pending.extend(children.get(node, ()))
+    return Keeping(nodes=frozenset(nodes), known=frozenset(known))
+
+
+def in_yours(held_by: Iterable[tuple[str, str]], keep: Keeping) -> tuple[str, ...]:
+    """The playlists of a person's that hold a row, by name, each once.
+
+    THE ONE KEPT REASON BOTH PLANNERS SHARE (U990, U1059): a live membership in
+    a playlist under a keep folder, or in a playlist row the table does not
+    hold, which is a doubt and keeps. One with no name is shown by id.
+    """
+    return tuple(
+        dict.fromkeys(
+            name or playlist_id
+            for playlist_id, name in held_by
+            if playlist_id in keep.nodes or playlist_id not in keep.known
+        )
+    )
 
 
 @dataclass
@@ -777,8 +815,6 @@ def plan_removed(
     cfg: config.Config,
     db: Any,
     *,
-    declared: taxonomy.Taxonomy,
-    registry: tree_registry.Registry,
     records: Sequence[session.SessionRecord],
     found: Sequence[Downloaded],
     reads: Mapping[str, Listing],
@@ -791,10 +827,7 @@ def plan_removed(
     answers: list[Answer] = []
     reached: dict[str, _Reached] = {}
     if removed:
-        intake_root = refill.anchored_root(db, declared.intake.id, registry)
-        own_nodes = frozenset(
-            {str(intake_root), *(str(row.ID) for row in native.inbox_nodes(db, str(intake_root)))}
-        ) | _routing_nodes(db, declared, registry)
+        keep = keep_nodes(db, cfg.library.keep_folders)
         folders = _filed_folders(records)
         collection = set_playlist.collection_rows(cfg, db)
         matches = set_playlist.library_matches(cfg, db)
@@ -829,19 +862,15 @@ def plan_removed(
                 held.carried = True
                 if _under(path, folders.get(one.pass_name, ())):
                     held.brought = True
-        made = recorded_twins(records)
         members = memberships(db, reached)
         unmeasured = rb_writer.CollectionRemoval.held(db, reached)
         for held in reached.values():
-            own = own_nodes.union(
-                *(made.get(account, frozenset()) for account in held.accounts),
-            )
             answers.append(
                 _answer(
                     held,
                     reads=listings,
                     held_by=members.get(held.content_id, ()),
-                    own=own,
+                    keep=keep,
                     partial=partial,
                     names={one.account: one.name for one in found},
                     unmeasured=unmeasured.get(held.content_id, {}),
@@ -854,6 +883,7 @@ def plan_removed(
         partial=partial,
         unreadable=unreadable,
         renumbered=len(rb_writer.CollectionRemoval.renumbering(db, offered)) if offered else 0,
+        keep=tuple(cfg.library.keep_folders),
     )
     return replace(plan, digest=digest_of(identity(plan)))
 
@@ -863,7 +893,7 @@ def _answer(
     *,
     reads: Sequence[Listing],
     held_by: Sequence[tuple[str, str]],
-    own: frozenset[str],
+    keep: Keeping,
     partial: bool,
     names: Mapping[str, str] | None = None,
     unmeasured: Mapping[str, int] | None = None,
@@ -891,7 +921,7 @@ def _answer(
     )
     if still:
         return replace(shown, why=ON_ANOTHER, kept_by=still)
-    yours = in_yours(held_by, own)
+    yours = in_yours(held_by, keep)
     if yours:
         return replace(shown, why=IN_YOURS, kept_by=yours)
     if unmeasured:
@@ -971,8 +1001,6 @@ def apply_removed(
     again = plan_removed(
         cfg,
         db,
-        declared=declared,
-        registry=registry,
         records=records,
         found=found,
         reads=reads,
@@ -1133,10 +1161,10 @@ def _record_removal_commit(
     session.record_commit(record, COLLECTION, session.ChangeSummary(changes), cfg)
 
 __all__ = [
-    "COLLECTION", "EMPTY", "GONE", "HEARTS", "HELD_BEFORE", "IN_YOURS", "KEPT", "LEFT",
+    "COLLECTION", "EMPTY", "GONE", "HEARTS", "HELD_BEFORE", "IN_YOURS", "KEEP_UNRESOLVED", "KEPT", "LEFT",
     "NOT_THIS_PASS", "OFFERED", "ON_ANOTHER", "PARTIAL_READ", "READ", "SHORT", "UNMEASURED",
-    "UNREADABLE", "Answer", "Downloaded", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
-    "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists",
+    "UNREADABLE", "Answer", "Downloaded", "Keeping", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
+    "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists", "keep_nodes",
     "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording", "whole_listing", "withheld_only",
-    "recorded_twins", "removals", "synced", "tree_nodes"
+    "removals", "synced"
 ]
