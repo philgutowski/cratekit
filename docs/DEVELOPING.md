@@ -398,6 +398,7 @@ LLM connection.
 | `CrateEngine`, sync (U967) | `PassRunner.swift` runs a pass through `posix_spawn` in a process group of its own, with no timeout, handing standard error on a line at a time; `Progress.swift` decodes `progress/1` events against `tests/schemas/progress.v1.json` and keeps the step, the job's counts and the count of lines it could not read, stopping at `end`; `SyncPass.swift` says whether Sync may start from the glance, builds the call, maps the envelope's `data.summary.stopped_at` and exit code to an ending, and starts one pass at a time |
 | `CrateEngine`, gates (U968) | `GateScreen.swift` reads any gate off `crate run show`'s `data.summary.gate` generically (its facts, the cut, a missing screen) and the landing's rehearsal verdict, and says which option is unavailable and which asks a confirmation; `GateSession.swift` answers only a screen it shows, as `app` over the digest shown with `--continue`, shows the current screen and sends nothing more when the plan moved, and reads `crate session ack --as app` and the pass it continues; for `swipe.apply.confirm` it leads with the phone's five counts, read off the gate's lists (U1012) |
 | `CrateEngine`, stuck swipes (U1012) | `SwipeWatch.swift` reads each good glance: one notification per stuck reason (`rekordbox_open`, `backup_stale`) until it clears, and one apply, `crate swipe serve --apply-waiting`, when rekordbox reads closed with answers waiting on it alone, armed at launch and each time rekordbox is seen open, held while a job or the app's own pass runs |
+| `CrateEngine`, mark (U1067) | `MenuBarMark.swift` reads the CK record's template from the bundle's resources and draws the tone's badge (`MenuSummary.badge`) in its corner over a cut clear ring, as a template image macOS tints; with no mark in the bundle (`swift run`) the label shows the badge's symbol alone |
 | `CratekitBar` | the `MenuBarExtra` app, no Dock icon: the status icon and menu, refreshed every minute and when the menu opens, the Sync item, the gate window, and the swipe menu, read at launch and when the menu opens, with its Pair a phone window, and the stuck swipes' notifications, posted only from the bundled app, and their apply |
 | `CrateEngineTests` | XCTest over the envelope fixtures and fake `crate` scripts |
 
@@ -415,10 +416,16 @@ equal one whose adds carry a vocal and a dyn row (U1064), written by
 `tests/test_app_gate_fixtures.py`; and the `swipe_*` fixtures are the
 swipe menu's three verbs with their secrets, clock, launchd and `tailscale`
 held. Regenerate with `REGEN=1 .venv/bin/python -m pytest
-tests/test_app_fixtures.py tests/test_app_gate_fixtures.py` and read the diff. On a Mac with a Swift toolchain,
+tests/test_app_fixtures.py tests/test_app_gate_fixtures.py` and read the diff. The
+app's images are rendered from `app/Art/mark.svg`, its one source, by
+`.venv/bin/python scripts/app_art.py render`, standard library only so the
+bytes match on Linux and the Mac; `tests/test_app_art.py` fails when a
+committed image differs from what the SVG renders (`app/Art/README.md` has
+the geometry). On a Mac with a Swift toolchain,
 from `app/`: `swift build`, `swift test`, and `scripts/bundle.sh`, which
 bundles the release build into `build/CratekitBar.app` with `LSUIElement` set,
-signs it ad hoc (no Apple account), and zips it. No container compiles Swift,
+copies the menu bar mark into its resources and builds `AppIcon.icns` from
+`Art/AppIcon.iconset` with `iconutil`, signs it ad hoc (no Apple account), and zips it. No container compiles Swift,
 so `.github/workflows/app.yml` does all three on a macOS runner whenever `app/`,
 the fixture test or the workflow changes, and uploads the zip for seven days;
 the repository is public, so those minutes cost nothing.
