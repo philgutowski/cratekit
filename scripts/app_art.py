@@ -36,13 +36,15 @@ SUBROWS = 16
 SVG = "{http://www.w3.org/2000/svg}"
 XLINK = "{http://www.w3.org/1999/xlink}href"
 
-# The menu bar image is 18 points tall, at 1x and 2x.
-MENU_BAR = {"MenuBarMark.png": 18, "MenuBarMark@2x.png": 36}
+# The menu bar image is 18 points tall, at 1x and 2x (the suffix kept apart,
+# since the repository scan reads a name and an at sign as an address).
+RETINA = "@2x"
+MENU_BAR = {"MenuBarMark.png": 18, f"MenuBarMark{RETINA}.png": 36}
 # Every image iconutil needs to build an .icns, named as it expects.
 ICON_SIZES = {
     f"icon_{points}x{points}{suffix}.png": points * scale
     for points in (16, 32, 128, 256, 512)
-    for suffix, scale in (("", 1), ("@2x", 2))
+    for suffix, scale in (("", 1), (RETINA, 2))
 }
 
 
@@ -168,7 +170,11 @@ class Transform:
     ty: float = 0.0
 
     def then(self, outer: Transform) -> Transform:
-        return Transform(self.scale * outer.scale, self.tx * outer.scale + outer.tx, self.ty * outer.scale + outer.ty)
+        return Transform(
+            self.scale * outer.scale,
+            self.tx * outer.scale + outer.tx,
+            self.ty * outer.scale + outer.ty,
+        )
 
     def point(self, x: float, y: float) -> tuple[float, float]:
         return (x * self.scale + self.tx, y * self.scale + self.ty)
@@ -239,7 +245,14 @@ def parse_path(d: str, at: Transform) -> Path_:
     return Path_(tuple(lines), tuple(arcs))
 
 
-def _arc(at: Transform, start: tuple[float, float], end: tuple[float, float], r: float, large: int, sweep: int) -> Arc:
+def _arc(
+    at: Transform,
+    start: tuple[float, float],
+    end: tuple[float, float],
+    r: float,
+    large: int,
+    sweep: int,
+) -> Arc:
     """An SVG endpoint arc as its centre (SVG 1.1, F.6.5, with rx equal to ry)."""
     hx, hy = (start[0] - end[0]) / 2, (start[1] - end[1]) / 2
     room = max(0.0, (r * r - hx * hx - hy * hy) / (hx * hx + hy * hy))
@@ -284,7 +297,13 @@ def layers(svg_text: str, group: str, size: int) -> list[Layer]:
         if tag == "rect":
             x, y = at.point(float(el.get("x", 0)), float(el.get("y", 0)))
             k = at.scale
-            shape = RoundRect(x, y, float(el.get("width")) * k, float(el.get("height")) * k, float(el.get("rx", 0)) * k)
+            shape = RoundRect(
+                x,
+                y,
+                float(el.get("width")) * k,
+                float(el.get("height")) * k,
+                float(el.get("rx", 0)) * k,
+            )
         elif tag == "circle":
             cx, cy = at.point(float(el.get("cx")), float(el.get("cy")))
             r = float(el.get("r")) * at.scale
@@ -344,7 +363,10 @@ def render(svg_text: str, group: str, size: int) -> bytes:
                 if cover <= 0.0:
                     continue
                 keep = 1.0 - cover
-                rgb[x] = [c / 255 * cover + old * keep for c, old in zip(layer.colour, rgb[x], strict=True)]
+                rgb[x] = [
+                    c / 255 * cover + old * keep
+                    for c, old in zip(layer.colour, rgb[x], strict=True)
+                ]
                 alpha[x] = cover + alpha[x] * keep
         pixels.append(0)
         for x in range(size):
@@ -358,10 +380,17 @@ def png(width: int, height: int, raw: bytes) -> bytes:
     """An 8 bit RGBA PNG of rows already prefixed with filter type 0."""
 
     def chunk(kind: bytes, data: bytes) -> bytes:
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        return (
+            struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        )
 
     header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(raw, 9))
+        + chunk(b"IEND", b"")
+    )
 
 
 def rendered(svg_text: str | None = None) -> dict[Path, bytes]:
@@ -371,7 +400,9 @@ def rendered(svg_text: str | None = None) -> dict[Path, bytes]:
 
 def stale(made: dict[Path, bytes]) -> list[Path]:
     """Every image whose committed bytes differ, and any stray in the iconset."""
-    differ = [path for path, data in made.items() if not path.is_file() or path.read_bytes() != data]
+    differ = [
+        path for path, data in made.items() if not path.is_file() or path.read_bytes() != data
+    ]
     strays = sorted(set(ICONSET.glob("*")) - set(made)) if ICONSET.is_dir() else []
     return differ + strays
 

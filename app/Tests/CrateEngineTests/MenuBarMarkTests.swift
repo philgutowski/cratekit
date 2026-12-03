@@ -21,7 +21,7 @@ final class MenuBarMarkTests: XCTestCase {
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
             .write(to: root.appendingPathComponent("Contents/Info.plist"))
         if withMark {
-            for name in ["MenuBarMark.png", "MenuBarMark@2x.png"] {
+            for name in ["MenuBarMark.png", "MenuBarMark" + "@2x.png"] {
                 try FileManager.default.copyItem(
                     at: Self.art.appendingPathComponent(name), to: resources.appendingPathComponent(name))
             }

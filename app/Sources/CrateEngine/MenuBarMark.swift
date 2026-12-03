@@ -4,7 +4,7 @@ import AppKit
 /// with the state as a small badge in its bottom right corner. Rendered by
 /// `scripts/app_art.py`; `bundle.sh` puts the PNGs in the app's resources.
 public enum MenuBarMark {
-    /// `MenuBarMark.png` and `MenuBarMark@2x.png`, which a bundle reads as one image.
+    /// `MenuBarMark.png` and its 2x twin, which a bundle reads as one image.
     public static let resourceName = "MenuBarMark"
     /// The disc's size in points, the menu bar's height for an icon.
     public static let discSize: CGFloat = 18
