@@ -1453,17 +1453,14 @@ never the terminal rule, and its answer is always bound to the digest the
 phone's counts were read from.
 
 ### Playlist of yours
-A live playlist membership that keeps a row from removal because Cratekit
-cannot show it made the playlist. For `swipe plan` (U990) it is any playlist
-outside the intake tree, the routing tree with everything under it, every
-recorded twin of an account playlist, Liked and Disliked (U1003), and the playlist All Favorites with the
-playlists beside it whose names file by date (a month, `Undated`, a quarter),
-so a playlist made by hand under one of those trees, or named like a month
-beside All Favorites, counts as Cratekit's. For `sync removed` it is narrower
-by one: only the twin of the playlist the track was taken off is excluded, and
-All Favorites is a playlist of yours. Either way a playlist that cannot be
-proved Cratekit's is a person's, and a label year playlist still counts as one
-(R-1823).
+A live playlist membership that keeps a row from removal (U1059): one in a
+playlist that sits in a keep folder, `library.keep_folders` (WIP, GIG READY,
+ARCHIVE and Bandcamp Purchases as shipped, each found by exact name at the
+playlist tree's root), or anywhere beneath one. `swipe plan` and `sync
+removed` read it through one shared test. Every other playlist keeps nothing,
+Cratekit's own and a person's alike. Every doubt keeps: a keep folder at the
+root never or twice refuses the plan, and a membership whose playlist row is
+missing keeps, named by its id.
 
 ### Swipe answer
 What one paired phone said about one row (U985): a like, dislike, skip,
