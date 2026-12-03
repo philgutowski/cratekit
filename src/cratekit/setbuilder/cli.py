@@ -130,8 +130,9 @@ def build(parser, entry) -> None:
     )
     parser.add_argument(
         "--vox-threshold", type=float, default=None, metavar="LEVEL",
-        help="the vocal level at which a track counts as vocal-forward, so two "
-        "lead vocals are not stacked; the signal scores neutral without it",
+        help="the vocal level at which a track the model scored counts as "
+        "vocal-forward, so two lead vocals are not stacked; one rekordbox scored is "
+        "held to analysis.rekordbox_vocal_cut; the signal scores neutral without it",
     )
     parser.set_defaults(_handler=set_build)
 
@@ -377,7 +378,7 @@ def set_build(ctx) -> Envelope:
     declared = active_taxonomy.load(cfg)
     if ctx.args.unowned is not None:
         anchor = unowned_anchor(ctx.args.unowned, ctx.args.key, ctx.args.tempo)
-        return _emit(ctx, declared, anchor, _index(cfg, root))
+        return _emit(ctx, cfg, declared, anchor, _index(cfg, root))
     if ctx.args.key is not None or ctx.args.tempo is not None:
         raise _refuse(
             "setbuild-supplied-needs-unowned",
@@ -391,7 +392,7 @@ def set_build(ctx) -> Envelope:
     if ctx.args.named is not None:
         # An empty name refuses before reading the index, so it is handed none.
         index = _index(cfg, root) if names_something(ctx.args.named) else ()
-        return _emit(ctx, declared, named_anchor(ctx.args.named, index), index)
+        return _emit(ctx, cfg, declared, named_anchor(ctx.args.named, index), index)
     candidate = anchor_path(str(ctx.args.anchor or ""), root)
     _refuse_if_excluded(candidate, cfg, root)
     index = _index(cfg, root)
@@ -404,7 +405,7 @@ def set_build(ctx) -> Envelope:
             "analyze the track so it carries a Camelot key",
             detail={"anchor": str(candidate), "indexed": len(index)},
         )
-    return _emit(ctx, declared, track, index)
+    return _emit(ctx, cfg, declared, track, index)
 
 
 def excluded_folders(cfg: config.Config) -> tuple[Path, Path]:
@@ -456,11 +457,17 @@ def _index(cfg: config.Config, root: Path) -> tuple[setbuilder.Track, ...]:
     )
 
 
-def _emit(ctx, declared: taxonomy.Taxonomy, anchor, index: Sequence[setbuilder.Track]) -> Envelope:
+def _emit(
+    ctx, cfg: config.Config, declared: taxonomy.Taxonomy, anchor, index: Sequence[setbuilder.Track]
+) -> Envelope:
+    from cratekit.write import metadata_cli
+
     args = ctx.args
+    # THE LEVEL NAMED IS THE MODEL'S CUT; a level rekordbox scored is held to
+    # rekordbox's own, from the settings (U973).
     plan = plan_for(
         anchor, index, declared=declared, count=args.count, role=args.role,
-        vox_threshold=args.vox_threshold,
+        vox_threshold=metadata_cli.with_rekordbox(cfg, args.vox_threshold),
     )
     return ctx.envelope(data=plan, outcome=Outcome.OK)
 

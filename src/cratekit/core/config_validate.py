@@ -260,6 +260,7 @@ def validate(data: Mapping) -> list[str]:
 
     problems += _validate_tempo_window(data)
     problems += _validate_drift_cut(data)
+    problems += _validate_rekordbox_vocal(data)
 
     problems += _validate_aging_thresholds(data)
     problems += _validate_export_staleness(data)
@@ -610,6 +611,38 @@ def _validate_tempo_window(data: Mapping) -> list[str]:
             f"analysis.tempo_floor must be below analysis.tempo_ceiling, found "
             f"{floor} and {ceiling}. The head names a tempo inside that window, "
             f"and an empty window names none."
+        )
+    return problems
+
+
+def _validate_rekordbox_vocal(data: Mapping) -> list[str]:
+    """rekordbox's vocal strength floor is a whole number from 1 to 4, and its cut a
+    finite percent above zero and at most 100 (U973).
+
+    A floor of 0 would count every frame, and a cut of 0 or a NaN would give every
+    read row ``vox`` or none, while each read as checked.
+    """
+    problems: list[str] = []
+    key = "analysis.rekordbox_vocal_strength"
+    value = _dig(data, key)
+    if value is not None and (isinstance(value, bool) or not isinstance(value, int)
+                              or not 1 <= value <= 4):
+        problems.append(
+            f"{key} must be a whole number from 1 to 4, the weakest frame rekordbox's "
+            f"Vocal analysis marks that counts as vocal, found {value!r}."
+        )
+    key = "analysis.rekordbox_vocal_cut"
+    value = _dig(data, key)
+    if value is not None and (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value <= 0
+        or value > 100
+    ):
+        problems.append(
+            f"{key} must be a percent above zero and at most 100, the share of vocal "
+            f"frames at or above which a track rekordbox scored has vocals, found {value!r}."
         )
     return problems
 

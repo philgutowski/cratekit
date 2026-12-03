@@ -22,10 +22,17 @@ again) and the file's ``initialkey``. THE FILE NAME IS NEVER CHANGED, since no
 verb renames a file the collection references; every reader of a head that
 would put the file name's old head back reads the title tag's first.
 
+A SECOND ANSWER, BESIDE THE HEAD (U973): a row whose ``.2EX`` carries rekordbox's
+Vocal reading takes it into its file's ``voxlevel`` and ``voxdetector``, and
+gains the ``vox`` My Tag when it clears rekordbox's cut, in the same file write
+and the same guarded commit (:mod:`cratekit.analysis.head_vocal`). A row whose
+head is agreed or left still takes its vocal answer; ``--leave`` holds both.
+
 WHAT IS NEVER WRITTEN: ``KeyID``, the BPM column, a grid, a tempo tag or an
-average tempo, in any container. The tempo appears only as text in the head,
-as the naming engine writes it (R17). The database write is ``Title`` and
-nothing else, under :data:`cratekit.write.metadata.ADOPT_REKORDBOX_HEAD`.
+average tempo, in any container, and no vocal gender. The tempo appears only
+as text in the head, as the naming engine writes it (R17). The content write is
+``Title`` and nothing else, under :data:`cratekit.write.metadata.ADOPT_REKORDBOX_HEAD`;
+the vocal answer adds a ``vox`` My Tag association and nothing more.
 
 THE SCOPE is ``analyze check``'s: a named pass or landing session, else INBOX /
 Analyze. When that playlist is empty the scope is empty, never the check's fall
@@ -48,13 +55,13 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
 from cratekit.adopt import scan as adopt_scan
-from cratekit.analysis import agreement
+from cratekit.analysis import agreement, head_vocal
 from cratekit.cli.output import digest_of
 from cratekit.core import (
     config,
@@ -77,7 +84,7 @@ from cratekit.core.naming import (
 )
 from cratekit.intake import analyzed, native, refill
 from cratekit.intake import rekordbox_check as rc
-from cratekit.write import metadata, row_defaults, trees
+from cratekit.write import metadata, metadata_cli, row_baseline, row_defaults, trees
 
 _ORIGIN = ("analysis", "head_adopt")
 
@@ -253,14 +260,36 @@ class Item:
     #: rekordbox's tempo as the column holds it, in hundredths, and as the head would carry it.
     tempo_hundredths: int | None = None
     tempo: int | None = None
+    #: rekordbox's vocal reading and what is done with it (U973).
+    vocal: head_vocal.Vocal = head_vocal.Vocal()
+
+    @property
+    def writes_head(self) -> bool:
+        return self.action in WRITING
+
+    @property
+    def writes(self) -> bool:
+        """Whether the apply writes this row at all: its head, its vocal answer or both."""
+        return self.writes_head or self.vocal.writes
 
     @property
     def writes_title(self) -> bool:
-        return self.new_title != self.title
+        return self.writes_head and self.new_title != self.title
+
+    @property
+    def writes_head_file(self) -> bool:
+        return self.writes_head and (
+            self.new_tag_title != self.tag_title or self.new_initialkey != self.initialkey
+        )
 
     @property
     def writes_file(self) -> bool:
-        return self.new_tag_title != self.tag_title or self.new_initialkey != self.initialkey
+        return self.writes_head_file or self.vocal.writes_file
+
+    @property
+    def file(self) -> str:
+        """The file the apply writes: the head's, else the one the vocal answer read."""
+        return self.path or self.vocal.path
 
     def digested(self) -> dict[str, Any]:
         """What the digest covers: every value written and why a row is not.
@@ -282,6 +311,7 @@ class Item:
             "head_tempo": self.head_tempo,
             "tempo_hundredths": self.tempo_hundredths,
             "tempo": self.tempo,
+            "vocal": self.vocal.digested(),
         }
 
     def to_json(self) -> dict[str, Any]:
@@ -313,10 +343,13 @@ class AdoptPlan:
     #: titles stamped, those whose key or tempo changes, those whose file alone is
     #: continued, and the rows left by reason. Out of the digest, which the items bind.
     changes: Mapping[str, Any] = MappingProxyType({})
+    #: rekordbox's vocal strength floor and with vox cut the items were read by (U973).
+    vocal_floor: int = 1
+    vocal_cut: float = 10.0
 
     @property
     def writes(self) -> tuple[Item, ...]:
-        return tuple(item for item in self.items if item.action in WRITING)
+        return tuple(item for item in self.items if item.writes)
 
     @property
     def rows(self) -> int:
@@ -334,6 +367,7 @@ class AdoptPlan:
                 "counts": dict(self.counts),
                 "notes": dict(self.notes),
                 "leave_unmatched": list(self.leave_unmatched),
+                "vocal": {"floor": self.vocal_floor, "cut": float(self.vocal_cut)},
             }
         )
 
@@ -423,8 +457,34 @@ def plan_row(
     keys: Mapping[str, str | None],
     template: NameTemplate,
     rules: Sequence[Any],
+    floor: int | None = None,
+    vocal: bool = True,
 ) -> Item:
-    """One row's item: left with why, agreeing, adopting, or stamped. Reads the row's file."""
+    """One row's item: its head left with why, agreeing, adopting, or stamped, and
+    rekordbox's vocal reading on an analysed row, its ``vox`` not yet judged (U973).
+    ``vocal`` False reads no vocal reading, as over the whole library."""
+    item = _plan_head(cfg, content_id, content, keys=keys, template=template, rules=rules)
+    if not vocal or item.reason in (GONE, NOT_ANALYSED):
+        return item
+    vocal = head_vocal.read(
+        cfg,
+        content,
+        floor=cfg.analysis.rekordbox_vocal_strength if floor is None else floor,
+        resolve=lambda: _resolved(cfg, content, rules),
+    )
+    return replace(item, vocal=vocal)
+
+
+def _plan_head(
+    cfg: config.Config,
+    content_id: str,
+    content: Any,
+    *,
+    keys: Mapping[str, str | None],
+    template: NameTemplate,
+    rules: Sequence[Any],
+) -> Item:
+    """One row's head: left with why, agreeing, adopting, or stamped. Reads the row's file."""
     judged = analyzed.judge(content_id, content)
     if judged.why in (analyzed.NO_ROW, analyzed.ROW_REMOVED):
         return Item(content_id, LEAVE_ACTION, reason=GONE, title=judged.title)
@@ -537,14 +597,27 @@ def plan_adopt(
     rows = dict(scope.read)
     rows.update(rc.rows_by_id(db, [c for c in scope.content_ids if c not in rows]))
     rules = locations.prefix_rules(cfg.resolved_prefix_map())
-    items: list[Item] = []
-    for content_id in scope.content_ids:
-        item = plan_row(
-            cfg, content_id, rows.get(content_id), keys=keys, template=template, rules=rules
+    floor = cfg.analysis.rekordbox_vocal_strength
+    cut = head_vocal.cut_of(cfg)
+    # THE BACK CATALOGUE'S VOCAL LEVELS ARE NOT THIS VERB'S TO SCORE (U973, out of
+    # scope; review round one): ``--library`` audits titles, its rows' vocals untouched.
+    vocal = scope.kind != rc.SCOPE_LIBRARY
+    items: list[Item] = [
+        plan_row(
+            cfg, content_id, rows.get(content_id), keys=keys, template=template, rules=rules,
+            floor=floor, vocal=vocal,
         )
-        if item.action in WRITING and content_id in held:
-            item = _held(item)
-        items.append(item)
+        for content_id in scope.content_ids
+    ]
+    # THE LIBRARY IS READ ONLY WHEN A ROW HAS A READING, so a batch with no vocal
+    # section plans as it did before U973 and reads no hand answer.
+    if any(item.vocal.action == head_vocal.WRITE for item in items):
+        library = head_vocal.read_library(cfg, db)
+        items = [
+            replace(item, vocal=head_vocal.judge(item.vocal, item.content_id, library, cut))
+            for item in items
+        ]
+    items = [_held(item) if item.writes and item.content_id in held else item for item in items]
     counts = dict.fromkeys(OUTCOMES, 0)
     for item in items:
         counts[item.reason or item.action] += 1
@@ -559,8 +632,28 @@ def plan_adopt(
         counts=MappingProxyType(counts),
         notes=MappingProxyType(notes),
         leave_unmatched=tuple(sorted(held - held_out)),
-        changes=MappingProxyType(changed(items, counts, template=template)),
+        changes=MappingProxyType(
+            {**changed(items, counts, template=template), "vocal": vocal_changes(items)}
+        ),
+        vocal_floor=floor,
+        vocal_cut=cut,
     )
+
+
+def vocal_changes(items: Sequence[Item]) -> dict[str, Any]:
+    """What the vocal half writes, counted for the screen (U973): the levels written,
+    the rows gaining ``vox``, those kept tagged under the cut, those held, and the
+    readings named by state."""
+    vocals = [item.vocal for item in items]
+    unread: Counter[str] = Counter(v.action for v in vocals if v.action in head_vocal.UNREAD)
+    return {
+        "levels_written": sum(1 for v in vocals if v.writes_file),
+        "vox_gained": sum(1 for v in vocals if v.writes and v.gains_vox),
+        "under_cut": sum(1 for v in vocals if v.under_cut),
+        "held": sum(1 for v in vocals if v.action == head_vocal.HELD),
+        "carried": sum(1 for v in vocals if v.action == head_vocal.CARRIED),
+        "unread": dict(sorted(unread.items())),
+    }
 
 
 def changed(
@@ -582,7 +675,8 @@ def changed(
 
 
 def _held(item: Item) -> Item:
-    """A writing item held out by ``--leave``, its before and after kept for the screen."""
+    """A writing item held out by ``--leave``, its head and its vocal answer alike,
+    their before and after kept for the screen."""
     return Item(
         item.content_id,
         LEAVE_ACTION,
@@ -601,6 +695,7 @@ def _held(item: Item) -> Item:
         head_tempo=item.head_tempo,
         tempo_hundredths=item.tempo_hundredths,
         tempo=item.tempo,
+        vocal=item.vocal.held(),
     )
 
 
@@ -642,28 +737,45 @@ class Written(row_defaults.RowsWritten):
     """What one apply did, files and rows; see :func:`assert_read_back`."""
 
     files: FilesWritten = FilesWritten()
+    #: The rows given the vox My Tag (U973), and those that do not read back carrying it.
+    vox_written: int = 0
+    vox_missing: tuple[str, ...] = ()
+    #: Why the vox My Tag could not be read back after the commit, empty when it was.
+    vox_unread: str = ""
+
+
+#: Every tag the apply reads back, in one container open.
+_READ_BACK = ("title", "initialkey", "voxlevel", "voxdetector")
 
 
 def write_files(items: Sequence[Item]) -> FilesWritten:
-    """Write each item's title tag and ``initialkey`` where they change, then read
-    both back. Nothing raises for one file. An item whose file is already as
+    """Write each item's title tag and ``initialkey`` where its head changes them,
+    and its ``voxlevel`` and ``voxdetector`` where its vocal answer does, then read
+    them back. Nothing raises for one file. An item whose file is already as
     planned writes nothing and reads back."""
     read_back: list[str] = []
     failed: list[str] = []
     wrong: list[str] = []
     for item in items:
-        path = Path(item.path)
-        if item.writes_file:
-            fields: dict[str, object] = {}
+        path = Path(item.file)
+        fields: dict[str, object] = dict(head_vocal.fields(item.vocal))
+        if item.writes_head_file:
             if item.new_tag_title != item.tag_title:
                 fields["title"] = item.new_tag_title
             if item.new_initialkey != item.initialkey:
                 fields["initialkey"] = item.new_initialkey
-            if not tags.write_tags(path, fields):
-                failed.append(item.content_id)
-                continue
-        title, initialkey, unreadable = _file_tags(path)
-        if unreadable or title != item.new_tag_title or initialkey != item.new_initialkey:
+        if fields and not tags.write_tags(path, fields):
+            failed.append(item.content_id)
+            continue
+        try:
+            held = tags.read_tags_checked(path, _READ_BACK)
+        except (tags.TagReadFailed, ValueError):
+            wrong.append(item.content_id)
+            continue
+        head = (str(held["title"] or ""), str(held["initialkey"] or ""))
+        if (
+            item.writes_head and head != (item.new_tag_title, item.new_initialkey)
+        ) or not head_vocal.reads_back(item.vocal, held):
             wrong.append(item.content_id)
             continue
         read_back.append(item.content_id)
@@ -723,6 +835,10 @@ def apply_adopt(
     watched = row_defaults.watched_roots(analysis_roots)
     writes = plan.writes
     content_ids = [item.content_id for item in writes]
+    if any(item.vocal.writes and item.vocal.gains_vox for item in writes):
+        # BEFORE ANY WRITE: a vox this write could not record into the vocal
+        # baseline would read as a hand change next time (U1026).
+        row_baseline.assert_readable(cfg)
     mapped = row_defaults.read_mapped(db, content_ids)
     # THE EVIDENCE IS READ BEFORE IT IS REPLACED, as every content row write reads it.
     convergence.detect_out_of_band_restore(cfg, db, tree_registry.read(cfg))
@@ -738,17 +854,27 @@ def apply_adopt(
     ):
         # BEFORE THE CAPTURE IS ATTACHED, WHICH PERSISTS THE RECORD: every
         # surface's old value is on disk before the first file is written.
-        gates.record.detail[RECORD_KEY] = [item.before() for item in writes]
+        gates.record.detail[RECORD_KEY] = [item.before() for item in writes if item.writes_head]
+        vocal = [head_vocal.before(item.vocal) for item in writes if item.vocal.writes]
+        if vocal:
+            gates.record.detail[head_vocal.RECORD_KEY] = vocal
         record, _capture = trees.attached_capture(gates, cfg, db)
         files = write_files(writes)
         landed = frozenset(files.read_back)
         rowed = [item for item in writes if item.content_id in landed and item.writes_title]
+        # THE TAG FOLLOWS THE LEVEL: a row whose file did not take its level gains no ``vox``.
+        voxed = [
+            item.content_id
+            for item in writes
+            if item.content_id in landed and item.vocal.writes and item.vocal.gains_vox
+        ]
         changes = row_changes(rowed)
         ids = [item.content_id for item in rowed]
         before = row_defaults.read_columns(db, ids)
-        written, committed = 0, False
+        written, vox_written, committed = 0, 0, False
         try:
             written = len(metadata.write_plan(changes, mapped).written)
+            vox_written = head_vocal.tag_vox(cfg, db, voxed)
             rb_writer.commit_guarded(db)
             committed = True
         except BaseException:
@@ -759,8 +885,19 @@ def apply_adopt(
             # the witness says it landed: an exception is not proof nothing did.
             if committed or witness.landed:
                 row_defaults.record_commit(record, CHANGE_KEY, written, cfg)
+                metadata_cli.record_mytags_commit(record, vox_written, cfg)
         convergence.record_fingerprint(cfg, db)
         after = row_defaults.read_columns(db, ids)
+        vox_missing: tuple[str, ...] = ()
+        vox_unread = ""
+        if voxed:
+            # AFTER THE COMMIT AND THE CAPTURE, so a restore takes it back and
+            # this write is never read as a hand change (U1026).
+            metadata_cli.record_vocals(cfg, db, voxed)
+            carried, vox_unread = head_vocal.read_back_vox(db)
+            # A READ THAT FAILED IS NOT A TAG MISSING (review round one): it is said as unread.
+            if carried is not None:
+                vox_missing = tuple(one for one in voxed if one not in carried)
         session_id = record.session_id
     wrong, moved = judge(rowed, before, after)
     return Written(
@@ -770,6 +907,9 @@ def apply_adopt(
         wrong=wrong,
         moved=moved,
         files=files,
+        vox_written=vox_written,
+        vox_missing=vox_missing,
+        vox_unread=vox_unread,
     )
 
 

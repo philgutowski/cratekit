@@ -496,14 +496,58 @@ def rates(taxonomy: Taxonomy, bucket_id: str) -> bool:
     return taxonomy.bucket(bucket_id).rates
 
 
-def routes_with_vox(voxlevel: int | None, threshold: float | None) -> bool:
+#: The ``voxdetector`` tag's value on a level rekordbox's Vocal analysis scored
+#: (U973). A file with no such tag, or any other value, was scored by the model.
+DETECTOR_REKORDBOX = "rekordbox"
+
+
+class VocalCut(float):
+    """The with vox cut, one per detector (U973): the float is the model's cut, and
+    :attr:`rekordbox` the cut a level rekordbox scored is held to.
+
+    A FLOAT, so every reader that prints, digests or hands on the model's cut does
+    as it did. Only :func:`clears_vocal_cut` reads the two apart. A bare number
+    is one cut for every detector, as a cut a person names for one verb is.
+    """
+
+    rekordbox: float
+
+    def __new__(cls, model: float, *, rekordbox: float) -> VocalCut:
+        made = super().__new__(cls, model)
+        made.rekordbox = float(rekordbox)
+        return made
+
+    def __reduce__(self) -> tuple:
+        return (_vocal_cut, (float(self), self.rekordbox))
+
+
+def _vocal_cut(model: float, rekordbox: float) -> VocalCut:
+    return VocalCut(model, rekordbox=rekordbox)
+
+
+def clears_vocal_cut(voxlevel: int | None, detector: str | None, cut: float | None) -> bool:
+    """Whether a file's ``voxlevel`` clears the with vox cut, for whatever scored it (U973).
+
+    THE ONE ANSWER every reader that compares a level with the cut asks: a level
+    rekordbox scored is held to rekordbox's cut, any other to the model's. No
+    level or no cut clears nothing.
+    """
+    if voxlevel is None or cut is None:
+        return False
+    if detector == DETECTOR_REKORDBOX and isinstance(cut, VocalCut):
+        return voxlevel >= cut.rekordbox
+    return voxlevel >= float(cut)
+
+
+def routes_with_vox(
+    voxlevel: int | None, threshold: float | None, detector: str | None = None
+) -> bool:
     """Whether a vocal-prominence reading clears the cut for the additive sub.
 
-    The threshold is passed in, never fetched; an absent one routes nothing.
+    The threshold is passed in, never fetched; an absent one routes nothing. The
+    level is judged by :func:`clears_vocal_cut` against its detector's cut.
     """
-    if voxlevel is None or threshold is None:
-        return False
-    return voxlevel >= threshold
+    return clears_vocal_cut(voxlevel, detector, threshold)
 
 
 # Tempo priors

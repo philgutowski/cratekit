@@ -182,16 +182,18 @@ def _track_file(cfg: config.Config, location: str) -> Path | None:
 
 
 def _model_vocals(path: Path | None, cut: float | None) -> str | None:
-    """The model's answer from the file's level against the with-vox cut, or None."""
+    """The scored answer from the file's level against its detector's with-vox cut, or None."""
+    from cratekit.write import metadata_cli
+
     if cut is None or path is None:
         return None
     try:
-        level = tags.read_vox_from_file(path)
+        level, detector = metadata_cli.read_vocal_level(path)
     except OSError:
         return None
     if level is None:
         return None
-    return "yes" if level >= cut else "no"
+    return "yes" if metadata_cli.clears_vocal_cut(level, detector, cut) else "no"
 
 
 def energy_of(

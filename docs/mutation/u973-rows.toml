@@ -1,0 +1,247 @@
+name = "u973"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_cut_ignores_detector"
+description = "clears_vocal_cut: hold a rekordbox level to the model's cut"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_routing_parity.py", "tests/test_intake_land_vox_native.py", "tests/test_swipe_deck.py", "tests/test_vocals_cli.py", "tests/test_setbuilder_cli.py", "tests/test_crate_audit.py"]
+old = '''    if detector == DETECTOR_REKORDBOX and isinstance(cut, VocalCut):
+        return voxlevel >= cut.rekordbox'''
+new = '''    if False:
+        return voxlevel >= cut.rekordbox'''
+
+[[rows]]
+id = "M02_truth_drops_detector"
+description = "read_truth: read no voxdetector, so the rebuild holds rekordbox levels to the model's cut"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_routing_parity.py", "tests/test_intake_land_vox_native.py", "tests/test_swipe_deck.py", "tests/test_vocals_cli.py", "tests/test_setbuilder_cli.py", "tests/test_crate_audit.py", "tests/test_rebuild.py"]
+old = '''        voxdetector=values["voxdetector"],
+    )'''
+new = '''        voxdetector=None,
+    )'''
+
+[[rows]]
+id = "M03_tagger_drops_detector"
+description = "vocal_tag_values: ignore the detector it is handed"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_routing_parity.py", "tests/test_intake_land_vox_native.py", "tests/test_swipe_deck.py", "tests/test_vocals_cli.py", "tests/test_setbuilder_cli.py", "tests/test_crate_audit.py"]
+old = '''    if hand != HAND_YES and not clears_vocal_cut(voxlevel, detector, cut):'''
+new = '''    if hand != HAND_YES and not clears_vocal_cut(voxlevel, None, cut):'''
+
+[[rows]]
+id = "M04_mytags_plan_drops_detector"
+description = "_plan_from: the vocals verb judges a rekordbox level by the model's cut"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_routing_parity.py", "tests/test_intake_land_vox_native.py", "tests/test_swipe_deck.py", "tests/test_vocals_cli.py", "tests/test_setbuilder_cli.py", "tests/test_crate_audit.py"]
+old = '''            level, tags.read_voxgender_from_file(path), cut, answer, detector=detector
+'''
+new = '''            level, tags.read_voxgender_from_file(path), cut, answer, detector=None
+'''
+
+[[rows]]
+id = "M05_cut_without_rekordbox_setting"
+description = "with_rekordbox: rekordbox's cut is the model's, the setting unread"
+file = "src/cratekit/write/metadata_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_routing_parity.py", "tests/test_intake_land_vox_native.py", "tests/test_swipe_deck.py", "tests/test_vocals_cli.py", "tests/test_setbuilder_cli.py", "tests/test_crate_audit.py"]
+old = '''    return routing.VocalCut(model, rekordbox=cfg.analysis.rekordbox_vocal_cut)'''
+new = '''    return routing.VocalCut(model, rekordbox=model)'''
+
+[[rows]]
+id = "M06_landing_drops_detector"
+description = "_vox_plan: the landing tags a rekordbox level by the model's cut"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_routing_parity.py", "tests/test_intake_land_vox_native.py", "tests/test_swipe_deck.py", "tests/test_vocals_cli.py", "tests/test_setbuilder_cli.py", "tests/test_crate_audit.py"]
+old = '''        values = metadata_cli.vocal_tag_values(level, None, cut, detector=detector)'''
+new = '''        values = metadata_cli.vocal_tag_values(level, None, cut)'''
+
+[[rows]]
+id = "M07_floor_ignored"
+description = "read: the level is the share at strength 1 whatever the floor"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''    percent = reading.shares[rc.VOCAL_STRENGTHS.index(floor)]'''
+new = '''    percent = reading.shares[0]'''
+
+[[rows]]
+id = "M08_unread_reading_written"
+description = "read: a reading not read is planned as a write"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''    if reading.state != rc.READ:
+        return Vocal(action=reading.state, why=reading.why)'''
+new = '''    if reading.state not in (rc.READ, rc.ABSENT, rc.MISSING, rc.UNREADABLE):
+        return Vocal(action=reading.state, why=reading.why)'''
+
+[[rows]]
+id = "M09_gains_when_tagged"
+description = "judge: a row already tagged gains vox again"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''    gains = wanted and tagged is False and not no_vox'''
+new = '''    gains = wanted and not no_vox'''
+
+[[rows]]
+id = "M10_hand_no_ignored"
+description = "judge: a standing No is not handed to the tagger"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''        level, None, cut, hand or None, detector=DETECTOR'''
+new = '''        level, None, cut, None, detector=DETECTOR'''
+
+[[rows]]
+id = "M11_taken_off_put_back"
+description = "_why_no_vox: a vox taken off by hand is put back"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''    if metadata_cli.VALUE_VOX in (library.withheld or {}).get(content_id, frozenset()):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M12_hand_unread_gains"
+description = "_why_no_vox: hand answers not read still gain vox"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''    if library.hand is None:
+        return NO_VOX_HAND_UNREAD'''
+new = '''    if False:
+        return NO_VOX_HAND_UNREAD'''
+
+[[rows]]
+id = "M13_no_category_gains"
+description = "_why_no_vox: a library with no Vocals template still plans vox"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''    if not library.writable:
+        return NO_VOX_NO_CATEGORY'''
+new = '''    if False:
+        return NO_VOX_NO_CATEGORY'''
+
+[[rows]]
+id = "M14_tag_unread_gains"
+description = "_why_no_vox: carriers not read reads as none carried"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''    if tagged is None:
+        return NO_VOX_TAG_UNREAD'''
+new = '''    if False:
+        return NO_VOX_TAG_UNREAD'''
+
+[[rows]]
+id = "M15_carried_rewritten"
+description = "judge: a row already carrying its level is planned as a write"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''        return replace(judged, action=CARRIED)'''
+new = '''        return judged'''
+
+[[rows]]
+id = "M16_held_writes"
+description = "Vocal.held: --leave does not hold the vocal answer"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''        return replace(self, action=HELD) if self.writes else self'''
+new = '''        return self'''
+
+[[rows]]
+id = "M17_vocal_fields_dropped"
+description = "write_files: the vocal tags are never written"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''        fields: dict[str, object] = dict(head_vocal.fields(item.vocal))'''
+new = '''        fields: dict[str, object] = {}'''
+
+[[rows]]
+id = "M18_reads_back_unchecked"
+description = "reads_back: a vocal write is never read back"
+file = "src/cratekit/analysis/head_vocal.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''    if not vocal.writes:
+        return True'''
+new = '''    if True:
+        return True'''
+
+[[rows]]
+id = "M19_vox_without_landed_file"
+description = "apply_adopt: a row whose file did not take its level still gains vox"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''            if item.content_id in landed and item.vocal.writes and item.vocal.gains_vox'''
+new = '''            if item.vocal.writes and item.vocal.gains_vox'''
+
+[[rows]]
+id = "M20_baseline_unchecked"
+description = "apply_adopt: the vocal baseline is not checked before the write"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''        row_baseline.assert_readable(cfg)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M21_baseline_unrecorded"
+description = "apply_adopt: the vox written is not recorded as the vocal baseline"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''            metadata_cli.record_vocals(cfg, db, voxed)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M22_vocal_record_dropped"
+description = "apply_adopt: the vocal befores are not kept in the session record"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''            gates.record.detail[head_vocal.RECORD_KEY] = vocal'''
+new = '''            pass'''
+
+[[rows]]
+id = "M23_restore_skips_vocal"
+description = "restore_tags: the vocal record key is not read, so a restore leaves the levels"
+file = "src/cratekit/core/restore_tags.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''    VOCAL_RECORD_KEY: {"voxlevel": "voxlevel", "voxdetector": "voxdetector"},
+'''
+new = ''''''
+
+[[rows]]
+id = "M24_digest_without_settings"
+description = "AdoptPlan.digest: the floor and cut are out of the digest"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''                "vocal": {"floor": self.vocal_floor, "cut": float(self.vocal_cut)},
+'''
+new = ''''''
+
+[[rows]]
+id = "M25_unwritten_names_title"
+description = "_unwritten: a vocal only row is said to keep its old title"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_vocal_reading.py", "tests/test_analyze_adopt.py", "tests/test_analyze_adopt_library.py", "tests/test_restore_tags.py"]
+old = '''            "its old vocal level and no new vox"
+'''
+new = '''            "its old title"
+'''

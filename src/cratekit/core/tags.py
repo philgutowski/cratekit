@@ -103,6 +103,10 @@ FIELDS: dict[str, TagSpec] = {
     "voxgenderconf": TagSpec(
         "voxgenderconf", "TXXX:VoxGenderConf", "----:com.apple.iTunes:VoxGenderConf"
     ),
+    # U973, what scored ``voxlevel``: ``rekordbox``, or absent for Cratekit's model.
+    "voxdetector": TagSpec(
+        "voxdetector", "TXXX:VoxDetector", "----:com.apple.iTunes:VoxDetector"
+    ),
     # R-355, the recording's identity the outbound verbs match on.
     "isrc": TagSpec("isrc", "TSRC", "----:com.apple.iTunes:ISRC"),
     # R-572, read beside the ISRC to tell a single from its album cut.

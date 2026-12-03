@@ -185,6 +185,12 @@ DEFAULT_TEMPO_CEILING = 160
 #: wobbling grid. Not yet calibrated on a real library; the card owes that.
 DEFAULT_DRIFT_CUT = 1.5
 
+#: rekordbox's Vocal analysis as ``analyze adopt`` reads it (U973), A243's go at
+#: sitting 116: a frame at or above this strength, 1 to 4, is a vocal frame, and
+#: a track whose percent of vocal frames reaches the cut has vocals.
+DEFAULT_REKORDBOX_VOCAL_STRENGTH = 1
+DEFAULT_REKORDBOX_VOCAL_CUT = 10.0
+
 
 @dataclass(frozen=True, slots=True)
 class AnalysisConfig:
@@ -199,6 +205,9 @@ class AnalysisConfig:
     tempo_ceiling: int = DEFAULT_TEMPO_CEILING
     #: A drift at or above this reads as variable and is marked ``dyn`` (U157).
     drift_cut: float = DEFAULT_DRIFT_CUT
+    #: The strength floor and the with vox cut of a level rekordbox scored (U973).
+    rekordbox_vocal_strength: int = DEFAULT_REKORDBOX_VOCAL_STRENGTH
+    rekordbox_vocal_cut: float = DEFAULT_REKORDBOX_VOCAL_CUT
 
 
 @dataclass(frozen=True, slots=True)

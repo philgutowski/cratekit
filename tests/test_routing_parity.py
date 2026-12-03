@@ -530,4 +530,6 @@ def test_the_vocal_cut_is_inclusive_at_the_threshold():
 
 def test_the_taxonomy_does_not_decide_the_vocal_cut():
     """A calibration the caller supplies, not a taxonomy fact."""
-    assert list(inspect.signature(routing.routes_with_vox).parameters) == ["voxlevel", "threshold"]
+    assert list(inspect.signature(routing.routes_with_vox).parameters) == [
+        "voxlevel", "threshold", "detector",
+    ]

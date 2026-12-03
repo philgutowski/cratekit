@@ -37,13 +37,15 @@ log = logging.getLogger(__name__)
 #: this module never opens an audio file itself.
 INDEX_FIELDS: tuple[str, ...] = (
     "title", "artist", "genre", "initialkey", "energylevel", "voxlevel", "voxgender",
+    "voxdetector",
 )
 
 #: Cache format. Bumped when :class:`Track` changes shape, AND when the parse
 #: that fills one changes (``match_key``, the head or Camelot parser): a changed
 #: parse touches no file's modification time, so nothing else retires old answers.
 #: 3: an entry carries the file's size and its modification time in nanoseconds.
-CACHE_VERSION = 3
+#: 4: a track carries what scored its vocal level (U973).
+CACHE_VERSION = 4
 
 
 # The types
@@ -68,6 +70,8 @@ class Track:
     #: The comparison form used for anchor lookup and for collapsing duplicates.
     match: str
     path: str = ""
+    #: What scored ``vox`` (U973): ``rekordbox``, or None for the model.
+    voxdetector: str | None = None
 
     @property
     def display(self) -> str:
@@ -350,6 +354,7 @@ def parse_entry(
         voxgender=(raw.get("voxgender") or "").strip() or None,
         match=match_key(artist, clean_title),
         path=path,
+        voxdetector=(raw.get("voxdetector") or "").strip() or None,
     )
 
 
@@ -478,7 +483,7 @@ def _track_from_cache(raw: object) -> Track | None:
     texts = (track.artist, track.title, track.key, track.genre, track.match, track.path)
     if not all(isinstance(value, str) for value in texts):
         return None
-    if not isinstance(track.voxgender, str | None):
+    if not isinstance(track.voxgender, str | None) or not isinstance(track.voxdetector, str | None):
         return None
     if not all(_is_number(value) for value in (track.bpm, track.energy, track.vox)):
         return None
@@ -592,15 +597,26 @@ def energy_score(candidate: int | None, anchor: int | None, role: str) -> float:
     return max(0.0, 1.0 - abs(delta) / 8.0)
 
 
-def vocal_score(candidate: int | None, anchor: int | None, *, threshold: float | None) -> float:
+def vocal_score(
+    candidate: int | None,
+    anchor: int | None,
+    *,
+    threshold: float | None,
+    detectors: tuple[str | None, str | None] = (None, None),
+) -> float:
     """Penalize a vocal forward companion beside a vocal forward anchor.
 
     The threshold is passed in (D7) so the ranker imports no analysis module; an
-    absent one scores neutral high.
+    absent one scores neutral high. Each level is judged by the one answer for
+    what scored it, ``detectors`` the candidate's and the anchor's (U973).
     """
+    from cratekit.write.metadata_cli import clears_vocal_cut
+
     if candidate is None or anchor is None or threshold is None:
         return 0.7
-    both_vocal = candidate >= threshold and anchor >= threshold
+    both_vocal = clears_vocal_cut(candidate, detectors[0], threshold) and clears_vocal_cut(
+        anchor, detectors[1], threshold
+    )
     return 0.3 if both_vocal else 1.0
 
 
@@ -662,6 +678,7 @@ def rank(
     anchor_genre = anchor_track.genre if anchor_track else None
     anchor_energy = anchor_track.energy if anchor_track else None
     anchor_vox = anchor_track.vox if anchor_track else None
+    anchor_detector = anchor_track.voxdetector if anchor_track else None
 
     scored: list[Scored] = []
     for track, tier in pool:
@@ -672,7 +689,10 @@ def rank(
             + weights.bpm * bpm_score(track.bpm, anchor.bpm, width=width)
             + weights.genre * affinity
             + weights.energy * energy_score(track.energy, anchor_energy, role)
-            + weights.vocal * vocal_score(track.vox, anchor_vox, threshold=vox_threshold)
+            + weights.vocal * vocal_score(
+                track.vox, anchor_vox, threshold=vox_threshold,
+                detectors=(track.voxdetector, anchor_detector),
+            )
         )
         reason = _reason(track, tier, anchor, role, affinity)
         scored.append(Scored(track=track, tier=tier, role=role, score=score, reason=reason))
