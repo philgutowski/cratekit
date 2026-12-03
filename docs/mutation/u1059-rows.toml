@@ -1,0 +1,250 @@
+name = "u1059"
+pass_kind = "full"
+
+[[rows]]
+id = "K1_root_any_depth"
+description = "keep_nodes: count a node of the keep folder's name at any depth as at the root"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        if parent in rb_writer.ROOT_PARENT_SENTINELS:
+            roots.setdefault('''
+new = '''        if True:
+            roots.setdefault('''
+
+[[rows]]
+id = "K2_removed_rows_live"
+description = "keep_nodes: read rows marked removed as live, so a removed folder of the name resolves"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        if rb_writer.node_removed(row):
+            continue
+        parent ='''
+new = '''        if False:
+            continue
+        parent ='''
+
+[[rows]]
+id = "K3_doubled_passes"
+description = "keep_nodes: refuse only a folder found nowhere, so one found twice resolves to the first"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        if len(found) != 1:'''
+new = '''        if not found:'''
+
+[[rows]]
+id = "K4_missing_passes"
+description = "keep_nodes: refuse only a folder found twice, so a missing one keeps nothing and refuses nothing"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        if len(found) != 1:'''
+new = '''        if len(found) > 1:'''
+
+[[rows]]
+id = "K5_no_descent"
+description = "keep_nodes: keep the folder node alone, never the playlists beneath it"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        nodes |= _walk(children, found)'''
+new = '''        nodes |= set(found)'''
+
+[[rows]]
+id = "K6_stranded_offered"
+description = "keep_nodes: drop the stranded nodes, so a playlist whose parents do not reach the root keeps nothing"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    nodes = {node for held in children.values() for node in held} - rooted'''
+new = '''    nodes: set[str] = set()'''
+
+[[rows]]
+id = "K7_missing_row_keeps_nothing"
+description = "in_yours: a membership whose playlist row is missing keeps nothing"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''            if playlist_id in keep.nodes or playlist_id not in keep.known'''
+new = '''            if playlist_id in keep.nodes'''
+
+[[rows]]
+id = "K8_old_rule"
+description = "in_yours: the old rule, every playlist outside the set keeps"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''            if playlist_id in keep.nodes or playlist_id not in keep.known'''
+new = '''            if playlist_id not in keep.nodes'''
+
+[[rows]]
+id = "K9_inner_join"
+description = "memberships: a plain JOIN drops a membership whose playlist row is missing"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        f"LEFT JOIN {rb_writer.PLAYLIST_TABLE} p ON p.ID = sp.PlaylistID "'''
+new = '''        f"JOIN {rb_writer.PLAYLIST_TABLE} p ON p.ID = sp.PlaylistID "'''
+
+[[rows]]
+id = "K10_no_nfc"
+description = "_named: compare names as stored, so a decomposed name misses a composed setting"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    return unicodedata.normalize("NFC", str(name or ""))'''
+new = '''    return str(name or "")'''
+
+[[rows]]
+id = "K11_root_marker_narrowed"
+description = "keep_nodes: only the literal root marker counts as the root"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        if parent in rb_writer.ROOT_PARENT_SENTINELS:
+            roots.setdefault('''
+new = '''        if parent == "root":
+            roots.setdefault('''
+
+[[rows]]
+id = "K12_removed_identity"
+description = "sync removed identity: the keep folders out of the digest"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        "keep": list(plan.keep),
+    }
+
+
+def recording('''
+new = '''    }
+
+
+def recording('''
+
+[[rows]]
+id = "K13_removed_plan_keep"
+description = "plan_removed: the plan carries no keep folders"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        keep=tuple(cfg.library.keep_folders),'''
+new = '''        keep=(),'''
+
+[[rows]]
+id = "K14_removed_reads_none"
+description = "plan_removed: resolve no keep folder, so nothing keeps and nothing refuses"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        keep = keep_nodes(db, cfg.library.keep_folders)'''
+new = '''        keep = keep_nodes(db, ())'''
+
+[[rows]]
+id = "K15_swipe_identity"
+description = "swipe plan identity: the keep folders out of the digest"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        "keep": list(plan.keep),
+'''
+new = ''''''
+
+[[rows]]
+id = "K16_swipe_plan_keep"
+description = "plan_swipe: the plan carries no keep folders"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        keep=tuple(cfg.library.keep_folders),'''
+new = '''        keep=(),'''
+
+[[rows]]
+id = "K17_swipe_reads_none"
+description = "plan_swipe: resolve no keep folder, so nothing keeps and nothing refuses"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        keep = removed.keep_nodes(db, cfg.library.keep_folders)'''
+new = '''        keep = removed.keep_nodes(db, ())'''
+
+[[rows]]
+id = "S1_walk_count"
+description = "held_memberships (existing guard): accept a walk short of the declared count"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    if declared is None or walked != declared:'''
+new = '''    if declared is None:'''
+
+[[rows]]
+id = "S2_row_resolves"
+description = "swipe _answer (existing guard): offer a row whose file resolves to another row"
+file = "src/cratekit/swipe/plan.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    if row_id != one.content_id:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "S3_partial_offers"
+description = "sync removed _answer (existing guard): offer while a synced playlist was not read whole"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    if partial:
+        return replace(shown, why=PARTIAL_READ)'''
+new = '''    if False:
+        return replace(shown, why=PARTIAL_READ)'''
+
+[[rows]]
+id = "C1_empty_list"
+description = "_validate_keep_folders: accept an empty list, which keeps nothing"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_config.py", "tests/test_docs_current.py"]
+old = '''        not isinstance(value, list | tuple)
+        or not value
+        or not all('''
+new = '''        not isinstance(value, list | tuple)
+        or not all('''
+
+[[rows]]
+id = "C2_blank_name"
+description = "_validate_keep_folders: accept a blank name"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_config.py", "tests/test_docs_current.py"]
+old = '''        or not all(isinstance(one, str) and one.strip() for one in value)'''
+new = '''        or not all(isinstance(one, str) for one in value)'''
+
+[[rows]]
+id = "C3_not_registered"
+description = "validate: never call the keep folders' check"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_config.py", "tests/test_docs_current.py"]
+old = '''    problems += _validate_keep_folders(data)
+'''
+new = ''''''
+
+[[rows]]
+id = "C4_setting_ignored"
+description = "from_dict: the configured keep folders are dropped for the shipped ones"
+file = "src/cratekit/core/config.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_config.py", "tests/test_docs_current.py"]
+old = '''                tuple(str(one) for one in library_raw["keep_folders"])
+                if library_raw.get("keep_folders") is not None else None'''
+new = '''                None'''
+
+[[rows]]
+id = "C5_default_short"
+description = "DEFAULT_KEEP_FOLDERS: ship three folders, Bandcamp Purchases dropped"
+file = "src/cratekit/core/config_schema.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_config.py", "tests/test_docs_current.py"]
+old = '''DEFAULT_KEEP_FOLDERS: tuple[str, ...] = ("WIP", "GIG READY", "ARCHIVE", "Bandcamp Purchases")'''
+new = '''DEFAULT_KEEP_FOLDERS: tuple[str, ...] = ("WIP", "GIG READY", "ARCHIVE")'''
