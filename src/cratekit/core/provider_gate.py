@@ -488,7 +488,7 @@ def _window_from_json(raw: Any) -> dict[str, dict[int, int]]:
 
 
 def hourly(settings: GateSettings | None = None) -> int:
-    """The hour's budget for each identity: raised for this run, else the configured."""
+    """The hour's budget on the account: raised for this run, else the configured."""
     scope = _COMMAND
     if scope is not None and scope.hourly is not None:
         return scope.hourly

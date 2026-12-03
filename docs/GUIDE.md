@@ -797,7 +797,7 @@ unattended run needs, each a refusal before any provider call:
   install --at`. No grant of Full Disk Access helps here.
 - It then checks for an internet connection: a name lookup and a connect to
   port 443 of the provider's auth and API hosts (`auth.tidal.com`,
-  `api.tidal.com`, `openapi.tidal.com`), never a request, so it costs no call.
+  `api.tidal.com`), never a request, so it costs no call.
   A Mac that has just woken can take a minute to rejoin its Wi-Fi, so it tries
   every five seconds for up to two minutes. If any host still does not answer
   it refuses with `night_refusal` `offline`, before the staging lock and

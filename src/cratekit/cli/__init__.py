@@ -355,7 +355,7 @@ def build_parser(
         default=None,
         metavar="N",
         help=(
-            "the most calls each identity may make to the streaming provider in an "
+            "the most calls the account may make to the streaming provider in an "
             "hour, counted across every command, raising [provider] calls_per_hour "
             "for this run only"
         ),

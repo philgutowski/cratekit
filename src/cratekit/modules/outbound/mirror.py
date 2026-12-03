@@ -240,7 +240,7 @@ class Matcher:
         self.remembered = 0
         self.fresh: dict[str, tuple[str, str]] = {}
         self.missed: dict[str, tuple[str, tuple[str, ...]]] = {}
-        #: Each content row's identity, read once (U207).
+        #: Each content row's identity, read once.
         self._identities: dict[str, Identity] = {}
 
     @property

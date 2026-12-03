@@ -23,7 +23,7 @@ new = '''    {"catalogue-app-id", "cyanite-key"}'''
 id = "M3_gate_keeps_app_window"
 description = "IDENTITIES: read the retired app window back, so an old file's app minutes are kept and written again"
 file = "src/cratekit/core/provider_gate.py"
-surface = "internal"
+surface = "maintainer"
 tests = ["tests/test_provider_budget.py", "tests/test_provider_gate.py"]
 old = '''IDENTITIES = (ACCOUNT,)'''
 new = '''IDENTITIES = (ACCOUNT, "app")'''

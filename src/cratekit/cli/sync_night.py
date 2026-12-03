@@ -363,8 +363,8 @@ _monotonic = time.monotonic
 
 
 def provider_hosts() -> tuple[str, ...]:
-    """The provider's auth and API hosts, read off the clients' own addresses."""
-    # At call time, so loading the verb list does not load both clients.
+    """The provider's auth and API hosts the account session reaches."""
+    # At call time, so loading the verb list does not load the client.
     from cratekit.acquire import streamrip  # noqa: PLC0415
 
     urls = (streamrip.TOKEN_URL, streamrip.SESSIONS_URL)

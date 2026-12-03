@@ -4913,6 +4913,26 @@ def test_a_cyanite_key_left_in_the_keychain_is_never_asked_about_or_reported(con
     assert "cyanite-key" not in {str(member) for member in secrets.Credential}
 
 
+def test_the_retired_app_credentials_left_in_the_keychain_are_never_asked_about_or_reported(
+    configured,
+):
+    """U1071: the app pair is read by nothing, so doctor reads the same with or without it."""
+    retired = {"catalogue-app-id", "catalogue-app-key"}
+    asked: list[str] = []
+
+    def recorded_only_the_pair(name: str) -> bool:
+        asked.append(name)
+        return name in retired
+
+    with_pair = doctor.run(configured, probes=probes(credential_recorded=recorded_only_the_pair))
+    without = doctor.run(configured, probes=probes(credential_recorded=lambda _name: False))
+    assert asked and not retired & set(asked)
+    assert with_pair.findings == without.findings
+    assert not [f for f in with_pair.findings if f.key == "credential.catalogue"]
+    assert not [f for f in with_pair.findings if any(name in f.detail for name in retired)]
+    assert not retired & {str(member) for member in secrets.Credential}
+
+
 def test_setup_offers_the_discogs_token_where_a_tagging_verb_is_switched_on():
     full = profiles.resolve("full")
     assert doctor.offered("credential.discogs", full)
