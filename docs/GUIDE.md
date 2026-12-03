@@ -2027,7 +2027,11 @@ crate swipe deal phone-a --count 20 --playlist 1234
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
   `--seed` repeats a shuffle. `--order newest` or `--order oldest` deals each
   of those two groups by the day added instead, a day's tracks in row id
-  order and a track with no day last.
+  order and a track with no day last. `--source new` deals New downloads
+  (U1068): only tracks added on or after the Mac's date less
+  `swipe.new_days` (30 as shipped, so a track added 30 days ago is new and
+  one added 31 is not, and one with no day never), newest first unless
+  `--order` names another; it takes no `--playlist`.
 - **Waits.** After a skip 7 days, a like 180, a favourite 365, a dislike that
   was kept or marked 365, counted from the phone's own time of the swipe; a vocals,
   genre or energy answer alone starts none. A track whose latest swipe from any phone is
@@ -2457,8 +2461,15 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   the tailnet with a certificate the iPhone already trusts, which is how the
   phone reaches `crate swipe serve`. A self signed certificate would have to
   be installed and trusted on every phone first.
-- **Source, history, undo.** The bar at the top picks the whole library or one
-  playlist. Switching keeps every track on the phone (U1045); a track let go
+- **Source, history, undo.** The bar at the top picks New downloads, the
+  whole library or one playlist. New downloads (U1068), above Whole library,
+  holds every track added in the last `swipe.new_days` days and says how many
+  have no answer yet (`12 new in the last 30 days, 8 on this phone`); choosing
+  it sets the order to Newest added, which can be changed after. It empties as
+  you swipe and refills when a sync lands new tracks; empty, it says `Nothing
+  new in the last 30 days`. Offline, a track on the phone belongs to it when
+  its day added falls in the window the Mac last gave. A Mac from before it
+  does not offer it. Switching keeps every track on the phone (U1045); a track let go
   to make room for another source may be dealt again at once, under any
   source; a track answered keeps its wait. History lists recent answers with where each stands. An answer
   waits on the phone for ten seconds before it is sent, and until then Undo
@@ -3697,6 +3708,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `swipe.unanswered_days` | 14 (a dealt track never swiped waits this long before it is dealt again) |
 | `swipe.like` | "keep" (a like records only; "playlist" also puts the track in Liked) |
 | `swipe.dislike` | "remove" (a dislike removes as `swipe apply` does; "mark" removes nothing and puts the track in Disliked) |
+| `swipe.new_days` | 30 (how far back Sift's New downloads reaches by Date Added, read on the Mac) |
 | `swipe.night_clips` | 500 (how many phone clips one `crate sync night` cuts, about a second each; the rest wait for the next night) |
 | `swipe.auto_apply` | false (true applies a phone's dislikes and favourites with nobody at the gate after each batch, U994, and when rekordbox quits with the menu bar app running, U1012) |
 
