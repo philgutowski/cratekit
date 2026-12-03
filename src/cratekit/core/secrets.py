@@ -79,9 +79,6 @@ class Credential(StrEnum):
     #: A Discogs personal access token (U244), sent only to Discogs' API.
     #: Optional: without one Discogs is recorded as not asked.
     DISCOGS_TOKEN = "discogs-token"
-    #: A Cyanite access token (U245), sent only to Cyanite's API by
-    #: ``scripts/cyanite_trial.py``, whose paid uploads are opt in per run.
-    CYANITE_KEY = "cyanite-key"
 
 
 class Remedy(StrEnum):

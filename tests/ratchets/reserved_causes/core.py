@@ -526,7 +526,6 @@ KEBAB_LITERALS = {
         'catalogue-app-id',  # 2026-11-05, U205
         'catalogue-app-key',  # 2026-11-05, U205
         'credential-index-unreadable',
-        'cyanite-key',  # 2026-11-13, U245
         'discogs-token',  # 2026-11-12, U244
         'identify-key',
         'identify-signing-key',

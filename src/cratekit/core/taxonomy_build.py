@@ -21,6 +21,7 @@ from cratekit.core.taxonomy_model import (
     KIND_NAME,
     NO_KIND,
     PLAYLIST_SIGNAL_SCHEMA_VERSION,
+    RETIRED_VOCABULARY_SOURCES,
     SIGNAL_PLAYLIST,
     SIGNAL_VOX,
     SIGNALS,
@@ -1127,6 +1128,9 @@ def _build_vocabularies(
                 f"{where}: the source name must match {_ID.pattern}, the name a "
                 f"file's record gives the source"
             )
+            continue
+        # A retired source's table is skipped, so an older copy still loads.
+        if source in RETIRED_VOCABULARY_SOURCES:
             continue
         # A table nothing reads is refused, not ignored.
         if source not in VOCABULARY_SOURCES:
