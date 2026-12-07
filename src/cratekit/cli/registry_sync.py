@@ -278,7 +278,7 @@ SYNC_VERBS: tuple[Entry, ...] = (
         summary=(
             "build a followed label's folder of private year playlists on the "
             "streaming account; adds, never removes, and never adds a track the "
-            "library removed through delete review"
+            "library removed on purpose"
         ),
         module="cratekit.label.playlists_cli", builder="build_playlists",
         handler_key="label.playlists", feature_rows=(23,), source_scripts=("dj-label",),
@@ -324,7 +324,7 @@ SYNC_VERBS: tuple[Entry, ...] = (
         name="label.prune",
         summary=(
             "take the tracks the genre gate holds, the catalogue no longer "
-            "confirms, or the library removed through delete review off the year "
+            "confirms, or the library removed on purpose off the year "
             "playlists this product made for a label"
         ),
         module="cratekit.label.prune_cli", builder="build_prune", handler_key="label.prune",
