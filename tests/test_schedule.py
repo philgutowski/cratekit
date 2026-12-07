@@ -1096,3 +1096,24 @@ def test_no_run_is_coming_from_an_agent_that_is_off_unloaded_unread_or_foreign(m
     document["RunAtLoad"] = True
     _write_plist(agents, document)
     assert said(FAILED_SHOW) == ("not the night pass's agent", None)
+
+
+def test_no_run_is_coming_from_a_plist_unread_or_launchd_holding_what_no_plist_describes(
+    mac, agents, monkeypatch
+):
+    """Review round one: each state with no plist read says why none is coming."""
+    _held(monkeypatch, NOON_BEFORE)
+
+    def said(expect: int = 0) -> tuple[str, Any]:
+        summary = _show(expect)["data"]["summary"]["schedule"]
+        return summary["next"], summary["next_run"]
+
+    mac.fail["print"] = schedule.Answer(5, "launchd said nothing useful")
+    assert said() == ("unknown", None)
+    del mac.fail["print"]
+    mac.loaded[schedule.LABEL] = {}
+    assert said(FAILED_SHOW) == ("unknown", None)
+    mac.loaded.clear()
+    agents.mkdir(parents=True)
+    (agents / schedule.PLIST_NAME).write_bytes(b"\x00 not a plist")
+    assert said(FAILED_SHOW) == ("not the night pass's agent", None)

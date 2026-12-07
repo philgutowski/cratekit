@@ -1365,3 +1365,20 @@ def test_a_refusal_with_rekordbox_up_reads_the_same_at_14_00_as_at_03_17(
     assert (night["reason"], night["next"]) == (day["reason"], day["next"]) == (
         "rekordbox-running", night["next"])
     assert one_pass.calls == []
+
+
+def test_a_budget_refusal_at_a_daytime_hour_says_no_false_time(plain, one_pass, monkeypatch, utc):
+    """Review round one: the budget's words held true for a run at 13:30."""
+    moment = datetime(2026, 12, 7, 13, 30, tzinfo=timezone.utc)
+    _gate_total(0)
+    night_budget._write(
+        night_budget.Ledger(night=night_budget.night_of(moment), spent=plain.provider.night_calls),
+        night_budget.ledger_path())
+
+    record = _fired_at(monkeypatch, moment, expect=int(ExitCode.REFUSED_BY_POLICY))
+
+    assert record["line"].startswith("night of 2026-12-07, run at 13:30: refused: the night's provider budget")
+    assert "noon to noon" in record["line"]
+    for false_time in ("tonight", "overnight", "next night"):
+        assert false_time not in record["line"], record["line"]
+        assert false_time not in (record["next"] or ""), record["next"]

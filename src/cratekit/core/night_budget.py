@@ -120,7 +120,8 @@ def ledger_path() -> Path:
 def _unreadable(why: str, path: Path) -> CratekitError:
     return refuse(
         provider_gate.NIGHT,
-        f"{why}, so what the night pass has spent tonight cannot be read and it "
+        f"{why}, so what the night pass has spent in this noon to noon budget cannot "
+        f"be read and it "
         f"makes no call",
         remedy=Remedy.REPORT_DEFECT,
         steps=(f"look at {path} and the provider gate's state file beside it",),
@@ -227,7 +228,7 @@ def open_night(budget: int, *, now: datetime, path: Path | None = None) -> Opene
         raise refuse(
             provider_gate.NIGHT,
             f"the night pass has spent {spent} of the {budget} calls to the streaming "
-            f"provider it may make tonight, [provider] night_calls, counted from every "
+            f"provider it may make from noon to noon, [provider] night_calls, counted from every "
             f"process that reads the gate, so it makes no call until the next noon "
             f"to noon budget begins at {frees}",
             remedy=Remedy.RETRY_LATER,

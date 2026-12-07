@@ -6,14 +6,26 @@ import XCTest
 /// The night pass's schedule in the window and the menu (U1074), over the
 /// fixtures `crate schedule show` wrote and over envelopes written here.
 final class ScheduleTests: XCTestCase {
-    static func show(installed: Bool = true, at: String? = "13:30", crate: String? = "/bin/sh",
+    /// An executable file named crate, as show's rule asks of the agent's.
+    static let agentCrate: String = {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("schedule-tests-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let path = folder.appendingPathComponent("crate").path
+        FileManager.default.createFile(atPath: path, contents: Data("#!/bin/sh\n".utf8),
+                                       attributes: [.posixPermissions: 0o755])
+        return path
+    }()
+
+    static func show(installed: Bool = true, at: String? = "13:30", crate: String? = ScheduleTests.agentCrate,
                      loaded: String = "loaded", next: String = "today at 13:30",
-                     nextRun: String? = "2026-01-01T13:30:00+00:00") -> String {
+                     nextRun: String? = "2026-01-01T13:30:00+00:00",
+                     environment: String = "{}") -> String {
         func quoted(_ text: String?) -> String { text.map { "\"\($0)\"" } ?? "null" }
         return """
         {"checks": [], "summary": {"schedule": {"label": "cratekit.sync-night", "plist": "/p",
           "installed": \(installed), "unreadable": null, "at": \(quoted(at)), "crate": \(quoted(crate)),
-          "argv": [], "runs_the_night": true, "problems": [], "environment": {},
+          "argv": [], "runs_the_night": true, "problems": [], "environment": \(environment),
           "loaded": "\(loaded)", "last": "", "next": "\(next)", "next_run": \(quoted(nextRun))}}}
         """
     }
@@ -47,7 +59,7 @@ final class ScheduleTests: XCTestCase {
     }
 
     static func controller(_ answers: Answers, last: String? = nil) -> ScheduleController {
-        ScheduleController(run: { _, call in answers.answer(call) }, appCrate: { "/app/crate" }, lastTime: last)
+        ScheduleController(run: { _, call, _ in answers.answer(call) }, appCrate: { "/app/crate" }, lastTime: last)
     }
 
     func reading(_ name: String) throws -> ScheduleReading {
@@ -120,11 +132,11 @@ final class ScheduleTests: XCTestCase {
         let calls = await controller.calls
         XCTAssertEqual(calls, [
             ScheduleCall(crate: "/app/crate", arguments: ["schedule", "show"]),
-            ScheduleCall(crate: "/bin/sh", arguments: ["schedule", "install", "--at", "13:30"]),
+            ScheduleCall(crate: Self.agentCrate, arguments: ["schedule", "install", "--at", "13:30"]),
             ScheduleCall(crate: "/app/crate", arguments: ["schedule", "show"]),
         ])
         XCTAssertNil(state.problem)
-        XCTAssertEqual(state.said, "Installed at 13:30 with /bin/sh, launchd: loaded, next run today at 13:30")
+        XCTAssertEqual(state.said, "Installed at 13:30 with \(Self.agentCrate), launchd: loaded, next run today at 13:30")
     }
 
     func testWithNothingInstalledTheAppsCrateInstallsAndIsNamed() async {
@@ -142,7 +154,7 @@ final class ScheduleTests: XCTestCase {
         let answers = Answers(shows: [Self.result(Self.show()),
                                       Self.result(Self.show(at: "03:17", next: "tomorrow at 03:17"))])
         let state = await Self.controller(answers).save("13:30")
-        XCTAssertEqual(state.said, "Installed at 03:17 (asked for 13:30) with /bin/sh, launchd: loaded, next run tomorrow at 03:17")
+        XCTAssertEqual(state.said, "Installed at 03:17 (asked for 13:30) with \(Self.agentCrate), launchd: loaded, next run tomorrow at 03:17")
     }
 
     func testOffRunsRemoveAndReadsBackOff() async {
@@ -153,7 +165,7 @@ final class ScheduleTests: XCTestCase {
         let state = await controller.off()
         let calls = await controller.calls
         XCTAssertEqual(calls.map(\.arguments), [["schedule", "show"], ["schedule", "remove"], ["schedule", "show"]])
-        XCTAssertEqual(calls[1].crate, "/bin/sh")
+        XCTAssertEqual(calls[1].crate, Self.agentCrate)
         XCTAssertEqual(state.said, "Turned off: nothing is installed")
         XCTAssertEqual(ScheduleMenu.line(state.reading), "Night pass: off")
     }
@@ -195,5 +207,64 @@ final class ScheduleTests: XCTestCase {
             XCTAssertEqual(state.problem?.contains(words), true, "\(reason): \(state.problem ?? "nil")")
             XCTAssertNil(state.said, reason)
         }
+    }
+
+    // MARK: review round one
+
+    func testAShowThatFailedChangesNothing() async {
+        let answers = Answers(shows: [.launchFailed("no")])
+        let controller = Self.controller(answers, last: "13:30")
+        for state in [await controller.save("13:30"), await controller.off(), await controller.on()] {
+            XCTAssertEqual(state.problem?.contains("could not be read, so nothing changed"), true)
+        }
+        let calls = await controller.calls
+        XCTAssertEqual(calls.map(\.arguments), Array(repeating: ["schedule", "show"], count: 3))
+    }
+
+    func testAnAgentProgramThatIsNotCrateIsNeverRunAsCrate() async {
+        let answers = Answers(shows: [Self.result(Self.show(crate: "/bin/sh")), Self.result(Self.show())])
+        let controller = Self.controller(answers)
+        await controller.save("13:30")
+        let calls = await controller.calls
+        XCTAssertEqual(calls[1].crate, "/app/crate")
+    }
+
+    func testAChangeRunsUnderTheNamesTheAgentCarries() async {
+        let carried = #"{"CRATEKIT_STATE_DIR": "/state", "CRATEKIT_CONFIG_DIR": "/config", "PATH": "/x"}"#
+        let answers = Answers(shows: [Self.result(Self.show(environment: carried)), Self.result(Self.show())])
+        let controller = Self.controller(answers)
+        await controller.save("12:00")
+        let calls = await controller.calls
+        XCTAssertEqual(calls[1].carried["CRATEKIT_STATE_DIR"], "/state")
+        XCTAssertEqual(calls[1].carried["CRATEKIT_CONFIG_DIR"], "/config")
+        XCTAssertEqual(calls[0].carried, [:])
+    }
+
+    func testOnAfterOffInstallsWithTheCrateAndNamesTheAgentHad() async {
+        let carried = #"{"CRATEKIT_STATE_DIR": "/state"}"#
+        let off = Self.result(Self.show(installed: false, at: nil, crate: nil, loaded: "not loaded", next: "off", nextRun: nil))
+        let answers = Answers(shows: [Self.result(Self.show(environment: carried)), off, off, off])
+        let controller = Self.controller(answers)
+        await controller.off()
+        await controller.on()
+        let calls = await controller.calls
+        let install = calls.first { $0.arguments.contains("install") }
+        XCTAssertEqual(install?.crate, Self.agentCrate)
+        XCTAssertEqual(install?.arguments, ["schedule", "install", "--at", "13:30"])
+        XCTAssertEqual(install?.carried["CRATEKIT_STATE_DIR"], "/state")
+    }
+
+    func testTheMinimalEnvironmentCarriesTheAgentsNamesButNeverItsPath() {
+        let made = CrateEnvironment.minimal(
+            for: URL(fileURLWithPath: "/opt/crate/bin/crate"), from: ["HOME": "/h"],
+            carried: ["CRATEKIT_STATE_DIR": "/state", "PATH": "/elsewhere"])
+        XCTAssertEqual(made["CRATEKIT_STATE_DIR"], "/state")
+        XCTAssertEqual(made["PATH"], "/opt/crate/bin:" + CrateEnvironment.systemPath)
+    }
+
+    func testAShowOlderThanTheNextRunReadsAsUnknown() throws {
+        let data = try JSONDecoder().decode(JSONValue.self, from: Data(#"{"summary": {"schedule": {"installed": true, "at": "03:17", "crate": null, "loaded": "loaded", "problems": []}}}"#.utf8))
+        let reading = try ScheduleReading.decode(data)
+        XCTAssertEqual(ScheduleMenu.line(.value(reading)), "Night pass: unknown")
     }
 }

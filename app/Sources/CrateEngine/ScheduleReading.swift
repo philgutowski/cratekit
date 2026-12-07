@@ -17,6 +17,8 @@ public struct ScheduleReading: Equatable, Sendable {
     public let nextRun: String?
     /// Every way the plist is not the night's agent, or launchd disagrees.
     public let problems: [String]
+    /// The installation's names the agent carries, which a change runs under.
+    public var environment: [String: String] = [:]
 
     /// Read the envelope's `data`.
     public static func decode(_ data: JSONValue) throws -> ScheduleReading {
@@ -32,9 +34,11 @@ public struct ScheduleReading: Equatable, Sendable {
             at: try schedule.optionalText("at", in: what),
             crate: try schedule.optionalText("crate", in: what),
             loaded: try schedule.text("loaded", in: what),
-            next: try schedule.text("next", in: what),
-            nextRun: try schedule.optionalText("next_run", in: what),
-            problems: problems)
+            // A crate older than U1074 says no next run; its time is unknown.
+            next: schedule["next"]?.stringValue ?? "unknown",
+            nextRun: schedule["next_run"]?.stringValue,
+            problems: problems,
+            environment: (schedule["environment"]?.objectValue ?? [:]).compactMapValues(\.stringValue))
     }
 
     /// What a run of `crate schedule show` came to. An agent that is not the
@@ -89,11 +93,21 @@ public enum ScheduleVerbs {
     }
 
     /// The crate that changes the schedule: the one the installed agent runs,
-    /// when it can be run, so moving the hour never changes which copy and
-    /// which interpreter the night uses; else the app's own.
-    public static func crate(for reading: ScheduleReading?, app: String?) -> String? {
-        if let agent = reading?.crate, case .ready = CrateSetup.check(agent) { return agent }
+    /// else the one it ran before Off, when it is a crate that can be run, so
+    /// moving the hour never changes which copy and which interpreter the
+    /// night uses; else the app's own.
+    public static func crate(for reading: ScheduleReading?, remembered: String? = nil, app: String?) -> String? {
+        for candidate in [reading?.crate, remembered] {
+            if let agent = candidate, runnable(agent) { return agent }
+        }
         return app
+    }
+
+    /// Show's own rule: an executable file named crate.
+    static func runnable(_ path: String) -> Bool {
+        guard URL(fileURLWithPath: path).lastPathComponent == "crate" else { return false }
+        if case .ready = CrateSetup.check(path) { return true }
+        return false
     }
 
     /// A refusal of a schedule verb in plain words with its remedy.
@@ -165,57 +179,98 @@ public enum ScheduleMenu {
 public struct ScheduleCall: Equatable, Sendable {
     public let crate: String?
     public let arguments: [String]
+    public var carried: [String: String] = [:]
 }
 
 /// Runs the schedule verbs and keeps what `crate schedule show` read back.
 public actor ScheduleController {
-    /// Runs one verb with the crate at a path; the live app's runs crate, a test's a fake.
-    public typealias Run = @Sendable (String?, VerbCall) async -> VerbResult
+    /// Runs one verb with the crate at a path and the names an agent carries;
+    /// the live app's runs crate, a test's a fake.
+    public typealias Run = @Sendable (String?, VerbCall, [String: String]) async -> VerbResult
 
     private let run: Run
     private let appCrate: @Sendable () -> String?
-    private let remember: @Sendable (String) -> Void
+    private let remember: @Sendable (String, String?) -> Void
     public private(set) var state = ScheduleState()
     /// The time turning it on installs: the last one installed or chosen.
     public private(set) var lastTime: String?
+    /// The crate the agent last ran, which On installs with after Off.
+    public private(set) var lastCrate: String?
+    /// The names the agent last carried, kept for On after Off.
+    private var lastEnvironment: [String: String] = [:]
     /// Every call made, with the crate it ran, for the tests.
     public private(set) var calls: [ScheduleCall] = []
 
     public init(run: @escaping Run, appCrate: @escaping @Sendable () -> String?,
-                lastTime: String?, remember: @escaping @Sendable (String) -> Void = { _ in }) {
+                lastTime: String?, lastCrate: String? = nil,
+                remember: @escaping @Sendable (String, String?) -> Void = { _, _ in }) {
         self.run = run
         self.appCrate = appCrate
         self.lastTime = lastTime
+        self.lastCrate = lastCrate
         self.remember = remember
     }
 
     public static let lastTimeKey = "scheduleLastTime"
+    public static let lastCrateKey = "scheduleLastCrate"
 
     /// A controller over the real crate, its last time kept in the settings.
     public static func live(_ defaults: UserDefaults = .standard) -> ScheduleController {
         ScheduleController(
-            run: { crate, call in await CrateRunner(path: crate).run(call) },
+            run: { crate, call, carried in await CrateRunner(path: crate, carried: carried).run(call) },
             appCrate: { CrateSettings.cratePath() },
             lastTime: defaults.string(forKey: ScheduleController.lastTimeKey),
-            remember: { UserDefaults.standard.set($0, forKey: ScheduleController.lastTimeKey) })
+            lastCrate: defaults.string(forKey: ScheduleController.lastCrateKey),
+            remember: { time, crate in
+                UserDefaults.standard.set(time, forKey: ScheduleController.lastTimeKey)
+                if let crate { UserDefaults.standard.set(crate, forKey: ScheduleController.lastCrateKey) }
+            })
     }
 
-    private func call(_ crate: String?, _ verb: VerbCall) async -> VerbResult {
-        calls.append(ScheduleCall(crate: crate, arguments: verb.arguments))
-        return await run(crate, verb)
+    private func call(_ crate: String?, _ verb: VerbCall, carried: [String: String] = [:]) async -> VerbResult {
+        calls.append(ScheduleCall(crate: crate, arguments: verb.arguments, carried: carried))
+        return await run(crate, verb, carried)
     }
 
     private func keep(_ time: String) {
         lastTime = time
-        remember(time)
+        remember(time, nil)
     }
 
     /// Read the schedule again with the app's crate; show writes nothing.
     @discardableResult
     public func refresh() async -> ScheduleState {
         state.reading = ScheduleReading.loaded(await call(appCrate(), ScheduleVerbs.show))
-        if let at = state.reading.value?.at, state.reading.value?.installed == true { keep(at) }
+        if let found = state.reading.value, found.installed, let at = found.at {
+            lastTime = at
+            if let crate = found.crate, ScheduleVerbs.runnable(crate) {
+                lastCrate = crate
+                lastEnvironment = found.environment
+            }
+            remember(at, lastCrate)
+        }
         return state
+    }
+
+    /// The crate and the names a change runs under: the agent's, else the
+    /// last agent's, else the app's crate alone.
+    private func runner() -> (crate: String?, carried: [String: String]) {
+        let reading = state.reading.value
+        let crate = ScheduleVerbs.crate(for: reading, remembered: lastCrate, app: appCrate())
+        if let reading, reading.installed, crate == reading.crate { return (crate, reading.environment) }
+        if crate == lastCrate { return (crate, lastEnvironment) }
+        return (crate, [:])
+    }
+
+    /// Read fresh before a change; a read that failed changes nothing, since
+    /// it cannot say which crate and installation the night uses.
+    private func readBeforeChange() async -> Bool {
+        await refresh()
+        guard state.reading.value != nil else {
+            state.problem = "The schedule could not be read, so nothing changed. Read it again, then try once more."
+            return false
+        }
+        return true
     }
 
     /// Install at `typed`, refused here before any verb runs when it is not a
@@ -229,9 +284,10 @@ public actor ScheduleController {
             return state
         }
         // Read fresh, so the crate is the one the agent names now.
-        await refresh()
-        let crate = ScheduleVerbs.crate(for: state.reading.value, app: appCrate())
-        let done = SwipeVerbs.data(await call(crate, ScheduleVerbs.install(at: time)), verb: "schedule install")
+        guard await readBeforeChange() else { return state }
+        let (crate, carried) = runner()
+        let done = SwipeVerbs.data(
+            await call(crate, ScheduleVerbs.install(at: time), carried: carried), verb: "schedule install")
         if case .failure(let problem) = done { state.problem = ScheduleVerbs.words(problem) }
         keep(time)
         await refresh()
@@ -244,9 +300,9 @@ public actor ScheduleController {
     public func off() async -> ScheduleState {
         state.said = nil
         state.problem = nil
-        await refresh()
-        let crate = ScheduleVerbs.crate(for: state.reading.value, app: appCrate())
-        let done = SwipeVerbs.data(await call(crate, ScheduleVerbs.remove), verb: "schedule remove")
+        guard await readBeforeChange() else { return state }
+        let (crate, carried) = runner()
+        let done = SwipeVerbs.data(await call(crate, ScheduleVerbs.remove, carried: carried), verb: "schedule remove")
         if case .failure(let problem) = done { state.problem = ScheduleVerbs.words(problem) }
         await refresh()
         if case .success = done, let found = state.reading.value {

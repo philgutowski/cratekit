@@ -77,8 +77,8 @@ SYNC_VERBS: tuple[Entry, ...] = (
     Entry(
         name="schedule.install",
         summary=(
-            "install the nightly run of crate sync night as a launchd agent of your "
-            "own on macOS, replacing one already installed"
+            "install the daily run of crate sync night, at any hour, as a launchd agent "
+            "of your own on macOS, replacing one already installed"
         ),
         module="cratekit.cli.schedule", builder="build_install", handler_key="schedule.install",
         feature_rows=(25,), emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
@@ -86,8 +86,9 @@ SYNC_VERBS: tuple[Entry, ...] = (
     Entry(
         name="schedule.show",
         summary=(
-            "show the nightly run's schedule: installed or not, its time, the crate "
-            "it runs, whether launchd has it loaded and the last night's line; or, with "
+            "show the daily run's schedule: installed or not, its time, the crate "
+            "it runs, whether launchd has it loaded, when it next runs and the last "
+            "run's line; or, with "
             "--swipe-serve, the swipe service's login item"
         ),
         module="cratekit.cli.schedule", builder="build_show", handler_key="schedule.show",
@@ -96,7 +97,7 @@ SYNC_VERBS: tuple[Entry, ...] = (
     Entry(
         name="schedule.remove",
         summary=(
-            "unload the nightly run's launchd agent and delete it, or with --swipe-serve "
+            "unload the daily run's launchd agent and delete it, or with --swipe-serve "
             "the swipe service's login item; nothing installed is a no op"
         ),
         module="cratekit.cli.schedule", builder="build_remove", handler_key="schedule.remove",
