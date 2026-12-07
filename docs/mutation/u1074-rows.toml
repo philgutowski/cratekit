@@ -1,0 +1,77 @@
+name = "u1074"
+pass_kind = "light"
+
+[[rows]]
+id = "S1_next_run_strictly_after"
+description = "next_run: a firing at the very minute now reads as today, though launchd has passed it"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_app_fixtures.py"]
+old = '''    return first if first > moment else first + timedelta(days=1)'''
+new = '''    return first if first >= moment else first + timedelta(days=1)'''
+
+[[rows]]
+id = "S2_foreign_agent_has_no_next_run"
+description = "_next: an agent that is not the night's is given a next run"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_app_fixtures.py"]
+old = '''    if unreadable is not None or (found is not None and not found.runs_the_night):'''
+new = '''    if unreadable is not None:'''
+
+[[rows]]
+id = "S3_unknown_launchd_has_no_next_run"
+description = "_next: launchd that could not be read is read as holding the agent"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_app_fixtures.py"]
+old = '''    if state == UNKNOWN:
+        return "unknown", None'''
+new = '''    if False:
+        return "unknown", None'''
+
+[[rows]]
+id = "S4_not_loaded_has_no_next_run"
+description = "_next: an agent launchd does not hold is said to run"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_app_fixtures.py"]
+old = '''    if state != LOADED or found.at is None:'''
+new = '''    if found.at is None:'''
+
+[[rows]]
+id = "S5_today_or_tomorrow"
+description = "_next: every next run is said as today"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_app_fixtures.py"]
+old = '''    day = "today" if when.date() == moment.date() else "tomorrow"'''
+new = '''    day = "today"'''
+
+[[rows]]
+id = "N1_window_spans_noon_to_noon"
+description = "window: the window opens at the noon it closes, naming no span"
+file = "src/cratekit/core/night_budget.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''        "from": (until - timedelta(days=1)).isoformat(timespec="minutes"),'''
+new = '''        "from": until.isoformat(timespec="minutes"),'''
+
+[[rows]]
+id = "N2_head_names_the_time"
+description = "_Firing.head: the line no longer names the time the firing ran"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py", "tests/test_schedule.py", "tests/test_status_glance.py"]
+old = '''        return f"night of {self.night}, run at {_local_time(self.started)}"'''
+new = '''        return f"night of {self.night}"'''
+
+[[rows]]
+id = "N3_record_names_its_window"
+description = "_Firing.record: the record no longer says which window it counted against"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py", "tests/test_schedule.py", "tests/test_status_glance.py"]
+old = '''            BUDGET_WINDOW_KEY: night_budget.window(self.started),
+'''
+new = ''''''
