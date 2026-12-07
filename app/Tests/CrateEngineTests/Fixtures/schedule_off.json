@@ -1,0 +1,64 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [
+      {
+        "detail": "not installed, no plist at /fixture/agents/cratekit.sync-night.plist",
+        "key": "schedule.agent",
+        "remedy": null,
+        "status": "info",
+        "title": "agent"
+      },
+      {
+        "detail": "not loaded",
+        "key": "schedule.loaded",
+        "remedy": null,
+        "status": "info",
+        "title": "launchd"
+      },
+      {
+        "detail": "off",
+        "key": "schedule.next",
+        "remedy": null,
+        "status": "info",
+        "title": "next run"
+      },
+      {
+        "detail": "no night pass has run on this installation",
+        "key": "schedule.last",
+        "remedy": null,
+        "status": "info",
+        "title": "last run"
+      }
+    ],
+    "summary": {
+      "schedule": {
+        "argv": [],
+        "at": null,
+        "crate": null,
+        "environment": {},
+        "installed": false,
+        "label": "cratekit.sync-night",
+        "last": "no night pass has run on this installation",
+        "loaded": "not loaded",
+        "next": "off",
+        "next_run": null,
+        "plist": "/fixture/agents/cratekit.sync-night.plist",
+        "problems": [],
+        "runs_the_night": null,
+        "unreadable": null
+      }
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "no_op",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "schedule.show",
+  "warnings": []
+}

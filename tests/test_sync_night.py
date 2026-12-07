@@ -1298,3 +1298,70 @@ def test_the_offline_words_name_the_macs_own_clock(plain, one_pass, net):
             time.tzset()
     # 03:00 UTC on 2026-11-22 is 19:00 the evening before on the Pacific coast.
     assert "no internet at 19:00, no calls" in line
+
+
+# U1074: a schedule at any hour, daytime included
+
+
+@pytest.fixture
+def utc():
+    """The process's local zone held at UTC, so a clock time is the hour the test names."""
+    import time
+
+    with pytest.MonkeyPatch.context() as zone:
+        zone.setenv("TZ", "UTC")
+        time.tzset()
+        try:
+            yield
+        finally:
+            zone.undo()
+            time.tzset()
+
+
+def _fired_at(monkeypatch, moment: datetime, *, expect: int = 0) -> dict[str, Any]:
+    monkeypatch.setattr(sync_night, "_clock", lambda: moment)
+    code, envelope = drive(["sync", "night"])
+    assert code == expect, envelope
+    return _status()
+
+
+def test_a_firing_just_after_noon_and_one_just_before_count_against_the_windows_the_guide_names(
+    plain, one_pass, monkeypatch, utc
+):
+    after = _fired_at(monkeypatch, datetime(2026, 12, 7, 12, 5, tzinfo=timezone.utc))
+    before = _fired_at(monkeypatch, datetime(2026, 12, 8, 11, 55, tzinfo=timezone.utc))
+    next_day = _fired_at(monkeypatch, datetime(2026, 12, 8, 12, 5, tzinfo=timezone.utc))
+
+    # Noon to noon: 12:05 opens the window 11:55 the next day still spends from.
+    window = {"from": "2026-12-07T12:00+00:00", "until": "2026-12-08T12:00+00:00"}
+    assert after["night"] == before["night"] == "2026-12-07"
+    assert after[sync_night.BUDGET_WINDOW_KEY] == before[sync_night.BUDGET_WINDOW_KEY] == window
+    assert next_day["night"] == "2026-12-08"
+    assert next_day[sync_night.BUDGET_WINDOW_KEY] == {
+        "from": "2026-12-08T12:00+00:00", "until": "2026-12-09T12:00+00:00"}
+    assert night_budget.read().night == "2026-12-08"
+
+
+def test_the_line_at_a_daytime_hour_names_the_time_it_ran(plain, one_pass, monkeypatch, utc):
+    record = _fired_at(monkeypatch, datetime(2026, 12, 7, 13, 30, tzinfo=timezone.utc))
+
+    assert record["line"].startswith("night of 2026-12-07, run at 13:30: "), record["line"]
+    for false_time in ("03:17", "overnight", "tonight", "next night"):
+        assert false_time not in record["line"], record["line"]
+
+
+def test_a_refusal_with_rekordbox_up_reads_the_same_at_14_00_as_at_03_17(
+    plain, one_pass, monkeypatch, utc
+):
+    monkeypatch.setattr(rb_writer, "rekordbox_processes_running", lambda: ("rekordbox",))
+    refused = int(ExitCode.REKORDBOX_OPEN)
+
+    night = _fired_at(monkeypatch, datetime(2026, 12, 8, 3, 17, tzinfo=timezone.utc), expect=refused)
+    day = _fired_at(monkeypatch, datetime(2026, 12, 8, 14, 0, tzinfo=timezone.utc), expect=refused)
+
+    assert night["line"].startswith("night of 2026-12-07, run at 03:17: ")
+    assert day["line"].startswith("night of 2026-12-08, run at 14:00: ")
+    assert night["line"].split(": ", 1)[1] == day["line"].split(": ", 1)[1]
+    assert (night["reason"], night["next"]) == (day["reason"], day["next"]) == (
+        "rekordbox-running", night["next"])
+    assert one_pass.calls == []

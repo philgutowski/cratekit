@@ -407,6 +407,65 @@ def swipe_installed(library: Path) -> dict[str, Any]:
     return document
 
 
+#: The clock ``schedule show`` reads the next run at: before a 13:30 firing.
+SCHEDULE_NOW = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+
+
+def _schedule_shown(library: Path, *, installed: bool, state: str, edit: Callable[[dict[str, Any]], None]
+                    = lambda document: None) -> dict[str, Any]:
+    """``crate schedule show`` over an agent written as install writes it (U1074)."""
+    from cratekit.cli import schedule
+
+    with pytest.MonkeyPatch.context() as patch:
+        agents = library.parent / "agents"
+        agents.mkdir(exist_ok=True)
+        crate = library.parent / "bin" / "crate"
+        crate.parent.mkdir(exist_ok=True)
+        crate.write_text("#!/bin/sh\n")
+        crate.chmod(0o755)
+        home = library.parent / "agent-state"
+        env = {"PATH": "/usr/bin:/bin"}
+        for name in schedule.resolved_names():
+            env[name] = str(home / name.lower())
+        log = home / config.ENV_STATE_DIR.lower() / config.state_file(schedule.LOG_KEY).relative
+        if installed:
+            document = schedule.agent(crate, (13, 30), log, env)
+            edit(document)
+            (agents / schedule.PLIST_NAME).write_bytes(schedule.plistlib.dumps(document, sort_keys=True))
+        patch.setattr(schedule, "platform", lambda: schedule.MACOS)
+        patch.setattr(schedule, "uid", lambda: 501)
+        patch.setattr(schedule, "launch_agents_dir", lambda: agents)
+        patch.setattr(schedule, "loaded", lambda label=schedule.LABEL: (state, schedule.Answer(0, "")))
+        patch.setattr(schedule, "now", lambda: SCHEDULE_NOW)
+        return emitted(["schedule", "show"])
+
+
+def schedule_on(library: Path) -> dict[str, Any]:
+    document = _schedule_shown(library, installed=True, state="loaded")
+    assert document["data"]["summary"]["schedule"]["next"] == "today at 13:30", document
+    return document
+
+
+def schedule_not_loaded(library: Path) -> dict[str, Any]:
+    document = _schedule_shown(library, installed=True, state="not loaded")
+    assert document["data"]["summary"]["schedule"]["next"] == "not loaded", document
+    return document
+
+
+def schedule_off(library: Path) -> dict[str, Any]:
+    document = _schedule_shown(library, installed=False, state="not loaded")
+    assert document["data"]["summary"]["schedule"]["next"] == "off", document
+    return document
+
+
+def schedule_unusable(library: Path) -> dict[str, Any]:
+    """An agent changed by hand to run at load, which show refuses with its reading."""
+    document = _schedule_shown(library, installed=True, state="loaded",
+                               edit=lambda plist: plist.update(RunAtLoad=True))
+    assert document["cause"]["reason"] == "schedule-agent-unusable", document
+    return document
+
+
 SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "doctor": doctor_on_a_green_machine,
     "gate_refusal": gate_refusal_with_its_screen,
@@ -420,6 +479,10 @@ SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "swipe_phones": swipe_phones,
     "swipe_pair": swipe_pair,
     "swipe_installed": swipe_installed,
+    "schedule_on": schedule_on,
+    "schedule_not_loaded": schedule_not_loaded,
+    "schedule_off": schedule_off,
+    "schedule_unusable": schedule_unusable,
 }
 
 

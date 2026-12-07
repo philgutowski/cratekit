@@ -60,6 +60,7 @@ struct DetailView: View {
     @ObservedObject var swipe: SwipeModel
     @ObservedObject var stuck: SwipeStuckModel
     @ObservedObject var gate: GateModel
+    @ObservedObject var schedule: ScheduleModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -96,7 +97,7 @@ struct DetailView: View {
         DetailSections.of(status.state).map { block -> DetailBlock in
             switch block.section {
             case .sync:
-                return DetailBlock(.sync, block.lines + sync.lines)
+                return DetailBlock(.sync, block.lines + ScheduleMenu.lines(schedule.state) + sync.lines)
             case .phones:
                 return DetailBlock(.phones, ServiceMenu.lines(swipe.state.service, down: swipe.state.serviceDown) + block.lines + stuck.lines)
             case .older:
@@ -118,6 +119,7 @@ struct DetailView: View {
         case .sync:
             Button(summary.sync) { sync.start(SyncAvailability.of(status.state), status: status) }
                 .disabled(!summary.syncEnabled || stuck.applying)
+            ScheduleControls(model: schedule)
         case .older:
             ForEach(summary.older, id: \.runId) { older in
                 HStack {

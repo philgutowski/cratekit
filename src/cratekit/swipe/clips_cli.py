@@ -213,7 +213,7 @@ class Unattended:
         if self.missing:
             said += f", {len(self.missing)} with no file found"
         if self.remaining:
-            said += f", {self.remaining} left for the next night"
+            said += f", {self.remaining} left for the next run"
         if self.stopped is not None:
             said += f", stopped: {self.stopped}"
         return said

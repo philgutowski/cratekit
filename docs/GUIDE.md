@@ -342,7 +342,9 @@ gate (`cli/gate_names.py`, carried in the glance as each gate's `title`), and
 two alike are told apart by what they would write, then by number. Then one
 line each: `Library:` with the oldest backup's age and whether rekordbox is
 closed, the Sync item, and `Phones:` with the service and how many are paired,
-a submenu holding Copy phone address and the swipe menu. A night pass that
+a submenu holding Copy phone address and the swipe menu, and `Night pass:`
+with when the scheduled night pass next runs (`next run today at 13:30`) or
+`off`, opening the window at Sync and night pass. A night pass that
 stopped or was refused says so, with its cause when the cause reads as plain
 words (one naming a command, a flag or a value is left to the window), and
 Show what to do...,
@@ -364,6 +366,22 @@ why they wait and the last apply, under Needs you, Library, Sync and night
 pass, Phones and swipes, Jobs and Older gates, a problem in red. A source the
 glance could not read shows its message in its place, and a current reading
 ends with the time it was read.
+
+The window's Sync and night pass section shows the schedule as `crate schedule
+show` reads it: installed or off, the time, whether launchd holds it, the next
+run and the `crate` it runs. Pick a slot (03:17, 06:00, 12:00, 13:30, 18:00)
+or type any HH:MM on the 24 hour clock, then Save: a time `--at` would refuse
+(25:00, 7.30, nothing) is refused there and runs nothing; otherwise it runs
+`crate schedule install --at HH:MM`, then reads `show` back and says what
+launchd now holds, the time read back rather than the time asked. Off runs
+`crate schedule remove` and reads back off; On installs at the last time
+installed or chosen, or 03:17 when there is none. Both run the `crate` the
+installed agent names, so moving the hour never changes which copy and which
+keychain interpreter the night uses; with nothing installed, or an agent whose
+`crate` is gone, they run the app's own and say which. A refusal is said in
+plain words with its remedy: a pass holding the staging lock (try again when
+it ends), launchd not taking the change, the agent's file not written, an
+agent that is not the night's, or a platform without launchd.
 
 Dismiss reads the gate fresh with `crate run show RUN`, then asks once, naming
 the gate, how long it has waited and that nothing it planned is written, and
@@ -779,7 +797,7 @@ level is the model's (a level the model scored before U974 carries no
 back.
 
 **A night pass.** `crate sync night` is the same pass with nobody watching,
-for a schedule to run overnight, so the time at the Mac is the landing's
+for a schedule to run at any hour, overnight or in the day, so the time at the Mac is the landing's
 gate and the rekordbox visit. It runs `sync land` and adds only what an
 unattended run needs, each a refusal before any provider call:
 
@@ -850,11 +868,21 @@ acknowledgment takes `crate session ack --as session` and then the `crate
 sync land --pass-run RUN` its line names.
 
 **The night pass on a schedule (macOS).** Three verbs put `crate sync night`
-on launchd, so it runs overnight without being typed:
+on launchd, so it runs once a day without being typed, at 03:17 unless you
+choose another hour. The hour may be any, daytime included: a Mac shut down at
+night skips that day's run, since launchd fires a missed run on wake from
+sleep, never after a power off, so a Mac switched off overnight is better
+scheduled for an hour it is on. A run at 13:30 is the same pass, refusals
+included, and counts against the noon to noon budget it falls in (one at 13:30
+spends from the budget that began at noon that day, one at 11:55 from the one
+that began at noon the day before); its record names that window as
+`budget_window`, and its line names the time it ran (`night of 2026-12-07, run
+at 13:30: ...`). The menu bar app shows the schedule and changes it too (see
+The menu bar app).
 
-    crate schedule install            # each night at 03:17, local time
-    crate schedule install --at 02:40 # another time, HH:MM on the 24 hour clock
-    crate schedule show               # installed or not, the time, the crate, loaded, last night
+    crate schedule install            # each day at 03:17, local time
+    crate schedule install --at 13:30 # another time, HH:MM on the 24 hour clock
+    crate schedule show               # installed or not, the time, the crate, loaded, the next run, the last run
     crate schedule remove             # unload it and delete it
     crate schedule show --swipe-serve   # the swipe service's login item instead
     crate schedule remove --swipe-serve # (crate swipe serve --install)
@@ -892,7 +920,12 @@ on launchd, so it runs overnight without being typed:
   until the next login or an install that succeeds.
 - `show` writes nothing. It reads whether launchd has the agent loaded, says
   so when launchd cannot be read rather than calling it not loaded, and reads
-  the last night's line from the state the agent carries. It fails
+  the last night's line from the state the agent carries. It says when the
+  agent next runs, `today at 13:30` or `tomorrow at 03:17` (`next`, and
+  `next_run` as an instant, in `--output json`), and `off` with nothing
+  installed, `not loaded` when launchd does not hold it, `unknown` when launchd
+  cannot be read and `not the night pass's agent` over one it fails on, none
+  of which has a `next_run`. It fails
   (`schedule-agent-unusable`) on an agent it cannot read, one whose `crate` is
   gone, one launchd holds with no plist, and one that is anything but the
   agent install writes (another program or argument, a run at load, another

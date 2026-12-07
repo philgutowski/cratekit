@@ -12,6 +12,7 @@ import ast
 import os
 import plistlib
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -156,6 +157,8 @@ ALLOWED_IMPORTS = frozenset({
     "cratekit.core.cause", "cratekit.core.exit_codes",
     # The settle's pause between reads, which starts no process (R-2297).
     "time",
+    # The clock show reads the next run from, which starts no process (U1074).
+    "datetime",
 })
 
 #: Attribute names that start a process, refused through any module.
@@ -1033,3 +1036,63 @@ def test_a_failed_load_whose_bootout_settles_late_removes_the_plist(mac, agents,
     assert "so nothing is installed" in envelope["cause"]["message"]
     assert not (agents / schedule.PLIST_NAME).exists()
     assert waited == [schedule.SETTLE_EVERY] * 2
+
+
+# U1074: the next run, at any hour
+
+
+def _held(monkeypatch, moment: datetime) -> None:
+    monkeypatch.setattr(schedule, "now", lambda: moment)
+
+
+NOON_BEFORE = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+
+
+def test_install_at_a_daytime_hour_writes_it_and_show_reads_the_next_run(mac, agents, monkeypatch):
+    _held(monkeypatch, NOON_BEFORE)
+    exited(drive(["schedule", "install", "--at", "13:30"]))
+    assert _plist(agents)["StartCalendarInterval"] == {"Hour": 13, "Minute": 30}
+
+    envelope = _show()
+    summary = envelope["data"]["summary"]["schedule"]
+    assert summary["at"] == "13:30"
+    assert (summary["next"], summary["next_run"]) == ("today at 13:30", "2026-12-07T13:30+00:00")
+    rows = {row["key"]: row for row in envelope["data"]["checks"]}
+    assert rows["schedule.next"]["detail"] == "today at 13:30"
+    assert rows["schedule.at"]["detail"] == "13:30 each day, local time"
+
+
+@pytest.mark.parametrize(
+    ("moment", "words", "instant"),
+    [
+        (datetime(2026, 12, 7, 3, 16, tzinfo=timezone.utc), "today at 03:17", "2026-12-07T03:17+00:00"),
+        (datetime(2026, 12, 7, 3, 17, tzinfo=timezone.utc), "tomorrow at 03:17", "2026-12-08T03:17+00:00"),
+        (datetime(2026, 12, 7, 23, 59, tzinfo=timezone.utc), "tomorrow at 03:17", "2026-12-08T03:17+00:00"),
+    ],
+)
+def test_the_next_run_is_the_first_firing_after_now(mac, monkeypatch, moment, words, instant):
+    exited(drive(["schedule", "install"]))
+    _held(monkeypatch, moment)
+    summary = _show()["data"]["summary"]["schedule"]
+    assert (summary["next"], summary["next_run"]) == (words, instant)
+
+
+def test_no_run_is_coming_from_an_agent_that_is_off_unloaded_unread_or_foreign(mac, agents, monkeypatch):
+    _held(monkeypatch, NOON_BEFORE)
+
+    def said(expect: int = 0) -> tuple[str, Any]:
+        summary = _show(expect)["data"]["summary"]["schedule"]
+        return summary["next"], summary["next_run"]
+
+    assert said() == ("off", None)
+    exited(drive(["schedule", "install"]))
+    mac.loaded.clear()
+    assert said() == ("not loaded", None)
+    mac.fail["print"] = schedule.Answer(5, "launchd said nothing useful")
+    assert said() == ("unknown", None)
+    del mac.fail["print"]
+    exited(drive(["schedule", "install"]))
+    document = _plist(agents)
+    document["RunAtLoad"] = True
+    _write_plist(agents, document)
+    assert said(FAILED_SHOW) == ("not the night pass's agent", None)

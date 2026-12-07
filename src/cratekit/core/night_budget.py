@@ -72,6 +72,15 @@ def frees_at(now: datetime) -> datetime:
     return noon if local < noon else noon + timedelta(days=1)
 
 
+def window(now: datetime) -> dict[str, str]:
+    """The noon to noon window ``now`` counts against, as the record names it (U1074)."""
+    until = frees_at(now)
+    return {
+        "from": (until - timedelta(days=1)).isoformat(timespec="minutes"),
+        "until": until.isoformat(timespec="minutes"),
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class Ledger:
     """What the ledger holds: the night, its finished firings' spend, and the
@@ -219,11 +228,11 @@ def open_night(budget: int, *, now: datetime, path: Path | None = None) -> Opene
             provider_gate.NIGHT,
             f"the night pass has spent {spent} of the {budget} calls to the streaming "
             f"provider it may make tonight, [provider] night_calls, counted from every "
-            f"process that reads the gate, so it makes no call until the next night "
-            f"begins at {frees}",
+            f"process that reads the gate, so it makes no call until the next noon "
+            f"to noon budget begins at {frees}",
             remedy=Remedy.RETRY_LATER,
             steps=(
-                f"the next night's pass runs after {frees}",
+                f"a run after {frees} has the next budget",
                 "or raise [provider] night_calls for every night",
             ),
             origin=_ORIGIN,
@@ -265,4 +274,5 @@ __all__ = [
     "open_night",
     "read",
     "spent_tonight",
+    "window",
 ]
