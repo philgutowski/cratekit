@@ -267,4 +267,35 @@ final class ScheduleTests: XCTestCase {
         let reading = try ScheduleReading.decode(data)
         XCTAssertEqual(ScheduleMenu.line(.value(reading)), "Night pass: unknown")
     }
+
+    // MARK: review round two
+
+    func testOnAfterARelaunchInstallsWithTheKeptCrateAndNames() async {
+        let off = Self.result(Self.show(installed: false, at: nil, crate: nil, loaded: "not loaded", next: "off", nextRun: nil))
+        let relaunched = ScheduleController(
+            run: { _, call, _ in Answers(shows: [off]).answer(call) }, appCrate: { "/app/crate" },
+            lastTime: "13:30", lastCrate: Self.agentCrate, lastEnvironment: ["CRATEKIT_STATE_DIR": "/state"])
+        await relaunched.on()
+        let calls = await relaunched.calls
+        XCTAssertEqual(calls[1].crate, Self.agentCrate)
+        XCTAssertEqual(calls[1].carried, ["CRATEKIT_STATE_DIR": "/state"])
+    }
+
+    func testAForeignAgentWithACrateRememberedRunsTheRememberedCrate() async {
+        let answers = Answers(shows: [Self.result(Self.show(crate: "/bin/sh"))])
+        let controller = ScheduleController(
+            run: { _, call, _ in answers.answer(call) }, appCrate: { "/app/crate" },
+            lastTime: nil, lastCrate: Self.agentCrate)
+        await controller.save("13:30")
+        let calls = await controller.calls
+        XCTAssertEqual(calls[1].crate, Self.agentCrate)
+    }
+
+    func testARelativeCarriedValueNeverReachesTheChild() {
+        let made = CrateEnvironment.minimal(
+            for: URL(fileURLWithPath: "/opt/crate/bin/crate"), from: [:],
+            carried: ["CRATEKIT_LIBRARY_ROOT": "music", "CRATEKIT_STATE_DIR": "/state"])
+        XCTAssertNil(made["CRATEKIT_LIBRARY_ROOT"])
+        XCTAssertEqual(made["CRATEKIT_STATE_DIR"], "/state")
+    }
 }

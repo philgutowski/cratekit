@@ -212,7 +212,7 @@ def open_night(budget: int, *, now: datetime, path: Path | None = None) -> Opene
         if moved < 0 and ledger.night == night:
             raise _unreadable(
                 "the provider gate's running total is below the mark an earlier "
-                "firing of tonight left",
+                "firing in this noon to noon window left",
                 target,
             )
         # A MARK OF AN EARLIER NIGHT ABOVE THE TOTAL is dropped at the new

@@ -44,8 +44,9 @@ public enum CrateEnvironment {
     public static func minimal(for crate: URL, from environment: [String: String],
                                carried: [String: String] = [:]) -> [String: String] {
         var made: [String: String] = [:]
-        // What an installed agent carries, so a verb reads its installation (U1074).
-        for (key, value) in carried where key != "PATH" && !value.isEmpty { made[key] = value }
+        // What an installed agent carries, so a verb reads its installation
+        // (U1074); only absolute directories, as install writes them.
+        for (key, value) in carried where value.hasPrefix("/") { made[key] = value }
         for key in passedKeys {
             if let value = environment[key], !value.isEmpty { made[key] = value }
         }

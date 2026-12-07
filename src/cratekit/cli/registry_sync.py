@@ -58,7 +58,7 @@ SYNC_VERBS: tuple[Entry, ...] = (
     Entry(
         name="sync.night",
         summary=(
-            "run the sync pass unattended, for a schedule overnight: refuses beside "
+            "run the sync pass unattended, for a schedule at any hour: refuses beside "
             "rekordbox, a running job or another pass, holds the night's provider "
             "budget, answers no gate and stops at the landing's gate"
         ),

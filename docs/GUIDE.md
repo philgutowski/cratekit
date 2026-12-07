@@ -376,11 +376,12 @@ or type any HH:MM on the 24 hour clock, then Save: a time `--at` would refuse
 launchd now holds, the time read back rather than the time asked. Off runs
 `crate schedule remove` and reads back off; On installs at the last time
 installed or chosen, or 03:17 when there is none. Both run the `crate` the
-installed agent names (after Off, the one it named), with the configuration,
-state and other directories it carries, so moving the hour never changes which
-copy, which keychain interpreter and which installation the night uses; with
-nothing installed before, or an agent whose program is not an executable
-`crate`, they run the app's own and say which. When `show` cannot be read,
+installed agent names, else the one the last agent the app read named (kept
+across launches, so On after Off and a restart uses it), with the absolute
+configuration, state and other directories that agent carries, so moving the
+hour never changes which copy, which keychain interpreter and which
+installation the night uses; when neither is an executable `crate`, they run
+the app's own and say which. When `show` cannot be read,
 Save, Off and On change nothing and say so. A refusal is said in
 plain words with its remedy: a pass holding the staging lock (try again when
 it ends), launchd not taking the change, the agent's file not written, an

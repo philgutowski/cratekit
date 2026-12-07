@@ -1382,3 +1382,17 @@ def test_a_budget_refusal_at_a_daytime_hour_says_no_false_time(plain, one_pass, 
     for false_time in ("tonight", "overnight", "next night"):
         assert false_time not in record["line"], record["line"]
         assert false_time not in (record["next"] or ""), record["next"]
+
+
+def test_an_unreadable_spend_at_a_daytime_hour_says_no_false_time(plain, one_pass, monkeypatch, utc):
+    """Review round two: a mark above the gate's total, read at 13:30."""
+    moment = datetime(2026, 12, 7, 13, 30, tzinfo=timezone.utc)
+    _gate_total(3)
+    night_budget._write(
+        night_budget.Ledger(night=night_budget.night_of(moment), spent=0, open_start=10),
+        night_budget.ledger_path())
+
+    record = _fired_at(monkeypatch, moment, expect=int(ExitCode.REFUSED_BY_POLICY))
+
+    assert "noon to noon window" in record["line"], record["line"]
+    assert "tonight" not in record["line"], record["line"]

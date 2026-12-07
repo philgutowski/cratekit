@@ -190,29 +190,31 @@ public actor ScheduleController {
 
     private let run: Run
     private let appCrate: @Sendable () -> String?
-    private let remember: @Sendable (String, String?) -> Void
+    private let remember: @Sendable (String, String?, [String: String]) -> Void
     public private(set) var state = ScheduleState()
     /// The time turning it on installs: the last one installed or chosen.
     public private(set) var lastTime: String?
     /// The crate the agent last ran, which On installs with after Off.
     public private(set) var lastCrate: String?
-    /// The names the agent last carried, kept for On after Off.
-    private var lastEnvironment: [String: String] = [:]
+    /// The names the agent last carried, kept for On after Off, across launches.
+    public private(set) var lastEnvironment: [String: String]
     /// Every call made, with the crate it ran, for the tests.
     public private(set) var calls: [ScheduleCall] = []
 
     public init(run: @escaping Run, appCrate: @escaping @Sendable () -> String?,
-                lastTime: String?, lastCrate: String? = nil,
-                remember: @escaping @Sendable (String, String?) -> Void = { _, _ in }) {
+                lastTime: String?, lastCrate: String? = nil, lastEnvironment: [String: String] = [:],
+                remember: @escaping @Sendable (String, String?, [String: String]) -> Void = { _, _, _ in }) {
         self.run = run
         self.appCrate = appCrate
         self.lastTime = lastTime
         self.lastCrate = lastCrate
+        self.lastEnvironment = lastEnvironment
         self.remember = remember
     }
 
     public static let lastTimeKey = "scheduleLastTime"
     public static let lastCrateKey = "scheduleLastCrate"
+    public static let lastEnvironmentKey = "scheduleLastEnvironment"
 
     /// A controller over the real crate, its last time kept in the settings.
     public static func live(_ defaults: UserDefaults = .standard) -> ScheduleController {
@@ -221,9 +223,14 @@ public actor ScheduleController {
             appCrate: { CrateSettings.cratePath() },
             lastTime: defaults.string(forKey: ScheduleController.lastTimeKey),
             lastCrate: defaults.string(forKey: ScheduleController.lastCrateKey),
-            remember: { time, crate in
+            lastEnvironment: (defaults.dictionary(forKey: ScheduleController.lastEnvironmentKey) ?? [:])
+                .compactMapValues { $0 as? String },
+            remember: { time, crate, environment in
                 UserDefaults.standard.set(time, forKey: ScheduleController.lastTimeKey)
-                if let crate { UserDefaults.standard.set(crate, forKey: ScheduleController.lastCrateKey) }
+                if let crate {
+                    UserDefaults.standard.set(crate, forKey: ScheduleController.lastCrateKey)
+                    UserDefaults.standard.set(environment, forKey: ScheduleController.lastEnvironmentKey)
+                }
             })
     }
 
@@ -234,7 +241,7 @@ public actor ScheduleController {
 
     private func keep(_ time: String) {
         lastTime = time
-        remember(time, nil)
+        remember(time, nil, [:])
     }
 
     /// Read the schedule again with the app's crate; show writes nothing.
@@ -247,7 +254,7 @@ public actor ScheduleController {
                 lastCrate = crate
                 lastEnvironment = found.environment
             }
-            remember(at, lastCrate)
+            remember(at, lastCrate, lastEnvironment)
         }
         return state
     }
