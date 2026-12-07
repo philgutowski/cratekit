@@ -2,7 +2,7 @@
 
 ``swipe apply`` records each version a dislike took out of the collection, and
 whether it was a favourite when it left (:func:`cratekit.swipe.store.off_account`),
-read as ``sync favorites`` reads one, Pink or a member of All Favorites, and
+read as ``sync favorites`` reads one, Pink, Blue or Purple or a member of All Favorites, and
 kept by no other favourite of the same name (:func:`cratekit.swipe.apply.favourites_among`). Its
 heart on the account then goes too, at the next attended sync (decision 11 of
 the swipe app, #1148), so the account keeps no favourite the library gave up.

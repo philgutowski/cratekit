@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from cratekit.core import config, convergence, tree_registry
 from cratekit.core.cause import CratekitError, Remedy, refuse
@@ -233,10 +233,12 @@ def plan_dated(
     declared: Any,
     dated: Sequence[tuple[str, datetime]],
     when: str,
+    people: Mapping[str, Iterable[str]] | None = None,
 ) -> AddPlan:
     """:func:`plan` with each row dated by its own moment, as a swipe up is (U992).
 
     ``when`` is the day or days the screen names; the months are each row's own.
+    ``people`` is whose favourite each row is (U1066), a row not named general.
     """
     home = placement.resolve_home(db, source)
     hearts = dated_hearts(db, dated)
@@ -245,7 +247,13 @@ def plan_dated(
     done = frozenset(in_source & filed)
     placed = tuple(one for one in hearts if one.content_id not in done)
     already = tuple((one.content_id, one.title) for one in hearts if one.content_id in done)
-    gathered = backfill.BackfillPlan(hearts=placed, recolour=already, already=len(already))
+    gathered = backfill.BackfillPlan(
+        hearts=placed, recolour=already, already=len(already),
+        people=tuple(
+            (str(row), tuple(sorted(frozenset(named))))
+            for row, named in sorted((people or {}).items())
+        ),
+    )
     planned = backfill.replan(db, gathered, source=source)
     genre, others, unread = predict_genre(
         cfg, db, declared, in_source, (one.content_id for one in hearts)
@@ -273,6 +281,7 @@ def payload(planned: AddPlan, cfg: config.Config) -> dict[str, Any]:
     shown = planned.placed.placements
     by_row = {one.content_id: one for one in shown.placements}
     colours = frozenset(shown.to_colour)
+    moved = {row: name for row, _colour_id, name in shown.moves}
     held = {one.content_id: one.colour for one in shown.held}
     titles = {one.content_id: one.title for one in planned.placed.hearts}
     titles.update(dict(planned.placed.recolour))
@@ -296,6 +305,7 @@ def payload(planned: AddPlan, cfg: config.Config) -> dict[str, Any]:
                 "into_source": bool(one and one.into_source),
                 "into_month": bool(one and one.into_month),
                 "into_colour": row in colours,
+                "colour_to": moved.get(row, ""),
                 "colour_held": held.get(row, ""),
                 "genre": [add.folder for add in planned.genre if add.content_id == row],
             }
@@ -305,6 +315,7 @@ def payload(planned: AddPlan, cfg: config.Config) -> dict[str, Any]:
         "adds": shown.adds,
         "creates": len(shown.creates),
         "colours": shown.colours,
+        "recoloured by whose favourite": len(shown.moves),
         "colour held": len(shown.held),
         "already placed": planned.placed.already,
         "genre adds": len(planned.genre),
@@ -324,7 +335,7 @@ def facts(planned: AddPlan) -> dict[str, Any]:
         "memberships to add": shown.adds,
         "month playlists to create": list(shown.creates),
         "rows to colour Pink": (
-            f"none, {skipped}" if (skipped := shown.colour_skipped) else shown.colours
+            f"none, {skipped}" if (skipped := shown.colour_skipped) else len(shown.to_colour)
         ),
         "already placed": planned.placed.already,
         "genre Favorites to join": [f"{add.content_id} into {add.folder}" for add in planned.genre],
@@ -332,6 +343,8 @@ def facts(planned: AddPlan) -> dict[str, Any]:
     }
     if shown.held:
         facts["colour held"] = [one.said() for one in shown.held]
+    if shown.moves:
+        facts["rows recoloured by whose favourite"] = len(shown.moves)
     if planned.genre_unread:
         facts["genre Favorites"] = (
             f"planned after the placement, since {planned.genre_unread}"

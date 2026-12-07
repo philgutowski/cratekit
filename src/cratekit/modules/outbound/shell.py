@@ -177,8 +177,8 @@ def queue_warnings(
 
     ``age`` is required, so a new caller cannot leave the export's age out
     (R-227). An unbound provider is warned of here, since a missing adapter
-    cannot appear before the worker runs. Dangling, repeated and missing pink
-    rows are named, since a count alone is nothing to act on.
+    cannot appear before the worker runs. Dangling, repeated and missing
+    favourite coloured rows are named, since a count alone is nothing to act on.
     """
     warnings: list[dict[str, str]] = [*age_warnings(age)]
     found = (
@@ -199,7 +199,8 @@ def queue_warnings(
         ),
         (
             resolved.pink_missing, "favorites-pink-export-missing",
-            f"{len(resolved.pink_missing)} pink row(s) the library carries are not in the "
+            f"{len(resolved.pink_missing)} row(s) coloured as favourites (Pink, Blue or Purple) "
+            f"the library carries are not in the "
             f"export's collection and are not queued: {', '.join(resolved.pink_missing)}",
         ),
     )

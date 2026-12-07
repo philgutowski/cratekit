@@ -75,6 +75,9 @@ _BY_RUN_REASON: Mapping[str, str] = {
 #: ``plan.JOINED_WHY`` spelled here, for the same reason: a dislike settled with the
 #: one that stood took no row of its own, so the last apply does not count it (U1058).
 JOINED = "removed with the dislike of this track that stood"
+#: ``favourites.JOINED_WHY`` spelled here too: another phone's favourite settled with
+#: the one that stood placed no row of its own (U1066).
+JOINED_FAVOURITE = "made a favourite with the favourite of this track that stood"
 
 #: The last apply's counts, each the answers of one kind its run applied.
 _COUNTS: Mapping[str, str] = {
@@ -102,8 +105,9 @@ def _last_apply(conn: sqlite3.Connection) -> dict[str, Any] | None:
     found = {name: 0 for name in _COUNTS.values()}
     for kind, count in conn.execute(
         "SELECT answers.kind, COUNT(*) FROM applied_by JOIN answers USING (arrival) "
-        "WHERE applied_by.run_id = ? AND answers.state = ? AND answers.reason != ? GROUP BY answers.kind",
-        (run_id, str(answers.State.APPLIED), JOINED),
+        "WHERE applied_by.run_id = ? AND answers.state = ? AND answers.reason NOT IN (?, ?) "
+        "GROUP BY answers.kind",
+        (run_id, str(answers.State.APPLIED), JOINED, JOINED_FAVOURITE),
     ):
         name = _COUNTS.get(str(kind))
         if name is not None:

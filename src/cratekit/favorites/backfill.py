@@ -312,6 +312,9 @@ class BackfillPlan:
     #: The source's members the colour read covered, carried so the replan
     #: reads the same rows' colour again rather than walking the playlist (U153).
     recolour: tuple[tuple[str, str], ...] = ()
+    #: Whose favourite each row is, ``(content id, people)``, when a phone said (U1066);
+    #: carried so the replan colours by the same rule. A row not named is general.
+    people: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
     @property
     def undated(self) -> int:
@@ -358,7 +361,9 @@ def plan_owned(
 def _planned(db: Any, home: placement.Home, gathered: BackfillPlan) -> BackfillPlan:
     """``gathered``'s hearts and recolours planned against ``home`` on this handle, and digested."""
     hearts = [(one.content_id, one.hearted, one.title) for one in gathered.hearts]
-    placements = placement.plan_placements(db, home, hearts, recolour=gathered.recolour)
+    placements = placement.plan_placements(
+        db, home, hearts, recolour=gathered.recolour, people=dict(gathered.people)
+    )
     return spine.digested(replace(gathered, placements=placements))
 
 
@@ -426,7 +431,7 @@ def facts(planned: BackfillPlan) -> dict[str, Any]:
         "month playlists to create": list(planned.placements.creates),
         "rows to colour Pink": (
             f"none, {skipped}" if (skipped := planned.placements.colour_skipped)
-            else planned.placements.colours
+            else len(planned.placements.to_colour)
         ),
         "undated": planned.undated,
         "dates asked of the account": planned.asked,
@@ -434,6 +439,8 @@ def facts(planned: BackfillPlan) -> dict[str, Any]:
     }
     if planned.placements.held:
         facts["colour held"] = [one.said() for one in planned.placements.held]
+    if planned.placements.moves:
+        facts["rows recoloured by whose favourite"] = len(planned.placements.moves)
     if planned.held_back:
         why = (
             f"{planned.withheld} withheld by the provider"
@@ -478,10 +485,10 @@ def _record_backfill_commit(
     record: session.SessionRecord, placed: placement.Placed, cfg: config.Config
 ) -> None:
     """Record the commit on the session, memberships created and rows coloured under the favourites key."""
-    if placed.added <= 0 and not placed.coloured:
+    if placed.added <= 0 and not placed.colour_writes:
         return
     record.detail[placement.PLACED_KEY] = placed.to_json()
-    change = spine.change(placed.added, len(placed.coloured))
+    change = spine.change(placed.added, placed.colour_writes)
     session.record_commit(record, placement.RECORD_KEY, change, cfg)
 
 
@@ -512,6 +519,17 @@ def _read_back(db: Any, placed: placement.Placed, planned: BackfillPlan) -> tupl
     ]
     if grey:
         problems.append(f"{len(grey)} row(s) do not read Pink: {', '.join(grey)}")
+    # AND EVERY ROW THE PLAN RECOLOURS BY PERSON READS ITS COLOUR (U1066).
+    astray = [
+        row
+        for row, wanted, _name in planned.placements.moves
+        if str(getattr(colour.find_row(db, row), colour.COLUMN, "") or "") != wanted
+    ]
+    if astray:
+        problems.append(
+            f"{len(astray)} row(s) do not read the colour of whose favourite they are: "
+            f"{', '.join(astray)}"
+        )
     return tuple(problems)
 
 
@@ -552,9 +570,10 @@ def apply(
                 to_colour=shown.to_colour,
                 held=shown.held,
                 colour_skipped=shown.colour_skipped,
+                moves=shown.moves,
             )
             rb_writer.commit_guarded(db)
-        if placed.added or placed.coloured:
+        if placed.added or placed.colour_writes:
             convergence.record_fingerprint(cfg, db)
         return Backfilled(
             placed=placed,

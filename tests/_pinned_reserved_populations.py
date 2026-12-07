@@ -245,6 +245,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'staging-held',  # 2026-11-21, U293: one pass stages at a time.
     'swipe-batch-invalid',  # 2026-12-01, U985: a phone's batch refused whole.
     'swipe-cap-invalid',  # 2026-12-01, U1003: a phone's cap named neither remove nor mark.
+    'swipe-person-invalid',  # 2026-12-07, U1066: a phone's person named none of the three.
     # 2026-12-01, U1008: the login item that keeps crate swipe serve running.
     'swipe-login-item-crate-unresolved',
     'swipe-login-item-launchctl-failed',

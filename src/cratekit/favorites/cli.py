@@ -2,8 +2,9 @@
 
 ``handle`` is the per item worker behind ``sync.favorites``, the caller of the
 add only ``hearts.heart_back``. A favourite is a member of the named playlist
-unioned with every pink row, read from a read only open of the live database
-(R-228); a pink row the export lacks is named beside dangling.
+unioned with every row coloured Pink, Blue or Purple (U1066), read from a read
+only open of the live database (R-228); such a row the export lacks is named
+beside dangling.
 
 **NO LOCAL WRITE HAPPENS HERE, AND NOTHING SAYS OTHERWISE (R-424)**: ``colors``
 is ``None`` and :data:`LOCAL_WRITE_WARNING` says so where a person reads it.
@@ -63,13 +64,13 @@ pink_content_ids = colour.pink_content_ids
 
 
 def read_pink_track_ids(cfg: config.Config) -> tuple[str, ...]:
-    """Pink content ids from a read only open of the configured library.
+    """Favourite content ids, Pink, Blue or Purple (U1066), from a read only open of the library.
 
     THE READ'S OWN REFUSAL PROPAGATES (R-228), so the playlist alone never
     reports complete over colour the sweep never saw.
     """
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
-        return pink_content_ids(db)
+        return colour.favourite_content_ids(db)
 
 
 def union_with_pink(

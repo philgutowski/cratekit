@@ -271,6 +271,7 @@ KEBAB_LITERALS = {
         'swipe-login-item-port-unfixed',  # 2026-12-01, U1008
         'swipe-login-item-unsupported',  # 2026-12-01, U1008
         'swipe-login-item-unwritten',  # 2026-12-01, U1008
+        'swipe-person-invalid',  # 2026-12-07, U1066
         'swipe-phone-unknown',  # 2026-12-01, U993
         'swipe-plan-incomplete',  # 2026-12-01, U990
         'swipe-playlist-doubled',  # 2026-12-01, U1003

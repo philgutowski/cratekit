@@ -1,4 +1,4 @@
-"""Reverse heart-back: pink local favourites become remote hearts, add-only.
+"""Reverse heart-back: local favourites, coloured Pink, Blue or Purple (U1066), become remote hearts, add-only.
 
 The source system's add-only union is load-bearing (R36): a heart marks a
 favourite, not ownership, and un-hearting is a one-tap action that must not
@@ -27,13 +27,14 @@ REMOVE_FLAGS = frozenset(
 
 
 class LocalColors(Protocol):
-    """Local pink colour. Add-only: there is no clear on this protocol."""
+    """Local favourite colour. Add-only: there is no clear on this protocol."""
 
     def color_pink(self, row_id: str) -> None:
         """Mark one library row pink. Idempotent if already pink."""
 
     def is_pink(self, row_id: str) -> bool:
-        """Whether this library row is already pink."""
+        """Whether this library row already carries a favourite colour, Pink, Blue or Purple
+        (U1066), so a person's favourite colour is never painted Pink over."""
 
 
 @dataclass(frozen=True, slots=True)
