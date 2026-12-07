@@ -198,6 +198,9 @@ class PlacementPlan:
     recolour: tuple[Recolour, ...] = ()
     #: Rows a person coloured otherwise, named and left.
     held: tuple[colour.Held, ...] = ()
+    #: Each ``(content id, colour id, colour name)`` whose favourite colour moves by whose
+    #: favourite it is (U1066), apart from the Pink fill of ``to_colour``.
+    moves: tuple[tuple[str, str, str], ...] = ()
 
     @property
     def adds(self) -> int:
@@ -213,7 +216,8 @@ class PlacementPlan:
 
     @property
     def colours(self) -> int:
-        return len(self.to_colour)
+        """Every colour the write sets: the Pink fill and the moves by person (U1066)."""
+        return len(self.to_colour) + len(self.moves)
 
     @property
     def creates(self) -> tuple[str, ...]:
@@ -251,6 +255,7 @@ class PlacementPlan:
             ],
             "pink": self.pink,
             "recolour": [one.content_id for one in self.recolour],
+            "moves": [list(one) for one in self.moves],
         }
 
 
@@ -274,13 +279,16 @@ def plan_placements(
     hearts: Sequence[tuple[str, datetime | None, str]],
     *,
     recolour: Sequence[tuple[str, str]] = (),
+    people: Mapping[str, Iterable[str]] | None = None,
 ) -> PlacementPlan:
     """Each heart's placement against what the home holds live, and the colour it takes.
 
     ``hearts`` are ``(content id, when hearted or None, title)``, a row named
     twice folding to its first mention. ``recolour`` are ``(content id, title)``
     rows placed already: one with no colour takes Pink and no membership, one
-    with another colour is held.
+    with another colour is held. ``people`` names whose favourite a row is
+    (U1066), its colour then :func:`colour.colour_for`'s; a row it does not
+    name is a general favourite.
     """
     in_source = members(db, home.source_id)
     in_month: dict[str, frozenset[str]] = {}
@@ -309,7 +317,7 @@ def plan_placements(
         return PlacementPlan(home=home, placements=tuple(placements), colour_skipped=skipped)
     titles = {str(content_id): title for content_id, title in recolour}
     sorted_rows = colour.sort_rows(
-        db, pink, [*(one.content_id for one in placements), *titles]
+        db, pink, [*(one.content_id for one in placements), *titles], people=people
     )
     takes = frozenset(sorted_rows.to_colour)
     placements = [replace(one, into_colour=one.content_id in takes) for one in placements]
@@ -323,6 +331,7 @@ def plan_placements(
             if row in titles and row not in seen
         ),
         held=sorted_rows.held,
+        moves=sorted_rows.moves,
     )
 
 
@@ -343,10 +352,17 @@ class Placed:
     held: tuple[colour.Held, ...] = ()
     #: Why no row was coloured, when the colour table has no live Pink row (U153).
     colour_skipped: str = ""
+    #: The rows this write recoloured by whose favourite each is (U1066).
+    recoloured: tuple[str, ...] = ()
 
     @property
     def added(self) -> int:
         return self.added_source + sum(count for _name, _row, count in self.months)
+
+    @property
+    def colour_writes(self) -> int:
+        """Every row whose colour this write set, the Pink fill and the moves by person."""
+        return len(self.coloured) + len(self.recoloured)
 
     def said(self) -> str:
         """The placement as one clause a person reads, the one wording every verb uses."""
@@ -357,7 +373,10 @@ class Placed:
             f"{self.added} membership(s) placed: {self.added_source} into "
             f"{self.source_name!r} and the rest into {months}"
         )
-        return f"{said}; {len(self.coloured)} row(s) coloured {colour.PINK_COLOUR_NAME}"
+        said = f"{said}; {len(self.coloured)} row(s) coloured {colour.PINK_COLOUR_NAME}"
+        if self.recoloured:
+            said += f"; {len(self.recoloured)} row(s) recoloured by whose favourite each is"
+        return said
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -371,6 +390,7 @@ class Placed:
             "coloured": list(self.coloured),
             "held": [{"row": one.content_id, "title": one.title, "colour": one.colour} for one in self.held],
             "colour_skipped": self.colour_skipped,
+            "recoloured": list(self.recoloured),
         }
 
 
@@ -489,13 +509,16 @@ def place(
     to_colour: Sequence[str] = (),
     held: Sequence[colour.Held] = (),
     colour_skipped: str = "",
+    moves: Sequence[tuple[str, str, str]] = (),
 ) -> Placed:
-    """Add each ``(content id, month name)`` to the source and to its month, and colour ``to_colour`` Pink.
+    """Add each ``(content id, month name)`` to the source and to its month, colour ``to_colour``
+    Pink, and recolour each of ``moves`` by whose favourite it is (U1066).
 
     A PAIR WITH NO MONTH JOINS THE SOURCE ALONE. ON THE CALLER'S HANDLE AND
     INSIDE THE CALLER'S COMMIT, the source and folder read again by identifier.
     :func:`rb_writer.add_memberships` owns "only when absent" and
-    :func:`colour.write_pink` "only when unset"; with no ``pink`` none is coloured.
+    :func:`colour.write_pink` "only when unset", :func:`colour.write_moves` "only
+    among the favourite colours"; with no ``pink`` none is coloured.
     """
     source = _live_row(db, home.source_id, f"the playlist {home.source_name!r}")
     parent = None
@@ -518,6 +541,10 @@ def place(
     coloured: tuple[str, ...] = ()
     if pink and to_colour:
         coloured = colour.write_pink(db, pink, [str(row) for row in to_colour])
+    recoloured: tuple[str, ...] = ()
+    if pink and moves:
+        allowed = colour.favourite_colour_ids(db, pink).values()
+        recoloured = colour.write_moves(db, moves, allowed)
     return Placed(
         source_name=home.source_name,
         source_id=str(source.ID),
@@ -527,6 +554,7 @@ def place(
         coloured=coloured,
         held=tuple(held),
         colour_skipped=colour_skipped,
+        recoloured=recoloured,
     )
 
 
