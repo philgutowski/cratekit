@@ -1129,7 +1129,10 @@ LATER_VERBS: tuple[Entry, ...] = (
     # ── The swipe app's service and its paired phones (U993) ───────────────
     Entry(
         name="swipe.pair",
-        summary="show a short lived code a phone exchanges once for its token, with its cap",
+        summary=(
+            "show a short lived code a phone exchanges once for its token, with its cap and "
+            "whose favourites it makes"
+        ),
         module="cratekit.swipe.serve_cli", builder="build_pair", handler_key="swipe.pair",
         module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
         #: Only the module's own store, never the database or a file.
@@ -1137,7 +1140,10 @@ LATER_VERBS: tuple[Entry, ...] = (
     ),
     Entry(
         name="swipe.phones",
-        summary="list the paired phones and their caps, change a cap, or revoke one for good",
+        summary=(
+            "list the paired phones, their caps and people, change a cap or a person, or "
+            "revoke one for good"
+        ),
         module="cratekit.swipe.serve_cli", builder="build_phones", handler_key="swipe.phones",
         module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
         #: Only the module's own store, never the database or a file.

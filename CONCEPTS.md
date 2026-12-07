@@ -564,12 +564,21 @@ See **Landed heart**: the playlist under the Favorites folder for the UTC month
 a track was hearted (`2026-10`, or `Undated`).
 
 ### Pink favourite
-A track coloured Pink in rekordbox, the standing favourite signal. Outbound,
-`crate sync favorites` sends pink rows and All Favorites members as hearts.
-Inbound, landings, `crate favorites backfill` and `crate favorites add` colour
-placed hearts Pink, fill only, through the `track-color` policy
-(`favorites/colour.py`, looked up by name in `djmdColor`). No live Pink row
-means nothing is coloured and a warning.
+A track coloured Pink in rekordbox, the general favourite signal. Outbound,
+`crate sync favorites` sends rows coloured with any **favourite colour** and
+All Favorites members as hearts. Inbound, landings, `crate favorites backfill`
+and `crate favorites add` colour placed hearts Pink, fill only, through the
+`track-color` policy (`favorites/colour.py`, looked up by name in
+`djmdColor`). No live Pink row means nothing is coloured and a warning.
+
+### Favourite colour
+Whose a favourite is, said by its rekordbox colour (U1066): Pink is general (the
+account's, made before U1066, or both people's), Blue is Phil's, Purple is
+Lisa's. A paired phone's person decides its favourites' colour in `crate swipe
+apply`, and the answers store's `favourite_people` keeps whose each favourite
+is, so a second person's favourite turns the row Pink and a repeat leaves it
+there. `colour.colour_for` is the one rule; only an uncoloured row or one of
+the three is ever coloured, and any other colour is held.
 
 ### Owned heart
 A heart on a track the library already held, reported `owned`. A native landing

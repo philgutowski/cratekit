@@ -50,7 +50,7 @@ def _idle(planned: add.AddPlan, source: str) -> str:
     colour = (
         f"no row is coloured, {shown.colour_skipped}"
         if shown.colour_skipped
-        else "each is Pink or carries a colour a person chose"
+        else "each carries a favourite colour, Pink, Blue or Purple, or a colour a person chose"
     )
     return (
         f"{len(planned.asked)} row(s) asked for: each is in {source!r} and a dated "
