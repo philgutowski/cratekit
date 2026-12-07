@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from cratekit.core.cause import refuse
-from cratekit.favorites import colour
+from cratekit.favorites import people as whose
 from cratekit.swipe import rules
 from cratekit.swipe.store import REVOKED, AnswerStore, keep_waiting_of
 
@@ -58,7 +58,7 @@ class Phone:
     last_synced: str | None = None
     #: Whose favourites it makes (U1066), ``phil`` or ``lisa``; ``general`` for a
     #: phone assigned to nobody, a phone paired before people among them.
-    person: str = colour.GENERAL
+    person: str = whose.GENERAL
 
     def to_json(self) -> dict[str, str | None]:
         # ``label``, never ``name``: the human listing shows a ``name`` alone, and
@@ -109,15 +109,15 @@ def _cap(cap: object) -> str:
 
 def _person(person: object) -> str | None:
     """A person as stored: ``phil`` or ``lisa``, or None for ``general``, nobody's (U1066)."""
-    if person not in colour.KINDS:
+    if person not in whose.KINDS:
         raise refuse(
             "swipe-person-invalid",
-            f"a phone's person is {', '.join(colour.KINDS)}, and {person!r} is none of "
+            f"a phone's person is {', '.join(whose.KINDS)}, and {person!r} is none of "
             f"them, so nothing was changed",
             steps=("name phil or lisa, whose colour its favourites take, or general",),
             origin=_ORIGIN, detail={"person": person},
         )
-    return None if person == colour.GENERAL else str(person)
+    return None if person == whose.GENERAL else str(person)
 
 
 def new_code(store: AnswerStore, now: datetime, cap: str | None = None,
@@ -224,7 +224,7 @@ def listed(store: AnswerStore) -> tuple[Phone, ...]:
         Phone(r["phone"], r["name"], r["paired_at"], r["revoked_at"],
               r["cap"] if r["cap"] in rules.CAPS else rules.UNRECORDED_CAP,
               _later(r["answered"], r["dealt"]),
-              r["person"] if r["person"] in colour.PEOPLE else colour.GENERAL)
+              r["person"] if r["person"] in whose.PEOPLE else whose.GENERAL)
         for r in rows
     )
 

@@ -26,7 +26,7 @@ from pathlib import Path
 from cratekit.core import config
 from cratekit.core.cause import refuse
 from cratekit.core.review import ReviewStore
-from cratekit.favorites import colour
+from cratekit.favorites import people as whose
 from cratekit.swipe import deck, rules
 from cratekit.swipe.answers import SWIPES, Answer, Kind, Latest, Recorded, State, latest
 
@@ -588,7 +588,7 @@ def settle_pass(
                 (str(content_id), person, arrival, now)
                 for arrival, content_id, people in favoured
                 if arrival not in moved
-                for person in sorted(frozenset(people) & frozenset(colour.KINDS))
+                for person in sorted(frozenset(people) & frozenset(whose.KINDS))
             ],
         )
         if by is not None:
@@ -678,7 +678,7 @@ def read_context(store: AnswerStore, cfg: config.Config) -> rules.Context:
     people = {
         row["phone"]: row["person"]
         for row in store.conn.execute("SELECT phone, person FROM phones")
-        if row["person"] in colour.PEOPLE
+        if row["person"] in whose.PEOPLE
     }
     favoured: dict[str, list[str]] = {}
     for row in store.conn.execute(

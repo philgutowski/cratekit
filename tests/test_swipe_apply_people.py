@@ -261,3 +261,22 @@ def test_a_favourite_another_phone_replaced_still_says_whose_and_one_taken_back_
     history = [one(1, "p", "favorite"), one(2, "l", "favorite"), one(3, "x", "favorite"),
                one(4, "x", "dislike")]
     assert favourites.favouring(history) == {"1": frozenset({"p", "l"})}
+
+
+# The readers that take a favourite from its colour
+
+
+def test_sifts_highlight_and_the_leaving_favourites_read_blue_and_purple(ready):
+    from cratekit.core import rb_writer, taxonomy
+    from cratekit.swipe import apply as engine
+    from cratekit.swipe import deal_cli
+
+    cfg = ready
+    for row, name in (("1", "Blue"), ("2", "Purple"), ("4", "Red")):
+        _paint(cfg, row, name)
+    declared = taxonomy.default_taxonomy()
+    with rb_writer.read_only_copy(cfg.library.db_path, cfg=cfg) as handle:
+        shown = deal_cli.favourites(handle, None)
+        leaving = engine.favourites_among(handle, declared, ["1", "2", "4"])
+    assert {"1", "2"} <= shown and "4" not in shown
+    assert leaving == {"1", "2"}

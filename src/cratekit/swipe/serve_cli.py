@@ -22,7 +22,7 @@ from typing import Any
 
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core.cause import refuse
-from cratekit.favorites import colour
+from cratekit.favorites import people as whose
 from cratekit.swipe import phones, rules, service, store
 from cratekit.swipe.cli import QUEUE
 
@@ -45,7 +45,7 @@ def build_pair(parser: argparse.ArgumentParser, entry: Any) -> None:
     parser.add_argument("--cap", choices=rules.CAPS, required=True,
                         help="remove lets this phone's dislikes remove a track when the "
                         "library's swipe.dislike says remove too; mark never removes")
-    parser.add_argument("--person", choices=colour.KINDS, default=None,
+    parser.add_argument("--person", choices=whose.KINDS, default=None,
                         help="whose favourites this phone makes: phil's are Blue, lisa's "
                         "Purple; general, the default, makes Pink favourites")
     parser.set_defaults(_handler=pair)
@@ -85,7 +85,7 @@ def pair(ctx: Any) -> Envelope:
     """A new pairing code carrying the phone's cap and person; every older code still live
     is ended."""
     cfg = load_config(_ORIGIN)
-    person = ctx.args.person or colour.GENERAL
+    person = ctx.args.person or whose.GENERAL
     with store.open_store(cfg) as held:
         code, expires = phones.new_code(held, _now(), cap=ctx.args.cap, person=person)
     shown = f"{code[:4]} {code[4:]}"
