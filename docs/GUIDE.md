@@ -1095,9 +1095,8 @@ crate route pending
   with a bot check, are no longer asked. A catalogue that refuses this
   machine, with a 403, a spent rate limit or Cloudflare's challenge page, is
   recorded `blocked` and never a miss, so the file stays untagged and is asked
-  again by the next run; after three refusals in a row from Beatport (or a
-  record shop on an older walk) a sweep stops sending it requests until the
-  next sweep, and says so in each later file's record, while Discogs, once it
+  again by the next run; after three refusals in a row from Beatport a sweep
+  stops sending it requests until the next sweep, and says so in each later file's record, while Discogs, once it
   refuses, is not asked again in the run. A sweep keeps the date each record
   shop began refusing this machine, cleared by its next match or miss, in
   `catalogue_refusals.json` in the installation state directory; losing the

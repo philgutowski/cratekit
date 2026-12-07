@@ -85,8 +85,11 @@ def unasked_general(monkeypatch) -> None:
     monkeypatch.setattr(published, "for_lookup", lambda: lookup)
 
 
-def scraped(monkeypatch) -> list[str]:
-    """Beatport names `sunrise`, misses the rest; Traxsource and Bandcamp refuse."""
+EMPTY_DISCOGS = json.dumps({"pagination": {"page": 1, "pages": 1, "items": 0}, "results": []})
+
+
+def shipped_walk(monkeypatch) -> list[str]:
+    """Discogs finds nothing; Beatport names `sunrise` and misses the rest."""
     seen: list[str] = []
 
     def fetch(url: str) -> searchers.Fetched:
@@ -95,21 +98,15 @@ def scraped(monkeypatch) -> list[str]:
             found = ("sunrise", "Deep House") if "sunrise" in url else None
             page = beatport_page(found) if found else beatport_page()
             return searchers.Fetched(text=page, status=200)
-        if url.startswith(searchers.TRAXSOURCE_SEARCH):
-            return searchers.Fetched(note="HTTP 403", status=403)
-        if url.startswith(searchers.BANDCAMP_SEARCH):
-            return searchers.Fetched(
-                text="<html><head><title>Client Challenge</title></head></html>", status=200
-            )
+        if url.startswith(searchers.DISCOGS_SEARCH):
+            return searchers.Fetched(text=EMPTY_DISCOGS, status=200)
         return searchers.Fetched(note=f"no route for {url}")
+
+    asker = searchers.discogs_asker(token=TOKEN, fetch=fetch, sleep=lambda _s: None)
 
     def for_taxonomy(declared=None, refusals=None):
         return searchers.catalogue_searcher(
-            TAXONOMY,
-            fetch=fetch,
-            sleep=lambda _s: None,
-            walk=searchers.SCRAPED_WALK,
-            refusals=refusals,
+            TAXONOMY, fetch=fetch, sleep=lambda _s: None, discogs=asker, refusals=refusals
         )
 
     monkeypatch.setattr(searchers, "for_taxonomy", for_taxonomy)
@@ -120,14 +117,13 @@ def scraped(monkeypatch) -> list[str]:
 def discogs_first(monkeypatch) -> list[str]:
     """Discogs is asked with a token and finds nothing; Beatport refuses every lookup."""
     seen: list[str] = []
-    empty = json.dumps({"pagination": {"page": 1, "pages": 1, "items": 0}, "results": []})
 
     def fetch(url: str) -> searchers.Fetched:
         seen.append(url)
         if url.startswith(searchers.BEATPORT_SEARCH):
             return searchers.Fetched(note="Cloudflare challenge, HTTP 403", status=403)
         if url.startswith(searchers.DISCOGS_SEARCH):
-            return searchers.Fetched(text=empty, status=200)
+            return searchers.Fetched(text=EMPTY_DISCOGS, status=200)
         return searchers.Fetched(note=f"no route for {url}")
 
     asker = searchers.discogs_asker(token=TOKEN, fetch=fetch, sleep=lambda _s: None)
@@ -147,7 +143,7 @@ def test_a_folder_swept_through_the_record_shops(stage, machine, silence, tmp_pa
     place(folder, silence, "sunrise")
     place(folder, silence, "moonset")
     place(folder, silence, "noon", genre="Nu-Disco")
-    scraped(monkeypatch)
+    shipped_walk(monkeypatch)
 
     swept = stage.crate("tag", "folder", str(folder))
     assert swept.code == int(ExitCode.OK), swept.stdout

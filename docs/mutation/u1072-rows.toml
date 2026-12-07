@@ -1,0 +1,40 @@
+name = "u1072"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_walk_accepts_a_retired_source"
+description = "catalogue_searcher: check a walk against SOURCES again, so a walk naming traxsource reaches a search that is gone"
+file = "src/cratekit/tagging/searchers.py"
+surface = "maintainer"
+tests = ["tests/test_catalogue_searcher.py", "tests/test_discogs_searcher.py", "tests/test_discogs_first.py", "tests/test_tag_workers.py"]
+old = '''    askable = (DISCOGS, *_SEARCHES)'''
+new = '''    askable = SOURCES'''
+
+[[rows]]
+id = "M2_walk_refuses_discogs"
+description = "catalogue_searcher: leave Discogs out of the askable sources, so the shipped walk is refused"
+file = "src/cratekit/tagging/searchers.py"
+surface = "user"
+tests = ["tests/test_catalogue_searcher.py", "tests/test_discogs_searcher.py", "tests/test_discogs_first.py", "tests/test_tag_workers.py"]
+old = '''    askable = (DISCOGS, *_SEARCHES)'''
+new = '''    askable = tuple(_SEARCHES)'''
+
+[[rows]]
+id = "M3_walk_takes_a_source_twice"
+description = "catalogue_searcher: drop the refusal of a walk naming a source twice (an existing guard, sampled)"
+file = "src/cratekit/tagging/searchers.py"
+surface = "maintainer"
+tests = ["tests/test_catalogue_searcher.py", "tests/test_discogs_searcher.py", "tests/test_discogs_first.py", "tests/test_tag_workers.py"]
+old = '''    if unknown or len(set(order)) != len(order):'''
+new = '''    if unknown:'''
+
+[[rows]]
+id = "M4_stopped_shop_still_asked"
+description = "shop: ask a record shop the run has stopped (an existing guard, sampled)"
+file = "src/cratekit/tagging/searchers.py"
+surface = "user"
+tests = ["tests/test_catalogue_searcher.py", "tests/test_discogs_searcher.py", "tests/test_discogs_first.py", "tests/test_tag_workers.py"]
+old = '''        if stopped is not None:
+            return stopped
+        outcome = _SEARCHES[source]('''
+new = '''        outcome = _SEARCHES[source]('''

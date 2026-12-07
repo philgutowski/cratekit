@@ -150,21 +150,36 @@ DOWN = searchers.Fetched(note="HTTP 503", status=503)
 
 def test_the_default_walk_is_discogs_then_beatport_and_names_no_scraped_shop():
     assert searchers.WALK == (searchers.DISCOGS, searchers.BEATPORT)
-    assert searchers.TRAXSOURCE not in searchers.WALK
-    assert searchers.BANDCAMP not in searchers.WALK
-    # Every source a record can name stays countable, the old three included.
-    assert set(searchers.SCRAPED_WALK) | set(searchers.WALK) == set(searchers.SOURCES)
+    # The retired shops stay in SOURCES so an old record still counts them (U1072).
+    assert {searchers.TRAXSOURCE, searchers.BANDCAMP} < set(searchers.SOURCES)
 
 
-def test_the_scraped_shops_are_never_asked_by_the_default_walk():
+@pytest.mark.parametrize("retired", ["TRAXSOURCE", "BANDCAMP"])
+def test_a_walk_naming_a_retired_shop_is_refused(retired):
+    with pytest.raises(ValueError):
+        searchers.catalogue_searcher(
+            TAXONOMY, walk=(searchers.BEATPORT, getattr(searchers, retired)))
+
+
+def test_the_default_walk_asks_discogs_then_beatport_and_nothing_else():
     seen: list[str] = []
     fetch = routed(search=results(), seen=seen)
     searcher(fetch)(ARTIST, TITLE)
-    assert not any(
-        url.startswith((searchers.TRAXSOURCE_SEARCH, searchers.BANDCAMP_SEARCH)) for url in seen)
     assert [url.split("?")[0] for url in seen] == [
         searchers.DISCOGS_SEARCH, searchers.BEATPORT_SEARCH
     ]
+
+
+def test_no_retired_shop_search_url_remains_in_the_source():
+    """Bandcamp purchases still name bandcamp.com; only a search address is retired."""
+    src = Path(__file__).resolve().parents[1] / "src" / "cratekit"
+    named = [
+        f"{path.relative_to(src)}: {needle}"
+        for path in sorted(src.rglob("*.py"))
+        for needle in ("traxsource.com", "bandcamp.com/search")
+        if needle in path.read_text(encoding="utf-8")
+    ]
+    assert named == []
 
 
 def test_a_discogs_match_never_asks_beatport():

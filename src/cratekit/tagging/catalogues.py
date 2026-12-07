@@ -49,10 +49,6 @@ SOURCES: tuple[str, ...] = (DISCOGS, BEATPORT, TRAXSOURCE, BANDCAMP)
 #: The sources asked, in order, unless a caller names another walk (U282).
 WALK: tuple[str, ...] = (DISCOGS, BEATPORT)
 
-#: The walk before U244, kept so the two scraped parsers stay driven by the
-#: suite. Never the default: both shops refuse this machine with a bot check.
-SCRAPED_WALK: tuple[str, ...] = (BEATPORT, TRAXSOURCE, BANDCAMP)
-
 #: The two slugs a walk raises, declared in ``cause.REASONS``.
 UNREACHABLE_REASON = "catalogue-unreachable"
 PARSE_BREAK_REASON = "catalogue-parse-broken"
@@ -223,7 +219,6 @@ class Refusals:
 _normalized = titles.normalized
 _identifies = titles.identifies
 _words = titles.words
-_DASH = titles.DASH
 
 
 def _artist_parts(value: str, separators: str) -> list[str]:

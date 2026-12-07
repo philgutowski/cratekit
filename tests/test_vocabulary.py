@@ -18,7 +18,7 @@ from cratekit.core.taxonomy import TaxonomyError, build_taxonomy, default_taxono
 from cratekit.tagging import published, searchers
 from cratekit.tagging.searchers import Fetched
 from cratekit.tagging.tag import SearchHit, SourceAnswer
-from tests.test_catalogue_searcher import _all_three, _beatport_page, _beatport_track
+from tests.test_catalogue_searcher import _beatport_page, _beatport_track
 
 TAXONOMY = default_taxonomy()
 
@@ -229,8 +229,12 @@ def test_a_record_shops_pop_goes_where_it_went_before(source):
 def test_the_record_shops_searcher_names_no_source_to_the_resolver():
     """Driven: Beatport's Pop through the shipped searcher is the dance bucket's name."""
     page = _beatport_page([_beatport_track("an artist", "a title", "Pop")])
-    refused = Fetched(note="HTTP 403", status=403)
-    fetch = _all_three(beatport=page, traxsource=refused, bandcamp=refused)
+
+    def fetch(url: str) -> Fetched:
+        if url.startswith(searchers.BEATPORT_SEARCH):
+            return Fetched(text=page, status=200)
+        return Fetched(note=f"no route for {url}")
+
     search = searchers.catalogue_searcher(TAXONOMY, fetch=fetch, sleep=lambda _seconds: None)
     hit = search("an artist", "a title")
     assert (hit.genre, hit.source, hit.source_genre) == ("Dance / Pop", searchers.BEATPORT, "Pop")
@@ -390,7 +394,7 @@ def test_the_sources_the_loader_knows_are_the_ones_the_tagger_reads_a_table_for(
     """The loader cannot import tagging, so its tuple is pinned to the chooser's (U244)."""
     assert taxonomy.VOCABULARY_SOURCES == (published.SOURCE, searchers.DISCOGS)
     assert published.SOURCE == CATALOGUE
-    assert not set(taxonomy.VOCABULARY_SOURCES) & set(searchers.SCRAPED_WALK)
+    assert not set(taxonomy.VOCABULARY_SOURCES) & {searchers.TRAXSOURCE, searchers.BANDCAMP}
 
 
 # ── one rule for a folder's name, held to routing's own answer ─────────────
