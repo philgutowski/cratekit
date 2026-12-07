@@ -5,6 +5,7 @@ rehearsal on a copy reaching the same digest before anything live is written."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sqlite3
 from contextlib import closing
@@ -213,6 +214,36 @@ def test_a_person_assigned_between_the_gate_and_the_write_refuses_with_nothing_w
     assert _colour(cfg, "1") is None and "1" not in _live(cfg, SOURCE)
 
 
+def test_a_favourite_of_both_stays_pink_by_the_record_alone(ready, tmp_path, offline):
+    """Painted Purple by hand, then Phil's: Pink, and the record keeps Lisa, so Phil's repeat,
+    with the row's colour now saying nobody, still finds both."""
+    cfg = ready
+    phil = _phone(cfg, colour.PHIL)
+    _paint(cfg, "1", "Purple")
+    _swipe(tmp_path, cfg, phil, "1")
+    _applied(cfg)
+    assert _colour(cfg, "1") == "Pink" and _record(cfg) == {"1": {colour.PHIL, colour.LISA}}
+    _swipe(tmp_path, cfg, phil, "1", ids="b", when="2026-12-02T10:00:00Z")
+    assert _answer(_gated())[0] == int(ExitCode.OK)
+    assert _colour(cfg, "1") == "Pink"
+
+
+def test_assigning_a_phone_later_leaves_whose_its_applied_favourite_was(ready, tmp_path, offline):
+    """A general favourite applied before its phone was Phil's stays general: Lisa's then
+    makes the row Purple, not Pink."""
+    cfg = ready
+    phone = _phone(cfg, None)
+    _swipe(tmp_path, cfg, phone, "1")
+    _applied(cfg)
+    assert _colour(cfg, "1") == "Pink"
+    with store.open_store(cfg) as held:
+        phones.set_person(held, phone, colour.PHIL)
+    _swipe(tmp_path, cfg, _phone(cfg, colour.LISA), "1", ids="b", when="2026-12-02T10:00:00Z")
+    _applied(cfg)
+    assert _colour(cfg, "1") == "Purple"
+    assert _record(cfg) == {"1": {colour.GENERAL, colour.LISA}}
+
+
 # Pairing and assigning
 
 
@@ -261,6 +292,10 @@ def test_a_favourite_another_phone_replaced_still_says_whose_and_one_taken_back_
     history = [one(1, "p", "favorite"), one(2, "l", "favorite"), one(3, "x", "favorite"),
                one(4, "x", "dislike")]
     assert favourites.favouring(history) == {"1": frozenset({"p", "l"})}
+    applied = dataclasses.replace(history[1], state=answers.State.APPLIED)
+    assert favourites.favouring([history[0], applied]) == {"1": frozenset({"p"})}, (
+        "an applied favourite is the record's, never read again through its phone"
+    )
 
 
 # The readers that take a favourite from its colour

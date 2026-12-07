@@ -8,9 +8,10 @@ apply``'s and its identity into the one digest.
 
 ITS COLOUR SAYS WHOSE IT IS (U1066), by :func:`colour.colour_for`: a phone
 assigned to Phil makes Blue favourites, one assigned to Lisa Purple, and one
-assigned to nobody Pink. A row's people are Cratekit's record, every phone
-whose own standing swipe on it is a favourite, and its colour, Blue reading as
-Phil's and Purple as Lisa's; both people make it Pink again.
+assigned to nobody a general favourite, which fills an uncoloured row Pink and
+leaves Blue or Purple as it is. A row's people are Cratekit's record, every
+phone whose own standing swipe on it is a favourite still waiting, and its
+colour, Blue reading as Phil's and Purple as Lisa's; both people make it Pink.
 
 Each row's standing favorite still waiting gets the first answer that holds:
 
@@ -61,10 +62,12 @@ def waiting(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...]
 
 
 def favouring(history: Iterable[answers.Recorded]) -> dict[str, frozenset[str]]:
-    """Each row's phones whose own standing swipe on it is a favourite (U1066).
+    """Each row's phones whose own standing swipe on it is a favourite still waiting (U1066).
 
     PER PHONE, so a favourite another phone's later swipe replaced on the row
-    still says whose it was, and one its own phone took back does not.
+    still says whose it was, and one its own phone took back does not. ONLY ONE
+    STILL WAITING: one applied already is Cratekit's record, kept with the person
+    its phone had then, so assigning a phone later never changes whose it was.
     """
     by_phone: dict[str, list[answers.Recorded]] = {}
     for one in history:
@@ -72,7 +75,10 @@ def favouring(history: Iterable[answers.Recorded]) -> dict[str, frozenset[str]]:
     found: dict[str, set[str]] = {}
     for phone, rows in by_phone.items():
         for content_id, held in answers.latest(rows).items():
-            if held.swipe is not None and held.swipe.answer.kind is answers.Kind.FAVORITE:
+            if (
+                held.swipe is not None and held.swipe.answer.kind is answers.Kind.FAVORITE
+                and held.swipe.state is answers.State.WAITING
+            ):
                 found.setdefault(content_id, set()).add(phone)
     return {content_id: frozenset(phones) for content_id, phones in found.items()}
 

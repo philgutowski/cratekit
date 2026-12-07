@@ -251,9 +251,9 @@ def set_cap(store: AnswerStore, phone: str, cap: str) -> Phone:
 
 def set_person(store: AnswerStore, phone: str, person: str) -> Phone:
     """Assign one phone to a person, or to nobody with ``general`` (U1066). Its favourites
-    applied after take that person's colour, those still waiting included; one already
-    applied keeps the colour it was given. Only the Mac calls this; no route of the
-    service does."""
+    applied after count as that person's, those still waiting included; one already
+    applied stays recorded as whose it was then. Only the Mac calls this; no route of
+    the service does."""
     whose = _person(person)
     with store.immediate() as conn:
         _known(conn, phone, "assigned")

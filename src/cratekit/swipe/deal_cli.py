@@ -7,7 +7,7 @@ downloads, the tracks added in the last ``swipe.new_days`` days (U1068), and
 records what it dealt beside the answers. Each dealt track carries the model's
 vocals answer and its energy band (U1023) beside the standing hand answers, and
 the day it was added to the library, which ``--order`` may deal by (U1046), and
-whether it is a favourite now, Pink or in All Favorites (U1063). Both read the database through
+whether it is a favourite now, Pink, Blue or Purple or in All Favorites (U1063, U1066). Both read the database through
 ``rb_writer.read_only_copy`` and nothing else, and neither writes anything but
 the swipe module's own store.
 

@@ -1881,7 +1881,8 @@ crate swipe unheart
   apply), coloured by whose favourite it is, and, once the pass is done, its
   genre folder's Favorites; so the next `crate sync favorites` offers its
   heart. Its colour (U1066): a phone assigned to Phil makes it Blue, one
-  assigned to Lisa Purple, and one assigned to nobody Pink. A row favourited
+  assigned to Lisa Purple; one assigned to nobody makes a general favourite,
+  which fills an uncoloured row Pink and leaves Blue or Purple as it is. A row favourited
   by both, on one pass or two, is Pink again, and stays Pink when either
   favourites it again, since the answers store keeps whose favourite each row
   is; a Blue or Purple row painted by hand counts as that person's. A row with
@@ -2178,7 +2179,9 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   by its id, its label, its cap, when it was paired or revoked, when it
   last synced, its latest answer recorded or card dealt, and `held`, the
   tracks dealt to it that it has not answered (U1058), and its `person`, never a token; `--person PHONE phil|lisa|general`
-  assigns it, which colours every favourite of it applied after; `--cap PHONE remove|mark` changes a cap, which governs every answer
+  assigns it: every favourite of it applied after, those still waiting
+  included, counts as that person's, and one applied before stays recorded as
+  whose it was then; `--cap PHONE remove|mark` changes a cap, which governs every answer
   applied after, those still waiting included; `--revoke` refuses that phone
   on every route from then on, and pairing again gives it a new id. Every
   answer of that phone still waiting is kept at the revoke, its reason naming

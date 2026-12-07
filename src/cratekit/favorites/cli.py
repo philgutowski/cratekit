@@ -2,8 +2,9 @@
 
 ``handle`` is the per item worker behind ``sync.favorites``, the caller of the
 add only ``hearts.heart_back``. A favourite is a member of the named playlist
-unioned with every pink row, read from a read only open of the live database
-(R-228); a pink row the export lacks is named beside dangling.
+unioned with every row coloured Pink, Blue or Purple (U1066), read from a read
+only open of the live database (R-228); such a row the export lacks is named
+beside dangling.
 
 **NO LOCAL WRITE HAPPENS HERE, AND NOTHING SAYS OTHERWISE (R-424)**: ``colors``
 is ``None`` and :data:`LOCAL_WRITE_WARNING` says so where a person reads it.
