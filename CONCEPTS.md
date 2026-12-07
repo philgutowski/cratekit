@@ -1459,8 +1459,9 @@ phone's counts were read from.
 ### Playlist of yours
 A live playlist membership that keeps a row from removal (U1059): one in a
 playlist that sits in a keep folder, `library.keep_folders` (WIP, GIG READY,
-ARCHIVE and Bandcamp Purchases as shipped, each found by exact name at the
-playlist tree's root), or anywhere beneath one. `swipe plan` and `sync
+ARCHIVE and Bandcamp Purchases as shipped, each found by name at the
+playlist tree's root, case and inner spaces counting and the spaces around it
+not, U1075), or anywhere beneath one. `swipe plan` and `sync
 removed` read it through one shared test. Every other playlist keeps nothing,
 Cratekit's own and a person's alike. Every doubt keeps: a keep folder at the
 root never or twice refuses the plan, a membership whose playlist row is
