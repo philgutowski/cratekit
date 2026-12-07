@@ -853,7 +853,7 @@ def _check_keep_folders_found(inputs: _Inputs) -> Finding:
         refusals = inputs.probes.keep_survey(inputs.cfg)
     except CratekitError as exc:
         return _copy_unopened(key, title, question, exc)
-    folders = inputs.cfg.library.keep_folders
+    folders = tuple(dict.fromkeys(inputs.cfg.library.keep_folders))
     if refusals is None:
         return Finding(
             key=key,
@@ -869,15 +869,15 @@ def _check_keep_folders_found(inputs: _Inputs) -> Finding:
             cause.message + (f" ({'; '.join(cause.remediation.steps)})" if cause.remediation.steps else "")
             for cause in refusals
         )
-        stopped = ", ".join(inputs.requiring(key)) or "a plan that removes"
+        stopped = " or ".join(inputs.requiring(key)) or "a plan"
         return Finding(
             key=key,
             title=title,
             status=Status.FAIL,
             detail=(
-                f"{len(refusals)} of {len(dict.fromkeys(folders))} keep folders cannot be named: "
-                f"{told}. Until each is found once, {stopped} refuse with "
-                f"keep-folder-unresolved and remove nothing"
+                f"{len(refusals)} of the {len(folders)} keep folders the setting names cannot be found: "
+                f"{told}. Until each is found once, {stopped} that would remove a "
+                f"track refuses with keep-folder-unresolved and removes nothing"
             ),
             remedy=Remedy.FIX_CONFIG_VALUES,
             cause=refusals[0],
@@ -887,8 +887,8 @@ def _check_keep_folders_found(inputs: _Inputs) -> Finding:
         title=title,
         status=Status.OK,
         detail=(
-            f"all {len(folders)} keep folders ({', '.join(repr(one) for one in folders)}) "
-            f"are found once at the root of the playlist tree, read off a disposable "
+            f"every keep folder the setting names ({', '.join(repr(one) for one in folders)}) "
+            f"is found once at the root of the playlist tree, read off a disposable "
             f"copy of the database"
         ),
     )

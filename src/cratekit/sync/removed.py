@@ -743,12 +743,22 @@ def _keep_key(name: Any) -> str:
     return unicodedata.normalize("NFC", str(name or "")).strip()
 
 
+def _shadow_key(name: Any) -> str:
+    """The keep key with invisible format marks gone, a zero width space say (U1075).
+
+    Root nodes are gathered by it, so a name one mark away from a keep folder is
+    its twin and refuses, never a second folder the match passes over.
+    """
+    shown = unicodedata.normalize("NFC", str(name or ""))
+    return "".join(one for one in shown if unicodedata.category(one) != "Cf").strip()
+
+
 @dataclass(frozen=True, slots=True)
 class _Tree:
     """The playlist tree as the keep folders read it, from one read of the table."""
 
     children: Mapping[str, Sequence[str]]
-    #: The live nodes at the root, by keep key.
+    #: The live nodes at the root, by shadow key.
     roots: Mapping[str, Sequence[str]]
     #: Each live node at the root's name as the table holds it.
     names: Mapping[str, str]
@@ -770,7 +780,7 @@ def _read_tree(db: Any) -> _Tree:
         if parent in rb_writer.ROOT_PARENT_SENTINELS:
             name = str(getattr(row, "Name", "") or "")
             names[node] = name
-            roots.setdefault(_keep_key(name), []).append(node)
+            roots.setdefault(_shadow_key(name), []).append(node)
     return _Tree(children=children, roots=roots, names=names, known=frozenset(known))
 
 
@@ -791,9 +801,12 @@ def _near(tree: _Tree, folder: str) -> str | None:
 def _resolve(tree: _Tree, folder: str) -> tuple[Sequence[str], CratekitError | None]:
     """A keep folder's one node at the root, or the refusal that says why there is not one."""
     key = _keep_key(folder)
-    found = tree.roots.get(key, []) if key else []
-    if len(found) == 1:
+    found = tree.roots.get(_shadow_key(folder), []) if _shadow_key(folder) else []
+    if len(found) == 1 and _keep_key(tree.names[found[0]]) == key:
         return found, None
+    # One node a mark away is not the folder, as main read it: not found, and named.
+    marked = tree.names[found[0]] if len(found) == 1 else None
+    found = [] if marked is not None else found
     detail: dict[str, Any] = {"folder": folder, "found": len(found)}
     steps = [
         f"make or rename one folder {folder!r} at the root in rekordbox, or "
@@ -804,7 +817,7 @@ def _resolve(tree: _Tree, folder: str) -> tuple[Sequence[str], CratekitError | N
         detail["named"] = named
         where = f"is {len(found)} times ({', '.join(repr(one) for one in named)})"
     else:
-        near = _near(tree, folder)
+        near = marked if marked is not None else _near(tree, folder)
         where = "is not"
         if near is not None:
             detail["near"] = near
@@ -825,7 +838,8 @@ def keep_nodes(db: Any, folders: Iterable[str]) -> Keeping:
     playlist tree's root, from one read of the table. Or REFUSE.
 
     A name is matched as :func:`_keep_key` reads it (U1075): the spaces around
-    it do not count, its case and the spaces inside do.
+    it do not count, its case and the spaces inside do, and a root name one
+    invisible mark away (:func:`_shadow_key`) is a twin that refuses.
 
     EVERY DOUBT KEEPS THE ROW: a folder at the root never, or twice, refuses
     the whole plan, so nothing is offered while a keep folder cannot be named,

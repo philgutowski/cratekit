@@ -133,7 +133,7 @@ def hostile(**overrides) -> _Probes:
             ),
             scanned=12,
         ),
-        # U1075. Sitting 120's library: the root folder stored as 'WIP' with a case slip.
+        # U1075. A keep folder rekordbox holds with a case slip, 'wip ', which still refuses.
         keep_survey=lambda _cfg: (
             refuse(
                 "keep-folder-unresolved",
