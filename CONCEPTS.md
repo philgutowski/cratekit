@@ -94,11 +94,11 @@ writes a mix the file's title names by its maker (`titles.named_versions`,
 U318), a maker being the mix's words that are neither version words nor
 `titles.MIX_DESCRIPTIONS`, folded as a name is, accents off and "ø", "æ",
 "œ", "ß", "đ", "ł" and "þ" spelled plain (U324).
-Traxsource and Bandcamp are kept off the walk, since both answer
-a bot check, and still counted in old records. Each source answers one of
+Traxsource and Bandcamp, which answered a bot check, are no longer searched
+(their searchers removed, U1072) and are still counted in old records. Each source answers one of
 `matched`, `miss`, `unreachable`, `blocked` (bot check, block page, spent rate
 limit, never got past) or a parse break; Beatport's 403 is `blocked` too since
-U281, and Beatport, or a record shop on an older walk, blocked three times in a
+U281, and Beatport blocked three times in a
 row is not asked again in that sweep, recorded `blocked` with a note saying so;
 Discogs is not asked again in a run once it refuses. Only a miss can make a decline. With no
 source answered it refuses, failing that item and leaving the job resumable;

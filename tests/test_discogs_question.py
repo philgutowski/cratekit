@@ -219,10 +219,9 @@ def test_a_beatport_query_for_a_headed_title_carries_no_head(tmp_path, silence):
 def test_the_record_shops_free_text_query_carries_no_head():
     seen: list[str] = []
     fetch = typed_fetch(seen)
-    walk = (searchers.BEATPORT, searchers.TRAXSOURCE, searchers.BANDCAMP)
-    build(fetch, token=None, walk=walk)("Lane 8", "08A - 124 - [MP3] Aba")
+    build(fetch, token=None, walk=(searchers.BEATPORT,))("Lane 8", "08A - 124 - [MP3] Aba")
     shops = [url for url in seen if not url.startswith(searchers.DISCOGS_SEARCH)]
-    assert len(shops) == 3
+    assert len(shops) == 1
     for url in shops:
         assert "08A" not in url and "124" not in url and "MP3" not in url
         assert "Lane+8+Aba" in url

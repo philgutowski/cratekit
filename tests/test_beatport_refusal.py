@@ -175,11 +175,11 @@ def test_a_200_challenge_beside_an_unread_discogs_refuses_as_unreachable_not_par
     assert cause.detail["answers"] == ["unreachable", "blocked"]
 
 
-def test_a_bandcamp_client_challenge_title_is_blocked_and_not_called_cloudflare():
+def test_a_client_challenge_title_is_blocked_and_not_called_cloudflare():
     page = searchers.Fetched(
         text="<html><head><title>Client Challenge</title></head></html>", status=200
     )
-    said = searchers.unread_outcome(searchers.BANDCAMP, page)
+    said = searchers.unread_outcome(searchers.BEATPORT, page)
 
     assert said is not None and said.answer is searchers.Answer.BLOCKED
     assert searchers.CLOUDFLARE_CHALLENGE not in said.note
@@ -354,39 +354,20 @@ def test_a_stopped_catalogue_is_answered_without_a_wait():
 
 
 def test_the_count_is_per_catalogue_so_a_refusing_one_never_stops_an_answering_one():
-    """The scraped walk, where three catalogues are scraped: Traxsource refuses every search and
-    is stopped, Beatport and Bandcamp answer and are asked on every file."""
+    """Beatport refuses every search and is stopped; Discogs answers and is asked on every
+    file."""
     seen: list[str] = []
-    empty_bandcamp = "<html><ul class='result-items'></ul></html>"
-
-    def get(url, headers, timeout):
-        seen.append(url)
-        if url.startswith(searchers.BEATPORT_SEARCH):
-            return MISSED
-        if url.startswith(searchers.TRAXSOURCE_SEARCH):
-            return REFUSED
-        if url.startswith(searchers.BANDCAMP_SEARCH):
-            return _Response(200, empty_bandcamp)
-        raise OSError(f"no route for {url}")
-
-    fetch = searchers.default_fetch(get=get, sleep=lambda _s: None)
+    fetch = _over_the_wire(REFUSED, seen=seen)
     refusals = searchers.Refusals()
     hits = [
-        searchers.catalogue_searcher(
-            TAXONOMY,
-            fetch=fetch,
-            sleep=lambda _s: None,
-            walk=searchers.SCRAPED_WALK,
-            refusals=refusals,
-        )(ARTIST, f"{TITLE} {n}")
+        _searcher(fetch, refusals=refusals)(ARTIST, f"{TITLE} {n}")
         for n in range(5)
     ]
 
-    assert sum(url.startswith(searchers.TRAXSOURCE_SEARCH) for url in seen) == 3
-    assert _beatport_requests(seen) == 5
-    assert sum(url.startswith(searchers.BANDCAMP_SEARCH) for url in seen) == 5
+    assert _beatport_requests(seen) == 3
+    assert _discogs_searches(seen) == 5
     for hit in hits:
-        assert hit.unread == (searchers.TRAXSOURCE,)
+        assert hit.unread == (searchers.BEATPORT,)
 
 
 def test_discogs_is_never_under_the_count():

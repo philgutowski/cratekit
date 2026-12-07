@@ -628,12 +628,16 @@ def test_the_report_names_each_off_taxonomy_genre_and_the_sweep_warns(
     assert "Techno" not in message, "a decline is the other map's, and nothing was written"
 
 
-def _catalogues(per_title: dict[str, dict[str, searchers.Fetched]]):
+def _catalogues(
+    per_title: dict[str, dict[str, searchers.Fetched]],
+    walk: tuple[str, ...] = searchers.WALK,
+):
     """The shipped searcher over a fetch answering per title and source (R-791)."""
+    from tests.test_discogs_searcher import SENT
+
     bases = {
+        searchers.DISCOGS: searchers.DISCOGS_SEARCH,
         searchers.BEATPORT: searchers.BEATPORT_SEARCH,
-        searchers.TRAXSOURCE: searchers.TRAXSOURCE_SEARCH,
-        searchers.BANDCAMP: searchers.BANDCAMP_SEARCH,
     }
 
     def fetch(url: str) -> searchers.Fetched:
@@ -645,33 +649,37 @@ def _catalogues(per_title: dict[str, dict[str, searchers.Fetched]]):
                     return page
         return searchers.Fetched(note=f"no route for {url}")
 
-    # THE WALK BEFORE U244, which R-791's sweeps were measured on and these
-    # tests describe; the default walk's sweep is test_discogs_searcher's.
+    asker = searchers.discogs_asker(token=SENT, fetch=fetch, sleep=lambda _s: None)
     return searchers.catalogue_searcher(
-        TAXONOMY, fetch=fetch, sleep=lambda _s: None, walk=searchers.SCRAPED_WALK
+        TAXONOMY, fetch=fetch, sleep=lambda _s: None, walk=walk, discogs=asker
     )
 
 
-EMPTY_BEATPORT = searchers.Fetched(text=beatport_page([]), status=200)
-EMPTY_TRAXSOURCE = searchers.Fetched(text="<html></html>", status=200)
-EMPTY_BANDCAMP = searchers.Fetched(text="<html><ul></ul></html>", status=200)
-TRAXSOURCE_403 = searchers.Fetched(note="HTTP 403", status=403)
-BANDCAMP_CHALLENGE = searchers.Fetched(
-    text="<html><head><title>Client Challenge</title></head></html>", status=200
-)
+#: Beatport first, so a match there leaves Discogs never asked.
+SHOP_FIRST = (searchers.BEATPORT, searchers.DISCOGS)
+DISCOGS_403 = searchers.Fetched(note="HTTP 403", status=403)
 
-#: The two states of the three record shops the general catalogue's cases are
-#: driven in: every one answering MISS, and the state measured on the author's
-#: machine, Beatport answering MISS and both fallbacks refusing.
+
+def _discogs_results(*numbers: int) -> searchers.Fetched:
+    from tests.test_discogs_searcher import results
+
+    return searchers.Fetched(text=results(*numbers), status=200)
+
+
+EMPTY_BEATPORT = searchers.Fetched(text=beatport_page([]), status=200)
+DISCOGS_MISS = _discogs_results()
+BEATPORT_403 = searchers.Fetched(note="HTTP 403", status=403)
+
+#: The two states of the default walk the general catalogue's cases are
+#: driven in: both answering MISS, and Discogs answering MISS with Beatport
+#: refusing, as measured on the author's machine.
 ALL_MISSED = {
+    searchers.DISCOGS: DISCOGS_MISS,
     searchers.BEATPORT: EMPTY_BEATPORT,
-    searchers.TRAXSOURCE: EMPTY_TRAXSOURCE,
-    searchers.BANDCAMP: EMPTY_BANDCAMP,
 }
-REFUSED_FALLBACKS = {
-    searchers.BEATPORT: EMPTY_BEATPORT,
-    searchers.TRAXSOURCE: TRAXSOURCE_403,
-    searchers.BANDCAMP: BANDCAMP_CHALLENGE,
+REFUSED_BEATPORT = {
+    searchers.DISCOGS: DISCOGS_MISS,
+    searchers.BEATPORT: BEATPORT_403,
 }
 
 
@@ -680,12 +688,12 @@ def _fetched(answer) -> searchers.Fetched:
     return answer if is_fetched else searchers.Fetched(text=answer, status=200)
 
 
-def test_blocked_fallbacks_reach_every_artifact_and_the_summary_and_never_read_as_no_hit(
+def test_a_blocked_catalogue_reaches_every_artifact_and_the_summary_and_never_reads_as_no_hit(
     cfg, folder, silence, monkeypatch
 ):
-    """R-791: two catalogues never read are said on every surface, never as ``no-hit``."""
+    """R-791: a catalogue never read is said on every surface, never as ``no-hit``."""
     places(folder, silence, "ab")
-    bound(monkeypatch, _catalogues({"a": REFUSED_FALLBACKS, "b": REFUSED_FALLBACKS}))
+    bound(monkeypatch, _catalogues({"a": REFUSED_BEATPORT, "b": REFUSED_BEATPORT}))
 
     job, code, resumed = swept(folder)
     assert code == int(ExitCode.OK), resumed
@@ -693,35 +701,32 @@ def test_blocked_fallbacks_reach_every_artifact_and_the_summary_and_never_read_a
     for report in artifacts.committed(cfg, job.job_id):
         assert report["skipped"] == tag.SOURCES_UNREAD
         assert [(said["source"], said["answer"]) for said in report["answers"]] == [
-            (searchers.BEATPORT, "miss"),
-            (searchers.TRAXSOURCE, "blocked"),
-            (searchers.BANDCAMP, "blocked"),
+            (searchers.DISCOGS, "miss"),
+            (searchers.BEATPORT, "blocked"),
             # The fixture files carry no ISRC, so the general catalogue was
             # never asked about them and the record says why (R-796).
             (published.SOURCE, tag.NO_ISRC),
         ]
-        assert report["unread"] == {searchers.TRAXSOURCE: "blocked", searchers.BANDCAMP: "blocked"}
+        assert report["unread"] == {searchers.BEATPORT: "blocked"}
     assert tags.read_genre_from_file(folder / "a.flac") is None
 
     tagging = resumed["data"]["progress"]["tagging"]
     assert tagging["skipped"][tag.SOURCES_UNREAD] == 2
     assert tagging["skipped"][tag.NO_HIT] == 0
-    assert tagging["answers"][searchers.BANDCAMP]["blocked"] == 2
-    assert tagging["answers"][searchers.TRAXSOURCE]["blocked"] == 2
-    assert tagging["answers"][searchers.BEATPORT]["miss"] == 2
-    assert tagging["answers"][searchers.BEATPORT]["blocked"] == 0, "zero filled"
+    assert tagging["answers"][searchers.BEATPORT]["blocked"] == 2
+    assert tagging["answers"][searchers.DISCOGS]["miss"] == 2
+    assert tagging["answers"][searchers.DISCOGS]["blocked"] == 0, "zero filled"
 
     warnings = warned(resumed)
     assert tag_cli.SOURCES_UNREAD == "tag-folder-sources-unread"
     assert tag_cli.SOURCE_BLOCKED == "tag-folder-source-blocked"
     unread = warnings[tag_cli.SOURCES_UNREAD]
     assert "2 files were left untagged" in unread
-    assert "Across the sweep: traxsource refused this client on 2; bandcamp refused this client on 2" in unread
+    assert "Across the sweep: beatport refused this client on 2" in unread
     assert "parse break" not in unread
     blocked = warned_all(resumed, tag_cli.SOURCE_BLOCKED)
-    assert len(blocked) == 2
-    assert blocked[0].startswith("traxsource refused every one of the 2 searches")
-    assert blocked[1].startswith("bandcamp refused every one of the 2 searches")
+    assert len(blocked) == 1
+    assert blocked[0].startswith("beatport refused every one of the 2 searches")
 
 
 #: Beatport's answer at sitting 97, as the shipped fetch hands it on (U281).
@@ -928,26 +933,26 @@ def test_an_outage_keeps_its_own_word_in_the_sweeps_warning(cfg, folder, silence
 def test_a_fallback_blocked_on_every_file_it_was_asked_about_is_named_by_the_warning(
     cfg, folder, silence, monkeypatch
 ):
-    """Bandcamp blocked on every file it was sent is named, though one file never asked it."""
+    """Discogs blocked on every file it was sent is named, though one file never asked it."""
     places(folder, silence, "ab")
-    matched = _by_somebody(folder, "a")
-    challenged = {**ALL_MISSED, searchers.BANDCAMP: BANDCAMP_CHALLENGE}
-    bound(monkeypatch, _catalogues({"a": {searchers.BEATPORT: matched}, "b": challenged}))
+    matched = {searchers.BEATPORT: _by_somebody(folder, "a")}
+    refused = {searchers.BEATPORT: EMPTY_BEATPORT, searchers.DISCOGS: DISCOGS_403}
+    bound(monkeypatch, _catalogues({"a": matched, "b": refused}, walk=SHOP_FIRST))
 
     job, _code, resumed = swept(folder)
 
     reports = retag_reports(cfg, job.job_id)
     assert reports["a.flac"]["genre_written"] == SPECIFIC
     assert [said["answer"] for said in reports["a.flac"]["answers"]] == [
-        "matched", searchers.NOT_ASKED, searchers.NOT_ASKED, searchers.NOT_ASKED
-    ]
+        "matched", searchers.NOT_ASKED, searchers.NOT_ASKED
+    ], "Discogs, then the general catalogue, never asked"
     assert reports["b.flac"]["skipped"] == tag.SOURCES_UNREAD
 
     tagging = resumed["data"]["progress"]["tagging"]
-    assert tagging["answers"][searchers.BANDCAMP][searchers.NOT_ASKED] == 1
+    assert tagging["answers"][searchers.DISCOGS][searchers.NOT_ASKED] == 1
     blocked = warned_all(resumed, tag_cli.SOURCE_BLOCKED)
     assert len(blocked) == 1
-    assert "bandcamp refused every one of the 1 searches" in blocked[0]
+    assert "discogs refused every one of the 1 searches" in blocked[0]
 
 
 def test_one_unread_file_beside_a_parse_break_is_counted_and_the_defect_is_said(
@@ -955,19 +960,17 @@ def test_one_unread_file_beside_a_parse_break_is_counted_and_the_defect_is_said(
 ):
     """A parse break beside a miss leaves the file undecided, and the warning says the defect."""
     place(folder, silence, "a")
-    broken = searchers.Fetched(
-        text='<div data-trid="1" class="trk-row"><span>moved</span></div>', status=200
-    )
-    bound(monkeypatch, _catalogues({"a": {**ALL_MISSED, searchers.TRAXSOURCE: broken}}))
+    broken = searchers.Fetched(text='{"pagination": {"page": 1}}', status=200)
+    bound(monkeypatch, _catalogues({"a": {**ALL_MISSED, searchers.DISCOGS: broken}}))
 
     job, _code, resumed = swept(folder)
 
     (report,) = artifacts.committed(cfg, job.job_id)
-    assert report["unread"] == {searchers.TRAXSOURCE: "parse-break"}
+    assert report["unread"] == {searchers.DISCOGS: "parse-break"}
     warnings = warned(resumed)
     message = warnings[tag_cli.SOURCES_UNREAD]
     assert message.startswith("1 file was left untagged")
-    assert "traxsource parse-break on 1" in message
+    assert "discogs parse-break on 1" in message
     assert "defect in this software that another run will not move" in message
     assert tag_cli.SOURCE_BLOCKED not in warnings
 
@@ -977,19 +980,20 @@ def test_a_sweep_beatport_matched_whole_names_no_fallback_as_blocked(
 ):
     """A fallback never asked is no refusal (row C5 of ``r791-b``)."""
     place(folder, silence, "a")
-    bound(monkeypatch, _catalogues({"a": {searchers.BEATPORT: _by_somebody(folder, "a")}}))
+    matched = {searchers.BEATPORT: _by_somebody(folder, "a")}
+    bound(monkeypatch, _catalogues({"a": matched}, walk=SHOP_FIRST))
 
     job, _code, resumed = swept(folder)
 
     tagging = resumed["data"]["progress"]["tagging"]
     assert tagging["tagged"] == 1
-    assert tagging["answers"][searchers.BANDCAMP][searchers.NOT_ASKED] == 1
+    assert tagging["answers"][searchers.DISCOGS][searchers.NOT_ASKED] == 1
     codes = warning_codes(resumed)
     assert tag_cli.SOURCE_BLOCKED not in codes
     assert tag_cli.SOURCES_UNREAD not in codes
 
 
-def test_four_real_misses_are_no_hit_and_carry_no_unread_warning(cfg, folder, silence, monkeypatch):
+def test_every_real_miss_is_no_hit_and_carries_no_unread_warning(cfg, folder, silence, monkeypatch):
     """Every catalogue asked and none knows the track: the absence ``no-hit`` means, unqualified."""
     assert tags.write_tags(place(folder, silence, "a"), {"isrc": ISRC})
     bound(monkeypatch, _catalogues({"a": ALL_MISSED}))
@@ -999,7 +1003,7 @@ def test_four_real_misses_are_no_hit_and_carry_no_unread_warning(cfg, folder, si
 
     (report,) = artifacts.committed(cfg, job.job_id)
     assert report["skipped"] == tag.NO_HIT
-    assert [said["answer"] for said in report["answers"]] == ["miss"] * 4
+    assert [said["answer"] for said in report["answers"]] == ["miss"] * 3
     assert report["unread"] == {}
     codes = warning_codes(resumed)
     assert tag_cli.SOURCES_UNREAD not in codes
@@ -1014,9 +1018,9 @@ def test_four_real_misses_are_no_hit_and_carry_no_unread_warning(cfg, folder, si
 def test_a_published_genre_reaches_the_file_the_artifact_and_the_summary(
     cfg, folder, silence, monkeypatch
 ):
-    """AE1: Beatport misses, both fallbacks refuse, and the general catalogue knows the album."""
+    """AE1: both record catalogues miss, and the general catalogue knows the album."""
     assert tags.write_tags(place(folder, silence, "a"), {"isrc": ISRC})
-    bound(monkeypatch, _catalogues({"a": REFUSED_FALLBACKS}))
+    bound(monkeypatch, _catalogues({"a": ALL_MISSED}))
     seen: list[str] = []
     general(monkeypatch, deezer_track(), deezer_album(["Rock"]), seen)
     expected = routing.suggest_tag(TAXONOMY, "Rock").tag
@@ -1031,8 +1035,8 @@ def test_a_published_genre_reaches_the_file_the_artifact_and_the_summary(
     assert (report["source"], report["source_genre"]) == (published.SOURCE, "Rock")
     assert report["off_taxonomy"] is False
     assert [(said["source"], said["answer"]) for said in report["answers"]] == [
-        (searchers.BEATPORT, "miss"), (searchers.TRAXSOURCE, "blocked"),
-        (searchers.BANDCAMP, "blocked"), (published.SOURCE, "matched"),
+        (searchers.DISCOGS, "miss"), (searchers.BEATPORT, "miss"),
+        (published.SOURCE, "matched"),
     ]
     assert report["answers"][-1]["source_genre"] == "Rock"
     assert len(seen) == 2
@@ -1061,7 +1065,7 @@ def test_a_general_catalogue_unread_on_every_file_is_named_in_the_summary(
     places(folder, silence, "abc")
     for name in ("a", "b"):
         assert tags.write_tags(folder / f"{name}.flac", {"isrc": ISRC})
-    matched = {searchers.BEATPORT: _by_somebody(folder, "c")}
+    matched = {**ALL_MISSED, searchers.BEATPORT: _by_somebody(folder, "c")}
     bound(monkeypatch, _catalogues({"a": ALL_MISSED, "b": ALL_MISSED, "c": matched}))
     asked: list[str] = []
     general(monkeypatch, RATE_LIMITED, seen=asked)
@@ -1129,7 +1133,7 @@ def test_a_block_on_a_file_a_record_shop_declined_is_still_said(cfg, folder, sil
     declined = searchers.Fetched(
         text=beatport_page([beatport_track("Somebody", "a", CATCH_ALL)]), status=200
     )
-    bound(monkeypatch, _catalogues({"a": {searchers.BEATPORT: declined}}))
+    bound(monkeypatch, _catalogues({"a": {**ALL_MISSED, searchers.BEATPORT: declined}}))
     general(monkeypatch, RATE_LIMITED)
 
     job, _code, resumed = swept(folder)
@@ -1166,7 +1170,7 @@ def test_files_with_no_isrc_are_counted_and_warned_about_whatever_their_skip_rea
 ):
     """AE4: both files lack an ISRC under different skip reasons, and the warning counts both."""
     places(folder, silence, "ab")
-    bound(monkeypatch, _catalogues({"a": REFUSED_FALLBACKS, "b": ALL_MISSED}))
+    bound(monkeypatch, _catalogues({"a": REFUSED_BEATPORT, "b": ALL_MISSED}))
 
     job, code, resumed = swept(folder)
     assert code == int(ExitCode.OK), resumed

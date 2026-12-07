@@ -21,14 +21,9 @@ from cratekit.tagging import searchers, tag, titles
 from tests._containers import synth_container
 from tests.test_catalogue_searcher import (
     ARTIST,
-    BANDCAMP_TRACK_URL,
     BUCKET_GENRE,
-    _all_three,
-    _bandcamp_search_page,
     _beatport_page,
     _beatport_track,
-    _searcher,
-    _traxsource_page,
 )
 from tests.test_discogs_searcher import (
     TAXONOMY,
@@ -254,18 +249,14 @@ def test_a_headed_file_title_matches_its_own_row(searched, found):
 
 
 def _missed(searched: str, found: str) -> None:
-    """Neither the matcher, a scraped parser, Discogs nor Beatport takes ``found`` for the file."""
+    """Neither the matcher nor Discogs takes ``found`` for the file."""
     assert not _matches(searched, found)
-    assert _traxsource_hit(searched, found).genre is None
-    assert _bandcamp_hit(searched, found).genre is None
     assert discogs_answer(_discogs_hit(searched, found)).answer == "miss"
 
 
 def _found(searched: str, found: str) -> None:
-    """The matcher, both scraped parsers, Discogs and Beatport each take ``found`` for the file."""
+    """The matcher, Discogs and Beatport each take ``found`` for the file."""
     assert _matches(searched, found)
-    assert _traxsource_hit(searched, found).genre == BUCKET_GENRE
-    assert _bandcamp_hit(searched, f"{ARTIST} - {found}").genre == BUCKET_GENRE
     assert discogs_answer(_discogs_hit(searched, found)).answer == "matched"
     hit = _beatport_hit(searched, [_beatport_track(ARTIST, found, BUCKET_GENRE)])
     assert hit.genre == BUCKET_GENRE
@@ -319,8 +310,17 @@ def test_a_title_with_no_letter_or_digit_does_not_match_itself(noise):
 
 
 def _beatport_hit(title: str, rows: list[dict]):
-    fetch = _all_three(beatport=_beatport_page(rows), traxsource="", bandcamp="")
-    return _searcher(fetch)(ARTIST, title)
+    """Beatport's hit for ``title`` over a search page of ``rows``, the only shop it asks."""
+    page = searchers.Fetched(text=_beatport_page(rows), status=200)
+
+    def fetch(url: str, **_kwargs) -> searchers.Fetched:
+        if url.startswith(searchers.BEATPORT_SEARCH):
+            return page
+        return searchers.Fetched(note=f"no route for {url}")
+
+    walk = (searchers.BEATPORT,)
+    return searchers.catalogue_searcher(
+        TAXONOMY, fetch=fetch, sleep=lambda _seconds: None, walk=walk)(ARTIST, title)
 
 
 def _beatport_answer(hit) -> str:
@@ -448,53 +448,6 @@ def test_beatport_reads_no_artist_from_a_row_crediting_an_empty_name():
     """An empty credit was read as contained in every searched artist."""
     row = _beatport_track("", OTHER, BUCKET_GENRE)
     assert _beatport_answer(_beatport_hit(OTHER, [row])) == "miss"
-
-
-# C. The scraped parsers, which read the shared matcher
-
-
-def _traxsource_hit(title: str, found: str):
-    fetch = _all_three(
-        beatport=_beatport_page([]),
-        traxsource=_traxsource_page([(ARTIST, found, BUCKET_GENRE)]),
-        bandcamp="",
-    )
-    return _searcher(fetch)(ARTIST, title)
-
-
-def _bandcamp_hit(title: str, heading: str):
-    fetch = _all_three(
-        beatport=_beatport_page([]),
-        traxsource=_traxsource_page([]),
-        bandcamp=_bandcamp_search_page([(BANDCAMP_TRACK_URL, heading, ARTIST, BUCKET_GENRE)]),
-    )
-    return _searcher(fetch)(ARTIST, title)
-
-
-@pytest.mark.parametrize(("searched", "found"), DIFFERENT)
-def test_traxsource_writes_no_genre_off_another_track_by_the_artist(searched, found):
-    assert _traxsource_hit(searched, found).genre is None
-
-
-def test_bandcamp_never_reads_a_headings_artist_as_its_title():
-    """A heading "Artist - Friday Night Mix" read whole met the file on the artist's name."""
-    hit = _bandcamp_hit(f"05B - 98 - {ARTIST} - Body", f"{ARTIST} - Friday Night Mix")
-    assert hit.genre is None
-    assert _bandcamp_hit("Body", f"{ARTIST} - Body (Extended Mix)").genre == BUCKET_GENRE
-
-
-@pytest.mark.parametrize(("searched", "found"), DIFFERENT)
-def test_bandcamp_writes_no_genre_off_another_track_by_the_artist(searched, found):
-    assert _bandcamp_hit(searched, found).genre is None
-    assert _bandcamp_hit(searched, f"{ARTIST} - {found}").genre is None
-
-
-@pytest.mark.parametrize(("searched", "found"), SAME + HEADED)
-def test_the_scraped_parsers_still_match_a_title_to_its_own_row(searched, found):
-    trax = _traxsource_hit(searched, found)
-    assert (trax.genre, trax.source) == (BUCKET_GENRE, searchers.TRAXSOURCE)
-    band = _bandcamp_hit(searched, f"{ARTIST} - {found}")
-    assert (band.genre, band.source) == (BUCKET_GENRE, searchers.BANDCAMP)
 
 
 # D. Discogs, moved onto the shared matcher
@@ -648,7 +601,6 @@ OWN_TITLE = [
 @pytest.mark.parametrize(("searched", "found"), NOT_THE_TITLE)
 def test_a_files_dash_part_that_is_not_its_title_matches_nothing(searched, found):
     _missed(searched, found)
-    assert _bandcamp_hit(searched, f"{ARTIST} - {found}").genre is None
     hit = _beatport_hit(searched, [_beatport_track(ARTIST, found, BUCKET_GENRE)])
     assert _beatport_answer(hit) == "miss"
 
@@ -911,7 +863,6 @@ SPLIT_NOT_THE_SHAPE = [
 @pytest.mark.parametrize(("searched", "found"), SPLIT_UNCONFIRMED)
 def test_artist_then_a_version_ending_part_matches_no_row_that_reads_one_way(searched, found):
     _missed(searched, found)
-    assert _bandcamp_hit(searched, f"{ARTIST} - {found}").genre is None
     for mix in ("", "Original Mix", "Radio Edit"):
         hit = _beatport_hit(searched, [_beatport_track(ARTIST, found, BUCKET_GENRE, mix=mix)])
         assert _beatport_answer(hit) == "miss"
@@ -1042,7 +993,6 @@ FEATURED_ARTIST = [
 def test_a_featured_artists_part_never_reads_the_name_as_the_self_titled_track(title):
     assert not _matches(title, ARTIST)
     assert not _matches(title, f"{ARTIST} (Original Mix)")
-    assert _traxsource_hit(title, ARTIST).genre is None
     assert discogs_answer(_discogs_hit(title, ARTIST)).answer == "miss"
     for mix in ("", "Original Mix", "Extended Mix"):
         hit = _beatport_hit(title, [_beatport_track(ARTIST, ARTIST, BUCKET_GENRE, mix=mix)])
