@@ -143,10 +143,16 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
     def shown(one: plan.Planned) -> str:
         return f"{one.dealt.artist} - {one.dealt.title}: {one.dealt.location}"
 
-    def into(one: plan.Planned) -> str:
-        return ", ".join([planned.favoured.month(one), *_genres(planned, one)])
-
     added = planned.favoured.added
+    # U1066: a favourite whose colour moves by whose it is says the colour it takes.
+    recoloured = (
+        {row: name for row, _colour_id, name in added.placed.placements.moves} if added else {}
+    )
+
+    def into(one: plan.Planned) -> str:
+        coloured = [recoloured[one.content_id]] if one.content_id in recoloured else []
+        return ", ".join([planned.favoured.month(one), *_genres(planned, one), *coloured])
+
     changed = genres.said(planned.genred)
     banded = energies.said(planned.energised)
     return {
@@ -224,7 +230,11 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
             "for Vocals, and for No vocals the vocal My Tags the row carries taken off, each "
             "association marked removed and kept, never written to the file; and "
             "each swiped up row made a favourite as crate favorites add makes one: All "
-            "Favorites, the month of its swipe, Pink where it has no colour, and after the pass "
+            "Favorites, the month of its swipe, the colour of whose favourite it is (Blue for "
+            "a phone assigned to phil, Purple for lisa, Pink once both have; a favourite from "
+            "a phone assigned to nobody on its own fills an uncoloured row Pink and moves no "
+            "colour; any other colour "
+            "kept), and after the pass "
             "its genre folder's Favorites; nothing is taken out, and its answer reads applied. "
             "Then, still before any row leaves, each genre chosen on the phone written as crate "
             "tag set writes it: the file's genre tag, then the row's genre once the file reads "

@@ -69,3 +69,26 @@ def test_the_real_read_finds_the_pink_row_in_a_disposable_library(installed, clo
     engine.dispose()
     monkeypatch.setattr(rb_writer, "live_db_path", lambda cfg=None: target)
     assert favorites_cli.read_pink_track_ids(installed) == ("1",)
+
+
+def test_the_real_read_takes_blue_and_purple_as_favourites_too(installed, closed, monkeypatch):  # noqa: F811
+    """U1066. Phil's Blue and Lisa's Purple are favourites to the sweep; Red is not."""
+    from pyrekordbox.db6 import tables
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    target = installed.library.root / "disposable" / "master.db"
+    _build_disposable_database(target)
+    engine = create_engine(f"sqlite:///{target}")
+    with Session(engine) as session:
+        for code, name in enumerate(("Pink", "Red", "Blue", "Purple"), start=1):
+            session.add(_row(tables.DjmdColor, ID=str(code), ColorCode=code, SortKey=code, Commnt=name))
+        session.query(tables.DjmdContent).filter_by(ID="1").update({"ColorID": "3"})
+        session.query(tables.DjmdContent).filter_by(ID="2").update({"ColorID": "4"})
+        session.commit()
+    engine.dispose()
+    monkeypatch.setattr(rb_writer, "live_db_path", lambda cfg=None: target)
+    assert set(favorites_cli.read_pink_track_ids(installed)) == {"1", "2"}
+    with Session(create_engine(f"sqlite:///{target}")) as session:
+        session.query(tables.DjmdContent).filter_by(ID="2").update({"ColorID": "2"})
+        session.commit()
+    assert favorites_cli.read_pink_track_ids(installed) == ("1",), "Red is no favourite"

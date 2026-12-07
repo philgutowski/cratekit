@@ -73,7 +73,8 @@ class ResolvedPlaylist:
     ``dangling`` and ``repeated`` are carried so a person is told which track
     is missing and why. ``from_playlist``, ``from_colour`` and ``pink_missing``
     are the favourites sweep's union (R-228), filled by ``favorites.cli`` and
-    left at their defaults by ``resolve``.
+    left at their defaults by ``resolve``; the colour read is every favourite
+    colour, Pink, Blue and Purple (U1066), though the field keeps its name.
     """
 
     key: str

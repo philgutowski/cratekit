@@ -7,7 +7,7 @@ downloads, the tracks added in the last ``swipe.new_days`` days (U1068), and
 records what it dealt beside the answers. Each dealt track carries the model's
 vocals answer and its energy band (U1023) beside the standing hand answers, and
 the day it was added to the library, which ``--order`` may deal by (U1046), and
-whether it is a favourite now, Pink or in All Favorites (U1063). Both read the database through
+whether it is a favourite now, Pink, Blue or Purple or in All Favorites (U1063, U1066). Both read the database through
 ``rb_writer.read_only_copy`` and nothing else, and neither writes anything but
 the swipe module's own store.
 
@@ -188,7 +188,7 @@ def new_downloads(cfg: config.Config, today: date | None = None,
 
 def favourites(db: Any, declared: taxonomy.Taxonomy | None) -> frozenset[str]:
     """The rows that are favourites now, as ``sync favorites`` reads one (U1063): Pink,
-    or a live member of All Favorites, the home the favourites placement fills.
+    Blue or Purple (U1066), or a live member of All Favorites, the home the favourites placement fills.
 
     A colour or a home that cannot be read names no favourite, so the phone shows
     its usual button; a deal is never refused over it.
@@ -197,7 +197,7 @@ def favourites(db: Any, declared: taxonomy.Taxonomy | None) -> frozenset[str]:
 
     rows: set[str] = set()
     try:
-        rows.update(colour.pink_content_ids(db))
+        rows.update(colour.favourite_content_ids(db))
     except CratekitError:
         pass
     if declared is None:

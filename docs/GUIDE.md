@@ -485,6 +485,10 @@ revoked, with when it last synced and its answers waiting, from the glance,
 and the tracks it holds in a deal it has not answered (U1058);
 each phone's submenu has Never removes, which sets its cap to `mark` when on
 and `remove` when off (`crate swipe phones --cap`), and Revoke (`--revoke`).
+Whose favourites a phone makes, Phil's or Lisa's (U1066), is set with
+`crate swipe phones --person` for now; the menu shows a phone with no
+person as before, and its favourites are general ones, which colour an
+uncoloured row Pink.
 Pair a phone asks whose dislikes may remove or that never removes, runs
 `crate swipe pair --cap` with that cap, and opens a window with the code as a
 QR code and its eight digits. The QR code carries the digits alone, since an
@@ -1733,8 +1737,14 @@ crate favorites order
 | `favorites split` | Splits quarter playlists into month playlists and retires the emptied quarters. |
 | `favorites order` | Orders the folder: All Favorites, months newest first, `Undated`, then the rest as they were. Positions only. |
 
-A landing that places a heart colours it Pink in the same write. A colour you
-set by hand is never overwritten. Nothing un-colours, and nothing un-hearts
+A landing that places a heart colours it Pink in the same write. A favourite
+says whose it is by its colour (U1066): Pink is a general favourite (from the
+account, made before people were, or favourited by both Phil and Lisa), Blue is
+Phil's and Purple is Lisa's. A row you paint Blue or Purple by hand is that
+person's favourite: `crate sync favorites` reads all three colours as a
+favourite, and the next pass places it like any other. Only `crate swipe
+apply` moves a colour, and only among the three, by whose phone favourited it
+(below). Any other colour you set by hand is never overwritten. Nothing un-colours, and nothing un-hearts
 but `crate swipe unheart`, for a favourite a dislike took out of the
 collection (below).
 
@@ -1821,8 +1831,8 @@ crate swipe unheart
   phones' answers read again, and refuses `decision-stale` if anything moved.
   Then each applied answer reads `applied`, beside a record that its version
   is to come off the account's playlists (read by `crate swipe unlist`, a
-  later step of the sync pass), marked a favourite when the row was Pink or
-  in All Favorites and no favourite the library keeps carries its artist and
+  later step of the sync pass), marked a favourite when the row was Pink,
+  Blue or Purple or in All Favorites and no favourite the library keeps carries its artist and
   title (a row a stopped pass removed is marked as that pass read it), so
   `crate swipe unheart` takes its heart off too, and each kept or `no effect` answer reads its reason; a `left` one
   stays waiting. A Trash this process cannot write, for any file on disk of
@@ -1868,9 +1878,16 @@ crate swipe unheart
   and behind the same gate (U992), each row's standing favorite is made a
   favourite exactly as `crate favorites add` makes one: All Favorites, the
   playlist of the month the phone swiped it (in UTC, not the day of the
-  apply), Pink where the row has no colour, and, once the pass is done, its
+  apply), coloured by whose favourite it is, and, once the pass is done, its
   genre folder's Favorites; so the next `crate sync favorites` offers its
-  heart. It only adds. A favorite whose row is already gone is `no effect`,
+  heart. Its colour (U1066): a phone assigned to Phil makes it Blue, one
+  assigned to Lisa Purple; one assigned to nobody makes a general favourite,
+  which on its own fills an uncoloured row Pink and moves no colour. A row favourited
+  by both, on one pass or two, is Pink again, and stays Pink when either
+  favourites it again, since the answers store keeps whose favourite each row
+  is (every phone's favourite of the row still waiting is settled with the one
+  placed, its person recorded); a Blue or Purple row painted by hand counts as that person's. A row with
+  any other colour keeps it and is still placed. It only adds. A favorite whose row is already gone is `no effect`,
   and one whose row is no longer the track the phone was shown is `left` and
   waits. A row's latest swipe decides: a favorite then a later dislike
   removes it and favourites nothing, a dislike then a later favorite
@@ -2027,7 +2044,7 @@ crate swipe deal phone-a --count 20 --playlist 1234
   by its id, or New downloads (below), each with its row id, artist, title, genre, file location, the
   model's vocals answer, the energy band the file's level files it in and
   whether its genre folder splits by energy at all, any hand answer from a
-  phone, whether it is a favourite now (Pink, or in All Favorites, U1063), and the day it was added to the library
+  phone, whether it is a favourite now (Pink, Blue or Purple, or in All Favorites, U1063), and the day it was added to the library
   (rekordbox's Date Added, or null).
   Tracks this phone never swiped come first, shuffled; then those whose wait
   has lapsed, the longest lapsed first. Each phone has its own deck and waits.
@@ -2084,8 +2101,10 @@ crate swipe serve --installed
 crate swipe serve --uninstall
 crate swipe serve --apply-waiting
 crate swipe pair --cap mark
+crate swipe pair --cap mark --person phil
 crate swipe phones
 crate swipe phones --cap phone-1a2b3c4d5e6f remove
+crate swipe phones --person phone-1a2b3c4d5e6f lisa
 crate swipe phones --revoke phone-1a2b3c4d5e6f
 ```
 
@@ -2148,7 +2167,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   track without someone saying so: a phone capped `mark` never removes, its
   dislikes only marking, whatever `swipe.dislike` says, and one capped
   `remove` removes only when `swipe.dislike` says `remove` too. A phone paired
-  before caps existed reads as `mark`. The deal tells the phone what its like
+  before caps existed reads as `mark`. `--person phil` or `--person lisa`
+  says whose favourites the phone makes, Blue or Purple (U1066); with none,
+  or `general`, they are general favourites, which colour an uncoloured row
+  Pink and move no colour, as are a phone paired before people's. The deal tells the phone what its like
   and dislike do now, and no route of the service changes a cap or a
   setting. The phone sends it once, with a label of its own, and gets its id
   and a token; the code is spent, a newer code ends an older one, and five
@@ -2158,7 +2180,10 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   they are and a fork pairs its own. `swipe phones` lists every phone paired
   by its id, its label, its cap, when it was paired or revoked, when it
   last synced, its latest answer recorded or card dealt, and `held`, the
-  tracks dealt to it that it has not answered (U1058), never a token; `--cap PHONE remove|mark` changes a cap, which governs every answer
+  tracks dealt to it that it has not answered (U1058), and its `person`, never a token; `--person PHONE phil|lisa|general`
+  assigns it: every favourite of it applied after, those still waiting
+  included, counts as that person's, and one applied before stays recorded as
+  whose it was then; `--cap PHONE remove|mark` changes a cap, which governs every answer
   applied after, those still waiting included; `--revoke` refuses that phone
   on every route from then on, and pairing again gives it a new id. Every
   answer of that phone still waiting is kept at the revoke, its reason naming
@@ -2317,7 +2342,7 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   and a check for Keep. Keep and Delete are the phone's words for a like and a
   dislike, which the Mac stores, lists and acts on as before (U1021). The heart
   shows filled in, ringed in pink, on a track that is a favourite already
-  (Pink, or in All Favorites), and at once when you press it (U1063); pressing
+  (Pink, Blue or Purple, or in All Favorites), and at once when you press it (U1063); pressing
   it on a favourite still sends a favourite, which places nothing for a track
   already in All Favorites, its month and its genre's Favorites and fills in
   whichever of those it lacks, and never takes the favourite off.

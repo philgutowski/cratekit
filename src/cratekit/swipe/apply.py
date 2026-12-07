@@ -223,7 +223,7 @@ def favourites_among(
     db: Any, declared: taxonomy.Taxonomy, content_ids: Iterable[str], *, placing: Iterable[str] = ()
 ) -> frozenset[str]:
     """The rows among these whose heart comes off with them (U1002): each a favourite as
-    ``sync favorites`` reads one, Pink or a member of All Favorites, named by a title that no
+    ``sync favorites`` reads one, Pink, Blue or Purple or a member of All Favorites, named by a title that no
     favourite the library keeps shares under the same folded artist.
 
     EVERY DOUBT KEEPS THE HEART. A colour or a home that cannot be read names no
@@ -237,7 +237,7 @@ def favourites_among(
     from cratekit.favorites import colour  # noqa: PLC0415 - read only when a row leaves
 
     try:
-        every = set(colour.pink_content_ids(db))
+        every = set(colour.favourite_content_ids(db))
     except CratekitError:
         every = set()
     try:
@@ -327,7 +327,8 @@ def plan_apply(
         and _gone(db, one.answer.content_id)
     )
     favoured = favourites.plan_favourites(
-        cfg, db, declared=declared, favourites=favourites.waiting(history)
+        cfg, db, declared=declared, favourites=favourites.waiting(history),
+        history=history, context=context,
     )
     leaving = [one.content_id for one in (*swiped.offered, *finishing)]
     voiced = vocals.plan_vocals(cfg, db, history=history, removing=leaving)
@@ -627,6 +628,9 @@ def apply(
             *((arrival, answers.State.APPLIED, plan.JOINED_WHY) for one in done for arrival in one.joined),
             *_with_joined(again.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in again.favoured.placed),
+            # U1066: each other phone's favourite of a placed row, its person recorded with it.
+            *((arrival, answers.State.APPLIED, favourites.JOINED_WHY)
+              for one in again.favoured.placed for arrival in again.favoured.joined_of(one.content_id)),
             *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.favoured.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in again.voiced.applied),
             *((arrival, answers.State.KEPT, plan.MARKED_WHY)
@@ -639,6 +643,10 @@ def apply(
         ],
         now=timestamp(),
         by=by,
+        favoured=[
+            (one.arrival, one.content_id, again.favoured.people_of(one.content_id))
+            for one in again.favoured.placed
+        ],
     )
     return Applied(
         removal=removal, files=files, applied=done,

@@ -58,16 +58,25 @@ class Context:
     """Everything the rule reads besides the answer, read when a pass plans.
 
     ``caps`` holds every paired phone, revoked ones included; ``playlists`` the
-    ids of each playlist Cratekit recorded making, by role.
+    ids of each playlist Cratekit recorded making, by role. ``people`` (U1066)
+    holds each phone assigned to a person, and ``favoured`` the people
+    Cratekit's record says favourited each row, so a favourite's colour is
+    decided on the plan, the rehearsal and the write handle alike.
     """
 
     settings: Settings = field(default_factory=Settings)
     caps: Mapping[str, str] = field(default_factory=dict)
     playlists: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    people: Mapping[str, str] = field(default_factory=dict)
+    favoured: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def cap(self, phone: str) -> str | None:
         """The phone's cap, or None for a phone id no pairing holds."""
         return self.caps.get(phone)
+
+    def person(self, phone: str) -> str | None:
+        """The person the phone is assigned to, or None for one assigned to nobody."""
+        return self.people.get(phone)
 
 
 def weaker(setting: str, cap: str | None) -> str:

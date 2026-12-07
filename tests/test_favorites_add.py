@@ -182,7 +182,7 @@ def test_an_existing_favourite_plans_nothing_and_opens_no_gate(home, tree, cfg, 
     assert code == int(ExitCode.OK) and acted["outcome"] == "no_op", acted
     assert _codes(acted) == [add_cli.NOTHING_TO_ADD]
     said = acted["warnings"][0]["message"]
-    assert "each is Pink or carries a colour a person chose" in said
+    assert "each carries a favourite colour, Pink, Blue or Purple, or a colour a person chose" in said
     assert "no genre Favorites would take it" in said
     (item,) = acted["data"]["items"]
     assert item["action"] == "already" and item["genre"] == []

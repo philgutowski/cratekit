@@ -26,6 +26,7 @@ from pathlib import Path
 from cratekit.core import config
 from cratekit.core.cause import refuse
 from cratekit.core.review import ReviewStore
+from cratekit.favorites import people as whose
 from cratekit.swipe import deck, rules
 from cratekit.swipe.answers import SWIPES, Answer, Kind, Latest, Recorded, State, latest
 
@@ -145,12 +146,25 @@ _SCHEMA = (
         PRIMARY KEY (role, playlist_id)
     )
     """,
+    # U1066. Whose favourite each row is: general, phil or lisa, one row each,
+    # kept when a pass places a favourite, so its colour can always be told again.
+    # Add only, like the favourites. Additive, so the store keeps schema 1.
+    """
+    CREATE TABLE IF NOT EXISTS favourite_people (
+        content_id TEXT NOT NULL,
+        person TEXT NOT NULL,
+        arrival INTEGER NOT NULL REFERENCES answers (arrival),
+        recorded_at TEXT NOT NULL,
+        PRIMARY KEY (content_id, person)
+    )
+    """,
 )
 
 #: U1003. Columns added to a table an earlier build made, so the store keeps
 #: schema 1: each phone's cap, and the cap a pairing code carries to its phone.
-#: A row from before reads NULL, which a phone reads as ``mark``.
-_COLUMNS = (("phones", "cap"), ("pair_codes", "cap"))
+#: A row from before reads NULL, which a phone reads as ``mark``. U1066: each
+#: phone's person, and the person a code carries; NULL is nobody, a general favourite.
+_COLUMNS = (("phones", "cap"), ("pair_codes", "cap"), ("phones", "person"), ("pair_codes", "person"))
 
 #: What a reply says of each answer in a batch.
 RECORDED = "recorded"
@@ -529,6 +543,7 @@ def settle_pass(
     settled: Sequence[tuple[int, State, str]],
     now: str,
     by: tuple[str, str] | None = None,
+    favoured: Sequence[tuple[int, str, Sequence[str]]] = (),
 ) -> tuple[int, ...]:
     """Settle one ``swipe apply`` pass in one transaction: each applied answer with its
     version's record, each other with its state and reason, so a stopped pass settles nothing.
@@ -536,7 +551,9 @@ def settle_pass(
     AN ANSWER NO LONGER WAITING IS LEFT AS IT IS and its arrival returned, since an
     undo may settle it while the pass runs; the pass then says what it did to that row.
     ``by``, the run and the actor that answered its gate, is kept beside each answer
-    moved to applied, in the same transaction (U994).
+    moved to applied, in the same transaction (U994). ``favoured``, each placed
+    favourite's ``(arrival, content id, people)``, joins Cratekit's record of
+    whose favourite the row is (U1066), in the same transaction, add only.
     """
     with store.immediate() as conn:
         asked = [one.arrival for one in applied] + [arrival for arrival, _state, _reason in settled]
@@ -563,6 +580,16 @@ def settle_pass(
         conn.executemany(
             "INSERT INTO off_account_favourite (arrival) VALUES (?)",
             [(one.arrival,) for one in applied if one.favourite],
+        )
+        conn.executemany(
+            "INSERT OR IGNORE INTO favourite_people (content_id, person, arrival, recorded_at) "
+            "VALUES (?, ?, ?, ?)",
+            [
+                (str(content_id), person, arrival, now)
+                for arrival, content_id, people in favoured
+                if arrival not in moved
+                for person in sorted(frozenset(people) & frozenset(whose.KINDS))
+            ],
         )
         if by is not None:
             made = [one.arrival for one in applied] + [
@@ -636,8 +663,9 @@ def record_playlist(store: AnswerStore, role: str, playlist_id: str, *, now: str
 
 def read_context(store: AnswerStore, cfg: config.Config) -> rules.Context:
     """What the rule reads besides the answers, as it stands now (U1003): the library's
-    settings, every paired phone's cap, a phone paired before caps read as ``mark``, and the
-    playlists Cratekit recorded making, by role."""
+    settings, every paired phone's cap, a phone paired before caps read as ``mark``, the
+    playlists Cratekit recorded making, by role, and (U1066) each phone's person and the
+    people the record says favourited each row."""
     caps = {
         row["phone"]: row["cap"] if row["cap"] in rules.CAPS else rules.UNRECORDED_CAP
         for row in store.conn.execute("SELECT phone, cap FROM phones")
@@ -647,10 +675,22 @@ def read_context(store: AnswerStore, cfg: config.Config) -> rules.Context:
         "SELECT role, playlist_id FROM swipe_playlists ORDER BY role, made_at, playlist_id"
     ):
         playlists.setdefault(row["role"], []).append(row["playlist_id"])
+    people = {
+        row["phone"]: row["person"]
+        for row in store.conn.execute("SELECT phone, person FROM phones")
+        if row["person"] in whose.PEOPLE
+    }
+    favoured: dict[str, list[str]] = {}
+    for row in store.conn.execute(
+        "SELECT content_id, person FROM favourite_people ORDER BY content_id, person"
+    ):
+        favoured.setdefault(row["content_id"], []).append(row["person"])
     return rules.Context(
         settings=rules.settings_of(cfg),
         caps=caps,
         playlists={role: tuple(ids) for role, ids in playlists.items()},
+        people=people,
+        favoured={row: tuple(kinds) for row, kinds in favoured.items()},
     )
 
 
