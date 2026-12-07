@@ -1,0 +1,245 @@
+name = "u1066"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_one_person_alone"
+description = "kind_colour: give one person's colour to a favourite of both, so a second person's favourite never turns the row Pink"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''    if len(named) == 1:
+        return PERSON_COLOURS[next(iter(named))]'''
+new = '''    if len(named) >= 1:
+        return PERSON_COLOURS[sorted(named)[0]]'''
+
+[[rows]]
+id = "C2_other_colour_held"
+description = "colour_for: drop the hold on a colour other than the three, so the rule recolours a Red row"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''    if current is not None and current not in FAVOURITE_COLOUR_NAMES:
+        return None
+    wanted'''
+new = '''    wanted'''
+
+[[rows]]
+id = "C3_colour_is_evidence"
+description = "colour_for: read nobody from the row's own colour, so a row painted Purple by hand is not Lisa's"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''    wanted = kind_colour(frozenset(people) | people_of(current))'''
+new = '''    wanted = kind_colour(frozenset(people))'''
+
+[[rows]]
+id = "C4_people_of_inverted"
+description = "people_of: read every person but the colour's own"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''if name == current)'''
+new = '''if name != current)'''
+
+[[rows]]
+id = "C5_sweep_reads_pink_only"
+description = "favourite_content_ids: read Pink alone, so the sweep and the outbound miss Blue and Purple favourites"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_favorites_colour_read.py", "tests/test_swipe_apply_people.py"]
+old = '''    return _coloured(db, frozenset(favourite_colour_ids(db).values()))'''
+new = '''    return _coloured(db, frozenset({pink_colour_id(db)}))'''
+
+[[rows]]
+id = "C6_blue_purple_held"
+description = "sort_rows: read a Blue or Purple row as a colour a person chose, held"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''        elif str(current) in names:
+            now = names[str(current)]'''
+new = '''        elif False:
+            now = names[str(current)]'''
+
+[[rows]]
+id = "C7_pink_fill_over_colour"
+description = "sort_rows: send every Pink the rule wants to the fill, so Blue to Pink is planned as a fill the fill only writer skips"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''        elif now is None and wanted == PINK_COLOUR_NAME:'''
+new = '''        elif wanted == PINK_COLOUR_NAME:'''
+
+[[rows]]
+id = "C8_missing_colour_row"
+description = "sort_rows: drop the hold when the table lacks the wanted colour's row"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py"]
+old = '''        elif wanted not in palette:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "C9_write_only_among_three"
+description = "write_moves: drop the write path's check of the row's current colour, so a row painted Red after the plan is recoloured"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''        if not (is_uncoloured(current) or str(current) in allowed) or str(current) == str(target):'''
+new = '''        if str(current) == str(target):'''
+
+[[rows]]
+id = "C10_write_target_among_three"
+description = "write_moves: drop the write path's check of the target colour"
+file = "src/cratekit/favorites/colour.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''        if row is None or str(target) not in allowed:'''
+new = '''        if row is None:'''
+
+[[rows]]
+id = "P1_placement_drops_people"
+description = "plan_placements: pass no people to the colour sort, so every favourite is general"
+file = "src/cratekit/favorites/placement.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''*titles], people=people'''
+new = '''*titles], people=None'''
+
+[[rows]]
+id = "P2_moves_not_counted"
+description = "PlacementPlan.colours: count the Pink fill alone, so a plan whose only write is a move writes nothing"
+file = "src/cratekit/favorites/placement.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''        return len(self.to_colour) + len(self.moves)'''
+new = '''        return len(self.to_colour)'''
+
+[[rows]]
+id = "P3_moves_out_of_digest"
+description = "PlacementPlan.identity: leave the moves out of the digest"
+file = "src/cratekit/favorites/placement.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''            "moves": [list(one) for one in self.moves],'''
+new = '''            "moves": [],'''
+
+[[rows]]
+id = "P4_moves_not_written"
+description = "place: write no move"
+file = "src/cratekit/favorites/placement.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
+old = '''        recoloured = colour.write_moves(db, moves, allowed)'''
+new = '''        recoloured = ()'''
+
+[[rows]]
+id = "B1_backfill_drops_people"
+description = "backfill._planned: replan with no people, so the write handle plans general favourites"
+file = "src/cratekit/favorites/backfill.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py", "tests/test_favorites_backfill.py"]
+old = '''recolour=gathered.recolour, people=dict(gathered.people)'''
+new = '''recolour=gathered.recolour, people=None'''
+
+[[rows]]
+id = "B2_move_read_back"
+description = "backfill._read_back: drop the read back of the moves"
+file = "src/cratekit/favorites/backfill.py"
+surface = "user"
+tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py", "tests/test_favorites_backfill.py"]
+old = '''    if astray:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "B3_apply_passes_no_moves"
+description = "backfill.apply: hand the placement no moves"
+file = "src/cratekit/favorites/backfill.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_people.py", "tests/test_favorites_backfill.py"]
+old = '''                moves=shown.moves,'''
+new = '''                moves=(),'''
+
+[[rows]]
+id = "F1_favouring_any_swipe"
+description = "favouring: count a phone whose standing swipe is not a favourite"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_people.py", "tests/test_swipe_apply_favourites.py"]
+old = '''            if held.swipe is not None and held.swipe.answer.kind is answers.Kind.FAVORITE:'''
+new = '''            if held.swipe is not None:'''
+
+[[rows]]
+id = "F2_record_ignored"
+description = "people_of_row: ignore Cratekit's record, so a favourite of both turns Blue on Phil's repeat"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_people.py"]
+old = '''    found = set(context.favoured.get(content_id, ()))'''
+new = '''    found = set()'''
+
+[[rows]]
+id = "F3_phone_person_ignored"
+description = "people_of_row: read every phone as general"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_people.py"]
+old = '''    found.update(context.person(phone) or colour.GENERAL for phone in phones)'''
+new = '''    found.update(colour.GENERAL for phone in phones)'''
+
+[[rows]]
+id = "F4_other_phones_ignored"
+description = "plan_favourites: read only the standing answer's phone, so both phones in one pass are not both"
+file = "src/cratekit/swipe/favourites.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_people.py"]
+old = '''{one.dealt.phone, *phones.get(one.content_id, ())}'''
+new = '''{one.dealt.phone}'''
+
+[[rows]]
+id = "S1_record_not_written"
+description = "settle_pass: write no favourite_people row"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_people.py"]
+old = '''                for arrival, content_id, people in favoured
+                if arrival not in moved'''
+new = '''                for arrival, content_id, people in ()
+                if arrival not in moved'''
+
+[[rows]]
+id = "S2_people_not_read"
+description = "read_context: read no phone's person"
+file = "src/cratekit/swipe/store.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_people.py"]
+old = '''        if row["person"] in whose.PEOPLE'''
+new = '''        if False'''
+
+[[rows]]
+id = "H1_pairing_drops_person"
+description = "exchange: pair the phone with no person, whatever its code carried"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_people.py", "tests/test_swipe_service.py"]
+old = '''            (phone, name_of(name), _digest(token), at, cap, person),'''
+new = '''            (phone, name_of(name), _digest(token), at, cap, None),'''
+
+[[rows]]
+id = "H2_person_validated"
+description = "_person: accept any person, so a typo is stored and silently read as general"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_people.py"]
+old = '''    if person not in whose.KINDS:'''
+new = '''    if False:'''
+
+[[dropped]]
+id = "R1_highlight_reads_pink"
+description = "deal_cli.favourites: read Pink alone"
+reason = "the same reader as C5, which the sweep and the highlight both call; measured there"
+
+[[dropped]]
+id = "A1_apply_record_people"
+description = "swipe apply: settle each favourite with no people"
+reason = "the same write as S1 seen from its caller; S1 measures the record not written"
