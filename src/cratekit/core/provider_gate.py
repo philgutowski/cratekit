@@ -20,10 +20,8 @@ refuses a third. In one state file under one lock the gate keeps:
   call the account saw.
 * **The call ceiling (U193)**: inside a :func:`command` scope a command stops
   before passing ``calls_per_command`` or its ``--calls``.
-* **Two identities, one allowance (U205)**: account and app credential calls
-  share every line, counted apart under ``identities``.
 * **The hour's budget (U278)**: the file sits under ``config.provider_gate_dir``
-  so every copy reads one gate, and a call that would take an identity's last
+  so every copy reads one gate, and a call that would take the account's last
   sixty minutes past its line parks as :data:`BUDGET`; a command that only
   reads stops ``reserve_share`` short of ``calls_per_hour``.
 * **The night's line (U293)**: :func:`night` holds a night pass to a line off
@@ -99,23 +97,15 @@ NIGHT_ENV = "CRATEKIT_PROVIDER_NIGHT"
 WINDOW_S = 3600
 BUCKET_S = 60
 
-#: The two identities a call is made under (U205).
+#: The one identity a call is made under, the account session; the app
+#: credentials' identity was retired with U1071.
 ACCOUNT = "account"
-APP = "app"
-IDENTITIES = (ACCOUNT, APP)
+IDENTITIES = (ACCOUNT,)
 
 #: This process's own spend across every gate it built, which the dispatcher
 #: reports as the run's.
 _PROCESS_CALLS = 0
 _PROCESS_RATE_LIMITED = 0
-#: The share of the two above made under the app credentials (U205).
-_PROCESS_APP_CALLS = 0
-_PROCESS_APP_RATE_LIMITED = 0
-
-#: App values recorded in the installation's index and missing from the
-#: keychain this run, so its lookups went to the account; cleared when a
-#: command's scope opens.
-_APP_LOST: list[str] = []
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,29 +141,16 @@ class GateSettings:
 
 @dataclass(frozen=True, slots=True)
 class Spend:
-    """Calls made and rate limit answers received, as running totals of every
-    identity; the ``app_`` pair is the app credentials' share (U205)."""
+    """Calls made and rate limit answers received, as running totals."""
 
     calls: int = 0
     rate_limited: int = 0
-    app_calls: int = 0
-    app_rate_limited: int = 0
-
-    @property
-    def account_calls(self) -> int:
-        return max(0, self.calls - self.app_calls)
-
-    @property
-    def account_rate_limited(self) -> int:
-        return max(0, self.rate_limited - self.app_rate_limited)
 
     def since(self, earlier: Spend) -> Spend:
         """What was spent between ``earlier`` and this snapshot."""
         return Spend(
             calls=max(0, self.calls - earlier.calls),
             rate_limited=max(0, self.rate_limited - earlier.rate_limited),
-            app_calls=max(0, self.app_calls - earlier.app_calls),
-            app_rate_limited=max(0, self.app_rate_limited - earlier.app_rate_limited),
         )
 
 
@@ -190,9 +167,6 @@ class _State:
     calls: int = 0
     rate_limited: int = 0
     trips: int = 0
-    #: The share of ``calls`` and ``rate_limited`` the app credentials made.
-    app_calls: int = 0
-    app_rate_limited: int = 0
     #: Each identity's calls by minute, pruned on every write (U278).
     window: dict[str, dict[int, int]] = field(default_factory=lambda: {i: {} for i in IDENTITIES})
 
@@ -204,7 +178,7 @@ class _State:
         return sum(_live(self.window.get(identity, {}), now).values())
 
     def totals(self) -> Spend:
-        return Spend(self.calls, self.rate_limited, self.app_calls, self.app_rate_limited)
+        return Spend(self.calls, self.rate_limited)
 
     def settle(self, now: float) -> bool:
         """Keep the window as :func:`_live` reads it at ``now``. True when it
@@ -232,13 +206,6 @@ class _State:
             "consecutive": self.consecutive, "tripped_at": self.tripped_at,
             "lifts_at": self.lifts_at, "calls": self.calls,
             "rate_limited": self.rate_limited, "trips": self.trips,
-            "identities": {
-                ACCOUNT: {
-                    "calls": max(0, self.calls - self.app_calls),
-                    "rate_limited": max(0, self.rate_limited - self.app_rate_limited),
-                },
-                APP: {"calls": self.app_calls, "rate_limited": self.app_rate_limited},
-            },
             "window": {
                 identity: {str(bucket): n for bucket, n in sorted(minutes.items())}
                 for identity, minutes in self.window.items()
@@ -257,13 +224,8 @@ class _State:
         for name in ("tripped_at", "lifts_at"):
             value = data.get(name)
             setattr(state, name, None if value is None else _as_float(value, None))
-        # No ``identities`` is a file from before U205, every call the
-        # account's. An app share above its total is clamped to it.
-        identities = data.get("identities")
-        app = identities.get(APP) if isinstance(identities, dict) else None
-        if isinstance(app, dict):
-            state.app_calls = min(_as_int(app.get("calls")), state.calls)
-            state.app_rate_limited = min(_as_int(app.get("rate_limited")), state.rate_limited)
+        # A file from before U1071 may carry ``identities`` and an ``app``
+        # window; both are left unread, and the next write drops them.
         # No ``window`` is a file from before U278, read as nothing spent.
         state.window = _window_from_json(data.get("window"))
         return state
@@ -386,7 +348,6 @@ def command(
         return
     raised = calls if calls is not None else _raised_from_env()
     hourly_raised = calls_per_hour if calls_per_hour is not None else _hour_from_env()
-    _APP_LOST.clear()
     scope = Command(
         started=_PROCESS_CALLS, raised=raised, reserve=bool(reserve), hourly=hourly_raised,
         declared=bool(reserve),
@@ -527,7 +488,7 @@ def _window_from_json(raw: Any) -> dict[str, dict[int, int]]:
 
 
 def hourly(settings: GateSettings | None = None) -> int:
-    """The hour's budget for each identity: raised for this run, else the configured."""
+    """The hour's budget on the account: raised for this run, else the configured."""
     scope = _COMMAND
     if scope is not None and scope.hourly is not None:
         return scope.hourly
@@ -590,10 +551,6 @@ def reading(settings: GateSettings | None = None) -> None:
             raise CratekitError(refused)
 
 
-def _who(identity: str) -> str:
-    return "the account" if identity == ACCOUNT else "Cratekit's app credentials"
-
-
 def _class_words(reserve: bool, budget: int, line: int) -> str:
     if reserve:
         return f"the whole of the hour's budget of {budget}"
@@ -639,7 +596,7 @@ def over_the_line(settings: GateSettings | None = None) -> Cause | None:
         reason=BUDGET,
         message=(
             f"--calls {scope.raised} asks for more calls than any command may make in "
-            f"an hour, the hour's budget of {budget} for each identity, so nothing was "
+            f"an hour, the hour's budget of {budget} on the account, so nothing was "
             f"asked of the streaming provider"
         ),
         remediation=Remediation(
@@ -934,7 +891,7 @@ class Gate:
         return _run_cause(
             reason=BUDGET,
             message=(
-                f"{_who(identity)} has made {spent} {_calls_word(spent)} to the streaming "
+                f"the account has made {spent} {_calls_word(spent)} to the streaming "
                 f"provider in the last "
                 f"hour, from every command and copy that reads this gate, and "
                 f"{_class_words(reserve, budget, line)}, so this run stopped before the "
@@ -1078,8 +1035,7 @@ class Gate:
         self, send: Callable[[], Any], state: _State, now: float, due: float, identity: str
     ) -> Any:
         """The call itself, under the lock, with at most one interval's wait."""
-        global _PROCESS_CALLS, _PROCESS_RATE_LIMITED, _PROCESS_APP_CALLS, _PROCESS_APP_RATE_LIMITED
-        app = identity == APP
+        global _PROCESS_CALLS, _PROCESS_RATE_LIMITED
         if due > now:
             self._sleep(due - now)
             now = max(self._clock(), due)
@@ -1088,9 +1044,6 @@ class Gate:
         state.count(identity, now)
         self.calls += 1
         _PROCESS_CALLS += 1
-        if app:
-            state.app_calls += 1
-            _PROCESS_APP_CALLS += 1
         self._write(state)
 
         response = send()
@@ -1100,9 +1053,6 @@ class Gate:
             self.rate_limited += 1
             _PROCESS_RATE_LIMITED += 1
             state.rate_limited += 1
-            if app:
-                state.app_rate_limited += 1
-                _PROCESS_APP_RATE_LIMITED += 1
             state.consecutive += 1
             retry_after = _retry_after_of(response, now)
             if retry_after > 0:
@@ -1152,20 +1102,7 @@ def process_spend() -> Spend:
     """What THIS process has spent, across every gate it built."""
     return Spend(
         calls=_PROCESS_CALLS, rate_limited=_PROCESS_RATE_LIMITED,
-        app_calls=_PROCESS_APP_CALLS,
-        app_rate_limited=_PROCESS_APP_RATE_LIMITED,
     )
-
-
-def note_app_lost(name: str) -> None:
-    """Say that a recorded app value was missing from the keychain this run."""
-    if name not in _APP_LOST:
-        _APP_LOST.append(name)
-
-
-def app_lost() -> tuple[str, ...]:
-    """The app values this run found recorded and missing, in the order found."""
-    return tuple(_APP_LOST)
 
 
 def _report_state(target: Path) -> _State | None:
@@ -1238,11 +1175,11 @@ def read_standing(now: float | None = None, *, path: Path | None = None) -> Stan
 
 
 __all__ = [
-    "ACCOUNT", "APP", "BUCKET_S", "BUDGET", "BUDGET_ENV", "CALLS_ENV", "CEILING", "COOLDOWN",
+    "ACCOUNT", "BUCKET_S", "BUDGET", "BUDGET_ENV", "CALLS_ENV", "CEILING", "COOLDOWN",
     "HELD", "IDENTITIES", "LOCK_KEY", "LOCK_POLL_S", "LOCK_WAIT_S", "NIGHT", "NIGHT_ENV",
-    "Night", "RATE_LIMIT_STATUS", "STATE_KEY", "app_lost", "TRIP_AFTER", "Command", "Gate",
+    "Night", "RATE_LIMIT_STATUS", "STATE_KEY", "TRIP_AFTER", "Command", "Gate",
     "GateSettings", "Spend", "Standing", "WINDOW_S", "ceiling", "command", "command_spent",
     "header_value", "hour_args", "hour_to_name", "hourly", "iso", "line_for", "night",
-    "note_app_lost", "over_the_line", "process_spend", "read_spend", "read_standing",
+    "over_the_line", "process_spend", "read_spend", "read_standing",
     "reading", "spending", "reserve_of", "retry_after_seconds", "spend",
 ]

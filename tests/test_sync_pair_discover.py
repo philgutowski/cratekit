@@ -498,38 +498,34 @@ def test_rows_the_account_cannot_carry_are_counted_skipped_and_never_asked_again
     assert third["data"]["totals"]["unmatched"] == 2
 
 
-def test_a_sync_screens_every_code_it_will_ask_and_never_a_linked_row_or_a_remembered_miss(world):
-    """U207. Every code the plan will ask is screened in batches before any is
-    asked; a row with no code, a linked row and a remembered miss are not asked."""
+def test_a_sync_never_asks_a_linked_row_or_a_remembered_miss_again(world):
     world.sql("UPDATE djmdContent SET ISRC = '' WHERE ID = '2'")
     del world.account.catalog["3"]
     world.account.reasons["3"] = "the provider has no track under this ISRC"
     world.in_gig_ready("Opener", "1", "2", "3", "4")
 
     assert sync()[0] == int(ExitCode.OK)
-    first = list(world.account.screened)
-    assert first[0] == (isrc("1"), isrc("3"), isrc("4"))
-    asked = {one["isrc"] for one in world.account.matches}
-    assert all(set(screened) <= asked for screened in first)
+    first = len(world.account.matches)
+    assert {isrc("1"), isrc("3"), isrc("4")} <= {one["isrc"] for one in world.account.matches}
 
     assert sync()[0] == int(ExitCode.OK)
-    # Rows 1 and 4 linked, row 3 a remembered miss, so nothing is asked or screened.
-    assert world.account.screened == first
+    # Rows 1 and 4 linked, row 3 a remembered miss, so nothing is asked.
+    assert len(world.account.matches) == first
 
 
-def test_a_code_the_account_playlist_already_holds_is_never_screened(world, cfg):
-    """U207. A code one track of the account playlist carries needs no lookup or screen."""
+def test_a_code_the_account_playlist_already_holds_is_never_looked_up(world, cfg):
+    """A code one track of the account playlist carries needs no lookup."""
     opener = world.in_gig_ready("Opener", "1", "2")
     assert sync()[0] == int(ExitCode.OK)
     made = world.titled("GIG READY Opener")
     # Row 4's track is added on the account by hand, so the playlist holds its code.
     world.rekordbox_add(opener, "3", "4")
     world.account.playlists[made].append(remote("4"))
-    before = len(world.account.screened)
+    before = len(world.account.matches)
 
     assert sync()[0] == int(ExitCode.OK)
 
-    later = [code for screened in world.account.screened[before:] for code in screened]
+    later = [one["isrc"] for one in world.account.matches[before:]]
     assert isrc("3") in later
     assert isrc("4") not in later
 

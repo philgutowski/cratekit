@@ -650,9 +650,6 @@ def read(
         seen=frozen.matches if frozen is not None else None,
         known=known,
     )
-    # EVERY CODE THE PLANS WILL ASK, screened in batches first (U207), so a code
-    # the catalogue files nothing under costs no request of its own.
-    matcher.screen(_every_row(library))
     reading = Reading(
         library, recorded, account, root, matcher, started, frozen, unfrozen, decided=edits.Decided()
     )

@@ -1165,7 +1165,7 @@ def _line(calls: int, limited: str) -> str:
     noun = "call" if calls == 1 else "calls"
     return (
         f"{calls} {noun} to the streaming provider this run, {limited} answered with a "
-        f"rate limit; {calls} on the account and none under Cratekit's app credentials"
+        f"rate limit"
     )
 
 

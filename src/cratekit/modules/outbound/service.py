@@ -46,7 +46,7 @@ a title back, and ``export set --rename``, which follows a rename in the library
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -120,15 +120,6 @@ class RemoteAccount(Protocol):
         and since U208 the pairs (Phillip, Sitting 54). A release that does not
         agree is never taken, a tie beside an unreadable candidate still
         refuses, and a heart never passes it, since there the person chose.
-        """
-
-    def screen_isrcs(self, codes: Iterable[str]) -> int:
-        """Ask, in as few requests as the provider allows, which codes it files nothing under.
-
-        Called by a plan before its first ``match_track`` with every code it will
-        ask (U207); a later match of such a code is unmatched with no request.
-        Writes nothing, raises nothing for a batch the provider could not answer,
-        and returns the requests made, zero for an account with no batch form.
         """
 
     def unmatched_reason(self, identity: str) -> str:

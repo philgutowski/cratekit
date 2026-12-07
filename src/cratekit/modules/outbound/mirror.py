@@ -40,7 +40,7 @@ Layer: modules.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -166,10 +166,6 @@ class Identity:
     agree: bool = False
 
 
-#: Members that return the requests they made, counted by that number (U207).
-SCREENS = frozenset({"screen_isrcs"})
-
-
 class Counted:
     """The account seam with every call counted, the request count a run reports.
 
@@ -193,11 +189,6 @@ class Counted:
             return member
 
         def counted(*args: Any, **kwargs: Any) -> Any:
-            if name in SCREENS:
-                # A SCREEN SAYS WHAT IT SPENT (U207), one per batch at most.
-                made = member(*args, **kwargs)
-                self._count(name, int(made or 0))
-                return made
             self._count(name, 1)
             return member(*args, **kwargs)
 
@@ -249,7 +240,7 @@ class Matcher:
         self.remembered = 0
         self.fresh: dict[str, tuple[str, str]] = {}
         self.missed: dict[str, tuple[str, tuple[str, ...]]] = {}
-        #: Each content row's identity, read once (U207).
+        #: Each content row's identity, read once.
         self._identities: dict[str, Identity] = {}
 
     @property
@@ -290,7 +281,7 @@ class Matcher:
     def _settled(self, row: Row) -> tuple[str, tuple[str, str, str]] | None:
         """How a row is answered with no request, ``(kind, answer)``, or None.
 
-        Reads only, so the screen and :meth:`_match` ask it alike (U207).
+        Reads only.
         """
         if row.content_id in self._seen:
             return "seen", self._seen[row.content_id]
@@ -311,15 +302,6 @@ class Matcher:
         if held is None:
             held = self._identities[row.content_id] = self._identify(row)
         return held
-
-    def screen(self, rows: Iterable[Row]) -> int:
-        """Screen every code these rows will ask, before any is asked; the requests made (U207)."""
-        codes = [
-            said.isrc
-            for row in rows
-            if self._settled(row) is None and (said := self._identity(row)).isrc
-        ]
-        return self._account.screen_isrcs(codes) if codes else 0
 
     def _match(self, row: Row) -> tuple[str, str, str]:
         settled = self._settled(row)

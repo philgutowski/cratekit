@@ -1,0 +1,38 @@
+name = "u1071"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_retired_app_id"
+description = "RETIRED_CREDENTIALS: drop catalogue-app-id, so an old index's app id is listed and its keychain item read"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_hold.py"]
+old = '''    {"catalogue-app-id", "catalogue-app-key", "cyanite-key"}'''
+new = '''    {"catalogue-app-key", "cyanite-key"}'''
+
+[[rows]]
+id = "M2_retired_app_key"
+description = "RETIRED_CREDENTIALS: drop catalogue-app-key, the pair's other half"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_keychain_approval.py", "tests/test_provider_session_hold.py"]
+old = '''    {"catalogue-app-id", "catalogue-app-key", "cyanite-key"}'''
+new = '''    {"catalogue-app-id", "cyanite-key"}'''
+
+[[rows]]
+id = "M3_gate_keeps_app_window"
+description = "IDENTITIES: read the retired app window back, so an old file's app minutes are kept and written again"
+file = "src/cratekit/core/provider_gate.py"
+surface = "maintainer"
+tests = ["tests/test_provider_budget.py", "tests/test_provider_gate.py"]
+old = '''IDENTITIES = (ACCOUNT,)'''
+new = '''IDENTITIES = (ACCOUNT, "app")'''
+
+[[rows]]
+id = "M4_night_probes_no_auth"
+description = "provider_hosts: leave the account's token host out of the night pass online check"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''    urls = (streamrip.TOKEN_URL, streamrip.SESSIONS_URL)'''
+new = '''    urls = (streamrip.SESSIONS_URL,)'''

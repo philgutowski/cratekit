@@ -444,10 +444,7 @@ class Probes:
     #: The places whose presence says DEADCA7 is installed here (U224), a
     #: separate question from where its push backups land.
     deadca7_installed: Callable[[], tuple[Path, ...]] = _deadca7_installed
-    #: Every call the provider gate has counted, per identity, or None when its
-    #: state file could not be read (U205).
-    provider_spend: Callable[[], provider_gate.Spend | None] = provider_gate.read_spend
-    #: The hour's spend per identity and any cooldown, off the one gate, at the
+    #: The hour's spend and any cooldown, off the one gate, at the
     #: moment given, or None when its file could not be read (U278).
     provider_standing: Callable[[float], provider_gate.Standing | None] = (
         provider_gate.read_standing

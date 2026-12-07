@@ -309,60 +309,6 @@ def _login(name: str, gate: provider_gate.Gate) -> tuple[Any, dict]:
     return client, refreshed
 
 
-def _requests_session() -> Any:
-    """A fresh transport for the catalogue client, the library the provider's own uses."""
-    import requests  # noqa: PLC0415 - deferred like the client library, see _tidalapi_client
-
-    return requests.Session()
-
-
-#: How :func:`catalogue_client` builds its transport, replaced by the conftest guard
-#: like :data:`CLIENT_FACTORY`.
-CATALOGUE_TRANSPORT_FACTORY: Callable[[], Any] = _requests_session
-
-
-def _country(account: Any) -> str | None:
-    """The account's two letter country, or None when it did not say one."""
-    code = getattr(account, "country_code", None)
-    if isinstance(code, str) and len(code.strip()) == 2 and code.strip().isalpha():
-        return code.strip().upper()
-    return None
-
-
-def catalogue_client(account: Any, *, gate: provider_gate.Gate) -> Any | None:
-    """The client catalogue lookups go to under Cratekit's own app credentials, or None.
-
-    Built only here (U205), paced by the same gate. None means ask the account: no
-    country, a value not recorded, or one the keychain lost, which is noted with
-    ``provider_gate.note_app_lost``. An unreadable keychain still refuses.
-    """
-    from cratekit.acquire import catalogue_api  # noqa: PLC0415 - see _tidalapi_client
-
-    names = [str(name) for name in catalogue_api.CREDENTIALS]
-    if not all(secrets.exists(name) for name in names):
-        return None
-    country = _country(account)
-    if country is None:
-        return None
-    try:
-        client_id, client_key = (secrets.get(name) for name in names)
-    except secrets.CredentialMissing as exc:
-        provider_gate.note_app_lost(str(getattr(exc, "name", "") or names[0]))
-        return None
-    except secrets.CredentialError as exc:
-        raise catalogue_api.unreadable(exc) from exc
-    client = catalogue_api.AppCatalogue(
-        client_id, client_key, country, transport=CATALOGUE_TRANSPORT_FACTORY()
-    )
-    if not gate.attach(client, identity=provider_gate.APP):
-        # Unreachable with the shipped transport; never hand out an unpaced client.
-        raise AdapterBroken(
-            "the catalogue client's transport cannot be paced by the provider gate",
-            remedy=Remedy.REPORT_DEFECT,
-        )
-    return client
-
-
 #: Statuses that judge the session on a call after login; 400 there is about the
 #: read, not the token (``account.SESSION_REFUSED_STATUSES`` matches).
 SESSION_REFUSED_STATUSES = frozenset({401, 403})
@@ -376,14 +322,12 @@ class HeldSession:
     name: str
     #: The gate settings it was opened under; other settings open their own session.
     settings: provider_gate.GateSettings
-    #: The gate both the client and the app client are attached to.
+    #: The gate the client is attached to.
     gate: provider_gate.Gate
     #: The logged in provider client, out of the repr since it carries the tokens.
     client: Any = field(repr=False)
     #: The bytes the keychain holds for this client, which a reuse compares against.
     blob: str = field(repr=False)
-    #: The app client :func:`catalogue_client` built beside it, or None.
-    app: Any = None
     #: The account the login answered with (U976), asked at most once per process.
     account: str | None = None
     #: Whether :attr:`account` has been read, so a client that did not say is asked once.
@@ -463,8 +407,7 @@ def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION
     """The process's logged in session, opened once and reused (U261).
 
     A reuse asks the gate and reads the keychain once, reusing the client only while
-    the keychain holds the session it was opened from. The app client is held with it
-    (R-1218). Both the open and every reuse hold ``cfg``'s library to the account
+    the keychain holds the session it was opened from. Both the open and every reuse hold ``cfg``'s library to the account
     the session signed in as (U976), so a verb never checks for itself.
     """
     global _HELD
@@ -483,8 +426,6 @@ def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION
             raise _to_auth_failure(exc) from exc
         if _canonical(stored) == current.blob:
             _held_to(current, cfg)
-            if current.app is None:
-                current.app = catalogue_client(current.client, gate=current.gate)
             return current
     forget()
     gate = provider_gate.Gate(settings)
@@ -494,10 +435,9 @@ def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION
         name=str(name), settings=settings, gate=gate, client=client,
         blob=blob if blob is not None else "",
     )
-    # Checked before the app client or any account call (U976); a refusal, like
-    # a failed login, holds nothing.
+    # Checked before any account call (U976); a refusal, like a failed login,
+    # holds nothing.
     _held_to(opened, cfg)
-    opened.app = catalogue_client(client, gate=gate)
     _watch(opened)
     _HELD = opened
     return opened
@@ -554,10 +494,10 @@ def write_back(name: str, path: Path, *, codec: Codec = JSON, stored: dict | Non
 
 
 __all__ = [
-    "CATALOGUE_TRANSPORT_FACTORY", "CLIENT_FACTORY", "HeldSession", "JSON", "REJECTED_STATUSES",
+    "CLIENT_FACTORY", "HeldSession", "JSON", "REJECTED_STATUSES",
     "SESSION_FIELDS", "SESSION_REFUSED_STATUSES", "TOML", "Codec", "ProviderUnavailable",
     "SessionScope", "SESSION_NOT_STORED", "SESSION_PREFIX", "STORE_FAILURES", "answered_status",
-    "captured", "catalogue_client", "client_session", "drop", "failure_label", "failure_links",
+    "captured", "client_session", "drop", "failure_label", "failure_links",
     "forget", "held", "hold_to",
     "materialised_session", "session_for", "sweep_orphans", "unstored", "write_back",
 ]

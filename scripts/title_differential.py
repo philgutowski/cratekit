@@ -49,7 +49,7 @@ CORPUS_FILES = (
     "tests/test_discogs_searcher.py", "tests/test_tagging_engine.py", "tests/test_tag_suggest.py",
     "tests/test_tag_workers.py", "tests/test_tag_guess.py", "tests/test_tag_rows.py",
     "tests/test_tag_remap.py", "tests/test_genre_retag.py", "tests/test_published_genre.py",
-    "tests/test_tag_folder_copyright.py", "tests/test_catalogue_app.py", "tests/test_tags.py",
+    "tests/test_tag_folder_copyright.py", "tests/test_tags.py",
     "tests/test_discogs_version.py",
 )
 

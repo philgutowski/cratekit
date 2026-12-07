@@ -153,7 +153,7 @@ def _isolate_keychain():
 
 @pytest.fixture(autouse=True)
 def _no_live_provider_client():
-    """Refuse the live provider client and catalogue transport (U62, U205).
+    """Refuse the live provider client (U62).
 
     The outbound account and its logged in session are held for the process,
     so they are dropped on both sides of every test (U63, U261).
@@ -169,15 +169,8 @@ def _no_live_provider_client():
     from cratekit.modules.outbound import account
 
     account.forget()
-    def refused_transport():
-        raise AssertionError(
-            "a test reached the live catalogue transport; set "
-            "provider_session.CATALOGUE_TRANSPORT_FACTORY to a fake"
-        )
-
     with _own_patch() as monkeypatch:
         monkeypatch.setattr(provider_session, "CLIENT_FACTORY", refused)
-        monkeypatch.setattr(provider_session, "CATALOGUE_TRANSPORT_FACTORY", refused_transport)
         yield
     account.forget()
 

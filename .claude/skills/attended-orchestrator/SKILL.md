@@ -133,7 +133,13 @@ prompt nobody saw).
 - **For a phone card, the way in.** Tailscale running on the Mac and
   `tailscale serve status` showing the front before `crate swipe serve`; at
   sitting 114 it had stopped and the phone said only "Loading what the mac
-  recorded". The swipe service's own process reaches the library
+  recorded". The phone must be on the tailnet too: the Tailscale app's
+  own `status` (its command line sits inside the app bundle) lists the
+  phone's peer, and one reading `offline` means Sift draws the playlist
+  tree it kept from its last reach, so new playlists are missing and no
+  answer reaches the Mac. Turn it on from the phone's Tailscale Connect
+  shortcut through Mirroring (sitting 121; sitting 120's missing
+  playlists were this). The swipe service's own process reaches the library
   volume's Trash only once the Python that runs Cratekit has Full Disk
   Access; without it an unattended removal refuses before any row leaves,
   naming the fix and that Python's path, and `crate swipe serve

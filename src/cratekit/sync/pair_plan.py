@@ -127,8 +127,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if code:
             on_account.setdefault(code, []).append(remote_id)
     linked = set(links)
-    # U207. Each unlinked row's code and album, read once up front, so the
-    # codes to ask are screened in batches before any is asked.
+    # Each unlinked row's code and album, read once up front.
     identities: dict[str, tuple[str, str]] = {}
     for row in rows.values():
         if by_row.get(row.content_id, ""):
@@ -142,15 +141,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     def held_on_account(code: str) -> list[str]:
         return [one for one in on_account.get(code, ()) if one not in linked]
 
-    asked = [
-        code
-        for content_id, (code, _album) in identities.items()
-        if code
-        and not held_on_account(code)
-        and _remembered_miss(reader, content_id, code) is None
-    ]
-    if asked:
-        reader.remote.screen_isrcs(asked)
     for row in rows.values():
         remote_id = by_row.get(row.content_id, "")
         reason = ""
@@ -952,8 +942,7 @@ def _with_unread_placed(
 def _remembered_miss(reader: _Reader, content_id: str, isrc: str) -> Any:
     """The miss remembered for this row under this ISRC that a plan reuses, or None.
 
-    Shared by :func:`_ask` and the screen (U207) so the two cannot drift. A
-    tie remembered before U208 is asked again, since ``any_agreeing`` matches it.
+    A tie remembered before U208 is asked again, since ``any_agreeing`` matches it.
     """
     from cratekit.modules.outbound.service import AGREEING_RELEASES
 
