@@ -3781,3 +3781,51 @@ not reachable in shipped use. Maintainer facing, a name that overclaims.
 
 **Closes when:** the four are renamed for what they drive, or a second counted
 shop returns. Ledger only.
+
+---
+
+## R-2537. favorites add and the backfill colour a person's favourite whose colour was cleared as general, Pink
+
+**Found:** at the review of #1359, U1066, 2026-12-07.
+
+**The mechanism.** Only `crate swipe apply` reads the answers store's record of whose favourite a row is (`favourite_people`). `crate favorites add`, the backfill and a landing plan a general favourite: an uncoloured row takes Pink. A row the record says is Phil's alone, whose Blue a person then cleared by hand in rekordbox, is coloured Pink by the next general favourite of it.
+
+**Measured cost.** Driven on a disposable library with the colour cleared by SQL, standing in for a person clearing it in rekordbox, which this container cannot drive: the gate showed `rows to colour Pink: 1` for a row recorded as Phil's alone. The row stays a favourite and is placed; only its colour says general where Phil's was meant.
+
+**Closes when:** the general writers read the record too, or a decision says a cleared colour makes a favourite general again. Ledger only: no row is lost and nothing false is said beyond the colour.
+
+---
+
+## R-2538. Every row already Blue or Purple in the library reads as a favourite from U1066 on
+
+**Found:** at the review of #1359, U1066, 2026-12-07.
+
+**The mechanism.** `colour.favourite_content_ids` reads every live row coloured Pink, Blue or Purple as a favourite, so `crate sync favorites` hearts each on the account, Sift highlights each, and a dislike of one takes its heart off. A row painted Blue or Purple before U1066, for another meaning, is read the same as one painted for Phil or Lisa. The brief makes a hand painted Blue or Purple row a favourite and draws no line at a date.
+
+**Measured cost.** Not measured: no live library is reachable from a cloud container, so how many rows carry Blue or Purple today is unknown. Each such row would be hearted on the account at the next sync.
+
+**Closes when:** the attended check of U1066 counts the library's Blue and Purple rows before the first `crate sync favorites` after this landing, and Phillip either repaints those that are not favourites or asks for a cut off. Ledger only until that count says it costs anything.
+
+---
+
+## R-2539. The menu bar app cannot pair a phone for a person or assign one
+
+**Found:** at the build of #1359, U1066, 2026-12-07.
+
+**The mechanism.** U1066 gives a phone a person through `crate swipe pair --person` and `crate swipe phones --person`, and the listing carries `person`. The menu bar app's Pair a phone and its phone submenus run `swipe pair --cap` and `swipe phones --cap` only, so a phone paired from the app has no person and makes Pink favourites until it is assigned with the verb. The brief allows either the app or the verb; Swift cannot be built in a cloud container, so the app was left as it was, its fixtures regenerated with the new key it ignores.
+
+**Measured cost.** A phone paired from the app needs one `crate swipe phones --person PHONE phil|lisa` in a terminal before its favourites are Blue or Purple. Nothing is lost; until then its favourites are Pink, as before U1066.
+
+**Closes when:** the app's Pair a phone asks whose phone it is and passes `--person`, and each phone's submenu offers Phil, Lisa and General. Ledger only.
+
+---
+
+## R-2540. Six small guards of U1066 killed nothing on the review's subset of sixteen test files
+
+**Found:** at the review of #1359, U1066, 2026-12-07.
+
+**The mechanism.** Round one mutated each guard alone on sixteen related test files: settle_pass's `arrival not in moved` on the record's insert, `people` in the favourites plan's digest identity (the moves already cover a colour change), the person filter in `store.read_context` and in `phones.listed`, the `pink and moves` gate in `placement.place`, and the two `KINDS` filters on the record. None killed a test.
+
+**Measured cost.** No producer was found for any of them: an answer an undo settles mid pass, a person column holding a value the verbs refuse, and a placement with moves and no Pink row each need a hand edit of a store or a library. A person pays nothing while every writer goes through the verbs.
+
+**Closes when:** a test drives each through a reachable input, or the guard is folded into one that is tested. Ledger only, maintainer facing.
