@@ -5,7 +5,7 @@ pass_kind = "light"
 id = "M1_walk_accepts_a_retired_source"
 description = "catalogue_searcher: check a walk against SOURCES again, so a walk naming traxsource reaches a search that is gone"
 file = "src/cratekit/tagging/searchers.py"
-surface = "internal"
+surface = "maintainer"
 tests = ["tests/test_catalogue_searcher.py", "tests/test_discogs_searcher.py", "tests/test_discogs_first.py", "tests/test_tag_workers.py"]
 old = '''    askable = (DISCOGS, *_SEARCHES)'''
 new = '''    askable = SOURCES'''
@@ -23,7 +23,7 @@ new = '''    askable = tuple(_SEARCHES)'''
 id = "M3_walk_takes_a_source_twice"
 description = "catalogue_searcher: drop the refusal of a walk naming a source twice (an existing guard, sampled)"
 file = "src/cratekit/tagging/searchers.py"
-surface = "internal"
+surface = "maintainer"
 tests = ["tests/test_catalogue_searcher.py", "tests/test_discogs_searcher.py", "tests/test_discogs_first.py", "tests/test_tag_workers.py"]
 old = '''    if unknown or len(set(order)) != len(order):'''
 new = '''    if unknown:'''
