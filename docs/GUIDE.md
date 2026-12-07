@@ -487,7 +487,8 @@ each phone's submenu has Never removes, which sets its cap to `mark` when on
 and `remove` when off (`crate swipe phones --cap`), and Revoke (`--revoke`).
 Whose favourites a phone makes, Phil's or Lisa's (U1066), is set with
 `crate swipe phones --person` for now; the menu shows a phone with no
-person as before, and its favourites are Pink.
+person as before, and its favourites are general ones, which colour an
+uncoloured row Pink.
 Pair a phone asks whose dislikes may remove or that never removes, runs
 `crate swipe pair --cap` with that cap, and opens a window with the code as a
 QR code and its eight digits. The QR code carries the digits alone, since an
@@ -1882,10 +1883,11 @@ crate swipe unheart
   genre folder's Favorites; so the next `crate sync favorites` offers its
   heart. Its colour (U1066): a phone assigned to Phil makes it Blue, one
   assigned to Lisa Purple; one assigned to nobody makes a general favourite,
-  which fills an uncoloured row Pink and leaves Blue or Purple as it is. A row favourited
+  which on its own fills an uncoloured row Pink and moves no colour. A row favourited
   by both, on one pass or two, is Pink again, and stays Pink when either
   favourites it again, since the answers store keeps whose favourite each row
-  is; a Blue or Purple row painted by hand counts as that person's. A row with
+  is (every phone's favourite of the row still waiting is settled with the one
+  placed, its person recorded); a Blue or Purple row painted by hand counts as that person's. A row with
   any other colour keeps it and is still placed. It only adds. A favorite whose row is already gone is `no effect`,
   and one whose row is no longer the track the phone was shown is `left` and
   waits. A row's latest swipe decides: a favorite then a later dislike
@@ -2168,7 +2170,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   `remove` removes only when `swipe.dislike` says `remove` too. A phone paired
   before caps existed reads as `mark`. `--person phil` or `--person lisa`
   says whose favourites the phone makes, Blue or Purple (U1066); with none,
-  or `general`, they are Pink, as are a phone paired before people's. The deal tells the phone what its like
+  or `general`, they are general favourites, which colour an uncoloured row
+  Pink and move no colour, as are a phone paired before people's. The deal tells the phone what its like
   and dislike do now, and no route of the service changes a cap or a
   setting. The phone sends it once, with a label of its own, and gets its id
   and a token; the code is spent, a newer code ends an older one, and five

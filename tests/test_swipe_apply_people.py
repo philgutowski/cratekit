@@ -15,7 +15,7 @@ import pytest
 
 from cratekit.core.exit_codes import ExitCode
 from cratekit.favorites import colour
-from cratekit.swipe import answers, favourites, phones, store
+from cratekit.swipe import answers, favourites, phones, status, store
 from tests.cli_drive import drive
 from tests.test_genre_favorites import SOURCE
 from tests.test_swipe_apply import _answer, _gated, _states
@@ -244,6 +244,35 @@ def test_assigning_a_phone_later_leaves_whose_its_applied_favourite_was(ready, t
     assert _record(cfg) == {"1": {colour.GENERAL, colour.LISA}}
 
 
+def test_a_replaced_favourite_settles_with_the_one_placed_so_a_later_assignment_reads_nothing(
+    ready, tmp_path, offline
+):
+    """Round two's producer: a general phone and Lisa's favourite row 1 in one pass, Lisa's
+    standing. Both settle, so assigning the general phone to Phil later never re-reads its
+    favourite, and Lisa's repeat keeps the row Purple."""
+    cfg = ready
+    general, lisa = _phone(cfg, None), _phone(cfg, colour.LISA)
+    _swipe(tmp_path, cfg, general, "1")
+    _swipe(tmp_path, cfg, lisa, "1", ids="b", when="2026-12-01T10:05:00Z")
+    _applied(cfg)
+    assert _colour(cfg, "1") == "Purple"
+    assert _record(cfg) == {"1": {colour.GENERAL, colour.LISA}}
+    with store.open_store(cfg) as held:
+        states = {(one.answer.phone, one.state, one.reason) for one in store.history(held)}
+        last = status.read(cfg)["last_apply"]
+    assert states == {
+        (general, answers.State.APPLIED, favourites.JOINED_WHY),
+        (lisa, answers.State.APPLIED, ""),
+    }
+    assert last["favourited"] == 1, last
+    code, out = drive(["swipe", "phones", "--person", general, colour.PHIL])
+    assert code == int(ExitCode.OK), out
+    _swipe(tmp_path, cfg, lisa, "1", ids="c", when="2026-12-02T10:00:00Z")
+    assert _answer(_gated())[0] == int(ExitCode.OK)
+    assert _colour(cfg, "1") == "Purple"
+    assert _record(cfg) == {"1": {colour.GENERAL, colour.LISA}}
+
+
 # Pairing and assigning
 
 
@@ -315,3 +344,7 @@ def test_sifts_highlight_and_the_leaving_favourites_read_blue_and_purple(ready):
         leaving = engine.favourites_among(handle, declared, ["1", "2", "4"])
     assert {"1", "2"} <= shown and "4" not in shown
     assert leaving == {"1", "2"}
+
+
+def test_the_status_spells_the_joined_favourite_as_the_pass_settles_it():
+    assert status.JOINED_FAVOURITE == favourites.JOINED_WHY

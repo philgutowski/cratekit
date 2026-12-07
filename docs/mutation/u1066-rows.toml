@@ -33,13 +33,13 @@ old = '''    wanted = kind_colour(frozenset(people) | people_of(current))'''
 new = '''    wanted = kind_colour(frozenset(people))'''
 
 [[rows]]
-id = "C4_people_of_inverted"
-description = "people_of: read every person but the colour's own"
-file = "src/cratekit/favorites/colour.py"
+id = "F5_joined_not_settled"
+description = "swipe apply: leave another phone's favourite of a placed row waiting, so assigning that phone later re-reads it"
+file = "src/cratekit/swipe/apply.py"
 surface = "user"
-tests = ["tests/test_favourite_people.py", "tests/test_swipe_apply_people.py"]
-old = '''if name == current)'''
-new = '''if name != current)'''
+tests = ["tests/test_swipe_apply_people.py", "tests/test_swipe_apply_favourites.py"]
+old = '''              for one in again.favoured.placed for arrival in again.favoured.joined_of(one.content_id)),'''
+new = '''              for one in again.favoured.placed for arrival in ()),'''
 
 [[rows]]
 id = "C5_sweep_reads_pink_only"
@@ -166,8 +166,10 @@ description = "favouring: count a phone whose standing swipe is not a favourite"
 file = "src/cratekit/swipe/favourites.py"
 surface = "user"
 tests = ["tests/test_swipe_apply_people.py", "tests/test_swipe_apply_favourites.py"]
-old = '''            if held.swipe is not None and held.swipe.answer.kind is answers.Kind.FAVORITE:'''
-new = '''            if held.swipe is not None:'''
+old = '''                held.swipe is not None and held.swipe.answer.kind is answers.Kind.FAVORITE
+                and held.swipe.state is answers.State.WAITING'''
+new = '''                held.swipe is not None
+                and held.swipe.state is answers.State.WAITING'''
 
 [[rows]]
 id = "F2_record_ignored"
@@ -193,8 +195,8 @@ description = "plan_favourites: read only the standing answer's phone, so both p
 file = "src/cratekit/swipe/favourites.py"
 surface = "user"
 tests = ["tests/test_swipe_apply_people.py"]
-old = '''{one.dealt.phone, *phones.get(one.content_id, ())}'''
-new = '''{one.dealt.phone}'''
+old = '''            {one.dealt.phone, *(other.answer.phone for other in standing.get(one.content_id, ()))},'''
+new = '''            {one.dealt.phone},'''
 
 [[rows]]
 id = "S1_record_not_written"
@@ -233,6 +235,11 @@ surface = "user"
 tests = ["tests/test_swipe_apply_people.py"]
 old = '''    if person not in whose.KINDS:'''
 new = '''    if False:'''
+
+[[dropped]]
+id = "C4_people_of_inverted"
+description = "people_of: read every person but the colour's own"
+reason = "dropped at the cap for F5, round two's fix; C3 measures the colour read as evidence through the same function"
 
 [[dropped]]
 id = "R1_highlight_reads_pink"

@@ -628,6 +628,9 @@ def apply(
             *((arrival, answers.State.APPLIED, plan.JOINED_WHY) for one in done for arrival in one.joined),
             *_with_joined(again.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in again.favoured.placed),
+            # U1066: each other phone's favourite of a placed row, its person recorded with it.
+            *((arrival, answers.State.APPLIED, favourites.JOINED_WHY)
+              for one in again.favoured.placed for arrival in again.favoured.joined_of(one.content_id)),
             *((one.arrival, answers.State(one.answer), _reason(one)) for one in again.favoured.settled),
             *((one.arrival, answers.State.APPLIED, "") for one in again.voiced.applied),
             *((arrival, answers.State.KEPT, plan.MARKED_WHY)

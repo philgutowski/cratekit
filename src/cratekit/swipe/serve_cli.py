@@ -47,7 +47,8 @@ def build_pair(parser: argparse.ArgumentParser, entry: Any) -> None:
                         "library's swipe.dislike says remove too; mark never removes")
     parser.add_argument("--person", choices=whose.KINDS, default=None,
                         help="whose favourites this phone makes: phil's are Blue, lisa's "
-                        "Purple; general, the default, makes Pink favourites")
+                        "Purple; general, the default, makes general favourites, Pink on an "
+                        "uncoloured row")
     parser.set_defaults(_handler=pair)
 
 
