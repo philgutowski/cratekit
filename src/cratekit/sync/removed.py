@@ -40,8 +40,9 @@ EACH ROW GETS ONE ANSWER, the first that holds:
 * ``kept, on another synced playlist``;
 * ``kept, in a playlist of yours``: a live membership in a playlist under one
   of the keep folders, ``library.keep_folders`` (U1059); every other playlist
-  keeps nothing. A keep folder at the tree's root never or twice refuses the
-  plan, and a membership whose playlist row is missing, or whose playlist's
+  keeps nothing. A keep folder is found by name with the spaces around it not
+  counting (U1075); one at the tree's root never or twice refuses the plan,
+  naming the nearest root name, and a membership whose playlist row is missing, or whose playlist's
   parents do not reach the root, keeps;
 * ``kept, named by a table rekordbox's removal was never measured on``: the
   removal would refuse it (U288);
@@ -55,6 +56,7 @@ Layer: modules. It opens no database; the verb hands it a read only copy.
 
 from __future__ import annotations
 
+import difflib
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -74,7 +76,7 @@ from cratekit.core import (
     taxonomy,
     tree_registry,
 )
-from cratekit.core.cause import CratekitError, refuse
+from cratekit.core.cause import Cause, CratekitError, refuse
 from cratekit.intake import account_playlists, ingest, native, refill, set_playlist
 from cratekit.intake import cli as intake_cli
 from cratekit.sync import playlists, unavailable
@@ -733,21 +735,30 @@ class Keeping:
     known: frozenset[str]
 
 
-def _named(name: Any) -> str:
-    return unicodedata.normalize("NFC", str(name or ""))
+def _keep_key(name: Any) -> str:
+    """A name as a keep folder is matched by (U1075): NFC, with the spaces around it gone.
 
-
-def keep_nodes(db: Any, folders: Iterable[str]) -> Keeping:
-    """The keep folders' nodes, each folder found by exact name among the live nodes at the
-    playlist tree's root, from one read of the table. Or REFUSE.
-
-    EVERY DOUBT KEEPS THE ROW: a folder at the root never, or twice, refuses
-    the whole plan, so nothing is offered while a keep folder cannot be named,
-    and a live node whose parents do not reach the root through live nodes (a
-    parent row missing, or marked removed) keeps, since where it sits is unknown.
+    Case and the spaces inside still count, so ``WIP `` is ``WIP`` and ``wip`` is not.
     """
+    return unicodedata.normalize("NFC", str(name or "")).strip()
+
+
+@dataclass(frozen=True, slots=True)
+class _Tree:
+    """The playlist tree as the keep folders read it, from one read of the table."""
+
+    children: Mapping[str, Sequence[str]]
+    #: The live nodes at the root, by keep key.
+    roots: Mapping[str, Sequence[str]]
+    #: Each live node at the root's name as the table holds it.
+    names: Mapping[str, str]
+    known: frozenset[str]
+
+
+def _read_tree(db: Any) -> _Tree:
     children: dict[str, list[str]] = {}
     roots: dict[str, list[str]] = {}
+    names: dict[str, str] = {}
     known: set[str] = set()
     for row in list(db.get_playlist()):
         node = str(row.ID)
@@ -757,26 +768,92 @@ def keep_nodes(db: Any, folders: Iterable[str]) -> Keeping:
         parent = str(getattr(row, "ParentID", "") or "")
         children.setdefault(parent, []).append(node)
         if parent in rb_writer.ROOT_PARENT_SENTINELS:
-            roots.setdefault(_named(getattr(row, "Name", "")), []).append(node)
-    rooted = _walk(children, (node for parent in rb_writer.ROOT_PARENT_SENTINELS for node in children.get(parent, ())))
-    nodes = {node for held in children.values() for node in held} - rooted
+            name = str(getattr(row, "Name", "") or "")
+            names[node] = name
+            roots.setdefault(_keep_key(name), []).append(node)
+    return _Tree(children=children, roots=roots, names=names, known=frozenset(known))
+
+
+def _near(tree: _Tree, folder: str) -> str | None:
+    """The root name closest to a keep folder found nowhere (U1075), or None.
+
+    First one equal but for case and runs of spaces, then the closest by spelling.
+    """
+    names = sorted(set(tree.names.values()))
+    loose = " ".join(_keep_key(folder).split()).casefold()
+    for name in names:
+        if " ".join(_keep_key(name).split()).casefold() == loose:
+            return name
+    close = difflib.get_close_matches(_keep_key(folder), [_keep_key(name) for name in names], n=1, cutoff=0.8)
+    return next((name for name in names if close and _keep_key(name) == close[0]), None)
+
+
+def _resolve(tree: _Tree, folder: str) -> tuple[Sequence[str], CratekitError | None]:
+    """A keep folder's one node at the root, or the refusal that says why there is not one."""
+    key = _keep_key(folder)
+    found = tree.roots.get(key, []) if key else []
+    if len(found) == 1:
+        return found, None
+    detail: dict[str, Any] = {"folder": folder, "found": len(found)}
+    steps = [
+        f"make or rename one folder {folder!r} at the root in rekordbox, or "
+        f"change {config.KEEP_FOLDERS_KEY} in the configuration",
+    ]
+    if found:
+        named = sorted(tree.names[node] for node in found)
+        detail["named"] = named
+        where = f"is {len(found)} times ({', '.join(repr(one) for one in named)})"
+    else:
+        near = _near(tree, folder)
+        where = "is not"
+        if near is not None:
+            detail["near"] = near
+            where = f"is not (the closest is {near!r})"
+            steps.append(f"the root folder {near!r} comes closest: rename it, or name it so in the setting")
+    return found, refuse(
+        KEEP_UNRESOLVED,
+        f"the keep folder {folder!r} {where} at the root of the playlist tree, so no "
+        "row can be shown to sit in none of the keep folders; nothing is offered",
+        steps=tuple(steps),
+        origin=("sync", "removed", "keep"),
+        detail=detail,
+    )
+
+
+def keep_nodes(db: Any, folders: Iterable[str]) -> Keeping:
+    """The keep folders' nodes, each folder found by name among the live nodes at the
+    playlist tree's root, from one read of the table. Or REFUSE.
+
+    A name is matched as :func:`_keep_key` reads it (U1075): the spaces around
+    it do not count, its case and the spaces inside do.
+
+    EVERY DOUBT KEEPS THE ROW: a folder at the root never, or twice, refuses
+    the whole plan, so nothing is offered while a keep folder cannot be named,
+    and a live node whose parents do not reach the root through live nodes (a
+    parent row missing, or marked removed) keeps, since where it sits is unknown.
+    """
+    tree = _read_tree(db)
+    rooted = _walk(tree.children, (node for parent in rb_writer.ROOT_PARENT_SENTINELS for node in tree.children.get(parent, ())))
+    nodes = {node for held in tree.children.values() for node in held} - rooted
     for folder in dict.fromkeys(folders):
-        found = roots.get(_named(folder), [])
-        if len(found) != 1:
-            where = "is not" if not found else f"is {len(found)} times"
-            raise refuse(
-                KEEP_UNRESOLVED,
-                f"the keep folder {folder!r} {where} at the root of the playlist tree, so no "
-                "row can be shown to sit in none of the keep folders; nothing is offered",
-                steps=(
-                    f"make or rename one folder {folder!r} at the root in rekordbox, or "
-                    f"change {config.KEEP_FOLDERS_KEY} in the configuration",
-                ),
-                origin=("sync", "removed", "keep"),
-                detail={"folder": folder, "found": len(found)},
-            )
-        nodes |= _walk(children, found)
-    return Keeping(nodes=frozenset(nodes), known=frozenset(known))
+        found, refusal = _resolve(tree, folder)
+        if refusal is not None:
+            raise refusal
+        nodes |= _walk(tree.children, found)
+    return Keeping(nodes=frozenset(nodes), known=tree.known)
+
+
+def keep_refusals(db: Any, folders: Iterable[str]) -> tuple[Cause, ...]:
+    """Why each keep folder that cannot be named cannot be, from one read of the table (U1075).
+
+    Empty when every one resolves, so ``crate doctor`` names them all before a plan refuses.
+    """
+    tree = _read_tree(db)
+    return tuple(
+        refusal.cause
+        for refusal in (_resolve(tree, folder)[1] for folder in dict.fromkeys(folders))
+        if refusal is not None
+    )
 
 
 def _walk(children: Mapping[str, Sequence[str]], start: Iterable[str]) -> set[str]:
@@ -1177,6 +1254,7 @@ __all__ = [
     "NOT_THIS_PASS", "OFFERED", "ON_ANOTHER", "PARTIAL_READ", "READ", "SHORT", "UNMEASURED",
     "UNREADABLE", "Answer", "Downloaded", "Keeping", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
     "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists", "keep_nodes",
+    "keep_refusals",
     "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording", "whole_listing", "withheld_only",
     "removals", "synced"
 ]

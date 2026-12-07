@@ -26,6 +26,9 @@ if TYPE_CHECKING:  # pragma: no cover - typing only, doctor's help loads its own
     from cratekit.core import rb_versions
 from cratekit.write import metadata_cli
 
+#: U1075. Whether every keep folder is found once at the playlist tree's root.
+KEEP_FOLDERS_CHECK = "library.keep_folders_found"
+
 
 def _check_interpreter(inputs: _Inputs) -> Finding:
     running = ".".join(str(part) for part in inputs.probes.python_version)
@@ -827,6 +830,66 @@ def _check_playlist_numbers(inputs: _Inputs) -> Finding:
             f"all {readable} playlists under this product's nodes that could be read "
             f"number their live rows 1 to N, read off a disposable copy of the "
             f"database{held}"
+        ),
+    )
+
+
+def _check_keep_folders_found(inputs: _Inputs) -> Finding:
+    """Whether every keep folder is found once at the root of the playlist tree (U1075).
+
+    The same lookup ``sync removed`` and the swipe plan refuse on, read off a
+    disposable copy once rekordbox is known closed, so a keep folder that cannot
+    be named is seen here rather than at a removal. FAIL naming each and the
+    verbs it stops, OK when all resolve.
+    """
+    key, title = KEEP_FOLDERS_CHECK, "every keep folder is found at the root of the playlist tree"
+    if inputs.cfg is None:
+        return _unchecked(key, title)
+    question = "whether every keep folder is found at the root of the playlist tree"
+    withheld = _copy_withheld(inputs, key, title, question)
+    if withheld is not None:
+        return withheld
+    try:
+        refusals = inputs.probes.keep_survey(inputs.cfg)
+    except CratekitError as exc:
+        return _copy_unopened(key, title, question, exc)
+    folders = inputs.cfg.library.keep_folders
+    if refusals is None:
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.INFO,
+            detail=(
+                f"no database file at {inputs.cfg.library.db_path}, so no playlist was "
+                f"read and nothing was asserted about the keep folders"
+            ),
+        )
+    if refusals:
+        told = "; ".join(
+            cause.message + (f" ({'; '.join(cause.remediation.steps)})" if cause.remediation.steps else "")
+            for cause in refusals
+        )
+        stopped = ", ".join(inputs.requiring(key)) or "a plan that removes"
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.FAIL,
+            detail=(
+                f"{len(refusals)} of {len(dict.fromkeys(folders))} keep folders cannot be named: "
+                f"{told}. Until each is found once, {stopped} refuse with "
+                f"keep-folder-unresolved and remove nothing"
+            ),
+            remedy=Remedy.FIX_CONFIG_VALUES,
+            cause=refusals[0],
+        )
+    return Finding(
+        key=key,
+        title=title,
+        status=Status.OK,
+        detail=(
+            f"all {len(folders)} keep folders ({', '.join(repr(one) for one in folders)}) "
+            f"are found once at the root of the playlist tree, read off a disposable "
+            f"copy of the database"
         ),
     )
 

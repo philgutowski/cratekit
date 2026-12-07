@@ -18,6 +18,7 @@ from pathlib import Path
 
 from cratekit.cli.doctor import InstallOrigin as _InstallOrigin
 from cratekit.cli.doctor import Probes as _Probes
+from cratekit.core.cause import refuse
 from cratekit.deletion.trash import TrashLayout, TrashStatus
 from cratekit.write.metadata_cli import ResolutionTotals
 from cratekit.write.numbers import Item, NumbersPlan
@@ -77,6 +78,8 @@ def green(**overrides) -> _Probes:
         path_survey=lambda _cfg: ResolutionTotals(active=10, unresolved=0, unmapped=0),
         # U958. Every playlist of the product's numbered 1 to N, described rather than built.
         numbers_survey=lambda _cfg, _declared: NumbersPlan(items=(), scanned=12),
+        # U1075. Every keep folder found once at the root.
+        keep_survey=lambda _cfg: (),
         # A release install that is current, so no green run reaches the
         # network and none depends on how the suite's own copy was installed.
         install_origin=lambda: _InstallOrigin(
@@ -129,6 +132,14 @@ def hostile(**overrides) -> _Probes:
                 ),
             ),
             scanned=12,
+        ),
+        # U1075. Sitting 120's library: the root folder stored as 'WIP' with a case slip.
+        keep_survey=lambda _cfg: (
+            refuse(
+                "keep-folder-unresolved",
+                "the keep folder 'WIP' is not (the closest is 'wip ') at the root of the playlist tree",
+                steps=("make or rename one folder 'WIP' at the root in rekordbox",),
+            ).cause,
         ),
         # U181. The copy sitting 51 landed from: no vocals extra.
         vocal_requirement=lambda: ("extra", "the 'vocals' extra is not installed here"),
