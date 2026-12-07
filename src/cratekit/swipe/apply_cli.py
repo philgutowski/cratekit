@@ -143,10 +143,16 @@ def facts(planned: engine.ApplyPlan, rehearsed: dict[str, Any]) -> dict[str, Any
     def shown(one: plan.Planned) -> str:
         return f"{one.dealt.artist} - {one.dealt.title}: {one.dealt.location}"
 
-    def into(one: plan.Planned) -> str:
-        return ", ".join([planned.favoured.month(one), *_genres(planned, one)])
-
     added = planned.favoured.added
+    # U1066: a favourite whose colour moves by whose it is says the colour it takes.
+    recoloured = (
+        {row: name for row, _colour_id, name in added.placed.placements.moves} if added else {}
+    )
+
+    def into(one: plan.Planned) -> str:
+        coloured = [recoloured[one.content_id]] if one.content_id in recoloured else []
+        return ", ".join([planned.favoured.month(one), *_genres(planned, one), *coloured])
+
     changed = genres.said(planned.genred)
     banded = energies.said(planned.energised)
     return {
