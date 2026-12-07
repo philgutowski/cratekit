@@ -484,7 +484,7 @@ extension MenuSummary {
         return MenuAction(clip("Night pass \(verb)\(cause)"), .window(.sync))
     }
 
-    /// The cause in the night record's line, `night of <date>: stopped,
+    /// The cause in the night record's line, `night of <date>, run at <HH:MM>: stopped,
     /// <reason>: <message>; <spend>; <next>`: its first clause's last part,
     /// flags, ids and instants left out, lower cased at its start so it reads
     /// after a colon.

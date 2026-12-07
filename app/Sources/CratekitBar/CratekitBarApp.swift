@@ -22,6 +22,7 @@ struct CratekitBarApp: App {
     @StateObject private var swipe = SwipeModel()
     @StateObject private var stuck: SwipeStuckModel
     @StateObject private var detail = DetailModel()
+    @StateObject private var schedule = ScheduleModel()
 
     init() {
         let sync = SyncModel()
@@ -36,7 +37,7 @@ struct CratekitBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenuView(model: model, sync: sync, gate: gate, swipe: swipe, stuck: stuck, detail: detail)
+            StatusMenuView(model: model, sync: sync, gate: gate, swipe: swipe, stuck: stuck, detail: detail, schedule: schedule)
         } label: {
             let summary = model.summary(phones: swipe.facts, sync: sync)
             HStack(spacing: 2) {
@@ -53,7 +54,7 @@ struct CratekitBarApp: App {
             .help(summary.label)
         }
         Window("Cratekit", id: DetailModel.windowId) {
-            DetailView(detail: detail, status: model, sync: sync, swipe: swipe, stuck: stuck, gate: gate)
+            DetailView(detail: detail, status: model, sync: sync, swipe: swipe, stuck: stuck, gate: gate, schedule: schedule)
         }
         Window("Cratekit gate", id: GateModel.windowId) {
             GateView(gate: gate, status: model, sync: sync)
@@ -158,8 +159,8 @@ final class SyncModel: ObservableObject {
 }
 
 /// The menu (U1041): a plain verdict, up to three things that need Phillip,
-/// one line each for the library, sync and the phones, the night pass when it
-/// stopped, older gates in a submenu, then the Cratekit window, Refresh and
+/// one line each for the library, sync and the phones, when the night pass
+/// next runs or that it is off (U1074), the night pass when it stopped, older gates in a submenu, then the Cratekit window, Refresh and
 /// Quit. Every detail, ids included, is in the window.
 struct StatusMenuView: View {
     @ObservedObject var model: StatusModel
@@ -168,6 +169,7 @@ struct StatusMenuView: View {
     @ObservedObject var swipe: SwipeModel
     @ObservedObject var stuck: SwipeStuckModel
     @ObservedObject var detail: DetailModel
+    @ObservedObject var schedule: ScheduleModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -193,6 +195,7 @@ struct StatusMenuView: View {
             }
             SwipeMenuView(model: swipe, waiting: model.swipeWaiting)
         }
+        Button(ScheduleMenu.line(schedule.state.reading)) { act(.window(.sync)) }
         if let night = summary.night {
             Menu(night.title) {
                 Button("Show what to do...") { act(night.target) }

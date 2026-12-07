@@ -1,7 +1,8 @@
 """``crate schedule``: the night pass on launchd, installed, read and removed (U295).
 
 ``install [--at HH:MM]`` writes one launchd user agent and bootstraps it into
-``gui/<uid>``, replacing any agent already there; ``show`` reads it back;
+``gui/<uid>``, replacing any agent already there, at any hour of the day;
+``show`` reads it back with when it next runs (U1074);
 ``remove`` boots it out and deletes the plist. The agent runs exactly the
 absolute ``crate`` with ``sync night`` and nothing else, so every limit is the
 night verb's own. Only the person's own LaunchAgents directory and GUI domain
@@ -28,6 +29,7 @@ import sys
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -120,6 +122,11 @@ PLIST_MODE = 0o600
 # ---------------------------------------------------------------------------
 # The seams: the platform, the directory, the one process
 # ---------------------------------------------------------------------------
+
+
+def now() -> datetime:
+    """The local time now, the one reading of the clock, so the suite can hold it."""
+    return datetime.now().astimezone()
 
 
 def platform() -> str:
@@ -380,7 +387,7 @@ def read_agent(path: Path | None = None) -> Installed | None:
         problems.append("it runs when it is loaded, not only at night")
     at = _interval(document.get("StartCalendarInterval"))
     if at is None:
-        problems.append("its calendar is not one time each night")
+        problems.append("its calendar is not one time each day")
     log = document.get("StandardOutPath")
     if not (isinstance(log, str) and Path(log).is_absolute() and document.get("StandardErrorPath") == log):
         problems.append("its output does not go to one absolute log")
@@ -422,6 +429,31 @@ def _clock_words(at: tuple[int, int] | None) -> str:
     return "no time" if at is None else f"{at[0]:02d}:{at[1]:02d}"
 
 
+def next_run(at: tuple[int, int], moment: datetime) -> datetime:
+    """The first firing at ``at`` after ``moment``, in ``moment``'s own zone (U1074)."""
+    first = moment.replace(hour=at[0], minute=at[1], second=0, microsecond=0)
+    return first if first > moment else first + timedelta(days=1)
+
+
+def _next(found: Installed | None, unreadable: str | None, state: str, moment: datetime) -> tuple[str, datetime | None]:
+    """When the agent next runs, in words, and the instant when one is coming.
+
+    Only an agent install wrote and launchd holds runs; every other state says
+    why none is coming, never a time.
+    """
+    if unreadable is not None or (found is not None and not found.runs_the_night):
+        return "not the night pass's agent", None
+    if state == UNKNOWN:
+        return "unknown", None
+    if found is None:
+        return ("unknown", None) if state == LOADED else ("off", None)
+    if state != LOADED or found.at is None:
+        return "not loaded", None
+    when = next_run(found.at, moment)
+    day = "today" if when.date() == moment.date() else "tomorrow"
+    return f"{day} at {_clock_words(found.at)}", when
+
+
 # ---------------------------------------------------------------------------
 # The arguments
 # ---------------------------------------------------------------------------
@@ -453,7 +485,7 @@ def build_install(parser: argparse.ArgumentParser, entry: registry.Entry) -> Non
         default=DEFAULT_AT,
         metavar="HH:MM",
         help=(
-            "when the night pass runs each night, local time on the 24 hour clock "
+            "when the night pass runs each day, any hour, local time on the 24 hour clock "
             f"(default {_clock_words(DEFAULT_AT)})"
         ),
     )
@@ -632,7 +664,7 @@ def install(ctx: Context) -> Envelope:
     when = _clock_words(at)
     rows = [
         _row("schedule.agent", "agent", f"{target}, loaded into {_domain()}", "ok"),
-        _row("schedule.at", "runs at", f"{when} each night, local time"),
+        _row("schedule.at", "runs at", f"{when} each day, local time"),
         _row("schedule.crate", "runs", " ".join([str(crate), *NIGHT_ARGV])),
         _row("schedule.log", "log", str(log)),
     ]
@@ -698,7 +730,7 @@ def show(ctx: Context) -> Envelope:
         rows.append(_row("schedule.agent", "agent", f"not installed, no plist at {target}"))
     else:
         rows.append(_row("schedule.agent", "agent", f"installed at {target}", "ok"))
-        rows.append(_row("schedule.at", "runs at", f"{_clock_words(found.at)} each night, local time"))
+        rows.append(_row("schedule.at", "runs at", f"{_clock_words(found.at)} each day, local time"))
         rows.append(
             _row(
                 "schedule.crate",
@@ -725,8 +757,10 @@ def show(ctx: Context) -> Envelope:
         loaded_words = f"launchd could not be read ({answer.code}, {answer.words or 'nothing said'})"
         loaded_status = "warn"
     rows.append(_row("schedule.loaded", "launchd", loaded_words, loaded_status))
+    next_words, coming = _next(found, unreadable, state, now())
+    rows.append(_row("schedule.next", "next run", next_words))
     line, line_status = _night_line(found)
-    rows.append(_row("schedule.last", "last night", line, line_status))
+    rows.append(_row("schedule.last", "last run", line, line_status))
     data = {
         "checks": rows,
         "summary": {
@@ -747,6 +781,8 @@ def show(ctx: Context) -> Envelope:
                 },
                 "loaded": state,
                 "last": line,
+                "next": next_words,
+                "next_run": None if coming is None else coming.isoformat(timespec="minutes"),
             }
         },
     }
@@ -833,6 +869,8 @@ __all__: Sequence[str] = (
     "launch_agents_dir",
     "launchctl",
     "loaded",
+    "next_run",
+    "now",
     "override_names",
     "platform",
     "plist_path",

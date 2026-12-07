@@ -145,7 +145,7 @@ def test_a_cut_stopped_by_the_file_system_keeps_the_index_and_the_next_run_resum
     done = clips_cli.cut_for(full, four)
     assert done.stopped == "the volume went away"
     assert (done.cut, done.remaining) == (["31"], 3)
-    assert "1 clip(s) cut for the phone, 3 left for the next night, stopped: the volume went away" \
+    assert "1 clip(s) cut for the phone, 3 left for the next run, stopped: the volume went away" \
         == done.words()
     assert list(clips.read_index(_folder(full))) == ["31"]
     monkeypatch.setattr(clips, "cut", real)
