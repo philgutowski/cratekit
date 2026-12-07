@@ -1,10 +1,16 @@
 """What ``crate swipe apply`` does with each row's standing favorite (U992).
 
 A swipe up is a favourite exactly as favourites work now (decision 5 of idea
-#1148): All Favorites, the month the phone swiped it, Pink where the row has no
-colour, and its genre folder's Favorites, through ``crate favorites add``'s own
-planner and the backfill's writer. NO SECOND WRITER AND NO SECOND GATE: this
-plan is composed into ``swipe apply``'s and its identity into the one digest.
+#1148): All Favorites, the month the phone swiped it, and its genre folder's
+Favorites, through ``crate favorites add``'s own planner and the backfill's
+writer. NO SECOND WRITER AND NO SECOND GATE: this plan is composed into ``swipe
+apply``'s and its identity into the one digest.
+
+ITS COLOUR SAYS WHOSE IT IS (U1066), by :func:`colour.colour_for`: a phone
+assigned to Phil makes Blue favourites, one assigned to Lisa Purple, and one
+assigned to nobody Pink. A row's people are Cratekit's record, every phone
+whose own standing swipe on it is a favourite, and its colour, Blue reading as
+Phil's and Purple as Lisa's; both people make it Pink again.
 
 Each row's standing favorite still waiting gets the first answer that holds:
 
@@ -29,8 +35,8 @@ from typing import Any
 
 from cratekit.core import config, taxonomy
 from cratekit.core.cause import CratekitError, refuse
-from cratekit.favorites import add, placeholders, placement
-from cratekit.swipe import answers, plan
+from cratekit.favorites import add, colour, placeholders, placement
+from cratekit.swipe import answers, plan, rules
 from cratekit.write import trees
 
 _ORIGIN = ("swipe", "favourites")
@@ -54,6 +60,40 @@ def waiting(history: Iterable[answers.Recorded]) -> tuple[answers.Recorded, ...]
     )
 
 
+def favouring(history: Iterable[answers.Recorded]) -> dict[str, frozenset[str]]:
+    """Each row's phones whose own standing swipe on it is a favourite (U1066).
+
+    PER PHONE, so a favourite another phone's later swipe replaced on the row
+    still says whose it was, and one its own phone took back does not.
+    """
+    by_phone: dict[str, list[answers.Recorded]] = {}
+    for one in history:
+        by_phone.setdefault(one.answer.phone, []).append(one)
+    found: dict[str, set[str]] = {}
+    for phone, rows in by_phone.items():
+        for content_id, held in answers.latest(rows).items():
+            if held.swipe is not None and held.swipe.answer.kind is answers.Kind.FAVORITE:
+                found.setdefault(content_id, set()).add(phone)
+    return {content_id: frozenset(phones) for content_id, phones in found.items()}
+
+
+def people_of_row(
+    db: Any, content_id: str, phones: Iterable[str], context: rules.Context
+) -> tuple[str, ...]:
+    """Whose favourite a row is, as Cratekit records it (U1066): the record, each phone's
+    person, ``general`` for a phone assigned to nobody, and the row's own colour."""
+    found = set(context.favoured.get(content_id, ()))
+    found.update(context.person(phone) or colour.GENERAL for phone in phones)
+    row = colour.find_row(db, content_id)
+    current = getattr(row, colour.COLUMN, None) if row is not None else None
+    if not colour.is_uncoloured(current):
+        named = colour.colour_name(db, str(current))
+        found.update(colour.people_of(named))
+        if named == colour.PINK_COLOUR_NAME:
+            found.add(colour.GENERAL)
+    return tuple(sorted(found & frozenset(colour.KINDS)))
+
+
 def swiped_at(answer: answers.Answer) -> datetime:
     """The moment the phone swiped, in UTC, whose month the row joins."""
     return datetime.fromisoformat(answer.phone_time.replace("Z", "+00:00")).astimezone(timezone.utc)
@@ -66,6 +106,13 @@ class FavouritePlan:
     answers: tuple[plan.Planned, ...] = ()
     #: ``favorites add``'s plan over the rows placed, None when none is.
     added: add.AddPlan | None = None
+    #: Whose favourite each placed row is, ``(content id, people)`` (U1066), which the
+    #: colour is decided by and the record keeps.
+    people: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    def people_of(self, content_id: str) -> tuple[str, ...]:
+        """The people of one placed row, as the record keeps them."""
+        return dict(self.people).get(content_id, ())
 
     @property
     def placed(self) -> tuple[plan.Planned, ...]:
@@ -92,6 +139,7 @@ def identity(planned: FavouritePlan) -> dict[str, Any]:
     return {
         "answers": [one.identity() for one in planned.answers],
         "added": planned.added.identity() if planned.added is not None else None,
+        "people": [[row, list(kinds)] for row, kinds in planned.people],
     }
 
 
@@ -101,8 +149,15 @@ def plan_favourites(
     *,
     declared: taxonomy.Taxonomy,
     favourites: Sequence[answers.Recorded],
+    history: Sequence[answers.Recorded] = (),
+    context: rules.Context | None = None,
 ) -> FavouritePlan:
-    """Answer every standing favorite against the library as it is now. Reads, writes nothing."""
+    """Answer every standing favorite against the library as it is now. Reads, writes nothing.
+
+    ``history`` and ``context`` say whose favourite each row is (U1066): with
+    neither, each row is its own phone's, and a phone assigned to nobody's is general.
+    """
+    context = context or rules.Context()
     planned: list[plan.Planned] = []
     for recorded in favourites:
         one = plan.Planned(arrival=recorded.arrival, dealt=recorded.answer, answer=FAVOURITE)
@@ -121,14 +176,24 @@ def plan_favourites(
     if not shaped.placed:
         return shaped
     dated = [(one.content_id, swiped_at(one.dealt)) for one in shaped.placed]
+    phones = favouring(history)
+    people = {
+        one.content_id: people_of_row(
+            db, one.content_id, {one.dealt.phone, *phones.get(one.content_id, ())}, context
+        )
+        for one in shaped.placed
+    }
     try:
         added = add.plan_dated(
             cfg, db, source=placement.source_name(declared), declared=declared, dated=dated,
             when=", ".join(sorted({when.date().isoformat() for _row, when in dated})),
+            people=people,
         )
     except CratekitError as exc:
         raise _unplaceable(exc.cause, len(dated)) from exc
-    return FavouritePlan(answers=shaped.answers, added=added)
+    return FavouritePlan(
+        answers=shaped.answers, added=added, people=tuple(sorted(people.items()))
+    )
 
 
 def _unplaceable(inner: Any, count: int) -> CratekitError:
@@ -145,4 +210,7 @@ def _unplaceable(inner: Any, count: int) -> CratekitError:
     )
 
 
-__all__ = ["FAVOURITE", "FavouritePlan", "identity", "plan_favourites", "swiped_at", "waiting"]
+__all__ = [
+    "FAVOURITE", "FavouritePlan", "favouring", "identity", "people_of_row", "plan_favourites",
+    "swiped_at", "waiting",
+]

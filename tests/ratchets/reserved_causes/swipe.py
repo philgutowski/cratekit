@@ -46,7 +46,10 @@ KEBAB_LITERALS = {
     # error codes travel in a reply's JSON, never as a cause, but for the two a
     # refusal from an engine carries.
     # 2026-12-01, U1003: a cap that is neither remove nor mark.
-    'swipe/phones.py': ['swipe-cap-invalid', 'swipe-phone-unknown', 'utf-8'],
+    # 2026-12-07, U1066: a person that is none of general, phil and lisa.
+    'swipe/phones.py': [
+        'swipe-cap-invalid', 'swipe-person-invalid', 'swipe-phone-unknown', 'utf-8',
+    ],
     # 2026-12-01, U1003: Liked and Disliked, their refusals, workflow and change key.
     'swipe/marks.py': [
         'decision-stale', 'session-committed-unverified', 'swipe-apply-marks',
@@ -102,7 +105,8 @@ LITERAL_HOLDERS = {
         'swipe-playlist-unknown',
     ],
     # 2026-12-01, U993: pairing, the service and its verbs joined; U1003 a cap refused.
-    'swipe/phones.py': ['swipe-cap-invalid', 'swipe-phone-unknown'],
+    # 2026-12-07, U1066: a person refused.
+    'swipe/phones.py': ['swipe-cap-invalid', 'swipe-person-invalid', 'swipe-phone-unknown'],
     'swipe/serve_cli.py': ['swipe-serve-unavailable'],
     'swipe/service.py': ['swipe-batch-invalid', 'swipe-playlist-unknown'],
     'swipe/store.py': [

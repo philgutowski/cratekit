@@ -63,13 +63,13 @@ pink_content_ids = colour.pink_content_ids
 
 
 def read_pink_track_ids(cfg: config.Config) -> tuple[str, ...]:
-    """Pink content ids from a read only open of the configured library.
+    """Favourite content ids, Pink, Blue or Purple (U1066), from a read only open of the library.
 
     THE READ'S OWN REFUSAL PROPAGATES (R-228), so the playlist alone never
     reports complete over colour the sweep never saw.
     """
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
-        return pink_content_ids(db)
+        return colour.favourite_content_ids(db)
 
 
 def union_with_pink(

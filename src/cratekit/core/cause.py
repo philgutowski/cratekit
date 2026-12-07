@@ -728,6 +728,8 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "swipe-playlist-doubled": ExitCode.PRECONDITION,
         # U1003. A phone's cap named neither remove nor mark.
         "swipe-cap-invalid": ExitCode.PRECONDITION,
+        # U1066. A phone's person named none of general, phil and lisa.
+        "swipe-person-invalid": ExitCode.PRECONDITION,
         # U1008: the login item that keeps crate swipe serve running.
         "swipe-login-item-unsupported": ExitCode.PRECONDITION,
         "swipe-login-item-port-unfixed": ExitCode.PRECONDITION,

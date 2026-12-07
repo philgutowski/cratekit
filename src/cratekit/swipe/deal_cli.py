@@ -188,7 +188,7 @@ def new_downloads(cfg: config.Config, today: date | None = None,
 
 def favourites(db: Any, declared: taxonomy.Taxonomy | None) -> frozenset[str]:
     """The rows that are favourites now, as ``sync favorites`` reads one (U1063): Pink,
-    or a live member of All Favorites, the home the favourites placement fills.
+    Blue or Purple (U1066), or a live member of All Favorites, the home the favourites placement fills.
 
     A colour or a home that cannot be read names no favourite, so the phone shows
     its usual button; a deal is never refused over it.
@@ -197,7 +197,7 @@ def favourites(db: Any, declared: taxonomy.Taxonomy | None) -> frozenset[str]:
 
     rows: set[str] = set()
     try:
-        rows.update(colour.pink_content_ids(db))
+        rows.update(colour.favourite_content_ids(db))
     except CratekitError:
         pass
     if declared is None:

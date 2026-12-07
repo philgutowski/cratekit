@@ -2,8 +2,10 @@
 
 ``pair`` shows a code of eight digits that a phone exchanges once, within five
 minutes, for its token, and takes the phone's cap, ``remove`` or ``mark``, with
-no default (U1003). ``phones`` lists the phones ever paired with their caps,
-changes one with ``--cap``, and, with ``--revoke``, revokes one for good. ``serve`` runs :mod:`cratekit.swipe.service`
+no default (U1003), and whose favourites it makes, ``--person phil`` or
+``lisa``, general when none is named (U1066). ``phones`` lists the phones ever
+paired with their caps and people, changes one with ``--cap`` or ``--person``,
+and, with ``--revoke``, revokes one for good. ``serve`` runs :mod:`cratekit.swipe.service`
 on the loopback address until it is stopped, for Tailscale's HTTPS front to
 reach. None of them opens a rekordbox database for writing or writes anything
 outside the swipe module's own store, but ``serve`` with ``swipe.auto_apply`` on,
@@ -20,6 +22,7 @@ from typing import Any
 
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core.cause import refuse
+from cratekit.favorites import colour
 from cratekit.swipe import phones, rules, service, store
 from cratekit.swipe.cli import QUEUE
 
@@ -42,6 +45,9 @@ def build_pair(parser: argparse.ArgumentParser, entry: Any) -> None:
     parser.add_argument("--cap", choices=rules.CAPS, required=True,
                         help="remove lets this phone's dislikes remove a track when the "
                         "library's swipe.dislike says remove too; mark never removes")
+    parser.add_argument("--person", choices=colour.KINDS, default=None,
+                        help="whose favourites this phone makes: phil's are Blue, lisa's "
+                        "Purple; general, the default, makes Pink favourites")
     parser.set_defaults(_handler=pair)
 
 
@@ -51,6 +57,9 @@ def build_phones(parser: argparse.ArgumentParser, entry: Any) -> None:
                         help="revoke this phone for good; it is refused on every route")
     parser.add_argument("--cap", nargs=2, metavar=("PHONE", "CAP"), default=None,
                         help="change this phone's cap to remove or mark")
+    parser.add_argument("--person", nargs=2, metavar=("PHONE", "PERSON"), default=None,
+                        help="assign this phone to phil (Blue favourites), lisa (Purple) "
+                        "or general (Pink)")
     parser.set_defaults(_handler=list_phones)
 
 
@@ -73,14 +82,17 @@ def _now() -> datetime:
 
 
 def pair(ctx: Any) -> Envelope:
-    """A new pairing code carrying the phone's cap; every older code still live is ended."""
+    """A new pairing code carrying the phone's cap and person; every older code still live
+    is ended."""
     cfg = load_config(_ORIGIN)
+    person = ctx.args.person or colour.GENERAL
     with store.open_store(cfg) as held:
-        code, expires = phones.new_code(held, _now(), cap=ctx.args.cap)
+        code, expires = phones.new_code(held, _now(), cap=ctx.args.cap, person=person)
     shown = f"{code[:4]} {code[4:]}"
-    _say(ctx, f"pairing code {shown}, for one phone capped {ctx.args.cap}, until {expires}")
+    _say(ctx, f"pairing code {shown}, for one phone capped {ctx.args.cap} making {person} "
+         f"favourites, until {expires}")
     return ctx.envelope(data={"checks": [], "summary": {
-        "code": code, "expires": expires, "cap": ctx.args.cap}})
+        "code": code, "expires": expires, "cap": ctx.args.cap, "person": person}})
 
 
 def list_phones(ctx: Any) -> Envelope:
@@ -95,6 +107,9 @@ def list_phones(ctx: Any) -> Envelope:
         if ctx.args.cap is not None:
             phone, cap = ctx.args.cap
             phones.set_cap(held, phone.strip(), cap.strip())
+        if ctx.args.person is not None:
+            phone, person = ctx.args.person
+            phones.set_person(held, phone.strip(), person.strip())
         listed = phones.listed(held)
         holding = store.holding(held.conn, now=_now(), waits=deal_cli.waits(cfg))
     items = [{**p.to_json(), "held": len(holding.get(p.phone, ()))} for p in listed]

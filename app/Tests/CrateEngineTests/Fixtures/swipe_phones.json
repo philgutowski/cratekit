@@ -8,6 +8,7 @@
         "label": "Old phone",
         "last_synced": null,
         "paired_at": "2025-12-31T12:00:00.000000Z",
+        "person": "general",
         "phone": "phone-revoked",
         "revoked_at": "2026-01-01T12:00:00.000000Z"
       },
@@ -17,6 +18,7 @@
         "label": "Fixture phone",
         "last_synced": "2026-01-02T12:00:00.000000Z",
         "paired_at": "2026-01-01T12:00:00.000000Z",
+        "person": "general",
         "phone": "phone-0123456789ab",
         "revoked_at": null
       }
