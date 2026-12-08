@@ -1,0 +1,31 @@
+name = "u1076"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_tombstoned_said_names_delete_review"
+description = "tombstoned_said: name delete review as the route again, which a phone dislike did not take"
+file = "src/cratekit/label/playlists_cli.py"
+surface = "user"
+tests = ["tests/test_label_tombstoned.py"]
+old = '''        f"{count} track(s) of this catalogue were removed from the library on "
+        f"purpose, a removal Cratekit recorded, so no build adds them and crate "'''
+new = '''        f"{count} track(s) of this catalogue were removed from the library through "
+        f"crate delete review, so no build adds them and crate "'''
+
+[[rows]]
+id = "M2_nothing_left_names_delete_review"
+description = "NOTHING_LEFT_TOMBSTONED_SAID: name delete review as the route again"
+file = "src/cratekit/label/playlists_cli.py"
+surface = "user"
+tests = ["tests/test_label_tombstoned.py"]
+old = '''    "from the library on purpose, a removal Cratekit recorded, and are never added"'''
+new = '''    "from the library through crate delete review and are never added"'''
+
+[[rows]]
+id = "M3_tombstoned_said_drops_the_reason"
+description = "tombstoned_said: drop that the removal was recorded on purpose"
+file = "src/cratekit/label/playlists_cli.py"
+surface = "user"
+tests = ["tests/test_label_tombstoned.py"]
+old = '''        f"purpose, a removal Cratekit recorded, so no build adds them and crate "'''
+new = '''        f"purpose, so no build adds them and crate "'''

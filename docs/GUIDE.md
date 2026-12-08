@@ -1577,9 +1577,9 @@ Other label verbs:
 | `label held [return RELEASE_ID ...]` | Lists releases the genre gate holds back, or returns some to review. |
 | `label judge [--label NAME]` | Judges releases waiting in review by the label's kind and holds what the gate would not file. |
 | `label artists` | Puts the artist's name on open releases whose artist reads as a provider address. |
-| `label playlists LABEL [--releases]` | Keeps the label's account folder of private `<Label> <year>` playlists; adds, never removes, and never adds a track removed through `delete review`. `--releases` reads only what the last go took. A full build over 500 calls stops at `label.playlists.crawl` first. |
+| `label playlists LABEL [--releases]` | Keeps the label's account folder of private `<Label> <year>` playlists; adds, never removes, and never adds a track removed from the library on purpose (a tombstone `delete review` or a phone dislike's `swipe apply` wrote). `--releases` reads only what the last go took. A full build over 500 calls stops at `label.playlists.crawl` first. |
 | `label mark LABEL --pass PASS` (or `--xml FILE`) | Records the year playlists a landed batch filed as taken; no title changes. |
-| `label prune LABEL` | Takes held or no longer confirmed tracks, and tracks removed through `delete review`, off the year playlists it made; a playlist left empty is said and kept. |
+| `label prune LABEL` | Takes held or no longer confirmed tracks, and tracks removed from the library on purpose (tombstoned by `delete review` or `swipe apply`), off the year playlists it made; a playlist left empty is said and kept. |
 | `label heard LABEL YEAR DATE [--release ID]` | Moves a dated `<Label> <year> new <date>` playlist's tracks into the year playlist and removes the dated one. |
 
 `crate sync labels` is retired; it only resumes a labels sweep queued before
