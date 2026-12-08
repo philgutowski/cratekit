@@ -110,6 +110,23 @@ def test_a_root_that_could_not_be_examined_is_the_volume_unknown(mac, monkeypatc
         {"code": "backup_stale", "known": False}, {"code": "volume_away", "known": False}]
 
 
+def test_a_root_this_account_cannot_open_is_the_volume_unknown(mac, monkeypatch):
+    """The read rule's permission refusal is ``backup-facts-unreadable``, no volume
+    refusal and no state: the volume unknown, never away."""
+    from cratekit.core import preflight
+
+    def denied(*_args, **_kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(preflight, "resolve_mount_state", denied)
+    monkeypatch.setattr(session, "assert_backup_record_reachable", session_ack.assert_backup_record_reachable)
+    with pytest.raises(CratekitError) as refused:
+        session_ack.assert_backup_record_reachable(mac)
+    assert refused.value.cause.reason == "backup-facts-unreadable"
+    assert status.blockers(mac) == [
+        {"code": "backup_stale", "known": False}, {"code": "volume_away", "known": False}]
+
+
 def test_a_volume_check_that_raises_anything_else_is_unknown(mac, monkeypatch):
     def broken(cfg):
         raise OSError("the volume went away mid read")
