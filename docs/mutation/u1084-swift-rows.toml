@@ -1,0 +1,53 @@
+# U1084's Swift guards, measured on a fenced Linux copy of app/ with a Swift
+# 6.0.3 toolchain (CrateEngine and its tests; the views cannot build there),
+# since scripts/mutate.py drives pytest and no Python guard changed.
+name = "u1084-swift"
+
+[[rows]]
+id = "NULL_CONTROL"
+description = "a comment added, a semantically empty change"
+file = "app/Sources/CrateEngine/Tailscale.swift"
+old = '''    /// What a device with no name but `localhost` is called (U1084).'''
+new = '''    /// What a device with no name but `localhost` is called (U1084). (null control)'''
+
+[[rows]]
+id = "N1_dns_label_ignored"
+description = "TailscaleStatus.name: the MagicDNS label is never read, so HostName names every peer, U1079's read"
+file = "app/Sources/CrateEngine/Tailscale.swift"
+old = '''        for candidate in [label(dns ?? ""), host] where'''
+new = '''        for candidate in [host] where'''
+
+[[rows]]
+id = "N2_localhost_named"
+description = "TailscaleStatus.isLocalhost: localhost counts as a name, so an iPhone is said as localhost"
+file = "app/Sources/CrateEngine/Tailscale.swift"
+old = '''    static func isLocalhost(_ name: String) -> Bool { name.lowercased() == "localhost" }'''
+new = '''    static func isLocalhost(_ name: String) -> Bool { false }'''
+
+[[rows]]
+id = "N3_host_before_dns"
+description = "TailscaleStatus.name: the host name is read before the MagicDNS label, so a phone is named by what it calls itself"
+file = "app/Sources/CrateEngine/Tailscale.swift"
+old = '''        for candidate in [label(dns ?? ""), host] where'''
+new = '''        for candidate in [host, label(dns ?? "")] where'''
+
+[[rows]]
+id = "N4_unnamed_phone_said_as_device"
+description = "TailscaleStatus.name: an iOS peer named by localhost alone is said as a device"
+file = "app/Sources/CrateEngine/Tailscale.swift"
+old = '''        return os.lowercased() == "ios" ? unnamedPhone : unnamedDevice'''
+new = '''        return unnamedDevice'''
+
+[[rows]]
+id = "N5_opening_left_lowercase"
+description = "PhoneReach.opening: a sentence opening with an unnamed phone keeps its lower case a"
+file = "app/Sources/CrateEngine/Tailscale.swift"
+old = '''        return said.prefix(1).uppercased() + said.dropFirst()'''
+new = '''        return said'''
+
+[[rows]]
+id = "N6_any_name_capitalised"
+description = "PhoneReach.opening: any list opening a sentence takes a capital, so a device's own name is changed"
+file = "app/Sources/CrateEngine/Tailscale.swift"
+old = '''        guard names.first == TailscaleStatus.unnamedPhone else { return said }'''
+new = ''''''

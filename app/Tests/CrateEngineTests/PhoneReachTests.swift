@@ -57,6 +57,69 @@ final class PhoneReachTests: XCTestCase {
         XCTAssertEqual(PhoneReach.offline(peers), ["pocket-phone"])
     }
 
+    /// U1084: the shape read at sitting 122 for an iPhone off the tailnet, with
+    /// placeholder names. An iPhone reports `HostName` as `localhost`.
+    static let iphones = """
+        {
+          "BackendState": "Running",
+          "Peer": {
+            "nodekey:aa": {"HostName": "localhost", "DNSName": "iphone-15-plus.example.ts.net.",
+                           "OS": "iOS", "Online": false, "Active": true},
+            "nodekey:bb": {"HostName": "localhost", "DNSName": "spare-iphone.example.ts.net.",
+                           "OS": "iOS", "Online": false},
+            "nodekey:cc": {"HostName": "localhost", "OS": "iOS", "Online": false},
+            "nodekey:dd": {"HostName": "LOCALHOST", "DNSName": "", "OS": "iOS", "Online": true},
+            "nodekey:ee": {"HostName": "studio-pc", "DNSName": "", "OS": "windows", "Online": false},
+            "nodekey:ff": {"HostName": "localhost", "DNSName": "localhost.example.ts.net.",
+                           "OS": "linux", "Online": false},
+            "nodekey:gg": {"HostName": "Owners-iPhone", "DNSName": "work-phone.example.ts.net.",
+                           "OS": "iOS", "Online": true}
+          }
+        }
+        """
+
+    func testAnIPhoneOffTheTailnetIsNamedByItsDNSLabelNeverLocalhost() throws {
+        let peers = try XCTUnwrap(TailscaleStatus.peers(Data(Self.iphones.utf8)))
+        XCTAssertEqual(peers, [
+            TailnetPeer(name: "iphone-15-plus", os: "iOS", online: false),
+            TailnetPeer(name: "spare-iphone", os: "iOS", online: false),
+            TailnetPeer(name: "a phone", os: "iOS", online: false),
+            TailnetPeer(name: "a phone", os: "iOS", online: true),
+            TailnetPeer(name: "studio-pc", os: "windows", online: false),
+            TailnetPeer(name: "a device", os: "linux", online: false),
+            TailnetPeer(name: "work-phone", os: "iOS", online: true),
+        ])
+        XCTAssertEqual(PhoneReach.offline(peers), ["iphone-15-plus", "spare-iphone", "a phone"])
+        let facts = Self.facts(synced: 2 * 86_400, tailnet: Array(peers.prefix(2)))
+        XCTAssertEqual(PhoneReach.sentences(facts, now: Self.noon), [
+            "Test phone has not reached the Mac in 2 days. iphone-15-plus and spare-iphone are off Tailscale: "
+                + "open the Tailscale app on the phone and tap Connect, then open Sift.",
+        ])
+        let named = Self.facts(synced: 2 * 86_400, tailnet: [peers[0], peers[2]])
+        XCTAssertEqual(PhoneReach.sentences(named, now: Self.noon), [
+            "Test phone has not reached the Mac in 2 days. iphone-15-plus and a phone are off Tailscale: "
+                + "open the Tailscale app on the phone and tap Connect, then open Sift.",
+        ])
+        let alone = Self.facts(synced: 2 * 86_400, tailnet: [peers[2]])
+        XCTAssertEqual(PhoneReach.sentences(alone, now: Self.noon), [
+            "Test phone has not reached the Mac in 2 days. A phone is off Tailscale: "
+                + "open the Tailscale app on the phone and tap Connect, then open Sift.",
+        ])
+    }
+
+    func testTheDNSLabelIsTheFirstLabelWithoutTheTrailingDot() {
+        XCTAssertEqual(TailscaleStatus.name(dns: "iphone-15-plus.example.ts.net.", host: "localhost", os: "iOS"),
+                       "iphone-15-plus")
+        XCTAssertEqual(TailscaleStatus.name(dns: "iphone-15-plus.", host: "localhost", os: "iOS"), "iphone-15-plus")
+        XCTAssertEqual(TailscaleStatus.name(dns: "iphone-15-plus", host: "localhost", os: "iOS"), "iphone-15-plus")
+        XCTAssertEqual(TailscaleStatus.name(dns: nil, host: "pocket-phone", os: "iOS"), "pocket-phone")
+        XCTAssertEqual(TailscaleStatus.name(dns: ".example.ts.net.", host: "pocket-phone", os: "iOS"), "pocket-phone")
+        XCTAssertEqual(TailscaleStatus.name(dns: nil, host: "", os: "iOS"), "a phone")
+        // A device's own name that begins like the unnamed phone keeps its case.
+        XCTAssertEqual(PhoneReach.opening(["a phone box"]), "a phone box")
+        XCTAssertEqual(PhoneReach.opening(["a phone", "a phone"]), "A phone and a phone")
+    }
+
     func testAStatusThatCannotBeReadIsNilNeverAFailure() {
         XCTAssertNil(TailscaleStatus.peers(Data("not json".utf8)))
         XCTAssertNil(TailscaleStatus.peers(Data("[]".utf8)))

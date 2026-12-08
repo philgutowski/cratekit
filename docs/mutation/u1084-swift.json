@@ -1,0 +1,69 @@
+{
+  "baseline": [
+    [],
+    "272"
+  ],
+  "after": [
+    [
+      "CrateRunnerTests.testAnEnvelopeOnStdoutIsDecoded"
+    ],
+    "272"
+  ],
+  "rows": [
+    {
+      "id": "NULL_CONTROL",
+      "failed": [],
+      "info": "272"
+    },
+    {
+      "id": "N1_dns_label_ignored",
+      "failed": [
+        "CrateRunnerTests.testOutputLargerThanAPipeBufferIsReadWhole",
+        "PhoneReachTests.testAnIPhoneOffTheTailnetIsNamedByItsDNSLabelNeverLocalhost",
+        "PhoneReachTests.testTheDNSLabelIsTheFirstLabelWithoutTheTrailingDot"
+      ],
+      "info": "272"
+    },
+    {
+      "id": "N2_localhost_named",
+      "failed": [
+        "PhoneReachTests.testAnIPhoneOffTheTailnetIsNamedByItsDNSLabelNeverLocalhost"
+      ],
+      "info": "272"
+    },
+    {
+      "id": "N3_host_before_dns",
+      "failed": [
+        "PhoneReachTests.testAnIPhoneOffTheTailnetIsNamedByItsDNSLabelNeverLocalhost"
+      ],
+      "info": "272"
+    },
+    {
+      "id": "N4_unnamed_phone_said_as_device",
+      "failed": [
+        "PhoneReachTests.testAnIPhoneOffTheTailnetIsNamedByItsDNSLabelNeverLocalhost",
+        "PhoneReachTests.testTheDNSLabelIsTheFirstLabelWithoutTheTrailingDot"
+      ],
+      "info": "272"
+    },
+    {
+      "id": "N5_opening_left_lowercase",
+      "failed": [
+        "CrateRunnerTests.testAnEnvelopeOnStdoutIsDecoded",
+        "PhoneReachTests.testAnIPhoneOffTheTailnetIsNamedByItsDNSLabelNeverLocalhost",
+        "PhoneReachTests.testTheDNSLabelIsTheFirstLabelWithoutTheTrailingDot"
+      ],
+      "info": "272"
+    },
+    {
+      "id": "N6_any_name_capitalised",
+      "failed": [
+        "PhoneReachTests.testAPhoneAwayFourDaysWithItsPeerOfflineSaysHowToReconnect",
+        "PhoneReachTests.testAnIPhoneOffTheTailnetIsNamedByItsDNSLabelNeverLocalhost",
+        "PhoneReachTests.testTheDNSLabelIsTheFirstLabelWithoutTheTrailingDot",
+        "PhoneReachTests.testTwoPhonesOfflineAreEachNamedAndNoneGuessed"
+      ],
+      "info": "272"
+    }
+  ]
+}
