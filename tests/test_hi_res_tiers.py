@@ -782,6 +782,11 @@ def _short(argv):
     return [*argv[:-1], "-t", "1.2", argv[-1]]
 
 
+def _fifty_ms_short(argv):
+    """2.45 s of a 2.5 s file: past the millisecond, inside a looser tenth of a second."""
+    return [*argv[:-1], "-t", "2.45", argv[-1]]
+
+
 def _sixteen(argv):
     at = argv.index("-sample_fmt")
     return [*argv[:at], "-sample_fmt", "s16", *argv[at + 4:]]
@@ -790,8 +795,9 @@ def _sixteen(argv):
 @pytest.mark.parametrize(("change", "said"), [
     (_rate, "reads at 88200 Hz, not 96000"),
     (_short, "ms longer or shorter"),
+    (_fifty_ms_short, "50.0 ms longer or shorter"),
     (_sixteen, "is 16 bit, not 24"),
-], ids=["rate", "length", "bits"])
+], ids=["rate", "length", "fifty-ms", "bits"])
 def test_a_conversion_that_does_not_read_back_as_asked_is_discarded(tmp_path, change, said):
     staged = tagged_flac(tmp_path / "staging" / "Master.flac", 192000)
     before = staged.read_bytes()
