@@ -98,16 +98,18 @@ public enum SyncEnding: Equatable, Sendable {
     /// Stopped at the backup acknowledgment the landing reads, the pass to
     /// continue once it is minted, and the steps that say how.
     case atAcknowledgment(summary: String, steps: [String], passRun: String?)
-    /// Ended with nothing to land, at the step named.
-    case nothingToLand(step: String?)
+    /// Ended with nothing to land, at the step named, with each failing or
+    /// warning check row and each warning the envelope carried (R-2380).
+    case nothingToLand(step: String?, warnings: [String] = [])
     /// Several earlier passes hold open jobs; each is named.
     case openPasses([String])
     /// Stopped for a person at another step, another step's gate among them,
     /// with what it says to do and the pass to continue after.
     case waiting(stoppedAt: String?, summary: String, steps: [String], passRun: String?)
     /// Refused or failed, with the cause's message and its steps, and the
-    /// pass to continue when the steps say to continue it.
-    case refused(message: String, steps: [String], status: Int32, passRun: String?)
+    /// pass to continue when the steps say to continue it. `reason` is the
+    /// cause's, or the first in its chain the app has words for (U1082).
+    case refused(message: String, steps: [String], status: Int32, passRun: String?, reason: String = "")
     /// No envelope, or none that says the pass succeeded: never a success.
     case failed(String)
 
@@ -170,7 +172,7 @@ public enum SyncEnding: Equatable, Sendable {
                 stoppedAt: stoppedAt, summary: pending.summary, steps: pending.steps, passRun: passRun)
         }
         if envelope.outcome.succeeded && status == 0 && envelope.cause == nil {
-            return .nothingToLand(step: stoppedAt)
+            return .nothingToLand(step: stoppedAt, warnings: warned(envelope))
         }
         if let cause = envelope.cause, !envelope.outcome.succeeded {
             var steps = cause.remediation.steps
@@ -185,11 +187,26 @@ public enum SyncEnding: Equatable, Sendable {
             } ?? false
             return .refused(
                 message: cause.message, steps: steps, status: status,
-                passRun: continues ? passRun : nil)
+                passRun: continues ? passRun : nil, reason: SyncWords.reason(cause))
         }
         return .failed(
             "crate sync land ended \(envelope.outcome.rawValue) with status \(status), which this app"
                 + " does not read as a finished pass" + last + StatusFailure.said(stderr))
+    }
+
+    /// Each check row that failed or warned, as `title: detail`, then each
+    /// warning's message: what a no_op pass must not hide (R-2380).
+    static func warned(_ envelope: Envelope) -> [String] {
+        let rows = envelope.data["checks"]?.arrayValue ?? []
+        let failing = rows.compactMap { row -> String? in
+            guard let status = row["status"]?.stringValue, status == "fail" || status == "warn" else { return nil }
+            let title = row["title"]?.stringValue ?? row["key"]?.stringValue ?? "a check"
+            return row["detail"]?.stringValue.map { "\(title): \($0)" } ?? title
+        }
+        let warnings = envelope.warnings.compactMap { warning in
+            warning["message"]?.stringValue ?? warning["code"]?.stringValue
+        }
+        return failing + warnings
     }
 
     /// The pass this ending leaves to be continued by the next Sync: one
@@ -199,7 +216,7 @@ public enum SyncEnding: Equatable, Sendable {
     public var passToContinue: String? {
         switch self {
         case .atAcknowledgment(_, _, let passRun), .waiting(_, _, _, let passRun),
-            .refused(_, _, _, let passRun):
+            .refused(_, _, _, let passRun, _):
             return passRun
         default:
             return nil
@@ -222,11 +239,11 @@ public enum SyncEnding: Equatable, Sendable {
                 MenuLine(.heading, "Sync stopped at the backup acknowledgment"),
                 MenuLine(.item, summary),
             ] + steps.map { MenuLine(.item, $0) }
-        case .nothingToLand(let step):
+        case .nothingToLand(let step, let warnings):
             return [
                 MenuLine(.heading, "Sync found nothing to land"),
                 MenuLine(.item, "the pass ended at its \(step ?? "last") step"),
-            ]
+            ] + warnings.map { MenuLine(.problem, $0) }
         case .openPasses(let runs):
             return [MenuLine(.heading, "Sync stopped: several earlier passes are open")]
                 + runs.map { MenuLine(.item, "pass \($0)") }
@@ -234,7 +251,7 @@ public enum SyncEnding: Equatable, Sendable {
             return [MenuLine(.heading, "Sync stopped at \(stoppedAt ?? "a step") for a person"),
                     MenuLine(.item, summary)]
                 + steps.map { MenuLine(.item, $0) }
-        case .refused(let message, let steps, let status, _):
+        case .refused(let message, let steps, let status, _, _):
             return [MenuLine(.problem, "Sync was refused (exit \(status)): \(message)")]
                 + steps.map { MenuLine(.item, $0) }
         case .failed(let message):

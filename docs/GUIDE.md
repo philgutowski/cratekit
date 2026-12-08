@@ -345,7 +345,9 @@ same reading.
 Its menu is short and in plain words (U1041). The first line is a verdict:
 `All good`, or `Needs you:` and the counts of what waits on a person (problems,
 swipes a person applies or that wait on rekordbox or a backup, approvals, a
-backup due), with `Working: a job is running` while one runs. Under it are at
+backup due, a sync that stopped), with `Working: syncing, step 3 of 12` while
+the app's own pass runs, `Working: a backup is running` while the glance names
+a backup job, and `Working: a job is running` for any other. Under it are at
 most three actions, most urgent first, each ending in `...` because it opens
 a window: `Review 48 swipes...`, `Landing approval (started 2 h ago)...`.
 The swipe action names every blocker the engine reads now in one title
@@ -438,15 +440,33 @@ Its **Sync** item runs a sync pass, the one verb a person would type: `crate
 continue when the night record waits at the backup acknowledgment, or else
 when the app's own last pass stopped at the acknowledgment or at an earlier
 step's gate, or failed at a step whose steps say to continue it, so a pass
-already begun is continued (U967). While the pass runs the menu shows `step N
-of M, name` and the counts of the job the step drives; a line of progress it
-cannot read is counted, never shown as a step. The pass ends on its envelope:
+already begun is continued (U967). Its tooltip, and a sentence beside it in
+the window, say what a sync does: it downloads what is new in the account,
+tags and prepares it, and adds nothing to rekordbox until you approve the
+landing. While the pass runs the Sync item reads `Sync: step 5 of 12,
+downloading, 2 of 14`, a plain word for each of the twelve steps (U1082; a
+step the app does not know reads `Sync: step 5 of 12`) and the counts of the
+job the step drives, and the window's progress says the same; a line of
+progress it cannot read is counted, never shown as a step. The pass ends on its envelope:
 stopped at the landing gate with the run waiting there and the rehearsal's
 verdict when the pass names one, stopped at the backup acknowledgment or at
 another step's gate, each with the steps the pass names, nothing to land, several earlier passes open with each named, or refused or failed
 with the cause's message and its steps; a `crate` that exits without an
 envelope is a failure with its exit status and its last event, never a
 success. Status is read again when it ends, so the glance shows what waits.
+Once it ends, a line under the Sync item says how, with a relative time, until
+the next pass starts, and opens the window at Sync and night pass: `Last sync:
+nothing new, 5 min ago`, `Last sync: waiting for your approval`, `Last sync:
+stopped, rekordbox is open`, `Last sync: failed`. A pass that ends with
+nothing to land but a failing check row or a warning says `Last sync: nothing
+landed, 2 warnings`, never nothing new (R-2380). A pass refused, failed or
+stopped on several earlier passes left open counts under Needs you as `a
+stopped sync`, with Show why the sync stopped... . In the window the ending
+opens with a plain sentence and its one step: for rekordbox open, a backup
+too old, the library drive away or another pass holding the staging lock,
+words keyed on the cause's reason; a stop at the landing says to open the
+Landing approval. The exit status, the ids and the engine's own steps are
+under a Details disclosure in that section, closed until opened.
 Sync is greyed out, its item saying in words what it waits for, while the glance shows a
 running job, a waiting gate, rekordbox open or unknown, a backup five days
 old or more, or before status has been read; `crate`'s own refusals stay the
@@ -508,6 +528,20 @@ It holds back while a job runs, while the app's own pass runs, or while
 rekordbox or the jobs cannot be read. The window says what that run came to, and
 status is read again when it ends. Notifications need the bundled app; a `swift
 run` posts none.
+
+The app also notifies, once each, what is new between two readings (U1082):
+a pass it started ends (`Cratekit: sync finished, nothing new`, `Cratekit:
+the sync is waiting for your approval`, `Cratekit: the sync stopped` with the
+plain cause), an approval that was not in the last reading appears, such as
+a landing the night pass left (`Cratekit: Landing approval is waiting`), and
+the night pass newly reads stopped or refused (`Cratekit: the night pass
+stopped`). Each is removed once it no longer holds: the next pass starting,
+the approval or the pass's landing answered, the night pass no longer
+stopped; a pass stopped at another step's gate keeps its notice until the
+next pass starts. The first reading after
+launch posts nothing, since the badge already says it, an approval the app's
+own review opened is not news, and a source the glance could not read posts
+and clears nothing.
 
 Answers that wait on a person, the glance's `needs_person` (a genre, vocals or
 energy answer, the setting off, or the last unattended run waiting on anything
