@@ -4,6 +4,7 @@ What the native medium adds and must never write; the bridge keeps ``test_intake
 
 from __future__ import annotations
 
+import json
 import shutil
 import sqlite3
 from contextlib import closing, contextmanager
@@ -1162,6 +1163,25 @@ def test_a_hand_dropped_192_khz_flac_is_converted_to_96_khz_and_lands_with_its_b
     assert FLAC(original).info.sample_rate == 192000
     assert not list(_music(cfg).rglob(f"*{convert.ORIGINALS_DIRNAME}*"))
     assert acted["data"]["totals"]["added"] == 2
+
+
+def test_a_refusal_after_the_conversion_names_it(one_staged, tmp_path):
+    """U1077, round two: the conversion is said on a refusal that follows it."""
+    from cratekit.intake import convert
+
+    cfg = one_staged
+    (tmp_path / "hi").mkdir()
+    _stage(cfg, synth_container(tmp_path / "hi", ".flac", rate=192000), "Master.flac")
+    code, envelope = drive([*_land(), "--export", str(tmp_path / "unused.xml")])
+    assert code != int(ExitCode.OK), envelope
+    message = envelope["cause"]["message"]
+    assert "drop --export" in message
+    assert "before this, in staging: Master.flac was converted from 192 kHz to 96 kHz" in message
+    assert envelope["cause"]["detail"]["converted"]["converted"][0]["to_rate"] == 96000
+    records = list(config.state_path(land_cli.CONVERSIONS_KEY).iterdir())
+    (record,) = [json.loads(one.read_text()) for one in records]
+    assert record["converted"][0]["file"] == "Master.flac"
+    assert (_staging(cfg) / convert.ORIGINALS_DIRNAME / "Master.flac").is_file()
 
 
 def test_a_file_that_cannot_be_converted_is_held_while_the_batch_lands(one_staged):

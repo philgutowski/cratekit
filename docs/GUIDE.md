@@ -1221,17 +1221,22 @@ a download that arrived at a rate its stream did not report. Before it plans,
 `intake land` converts each such staged FLAC, WAV or AIFF file in place, 24
 bit, to the highest of those rates below its own (96 kHz from 176.4 or 192, 48
 from 88.2) or to 44.1 kHz when it is below that, keeping its container, every
-tag and picture, and its length to a millisecond, and writing no tempo. The
+tag and picture (a WAV's RIFF INFO list and an AIFF's text chunks byte for
+byte), and its length to a millisecond, and writing no tempo. The
 original moves to `converted originals` in the staging folder, never into the
 library, and the run's record (`landing_conversions` in the installation's
 state folder) names both rates; the landing and the sync pass name each file
-in an `intake-converted` warning. A file that cannot be converted, an ALAC
-`.m4a`, a file whose rate cannot be read, a failed conversion or no ffmpeg, is
+in an `intake-converted` warning, and a refusal that follows the conversion
+names it too. A file that cannot be converted, an ALAC
+`.m4a`, a file whose rate cannot be read, one carrying what a conversion could
+not keep (a cue list, a broadcast extension, a FLAC's leading ID3 tag), a
+failed conversion or no ffmpeg, is
 left as it was with an `intake-not-converted` warning saying why, held in
 staging with the remedy, and the rest of the batch lands; on the database
 native medium it is in the plan the gate shows. A file at 44.1, 48 or 96 kHz,
 an MP3 or an AAC `.m4a` is never touched. `intake file` converts nothing,
-since its file already sits in the library, and refuses such a file. `crate
+since its file already sits in the library, and refuses such a file on either
+medium. `crate
 doctor`'s `library.sample_rates` line names every collection row already
 stored at such a rate, by title and path, read off a copy of the database (an
 `.m4a` row is read as ALAC, since a row does not say its codec).
@@ -1288,7 +1293,9 @@ analyze adopt` after the visit. Neither is a warning.
 
 - `--rehearse` copies the database and library state to a scratch folder,
   applies the landing to the copy over clones of the staged files, reports the
-  digest and removes the folder. Nothing live changes. The live landing's
+  digest and removes the folder. Nothing in the library or the database
+  changes; a staged file rekordbox cannot export is converted in staging
+  first, as every landing does, so the live landing plans the same file. The live landing's
   gate then carries `rehearsal_verdict` on the newest rehearsal of the same
   folder and batch: `equal` when the digests are; `differs-in-paths` when
   every differing line is a path the scratch area stands for (the staging

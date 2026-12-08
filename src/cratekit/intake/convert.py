@@ -10,8 +10,12 @@ to the highest exportable rate below its own (96 kHz from 176.4 or 192, 48 from
 eleven library files of 2026-12-07.
 
 The container is kept: a FLAC stays FLAC, a WAV a WAV, an AIFF an AIFF, so the
-tag block is copied whole, every tag and picture, and read back equal. ALAC is
-not converted. The converted file must read at the new rate, 24 bit, within a
+tag block is copied whole, every tag and picture, and read back equal. A WAV's
+RIFF INFO list and an AIFF's text chunks, which say nothing of the rate, are
+carried byte for byte and compared. A file carrying anything else (a chunk that
+counts samples, such as a cue list or a broadcast extension, a FLAC's leading
+ID3 tag or cue sheet, any chunk or block not on the lists below) is not
+converted, since nothing could carry it whole; nor is ALAC. The converted file must read at the new rate, 24 bit, within a
 millisecond of the original's length and with the original's tags, or it is
 discarded. Only then does the original move to ``converted originals`` beside
 the staged files, never into the library, and the converted file take its name.
@@ -46,6 +50,30 @@ ENCODERS: dict[str, tuple[str, ...]] = {
     ".aif": ("-c:a", "pcm_s24be"),
     ".aiff": ("-c:a", "pcm_s24be"),
 }
+
+#: The chunks of a WAV or AIFF the encoder and the ID3 copy rewrite: the format,
+#: the audio, padding, and the one ID3 tag mutagen copies.
+REWRITTEN_CHUNKS: dict[str, frozenset[bytes]] = {
+    ".wav": frozenset({b"fmt ", b"data", b"fact", b"id3 ", b"ID3 ", b"JUNK", b"PAD "}),
+    ".aif": frozenset({b"COMM", b"SSND", b"FVER", b"ID3 ", b"id3 "}),
+    ".aiff": frozenset({b"COMM", b"SSND", b"FVER", b"ID3 ", b"id3 "}),
+}
+
+#: The text chunks copied byte for byte, since none counts samples: a WAV's
+#: ``LIST`` of form ``INFO``, an AIFF's name, author, copyright and annotations.
+TEXT_CHUNKS: dict[str, frozenset[bytes]] = {
+    ".wav": frozenset({b"LIST"}),
+    ".aif": frozenset({b"NAME", b"AUTH", b"(c) ", b"ANNO"}),
+    ".aiff": frozenset({b"NAME", b"AUTH", b"(c) ", b"ANNO"}),
+}
+
+#: The one ``LIST`` form a WAV conversion carries; ``adtl`` names cue points.
+INFO_FORM = b"INFO"
+
+#: The FLAC metadata blocks a conversion carries: stream info, padding, the seek
+#: table, the Vorbis comments and the pictures. An application block or a cue
+#: sheet is refused.
+CARRIED_FLAC_BLOCKS: frozenset[int] = frozenset({0, 1, 3, 4, 6})
 
 #: The bit depth every converted file is written at.
 BITS = 24
@@ -198,6 +226,12 @@ def _convert(item: Path, rate: int, *, runner: Runner, resolve: Callable[[str], 
             f"a {suffix} file is not converted here, since its tags could not be carried "
             f"whole; convert it to 44.1, 48 or 96 kHz by hand"
         )
+    uncarried = _uncarried(item)
+    if uncarried is not None:
+        raise _NotConverted(
+            f"it carries {uncarried}, which a conversion here would lose; convert it to "
+            f"44.1, 48 or 96 kHz by hand, keeping its tags"
+        )
     try:
         ffmpeg = resolve("ffmpeg")
     except binaries.BinaryNotFound as exc:
@@ -214,6 +248,7 @@ def _convert(item: Path, rate: int, *, runner: Runner, resolve: Callable[[str], 
         )
     try:
         _encode(ffmpeg, item, scratch, to_rate, encoder, runner=runner)
+        _copy_text_chunks(item, scratch)
         _copy_tags(item, scratch)
         _verify(item, scratch, to_rate)
         config.mkdir_mounted(originals)
@@ -229,6 +264,74 @@ def _convert(item: Path, rate: int, *, runner: Runner, resolve: Callable[[str], 
             os.replace(kept, item)
         raise _NotConverted(f"the conversion failed ({type(exc).__name__}: {exc})") from exc
     return Converted(name=item.name, from_rate=rate, to_rate=to_rate, original=kept)
+
+
+def _chunks(path: Path) -> list[bytes] | None:
+    """Each top level chunk of a RIFF or AIFF file, header and padding included.
+
+    None when the file is neither, or a chunk runs past its end.
+    """
+    big = path.suffix.lower() in (".aif", ".aiff")
+    data = path.read_bytes()
+    if data[:4] != (b"FORM" if big else b"RIFF"):
+        return None
+    found: list[bytes] = []
+    at = 12
+    while at + 8 <= len(data):
+        size = int.from_bytes(data[at + 4:at + 8], "big" if big else "little")
+        end = at + 8 + size + (size & 1)
+        if at + 8 + size > len(data):
+            return None
+        found.append(data[at:min(end, len(data))])
+        at = end
+    return found
+
+
+def _text_chunks(path: Path) -> list[bytes]:
+    """The chunks :func:`_copy_text_chunks` carries, whole, in order."""
+    carried = TEXT_CHUNKS.get(path.suffix.lower(), frozenset())
+    return [chunk for chunk in (_chunks(path) or ()) if chunk[:4] in carried]
+
+
+def _uncarried(item: Path) -> str | None:
+    """What ``item`` carries that a conversion would lose, in words, else None."""
+    suffix = item.suffix.lower()
+    if suffix == ".flac":
+        from mutagen.flac import FLAC  # noqa: PLC0415 - as ``core/tags.py`` imports it
+
+        with item.open("rb") as handle:
+            if handle.read(3) == b"ID3":
+                return "an ID3 tag before its FLAC stream"
+        blocks = {block.code for block in FLAC(str(item)).metadata_blocks}
+        extra = sorted(blocks - CARRIED_FLAC_BLOCKS)
+        return f"FLAC metadata block type {extra}" if extra else None
+    chunks = _chunks(item)
+    if chunks is None:
+        return "a container this conversion cannot read whole"
+    known = REWRITTEN_CHUNKS[suffix] | TEXT_CHUNKS[suffix]
+    extra = sorted(
+        {
+            chunk[:4] for chunk in chunks
+            if chunk[:4] not in known or (chunk[:4] == b"LIST" and chunk[8:12] != INFO_FORM)
+        }
+    )
+    names = ", ".join(repr(chunk.decode("latin-1")) for chunk in extra)
+    return f"the {names} chunk{'s' if len(extra) > 1 else ''}" if extra else None
+
+
+def _copy_text_chunks(source: Path, target: Path) -> None:
+    """Append the source's text chunks to the converted file, its size made whole."""
+    carried = _text_chunks(source)
+    if not carried:
+        return
+    big = source.suffix.lower() in (".aif", ".aiff")
+    with target.open("r+b") as handle:
+        handle.seek(0, os.SEEK_END)
+        for chunk in carried:
+            handle.write(chunk)
+        total = handle.tell()
+        handle.seek(4)
+        handle.write((total - 8).to_bytes(4, "big" if big else "little"))
 
 
 def _encode(
@@ -315,10 +418,13 @@ def _verify(source: Path, target: Path, rate: int) -> None:
         )
     if _tag_list(converted) != _tag_list(original):
         raise _NotConverted("the converted file's tags did not read back as the original's")
+    if _text_chunks(target) != _text_chunks(source):
+        raise _NotConverted("the converted file's text chunks did not read back as the original's")
 
 
 __all__ = [
-    "BITS", "CONVERTED_WARNING", "ENCODERS", "LENGTH_TOLERANCE_S", "NOT_CONVERTED_WARNING",
+    "BITS", "CARRIED_FLAC_BLOCKS", "CONVERTED_WARNING", "ENCODERS", "INFO_FORM",
+    "REWRITTEN_CHUNKS", "TEXT_CHUNKS", "LENGTH_TOLERANCE_S", "NOT_CONVERTED_WARNING",
     "ORIGINALS_DIRNAME", "RESAMPLER", "TIMEOUT_S", "Conversions", "Converted", "NotConverted",
     "convert_folder", "target_rate",
 ]

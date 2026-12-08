@@ -325,6 +325,30 @@ def _held(key: str, refusal: Callable[[str, Path], CratekitError]) -> Iterator[P
 
 
 @contextmanager
+def conversion_lock(folder: Path) -> Iterator[Path]:
+    """Hold the one conversion per staging folder lock, or refuse without waiting (U1077).
+
+    Two landings of one folder would each convert a file and move its original
+    to the same kept name, the second over the first.
+    """
+    resolved = str(folder.resolve())
+
+    def refusal(who: str, held: Path) -> CratekitError:
+        return refuse(
+            "job-driver-held",
+            f"another landing is converting the files in {folder} ({who}), so "
+            f"nothing was converted or moved",
+            steps=("wait for that landing to finish, then run this one again",),
+            retryable=True,
+            origin=_ORIGIN,
+            detail={"folder": resolved, "lock": str(held), "holder": who},
+        )
+
+    with _held(lock_key("conversion\0" + resolved), refusal) as path:
+        yield path
+
+
+@contextmanager
 def batch_lock(batch: str) -> Iterator[Path]:
     """Hold the one landing per batch name lock, or refuse without waiting (R-432).
 

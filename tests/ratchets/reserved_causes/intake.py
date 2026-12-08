@@ -193,7 +193,7 @@ KEBAB_LITERALS = {
     # 2026-12-08, U1077: intake file refuses a file at a rate rekordbox will not export.
     'intake/pipeline.py': ['intake-list-unusable', 'lossy-refused'],
     # 2026-12-08, U1077: the warnings a landing names a conversion and a failed one under.
-    'intake/convert.py': ['intake-converted', 'intake-not-converted'],
+    'intake/convert.py': ['intake-converted', 'intake-not-converted', 'latin-1'],
     'intake/recognize.py': ['intake-recognition-unready'],
     # U166, 2026-10-28: the INBOX / Analyze clear, its engine and its verb.
     'intake/analyzed.py': ['decision-stale', 'inbox-analyzed', 'session-committed-unverified'],

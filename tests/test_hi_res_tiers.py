@@ -724,3 +724,114 @@ def test_the_survey_names_each_stored_row_rekordbox_would_refuse():
     )
     assert stored.held == (("Hi", "/m/hi.flac", 192000), ("Odd", "/m/odd.aiff", 88200))
     assert stored.scanned == 6 and stored.unread == 2
+
+
+# Round two: what a conversion carries, and what its read back refuses
+
+
+def test_a_wavs_riff_info_and_an_aiffs_text_chunks_are_carried_byte_for_byte(tmp_path):
+    staged = tmp_path / "staging"
+    tone(staged / "Info.wav", 192000, codec=("-metadata", "comment=hello", "-metadata",
+                                            "copyright=me", *WAV_24))
+    tone(staged / "Text.aiff", 192000, codec=("-metadata", "title=T", "-metadata",
+                                             "comment=A", "-c:a", "pcm_s24be"))
+    before = {name: convert._text_chunks(staged / name) for name in ("Info.wav", "Text.aiff")}
+    assert all(before.values())
+
+    done = convert.convert_folder(staged, staging_cfg(tmp_path))
+
+    assert sorted(one.name for one in done.converted) == ["Info.wav", "Text.aiff"]
+    for name, chunks in before.items():
+        assert convert._text_chunks(staged / name) == chunks
+        assert export_rates.file_rate(staged / name) == 96000
+
+
+@pytest.mark.parametrize(("name", "codec", "said"), [
+    ("Bext.wav", ("-write_bext", "1", "-metadata", "description=d", *WAV_24), "'bext'"),
+    ("Lead.flac", FLAC_24, "an ID3 tag before its FLAC stream"),
+])
+def test_a_file_carrying_what_a_conversion_would_lose_is_left_and_said(
+    tmp_path, name, codec, said
+):
+    staged = tone(tmp_path / "staging" / name, 192000, codec=codec)
+    if name == "Lead.flac":
+        staged.write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00" + staged.read_bytes())
+    before = staged.read_bytes()
+    (left,) = convert.convert_folder(staged.parent, staging_cfg(tmp_path)).failed
+    assert said in left.why and "would lose" in left.why
+    assert staged.read_bytes() == before
+
+
+class Rewriting:
+    """A real ffmpeg run with one argument changed, as an encoder that misbehaves."""
+
+    def __init__(self, change) -> None:
+        self.change = change
+
+    def __call__(self, argv):
+        return convert._run(self.change(list(argv)))
+
+
+def _rate(argv):
+    at = argv.index("-ar")
+    argv[at + 1] = "88200"
+    return argv
+
+
+def _short(argv):
+    return [*argv[:-1], "-t", "1.2", argv[-1]]
+
+
+def _sixteen(argv):
+    at = argv.index("-sample_fmt")
+    return [*argv[:at], "-sample_fmt", "s16", *argv[at + 4:]]
+
+
+@pytest.mark.parametrize(("change", "said"), [
+    (_rate, "reads at 88200 Hz, not 96000"),
+    (_short, "ms longer or shorter"),
+    (_sixteen, "is 16 bit, not 24"),
+], ids=["rate", "length", "bits"])
+def test_a_conversion_that_does_not_read_back_as_asked_is_discarded(tmp_path, change, said):
+    staged = tagged_flac(tmp_path / "staging" / "Master.flac", 192000)
+    before = staged.read_bytes()
+    done = convert.convert_folder(staged.parent, staging_cfg(tmp_path), runner=Rewriting(change))
+    (left,) = done.failed
+    assert said in left.why
+    assert staged.read_bytes() == before
+    assert sorted(p.name for p in staged.parent.iterdir()) == ["Master.flac"]
+
+
+def test_the_resampler_is_the_filter_of_the_conversion_by_hand(tmp_path):
+    seen = []
+
+    def watching(argv):
+        seen.append(list(argv))
+        return convert._run(argv)
+
+    staged = tone(tmp_path / "staging" / "Master.flac", 192000, codec=FLAC_24)
+    convert.convert_folder(staged.parent, staging_cfg(tmp_path), runner=watching)
+    (argv,) = seen
+    assert argv[argv.index("-af") + 1] == (
+        "aresample=filter_size=256:phase_shift=20:cutoff=0.97:dither_method=triangular"
+    )
+    assert argv[argv.index("-map_metadata") + 1] == "-1"
+
+
+def test_an_original_put_aside_comes_back_when_the_last_step_fails(tmp_path, monkeypatch):
+    staged = tone(tmp_path / "staging" / "Master.flac", 192000, codec=FLAC_24)
+    before = staged.read_bytes()
+    real = convert.os.replace
+    calls = []
+
+    def second_fails(src, dst):
+        calls.append((src, dst))
+        if len(calls) == 2:
+            raise OSError("the disk said no")
+        return real(src, dst)
+
+    monkeypatch.setattr(convert.os, "replace", second_fails)
+    (left,) = convert.convert_folder(staged.parent, staging_cfg(tmp_path)).failed
+    monkeypatch.setattr(convert.os, "replace", real)
+    assert "the disk said no" in left.why
+    assert staged.read_bytes() == before

@@ -19,10 +19,13 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable
 
 from cratekit.cli.output import Envelope, approving_actor
+from cratekit.core import cause as cause_module
 from cratekit.core import config, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
 from cratekit.core.exit_codes import ExitCode
@@ -214,9 +217,11 @@ _ARGUMENTS: tuple[tuple[str, dict[str, Any], str], ...] = (
      "rehearse the landing instead of asking to apply it: copy the database "
      "and the library state to a scratch area of this run's own, apply the "
      "landing there over clones of the staged files, read the copy back, "
-     "report the plan's digest, and remove the area; nothing live is "
-     "written or moved, and the live landing then says whether its plan "
-     "equals this rehearsal's (database native intake trees only)"),
+     "report the plan's digest, and remove the area; nothing in the library "
+     "or the database is written or moved (a staged file rekordbox cannot "
+     "export is converted in staging first, as every landing does), and the "
+     "live landing then says whether its plan equals this rehearsal's "
+     "(database native intake trees only)"),
     ("--land-only", {"action": "store_true"},
      "land the files and write their rows without filing them into the "
      "library tree afterwards; by default a database native landing shows "
@@ -529,11 +534,6 @@ def intake_land(ctx) -> Envelope:
         )
     )
     stem = intake_stem(pass_name=pass_name, name=ctx.args.name, run_id=ctx.run.run_id)
-    # THE LAST RESORT, BEFORE THE PLAN (U1077): a staged file rekordbox cannot
-    # export is converted in staging, so the plan, the gate and a rehearsal all
-    # read the file that lands. What it did is recorded and said on every answer.
-    converted = convert.convert_folder(folder, cfg)
-    record_conversions(ctx.run.run_id, converted)
     planned = _planned(folder, cfg, batch)
     target = landing.target_dir(cfg, batch)
     # WHICH ACCOUNT PLAYLIST ASKED FOR EACH FILE (U113), before the gate, so
@@ -580,107 +580,118 @@ def intake_land(ctx) -> Envelope:
             "database; drop --rehearse, nothing was copied",
             {"tree_id": declared.intake.id if declared is not None else None},
         )
-    if medium.native:
-        # WHICH FILES ARE HEARTS (U120), and which hearts the library already
-        # held (U146), on the native medium alone, since the bridge places none.
-        hearted = account_playlists.hearted(cfg, pass_name, planned.items)
-        owned = account_playlists.owned_hearts(cfg, pass_name)
+    # THE LAST RESORT, AFTER THE ARGUMENTS AND BEFORE THE PLAN (U1077): a staged
+    # file rekordbox cannot export is converted in staging, so the plan, the gate
+    # and a rehearsal all read the file that lands. One run converts a folder at
+    # a time; what it did is recorded, and said on every answer, a refusal too.
+    with landing.conversion_lock(folder):
+        converted = convert.convert_folder(folder, cfg)
+    record_conversions(ctx.run.run_id, converted)
+    if converted.converted:
+        # Same names, new bytes: the plan is the converted folder's.
+        planned = _planned(folder, cfg, batch)
+    with naming_conversions(converted):
+        if medium.native:
+            # WHICH FILES ARE HEARTS (U120), and which hearts the library already
+            # held (U146), on the native medium alone, since the bridge places none.
+            hearted = account_playlists.hearted(cfg, pass_name, planned.items)
+            owned = account_playlists.owned_hearts(cfg, pass_name)
+            return noted(
+                _land_native(
+                    ctx, cfg, planned, medium=medium, owned=owned, rehearse=rehearse,
+                    manifest=manifest, label=label, label_from_tags=label_from_tags, claims=claims,
+                    hearted=hearted, converted=converted,
+                ),
+                converted,
+            )
+        if ctx.args.export is None and declared is not None:
+            raise refuse(
+                "library-export-unusable",
+                f"the intake tree {declared.intake.id!r} is on the xml bridge, so a "
+                f"landing splices the batch into a Fresh Export and --export has to name "
+                f"one; nothing was moved",
+                remedy=Remedy.FIX_COMMAND_LINE,
+                steps=(
+                    "export the collection from rekordbox and pass that file as --export",
+                    f"or run crate tree cutover {declared.intake.id} --export with it, after "
+                    f"which a landing adds the files to the collection directly",
+                ),
+                origin=_ORIGIN,
+                detail={"tree_id": declared.intake.id},
+            )
+        # With no export and no library, the preflight refuses on the library first.
+        export = (
+            Path(ctx.args.export)
+            if ctx.args.export is not None
+            else Path(cfg.library.root) / "collection.xml"
+        )
+        destination = intake_file(cfg, stem)
+        split = _xml_split(cfg, claims, export, batch=batch, declared=declared, registry=registry)
+        # EACH OWNED TRACK FOUND IN THE EXPORT BEFORE THE GATE (U128), so the digest
+        # covers what the intake file will hold.
+        split, emptied = landing.owned_in_export(cfg, split, export)
+        # THE ENGINE'S PRE-MOVE CHECKS BEFORE THE GATE TOO (R-677): a plan that
+        # could never run is said before anybody answers it. Only when something
+        # would move, since a plan of nothing splices nothing.
+        unusable: CratekitError | None = None
+        if planned.items:
+            try:
+                landing.preflight(
+                    planned, cfg=cfg, export=export, destination=destination,
+                    label_rows=manifest.rows if manifest is not None else (),
+                    names=[claimed.name for claimed in split],
+                )
+            except CratekitError as exc:
+                unusable = exc
+        facts = {"target": target, "destination": destination, "manifest": manifest, "split": split}
+        payload = _payload(planned, export=export, emptied=emptied, **facts)
+        spec = gate_named(ctx.entry, XML_GATE)
+        try:
+            option = ctx.gate.require(
+                spec, digest=payload["digest"],
+                context=shown_converted(
+                    _shown(planned, cfg=cfg, emptied=len(emptied), **facts), converted
+                ),
+            )
+        except CratekitError as exc:
+            # THE REFUSAL TAKES THE PLACE OF AN UNANSWERED GATE ONLY: an answer
+            # already given is honoured, an abort ends in nothing done and an apply
+            # reaches the engine, which checks again. Read off the remedy because
+            # this layer cannot import the gate's own class.
+            if unusable is not None and exc.cause.remediation.remedy is Remedy.ANSWER_DECISION:
+                raise unusable from None
+            raise
+        if option != "apply" or not planned.items:
+            return noted(ctx.envelope(data=payload, outcome=Outcome.NO_OP), converted)
+        # The engine lists the folder again and refuses a fingerprint that moved.
+        # ONE LANDING PER BATCH NAME AND PER INTAKE FILE, held across the apply
+        # (R-432, U110): the engine checks a target free and then renames over it,
+        # and the file is named for the pass while the batch is named for the date.
+        with landing.batch_lock(batch), landing.intake_lock(stem):
+            if ctx.args.name is None:
+                _still_free(cfg, batch)
+            landed = landing.apply(
+                planned, cfg=cfg, export=export, destination=destination,
+                manifest=manifest.path if manifest is not None else None,
+                manifest_digest=manifest.digest if manifest is not None else None,
+                split=split, pass_name=pass_name,
+            )
         return noted(
-            _land_native(
-                ctx, cfg, planned, medium=medium, owned=owned, rehearse=rehearse,
-                manifest=manifest, label=label, label_from_tags=label_from_tags, claims=claims,
-                hearted=hearted, converted=converted,
+            ctx.envelope(
+                data=_reported(payload, landed),
+                outcome=Outcome.PENDING,
+                code=ExitCode.PENDING_HUMAN,
+                pending=ingest.persisted_pending(cfg, landed.placed),
+                warnings=[
+                    *(
+                        {"code": entry.reason, "message": entry.sentence}
+                        for entry in (*landed.refused, *landed.unlabelled)
+                    ),
+                    *account_playlists.left_warning((*emptied, *landed.left)),
+                ],
             ),
             converted,
         )
-    if ctx.args.export is None and declared is not None:
-        raise refuse(
-            "library-export-unusable",
-            f"the intake tree {declared.intake.id!r} is on the xml bridge, so a "
-            f"landing splices the batch into a Fresh Export and --export has to name "
-            f"one; nothing was moved",
-            remedy=Remedy.FIX_COMMAND_LINE,
-            steps=(
-                "export the collection from rekordbox and pass that file as --export",
-                f"or run crate tree cutover {declared.intake.id} --export with it, after "
-                f"which a landing adds the files to the collection directly",
-            ),
-            origin=_ORIGIN,
-            detail={"tree_id": declared.intake.id},
-        )
-    # With no export and no library, the preflight refuses on the library first.
-    export = (
-        Path(ctx.args.export)
-        if ctx.args.export is not None
-        else Path(cfg.library.root) / "collection.xml"
-    )
-    destination = intake_file(cfg, stem)
-    split = _xml_split(cfg, claims, export, batch=batch, declared=declared, registry=registry)
-    # EACH OWNED TRACK FOUND IN THE EXPORT BEFORE THE GATE (U128), so the digest
-    # covers what the intake file will hold.
-    split, emptied = landing.owned_in_export(cfg, split, export)
-    # THE ENGINE'S PRE-MOVE CHECKS BEFORE THE GATE TOO (R-677): a plan that
-    # could never run is said before anybody answers it. Only when something
-    # would move, since a plan of nothing splices nothing.
-    unusable: CratekitError | None = None
-    if planned.items:
-        try:
-            landing.preflight(
-                planned, cfg=cfg, export=export, destination=destination,
-                label_rows=manifest.rows if manifest is not None else (),
-                names=[claimed.name for claimed in split],
-            )
-        except CratekitError as exc:
-            unusable = exc
-    facts = {"target": target, "destination": destination, "manifest": manifest, "split": split}
-    payload = _payload(planned, export=export, emptied=emptied, **facts)
-    spec = gate_named(ctx.entry, XML_GATE)
-    try:
-        option = ctx.gate.require(
-            spec, digest=payload["digest"],
-            context=shown_converted(
-                _shown(planned, cfg=cfg, emptied=len(emptied), **facts), converted
-            ),
-        )
-    except CratekitError as exc:
-        # THE REFUSAL TAKES THE PLACE OF AN UNANSWERED GATE ONLY: an answer
-        # already given is honoured, an abort ends in nothing done and an apply
-        # reaches the engine, which checks again. Read off the remedy because
-        # this layer cannot import the gate's own class.
-        if unusable is not None and exc.cause.remediation.remedy is Remedy.ANSWER_DECISION:
-            raise unusable from None
-        raise
-    if option != "apply" or not planned.items:
-        return noted(ctx.envelope(data=payload, outcome=Outcome.NO_OP), converted)
-    # The engine lists the folder again and refuses a fingerprint that moved.
-    # ONE LANDING PER BATCH NAME AND PER INTAKE FILE, held across the apply
-    # (R-432, U110): the engine checks a target free and then renames over it,
-    # and the file is named for the pass while the batch is named for the date.
-    with landing.batch_lock(batch), landing.intake_lock(stem):
-        if ctx.args.name is None:
-            _still_free(cfg, batch)
-        landed = landing.apply(
-            planned, cfg=cfg, export=export, destination=destination,
-            manifest=manifest.path if manifest is not None else None,
-            manifest_digest=manifest.digest if manifest is not None else None,
-            split=split, pass_name=pass_name,
-        )
-    return noted(
-        ctx.envelope(
-            data=_reported(payload, landed),
-            outcome=Outcome.PENDING,
-            code=ExitCode.PENDING_HUMAN,
-            pending=ingest.persisted_pending(cfg, landed.placed),
-            warnings=[
-                *(
-                    {"code": entry.reason, "message": entry.sentence}
-                    for entry in (*landed.refused, *landed.unlabelled)
-                ),
-                *account_playlists.left_warning((*emptied, *landed.left)),
-            ],
-        ),
-        converted,
-    )
 
 
 #: The inventory key of the per run conversion records (U1077).
@@ -712,6 +723,29 @@ def noted(envelope: Envelope, converted: convert.Conversions) -> Envelope:
     if not converted:
         return envelope
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, *converted.warnings()))
+
+
+@contextmanager
+def naming_conversions(converted: convert.Conversions) -> Iterator[None]:
+    """A refusal raised after a conversion says what was converted (U1077).
+
+    A gate waiting for an answer is left as it is, since its screen says it.
+    """
+    try:
+        yield
+    except CratekitError as exc:
+        inner = exc.cause
+        if not converted or inner.remediation.remedy is Remedy.ANSWER_DECISION:
+            raise
+        said = "; ".join(one["message"] for one in converted.warnings())
+        raise cause_module.rebuilt(
+            exc,
+            dataclasses.replace(
+                inner,
+                message=f"{inner.message}; before this, in staging: {said}",
+                detail={**dict(inner.detail), "converted": converted.to_json()},
+            ),
+        ) from exc
 
 
 def shown_converted(shown: dict[str, Any], converted: convert.Conversions) -> dict[str, Any]:

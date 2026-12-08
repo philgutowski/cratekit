@@ -784,3 +784,18 @@ def test_both_intake_verbs_read_the_one_switch_and_nothing_beside_it_reads_the_m
                 switched.add(module.name)
     assert readers == {"ingest.py"}
     assert switched == {"land_cli.py", "file_cli.py", "inspiration_cli.py"}
+
+
+def test_intake_file_refuses_a_192_khz_file_on_either_medium(both, tmp_path):
+    """U1077, round two: the native medium planned it unsupported and reported it present."""
+    from tests._containers import synth_container
+
+    (tmp_path / "hi").mkdir()
+    path = _single(both, synth_container(tmp_path / "hi", ".flac", rate=192000), "Master.flac")
+    code, envelope = drive(_file(path))
+    assert code != int(ExitCode.OK), envelope
+    cause = envelope["cause"]
+    assert cause["reason"] == "intake-list-unusable"
+    assert "Master.flac is encoded at 192 kHz" in cause["message"]
+    assert "intake file converts nothing" in cause["message"]
+    assert _rows(both) == []
