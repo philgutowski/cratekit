@@ -19,7 +19,7 @@ breaks it the recovery is switching to another adapter, not patching it.
 | Outcome | Means | The caller |
 |---|---|---|
 | `acquired` | a file landed | tags, names and files it |
-| `unavailable-permanent` | the provider explicitly said not found | quarantines it, never re-queues |
+| `unavailable-permanent` | the provider explicitly said not found, or refused one track's stream while the session answered (`StreamRefused`, R-927) | quarantines it, never re-queues |
 | `unavailable-transient` | anything else that failed; might work later | leaves it queued |
 | `refused-by-policy` | it exists and the lossless policy declined it | leaves it queued |
 

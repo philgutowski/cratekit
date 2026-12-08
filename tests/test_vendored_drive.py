@@ -480,6 +480,46 @@ def test_a_track_refused_on_both_streams_blocks_the_job_as_a_dead_session(
     ]
 
 
+@pytest.mark.parametrize("quality", ["hi_res", "lossless"])
+def test_a_session_that_dies_between_a_lookup_and_its_stream_parks_and_declines_nothing(
+    cfg, library, tool, provider, keychain, temporary, slept, quality
+):
+    """The confirming lookup fails too, so the 401 is the session's (U1085 review)."""
+    acquisition = dataclasses.replace(cfg.acquisition, quality=quality)
+    config.save(dataclasses.replace(cfg, acquisition=acquisition))
+    config.reset_cache()
+    tracks = keys(3)
+
+    def dies() -> None:
+        provider.withdraw_at = len(provider.asked)
+
+    tool.during[tracks[1]] = dies
+    job_id = queued(library, tracks)
+    _code, envelope = drive(resume_argv(job_id))
+    assert envelope["cause"]["reason"] == "auth-failed", envelope
+    assert (tool.qualities[tracks[0]] is None) == (quality == "lossless")
+    assert [states(job_id)[key] for key in tracks] == [
+        jobs.ItemState.DONE, jobs.ItemState.PENDING, jobs.ItemState.PENDING,
+    ]
+    tool.during.clear()
+    secrets.set_json(secrets.Credential.PROVIDER_SESSION, {**STORED, "access_token": "FAKE-value-4"})
+    provider.withdraw_at = None
+    resumed(job_id)
+    assert set(states(job_id).values()) == {jobs.ItemState.DONE}
+
+
+def test_a_401_on_anything_but_the_stream_after_a_lookup_is_still_the_sessions(
+    cfg, library, tool, provider, keychain, temporary, slept
+):
+    """Only a refusal naming the stream endpoint can be the track's own (R-927)."""
+    tracks = keys(3)
+    provider.refused = {f"albums/a{tracks[1]}"}
+    job_id = queued(library, tracks)
+    _code, envelope = drive(resume_argv(job_id))
+    assert envelope["cause"]["reason"] == "auth-failed", envelope
+    assert states(job_id)[tracks[1]] is jobs.ItemState.PENDING
+
+
 def test_every_call_of_the_drive_goes_through_the_gate(cfg, library, tool, provider, stored):
     """The gate's count is the stand in's, so nothing reached the provider around it."""
     job_id = queued(library, keys(3))

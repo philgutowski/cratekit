@@ -39,6 +39,7 @@ from cratekit.acquire.adapter import (
     TierChoice,
     TrackRequest,
     TrackSource,
+    raise_if_defect,
     verify_applied,
 )
 from cratekit.core import binaries, config, provider_gate
@@ -373,9 +374,10 @@ class _VendoredSource:
 
         A refusal the session would die of is this track's own, ``StreamRefused``,
         when it names the stream endpoint, the lookup of this same track succeeded
-        on this source, and its stream was not refused before. Any other refusal,
-        a refused lookup, a stream with no lookup, and a second refusal on the same
-        track still raise ``AdapterAuthFailed``.
+        on this source, its stream was not refused before, and one more lookup of
+        it succeeds now, so the session is alive. Anything else, a refused lookup,
+        a stream with no lookup and a second refusal on the same track among it,
+        still raises ``AdapterAuthFailed``.
         """
         try:
             raise_if_session_dead(exc)
@@ -383,13 +385,30 @@ class _VendoredSource:
             with self._looked_up_lock:
                 own = key in self._looked_up and STREAM_ENDPOINT in str(exc)
                 self._looked_up.discard(key)
-            if not own:
+            if not own or not self._answers_now(key):
                 raise
             raise StreamRefused(
                 f"the provider refused the stream of {key} right after the same session "
                 f"looked it up, so the account may not stream it; no sign in is needed "
                 f"({exc})"
             ) from exc
+
+    def _answers_now(self, key: str) -> bool:
+        """Whether one more lookup of ``key`` succeeds, so the session is alive (R-927).
+
+        A park, a rate limit, a refusal of this product's and a defect propagate;
+        any other failure reads as the session's.
+        """
+        try:
+            self._session.track(key)
+        except Exception as exc:
+            self._gate.raise_if_parked()
+            if isinstance(exc, CratekitError) or is_rate_limit(exc):
+                raise
+            raise_if_defect(exc)
+            return False
+        self._gate.raise_if_parked()
+        return True
 
     def tier_of(self, key: str) -> TierChoice | None:
         """The stream the last fetch of ``key`` chose, or None under ``lossless`` (U1077)."""

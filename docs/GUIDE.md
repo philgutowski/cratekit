@@ -779,7 +779,8 @@ events an app follows the pass by (see the root options above).
   among the refused. `label sync --go` and `sync bandcamp` run the same tail
   and behave the same.
 - A track the download refuses for good (lossy only, gone from the provider,
-  or a stream the provider refuses the account) is named and skipped. Anything a wait would mend ends the pass.
+  or under `lossless` a stream the provider refuses the account) is named and
+  skipped. Anything a wait would mend ends the pass.
 - A missing track already staged by an earlier unlanded download is not
   downloaded again, and not landed with this pass either: every download
   stages into the one folder and a landing takes the whole of it, so the pass
@@ -1222,10 +1223,11 @@ adapter, paced. A track refused for good is skipped and named in an
 `acquire-refused` warning. The provider answers a track the account may not
 stream with the same 401 as a session it rejects, so the vendored adapter reads
 a 401 on a track's stream, right after the lookup of that same track succeeded,
-as that track's refusal: it is skipped as `unavailable-permanent` and the rest
-downloads, with no sign in asked for. A refused lookup, a refused stream with
-no lookup before it, and a second refusal on the same track still block the job
-as a rejected session, with the sign in step. The vendored adapter logs in to the provider once
+as that track's refusal when one more lookup of it succeeds too: it is skipped
+as `unavailable-permanent` and the rest downloads, with no sign in asked for.
+A refused lookup, any other 401, a refused stream with no lookup before it, a
+second lookup that is refused, and a second refusal on the same track still
+block the job as a rejected session, with the sign in step. The vendored adapter logs in to the provider once
 for each run of a job, not once a track, and stores a session the provider
 refreshed when the run ends. When the session cannot be stored, the next run
 logs in again from the stored session; a run that finished says so
