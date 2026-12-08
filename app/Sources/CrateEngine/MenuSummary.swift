@@ -305,7 +305,7 @@ extension MenuSummary {
         case .needsPerson:
             switch glance.rekordbox {
             case .value(.closed): break
-            case .value(.open): return quit
+            case .value(.open): break
             default: return why
             }
             guard isBackupFresh(glance.backup) else { return backUp }
@@ -326,7 +326,7 @@ extension MenuSummary {
         guard case .value(let ages) = backup else { return false }
         return [ages.files, ages.database].allSatisfy { portion in
             guard portion.state == .known, let age = portion.ageSeconds else { return false }
-            return age >= 0 && age < backupDueSeconds
+            return age >= 0 && age <= backupDueSeconds
         }
     }
 
@@ -637,7 +637,6 @@ public struct DetailScroll: Equatable, Sendable {
 
     public mutating func go(_ to: DetailSection) {
         section = to
-        ticket &+= 1
     }
 }
 
