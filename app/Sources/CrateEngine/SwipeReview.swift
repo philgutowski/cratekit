@@ -55,7 +55,7 @@ public enum SwipeReviewOutcome: Equatable, Sendable {
         switch outcome {
         case SwipeReviewCall.atGate:
             guard let run = summary?["run_id"]?.stringValue, !run.isEmpty else {
-                self = .refused("The review reached the gate but named no run to open")
+                self = .refused("The review was prepared but named no plan to open")
                 return
             }
             self = .atGate(runId: run)
@@ -80,8 +80,8 @@ public enum SwipeReviewOutcome: Equatable, Sendable {
     /// own apply, a review already under way, a sync pass running, as Sync
     /// is held, or a backup running (U1081).
     public static func held(applying: Bool, reviewing: Bool, syncRunning: Bool, backingUp: Bool = false) -> String? {
-        if reviewing { return "Bringing the plan to its gate..." }
-        if applying { return "The app is applying the waiting answers" }
+        if reviewing { return "Preparing the review..." }
+        if applying { return "The Mac app is applying the waiting swipes" }
         if syncRunning { return "A sync pass is running" }
         if backingUp { return BackupAvailability.held }
         return nil

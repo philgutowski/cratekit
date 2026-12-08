@@ -62,7 +62,7 @@ PLAIN_NAMES: Mapping[str, str] = MappingProxyType(
         "route.inbox.apply": "Routing approval",
         "route.resort.apply": "Routing tree additions",
         "run.retire.confirm": "Old gate retirement",
-        "session.ack.backup": "Backup acknowledgment",
+        "session.ack.backup": "Backup check",
         "session.release.confirm": "Lock release",
         "swipe.apply.confirm": "Swipe apply",
         "swipe.unheart.confirm": "Account unheart",

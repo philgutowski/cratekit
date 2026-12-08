@@ -53,7 +53,7 @@ public enum Problems {
             if !ahead.isEmpty {
                 found.append(Problem(
                     "A backup is recorded ahead of now", .checkClock,
-                    ahead.map { StatusMenu.portionLine($0.0, $0.1).text }.joined(separator: "; ")))
+                    ahead.flatMap { StatusMenu.portionLines($0.0, $0.1) }.map(\.text).joined(separator: "; ")))
             }
         }
         if case .unreadable(let message) = glance.rekordbox {
@@ -99,8 +99,9 @@ public enum Problems {
         return [Problem("Status could not be read", .refresh, failure.message)]
     }
 
-    /// The list as the window's lines, each problem's sentence, its step and
-    /// the engine's message.
+    /// The list as the window's lines, each problem's sentence and its step,
+    /// the engine's message under Details as the window keeps the engine's
+    /// own words (U1083).
     public static func lines(_ problems: [Problem]) -> [MenuLine] {
         guard !problems.isEmpty else { return [] }
         let heading = problems.count == 1 ? "1 problem:" : "\(problems.count) problems:"
@@ -108,7 +109,7 @@ public enum Problems {
             + problems.flatMap { problem in
                 [MenuLine(.problem, problem.what),
                  MenuLine(.item, "Next: \(problem.step.title)"),
-                 MenuLine(.item, problem.message)]
+                 MenuLine(.detail, problem.message)]
             }
             + [MenuLine(.item, stays)]
     }

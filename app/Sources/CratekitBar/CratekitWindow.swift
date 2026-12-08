@@ -95,7 +95,7 @@ struct DetailView: View {
     /// The sections with what the app itself knows added: the pass's progress
     /// or ending, the app's own apply, the swipe service and the last Dismiss.
     var blocks: [DetailBlock] {
-        DetailSections.of(status.state).map { block -> DetailBlock in
+        DetailSections.of(status.state, phones: swipe.state.phones.value).map { block -> DetailBlock in
             switch block.section {
             case .sync:
                 // The pass's progress or ending first, in plain words (U1082).
@@ -206,36 +206,34 @@ struct DetailView: View {
     }
 }
 
-/// Lines in the window: a heading bold, a problem red with its mark, and the
-/// lines kept for Details under a disclosure closed by default (U1082).
+/// Lines in the window: a heading bold, a problem red with its mark, and
+/// every id, code and instant under one Details disclosure per section,
+/// closed by default and selectable, so nothing shown before is lost (U1083).
 struct DetailLines: View {
     let lines: [MenuLine]
 
     var body: some View {
-        DetailLineList(lines: lines.filter { !$0.inDetails })
-        let folded = lines.filter(\.inDetails)
-        if !folded.isEmpty {
-            DisclosureGroup("Details") {
-                VStack(alignment: .leading, spacing: 4) { DetailLineList(lines: folded) }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-}
-
-/// The lines themselves.
-struct DetailLineList: View {
-    let lines: [MenuLine]
-
-    var body: some View {
-        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+        let shown = lines.filter { $0.kind != .detail }
+        let details = lines.filter { $0.kind == .detail }
+        ForEach(Array(shown.enumerated()), id: \.offset) { _, line in
             switch line.kind {
             case .heading:
                 Text(line.text).bold()
-            case .item:
+            case .item, .detail:
                 Text(line.text)
             case .problem:
                 Label(line.text, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            }
+        }
+        if !details.isEmpty {
+            DisclosureGroup(PlainWords.details) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(details.enumerated()), id: \.offset) { _, line in
+                        Text(line.text).font(.caption)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
             }
         }
     }

@@ -37,7 +37,7 @@ final class MenuSummaryTests: XCTestCase {
             gate("id-run-f6a7b8c9d0", verb: "intake.land", gate: "intake.land.native",
                  title: "Landing approval", ago: 5 * hour, old: false),
             gate("id-run-0a1b2c3d4e", verb: "session.ack", gate: "session.ack.backup",
-                 title: "Backup acknowledgment", ago: 9 * day, old: true),
+                 title: "Backup check", ago: 9 * day, old: true),
             gate("id-run-5f6a7b8c9d", verb: "delete.review", gate: "delete.review.confirm",
                  title: "Delete review", ago: 15 * day, old: true),
             gate("id-run-9e8d7c6b5a", verb: "intake.land", gate: "intake.land.native",
@@ -106,7 +106,7 @@ final class MenuSummaryTests: XCTestCase {
         // The acknowledgment stop still leaves its own action.
         XCTAssertEqual(
             MenuSummary.pending(after: try ending("sync_land_acknowledgment")).map(\.title),
-            ["Acknowledge the backup..."])
+            ["Confirm the backups are recent..."])
     }
 
     func testTheScreenshotLeadsWithAPlainVerdictAndTheSwipes() throws {
@@ -135,10 +135,10 @@ final class MenuSummaryTests: XCTestCase {
         let made = Self.summary(try Self.screenshotGlance())
         XCTAssertEqual(made.older.map(\.title), [
             "Module change, 31 days", "Landing approval, 20 days",
-            "Delete review, 15 days", "Backup acknowledgment, 9 days",
+            "Delete review, 15 days", "Backup check, 9 days",
         ])
         XCTAssertEqual(made.older.map(\.dismissable), [true, true, true, true])
-        XCTAssertTrue(made.titles.contains("Older (4)"))
+        XCTAssertTrue(made.titles.contains("Older approvals (4)"))
     }
 
     func testNoTitleCarriesAnIdATimeOrAFlag() throws {
@@ -257,7 +257,7 @@ final class MenuSummaryTests: XCTestCase {
             revokedAt: nil, lastSynced: "2026-01-02T00:00:00.000000Z")
         let now = ISO8601DateFormatter().date(from: "2026-01-03T00:00:00Z")!
         XCTAssertEqual(PhoneList.line(phone, waiting: nil, now: now),
-                       "Test phone: last synced 1 day ago, answers waiting not read yet")
+                       "Test phone: last synced 1 day ago, swipes waiting not read yet")
     }
 
     func testAFailIsNeverAllGood() throws {
@@ -291,10 +291,10 @@ final class MenuSummaryTests: XCTestCase {
     func testTheAppsAcknowledgmentComesFirst() throws {
         let made = MenuSummary.of(
             Self.state(try StatusTests.glance()), phones: Self.phones,
-            pending: [MenuAction("Acknowledge the backup...", .acknowledgment(passRun: "id-pass-1"))],
+            pending: [MenuAction(MenuSummary.backupCheckTitle, .acknowledgment(passRun: "id-pass-1"))],
             now: Self.noon)
-        XCTAssertEqual(made.needsYou.first?.title, "Acknowledge the backup...")
-        XCTAssertEqual(made.verdict, "Needs you: a backup acknowledgment")
+        XCTAssertEqual(made.needsYou.first?.title, "Confirm the backups are recent...")
+        XCTAssertEqual(made.verdict, "Needs you: a backup check")
     }
 
     // MARK: words
@@ -328,8 +328,11 @@ final class MenuSummaryTests: XCTestCase {
             XCTAssertTrue(shown.contains(line), "\(line.text) is not in the window")
         }
         let older = try XCTUnwrap(blocks.first { $0.section == .older })
-        XCTAssertEqual(older.lines.count, 8)
-        XCTAssertEqual(older.lines.filter { $0.text.hasPrefix("Run id-run-") }.count, 4, "the window keeps the ids")
+        XCTAssertEqual(older.lines.count, 12)
+        // Each older approval in view by its plain name, its run id kept under Details (U1083).
+        XCTAssertEqual(older.lines.filter { $0.kind == .item }.count, 4)
+        XCTAssertEqual(older.lines.filter { $0.kind == .detail && $0.text.hasPrefix("Run id-run-") }.count, 4,
+                       "the window keeps the ids")
     }
 
     // MARK: Dismiss

@@ -240,7 +240,7 @@ public enum BackupEnding: Equatable, Sendable {
             return [MenuLine(.item, "A backup already under way is running; the ages update when it ends")]
         case .refused(let words, let message):
             guard let words else { return [MenuLine(.problem, "Not backed up: \(message)")] }
-            return [MenuLine(.problem, "Not backed up: \(words)"), MenuLine(.item, message)]
+            return [MenuLine(.problem, "Not backed up: \(words)"), MenuLine(.detail, message)]
         case .failed(let message):
             return [MenuLine(.problem, "Not backed up: \(message)")]
         }

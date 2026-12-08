@@ -59,7 +59,7 @@ public enum SyncWords {
         if progress.skipped > 0 {
             made.append(MenuLine(.problem, "\(progress.skipped) line(s) of crate's progress could not be read"))
         }
-        if let last = progress.last { made.append(MenuLine(.item, "Last event: \(last.text)", inDetails: true)) }
+        if let last = progress.last { made.append(MenuLine(.detail, "Last event: \(last.text)")) }
         return made
     }
 
@@ -154,8 +154,8 @@ extension SyncEnding {
                 step: "Open the Landing approval to read the plan and approve it.")
         case .atAcknowledgment:
             return SyncSaid(
-                sentence: "The sync stopped at the backup acknowledgment.",
-                step: "Choose Acknowledge the backup, then sync again.")
+                sentence: "The sync stopped to check the backups.",
+                step: "Choose Confirm the backups are recent, and the sync continues.")
         case .nothingToLand(_, let warnings):
             guard !warnings.isEmpty else { return SyncSaid(sentence: "The sync found nothing new.", step: nil) }
             return SyncSaid(
@@ -189,7 +189,7 @@ extension SyncEnding {
         var made = [MenuLine(stopped ? .problem : .heading, said.sentence)]
         if let step = said.step { made.append(MenuLine(.item, step)) }
         if case .refused(_, _, let status, _, let reason) = self {
-            made.append(MenuLine(.item, "Exit status \(status), reason \(reason)", inDetails: true))
+            made.append(MenuLine(.detail, "Exit status \(status), reason \(reason)"))
         }
         return made + lines.map(\.folded)
     }

@@ -104,10 +104,13 @@ final class GateSummaryTests: XCTestCase {
         }
         let equal = try screen("run_show_landing_equal")
         XCTAssertEqual(equal.digest, "digest-fixture-1")
+        // The confirm says the act and what happens; the gate, run and digest stay in Details (U1083).
         XCTAssertEqual(
             equal.confirmation("apply"),
-            "Answer apply to intake.land.native on run id-fixture-1, over the plan with digest"
-                + " digest-fixtu. This writes the rekordbox database?")
+            GateConfirmation(
+                title: "Approve this landing?",
+                message: try XCTUnwrap(equal.summary?.headline.first) + " This changes the rekordbox library.",
+                button: "Approve"))
         XCTAssertNil(equal.unavailable("apply"))
     }
 
@@ -206,7 +209,7 @@ final class GateSummaryTests: XCTestCase {
         let nothing = try XCTUnwrap(try swipe(
             "{\"offered\": [], \"to finish\": [], \"favourites\": [], \"genres\": [], \"vocals\": [],"
                 + " \"energy bands\": [], \"digest\": \"sha256:abc\", \"count\": 0, \"items\": []}").summary)
-        XCTAssertEqual(nothing.headline, ["This apply changes no track; it settles the answers waiting."])
+        XCTAssertEqual(nothing.headline, ["This apply changes no track; it settles the swipes waiting."])
     }
 
     func testEachSwipeKindIsSaidInWords() throws {

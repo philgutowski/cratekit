@@ -75,10 +75,11 @@ public enum GatePhase: Equatable, Sendable {
     case loading(run: String)
     /// A screen shown, which the view may answer; `note` says why it was
     /// shown again, when an answer was refused because the offer moved.
-    case showing(GateScreen, note: String?)
+    case showing(GateScreen, note: GateNote?)
     case answering(GateScreen, option: String, progress: SyncProgress)
-    /// The answer's envelope, as lines, and what it did in a line or two
-    /// when the result has a plain form (U1064); nothing is left to answer here.
+    /// The answer's envelope, as lines for Details, and what it did in a
+    /// line or two, which the window opens with (U1064, U1083); nothing is
+    /// left to answer here.
     case answered([MenuLine], plain: [String])
     case failed(String)
 
@@ -89,13 +90,20 @@ public enum GatePhase: Equatable, Sendable {
     }
 }
 
+/// Why a screen is shown again: a plain sentence, and the engine's own
+/// message for Details (U1083).
+public struct GateNote: Equatable, Sendable {
+    public let said: String
+    public let engine: String
+}
+
 /// What a tap on an option came to.
 public enum AnswerStart {
     /// The answer was sent; the task ends with the view's phase after it.
     case sent(Task<GatePhase, Never>)
     /// It asks one confirmation first, with these words, for this screen
     /// alone; nothing was sent.
-    case needsConfirmation(String, screen: GateScreen)
+    case needsConfirmation(GateConfirmation, screen: GateScreen)
     /// It cannot be sent from this view, and why; nothing was sent.
     case refused(String)
 }
@@ -186,7 +194,7 @@ public final class GateSession: @unchecked Sendable {
         changed(phase)
     }
 
-    private func shown(_ runId: String, note: String?) async -> GatePhase {
+    private func shown(_ runId: String, note: GateNote?) async -> GatePhase {
         let result = await run(GateCall.show(runId)) { _ in }
         if let problem = unread(result, "run show") { return .failed(problem) }
         guard case .envelope(let envelope, let status, _) = result else {
@@ -208,12 +216,13 @@ public final class GateSession: @unchecked Sendable {
     /// Answer `option` to the screen this view shows. Nothing is sent unless
     /// a screen is shown, the option is available on it, and, when the
     /// option asks one, the confirmation was given on this very screen.
-    public func answer(_ option: String, confirmedOn: GateScreen?) -> AnswerStart {
+    /// `named` is the approval's plain name, for the confirm's words alone.
+    public func answer(_ option: String, confirmedOn: GateScreen?, named: String? = nil) -> AnswerStart {
         lock.lock()
         // ONLY A SCREEN THIS VIEW SHOWS IS ANSWERED, and only once.
         guard let screen = current.shownScreen else {
             lock.unlock()
-            return .refused("No gate is shown here to answer")
+            return .refused("No approval is shown here to answer")
         }
         if let why = screen.unavailable(option) {
             lock.unlock()
@@ -221,7 +230,7 @@ public final class GateSession: @unchecked Sendable {
         }
         // A CONFIRMATION BINDS THE SCREEN IT NAMED: one given on another
         // screen, or on none, asks again and sends nothing.
-        if let words = screen.confirmation(option), confirmedOn != screen {
+        if let words = screen.confirmation(option, named: named), confirmedOn != screen {
             lock.unlock()
             return .needsConfirmation(words, screen: screen)
         }
@@ -261,19 +270,49 @@ public final class GateSession: @unchecked Sendable {
         if let cause = envelope.cause, movedReasons.contains(cause.reason) {
             return await shown(
                 screen.runId,
-                note: "The answer was refused because the plan moved since it was shown: "
-                    + cause.message + ". This is the run's current screen; nothing more was sent.")
+                note: GateNote(
+                    said: "The plan changed after it was shown, so nothing was approved. This is the plan"
+                        + " as it is now; nothing more was sent.",
+                    engine: cause.message))
         }
-        return .answered(envelopeLines(envelope, status: status), plain: GateResult.plain(envelope))
+        return .answered(envelopeLines(envelope, status: status), plain: GateResult.opening(envelope, status: status))
     }
 }
 
-/// What came of `crate session ack --as app` (U962, U968).
+/// One backup portion's age as `crate session ack` read it.
+public struct BackupCheckAge: Equatable, Sendable {
+    public let portion: String
+    public let seconds: Double?
+    public let state: String
+
+    /// The age as the Cratekit window's Library section words it (U1083).
+    public var said: String {
+        let name: String
+        switch portion {
+        case "files": name = "Files backup"
+        case "database": name = "Database backup"
+        default: name = portion.prefix(1).uppercased() + portion.dropFirst() + " backup"
+        }
+        if let seconds { return "\(name): \(StatusMenu.days(Int(seconds))) old" }
+        return state == "never_recorded" ? "\(name): never recorded" : "\(name): its age is unknown"
+    }
+
+    /// The age as the engine gave it, for Details.
+    public var engine: String {
+        if let seconds { return "\(portion): \(String(format: "%.1f", seconds / 86400)) days old" }
+        return "\(portion): \(state)"
+    }
+
+    /// Five days, the rule the check refuses past.
+    var tooOld: Bool { (seconds ?? 0) >= Double(backupDueSeconds) }
+}
+
+/// What came of `crate session ack --as app` (U962, U968), the backup check.
 public enum AcknowledgmentOutcome: Equatable, Sendable {
     /// Minted now, or a valid one found on record, with the ages it read.
-    case minted(ages: [String], already: Bool)
+    case minted(ages: [BackupCheckAge], already: Bool)
     /// Refused, a backup too old among the reasons, with its remedy and ages.
-    case refused(message: String, remedy: String?, steps: [String], ages: [String])
+    case refused(message: String, remedy: String?, steps: [String], ages: [BackupCheckAge])
     case failed(String)
 
     public init(_ result: VerbResult) {
@@ -300,28 +339,36 @@ public enum AcknowledgmentOutcome: Equatable, Sendable {
         }
     }
 
-    /// Each portion's age as a line.
-    static func ages(_ portions: JSONValue?) -> [String] {
+    /// Each portion's age.
+    static func ages(_ portions: JSONValue?) -> [BackupCheckAge] {
         (portions?.arrayValue ?? []).map { entry in
-            let portion = entry["portion"]?.stringValue ?? "a portion"
-            if let seconds = entry["age_seconds"]?.numberValue {
-                return "\(portion): \(String(format: "%.1f", seconds / 86400)) days old"
-            }
-            return "\(portion): \(entry["state"]?.stringValue ?? "unknown")"
+            BackupCheckAge(
+                portion: entry["portion"]?.stringValue ?? "a portion",
+                seconds: entry["age_seconds"]?.numberValue,
+                state: entry["state"]?.stringValue ?? "unknown")
         }
     }
 
+    /// The check's result in words (U1083): `Confirmed` and both ages, or why
+    /// not and what to do; the engine's message, remedy and steps under Details.
     public var lines: [MenuLine] {
         switch self {
         case .minted(let ages, let already):
-            return [MenuLine(.heading, already
-                ? "A valid backup acknowledgment was already on record"
-                : "The backup acknowledgment was recorded as the app")]
-                + ages.map { MenuLine(.item, $0) }
+            var made = [MenuLine(.heading, already ? "Confirmed: the backups were already checked as recent" : "Confirmed")]
+            made += ages.map { MenuLine(.item, $0.said) }
+            made += ages.map { MenuLine(.detail, $0.engine) }
+            return made
         case .refused(let message, let remedy, let steps, let ages):
-            return [MenuLine(.problem, "The acknowledgment was refused: \(message)")]
-                + (remedy.map { [MenuLine(.item, "remedy: \($0)")] } ?? [])
-                + steps.map { MenuLine(.item, $0) } + ages.map { MenuLine(.item, $0) }
+            let said = ages.contains(where: \.tooOld)
+                ? "Not confirmed: a backup is five days old or more. Make a backup, then confirm again."
+                : "Not confirmed: the backups could not be checked as recent. Details says why."
+            var made = [MenuLine(.problem, said)]
+            made += ages.map { MenuLine(.item, $0.said) }
+            made.append(MenuLine(.detail, message))
+            if let remedy { made.append(MenuLine(.detail, "remedy: \(remedy)")) }
+            made += steps.map { MenuLine(.detail, $0) }
+            made += ages.map { MenuLine(.detail, $0.engine) }
+            return made
         case .failed(let message):
             return [MenuLine(.problem, message)]
         }

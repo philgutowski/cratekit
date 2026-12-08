@@ -148,7 +148,7 @@ public struct GateSummary: Equatable, Sendable {
         if marked > 0, !itemsCut {
             headline.append("\(marked) \(marked == 1 ? "dislike is" : "dislikes are") only marked; nothing is removed for \(marked == 1 ? "it" : "them").")
         }
-        if headline.isEmpty { headline = ["This apply changes no track; it settles the answers waiting."] }
+        if headline.isEmpty { headline = ["This apply changes no track; it settles the swipes waiting."] }
         var lines: [String] = []
         for item in items {
             guard let action = item["action"]?.stringValue,
@@ -259,6 +259,17 @@ public enum GateResult {
             .filter { $0["code"]?.stringValue != swipeApplied }
             .compactMap { $0["message"]?.stringValue }
         return plain(applied: message) + others
+    }
+
+    /// The sentence the approval window opens with once an answer ends
+    /// (U1083): the swipe apply's plain result, else `Done.`, or `Stopped:`
+    /// and the cause's message; how the verb ended goes under Details.
+    public static func opening(_ envelope: Envelope, status: Int32) -> [String] {
+        let swipe = plain(envelope)
+        if !swipe.isEmpty { return swipe }
+        if let cause = envelope.cause { return ["Stopped: \(cause.message)"] }
+        if envelope.outcome.succeeded && status == 0 { return ["Done."] }
+        return ["Stopped before it finished; Details says how it ended."]
     }
 
     /// The applied message's `; ` clauses, each kept only when it names a

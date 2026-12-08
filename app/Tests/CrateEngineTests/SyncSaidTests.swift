@@ -146,7 +146,7 @@ final class SyncSaidTests: XCTestCase {
         XCTAssertEqual(MenuSummary.pending(after: try Self.ending("sync_land_gate")), [])
         XCTAssertEqual(
             MenuSummary.pending(after: try Self.ending("sync_land_acknowledgment")).map(\.title),
-            ["Acknowledge the backup..."])
+            ["Confirm the backups are recent..."])
         let failed = SyncEnding(.launchFailed("no such file"))
         XCTAssertEqual(failed.lastWords, "failed")
         XCTAssertEqual(MenuSummary.pending(after: failed), [MenuSummary.stoppedSync])
@@ -172,7 +172,7 @@ final class SyncSaidTests: XCTestCase {
         XCTAssertEqual(warnings.count, 2)
         XCTAssertEqual(ending.lastWords, "nothing landed, 2 warnings")
         XCTAssertEqual(SyncWatch.notice(ending).title, "Cratekit: sync finished, nothing landed")
-        let details = ending.windowLines.filter(\.inDetails).map(\.text)
+        let details = ending.windowLines.filter { $0.kind == .detail }.map(\.text)
         XCTAssertTrue(details.contains("left open: 1 intake job(s) this pass does not drive are still open"), "\(details)")
         XCTAssertTrue(details.contains("1 open intake job(s) outside this pass: id-1"), "\(details)")
         XCTAssertEqual(ending.windowLines.first?.text, "Nothing landed, and the pass reported 2 warnings.")
@@ -184,22 +184,22 @@ final class SyncSaidTests: XCTestCase {
         for fixture in ["sync_land_gate", "sync_land_refused", "sync_land_acknowledgment", "sync_land_open_passes"] {
             let ending = try Self.ending(fixture)
             let lines = ending.windowLines
-            let shown = lines.filter { !$0.inDetails }
+            let shown = lines.filter { $0.kind != .detail }
             XCTAssertFalse(shown.isEmpty, fixture)
             for line in shown { Self.assertPlain(line.text) }
             // Every line the engine's ending carries is still there, under Details.
-            XCTAssertEqual(lines.filter(\.inDetails).suffix(ending.lines.count).map(\.text), ending.lines.map(\.text), fixture)
+            XCTAssertEqual(lines.filter { $0.kind == .detail }.suffix(ending.lines.count).map(\.text), ending.lines.map(\.text), fixture)
         }
-        let gate = try Self.ending("sync_land_gate").windowLines.filter { !$0.inDetails }.map(\.text)
+        let gate = try Self.ending("sync_land_gate").windowLines.filter { $0.kind != .detail }.map(\.text)
         XCTAssertEqual(gate, [
             "The sync is ready to land and waits for your approval.",
             "Open the Landing approval to read the plan and approve it.",
         ])
         let refused = try Self.ending("sync_land_refused").windowLines
-        XCTAssertEqual(refused.filter { !$0.inDetails }.map(\.text), [
+        XCTAssertEqual(refused.filter { $0.kind != .detail }.map(\.text), [
             "The sync stopped because rekordbox is open.", "Quit rekordbox, then sync again.",
         ])
-        XCTAssertTrue(refused.contains { $0.inDetails && $0.text.contains("21") }, "the exit status is kept")
+        XCTAssertTrue(refused.contains { $0.kind == .detail && $0.text.contains("21") }, "the exit status is kept")
     }
 
     func testAnUnknownRefusalSaysItsMessageOnlyWhenPlain() throws {

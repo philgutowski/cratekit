@@ -19,6 +19,23 @@ public struct PairingCode: Equatable, Sendable {
     /// digits into the app's form.
     public var payload: String { code }
 
+    /// Where on the phone the code goes, in Sift's own words (its pairing
+    /// screen, `index.html`), then until when the code works as a local
+    /// clock time (U1083).
+    public func instructions(timeZone: TimeZone = .current) -> [String] {
+        let whose = cap == PhoneCap.mark.rawValue ? "a phone that only marks dislikes" : "a phone that can delete tracks"
+        var until = "This code works for a short time; the time it ends could not be read."
+        let whole = expires.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
+        if let end = ISO8601DateFormatter().date(from: whole) {
+            let clock = DateFormatter()
+            clock.locale = Locale(identifier: "en_US_POSIX")
+            clock.timeZone = timeZone
+            clock.dateFormat = "HH:mm"
+            until = "This code works until \(clock.string(from: end)), for \(whose)."
+        }
+        return ["On the phone, open Sift, type this code under Code on Pair this phone, then tap Pair.", until]
+    }
+
     /// Read the envelope's `data`.
     public static func decode(_ data: JSONValue) throws -> PairingCode {
         let summary = try data.required("summary", in: "the envelope's data")

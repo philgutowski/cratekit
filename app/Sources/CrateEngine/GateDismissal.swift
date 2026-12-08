@@ -47,7 +47,7 @@ public struct GateDismissal: Sendable {
     /// Read the gate fresh and ask; only `run show` is sent.
     public func prepare(_ older: OlderGate) async -> DismissStep {
         guard older.dismissable else {
-            return .failed("\(older.name) offers no abort, so it can only be opened")
+            return .failed("\(older.name) cannot be dismissed here, only opened")
         }
         let result = await run(GateCall.show(older.runId))
         if let problem = unread(result, "run show") { return .failed(problem) }
@@ -65,7 +65,7 @@ public struct GateDismissal: Sendable {
             return .failed("\(older.name) no longer waits; it was answered or moved on")
         }
         guard screen.options.contains(MenuSummary.dismissOption) else {
-            return .failed("\(older.name) offers no abort, so it can only be opened")
+            return .failed("\(older.name) cannot be dismissed here, only opened")
         }
         return .confirm(DismissOffer(
             runId: older.runId, gate: older.gate, digest: screen.digest,

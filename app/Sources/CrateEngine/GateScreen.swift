@@ -284,14 +284,33 @@ public struct GateScreen: Equatable, Sendable {
     }
 
     /// The one confirmation an answer asks, or nil when it asks none: every
-    /// option but the no answer, and every option of an explicit gate.
-    public func confirmation(_ option: String) -> String? {
+    /// option but the no answer, and every option of an explicit gate. It
+    /// says the act and what happens in plain words (U1083), named by
+    /// `named`, the approval's plain name when the glance gave one; the gate,
+    /// the run and the digest stay in Details, and the answer stays bound to
+    /// this screen by `GateSession`, whatever the words.
+    public func confirmation(_ option: String, named: String? = nil) -> GateConfirmation? {
         guard !isNoAnswer(option) || explicit == true else { return nil }
-        var made = "Answer \(option) to \(name) on run \(runId)"
-        made += digest.map { ", over the plan with digest \(GateScreen.short($0))" } ?? ", a gate with no digest"
-        if writesDatabase { made += ". This writes the rekordbox database" }
-        return made + "?"
+        let act = PlainWords.label(option)
+        let what: String
+        switch name {
+        case Self.landingGate: what = "this landing"
+        case Self.swipeApplyGate: what = "these swipes"
+        default: what = named.map { "the \($0.lowercasedFirst)" } ?? "this approval"
+        }
+        // A no answer writes nothing this approval plans, never the plan's sentence;
+        // a run of two approvals goes on, so it claims nothing of the others.
+        if isNoAnswer(option) {
+            return GateConfirmation(title: "\(act) \(what)?", message: Self.noAnswerWords, button: act)
+        }
+        var message = summary?.headline.first ?? "\(named ?? "This approval")."
+        if writesDatabase { message += " " + PlainWords.changesLibrarySentence }
+        return GateConfirmation(title: "\(act) \(what)?", message: message, button: act)
     }
+
+    /// What a no answer says (U1083): true of a run with one approval and of
+    /// one with two, where another answer of the run may still write.
+    public static let noAnswerWords = "Nothing this approval plans is written. Anything you approved before it still goes ahead."
 
     /// A digest in short form: its algorithm and first twelve characters.
     public static func short(_ digest: String) -> String {
@@ -299,6 +318,14 @@ public struct GateScreen: Equatable, Sendable {
         guard parts.count == 2 else { return String(digest.prefix(12)) }
         return "\(parts[0]):\(parts[1].prefix(12))"
     }
+}
+
+/// The one confirm an answer asks (U1083): its question naming the act, what
+/// happens in a sentence or two, and the button, which repeats the act.
+public struct GateConfirmation: Equatable, Sendable {
+    public let title: String
+    public let message: String
+    public let button: String
 }
 
 extension String {

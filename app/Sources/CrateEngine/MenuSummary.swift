@@ -58,7 +58,7 @@ public struct MenuSummary: Equatable, Sendable {
     /// Top level items, the fixed ones counted.
     public var itemCount: Int { titles.count + Self.fixedItems }
 
-    public static func olderTitle(_ count: Int) -> String { "Older (\(count))" }
+    public static func olderTitle(_ count: Int) -> String { "\(PlainWords.olderApprovals) (\(count))" }
 
     /// The SF Symbol of this summary's badge on the menu bar's mark (U1067):
     /// a filled shape per tone, so the state never reads by colour alone.
@@ -139,8 +139,7 @@ public struct OlderGate: Equatable, Sendable {
         let writes = writesDatabase
             ? "Nothing it planned is written to the library."
             : "Nothing it planned is written."
-        return "It has waited \(age). Dismissing answers abort as the app, so this run stops here. "
-            + writes + " A new run asks again."
+        return "It has waited \(age). Dismissing stops it here. " + writes + " Starting it again asks again."
     }
 }
 
@@ -170,7 +169,7 @@ extension MenuSummary {
     /// one action showing why, until the next pass starts (U1082).
     public static func pending(after ending: SyncEnding?) -> [MenuAction] {
         if case .some(.atAcknowledgment(_, _, let passRun)) = ending {
-            return [MenuAction("Acknowledge the backup...", .acknowledgment(passRun: passRun))]
+            return [MenuAction(backupCheckTitle, .acknowledgment(passRun: passRun))]
         }
         if let ending, ending.stopped { return [stoppedSync] }
         return []
@@ -178,6 +177,12 @@ extension MenuSummary {
 
     /// The action a stopped pass leaves.
     public static let stoppedSync = MenuAction("Show why the sync stopped...", .window(.sync))
+
+    /// The action for the backup check a pass stopped at (U1083).
+    public static let backupCheckTitle = "Confirm the backups are recent..."
+
+    /// The menu's words for the backup check in the verdict's count.
+    static let backupCheckCount = "a backup check"
 
     /// The summary of what the app knows at `now`. `syncRunning` is the app's
     /// own pass; `pending` is an action the app's last pass left, the backup
@@ -253,7 +258,7 @@ extension MenuSummary {
         if let swipes { counts.append(count(swipes.count, "swipe")) }
         if !recent.isEmpty { counts.append(count(recent.count, "approval")) }
         if backupDue { counts.append("a backup") }
-        counts += pending.map { $0 == stoppedSync ? "a stopped sync" : "a backup acknowledgment" }
+        counts += pending.map { $0 == stoppedSync ? "a stopped sync" : backupCheckCount }
 
         var actions = pending
         if problems > 0 {
@@ -586,7 +591,7 @@ extension MenuSummary {
         case .value: break
         }
         switch glance.gates {
-        case .unreadable: return ("Sync: waiting, the gates could not be read", false)
+        case .unreadable: return ("Sync: waiting, the approvals could not be read", false)
         case .value(let items) where !items.isEmpty: return (syncHold(items).title, false)
         case .value: break
         }
@@ -625,7 +630,7 @@ extension MenuSummary {
             let older = count(found.count, "older approval")
             let (hold, them) = found.count == 1 ? ("holds", "it") : ("hold", "them")
             return ("Sync: held by \(older)",
-                    "Sync waits: \(older) under Older \(hold) it; opening or dismissing \(them) frees Sync")
+                    "Sync waits: \(older) under Older approvals \(hold) it; opening or dismissing \(them) frees Sync")
         }
         return ("Sync: waiting, a run could not be read", "Sync waits: a waiting run could not be read")
     }
@@ -745,7 +750,7 @@ public enum DetailSection: String, CaseIterable, Equatable, Sendable {
     case sync = "Sync and night pass"
     case phones = "Phones and swipes"
     case jobs = "Jobs"
-    case older = "Older gates"
+    case older = "Older approvals"
 }
 
 /// Where the Cratekit window scrolls (U1078): a section and a ticket bumped
@@ -784,13 +789,15 @@ public struct DetailBlock: Equatable, Sendable, Identifiable {
     }
 }
 
-/// The window's detail: every line the old menu showed, ids and all, under
-/// its section, so nothing the menu now leaves out is lost.
+/// The window's detail: every line the old menu showed, under its section,
+/// each id, code and instant as a `.detail` line the window folds under
+/// Details (U1083), so nothing the menu leaves out is lost.
 public enum DetailSections {
-    public static func of(_ state: StatusState, timeZone: TimeZone = .current) -> [DetailBlock] {
+    /// `phones` names each phone by its label, nil when the list is not read.
+    public static func of(_ state: StatusState, phones: [PairedPhone]? = nil, timeZone: TimeZone = .current) -> [DetailBlock] {
         guard let reading = state.current else {
             // A failed call leads with why status could not be read and its step (U1081).
-            let lines = StatusMenu.lines(for: state, timeZone: timeZone)
+            let lines = StatusMenu.lines(for: state, phones: phones, timeZone: timeZone)
             let problems = Problems.of(state)
             return [DetailBlock(.needsYou, problems.isEmpty ? lines : Problems.lines(problems) + Array(lines.dropFirst()))]
         }
@@ -806,40 +813,33 @@ public enum DetailSections {
         if case .unreadable = glance.gates {
             needs += StatusMenu.gateLines(glance.gates, at: reading.at)
         } else if recent.isEmpty {
-            needs.append(MenuLine(.item, "No gate waiting"))
+            needs.append(MenuLine(.item, PlainWords.noneWaiting))
         } else {
-            needs += [MenuLine(.heading, "Gates waiting:")]
-                + recent.flatMap { gateDetail($0, at: reading.at) }
+            needs += [MenuLine(.heading, PlainWords.waitingHeading)]
+                + recent.flatMap { StatusMenu.gateLine($0, at: reading.at) }
         }
-        for (key, message) in glance.otherUnreadable.sorted(by: { $0.key < $1.key }) {
-            needs.append(MenuLine(.problem, "\(key) could not be read: \(message)"))
-        }
-        needs.append(MenuLine(.item, "Read at \(StatusMenu.stamp(reading.at, timeZone))"))
+        needs += StatusMenu.otherLines(glance.otherUnreadable)
+        needs.append(MenuLine(.detail, "Read at \(StatusMenu.stamp(reading.at, timeZone))"))
         return [
             DetailBlock(.needsYou, needs),
             DetailBlock(.library, StatusMenu.backupLines(glance.backup) + [StatusMenu.rekordboxLine(glance.rekordbox)]),
-            DetailBlock(.sync, [syncReason(state), StatusMenu.nightLine(glance.night)]),
-            DetailBlock(.phones, StatusMenu.swipeLines(glance.swipe)),
+            DetailBlock(.sync, syncReason(state) + StatusMenu.nightLines(glance.night)),
+            DetailBlock(.phones, StatusMenu.swipeLines(glance.swipe, phones: phones, at: reading.at)),
             DetailBlock(.jobs, StatusMenu.jobLines(glance.jobsRunning)),
             DetailBlock(.older, older.isEmpty
-                ? [MenuLine(.item, "No older gate")]
-                : older.flatMap { gateDetail($0, at: reading.at) }),
+                ? [MenuLine(.item, PlainWords.noOlder)]
+                : older.flatMap { StatusMenu.gateLine($0, at: reading.at) }),
         ]
     }
 
-    /// A gate's line as the old menu said it, then its run id for copying.
-    static func gateDetail(_ item: GateItem, at: Date) -> [MenuLine] {
-        var made = [StatusMenu.gateLine(item, at: at)]
-        if case .gate(let one) = item { made.append(MenuLine(.item, "Run \(one.runId)")) }
-        return made
-    }
-
-    static func syncReason(_ state: StatusState) -> MenuLine {
+    /// Whether Sync may start, in words; the pass it continues under Details.
+    static func syncReason(_ state: StatusState) -> [MenuLine] {
         switch SyncAvailability.of(state) {
         case .available(let passRun):
-            return MenuLine(.item, passRun.map { "Sync may start, continuing pass \($0)" } ?? "Sync may start")
+            guard let passRun else { return [MenuLine(.item, "Sync may start")] }
+            return [MenuLine(.item, "Sync may start, continuing the last pass"), MenuLine(.detail, "pass \(passRun)")]
         case .unavailable(let reason):
-            return MenuLine(.item, reason)
+            return [MenuLine(.item, reason)]
         }
     }
 }

@@ -370,32 +370,43 @@ stopped or was refused says so, with its cause when the cause reads as plain
 words (one naming a command, a flag or a value is left to the window), and
 Show what to do...,
 and gates idle past the age `crate run retire` acts on (`old` in the glance,
-`reports.open_gate_stale_days`) move to an `Older (N)` submenu, oldest first,
+`reports.open_gate_stale_days`) move to an `Older approvals (N)` submenu, oldest first,
 each with Open... and, when it offers `abort`, Dismiss... . No verb, gate,
 job, run or phone id, ISO time or flag appears in the menu's own lines, times
 are relative (a phone's last sync too), and a title longer than about 360
 points is cut at a word; a swipe service problem in the Phones submenu still
 names the verb that could not be read. A backup is counted from its ages, so a
 waiting gate or a running job never hides one that is due.
-**Open Cratekit...** opens the Cratekit window, which has every detail the
-menu used to list, ids included and selectable: both backup ages in whole days
-(or never recorded, or recorded ahead of now), whether rekordbox is closed,
-open or unknown, each running job, each run waiting at a gate with its verb,
-gate, run, how long it has waited, whether it writes the database and `old`,
-the night pass's line, the swipe service, and each phone's answers waiting,
-why they wait, what is in the way now (`In the way now: rekordbox is open; a
-backup is five days old or of unknown age`, or `Rekordbox, the backups and the
-volume: clear now`, U1080) and the last apply, under Needs you, Library, Sync and night
-pass, Phones and swipes, Jobs and Older gates, a problem in red. A source the
-glance could not read shows its message in its place, and a current reading
-ends with the time it was read. Every action in a section does something on
+**Open Cratekit...** opens the Cratekit window, which says every detail the
+menu used to list in the menu's own words (U1083): both backup ages in whole
+days (or never recorded, or recorded ahead of now), whether rekordbox is
+closed, open or unknown, how many jobs run, each approval waiting by its plain
+name with how long it has waited and whether it changes the rekordbox library
+(`Landing approval, waiting 2 hours, changes the rekordbox library`), how the
+night pass last ended, the swipe service, the swipes waiting from each phone
+by its name (`2 swipes waiting from iPhone`; a phone's id, said as such, only
+while the phones list is not read), why they wait (`They wait for your
+review`, `They wait until rekordbox is closed`, `They wait for a fresh
+backup`, `They apply at the phone's next sync`), what is in the way now (`In
+the way now: rekordbox is open; a backup is five days old or of unknown age`,
+or `Rekordbox, the backups and the volume: clear now`, U1080) and the last
+apply (`Last applied 2 days ago by the Mac app: 1 removed`, zeros left out),
+under Needs you, Library, Sync and night pass, Phones and swipes, Jobs and
+Older approvals, a problem in red. Every id, code and instant the window
+showed before is still there, selectable, under a **Details** disclosure in
+its section, closed by default: the glance's attention word and its sentence,
+each approval's verb, gate and run id and the instant it began waiting, each
+job's verb and id, the night record's line, the phone ids, the last
+unattended apply's reason code, the last apply's record with its run, and the
+time the reading was taken. A source the glance could not read shows its
+message in its place. Every action in a section does something on
 each click (U1078): one that shows a section scrolls the window there every
 time, even to the section already chosen, and one that would only show the
 section it sits in is plain text there, never a button that moves nothing.
 
 Needs you lists every problem the verdict counts, the same number (U1081),
 each as a plain sentence of what is wrong, its one next step and the engine's
-message beneath it, selectable: `Refresh` for a source that could not be read
+message under Details, selectable: `Refresh` for a source that could not be read
 (the backups, rekordbox, the jobs, the approvals, one run's record, the night
 record, the phone's swipes, a key this app does not know), `Check the Mac's
 date and time, then back up now` for a backup recorded ahead of now, and
@@ -432,7 +443,7 @@ cause it wraps), any other refusal by its message, and no envelope as a
 failure; a refused or failed backup is never said as done. Where more than
 the backup holds a phone's answers, Phones and swipes offers `Back up now...`
 beside the swipe action, and a backup acknowledgment refused for a backup too
-old offers it in the gate window; each scrolls the window to Library.
+old offers it in the approval window; each scrolls the window to Library.
 
 The window's Sync and night pass section shows the schedule as `crate schedule
 show` reads it: installed or off, the time, whether launchd holds it, the next
@@ -455,7 +466,7 @@ it ends), launchd not taking the change, the agent's file not written, an
 agent that is not the night's, or a platform without launchd.
 
 Dismiss reads the gate fresh with `crate run show RUN`, then asks once, naming
-the gate, how long it has waited and that nothing it planned is written, and
+the approval, how long it has waited and that nothing it planned is written, and
 only then runs `crate --output json run decide RUN GATE abort --actor app
 --expect-digest DIGEST`, without `--continue`, so the verb never resumes and
 only the run record changes. A gate that no longer waits there is not
@@ -483,7 +494,7 @@ reads each record once a call.
 Its **Sync** item runs a sync pass, the one verb a person would type: `crate
 --output json --progress json sync land`, with `--pass-run` and the pass to
 continue when the night record waits at the backup acknowledgment, or else
-when the app's own last pass stopped at the acknowledgment or at an earlier
+when the app's own last pass stopped at the backup check or at an earlier
 step's gate, or failed at a step whose steps say to continue it, so a pass
 already begun is continued (U967). Its tooltip, and a sentence beside it in
 the window, say what a sync does: it downloads what is new in the account,
@@ -516,18 +527,21 @@ Sync is greyed out, its item saying in words what it waits for, while the glance
 running job, a waiting gate, rekordbox open or unknown, a backup five days
 old or more, or before status has been read. A waiting gate is named (U1081):
 `Sync: waiting for Landing approval`, `Sync: waiting for 3 approvals`, or,
-with only gates under Older, `Sync: held by 4 older approvals`, the Older
-count; the window's Sync line says the same and that opening or dismissing
+with only approvals under Older approvals, `Sync: held by 4 older
+approvals`, that submenu's count; the window's Sync line says the same and that opening or dismissing
 them frees Sync; `crate`'s own refusals stay the
 authority. One pass runs at a time, in a process group of its own, so
 quitting the app leaves it running, and the next start reads it off the
 glance.
 
-Its **gate window** answers a waiting gate and the backup acknowledgment
-(U968). It opens from a gate's action under the verdict, a landing gate a Sync
-stopped at among them, from Open... on an older gate, and from Acknowledge
-the backup... when a Sync stopped at the acknowledgment. Every gate is read
-fresh from `crate --output json run show RUN`. The landing's gate,
+Its **approval window** answers a waiting gate and the backup check (U968),
+titled with the approval's plain name (`Landing approval`), or `Cratekit
+approval` when the glance gives none, and `Backup check` at the backup check
+(U1083). It opens from an approval's action under the verdict, a landing a
+Sync stopped at among them, from Open... on an older approval, and from
+`Confirm the backups are recent...` when a Sync stopped at the backup
+acknowledgment. Every gate is read fresh from `crate --output json run show
+RUN`, the window saying `Reading the plan...` meanwhile. The landing's gate,
 `intake.land.native`, and the swipe apply gate open on a few plain lines
 (U1064): for a landing, how many tracks are added and into which playlist and
 folder, each track by title and artist with the vocal or dyn tag it gets, and
@@ -538,25 +552,42 @@ favourite, genre, vocals answer, or energy band and folder move in words.
 Everything else the gate carries, the prompt, the digest, whether the gate is
 explicit and writes the database, every fact in key order and the cut when the
 run kept the screen short, sits under **Details**, closed by default. Any
-other gate shows those facts directly, under its verdict line where it has
-one. A gate with no screen to show names its reason and the command that
-shows it again, and offers no answer. The buttons, **Abort** then **Apply**,
-stay below the scroll however long the plan; Apply is the default only when it
-can be answered, and on a landing whose verdict is not equal or differs only
-in paths it is not offered at all, the summary saying why, and the engine
-refuses the app's answer there in any case (U964). Every option but the no
-answer (`abort`, `stop` or `skip`), and every option of an explicit gate, asks
-one confirmation that names the digest and says when the gate writes the
-database. The answer is `crate --output json --progress json run
-decide RUN GATE OPTION --actor app --expect-digest DIGEST --continue`, its
-progress shown as Sync shows it and its envelope at the end. When it is
-refused because the plan moved since the screen was shown, the window shows
-the run's current screen and sends nothing more; the app never answers a gate
-it has not shown in that window. At the acknowledgment the window offers
-**Acknowledge the backup**, which runs `crate --output json session ack --as
-app`, shows the ages it read or its refusal with the remedy, and when one is
-on record continues the stopped pass with its `--pass-run`, as Sync would,
-when the glance allows a pass. Retiring every old gate at once stays in the terminal; the menu's Dismiss answers one.
+other gate says it has no summary there, with its facts under Details too and
+any option it cannot answer said in view. A gate with no screen to show says
+so, its reason and the command that shows it again under Details, and offers
+no answer. The buttons, **Dismiss** then **Approve**, stay below the scroll
+however long the plan: `abort` is labelled Dismiss and `apply` Approve, the
+phone's word, any other option its own word with a capital, and what is sent
+stays the option itself. Approve is the default only when it can be answered,
+and on a landing whose verdict is not equal or differs only in paths it is
+not offered at all, the summary saying why, and the engine refuses the app's
+answer there in any case (U964). Every option but the no answer (`abort`,
+`stop` or `skip`), and every option of an explicit gate, asks one
+confirmation that names the act (`Approve this landing?`, `Approve these
+swipes?`, or the approval's plain name), says what happens in the summary's
+first sentence, or the plain name when there is no summary, then `This
+changes the rekordbox library.` when the gate writes the database, and
+repeats the act on its button; no gate id, run id or digest is in it. A no
+answer says `Nothing this approval plans is written. Anything you approved
+before it still goes ahead.`, since a run of two approvals goes on to the
+next. The
+answer stays bound to the screen the confirm was asked on: `crate --output
+json --progress json run decide RUN GATE OPTION --actor app --expect-digest
+DIGEST --continue`, the window saying `Approving...` or `Dismissing...` with
+its progress as Sync shows it. When it ends the window opens with `Done.`, or
+`Stopped:` and the cause's message, or the swipe apply's plain result, and how
+the verb ended, with every line of its envelope, under Details. When it is
+refused because the plan moved since the screen was shown, the window says the
+plan changed and nothing was approved, shows the run's current screen, keeps
+the engine's message under Details, and sends nothing more; the app never
+answers a gate it has not shown in that window. At the backup check the window
+says in one sentence that Cratekit checks both backups are under five days
+old before new music lands, and offers **Confirm and continue the sync**,
+which runs `crate --output json session ack --as app`, then reads `Confirmed`
+with both ages as the Library section words them, or why not and what to do,
+the engine's message and remedy under Details, and when one is on record
+continues the stopped pass with its `--pass-run`, as Sync would, when the
+glance allows a pass. Retiring every old gate at once stays in the terminal; the menu's Dismiss answers one.
 The swipe apply gate's sentences count the phone's five (U1012): remove,
 favourite, genres, vocals and energy, each the length of the lists the gate
 showed, and under Details as lines. A list the run cut short is counted with
@@ -565,11 +596,12 @@ what it left out, and a list the screen does not hold reads `not shown`, never
 that are only zeros left out, then every other warning in full, such as a file
 that stayed where it was; the whole envelope is under Details.
 
-A phone's answers stuck on the Mac notify only when they need you (U1012). The
-app posts one notification when answers wait and the glance's reason is
+A phone's swipes stuck on the Mac notify only when they need you (U1012). The
+app posts one notification, `Cratekit: 3 swipes are waiting`, when swipes wait
+and the glance's reason is
 `rekordbox_open` or `backup_stale`, once per reason until that reason clears,
 and removes it when it does. An apply that ran is never a notification; the
-window's `Last apply` line says it. When rekordbox reads closed and the
+window's `Last applied` line says it. When rekordbox reads closed and the
 answers wait on rekordbox alone, the app runs `crate --output json swipe serve
 --apply-waiting` once, in a process group of its own and with no timeout. It
 runs once at launch, and once each time rekordbox is seen open and then quits.
@@ -605,10 +637,11 @@ starts no run. A click runs `crate --output json swipe
 serve --review-waiting`, which brings `crate swipe apply`, every kind of
 answer, to its gate as a phone's Approve does: the acknowledgment minted as
 `app` by the ages rule, the plan read on a copy and rehearsed on another, and
-the gate left unanswered. The gate window then opens on that run, and Apply
-there, confirmed once since it writes the database, is recorded as `app`
-bound to the digest shown; the click alone applies nothing. While it runs
-the action reads `Bringing the plan to its gate...` and starts nothing more,
+the gate left unanswered. The approval window then opens on that run, and
+Approve there, confirmed once since it writes the database, is recorded as
+`app` bound to the digest shown; the click alone applies nothing. While it
+runs the action reads `Preparing the review...`, the window says the review is
+rehearsed on a copy and nothing is changed yet, and it starts nothing more,
 and it, Sync, the app's own apply and Back up now hold each other. A review already
 waiting at its gate for under twelve hours, the backup acknowledgment's
 validity, is opened again rather than run twice. A
@@ -630,8 +663,9 @@ not loaded, when the refusal was only launchd finishing the bootout late and
 the install runs anyway (R-2297). A Restart that ends with the service not
 loaded and answering opens the row with Swipe service is down and offers
 Install, until a read finds it up. Phones lists each phone `crate swipe phones` lists that is not
-revoked, with when it last synced and its answers waiting, from the glance,
-and the tracks it holds in a deal it has not answered (U1058);
+revoked, with when it last synced and its swipes waiting, from the glance,
+and the tracks it holds in a deal it has not swiped yet (U1058, `2 swipes
+waiting, 3 tracks not yet swiped`);
 a phone that has not synced in over a day leads the Phones line while the
 service answers with nothing to reinstall (`Phones: 4 days since iPhone
 synced`), and the Phones
@@ -644,15 +678,21 @@ records no tailnet address for a phone, so the app does not guess which
 paired phone a Tailscale device is: it names every iPhone or iPad Tailscale
 shows offline. Tailscale not installed, not running, or not readable leaves
 only the age;
-each phone's submenu has Never removes, which sets its cap to `mark` when on
-and `remove` when off (`crate swipe phones --cap`), and Revoke (`--revoke`).
+each phone's submenu has Dislikes only mark, never delete, which sets its cap
+to `mark` when on and `remove` when off (`crate swipe phones --cap`), and
+Revoke, which asks once (U1083): that the phone can no longer reach the Mac,
+that its swipes still waiting, counted from the glance, are never applied, and
+that pairing it again makes it a new phone; only Revoke there runs `--revoke`,
+and Cancel runs nothing.
 Whose favourites a phone makes, Phil's or Lisa's (U1066), is set with
 `crate swipe phones --person` for now; the menu shows a phone with no
 person as before, and its favourites are general ones, which colour an
 uncoloured row Pink.
-Pair a phone asks whose dislikes may remove or that never removes, runs
-`crate swipe pair --cap` with that cap, and opens a window with the code as a
-QR code and its eight digits. The QR code carries the digits alone, since an
+Pair a phone asks for A phone that can delete tracks or A phone that only
+marks dislikes, runs `crate swipe pair --cap` with that cap, and opens a
+window with the code as a QR code and its eight digits, where on the phone it
+goes (Sift's Pair this phone screen, under Code, then Pair), and until when it
+works as a local clock time. The QR code carries the digits alone, since an
 address would open the browser and not the Home Screen app, which pairs on
 its own; read or copy them into the app's form. A verb that refuses shows its
 reason, its message and its first step in the menu.

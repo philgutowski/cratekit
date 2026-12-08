@@ -37,7 +37,7 @@ final class ProblemsTests: XCTestCase {
         for problem in problems {
             XCTAssertTrue(needs.lines.contains(MenuLine(.problem, problem.what)), problem.what)
             XCTAssertTrue(needs.lines.contains(MenuLine(.item, "Next: \(problem.step.title)")))
-            XCTAssertTrue(needs.lines.contains(MenuLine(.item, problem.message)), problem.message)
+            XCTAssertTrue(needs.lines.contains(MenuLine(.detail, problem.message)), problem.message)
         }
         // Each stays in its own section too.
         let library = try XCTUnwrap(DetailSections.of(state).first { $0.section == .library })
@@ -106,7 +106,7 @@ final class ProblemsTests: XCTestCase {
         XCTAssertEqual(held.older.count, 4, "the count the Older submenu shows")
         XCTAssertEqual(held.verdict, "All good", "unchanged, out of this card's scope")
         XCTAssertEqual(SyncAvailability.of(older).reason,
-                       "Sync waits: 4 older approvals under Older hold it; opening or dismissing them frees Sync")
+                       "Sync waits: 4 older approvals under Older approvals hold it; opening or dismissing them frees Sync")
         for state in [one, three, older] {
             XCTAssertLessThanOrEqual(MenuSummary.of(state, now: StatusTests.noon).sync.count, MenuSummary.titleLimit)
         }
