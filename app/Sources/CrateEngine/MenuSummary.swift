@@ -275,8 +275,10 @@ extension MenuSummary {
         } else if syncRunning {
             verdict = SyncWords.working(progress ?? SyncProgress())
             tone = .working
-        } else if isJobRunning(glance.jobsRunning) {
-            verdict = isBackupRunning(glance.jobsRunning) ? "Working: a backup is running" : "Working: a job is running"
+        } else if backupRunning || isJobRunning(glance.jobsRunning) {
+            // The app's own backup too, before its job shows in the glance (U1081).
+            verdict = backupRunning || isBackupRunning(glance.jobsRunning)
+                ? "Working: a backup is running" : "Working: a job is running"
             tone = .working
         } else {
             verdict = "All good"
@@ -601,12 +603,6 @@ extension MenuSummary {
 
     /// The Sync item while a backup holds it (U1081).
     static let syncBackingUp = "Sync: a backup is running"
-
-    /// Whether the glance's running jobs name a backup.
-    static func isBackupRunning(_ jobs: Readable<[RunningJob]>) -> Bool {
-        guard case .value(let found) = jobs else { return false }
-        return found.contains { $0.verb == BackupCall.handlerKey }
-    }
 
     /// What holds Sync among the waiting gates, as the Sync item and the
     /// window's reason line say it (U1081): the one approval by name, the
