@@ -23,13 +23,16 @@ struct CratekitBarApp: App {
     @StateObject private var stuck: SwipeStuckModel
     @StateObject private var detail = DetailModel()
     @StateObject private var schedule = ScheduleModel()
+    @StateObject private var backup: BackupModel
 
     init() {
         let sync = SyncModel()
         let stuck = SwipeStuckModel()
+        let backup = BackupModel()
         _sync = StateObject(wrappedValue: sync)
         _stuck = StateObject(wrappedValue: stuck)
-        _model = StateObject(wrappedValue: StatusModel(sync: sync, stuck: stuck))
+        _backup = StateObject(wrappedValue: backup)
+        _model = StateObject(wrappedValue: StatusModel(sync: sync, stuck: stuck, backup: backup))
         // LSUIElement in the bundle's Info.plist keeps the Dock icon away;
         // this keeps it away for an unbundled `swift run` too.
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -37,9 +40,9 @@ struct CratekitBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            StatusMenuView(model: model, sync: sync, gate: gate, swipe: swipe, stuck: stuck, detail: detail, schedule: schedule)
+            StatusMenuView(model: model, sync: sync, gate: gate, swipe: swipe, stuck: stuck, detail: detail, schedule: schedule, backup: backup)
         } label: {
-            let summary = model.summary(phones: swipe.facts, sync: sync)
+            let summary = model.summary(phones: swipe.facts, sync: sync, backup: backup)
             HStack(spacing: 2) {
                 // The record with the state's badge; the plain symbol when
                 // the app runs unbundled and has no mark in its resources.
@@ -54,10 +57,10 @@ struct CratekitBarApp: App {
             .help(summary.label)
         }
         Window("Cratekit", id: DetailModel.windowId) {
-            DetailView(detail: detail, status: model, sync: sync, swipe: swipe, stuck: stuck, gate: gate, schedule: schedule)
+            DetailView(detail: detail, status: model, sync: sync, swipe: swipe, stuck: stuck, gate: gate, schedule: schedule, backup: backup)
         }
         Window(PlainWords.approvalWindow, id: GateModel.windowId) {
-            GateView(gate: gate, status: model, sync: sync)
+            GateView(gate: gate, status: model, sync: sync, detail: detail)
         }
         Window("Pair a phone", id: PairingView.windowId) {
             PairingView(model: swipe)
@@ -75,13 +78,14 @@ final class StatusModel: ObservableObject {
     private let refresher = StatusRefresher.live()
     private let sync: SyncModel
     private let stuck: SwipeStuckModel
+    private let backup: BackupModel
     private var ticking: Task<Void, Never>?
     private var menuOpens: NSObjectProtocol?
 
     /// The menu's summary, the app's own pass and its acknowledgment folded in.
-    func summary(phones: PhoneFacts, sync: SyncModel) -> MenuSummary {
+    func summary(phones: PhoneFacts, sync: SyncModel, backup: BackupModel) -> MenuSummary {
         MenuSummary.of(
-            state, phones: phones, syncRunning: sync.phase.isRunning,
+            state, phones: phones, syncRunning: sync.phase.isRunning, backupRunning: backup.running,
             pending: MenuSummary.pending(after: sync.ending), progress: sync.progress,
             lastSync: sync.last)
     }
@@ -93,9 +97,10 @@ final class StatusModel: ObservableObject {
         return nil
     }
 
-    init(sync: SyncModel, stuck: SwipeStuckModel) {
+    init(sync: SyncModel, stuck: SwipeStuckModel, backup: BackupModel) {
         self.sync = sync
         self.stuck = stuck
+        self.backup = backup
         ticking = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -116,7 +121,8 @@ final class StatusModel: ObservableObject {
     func refresh() async {
         state = await refresher.refresh()
         if let glance = state.current?.glance {
-            stuck.read(glance, busy: sync.phase.isRunning, status: self)
+            // A backup running holds the apply, as the apply holds a backup (U1081).
+            stuck.read(glance, busy: sync.phase.isRunning || backup.underWay(self), status: self)
             sync.read(glance, opened: stuck.opened)
         }
     }
@@ -211,13 +217,15 @@ struct StatusMenuView: View {
     @ObservedObject var stuck: SwipeStuckModel
     @ObservedObject var detail: DetailModel
     @ObservedObject var schedule: ScheduleModel
+    @ObservedObject var backup: BackupModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let summary = model.summary(phones: swipe.facts, sync: sync)
+        let summary = model.summary(phones: swipe.facts, sync: sync, backup: backup)
         Text(summary.verdict).bold()
         ForEach(Array(summary.needsYou.enumerated()), id: \.offset) { _, action in
-            if action.target == .swipeReview, let held = stuck.reviewHeld(syncRunning: sync.phase.isRunning) {
+            if action.target == .swipeReview,
+               let held = stuck.reviewHeld(syncRunning: sync.phase.isRunning, backingUp: backup.underWay(model)) {
                 Button(held) {}.disabled(true)
             } else {
                 Button(action.title) { act(action.target) }
@@ -288,7 +296,7 @@ struct StatusMenuView: View {
             detail.scroll.go(section)
             openWindow(id: DetailModel.windowId)
         case .swipeReview:
-            stuck.review(syncRunning: sync.phase.isRunning, status: model) { run in
+            stuck.review(syncRunning: sync.phase.isRunning, backingUp: backup.underWay(model), status: model) { run in
                 gate.open(run: run)
                 openWindow(id: GateModel.windowId)
                 NSApplication.shared.activate(ignoringOtherApps: true)

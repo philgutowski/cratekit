@@ -860,9 +860,10 @@ def test_the_fixtures_are_the_scenarios_and_nothing_else():
     A hidden file, the .DS_Store Finder leaves, is no fixture and is passed over.
     """
     listed = [path for path in FIXTURES.iterdir() if not path.name.startswith(".")]
+    from tests.test_app_backup_fixtures import BACKUPS
     from tests.test_app_gate_fixtures import LANDINGS
 
-    written = [*SCENARIOS, *SYNC_ENDINGS, SYNC_STREAM, *GATE_SCENARIOS, *LANDINGS]
+    written = [*SCENARIOS, *SYNC_ENDINGS, SYNC_STREAM, *GATE_SCENARIOS, *LANDINGS, *BACKUPS]
     assert sorted(path.stem for path in listed) == sorted(written), listed
     assert all(path.suffix == ".json" for path in listed), listed
 

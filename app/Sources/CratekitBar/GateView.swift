@@ -90,6 +90,8 @@ struct GateView: View {
     @ObservedObject var gate: GateModel
     @ObservedObject var status: StatusModel
     @ObservedObject var sync: SyncModel
+    @ObservedObject var detail: DetailModel
+    @Environment(\.openWindow) private var openWindow
 
     /// The open approval's plain name, as the glance gives it.
     var named: String? {
@@ -177,6 +179,13 @@ struct GateView: View {
         Text("Cratekit checks that both backups are under five days old before new music lands.")
         if let outcome = gate.acknowledgment {
             DetailLines(lines: outcome.lines)
+            // A backup too old is settled by one, from the window's Library (U1081).
+            if outcome.offersBackup {
+                Button("Back up now...") {
+                    detail.scroll.go(.library)
+                    openWindow(id: DetailModel.windowId)
+                }
+            }
             if let continuation = gate.continuation { Text(continuation) }
         } else {
             Button(gate.acknowledging ? "Checking the backups..." : "Confirm and continue the sync") {

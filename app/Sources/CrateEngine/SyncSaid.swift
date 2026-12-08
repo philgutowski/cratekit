@@ -78,7 +78,7 @@ public enum SyncWords {
         step: "Quit rekordbox, then sync again.")
     static let backup = Refusal(
         short: "a backup is too old", sentence: "The sync stopped because a backup is five days old or more.",
-        step: "Make a backup, then sync again.")
+        step: "Use Back up now in the window's Library section, then sync again.")
     static let drive = Refusal(
         short: "the library drive is away", sentence: "The sync stopped because the library drive is not connected.",
         step: "Connect the library drive, then sync again.")

@@ -1,0 +1,32 @@
+{
+  "cause": null,
+  "data": {
+    "cause": null,
+    "job_id": "id-fixture-1",
+    "progress": {
+      "counts": {
+        "claimed": 0,
+        "done": 0,
+        "failed": 0,
+        "pending": 2,
+        "skipped": 0
+      },
+      "dry_run": false,
+      "full": false,
+      "settled": 0,
+      "total": 2
+    },
+    "state": "queued"
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "ok",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "job_state/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "backup.run",
+  "warnings": []
+}

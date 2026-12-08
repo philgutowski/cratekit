@@ -353,7 +353,11 @@ a window: `Review 48 swipes...`, `Landing approval (started 2 h ago)...`.
 The swipe action names every blocker the engine reads now in one title
 (U1080), `Quit rekordbox and back up to apply 3 swipes...`, and offers the
 review once none holds, even where the last run waited for rekordbox or a
-backup.
+backup. Every action ends at the step that settles it (U1081): a backup due
+reads `Back up now (the last is 9 days old)...` and opens the window at
+Library, where the button is (it opens, it never starts one), the swipe
+action held by the backup alone opens Library too, and `Show the problem...`
+or `Show N problems...` opens the list of every problem the verdict counted.
 Gates are named by what they do, from the engine's table of a plain name per
 gate (`cli/gate_names.py`, carried in the glance as each gate's `title`), and
 two alike are told apart by what they would write, then by number. Then one
@@ -399,6 +403,47 @@ message in its place. Every action in a section does something on
 each click (U1078): one that shows a section scrolls the window there every
 time, even to the section already chosen, and one that would only show the
 section it sits in is plain text there, never a button that moves nothing.
+
+Needs you lists every problem the verdict counts, the same number (U1081),
+each as a plain sentence of what is wrong, its one next step and the engine's
+message under Details, selectable: `Refresh` for a source that could not be read
+(the backups, rekordbox, the jobs, the approvals, one run's record, the night
+record, the phone's swipes, a key this app does not know), `Check the Mac's
+date and time, then back up now` for a backup recorded ahead of now, and
+`Update the app` for a word from a newer `crate`. A failed status call leads
+the list with why status could not be read. Each line stays in its own
+section too. Beside the list are Refresh and **Copy details**, which copies the
+verdict, every problem with its step and message, and when status was read,
+as text to hand to a session; one still there after a refresh is for that.
+
+Library carries **Back up now** (U1081), with one sentence saying what it
+does: it copies the library's files to the backup and takes a snapshot of the
+rekordbox database, changes nothing in the library, and needs rekordbox
+closed. A click runs the backup a person types, `crate --output json backup
+run` with no flag, which queues the job, then the drive line that verb names,
+`crate --output json backup run --job JOB`, one at a time, in a process group
+of its own and with no timeout, so quitting the app leaves it running. It
+never passes `--dry-run`, `--check`, `--full` or `--library-emptied` and never
+runs a restore; the verb's own refusals (rekordbox or its agent running, the
+library root, the destination) stay the authority. A backup already
+running elsewhere is followed in the glance, not driven again, and one already
+queued, which may carry `--check` or `--library-emptied`, is left to the
+terminal with its `crate job resume` line. It is offered
+only while the glance reads rekordbox closed and no job running; otherwise its
+title says why (`Quit rekordbox to back up`, `Waiting for a job to finish`,
+`Waiting for status`). While a backup runs, whoever started it, the button
+reads `Backing up...` and the menu's `Library:` line says a backup is running,
+read from the glance's jobs, so it survives a restart of the app. It, Sync, the
+app's own apply and the swipe review hold each other, Sync and the review
+saying `A backup is running`. When it ends status is read again and Library
+says what it came to: `Backed up` with both new ages, or the refusal in plain
+words with its step (rekordbox running, the library drive not connected, the
+destination not reachable, read from the job's own reason and each item's
+cause it wraps), any other refusal by its message, and no envelope as a
+failure; a refused or failed backup is never said as done. Where more than
+the backup holds a phone's answers, Phones and swipes offers `Back up now...`
+beside the swipe action, and a backup acknowledgment refused for a backup too
+old offers it in the approval window; each scrolls the window to Library.
 
 The window's Sync and night pass section shows the schedule as `crate schedule
 show` reads it: installed or off, the time, whether launchd holds it, the next
@@ -480,7 +525,11 @@ Landing approval. The exit status, the ids and the engine's own steps are
 under a Details disclosure in that section, closed until opened.
 Sync is greyed out, its item saying in words what it waits for, while the glance shows a
 running job, a waiting gate, rekordbox open or unknown, a backup five days
-old or more, or before status has been read; `crate`'s own refusals stay the
+old or more, or before status has been read. A waiting gate is named (U1081):
+`Sync: waiting for Landing approval`, `Sync: waiting for 3 approvals`, or,
+with only approvals under Older approvals, `Sync: held by 4 older
+approvals`, that submenu's count; the window's Sync line says the same and that opening or dismissing
+them frees Sync; `crate`'s own refusals stay the
 authority. One pass runs at a time, in a process group of its own, so
 quitting the app leaves it running, and the next start reads it off the
 glance.
@@ -583,7 +632,8 @@ window's Phones and swipes section, and it is offered only while the glance
 reads rekordbox closed and both backups under five days, since `needs_person`
 is the last run's reason and not a probe; otherwise it reads `Quit rekordbox
 to apply N swipes...` or `Back up to apply N swipes...`, shows the window at
-Phones and swipes, and starts no run. A click runs `crate --output json swipe
+Phones and swipes (at Library when the backup alone holds them, U1081), and
+starts no run. A click runs `crate --output json swipe
 serve --review-waiting`, which brings `crate swipe apply`, every kind of
 answer, to its gate as a phone's Approve does: the acknowledgment minted as
 `app` by the ages rule, the plan read on a copy and rehearsed on another, and
@@ -592,7 +642,7 @@ Approve there, confirmed once since it writes the database, is recorded as
 `app` bound to the digest shown; the click alone applies nothing. While it
 runs the action reads `Preparing the review...`, the window says the review is
 rehearsed on a copy and nothing is changed yet, and it starts nothing more,
-and it, Sync and the app's own apply hold each other. A review already
+and it, Sync, the app's own apply and Back up now hold each other. A review already
 waiting at its gate for under twelve hours, the backup acknowledgment's
 validity, is opened again rather than run twice. A
 refusal (rekordbox opened meanwhile, a backup five days old, the volume away,

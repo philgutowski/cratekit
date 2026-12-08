@@ -1,0 +1,242 @@
+{
+  "cause": null,
+  "data": {
+    "ages": [
+      {
+        "age_seconds": 60.0,
+        "completed_at": "2026-01-01T00:00:00+00:00",
+        "destination": "remote:mirror",
+        "full_check_due": "2026-01-08",
+        "portion": "files",
+        "state": "known"
+      },
+      {
+        "age_seconds": 60.0,
+        "completed_at": "2026-01-01T00:00:00+00:00",
+        "destination": "remote:database-snapshots",
+        "full_check_due": null,
+        "portion": "database",
+        "state": "known"
+      }
+    ],
+    "cause": null,
+    "job_id": "id-fixture-1",
+    "progress": {
+      "counts": {
+        "claimed": 0,
+        "done": 2,
+        "failed": 0,
+        "pending": 0,
+        "skipped": 0
+      },
+      "dry_run": false,
+      "full": false,
+      "outcomes": {
+        "database": {
+          "dry_run": false,
+          "ok": true,
+          "payload_version": 1,
+          "portions": [
+            {
+              "changes": null,
+              "commands": [
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "copy",
+                    "/fixture/library/db/master.db",
+                    "remote:database-snapshots/2026-01-01T000000Z/db/",
+                    "--transfers",
+                    "4"
+                  ],
+                  "label": "snapshot-database",
+                  "returncode": 0
+                },
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "touch",
+                    "remote:database-snapshots/2026-01-01T000000Z/library-volume.f1e2-d3c4"
+                  ],
+                  "label": "snapshot-identity",
+                  "returncode": 0
+                }
+              ],
+              "comparison": null,
+              "destinations": [],
+              "detail": "",
+              "kind": "snapshot",
+              "portion": "database",
+              "ran": true,
+              "refusal": null,
+              "seconds": 0.0,
+              "warnings": [],
+              "why": null
+            }
+          ],
+          "stamp": "2026-01-01T000000Z"
+        },
+        "files": {
+          "dry_run": false,
+          "ok": true,
+          "payload_version": 1,
+          "portions": [
+            {
+              "changes": null,
+              "commands": [
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "lsf",
+                    "remote:mirror/"
+                  ],
+                  "label": "list-destination",
+                  "returncode": 0
+                },
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "lsf",
+                    "remote:mirror-archive/"
+                  ],
+                  "label": "list-destination",
+                  "returncode": 0
+                },
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "touch",
+                    "remote:mirror/library-volume.f1e2-d3c4"
+                  ],
+                  "label": "claim-destination",
+                  "returncode": 0
+                },
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "touch",
+                    "remote:mirror-archive/library-volume.f1e2-d3c4"
+                  ],
+                  "label": "claim-destination",
+                  "returncode": 0
+                },
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "sync",
+                    "/fixture/library",
+                    "remote:mirror",
+                    "--exclude",
+                    ".DS_Store",
+                    "--exclude",
+                    ".Spotlight-V100/**",
+                    "--exclude",
+                    ".fseventsd/**",
+                    "--exclude",
+                    ".Trashes/**",
+                    "--exclude",
+                    ".DocumentRevisions-V100/**",
+                    "--exclude",
+                    ".TemporaryItems/**",
+                    "--exclude",
+                    "._*",
+                    "--exclude",
+                    "$RECYCLE.BIN/**",
+                    "--exclude",
+                    "System Volume Information/**",
+                    "--exclude",
+                    "/library-volume.*",
+                    "--exclude",
+                    "/db/master.db",
+                    "--exclude",
+                    "/db/master.db-wal",
+                    "--exclude",
+                    "/db/master.db-shm",
+                    "--backup-dir",
+                    "remote:mirror-archive/2026-01-01T000000Z",
+                    "--transfers",
+                    "8",
+                    "--checkers",
+                    "16",
+                    "--fast-list",
+                    "--use-json-log",
+                    "--stats",
+                    "1h",
+                    "--stats-log-level",
+                    "NOTICE"
+                  ],
+                  "label": "mirror",
+                  "returncode": 0
+                },
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "lsf",
+                    "remote:mirror-archive/",
+                    "--dirs-only"
+                  ],
+                  "label": "prune-archive",
+                  "returncode": 0
+                }
+              ],
+              "comparison": {
+                "checked": null,
+                "deletes": null,
+                "mode": "fast",
+                "renames": null,
+                "seconds": 0.0,
+                "sent": null,
+                "sent_bytes": null,
+                "transfer_seconds": null
+              },
+              "destinations": [
+                {
+                  "key": "backup.dest",
+                  "location": "remote:mirror",
+                  "verdict": "claimable"
+                },
+                {
+                  "key": "backup.archive_root",
+                  "location": "remote:mirror-archive",
+                  "verdict": "claimable"
+                }
+              ],
+              "detail": "",
+              "kind": "full",
+              "portion": "files",
+              "ran": true,
+              "refusal": null,
+              "seconds": 0.0,
+              "warnings": [],
+              "why": "no full check is on record"
+            }
+          ],
+          "stamp": "2026-01-01T000000Z"
+        }
+      },
+      "settled": 2,
+      "total": 2
+    },
+    "state": "succeeded"
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "ok",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "job_state/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "backup.run",
+  "warnings": [
+    {
+      "code": "backup-comparison",
+      "message": "the file comparison ran in the fast mode and the mirror took 0 seconds. It checked an unread number of files that were on both sides and sent an unread number of files. Both modes compare every file by size and modification time. The full mode is: crate backup run --full"
+    },
+    {
+      "code": "backup-kind",
+      "message": "this backup was a full check: the files were compared with the whole remote in under a second, because no full check is on record; the database was snapshotted into a new dated folder. The next full check is due 2026-12-15; to run one now: crate backup run --check"
+    }
+  ]
+}

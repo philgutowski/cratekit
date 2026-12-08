@@ -374,6 +374,13 @@ public enum AcknowledgmentOutcome: Equatable, Sendable {
         }
     }
 
+    /// Whether this refusal is settled by a backup, so the gate window
+    /// offers Back up now (U1081).
+    public var offersBackup: Bool {
+        guard case .refused(_, let remedy, _, _) = self else { return false }
+        return remedy == "run-backup"
+    }
+
     /// The Sync that continues the pass the stop named: only after an
     /// acknowledgment on record, only when the glance allows a pass, and
     /// always the stop's own pass.

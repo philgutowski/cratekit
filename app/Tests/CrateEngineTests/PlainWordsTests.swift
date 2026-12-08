@@ -117,7 +117,8 @@ final class PlainWordsTests: XCTestCase {
         XCTAssertEqual(older.section.rawValue, "Older approvals")
         XCTAssertEqual(older.lines.filter { $0.kind != .detail }, [MenuLine(.item, "Module change, waiting 17 days")])
         XCTAssertEqual(MenuSummary.olderTitle(1), "Older approvals (1)")
-        XCTAssertEqual(MenuSummary.of(try Self.state("status_gate"), now: Self.now).sync, "Sync: waiting for your approval")
+        // U1081 names the approval holding Sync.
+        XCTAssertEqual(MenuSummary.of(try Self.state("status_gate"), now: Self.now).sync, "Sync: waiting for Landing approval")
     }
 
     func testTheSwipesAreNamedByThePhonesLabelOrItsIdSaidAsSuch() throws {

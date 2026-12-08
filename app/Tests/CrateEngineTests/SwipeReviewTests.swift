@@ -47,9 +47,10 @@ final class SwipeReviewTests: XCTestCase {
     func testAStaleOrUnknownBackupNamesTheBackupAndStartsNoRun() throws {
         let stale = "{\"state\": \"known\", \"age_seconds\": \(6 * Self.day), \"completed_at\": \"2026-01-01T00:00:00+00:00\"}"
         let made = Self.summary(try Self.glance(database: stale))
-        XCTAssertEqual(made.swipe, MenuAction("Back up to apply 4 swipes...", .window(.phones)))
+        XCTAssertEqual(made.swipe, MenuAction("Back up to apply 4 swipes...", .window(.library)),
+                       "U1081: the backup alone holds them, so Library, where the button is")
         let edge = "{\"state\": \"known\", \"age_seconds\": \(5 * Self.day), \"completed_at\": \"2026-01-01T00:00:00+00:00\"}"
-        XCTAssertEqual(Self.summary(try Self.glance(files: edge)).swipe?.target, .window(.phones),
+        XCTAssertEqual(Self.summary(try Self.glance(files: edge)).swipe?.target, .window(.library),
                        "five days old is not under five days")
         let unknown = "{\"state\": \"never-recorded\", \"age_seconds\": null, \"completed_at\": null}"
         XCTAssertEqual(Self.summary(try Self.glance(files: unknown)).swipe?.title, "Back up to apply 4 swipes...")

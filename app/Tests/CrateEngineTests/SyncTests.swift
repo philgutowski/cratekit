@@ -320,7 +320,7 @@ final class SyncTests: XCTestCase {
         let reasons = try ["status_running", "status_gate", "status_backup_due", "status_fail"]
             .map { try XCTUnwrap(SyncAvailability.of(try glance($0)).reason, $0) }
         XCTAssertTrue(reasons[0].hasPrefix("Sync waits: a job is running"), reasons[0])
-        XCTAssertEqual(reasons[1], "Sync waits: an approval is waiting; approve or dismiss it first")
+        XCTAssertEqual(reasons[1], "Sync waits: Landing approval is waiting; opening or dismissing it frees Sync")
         // No job's verb or id in the reason; the Jobs section keeps them under Details (U1083).
         XCTAssertEqual(reasons[0], "Sync waits: a job is running; it may start once the job ends")
         XCTAssertTrue(reasons[2].hasPrefix("Sync waits: whether rekordbox is open"), reasons[2])

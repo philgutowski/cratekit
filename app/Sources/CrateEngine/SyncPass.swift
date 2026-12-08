@@ -46,7 +46,7 @@ public enum SyncAvailability: Equatable, Sendable {
         case .unreadable(let message):
             return .unavailable("Sync waits: the waiting approvals could not be read: \(message)")
         case .value(let items) where !items.isEmpty:
-            return .unavailable("Sync waits: an approval is waiting; approve or dismiss it first")
+            return .unavailable(MenuSummary.syncHold(items).reason)
         case .value:
             break
         }

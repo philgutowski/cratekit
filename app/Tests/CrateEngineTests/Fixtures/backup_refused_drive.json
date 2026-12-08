@@ -1,0 +1,66 @@
+{
+  "cause": {
+    "code": 1,
+    "detail": {
+      "attempted": 2,
+      "permanent_reasons": [
+        "database-absent",
+        "library-root-absent"
+      ]
+    },
+    "inner": {
+      "code": 22,
+      "detail": {
+        "portions": [
+          "database"
+        ],
+        "refusal": "database-absent"
+      },
+      "inner": null,
+      "message": "no rekordbox database at the configured path /fixture/library/db/master.db",
+      "origin": [
+        "modules.tools.backup",
+        "backup.cli",
+        "jobs.drive"
+      ],
+      "reason": "database-absent",
+      "remediation": {
+        "doc": null,
+        "remedy": "mount-library-volume",
+        "steps": []
+      },
+      "retryable": false,
+      "scope": "run"
+    },
+    "message": "all 2 items failed, so there is no evidence of success; an empty result from a total failure is indistinguishable from having found nothing, and only one of those may advance anything downstream; the failures carry 2 distinct permanent reasons: database-absent, library-root-absent",
+    "origin": [
+      "jobs",
+      "cli"
+    ],
+    "reason": "no-evidence",
+    "remediation": {
+      "doc": null,
+      "remedy": null,
+      "steps": [
+        "the failed items cannot succeed on resume; inspect each item's cause"
+      ]
+    },
+    "retryable": false,
+    "scope": "source"
+  },
+  "data": {
+    "checks": [],
+    "summary": {}
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 1,
+  "outcome": "failed",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "backup.run",
+  "warnings": []
+}

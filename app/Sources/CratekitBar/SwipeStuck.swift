@@ -42,15 +42,16 @@ final class SwipeStuckModel: ObservableObject {
     }
 
     /// Why the review is held now, nil when a click may start one.
-    func reviewHeld(syncRunning: Bool) -> String? {
-        SwipeReviewOutcome.held(applying: applying, reviewing: reviewing, syncRunning: syncRunning)
+    func reviewHeld(syncRunning: Bool, backingUp: Bool = false) -> String? {
+        SwipeReviewOutcome.held(
+            applying: applying, reviewing: reviewing, syncRunning: syncRunning, backingUp: backingUp)
     }
 
     /// Bring the waiting answers' plan to its gate and open the gate window on
     /// that run (U1078). A click while held starts nothing; a refusal is kept
     /// for the menu and the window to say, and no gate window opens.
-    func review(syncRunning: Bool, status: StatusModel, open: @escaping (String) -> Void) {
-        guard reviewHeld(syncRunning: syncRunning) == nil else { return }
+    func review(syncRunning: Bool, backingUp: Bool = false, status: StatusModel, open: @escaping (String) -> Void) {
+        guard reviewHeld(syncRunning: syncRunning, backingUp: backingUp) == nil else { return }
         reviewing = true
         reviewed = nil
         Task {
