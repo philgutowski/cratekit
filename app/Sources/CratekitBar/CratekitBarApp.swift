@@ -56,7 +56,7 @@ struct CratekitBarApp: App {
         Window("Cratekit", id: DetailModel.windowId) {
             DetailView(detail: detail, status: model, sync: sync, swipe: swipe, stuck: stuck, gate: gate, schedule: schedule)
         }
-        Window("Cratekit gate", id: GateModel.windowId) {
+        Window(PlainWords.approvalWindow, id: GateModel.windowId) {
             GateView(gate: gate, status: model, sync: sync)
         }
         Window("Pair a phone", id: PairingView.windowId) {
@@ -311,6 +311,9 @@ struct MenuLinesView: View {
                 Text(line.text)
             case .problem:
                 Label(line.text, systemImage: "exclamationmark.triangle")
+            case .detail:
+                // The menu shows no id; the window keeps it under Details (U1083).
+                EmptyView()
             }
         }
     }

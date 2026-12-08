@@ -89,7 +89,8 @@ final class StatusTests: XCTestCase {
         let first = StatusMenu.lines(for: state)[0]
         XCTAssertEqual(first.kind, .problem)
         XCTAssertTrue(first.text.contains("\"snoozed\""), first.text)
-        XCTAssertTrue(first.text.hasPrefix("fail"), first.text)
+        XCTAssertTrue(first.text.hasPrefix("Cratekit said"), first.text)
+        XCTAssertTrue(PlainWords.isPlain(first.text), first.text)
     }
 
     func testNothingReadYetIsItsOwnIconNotOk() {
@@ -197,20 +198,27 @@ final class StatusTests: XCTestCase {
                  "gate_run": null, "pass_run": null, "staging": null}
                 """,
         ])
-        let texts = StatusMenu.readingLines(for: GoodReading(glance: glance, at: Self.noon)).map(\.text)
-        XCTAssertEqual(texts, [
-            "gate: a run is waiting for an answer",
-            "Files backup: 1 day old",
-            "Database backup: under a day old",
-            "rekordbox: open",
-            "Jobs running:",
-            "intake.tidal, job j-1, running",
-            "Gates waiting:",
-            "intake.land at intake.land.native, waiting 3 days, writes the database",
-            "profile.set at profile.set.apply, waiting 2 hours, writes no database, old",
-            "Run r-3 could not be read: JSONDecodeError: Expecting value",
-            "Night pass: night of 2025-11-24: nothing new to land",
-            "No phone answers waiting",
+        let lines = StatusMenu.readingLines(for: GoodReading(glance: glance, at: Self.noon))
+        // In view the plain words; each id, code and instant under Details (U1083).
+        XCTAssertEqual(lines, [
+            MenuLine(.detail, "gate: a run is waiting for an answer"),
+            MenuLine(.item, "Files backup: 1 day old"),
+            MenuLine(.item, "Database backup: under a day old"),
+            MenuLine(.item, "rekordbox: open"),
+            MenuLine(.heading, "A job is running"),
+            MenuLine(.detail, "intake.tidal, job j-1, running"),
+            MenuLine(.heading, "Waiting for your approval:"),
+            MenuLine(.item, "Approval, waiting 3 days, changes the rekordbox library"),
+            MenuLine(.detail, "intake.land at intake.land.native, waiting since 2025-11-22T12:00:00+00:00, writes the database"),
+            MenuLine(.detail, "Run r-1"),
+            MenuLine(.item, "Approval, waiting 2 hours"),
+            MenuLine(.detail, "profile.set at profile.set.apply, waiting since 2025-11-25T09:30:00+00:00, writes no database, old"),
+            MenuLine(.detail, "Run r-2"),
+            MenuLine(.problem, "An approval could not be read: JSONDecodeError: Expecting value"),
+            MenuLine(.detail, "Run r-3"),
+            MenuLine(.item, "Night pass: ended in a way this app does not know"),
+            MenuLine(.detail, "Night pass: night of 2025-11-24: nothing new to land"),
+            MenuLine(.item, "No swipes waiting"),
         ])
         guard case .value(let items) = glance.gates, case .gate(let second) = items[1] else {
             return XCTFail("no second gate")
@@ -228,9 +236,9 @@ final class StatusTests: XCTestCase {
             "Database backup: under a day old",
             "rekordbox: closed",
             "No job running",
-            "No gate waiting",
+            "Nothing waits for your approval",
             "Night pass: none recorded",
-            "No phone answers waiting",
+            "No swipes waiting",
         ])
     }
 
@@ -244,7 +252,7 @@ final class StatusTests: XCTestCase {
             state: .recordedInTheFuture, ageSeconds: nil, completedAt: "2030-01-01T00:00:00+00:00")
         XCTAssertEqual(
             StatusMenu.portionLine("Files backup", future),
-            MenuLine(.problem, "Files backup: recorded ahead of now, at 2030-01-01T00:00:00+00:00"))
+            MenuLine(.problem, "Files backup: recorded ahead of now"))
         let never = BackupPortion(state: .neverRecorded, ageSeconds: nil, completedAt: nil)
         XCTAssertEqual(
             StatusMenu.portionLine("Database backup", never),
@@ -322,9 +330,10 @@ final class StatusTests: XCTestCase {
         XCTAssertEqual(StatusIcon(state), .fail, "the icon never shows the last reading's word")
         let lines = StatusMenu.lines(for: state, timeZone: utc)
         XCTAssertEqual(lines[0], MenuLine(.problem, "Status could not be read: crate status did not answer within 30 seconds"))
-        XCTAssertEqual(lines[1], MenuLine(.item, "Failed at 2025-11-25 12:02"))
-        XCTAssertEqual(lines[2], MenuLine(.heading, "Last good reading, at 2025-11-25 12:00:"))
-        XCTAssertEqual(Array(lines[3...]), StatusMenu.readingLines(for: GoodReading(glance: good, at: Self.noon)))
+        XCTAssertEqual(lines[1], MenuLine(.detail, "Failed at 2025-11-25 12:02"))
+        XCTAssertEqual(lines[2], MenuLine(.heading, "The last good reading:"))
+        XCTAssertEqual(lines[3], MenuLine(.detail, "Last good reading, at 2025-11-25 12:00"))
+        XCTAssertEqual(Array(lines[4...]), StatusMenu.readingLines(for: GoodReading(glance: good, at: Self.noon)))
 
         let recovered = state.recording(.reading(try Self.glance()), at: later)
         XCTAssertNil(recovered.failure)
@@ -358,7 +367,7 @@ final class StatusTests: XCTestCase {
         let reading = GoodReading(glance: try Self.glance(), at: Self.noon)
         let state = StatusState.initial.recording(.reading(reading.glance), at: Self.noon)
         let lines = StatusMenu.lines(for: state, timeZone: utc)
-        XCTAssertEqual(lines.last, MenuLine(.item, "Read at 2025-11-25 12:00"))
+        XCTAssertEqual(lines.last, MenuLine(.detail, "Read at 2025-11-25 12:00"))
         XCTAssertEqual(Array(lines.dropLast()), StatusMenu.readingLines(for: reading))
     }
 
@@ -370,7 +379,10 @@ final class StatusTests: XCTestCase {
         ])
         XCTAssertEqual(glance.otherUnreadable, ["library_volume": "the volume did not answer"])
         let lines = StatusMenu.readingLines(for: GoodReading(glance: glance, at: Self.noon))
-        XCTAssertEqual(lines.last, MenuLine(.problem, "library_volume could not be read: the volume did not answer"))
+        XCTAssertEqual(Array(lines.suffix(2)), [
+            MenuLine(.problem, "Part of the status could not be read: the volume did not answer"),
+            MenuLine(.detail, "library_volume could not be read"),
+        ])
         XCTAssertFalse(lines.contains { $0.text.contains("playlists") })
     }
 
@@ -458,27 +470,35 @@ final class StatusTests: XCTestCase {
             reason: .rekordboxOpen)))
         XCTAssertEqual(StatusIcon(glance.attention), .swipesWaiting)
         let lines = StatusMenu.readingLines(for: GoodReading(glance: glance, at: Self.noon))
-        XCTAssertEqual(Array(lines.suffix(3)), [
-            MenuLine(.item, "Phone answers waiting: 3 from phone-a, 1 from phone-b"),
-            MenuLine(.item, "Held: the last unattended run found rekordbox open"),
-            MenuLine(.item, "Last apply: 2025-11-24T03:00:00+00:00, by app, run r-9, removed 2, favourited 1, genres 0"),
+        XCTAssertEqual(Array(lines.suffix(7)), [
+            MenuLine(.item, "3 swipes waiting from phone phone-a (its name is not read yet)"),
+            MenuLine(.item, "1 swipe waiting from phone phone-b (its name is not read yet)"),
+            MenuLine(.detail, "Waiting by phone: 3 from phone-a, 1 from phone-b"),
+            MenuLine(.item, "They wait until rekordbox is closed"),
+            MenuLine(.detail, "The last unattended apply's reason: rekordbox_open"),
+            MenuLine(.item, "Last applied 1 day ago by the Mac app: 2 removed, 1 favourited"),
+            MenuLine(.detail, "Last apply: 2025-11-24T03:00:00+00:00, by app, run r-9, removed 2, favourited 1, genres 0"),
         ])
         XCTAssertEqual(lines.first?.text.hasPrefix("swipes-waiting"), true)
+        XCTAssertEqual(lines.first?.kind, .detail)
     }
 
     func testEachSwipeReasonIsSaidAndAnUnknownOneIsMarked() throws {
         let said: [(String, MenuLine)] = [
-            ("backup_stale", MenuLine(.item, "Held: the last unattended run found a backup stale")),
-            ("needs_person", MenuLine(.item, "Held: no unattended apply takes them, a person applies them")),
-            ("none", MenuLine(.item, "Nothing recorded holds them")),
-            ("asleep", MenuLine(.problem, "Phone answers wait for \"asleep\", a reason this app does not know")),
+            ("rekordbox_open", MenuLine(.item, "They wait until rekordbox is closed")),
+            ("backup_stale", MenuLine(.item, "They wait for a fresh backup")),
+            ("needs_person", MenuLine(.item, "They wait for your review")),
+            ("none", MenuLine(.item, "They apply at the phone's next sync")),
+            ("asleep", MenuLine(.problem, "They wait for a reason this app does not know")),
         ]
         for (code, line) in said {
             let glance = try Self.glance([
                 "swipe": "{\"waiting\": {\"p\": 1}, \"last_apply\": null, \"reason\": \"\(code)\"}",
             ])
             let lines = StatusMenu.readingLines(for: GoodReading(glance: glance, at: Self.noon))
-            XCTAssertEqual(lines.last, line, code)
+            XCTAssertTrue(lines.contains(line), "\(code): \(lines)")
+            // The code itself is kept, under Details, for every reason but none.
+            XCTAssertEqual(lines.contains(MenuLine(.detail, "The last unattended apply's reason: \(code)")), code != "none", code)
         }
     }
 

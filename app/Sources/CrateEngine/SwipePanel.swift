@@ -112,10 +112,15 @@ public actor SwipePanel {
         return state
     }
 
-    /// Revoke `phone` for good.
+    /// Revoke `phone` for good, only once `confirm` answers yes to the one
+    /// question it is asked (U1083); a no runs nothing and changes nothing.
     @discardableResult
-    public func revoke(_ phone: String) async -> SwipePanelState {
-        await changePhone(SwipeVerbs.revoke(phone), named: "swipe phones --revoke")
+    public func revoke(
+        _ phone: PairedPhone, waiting: Readable<SwipeFacts>?,
+        confirm: @Sendable (RevokeQuestion) async -> Bool
+    ) async -> SwipePanelState {
+        guard await confirm(RevokeQuestion(phone, waiting: waiting)) else { return state }
+        return await changePhone(SwipeVerbs.revoke(phone.phone), named: "swipe phones --revoke")
     }
 
     /// Set whether `phone` never removes.

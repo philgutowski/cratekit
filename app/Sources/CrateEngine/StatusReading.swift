@@ -196,10 +196,10 @@ public enum StatusIcon: Equatable, Sendable, CaseIterable {
         switch self {
         case .reading: return "Cratekit: reading status"
         case .ok: return "Cratekit: ok"
-        case .gate: return "Cratekit: a gate is waiting"
+        case .gate: return "Cratekit: an approval is waiting"
         case .running: return "Cratekit: a job is running"
         case .backupDue: return "Cratekit: a backup is due"
-        case .swipesWaiting: return "Cratekit: a phone's answers are waiting"
+        case .swipesWaiting: return "Cratekit: swipes are waiting"
         case .fail: return "Cratekit: something failed or could not be read"
         }
     }
@@ -214,22 +214,23 @@ public struct MenuLine: Equatable, Sendable {
         case item
         /// A source or a call that could not be read, with its message.
         case problem
+        /// An id, a code, an instant or the engine's own words, which the
+        /// windows keep under a Details disclosure (U1083), never in view.
+        case detail
     }
 
     public let kind: Kind
     public let text: String
-    /// Folded under the window's closed Details disclosure (U1082): what the
-    /// engine said, ids and commands included, kept but not read first.
-    public let inDetails: Bool
 
-    public init(_ kind: Kind, _ text: String, inDetails: Bool = false) {
+    public init(_ kind: Kind, _ text: String) {
         self.kind = kind
         self.text = text
-        self.inDetails = inDetails
     }
 
-    /// This line, folded under Details.
-    public var folded: MenuLine { MenuLine(kind, text, inDetails: true) }
+    /// This line, folded under the window's closed Details disclosure
+    /// (U1082): what the engine said, ids and commands included, kept but
+    /// not read first, as every `.detail` line is (U1083).
+    public var folded: MenuLine { MenuLine(.detail, text) }
 }
 
 /// The status menu as lines: a projection of the glance that adds nothing
@@ -237,69 +238,81 @@ public struct MenuLine: Equatable, Sendable {
 public enum StatusMenu {
     /// The menu for what the app knows. A failed call leads with its failure
     /// and shows the last good reading under its time, never as current.
-    public static func lines(for state: StatusState, timeZone: TimeZone = .current) -> [MenuLine] {
+    public static func lines(for state: StatusState, phones: [PairedPhone]? = nil, timeZone: TimeZone = .current) -> [MenuLine] {
         if let current = state.current {
-            return lines(for: current, timeZone: timeZone)
+            return lines(for: current, phones: phones, timeZone: timeZone)
         }
         guard let failure = state.failure else {
             return [MenuLine(.heading, "Reading crate status")]
         }
         var made = [MenuLine(.problem, "Status could not be read: \(failure.message)")]
         if let failedAt = state.failedAt {
-            made.append(MenuLine(.item, "Failed at \(stamp(failedAt, timeZone))"))
+            made.append(MenuLine(.detail, "Failed at \(stamp(failedAt, timeZone))"))
         }
         guard let last = state.lastGood else {
             made.append(MenuLine(.item, "No good reading yet"))
             return made
         }
-        made.append(MenuLine(.heading, "Last good reading, at \(stamp(last.at, timeZone)):"))
-        return made + readingLines(for: last)
+        made.append(MenuLine(.heading, "The last good reading:"))
+        made.append(MenuLine(.detail, "Last good reading, at \(stamp(last.at, timeZone))"))
+        return made + readingLines(for: last, phones: phones)
     }
 
     /// The menu for the current reading: the reading, then when it was read,
     /// so a reading an open menu or a sleeping Mac kept is seen as old.
-    public static func lines(for reading: GoodReading, timeZone: TimeZone = .current) -> [MenuLine] {
-        readingLines(for: reading) + [MenuLine(.item, "Read at \(stamp(reading.at, timeZone))")]
+    public static func lines(for reading: GoodReading, phones: [PairedPhone]? = nil, timeZone: TimeZone = .current) -> [MenuLine] {
+        readingLines(for: reading, phones: phones) + [MenuLine(.detail, "Read at \(stamp(reading.at, timeZone))")]
     }
 
-    /// The lines of one reading, its ages measured at the reading's time.
-    public static func readingLines(for reading: GoodReading) -> [MenuLine] {
+    /// The lines of one reading, its ages measured at the reading's time;
+    /// `phones` names each phone by its label, nil when the list is not read.
+    public static func readingLines(for reading: GoodReading, phones: [PairedPhone]? = nil) -> [MenuLine] {
         let glance = reading.glance
         var made: [MenuLine] = [attentionLine(glance.attention)]
         made.append(contentsOf: backupLines(glance.backup))
         made.append(rekordboxLine(glance.rekordbox))
         made.append(contentsOf: jobLines(glance.jobsRunning))
         made.append(contentsOf: gateLines(glance.gates, at: reading.at))
-        made.append(nightLine(glance.night))
-        made.append(contentsOf: swipeLines(glance.swipe))
-        for (key, message) in glance.otherUnreadable.sorted(by: { $0.key < $1.key }) {
-            made.append(MenuLine(.problem, "\(key) could not be read: \(message)"))
-        }
+        made.append(contentsOf: nightLines(glance.night))
+        made.append(contentsOf: swipeLines(glance.swipe, phones: phones, at: reading.at))
+        made.append(contentsOf: otherLines(glance.otherUnreadable))
         return made
     }
 
+    /// A part of the glance this app does not know that could not be read:
+    /// the engine's message in view, its key under Details.
+    static func otherLines(_ unreadable: [String: String]) -> [MenuLine] {
+        unreadable.sorted(by: { $0.key < $1.key }).flatMap { key, message in
+            [MenuLine(.problem, "Part of the status could not be read: \(message)"),
+             MenuLine(.detail, "\(key) could not be read")]
+        }
+    }
+
+    /// The glance's attention word with its sentence, kept under Details
+    /// (U1083), since the verdict above says it in words; a word this app
+    /// does not know stays in view as a problem.
     static func attentionLine(_ attention: Attention) -> MenuLine {
         switch attention {
         case .ok:
             return MenuLine(
-                .heading, "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held for rekordbox or a backup")
+                .detail, "ok: every source answered, no gate, no job running, both backups under five days, no phone answers held for rekordbox or a backup")
         case .gate:
-            return MenuLine(.heading, "gate: a run is waiting for an answer")
+            return MenuLine(.detail, "gate: a run is waiting for an answer")
         case .running:
-            return MenuLine(.heading, "running: a job is running")
+            return MenuLine(.detail, "running: a job is running")
         case .backupDue:
-            return MenuLine(.heading, "backup-due: a backup is five days old, or its age is unknown")
+            return MenuLine(.detail, "backup-due: a backup is five days old, or its age is unknown")
         case .swipesWaiting:
             return MenuLine(
-                .heading,
+                .detail,
                 "swipes-waiting: a phone's answers wait, the last unattended run found rekordbox open or a backup stale")
         case .fail:
             return MenuLine(
-                .heading, "fail: a source could not be read, or a backup is recorded ahead of now")
+                .detail, "fail: a source could not be read, or a backup is recorded ahead of now")
         case .unknown(let word):
             return MenuLine(
                 .problem,
-                "fail: crate said \"\(word)\", a word this app does not know, so it is read as fail")
+                "Cratekit said \"\(word)\", a state this app does not know, so it is read as a problem")
         }
     }
 
@@ -308,9 +321,15 @@ public enum StatusMenu {
         case .unreadable(let message):
             return [MenuLine(.problem, "Backup ages could not be read: \(message)")]
         case .value(let ages):
-            return [portionLine("Files backup", ages.files),
-                    portionLine("Database backup", ages.database)]
+            return portionLines("Files backup", ages.files) + portionLines("Database backup", ages.database)
         }
+    }
+
+    /// A portion's line, and an instant recorded ahead of now under Details (U1083).
+    static func portionLines(_ name: String, _ portion: BackupPortion) -> [MenuLine] {
+        let line = portionLine(name, portion)
+        guard portion.state == .recordedInTheFuture, let at = portion.completedAt else { return [line] }
+        return [line, MenuLine(.detail, "\(name) recorded as completed at \(at)")]
     }
 
     static func portionLine(_ name: String, _ portion: BackupPortion) -> MenuLine {
@@ -323,8 +342,7 @@ public enum StatusMenu {
         case .neverRecorded:
             return MenuLine(.item, "\(name): never recorded")
         case .recordedInTheFuture:
-            let when = portion.completedAt.map { ", at \($0)" } ?? ""
-            return MenuLine(.problem, "\(name): recorded ahead of now\(when)")
+            return MenuLine(.problem, "\(name): recorded ahead of now")
         case .unknown(let word):
             let age = portion.ageSeconds.map { ", \(days($0)) old" } ?? ""
             return MenuLine(.problem, "\(name): \"\(word)\", a state this app does not know\(age)")
@@ -346,6 +364,8 @@ public enum StatusMenu {
         }
     }
 
+    /// The jobs running: how many in view, each one's verb, id and state
+    /// under Details, since no job has a plain name yet.
     static func jobLines(_ jobs: Readable<[RunningJob]>) -> [MenuLine] {
         switch jobs {
         case .unreadable(let message):
@@ -353,82 +373,131 @@ public enum StatusMenu {
         case .value(let found) where found.isEmpty:
             return [MenuLine(.item, "No job running")]
         case .value(let found):
-            return [MenuLine(.heading, "Jobs running:")]
-                + found.map { MenuLine(.item, "\($0.verb), job \($0.jobId), \($0.state)") }
+            return [MenuLine(.heading, found.count == 1 ? "A job is running" : "\(found.count) jobs are running")]
+                + found.map { MenuLine(.detail, "\($0.verb), job \($0.jobId), \($0.state)") }
         }
     }
 
     static func gateLines(_ gates: Readable<[GateItem]>, at: Date) -> [MenuLine] {
         switch gates {
         case .unreadable(let message):
-            return [MenuLine(.problem, "Waiting gates could not be read: \(message)")]
+            return [MenuLine(.problem, "Waiting approvals could not be read: \(message)")]
         case .value(let found) where found.isEmpty:
-            return [MenuLine(.item, "No gate waiting")]
+            return [MenuLine(.item, PlainWords.noneWaiting)]
         case .value(let found):
-            return [MenuLine(.heading, "Gates waiting:")] + found.map { gateLine($0, at: at) }
+            return [MenuLine(.heading, PlainWords.waitingHeading)] + found.flatMap { gateLine($0, at: at) }
         }
     }
 
-    static func gateLine(_ item: GateItem, at: Date) -> MenuLine {
+    /// One approval: its plain name, how long it has waited and whether it
+    /// changes the library in view (U1083); the verb, the gate, the run id
+    /// and the old line under Details.
+    static func gateLine(_ item: GateItem, at: Date) -> [MenuLine] {
         switch item {
         case .unreadable(let runId, let message):
-            return MenuLine(.problem, "Run \(runId) could not be read: \(message)")
+            return [MenuLine(.problem, "An approval could not be read: \(message)"),
+                    MenuLine(.detail, "Run \(runId)")]
         case .gate(let gate):
+            let changes = gate.writesDatabase ? ", \(PlainWords.changesLibrary)" : ""
             let writes = gate.writesDatabase ? "writes the database" : "writes no database"
             let old = gate.old ? ", old" : ""
-            return MenuLine(
-                .item, "\(gate.verb) at \(gate.gate), \(waiting(gate.since, at: at)), \(writes)\(old)")
+            return [
+                MenuLine(.item, "\(MenuSummary.gateName(gate)), \(waiting(gate.since, at: at))\(changes)"),
+                MenuLine(.detail, "\(gate.verb) at \(gate.gate), waiting since \(gate.since), \(writes)\(old)"),
+                MenuLine(.detail, "Run \(gate.runId)"),
+            ]
         }
     }
 
-    static func nightLine(_ night: Readable<NightPass>?) -> MenuLine {
+    /// The night pass's last record: how it ended in words, the record's own
+    /// line, with its date, under Details.
+    static func nightLines(_ night: Readable<NightPass>?) -> [MenuLine] {
         switch night {
         case .none:
-            return MenuLine(.item, "Night pass: none recorded")
+            return [MenuLine(.item, "Night pass: none recorded")]
         case .some(.unreadable(let message)):
-            return MenuLine(.problem, "Night pass could not be read: \(message)")
+            return [MenuLine(.problem, "Night pass could not be read: \(message)")]
         case .some(.value(let pass)):
-            return MenuLine(.item, "Night pass: \(pass.line)")
+            return [MenuLine(.item, "Night pass: \(nightWords(pass))"), MenuLine(.detail, "Night pass: \(pass.line)")]
         }
     }
 
-    static func swipeLines(_ swipe: Readable<SwipeFacts>) -> [MenuLine] {
+    /// How a night pass ended, by its record's outcome (`sync_night.OUTCOMES`).
+    static func nightWords(_ pass: NightPass) -> String {
+        let cause = MenuSummary.plainNight(pass.line).map { ", \($0)" } ?? ""
+        switch pass.outcome {
+        case "nothing-new": return "nothing new to land"
+        case "waiting-at-gate": return "a landing waits for your approval"
+        case "waiting-at-acknowledgment": return "stopped at the backup check"
+        case "waiting": return "waits to continue at the next night"
+        case "settled": return "its landing has finished"
+        case "stopped": return "stopped" + cause
+        case "refused": return "was refused" + cause
+        default: return "ended in a way this app does not know"
+        }
+    }
+
+    /// The phones' swipes in words (U1083): how many wait from each phone by
+    /// its label, why they wait, what holds them now and the last apply; the
+    /// phone ids, the reason's code and the last apply's run under Details.
+    /// `phones` is the paired list, nil when it is not read.
+    static func swipeLines(_ swipe: Readable<SwipeFacts>, phones: [PairedPhone]? = nil, at: Date = Date()) -> [MenuLine] {
         let facts: SwipeFacts
         switch swipe {
         case .unreadable(let message):
-            return [MenuLine(.problem, "Phone answers could not be read: \(message)")]
+            return [MenuLine(.problem, "Swipes waiting could not be read: \(message)")]
         case .value(let found):
             facts = found
         }
         var made: [MenuLine] = []
         let total = facts.waiting.values.reduce(0, +)
+        let byId = facts.waiting.sorted { $0.key < $1.key }
         if total == 0 {
-            made.append(MenuLine(.item, "No phone answers waiting"))
+            made.append(MenuLine(.item, "No swipes waiting"))
         } else {
-            let phones = facts.waiting.sorted { $0.key < $1.key }
-                .map { "\($0.value) from \($0.key)" }.joined(separator: ", ")
-            made.append(MenuLine(.item, "Phone answers waiting: \(phones)"))
+            for (phone, number) in byId where number > 0 {
+                made.append(MenuLine(.item, "\(MenuSummary.count(number, "swipe")) waiting from \(phoneName(phone, phones))"))
+            }
+            made.append(MenuLine(.detail, "Waiting by phone: " + byId.map { "\($0.value) from \($0.key)" }.joined(separator: ", ")))
         }
+        let why: MenuLine?
         switch facts.reason {
-        case .none:
-            if total > 0 { made.append(MenuLine(.item, "Nothing recorded holds them")) }
-        case .rekordboxOpen:
-            made.append(MenuLine(.item, "Held: the last unattended run found rekordbox open"))
-        case .backupStale:
-            made.append(MenuLine(.item, "Held: the last unattended run found a backup stale"))
-        case .needsPerson:
-            made.append(MenuLine(.item, "Held: no unattended apply takes them, a person applies them"))
-        case .unrecognised(let word):
-            made.append(MenuLine(.problem, "Phone answers wait for \"\(word)\", a reason this app does not know"))
+        case .none: why = total > 0 ? MenuLine(.item, "They apply at the phone's next sync") : nil
+        case .rekordboxOpen: why = MenuLine(.item, "They wait until rekordbox is closed")
+        case .backupStale: why = MenuLine(.item, "They wait for a fresh backup")
+        case .needsPerson: why = MenuLine(.item, "They wait for your review")
+        case .unrecognised: why = MenuLine(.problem, "They wait for a reason this app does not know")
         }
+        // A reason with nothing waiting is the last run's record, kept under Details.
+        if let why { made.append(total > 0 || why.kind == .problem ? why : MenuLine(.detail, why.text)) }
+        if facts.reason != .none { made.append(MenuLine(.detail, "The last unattended apply's reason: \(facts.reason.code)")) }
         if total > 0, let blockers = facts.blockers { made.append(blockersLine(blockers)) }
-        if let last = facts.lastApply {
-            made.append(MenuLine(
-                .item,
-                "Last apply: \(last.at), by \(last.actor), run \(last.runId), removed \(last.removed), "
-                    + "favourited \(last.favourited), genres \(last.genres)"))
-        }
+        if let last = facts.lastApply { made += lastApplyLines(last, phones: phones, at: at) }
         return made
+    }
+
+    /// A phone as a person knows it: its label, or its id said as such while
+    /// the list is not read, or a phone no longer paired.
+    static func phoneName(_ phone: String, _ phones: [PairedPhone]?) -> String {
+        guard let phones else { return "phone \(phone) (its name is not read yet)" }
+        return phones.first { $0.phone == phone }?.label ?? "a phone no longer paired"
+    }
+
+    /// `Last applied 2 days ago by the Mac app: 1 removed`, zeros left out;
+    /// the record's own line, run and instant included, under Details.
+    static func lastApplyLines(_ last: LastApply, phones: [PairedPhone]?, at: Date) -> [MenuLine] {
+        let when = MenuSummary.seconds(since: last.at, at: at).map(PlainWords.ago) ?? "at a time that could not be read"
+        let changed = [
+            last.removed > 0 ? "\(last.removed) removed" : nil,
+            last.favourited > 0 ? "\(last.favourited) favourited" : nil,
+            last.genres > 0 ? MenuSummary.count(last.genres, "genre") + " set" : nil,
+        ].compactMap { $0 }
+        let said = changed.isEmpty ? "nothing changed" : changed.joined(separator: ", ")
+        return [
+            MenuLine(.item, "Last applied \(when) by \(PlainWords.actor(last.actor, phones: phones)): \(said)"),
+            MenuLine(.detail, "Last apply: \(last.at), by \(last.actor), run \(last.runId), removed \(last.removed), "
+                + "favourited \(last.favourited), genres \(last.genres)"),
+        ]
     }
 
     /// What holds the waiting answers now, each blocker the engine read live (U1080).
@@ -456,17 +525,13 @@ public enum StatusMenu {
         return whole == 1 ? "1 day" : "\(whole) days"
     }
 
-    /// How long a gate has waited at `at`, or its instant when that cannot
-    /// be read as one.
+    /// How long a gate has waited at `at`, in words; its instant, when that
+    /// cannot be read, is left to Details.
     static func waiting(_ since: String, at: Date) -> String {
-        guard let start = ISO8601DateFormatter().date(from: since) else {
-            return "waiting since \(since)"
+        guard let seconds = MenuSummary.seconds(since: since, at: at) else {
+            return "waiting for a time that could not be read"
         }
-        let seconds = Int(at.timeIntervalSince(start))
-        if seconds < 60 { return "waiting under a minute" }
-        if seconds < 3_600 { return "waiting \(count(seconds / 60, "minute"))" }
-        if seconds < 86_400 { return "waiting \(count(seconds / 3_600, "hour"))" }
-        return "waiting \(count(seconds / 86_400, "day"))"
+        return "waiting " + PlainWords.span(seconds)
     }
 
     static func count(_ number: Int, _ unit: String) -> String {

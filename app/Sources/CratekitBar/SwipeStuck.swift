@@ -29,12 +29,12 @@ final class SwipeStuckModel: ObservableObject {
     var lines: [MenuLine] {
         var made: [MenuLine]
         if applying {
-            made = [MenuLine(.item, "rekordbox quit: the app is applying the waiting answers")]
+            made = [MenuLine(.item, "rekordbox quit, so the Mac app is applying the waiting swipes")]
         } else {
-            made = outcome.map { [$0.line] } ?? []
+            made = outcome?.lines ?? []
         }
         if reviewing {
-            made.append(MenuLine(.item, "Bringing the waiting answers' plan to its gate, rehearsed on a copy"))
+            made.append(MenuLine(.item, "Preparing the review: it is rehearsed on a copy of the library, and nothing is changed yet"))
         } else if let line = reviewed?.line {
             made.append(line)
         }
