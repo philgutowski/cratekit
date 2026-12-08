@@ -86,7 +86,8 @@ final class StatusModel: ObservableObject {
     func summary(phones: PhoneFacts, sync: SyncModel, backup: BackupModel) -> MenuSummary {
         MenuSummary.of(
             state, phones: phones, syncRunning: sync.phase.isRunning, backupRunning: backup.running,
-            pending: MenuSummary.pending(after: sync.ending))
+            pending: MenuSummary.pending(after: sync.ending), progress: sync.progress,
+            lastSync: sync.last)
     }
     /// Each phone's answers waiting, or why they could not be read: a failed
     /// status call is said, never shown as not read yet.
@@ -122,6 +123,7 @@ final class StatusModel: ObservableObject {
         if let glance = state.current?.glance {
             // A backup running holds the apply, as the apply holds a backup (U1081).
             stuck.read(glance, busy: sync.phase.isRunning || backup.underWay(self), status: self)
+            sync.read(glance, opened: stuck.opened)
         }
     }
 }
@@ -131,19 +133,58 @@ final class StatusModel: ObservableObject {
 @MainActor
 final class SyncModel: ObservableObject {
     @Published private(set) var phase = SyncPhase.idle
+    /// The last ending and when the app read it, for `Last sync` (U1082).
+    @Published private(set) var last: LastSync?
+    /// How many passes have ended, so the watch tells two endings alike apart.
+    private var ended = 0
     private var controller: SyncController!
+    private var watch = SyncWatch()
+    private let notices = StuckNotices()
 
     init() {
         controller = SyncController.live { [weak self] phase in
-            Task { @MainActor in self?.phase = phase }
+            Task { @MainActor in self?.update(phase) }
         }
     }
 
+    private func update(_ next: SyncPhase) {
+        phase = next
+        switch next {
+        case .ended(let ending):
+            ended += 1
+            last = LastSync(ending, at: Date())
+        case .running:
+            last = nil
+        case .idle:
+            break
+        }
+    }
+
+    /// The window's lines: the progress in the menu's words, or the ending's
+    /// plain sentence first with the engine's lines under Details.
     var lines: [MenuLine] {
         switch phase {
         case .idle: return []
-        case .running(let progress): return progress.lines
-        case .ended(let ending): return ending.lines
+        case .running(let progress): return SyncWords.lines(progress)
+        case .ended(let ending): return ending.windowLines
+        }
+    }
+
+    /// The running pass's progress, nil when none runs.
+    var progress: SyncProgress? {
+        if case .running(let progress) = phase { return progress }
+        return nil
+    }
+
+    /// Post or clear what a good reading makes news (U1082); `opened` are
+    /// the runs the app itself brought to a gate and opened.
+    func read(_ glance: Glance, opened: Set<String>) {
+        let seen = SyncSeen(running: phase.isRunning, ended: ended, ending: ending)
+        for step in watch.read(glance, sync: seen, opened: opened) {
+            switch step {
+            case .notify(let notice): notices.post(identifier: notice.identifier, title: notice.title, body: notice.body)
+            case .clear(let identifier): notices.clear(identifier: identifier)
+            }
         }
     }
 
@@ -197,6 +238,10 @@ struct StatusMenuView: View {
         }
         // Held while the app's own swipe apply runs, as that apply holds for a pass.
         .disabled(!summary.syncEnabled || stuck.applying || stuck.reviewing)
+        .help(SyncWords.explainer)
+        if let last = summary.lastSync {
+            Button(last.title) { act(last.target) }
+        }
         Menu(summary.phones) {
             // A phone away over a day, in full (U1079).
             ForEach(PhoneReach.sentences(swipe.facts, now: Date()), id: \.self) { Text($0) }

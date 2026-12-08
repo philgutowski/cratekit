@@ -4058,3 +4058,51 @@ Approve, or Phillip says the tap is fine. Ledger only.
 **Measured cost.** Driven at the U1080 review with the U1036 `trash sealed` plant and the rehearsal and plan refusals through real unattended runs: the status reads `needs_person` and an empty list, and the phone offers an Approve that refuses. This was the base behaviour before U1080; U1080 no longer claims nothing is in the way there. No data is at risk: every such run writes nothing.
 
 **Closes when:** the status carries the last run's uncovered wait as its own code (or the run's message), and Sift and the menu say it. Ledger only: a wording and a tap that refuses with its reason.
+
+---
+
+## R-2555. The menu bar app's words for a sync refused on a backup too old answer a reason no sync land step raises today
+
+**Found:** at the review of #1408, U1082, 2026-12-08.
+
+**The mechanism.** The brief asks for plain words when a pass is refused for a backup too old, so `SyncWords.refusals` keys `backup-acknowledgment-backup-too-old`. That reason is raised only by `session_ack.record_acknowledgment`, which no `sync land` step calls; a pass with an old backup stops at the acknowledgment instead, said as waiting for your approval. `tests/test_app_sync_words.py` holds each key to a reason the engine declares, not to one `sync land` raises.
+
+**Measured cost.** None to a person: the words are never shown wrongly, only never shown. The test claims more than it checks.
+
+**Closes when:** a pass's own refusal for backup age is recorded as a fixture and the test reads its reason, or the key is dropped. Ledger only.
+
+---
+
+## R-2556. The U1082 review probe and Swift mutants branch is left on origin, since the cloud proxy refuses a branch delete
+
+**Found:** at the review of #1408, U1082, 2026-12-08.
+
+**The mechanism.** A Swift guard is read on the App workflow from a pushed commit, so the round one reviewer and the mutation table pushed to `cloud/1408-review-probe`. Neither `git push --delete` nor the REST delete of the ref is let through by the container's proxy, so the branch stays, holding a probe test or a mutant and no work of the unit.
+
+**Measured cost.** A stale branch on origin; nothing builds from it.
+
+**Closes when:** the branch is deleted from a session that may delete refs. Ledger only.
+
+---
+
+## R-2557. The menu bar app's sync notice can be posted and pulled at once when the status read after a pass joins one begun before it ended
+
+**Found:** at the review of #1408, U1082, 2026-12-08.
+
+**The mechanism.** `SyncModel.start` reads status once a pass ends, and `StatusRefresher.refresh` joins a call already running. When a timed or menu open read began before the pass ended, the reading handed to `SyncWatch` predates the pass's landing gate, so a pass that ended at its landing posts its notice and, the gate absent from that reading, clears it in the same step list; the landing is then notified a minute later as `Landing approval is waiting`. On the first post from a `StuckNotices`, the post waits on the authorization callback, so a clear in the same list can run first and leave it up.
+
+**Measured cost.** Driven at the watch with the two readings in that order by the round one reviewer; the join itself in the live app was not driven. A person sees the landing under the approval's title rather than the sync's, a minute late.
+
+**Closes when:** the read after a pass is a fresh call rather than a join, or the watch holds the pass's landing until a reading taken after the pass ended. Ledger only.
+
+---
+
+## R-2558. The menu bar app keeps "the sync is waiting for your approval" up after a gate at another step is answered
+
+**Found:** at the review of #1408, U1082, 2026-12-08.
+
+**The mechanism.** `SyncWatch` clears the pass's notice when its landing gate leaves the glance, since the ending names that run. A pass stopped at another step's gate, `SyncEnding.waiting`, names no run, so its notice stays until the next pass starts.
+
+**Measured cost.** Driven at the watch by the round one reviewer; no `sync_land_*` fixture produces a stop at another step's gate, so the live producer is unmeasured. A stale notification in Notification Center.
+
+**Closes when:** the ending reads the waiting step's gate run from the summary and the watch clears on it. Ledger only.

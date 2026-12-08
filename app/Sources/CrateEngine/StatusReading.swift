@@ -218,11 +218,18 @@ public struct MenuLine: Equatable, Sendable {
 
     public let kind: Kind
     public let text: String
+    /// Folded under the window's closed Details disclosure (U1082): what the
+    /// engine said, ids and commands included, kept but not read first.
+    public let inDetails: Bool
 
-    public init(_ kind: Kind, _ text: String) {
+    public init(_ kind: Kind, _ text: String, inDetails: Bool = false) {
         self.kind = kind
         self.text = text
+        self.inDetails = inDetails
     }
+
+    /// This line, folded under Details.
+    public var folded: MenuLine { MenuLine(kind, text, inDetails: true) }
 }
 
 /// The status menu as lines: a projection of the glance that adds nothing

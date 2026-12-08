@@ -20,6 +20,9 @@ final class SwipeStuckModel: ObservableObject {
 
     private var watch = SwipeWatch()
     private let notices = StuckNotices()
+    /// The runs this app's own review brought to their gate and opened, which
+    /// the sync watch never notifies as news (U1082).
+    private(set) var opened: Set<String> = []
 
     /// The menu's line for the app's own apply, if it has run one, and a
     /// review under way or refused.
@@ -56,6 +59,7 @@ final class SwipeStuckModel: ObservableObject {
             let found = SwipeReviewOutcome(result)
             reviewing = false
             if case .atGate(let run) = found {
+                opened.insert(run)
                 open(run)
             } else {
                 reviewed = found
@@ -116,11 +120,16 @@ final class StuckNotices {
     }
 
     func post(_ notice: SwipeNotice) {
+        post(identifier: notice.identifier, title: notice.title, body: notice.body)
+    }
+
+    /// Post one notice, replacing any with the same identifier (U1082).
+    func post(identifier: String, title: String, body: String) {
         guard let center else { return }
         let content = UNMutableNotificationContent()
-        content.title = notice.title
-        content.body = notice.body
-        let request = UNNotificationRequest(identifier: notice.identifier, content: content, trigger: nil)
+        content.title = title
+        content.body = body
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         if asked {
             center.add(request)
             return
@@ -132,8 +141,11 @@ final class StuckNotices {
     }
 
     func clear(_ reason: SwipeReason) {
+        clear(identifier: SwipeNotice.identifier(reason))
+    }
+
+    func clear(identifier: String) {
         guard let center else { return }
-        let identifier = SwipeNotice.identifier(reason)
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
     }
