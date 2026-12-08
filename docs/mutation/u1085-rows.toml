@@ -1,0 +1,87 @@
+name = "u1085"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_stream_refused_permanent"
+description = "classify_unavailable: drop the StreamRefused check, so a track's own refusal reads by its words as transient and is retried rather than declined"
+file = "src/cratekit/acquire/adapter.py"
+surface = "user"
+tests = ["tests/test_hi_res_tiers.py", "tests/test_vendored_drive.py", "tests/test_adapter_contract.py", "tests/test_provider_gate.py", "tests/test_label_tidal_catalogue.py"]
+old = '''    if isinstance(exc, StreamRefused):
+        return TrackOutcome.UNAVAILABLE_PERMANENT
+'''
+new = ''
+
+[[rows]]
+id = "M2_needs_its_own_lookup"
+description = "_judge_stream: drop the lookup condition, so a stream refused with no lookup before it reads as the track's, not the session's"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_hi_res_tiers.py", "tests/test_vendored_drive.py", "tests/test_adapter_contract.py", "tests/test_provider_gate.py", "tests/test_label_tidal_catalogue.py"]
+old = '''                own = key in self._looked_up and STREAM_ENDPOINT in str(exc)'''
+new = '''                own = STREAM_ENDPOINT in str(exc)'''
+
+[[rows]]
+id = "M3_names_the_stream_endpoint"
+description = "_judge_stream: drop the endpoint condition, so any 401 after a lookup, an album read's included, reads as the track's"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_hi_res_tiers.py", "tests/test_vendored_drive.py", "tests/test_adapter_contract.py", "tests/test_provider_gate.py", "tests/test_label_tidal_catalogue.py"]
+old = '''                own = key in self._looked_up and STREAM_ENDPOINT in str(exc)'''
+new = '''                own = key in self._looked_up'''
+
+[[rows]]
+id = "M4_once_a_track"
+description = "_judge_stream: keep the track after its refusal, so a second refusal on the same track reads as the track's again"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_hi_res_tiers.py", "tests/test_vendored_drive.py", "tests/test_adapter_contract.py", "tests/test_provider_gate.py", "tests/test_label_tidal_catalogue.py"]
+old = '''                self._looked_up.discard(key)'''
+new = '''                pass'''
+
+[[rows]]
+id = "M5_offer_records_the_lookup"
+description = "offer: record no lookup, so every stream refusal reads as a dead session again (R-927 reopened)"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_hi_res_tiers.py", "tests/test_vendored_drive.py", "tests/test_adapter_contract.py", "tests/test_provider_gate.py", "tests/test_label_tidal_catalogue.py"]
+old = '''            self._looked_up.add(str(request.key))'''
+new = '''            pass'''
+
+[[rows]]
+id = "M6_probe_takes_cd_quality"
+description = "_master_rate: raise the track's own refusal from the probe instead of taking CD quality"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_hi_res_tiers.py", "tests/test_vendored_drive.py", "tests/test_adapter_contract.py", "tests/test_provider_gate.py", "tests/test_label_tidal_catalogue.py"]
+old = '''            except StreamRefused:
+                return None, PROBE_REFUSED'''
+new = '''            except StreamRefused:
+                raise'''
+
+[[rows]]
+id = "M7_swallowed_cause_judged"
+description = "_fetch: judge the cause the tool swallowed as before, so a refused stream the tool logged blocks the job"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_hi_res_tiers.py", "tests/test_vendored_drive.py", "tests/test_adapter_contract.py", "tests/test_provider_gate.py", "tests/test_label_tidal_catalogue.py"]
+old = '''            self._judge_stream(cause, str(request.key))'''
+new = '''            raise_if_session_dead(cause)'''
+
+[[rows]]
+id = "M8_raised_item_judged"
+description = "_item: judge a raised error as before, so a refused stream the tool raised blocks the run"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_hi_res_tiers.py", "tests/test_vendored_drive.py", "tests/test_adapter_contract.py", "tests/test_provider_gate.py", "tests/test_label_tidal_catalogue.py"]
+old = '''        judge(exc, str(asked["media_id"]))'''
+new = '''        raise_if_session_dead(exc)'''
+
+[[rows]]
+id = "M9_confirming_lookup"
+description = "_judge_stream: skip the confirming lookup, so a session that died after a track's lookup declines that track for good (review round one)"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_hi_res_tiers.py", "tests/test_vendored_drive.py", "tests/test_adapter_contract.py", "tests/test_provider_gate.py", "tests/test_label_tidal_catalogue.py"]
+old = '''            if not own or not self._answers_now(key):'''
+new = '''            if not own:'''

@@ -779,8 +779,9 @@ events an app follows the pass by (see the root options above).
   among the refused. `label sync --go` and `sync bandcamp` run the same tail
   and behave the same.
 - A track the download refuses for good (lossy only, gone from the provider,
-  or under `lossless` a stream the provider refuses the account) is named and
-  skipped. Anything a wait would mend ends the pass.
+  or a stream the provider refuses the account) is named and skipped, except a
+  hi res track whose CD quality stream is refused after its hi res one, which
+  ends the pass. Anything a wait would mend ends the pass.
 - A missing track already staged by an earlier unlanded download is not
   downloaded again, and not landed with this pass either: every download
   stages into the one folder and a landing takes the whole of it, so the pass
