@@ -76,6 +76,12 @@ final class SwipeReviewTests: XCTestCase {
             title: "Swipe apply", ago: 20 * 86_400, old: true)
         XCTAssertEqual(Self.summary(try Self.glance(gates: "[\(old)]")).swipe?.target, .swipeReview,
                        "an old gate is the Older submenu's, never reopened as a fresh review")
+        let pastTheAcknowledgment = MenuSummaryTests.gate(
+            "id-run-1a2b3c4d5e", verb: "swipe.apply", gate: GateScreen.swipeApplyGate,
+            title: "Swipe apply", ago: 13 * 3_600, old: false)
+        XCTAssertEqual(
+            Self.summary(try Self.glance(gates: "[\(pastTheAcknowledgment)]")).swipe?.target, .swipeReview,
+            "a review waiting past the acknowledgment's twelve hours would only refuse its Apply")
     }
 
     func testAWindowActionScrollsOnEveryClick() {
@@ -104,8 +110,12 @@ final class SwipeReviewTests: XCTestCase {
                 "{\"checks\": [], \"summary\": {\"run_id\": \"\(run)\", \"outcome\": \"\(outcome)\", \"reason\": \"\(reason)\", \"message\": \"m\"}}"))
         }
         for (reason, words) in SwipeReviewCall.said {
-            XCTAssertEqual(outcome("waiting", reason), .refused(words), reason)
+            XCTAssertEqual(outcome("waiting", reason), .refused(words + " m"), reason)
         }
+        let plan = SwipeReviewOutcome(SwipeTests.result(
+            "{\"checks\": [], \"summary\": {\"run_id\": \"\", \"outcome\": \"waiting\", \"reason\": \"plan-refused\", \"message\": \"the keep folder WIP is not at the root\"}}"))
+        guard case .refused(let planned) = plan else { return XCTFail("a refused plan read as a gate") }
+        XCTAssertTrue(planned.hasSuffix("the keep folder WIP is not at the root"), "the engine's reason is kept: \(planned)")
         guard case .refused(let nothing) = outcome("nothing to apply") else { return XCTFail("nothing read as a gate") }
         XCTAssertTrue(nothing.contains("Nothing waits"), nothing)
         guard case .refused = outcome("at gate") else { return XCTFail("a gate with no run read as one") }

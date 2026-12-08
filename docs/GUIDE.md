@@ -493,7 +493,8 @@ status is read again when it ends. Notifications need the bundled app; a `swift
 run` posts none.
 
 Answers that wait on a person, the glance's `needs_person` (a genre, vocals or
-energy answer, or the setting off), are reviewed from the app (U1078). The
+energy answer, the setting off, or the last unattended run waiting on anything
+but rekordbox or a backup), are reviewed from the app (U1078). The
 action `Review N swipes...` is in the menu, under Needs you and in the
 window's Phones and swipes section, and it is offered only while the glance
 reads rekordbox closed and both backups under five days, since `needs_person`
@@ -508,7 +509,8 @@ there, confirmed once since it writes the database, is recorded as `app`
 bound to the digest shown; the click alone applies nothing. While it runs
 the action reads `Bringing the plan to its gate...` and starts nothing more,
 and it, Sync and the app's own apply hold each other. A review already
-waiting at its gate, not yet old, is opened again rather than run twice. A
+waiting at its gate for under twelve hours, the backup acknowledgment's
+validity, is opened again rather than run twice. A
 refusal (rekordbox opened meanwhile, a backup five days old, the volume away,
 a rehearsal that fails or differs, nothing waiting) is said in an alert and
 in the Phones and swipes section, and no gate window opens.

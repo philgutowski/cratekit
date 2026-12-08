@@ -209,7 +209,7 @@ extension MenuSummary {
         // A fail the summary cannot place is still a problem, never All good.
         if glance.attention == .fail && problems == 0 { problems = 1 }
 
-        let swipes = swipesWaitingOnAPerson(glance)
+        let swipes = swipesWaitingOnAPerson(glance, now: now)
         let (recent, older) = gates(glance.gates, at: now)
         // From the ages themselves, as Sync reads them: the glance ranks a gate
         // or a running job above backup-due, and an old gate must not hide it.
@@ -289,8 +289,9 @@ extension MenuSummary {
     /// so the review is offered only while the glance itself reads rekordbox
     /// closed and both backups under five days; otherwise the blocker is
     /// named and the action only shows the Phones and swipes section. A
-    /// review already waiting at its gate is opened, never a second run.
-    static func swipesWaitingOnAPerson(_ glance: Glance) -> SwipeWaiting? {
+    /// review already waiting at its gate, inside the acknowledgment it
+    /// minted, is opened, never a second run.
+    static func swipesWaitingOnAPerson(_ glance: Glance, now: Date) -> SwipeWaiting? {
         guard case .value(let facts) = glance.swipe else { return nil }
         let total = facts.waiting.values.reduce(0, +)
         guard total > 0 else { return nil }
@@ -308,7 +309,7 @@ extension MenuSummary {
             default: return why
             }
             guard isBackupFresh(glance.backup) else { return backUp }
-            if let waiting = waitingReview(glance.gates) { return (total, "Review \(some)...", .gate(runId: waiting)) }
+            if let waiting = waitingReview(glance.gates, now: now) { return (total, "Review \(some)...", .gate(runId: waiting)) }
             return (total, "Review \(some)...", .swipeReview)
         case .rekordboxOpen:
             return quit
@@ -329,16 +330,23 @@ extension MenuSummary {
         }
     }
 
-    /// The newest swipe apply run waiting at its gate and not yet old, so a
-    /// review already brought there is opened again rather than run twice.
-    static func waitingReview(_ gates: Readable<[GateItem]>) -> String? {
+    /// The newest swipe apply run waiting at its gate for less than the
+    /// backup acknowledgment's validity, so a review already brought there is
+    /// opened again rather than run twice; one older would only refuse its
+    /// Apply, so a fresh review is run instead.
+    static func waitingReview(_ gates: Readable<[GateItem]>, now: Date) -> String? {
         guard case .value(let items) = gates else { return nil }
-        let found = items.compactMap { item -> WaitingGate? in
-            if case .gate(let one) = item, one.gate == GateScreen.swipeApplyGate, !one.old { return one }
-            return nil
+        let found = items.compactMap { item -> (run: String, age: Int)? in
+            guard case .gate(let one) = item, one.gate == GateScreen.swipeApplyGate, !one.old,
+                  let age = seconds(since: one.since, at: now), age < reviewReopenSeconds
+            else { return nil }
+            return (one.runId, age)
         }
-        return found.max { $0.since < $1.since }?.runId
+        return found.min { $0.age < $1.age }?.run
     }
+
+    /// The backup acknowledgment's validity, `session_ack.DEFAULT_ACK_VALIDITY`.
+    public static let reviewReopenSeconds = 12 * 3_600
 
     /// The waiting gates as actions, newest first, and those idle past the
     /// retire age as older gates, oldest first.

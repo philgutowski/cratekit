@@ -62,10 +62,10 @@ public enum SwipeReviewOutcome: Equatable, Sendable {
         case SwipeReviewCall.nothing:
             self = .refused("Nothing waits to be applied now; a phone's Approve or the app may have applied it.")
         default:
+            // The engine's own message follows the plain words, so its first step is never lost.
             let reason = summary?["reason"]?.stringValue ?? ""
-            let words = SwipeReviewCall.said[reason]
-                ?? (message.isEmpty ? "The review stopped (\(outcome))." : "The review stopped: \(message)")
-            self = .refused(words)
+            let words = SwipeReviewCall.said[reason] ?? "The review stopped (\(outcome))."
+            self = .refused(message.isEmpty ? words : "\(words) \(message)")
         }
     }
 
