@@ -186,6 +186,8 @@ struct StatusMenuView: View {
         // Held while the app's own swipe apply runs, as that apply holds for a pass.
         .disabled(!summary.syncEnabled || stuck.applying)
         Menu(summary.phones) {
+            // A phone away over a day, in full (U1079).
+            ForEach(PhoneReach.sentences(swipe.facts, now: Date()), id: \.self) { Text($0) }
             if let address = summary.phoneAddress {
                 Button("Copy phone address") {
                     NSPasteboard.general.clearContents()

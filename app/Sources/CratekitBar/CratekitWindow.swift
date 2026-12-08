@@ -99,7 +99,9 @@ struct DetailView: View {
             case .sync:
                 return DetailBlock(.sync, block.lines + ScheduleMenu.lines(schedule.state) + sync.lines)
             case .phones:
-                return DetailBlock(.phones, ServiceMenu.lines(swipe.state.service, down: swipe.state.serviceDown) + block.lines + stuck.lines)
+                // A phone away over a day, and the step to bring it back (U1079).
+                let away = PhoneReach.sentences(swipe.facts, now: Date()).map { MenuLine(.item, $0) }
+                return DetailBlock(.phones, away + ServiceMenu.lines(swipe.state.service, down: swipe.state.serviceDown) + block.lines + stuck.lines)
             case .older:
                 let said = detail.dismissal.map { [MenuLine(.item, "Last dismiss: \($0)")] } ?? []
                 return DetailBlock(.older, block.lines + said)
