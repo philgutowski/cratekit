@@ -4106,3 +4106,91 @@ Approve, or Phillip says the tap is fine. Ledger only.
 **Measured cost.** Driven at the watch by the round one reviewer; no `sync_land_*` fixture produces a stop at another step's gate, so the live producer is unmeasured. A stale notification in Notification Center.
 
 **Closes when:** the ending reads the waiting step's gate run from the summary and the watch clears on it. Ledger only.
+
+---
+
+## R-2559. An approval with no plain summary shows its plan only under Details, so its Approve is asked with nothing of the plan in view
+
+**Found:** at the review of #1409, U1083, 2026-12-08.
+
+**The mechanism.** A gate `GateSummary` has no mapping for (every gate but the
+landing and the swipe apply) used to show its facts in view. U1083 moves them
+under the Details disclosure, closed by default, with one line saying the
+approval has no summary there, and its confirm says the plain name, then
+`This changes the rekordbox library.` when the gate writes. Nothing is lost
+and nothing false is said, but the person approves a write with its plan one
+click away.
+
+**Measured cost.** Driven by the review on `run_show_other_verb`. Every gate
+but the landing and the swipe apply reaches the window this way, from Needs
+you or Older approvals; the engine's own refusals stay the authority.
+
+**Closes when:** each gate the app can open has a summary of its own, or the
+window opens Details for a gate with none. Ledger only.
+
+---
+
+## R-2560. The Approve confirm on a run's second approval says the rekordbox library changes when the first was skipped and only the account is written
+
+**Found:** at the review of #1409, U1083, 2026-12-08.
+
+**The mechanism.** `GateScreen.confirmation` adds `This changes the rekordbox
+library.` when the gate's `writes_database` is true, and the engine sets that
+per verb, not per gate. On a run of two approvals, `sync.pair`'s or
+`organize`'s, the account gate carries it although the account approval alone
+writes the account, so after a Skip or a Dismiss of the rekordbox approval the
+account's Approve still says the library changes. Base said the same in its
+own words (`This writes the rekordbox database`).
+
+**Measured cost.** Driven by the review on `sync.pair` with the app's exact
+call: Skip on `sync.pair.rekordbox`, then Approve on `sync.pair.account`
+said the library changes and the engine reported 0 added and 0 taken off in
+rekordbox. The person is told of a write that does not happen; nothing is
+lost.
+
+**Closes when:** the engine says per gate whether the answer writes the
+database, and the confirm reads that. Ledger only.
+
+---
+
+## R-2561. The backup check window still shows the sync ending's own lines in view, acknowledgment, pass and a terminal command among them
+
+**Found:** at the review of #1409, U1083, 2026-12-08.
+
+**The mechanism.** U1083 rewords the backup check in the approval window
+(`GateView.acknowledgmentView`): its heading, its sentence, its button and the
+check's result. Below them the window shows `sync.lines` in view, the
+`SyncEnding.lines` of the stop, which read `Sync stopped at the backup
+acknowledgment`, that the pass waits on the backup acknowledgment, and the
+engine's steps naming `crate session ack`. The brief asks that window to stop
+saying acknowledgment and pass. `SyncEnding.lines` is U1082's (#1408), whose
+brief moves the ending's ids, exit status and the engine's steps under a
+Details disclosure.
+
+**Measured cost.** Driven by the review with the `sync_land_acknowledgment`
+fixture: the words are shown, nothing false is said and nothing is lost. A
+wording gap only.
+
+**Closes when:** the ending's lines read in plain words with the engine's
+steps under Details, which U1082 does; the backup check window then shows
+them as they are. Ledger only.
+
+---
+
+## R-2562. The plain words walk reads the window's sections and the menu, not the lines the window appends from the app's own models
+
+**Found:** at the review of #1409, U1083, 2026-12-08.
+
+**The mechanism.** `PlainWordsTests.testEveryFixtureIsPlainOutsideDetailsAndKeepsEveryIdUnderIt`
+walks `DetailSections.of` over every status fixture, with a good reading and
+after a failed one, and every menu title. The Cratekit window also appends
+lines the views build from the app's own models, the schedule's, the sync
+pass's progress and ending, the swipe service's, the stuck apply's, the phone
+reach sentences and the last Dismiss, and the approval window shows the sync
+lines at the backup check; those are tested where they are made, not by this
+walk, so a new string there is not held to the vocabulary.
+
+**Measured cost.** None driven; a coverage gap in a test, maintainer facing.
+
+**Closes when:** the window's appended lines are built in the engine as one
+list per section and the walk reads that list. Ledger only.
