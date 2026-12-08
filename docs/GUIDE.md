@@ -1230,9 +1230,11 @@ stream with the same 401 as a session it rejects, so the vendored adapter reads
 a 401 on a track's stream, right after the lookup of that same track succeeded,
 as that track's refusal when one more lookup of it succeeds too: it is skipped
 as `unavailable-permanent` and the rest downloads, with no sign in asked for.
-A refused lookup, any other 401, a refused stream with no lookup before it, a
-second lookup that is refused, and a second refusal on the same track still
-block the job as a rejected session, with the sign in step. The vendored adapter logs in to the provider once
+Each refusal asks its own lookup, so a track refused at hi res and again at CD
+quality is skipped the same way while the session answers. A refused lookup,
+any other 401, a refused stream with no lookup before it, and a confirming
+lookup that is refused still block the job as a rejected session, with the
+sign in step. The vendored adapter logs in to the provider once
 for each run of a job, not once a track, and stores a session the provider
 refreshed when the run ends. When the session cannot be stored, the next run
 logs in again from the stored session; a run that finished says so
@@ -1246,8 +1248,9 @@ or 96 kHz, the rates rekordbox exports FLAC, ALAC, WAV and AIFF at, and CD
 quality (16 bit, 44.1 kHz) when it is at any other rate (88.2, 176.4 or 192
 kHz) or the provider's answer could not be read, a hi res stream the provider
 refuses the account among them (`the hi res stream was refused`); when its CD
-quality stream is refused too, that second refusal blocks the job as a
-rejected session. A stream answer that names no
+quality stream is refused too, the track is skipped as `unavailable-permanent`
+and named, unless the lookup that confirms the session is refused, which
+blocks the job as a rejected session. A stream answer that names no
 rate reads as 44.1 kHz in the client library, so such a master is taken, and
 converted at landing if it arrives at another rate. Each track's choice,
 and the master's rate when it was passed over, is recorded beside the job, and

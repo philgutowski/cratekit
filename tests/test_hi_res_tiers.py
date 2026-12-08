@@ -28,6 +28,7 @@ from cratekit.acquire.adapter import (
     AdapterSettings,
     InvocationOutcome,
     Offer,
+    StreamRefused,
     TierChoice,
     TrackOutcome,
     TrackRequest,
@@ -139,9 +140,13 @@ class Session:
         self.audio_quality = "HI_RES_LOSSLESS"
         self.streamed_at: list[str] = []
         self.looked_up: list[str] = []
+        #: Answer this many lookups, then refuse every one with a 401, or None for all.
+        self.lookups_answered: int | None = None
 
     def track(self, key: str) -> Track:
         self.looked_up.append(key)
+        if self.lookups_answered is not None and len(self.looked_up) > self.lookups_answered:
+            raise ProviderRefused(f"401 Client Error: Unauthorized for url: .../tracks/{key}")
         return Track(self, key)
 
 
@@ -287,16 +292,33 @@ def test_a_hi_res_stream_refused_after_its_lookup_takes_cd_quality_and_says_why(
     assert source.tier_of("2") == TierChoice(HI_RES, 96000)
 
 
-def test_a_track_refused_at_hi_res_and_again_at_cd_quality_is_a_dead_session(tmp_path):
-    """A second refusal on the same track is the session's, as before R-927."""
-    source, _session, settings = source_over(tmp_path, {"1": unlicensed()})
+def test_a_track_refused_at_hi_res_and_again_at_cd_quality_is_declined(tmp_path):
+    """R-2566: each refusal asks its own confirming lookup, so the session answering
+    both declines the track, and the next lands at hi res."""
+    source, session, settings = source_over(tmp_path, {"1": unlicensed(), "2": 96000})
     Downloader.refused = {"1"}
+    source.offer(TrackRequest(key="1"))
+    with pytest.raises(StreamRefused, match="may not stream it"):
+        source.fetch(TrackRequest(key="1"), settings.download_staging)
+    # The offer's lookup, then one confirming lookup for each refusal.
+    assert session.looked_up == ["1", "1", "1"]
+    assert fetched(source, settings, "2").is_file()
+    assert source.tier_of("2") == TierChoice(HI_RES, 96000)
+
+
+def test_a_second_refusal_whose_confirming_lookup_is_refused_is_a_dead_session(tmp_path):
+    """R-2566: the session died between the probe and the download, so it is the session's."""
+    source, session, settings = source_over(tmp_path, {"1": unlicensed()})
+    Downloader.refused = {"1"}
+    session.lookups_answered = 2
     source.offer(TrackRequest(key="1"))
     with pytest.raises(AdapterAuthFailed):
         source.fetch(TrackRequest(key="1"), settings.download_staging)
+    assert session.looked_up == ["1", "1", "1"]
     # And the refusal is remembered: the next track asks nothing.
     with pytest.raises(AdapterAuthFailed):
         source.offer(TrackRequest(key="2"))
+    assert session.looked_up == ["1", "1", "1"]
 
 
 @pytest.mark.parametrize("quality", ["hi_res", "lossless"])
@@ -315,9 +337,25 @@ def test_one_refused_download_is_that_tracks_and_the_rest_of_the_run_lands(tmp_p
     assert landed.outcome is TrackOutcome.ACQUIRED
 
 
-def test_a_refused_hi_res_and_cd_stream_ends_the_invocation_as_auth_failed(tmp_path):
+def test_a_refused_hi_res_and_cd_stream_declines_the_track_and_the_run_lands(tmp_path):
+    """R-2566 through the invocation: the track named as refused, the rest acquired."""
     source, _session, settings = source_over(tmp_path, {"1": unlicensed(), "2": 96000})
     Downloader.refused = {"1"}
+    result = acquire_with_source(
+        adapter="vendored", source=source, settings=settings, alternatives=("streamrip",),
+        requests=[TrackRequest(key="1"), TrackRequest(key="2")],
+    )
+    assert result.outcome is InvocationOutcome.OK
+    refused, landed = result.results
+    assert refused.outcome is TrackOutcome.UNAVAILABLE_PERMANENT
+    assert "may not stream it" in refused.detail and refused.remedy is None
+    assert landed.outcome is TrackOutcome.ACQUIRED
+
+
+def test_a_refused_hi_res_and_cd_stream_with_a_refused_lookup_is_auth_failed(tmp_path):
+    source, session, settings = source_over(tmp_path, {"1": unlicensed(), "2": 96000})
+    Downloader.refused = {"1"}
+    session.lookups_answered = 2
     result = acquire_with_source(
         adapter="vendored", source=source, settings=settings, alternatives=("streamrip",),
         requests=[TrackRequest(key="1"), TrackRequest(key="2")],

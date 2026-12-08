@@ -245,7 +245,7 @@ class _VendoredSource:
         self._tiers: dict[str, TierChoice] = {}
         #: The track each offer looked up, so the probe asks for its stream alone (U1077).
         self._offered: dict[str, Any] = {}
-        #: Tracks whose lookup succeeded here and whose stream was not yet refused (R-927).
+        #: Tracks whose lookup succeeded on this source (R-927).
         self._looked_up: set[str] = set()
         self._looked_up_lock = Lock()
 
@@ -374,17 +374,17 @@ class _VendoredSource:
 
         A refusal the session would die of is this track's own, ``StreamRefused``,
         when it names the stream endpoint, the lookup of this same track succeeded
-        on this source, its stream was not refused before, and one more lookup of
-        it succeeds now, so the session is alive. Anything else, a refused lookup,
-        a stream with no lookup and a second refusal on the same track among it,
-        still raises ``AdapterAuthFailed``.
+        on this source, and one more lookup of it succeeds now, so the session is
+        alive. Each refusal asks its own confirming lookup, so a track refused at
+        hi res and again at CD quality is declined while the session answers
+        (R-2566). Anything else, a refused lookup, a stream with no lookup and a
+        refused confirming lookup among it, still raises ``AdapterAuthFailed``.
         """
         try:
             raise_if_session_dead(exc)
         except AdapterAuthFailed:
             with self._looked_up_lock:
                 own = key in self._looked_up and STREAM_ENDPOINT in str(exc)
-                self._looked_up.discard(key)
             if not own or not self._answers_now(key):
                 raise
             raise StreamRefused(

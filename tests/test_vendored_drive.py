@@ -464,13 +464,41 @@ def test_a_track_the_account_may_not_stream_is_skipped_and_the_rest_downloads(
     assert provider.count("sessions") == 1
 
 
-def test_a_track_refused_on_both_streams_blocks_the_job_as_a_dead_session(
+def test_a_track_refused_on_both_streams_is_declined_and_the_rest_downloads(
     cfg, library, tool, provider, keychain, temporary, slept
 ):
+    """R-2566: refused at hi res and at CD quality, each refusal confirmed by a lookup
+    the session answers, so the track is declined and named, with one sign in."""
     tracks = keys(3)
     provider.refused = {
         f"tracks/{tracks[1]}/playbackinfopostpaywall", f"tracks/{tracks[1]}/playbackinfo",
     }
+    job_id = queued(library, tracks)
+    envelope = resumed(job_id)
+    assert job_of(job_id).state is jobs.JobState.SUCCEEDED
+    assert states(job_id) == {
+        tracks[0]: jobs.ItemState.DONE, tracks[1]: jobs.ItemState.SKIPPED,
+        tracks[2]: jobs.ItemState.DONE,
+    }
+    (warning,) = [w for w in envelope["warnings"] if w["code"] == acquire_cli.DECLINED_WARNING]
+    assert tracks[1] in warning["message"] and "unavailable-permanent" in warning["message"]
+    assert provider.count("sessions") == 1
+
+
+def test_a_track_refused_on_both_streams_whose_lookup_is_then_refused_blocks_the_job(
+    cfg, library, tool, provider, keychain, temporary, slept
+):
+    """R-2566: the session dies after the probe's refusal, so the download's is the
+    session's; a resume with a fresh session lands the track once it is served."""
+    tracks = keys(3)
+    provider.refused = {
+        f"tracks/{tracks[1]}/playbackinfopostpaywall", f"tracks/{tracks[1]}/playbackinfo",
+    }
+
+    def dies() -> None:
+        provider.withdraw_at = len(provider.asked)
+
+    tool.during[tracks[1]] = dies
     job_id = queued(library, tracks)
     _code, envelope = drive(resume_argv(job_id))
     assert envelope["cause"]["reason"] == "auth-failed", envelope
@@ -478,6 +506,14 @@ def test_a_track_refused_on_both_streams_blocks_the_job_as_a_dead_session(
     assert [states(job_id)[key] for key in tracks] == [
         jobs.ItemState.DONE, jobs.ItemState.PENDING, jobs.ItemState.PENDING,
     ]
+    # The probe's refusal was the track's, confirmed; the download's was not.
+    assert provider.per_track(tracks[1])[-1] == f"tracks/{tracks[1]}"
+    tool.during.clear()
+    provider.refused = set()
+    secrets.set_json(secrets.Credential.PROVIDER_SESSION, {**STORED, "access_token": "FAKE-value-4"})
+    provider.withdraw_at = None
+    resumed(job_id)
+    assert set(states(job_id).values()) == {jobs.ItemState.DONE}
 
 
 @pytest.mark.parametrize("quality", ["hi_res", "lossless"])
