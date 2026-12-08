@@ -123,7 +123,7 @@ final class MenuSummaryTests: XCTestCase {
         XCTAssertEqual(made.needsYou[0].target, .swipeReview, "U1078: the review, not a scroll to Phones")
         XCTAssertEqual(made.needsYou[1].target, .gate(runId: "id-run-a1b2c3d4e5"))
         XCTAssertEqual(made.library, "Library: backups 1 day old, rekordbox closed")
-        XCTAssertEqual(made.sync, "Sync: waiting for the backup to finish")
+        XCTAssertEqual(made.sync, "Sync: a backup is running")
         XCTAssertFalse(made.syncEnabled)
         XCTAssertEqual(made.phones, "Phones: service on, 1 paired")
         XCTAssertEqual(made.phoneAddress, "https://mac.example.ts.net")
@@ -225,7 +225,7 @@ final class MenuSummaryTests: XCTestCase {
         ])
         let made = Self.summary(glance)
         XCTAssertEqual(made.verdict, "Needs you: a backup")
-        XCTAssertEqual(made.needsYou.map(\.title), ["Make a backup (the last is 9 days old)..."])
+        XCTAssertEqual(made.needsYou, [MenuAction("Back up now (the last is 9 days old)...", .window(.library))])
         XCTAssertEqual(made.badge, "1")
     }
 

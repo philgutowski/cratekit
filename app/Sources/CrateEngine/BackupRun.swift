@@ -1,0 +1,314 @@
+import Foundation
+
+/// Back up now (U1081): the backup a person types. `crate backup run` with no
+/// flag queues the job and prints the command that drives it, `crate backup
+/// run --job <id>`, which the app then runs. No rehearsal, check, full or
+/// emptied flag is ever built and no restore verb is run: the verb's own
+/// refusals (rekordbox and its agent, the root, the destination) decide.
+public enum BackupCall {
+    /// The handler key a backup job runs under, as the glance's jobs name it.
+    public static let handlerKey = "backup.run"
+    /// No timeout: a backup runs as long as its transfers do.
+    public static let queue = VerbCall(["backup", "run"], timeout: .infinity)
+
+    /// The command the queue's envelope names for a job it left queued.
+    public static func drive(job: String) -> VerbCall {
+        VerbCall(["backup", "run", "--job", job], timeout: .infinity)
+    }
+
+    /// The refusals a person settles at the Mac, each in plain words with its
+    /// one step. A Python test holds these keys to the engine's reasons; any
+    /// other refusal is shown by its own message.
+    public static let said: [String: String] = [
+        "rekordbox-running": "rekordbox or its agent is running, so the database was not backed up. Quit rekordbox, then back up again.",
+        "rekordbox-absence-unconfirmed": "Whether rekordbox is closed could not be confirmed, so the database was not backed up. Quit rekordbox, then back up again.",
+        "library-root-absent": "The library drive is not connected. Connect it, then back up again.",
+        "library-root-unproven": "No library was found on the library drive, usually because it is not connected. Connect it, then back up again.",
+        "library-root-foreign": "The drive connected is not the library's. Connect the library drive, then back up again.",
+        "database-absent": "The rekordbox database was not found, usually because the library drive is not connected. Connect it, then back up again.",
+        "backup-destination-unreadable": "The backup destination could not be reached. Check the Mac is online, then back up again.",
+    ]
+
+    /// Which reason speaks when a job names several, its items' causes
+    /// among them: the one a person settles first.
+    public static let precedence = [
+        "rekordbox-running", "rekordbox-absence-unconfirmed", "library-root-absent", "library-root-foreign",
+        "library-root-unproven", "database-absent", "backup-destination-unreadable",
+    ]
+
+    /// What the button does, said beside it before the click.
+    public static let explanation = "Copies the library's files to the backup and takes a snapshot of"
+        + " the rekordbox database. It changes nothing in the library and needs rekordbox closed."
+}
+
+/// What holds Back up now apart from the glance: the app's own runs.
+public struct BackupHolds: Equatable, Sendable {
+    public var backingUp = false
+    public var syncRunning = false
+    public var applying = false
+    public var reviewing = false
+
+    public init(backingUp: Bool = false, syncRunning: Bool = false, applying: Bool = false, reviewing: Bool = false) {
+        self.backingUp = backingUp
+        self.syncRunning = syncRunning
+        self.applying = applying
+        self.reviewing = reviewing
+    }
+}
+
+/// Whether Back up now may run, and if not, the button's title saying why.
+/// The verb's refusals stay the authority; this only spares a doomed start.
+public enum BackupAvailability: Equatable, Sendable {
+    case available
+    case unavailable(String)
+
+    public static let title = "Back up now"
+    public static let backingUp = "Backing up..."
+    /// What Sync, the review and the apply say while a backup holds them.
+    public static let held = "A backup is running"
+
+    public static func of(_ state: StatusState, holds: BackupHolds = BackupHolds()) -> BackupAvailability {
+        // A backup running, whoever started it, reads as one.
+        if holds.backingUp { return .unavailable(backingUp) }
+        guard let reading = state.current else { return .unavailable("Waiting for status") }
+        let glance = reading.glance
+        switch glance.jobsRunning {
+        case .unreadable:
+            return .unavailable("Waiting for status")
+        case .value(let jobs) where jobs.contains(where: { $0.verb == BackupCall.handlerKey }):
+            return .unavailable(backingUp)
+        case .value(let jobs) where !jobs.isEmpty:
+            return .unavailable("Waiting for a job to finish")
+        case .value:
+            break
+        }
+        if holds.syncRunning { return .unavailable("Waiting for the sync pass to finish") }
+        if holds.applying { return .unavailable("Waiting for the swipe apply to finish") }
+        if holds.reviewing { return .unavailable("Waiting for the swipe review to finish") }
+        switch glance.rekordbox {
+        case .value(.closed): return .available
+        case .unreadable: return .unavailable("Waiting for status")
+        default: return .unavailable("Quit rekordbox to back up")
+        }
+    }
+
+    /// The button's title.
+    public var title: String {
+        switch self {
+        case .available: return Self.title
+        case .unavailable(let why): return why
+        }
+    }
+
+    /// Whether a backup is running now, the app's own or one the glance names.
+    public static func isRunning(_ state: StatusState, backingUp: Bool) -> Bool {
+        if backingUp { return true }
+        guard case .value(let jobs)? = state.current?.glance.jobsRunning else { return false }
+        return jobs.contains { $0.verb == BackupCall.handlerKey }
+    }
+}
+
+/// What a backup came to, read off the verb's envelope as `SyncEnding` is,
+/// never off the exit code alone. Only a job that succeeded with both ages
+/// read back fresh is said as backed up.
+public enum BackupEnding: Equatable, Sendable {
+    /// Backed up, each portion's new age as the Library section words it.
+    case backedUp([String])
+    /// A backup already under way elsewhere, followed in the glance.
+    case underWay
+    /// Refused: the plain words and step when the reason is one a person
+    /// settles at the Mac, else nil, and the engine's message.
+    case refused(words: String?, message: String)
+    /// No envelope, or none that says the backup was done.
+    case failed(String)
+
+    /// What the queue's envelope says to do next: drive the job it left
+    /// queued, or end here.
+    enum Next: Equatable {
+        case drive(String)
+        case end(BackupEnding)
+    }
+
+    static func afterQueue(_ result: VerbResult) -> Next {
+        if let problem = unread(result, "backup run") { return .end(.failed(problem)) }
+        guard case .envelope(let envelope, let status, let stderr) = result else {
+            return .end(.failed("crate backup run printed no envelope"))
+        }
+        if let cause = envelope.cause { return .end(refusal(cause)) }
+        let state = envelope.data["state"]?.stringValue
+        guard envelope.outcome.succeeded, status == 0, let state else {
+            return .end(.failed(
+                "crate backup run ended \(envelope.outcome.rawValue) with status \(status) and named no job"
+                    + StatusFailure.said(stderr)))
+        }
+        switch state {
+        case "queued":
+            guard let job = envelope.data["job_id"]?.stringValue, !job.isEmpty else {
+                return .end(.failed("crate backup run queued a job and named none"))
+            }
+            return .drive(job)
+        case "running":
+            return .end(.underWay)
+        default:
+            // A job the verb reports open in another state carries its cause.
+            if let message = envelope.data["cause"]?["message"]?.stringValue {
+                let reason = envelope.data["cause"]?["reason"]?.stringValue ?? ""
+                return .end(.refused(words: BackupCall.said[reason], message: message))
+            }
+            return .end(.failed("crate backup run reported a job \(state), which this app does not drive"))
+        }
+    }
+
+    /// The ending of `crate backup run --job`.
+    public init(driven result: VerbResult) {
+        if let problem = unread(result, "backup run") {
+            self = .failed(problem)
+            return
+        }
+        guard case .envelope(let envelope, let status, let stderr) = result else {
+            self = .failed("crate backup run printed no envelope")
+            return
+        }
+        if let cause = envelope.cause {
+            self = Self.refusal(cause)
+            return
+        }
+        let state = envelope.data["state"]?.stringValue ?? "unknown"
+        guard envelope.outcome.succeeded, status == 0, state == "succeeded" else {
+            self = .failed(
+                "crate backup run ended \(envelope.outcome.rawValue) with status \(status), the job \(state),"
+                    + " which this app does not read as a backup made" + StatusFailure.said(stderr))
+            return
+        }
+        let ages = (envelope.data["ages"]?.arrayValue ?? []).map(Self.portion)
+        // Both portions read back fresh, or it is not said as done.
+        guard ages.count == 2, ages.allSatisfy({ $0.fresh }) else {
+            self = .failed(
+                "the backup job ended but the ages it read back are not both under five days: "
+                    + ages.map { $0.line }.joined(separator: "; "))
+            return
+        }
+        self = .backedUp(ages.map { $0.line })
+    }
+
+    /// A refusal in words: the job's own reason, each item's cause it wraps
+    /// and the reasons it lists, read for the first a person settles at the
+    /// Mac, whose message is the item's own.
+    static func refusal(_ cause: Cause) -> BackupEnding {
+        var chain = [cause]
+        while let next = chain.last?.inner { chain.append(next) }
+        let listed = (cause.detail["permanent_reasons"]?.arrayValue ?? []).compactMap { $0.stringValue }
+        let reasons = chain.map { $0.reason } + listed
+        guard let reason = BackupCall.precedence.first(where: { reasons.contains($0) }) else {
+            return .refused(words: nil, message: cause.message)
+        }
+        let message = chain.last(where: { $0.reason == reason })?.message ?? cause.message
+        return .refused(words: BackupCall.said[reason], message: message)
+    }
+
+    /// One portion of `data.ages` as the Library section words it.
+    static func portion(_ entry: JSONValue) -> (line: String, fresh: Bool) {
+        let word = entry["portion"]?.stringValue ?? "a portion"
+        let name = word == "files" ? "Files backup" : word == "database" ? "Database backup" : word
+        let seconds = entry["age_seconds"]?.numberValue.map { Int($0) }
+        let made = BackupPortion(
+            state: BackupAgeState(rawValue: entry["state"]?.stringValue ?? "unknown"),
+            ageSeconds: seconds, completedAt: entry["completed_at"]?.stringValue)
+        let fresh = made.state == .known && (seconds.map { $0 >= 0 && $0 < backupDueSeconds } ?? false)
+        return (StatusMenu.portionLine(name, made).text, fresh)
+    }
+
+    /// The Library section's lines for this ending.
+    public var lines: [MenuLine] {
+        switch self {
+        case .backedUp(let ages):
+            return [MenuLine(.heading, "Backed up")] + ages.map { MenuLine(.item, $0) }
+        case .underWay:
+            return [MenuLine(.item, "A backup already under way is running; the ages update when it ends")]
+        case .refused(let words, let message):
+            guard let words else { return [MenuLine(.problem, "Not backed up: \(message)")] }
+            return [MenuLine(.problem, "Not backed up: \(words)"), MenuLine(.item, message)]
+        case .failed(let message):
+            return [MenuLine(.problem, "Not backed up: \(message)")]
+        }
+    }
+}
+
+/// Where Back up now is: nothing run, a backup running, or how it ended.
+public enum BackupPhase: Equatable, Sendable {
+    case idle
+    case running
+    case ended(BackupEnding)
+
+    public var isRunning: Bool { self == .running }
+}
+
+/// Runs Back up now, one at a time, as `SyncController` runs a pass.
+public final class BackupController: @unchecked Sendable {
+    public typealias Run = SyncController.Run
+
+    private let lock = NSLock()
+    private let run: Run
+    private let changed: @Sendable (BackupPhase) -> Void
+    private var current = BackupPhase.idle
+    private var started = 0
+
+    public init(run: @escaping Run, changed: @escaping @Sendable (BackupPhase) -> Void = { _ in }) {
+        self.run = run
+        self.changed = changed
+    }
+
+    /// A controller that runs crate at the path the settings hold, in a
+    /// process group of its own, so quitting the app leaves it running.
+    public static func live(changed: @escaping @Sendable (BackupPhase) -> Void) -> BackupController {
+        BackupController(run: GateSession.liveRun, changed: changed)
+    }
+
+    public var phase: BackupPhase {
+        lock.lock()
+        defer { lock.unlock() }
+        return current
+    }
+
+    /// How many backups this controller has started.
+    public var backupsStarted: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return started
+    }
+
+    /// Start a backup when `availability` allows one and none is running.
+    /// Returns the task that ends with its ending, or nil when nothing started.
+    @discardableResult
+    public func start(_ availability: BackupAvailability) -> Task<BackupEnding, Never>? {
+        guard availability == .available else { return nil }
+        lock.lock()
+        // ONE AT A TIME: a second click while one runs starts nothing.
+        if current.isRunning {
+            lock.unlock()
+            return nil
+        }
+        current = .running
+        started += 1
+        lock.unlock()
+        changed(.running)
+        return Task {
+            let ending: BackupEnding
+            switch BackupEnding.afterQueue(await self.run(BackupCall.queue) { _ in }) {
+            case .drive(let job):
+                ending = BackupEnding(driven: await self.run(BackupCall.drive(job: job)) { _ in })
+            case .end(let said):
+                ending = said
+            }
+            return self.finish(ending)
+        }
+    }
+
+    private func finish(_ ending: BackupEnding) -> BackupEnding {
+        lock.lock()
+        current = .ended(ending)
+        lock.unlock()
+        changed(.ended(ending))
+        return ending
+    }
+}

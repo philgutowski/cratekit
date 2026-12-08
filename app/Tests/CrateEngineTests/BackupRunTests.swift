@@ -1,0 +1,251 @@
+import Foundation
+import XCTest
+
+@testable import CrateEngine
+
+/// Back up now (U1081): the one backup a person types, run from the app over
+/// a fake crate, held while anything else runs, and every ending read off
+/// envelopes tests/test_app_backup_fixtures.py writes from the real verb.
+final class BackupRunTests: XCTestCase {
+    static let day = 86_400
+
+    /// Answers each call from a queue, records it, and, while `holding`,
+    /// waits for one `release` per call before answering.
+    private final class Fake: @unchecked Sendable {
+        private let lock = NSLock()
+        private var queue: [VerbResult]
+        private var made: [VerbCall] = []
+        private let gate = DispatchSemaphore(value: 0)
+        let holding: Bool
+
+        init(_ queue: [VerbResult], holding: Bool = false) {
+            self.queue = queue
+            self.holding = holding
+        }
+
+        var calls: [VerbCall] {
+            lock.lock()
+            defer { lock.unlock() }
+            return made
+        }
+
+        func release() { gate.signal() }
+
+        func run(_ call: VerbCall) async -> VerbResult {
+            lock.lock()
+            made.append(call)
+            let next = queue.isEmpty ? VerbResult.launchFailed("no fixture left") : queue.removeFirst()
+            lock.unlock()
+            if holding {
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    DispatchQueue.global().async {
+                        self.gate.wait()
+                        continuation.resume()
+                    }
+                }
+            }
+            return next
+        }
+    }
+
+    private func controller(_ fake: Fake) -> BackupController {
+        BackupController(run: { call, _ in await fake.run(call) })
+    }
+
+    private func fixture(_ name: String, replacing: (String, String)? = nil) throws -> VerbResult {
+        var data = try Fixtures.data(name)
+        if let pair = replacing {
+            let (old, new) = pair
+            let text = String(decoding: data, as: UTF8.self)
+            XCTAssertTrue(text.contains(old), "\(name) holds no \(old)")
+            data = Data(text.replacingOccurrences(of: old, with: new).utf8)
+        }
+        let code = try XCTUnwrap(JSONDecoder().decode(JSONValue.self, from: data)["exit_code"]?.numberValue)
+        return CrateRunner.read(data, status: Int32(code), stderr: "")
+    }
+
+    private func queuedJob() throws -> String {
+        let data = try Fixtures.data("backup_queued")
+        return try XCTUnwrap(JSONDecoder().decode(JSONValue.self, from: data)["data"]?["job_id"]?.stringValue)
+    }
+
+    static func ages(_ seconds: Int) -> String {
+        """
+        {"files": {"state": "known", "age_seconds": \(seconds), "completed_at": "2026-01-01T00:00:00+00:00"},
+         "database": {"state": "known", "age_seconds": \(seconds), "completed_at": "2026-01-01T00:00:00+00:00"}}
+        """
+    }
+
+    static func state(_ overrides: [String: String] = [:]) throws -> StatusState {
+        MenuSummaryTests.state(try StatusTests.glance(overrides))
+    }
+
+    // MARK: the call
+
+    func testAClickRunsTheBackupAPersonTypesOnceAndNothingElse() async throws {
+        let fake = Fake([try fixture("backup_queued"), try fixture("backup_done")])
+        let made = controller(fake)
+        let ending = try await XCTUnwrap(made.start(.available)).value
+        let job = try queuedJob()
+        XCTAssertEqual(fake.calls.map(\.arguments), [["backup", "run"], ["backup", "run", "--job", job]])
+        XCTAssertTrue(fake.calls.allSatisfy { $0.timeout == .infinity }, "a backup is never cut off by the app")
+        for call in fake.calls {
+            for word in ["--dry-run", "--check", "--full", "--library-emptied", "restore"] {
+                XCTAssertFalse(call.arguments.contains(word), "\(word) in \(call.arguments)")
+            }
+        }
+        guard case .backedUp(let ages) = ending else { return XCTFail("not backed up: \(ending)") }
+        XCTAssertEqual(ages.count, 2)
+        XCTAssertTrue(ages[0].hasPrefix("Files backup: "), ages[0])
+        XCTAssertTrue(ages[1].hasPrefix("Database backup: "), ages[1])
+        XCTAssertEqual(ending.lines.first, MenuLine(.heading, "Backed up"))
+        XCTAssertEqual(made.backupsStarted, 1)
+    }
+
+    func testASecondClickWhileOneRunsStartsNothing() async throws {
+        let fake = Fake([try fixture("backup_queued"), try fixture("backup_done")], holding: true)
+        let made = controller(fake)
+        let first = try XCTUnwrap(made.start(.available))
+        XCTAssertTrue(made.phase.isRunning)
+        XCTAssertNil(made.start(.available), "a second click started a second backup")
+        fake.release()
+        fake.release()
+        _ = await first.value
+        XCTAssertEqual(made.backupsStarted, 1)
+        XCTAssertEqual(fake.calls.count, 2)
+    }
+
+    func testAHeldButtonRunsNothing() {
+        let fake = Fake([])
+        let made = controller(fake)
+        XCTAssertNil(made.start(.unavailable("Quit rekordbox to back up")))
+        XCTAssertEqual(fake.calls, [])
+        XCTAssertEqual(made.phase, .idle)
+    }
+
+    func testABackupAlreadyRunningIsFollowedNotDrivenAgain() async throws {
+        let running = try fixture("backup_queued", replacing: ("\"state\": \"queued\"", "\"state\": \"running\""))
+        let fake = Fake([running])
+        let ending = try await XCTUnwrap(controller(fake).start(.available)).value
+        XCTAssertEqual(ending, .underWay)
+        XCTAssertEqual(fake.calls.map(\.arguments), [["backup", "run"]])
+    }
+
+    // MARK: the endings
+
+    func testRekordboxRunningIsRefusedInPlainWordsNeverDone() async throws {
+        let fake = Fake([try fixture("backup_queued"), try fixture("backup_refused_rekordbox")])
+        let ending = try await XCTUnwrap(controller(fake).start(.available)).value
+        guard case .refused(let words, let message) = ending else { return XCTFail("\(ending)") }
+        XCTAssertEqual(words, BackupCall.said["rekordbox-running"])
+        XCTAssertFalse(message.isEmpty)
+        XCTAssertEqual(ending.lines.first?.kind, .problem)
+        XCTAssertTrue(ending.lines[0].text.hasPrefix("Not backed up: rekordbox"), ending.lines[0].text)
+    }
+
+    func testTheLibraryDriveAwayIsRefusedInPlainWordsNeverDone() async throws {
+        let fake = Fake([try fixture("backup_queued"), try fixture("backup_refused_drive")])
+        let ending = try await XCTUnwrap(controller(fake).start(.available)).value
+        guard case .refused(let words, _) = ending else { return XCTFail("\(ending)") }
+        XCTAssertEqual(words, BackupCall.said["library-root-absent"])
+        XCTAssertTrue(try XCTUnwrap(words).contains("Connect it"))
+    }
+
+    func testARefusalThisAppHasNoWordsForShowsItsOwnMessage() {
+        let cause = """
+            {"reason": "backup-transfer-failed", "code": 75, "message": "a transfer came back non zero",
+             "remediation": {"remedy": null, "steps": [], "doc": null}, "scope": "run", "retryable": true,
+             "origin": ["backup", "cli"], "detail": {}}
+            """
+        let data = StatusTests.envelope(glance: "{}", cause: cause, exitCode: 75)
+        let ending = BackupEnding(driven: CrateRunner.read(data, status: 75, stderr: ""))
+        XCTAssertEqual(ending, .refused(words: nil, message: "a transfer came back non zero"))
+        XCTAssertEqual(ending.lines, [MenuLine(.problem, "Not backed up: a transfer came back non zero")])
+    }
+
+    func testNoEnvelopeIsAFailureNeverDone() async throws {
+        let fake = Fake([try fixture("backup_queued"),
+                         .undecodable(status: 1, firstBytes: "Traceback", reason: "not JSON", stderr: "boom")])
+        let ending = try await XCTUnwrap(controller(fake).start(.available)).value
+        guard case .failed(let message) = ending else { return XCTFail("\(ending)") }
+        XCTAssertTrue(message.contains("printed no envelope"), message)
+    }
+
+    func testASucceededJobWhoseAgesAreNotBothFreshIsNotSaidAsDone() throws {
+        let stale = try fixture("backup_done", replacing: ("\"state\": \"known\"", "\"state\": \"never-recorded\""))
+        guard case .failed = BackupEnding(driven: stale) else { return XCTFail("a stale age read as backed up") }
+    }
+
+    // MARK: when it is offered
+
+    func testOfferedOnlyWithRekordboxClosedAndNothingRunning() throws {
+        XCTAssertEqual(BackupAvailability.of(try Self.state()), .available)
+        XCTAssertEqual(BackupAvailability.of(try Self.state()).title, "Back up now")
+        XCTAssertEqual(BackupAvailability.of(try Self.state(["rekordbox": "\"open\""])).title,
+                       "Quit rekordbox to back up")
+        XCTAssertEqual(BackupAvailability.of(try Self.state(["rekordbox": "\"unknown\""])).title,
+                       "Quit rekordbox to back up")
+        let job = "[{\"job_id\": \"job-1\", \"verb\": \"intake.tidal\", \"state\": \"running\"}]"
+        XCTAssertEqual(BackupAvailability.of(try Self.state(["jobs_running": job])).title,
+                       "Waiting for a job to finish")
+        XCTAssertEqual(BackupAvailability.of(.initial).title, "Waiting for status")
+        let failed = StatusState.initial.recording(.failure(.launchFailed("no crate")), at: StatusTests.noon)
+        XCTAssertEqual(BackupAvailability.of(failed).title, "Waiting for status")
+    }
+
+    func testABackupTheAppDidNotStartReadsAsRunningAndHoldsTheRest() throws {
+        let job = "[{\"job_id\": \"job-1\", \"verb\": \"backup.run\", \"state\": \"running\"}]"
+        let state = try Self.state(["jobs_running": job, "attention": "\"running\""])
+        XCTAssertEqual(BackupAvailability.of(state).title, "Backing up...")
+        XCTAssertTrue(BackupAvailability.isRunning(state, backingUp: false))
+        let made = MenuSummary.of(state, now: StatusTests.noon)
+        XCTAssertEqual(made.library, "Library: a backup is running, rekordbox closed")
+        XCTAssertEqual(made.sync, "Sync: a backup is running")
+        XCTAssertFalse(made.syncEnabled)
+        XCTAssertEqual(SyncAvailability.of(state).reason.map { $0.hasPrefix("Sync waits") }, true)
+        XCTAssertEqual(
+            SwipeReviewOutcome.held(applying: false, reviewing: false, syncRunning: false, backingUp: true),
+            "A backup is running")
+    }
+
+    func testTheAppsOwnBackupHoldsSyncAndIsHeldByEachOtherRun() throws {
+        let state = try Self.state()
+        let made = MenuSummary.of(state, backupRunning: true, now: StatusTests.noon)
+        XCTAssertEqual(made.sync, "Sync: a backup is running")
+        XCTAssertFalse(made.syncEnabled)
+        XCTAssertEqual(made.library, "Library: a backup is running, rekordbox closed")
+        XCTAssertEqual(BackupAvailability.of(state, holds: BackupHolds(backingUp: true)).title, "Backing up...")
+        XCTAssertEqual(BackupAvailability.of(state, holds: BackupHolds(syncRunning: true)).title,
+                       "Waiting for the sync pass to finish")
+        XCTAssertEqual(BackupAvailability.of(state, holds: BackupHolds(applying: true)).title,
+                       "Waiting for the swipe apply to finish")
+        XCTAssertEqual(BackupAvailability.of(state, holds: BackupHolds(reviewing: true)).title,
+                       "Waiting for the swipe review to finish")
+    }
+
+    // MARK: every backup lead reaches the button
+
+    func testADueBackupOpensLibraryAtTheButtonAndStartsNothing() throws {
+        let made = MenuSummary.of(try Self.state(["attention": "\"backup-due\"", "backup": Self.ages(9 * Self.day)]),
+                                  now: StatusTests.noon)
+        XCTAssertEqual(made.needsYou, [MenuAction("Back up now (the last is 9 days old)...", .window(.library))])
+        XCTAssertTrue(made.needsYou[0].acts(in: .needsYou))
+    }
+
+    func testSwipesHeldByTheBackupAloneOpenLibrary() throws {
+        let alone = try SwipeBlockersTests.glance(reason: "backup_stale", blockers: "[\(SwipeBlockersTests.backup)]")
+        XCTAssertEqual(MenuSummaryTests.summary(alone).swipe?.target, .window(.library))
+        XCTAssertNil(MenuSummary.phonesBackup(MenuSummaryTests.state(alone)))
+        let both = try SwipeBlockersTests.glance(
+            reason: "backup_stale", blockers: "[\(SwipeBlockersTests.rekordbox), \(SwipeBlockersTests.backup)]")
+        XCTAssertEqual(MenuSummaryTests.summary(both).swipe?.target, .window(.phones))
+        XCTAssertEqual(MenuSummary.phonesBackup(MenuSummaryTests.state(both)),
+                       MenuAction("Back up now...", .window(.library)))
+    }
+
+    func testARefusedAcknowledgmentForAnOldBackupOffersTheButton() throws {
+        XCTAssertTrue(AcknowledgmentOutcome(try fixture("ack_too_old")).offersBackup)
+        XCTAssertFalse(AcknowledgmentOutcome(try fixture("ack_minted")).offersBackup)
+        XCTAssertTrue(try XCTUnwrap(SwipeReviewCall.said["backup-not-fresh"]).contains("Back up now"))
+    }
+}

@@ -89,6 +89,8 @@ struct GateView: View {
     @ObservedObject var gate: GateModel
     @ObservedObject var status: StatusModel
     @ObservedObject var sync: SyncModel
+    @ObservedObject var detail: DetailModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -158,6 +160,13 @@ struct GateView: View {
         Text("The app records it as app only while both backups are under five days old.")
         if let outcome = gate.acknowledgment {
             MenuLinesText(lines: outcome.lines)
+            // A backup too old is settled by one, from the window's Library (U1081).
+            if outcome.offersBackup {
+                Button("Back up now...") {
+                    detail.scroll.go(.library)
+                    openWindow(id: DetailModel.windowId)
+                }
+            }
             if let continuation = gate.continuation { Text(continuation) }
         } else {
             Button(gate.acknowledging ? "Acknowledging..." : "Acknowledge the backup") {

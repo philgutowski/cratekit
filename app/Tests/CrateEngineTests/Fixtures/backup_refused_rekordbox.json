@@ -1,0 +1,66 @@
+{
+  "cause": {
+    "code": 21,
+    "detail": {
+      "failed": 1,
+      "job_id": "id-fixture-1",
+      "permanent_failed": 1,
+      "processed": 1,
+      "retryable_failed": 0
+    },
+    "inner": {
+      "code": 21,
+      "detail": {
+        "portions": [
+          "database"
+        ],
+        "refusal": "rekordbox-running"
+      },
+      "inner": null,
+      "message": "rekordbox is running, so the database may be mid-write. A copy taken now opens cleanly and is silently missing whatever the agent was writing, which is worse than no copy at all. Previous dated snapshots remain the backstop.",
+      "origin": [
+        "modules.tools.backup",
+        "backup.cli",
+        "jobs.drive"
+      ],
+      "reason": "rekordbox-running",
+      "remediation": {
+        "doc": null,
+        "remedy": "quit-rekordbox",
+        "steps": []
+      },
+      "retryable": false,
+      "scope": "run"
+    },
+    "message": "job id-fixture-1 finished 1 items and failed 1; the failures keep the job from succeeding and the successes are already durable; every failure is permanent so resuming this job cannot succeed",
+    "origin": [
+      "jobs",
+      "cli"
+    ],
+    "reason": "rekordbox-running",
+    "remediation": {
+      "doc": null,
+      "remedy": null,
+      "steps": [
+        "the failed items cannot succeed on resume; inspect each item's cause"
+      ]
+    },
+    "retryable": false,
+    "scope": "source"
+  },
+  "data": {
+    "checks": [],
+    "summary": {}
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 21,
+  "outcome": "failed",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "backup.run",
+  "warnings": []
+}

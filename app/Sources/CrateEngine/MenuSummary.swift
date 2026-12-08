@@ -173,6 +173,7 @@ extension MenuSummary {
         _ state: StatusState,
         phones: PhoneFacts = .notYet,
         syncRunning: Bool = false,
+        backupRunning: Bool = false,
         pending: [MenuAction] = [],
         now: Date = Date()
     ) -> MenuSummary {
@@ -183,8 +184,8 @@ extension MenuSummary {
                 tone: failed ? .problem : .reading,
                 count: 0,
                 needsYou: failed ? [MenuAction("Show the problem...", .window(.needsYou))] : [],
-                library: "Library: not read yet",
-                sync: syncRunning ? "Sync: running" : "Sync: waiting for status",
+                library: backupRunning ? "Library: a backup is running" : "Library: not read yet",
+                sync: syncRunning ? "Sync: running" : backupRunning ? syncBackingUp : "Sync: waiting for status",
                 syncEnabled: false,
                 phones: phonesLine(phones, now: now),
                 phoneAddress: phones.service.value?.address,
@@ -192,7 +193,7 @@ extension MenuSummary {
                 night: nil,
                 older: [])
         }
-        return of(reading.glance, phones: phones, syncRunning: syncRunning,
+        return of(reading.glance, phones: phones, syncRunning: syncRunning, backupRunning: backupRunning,
                   pending: pending, availability: SyncAvailability.of(state), now: now)
     }
 
@@ -200,18 +201,13 @@ extension MenuSummary {
         _ glance: Glance,
         phones: PhoneFacts,
         syncRunning: Bool,
+        backupRunning: Bool = false,
         pending: [MenuAction],
         availability: SyncAvailability,
         now: Date
     ) -> MenuSummary {
-        var problems = unreadableCount(glance)
-        if case .unknown = glance.attention { problems += 1 }
-        if case .value(let ages) = glance.backup,
-           [ages.files, ages.database].contains(where: { $0.state == .recordedInTheFuture }) {
-            problems += 1
-        }
-        // A fail the summary cannot place is still a problem, never All good.
-        if glance.attention == .fail && problems == 0 { problems = 1 }
+        // The window's list is the count (U1081), so the two cannot disagree.
+        let problems = Problems.of(glance).count
 
         let swipes = swipesWaitingOnAPerson(glance, now: now)
         let (recent, older) = gates(glance.gates, at: now)
@@ -251,13 +247,14 @@ extension MenuSummary {
             tone = .good
         }
 
-        let (syncText, enabled) = syncLine(glance, availability: availability, running: syncRunning)
+        let (syncText, enabled) = syncLine(
+            glance, availability: availability, running: syncRunning, backingUp: backupRunning)
         return MenuSummary(
             verdict: verdict,
             tone: tone,
             count: waiting,
             needsYou: actions,
-            library: clip(libraryLine(glance)),
+            library: clip(libraryLine(glance, backingUp: backupRunning)),
             sync: clip(syncText),
             syncEnabled: enabled,
             phones: clip(phonesLine(phones, now: now)),
@@ -268,20 +265,6 @@ extension MenuSummary {
     }
 
     // MARK: needs you
-
-    static func unreadableCount(_ glance: Glance) -> Int {
-        var found = glance.otherUnreadable.count
-        if case .unreadable = glance.backup { found += 1 }
-        if case .unreadable = glance.rekordbox { found += 1 }
-        if case .unreadable = glance.jobsRunning { found += 1 }
-        if case .unreadable = glance.gates { found += 1 }
-        if case .unreadable? = glance.night { found += 1 }
-        if case .unreadable = glance.swipe { found += 1 }
-        if case .value(let items) = glance.gates {
-            found += items.filter { if case .unreadable = $0 { return true } else { return false } }.count
-        }
-        return found
-    }
 
     /// The swipe action's count, title and target.
     typealias SwipeWaiting = (count: Int, title: String, target: MenuTarget)
@@ -301,13 +284,17 @@ extension MenuSummary {
         guard total > 0 else { return nil }
         let some = count(total, "swipe")
         let quit: SwipeWaiting = (total, "Quit rekordbox to apply \(some)...", MenuTarget.window(.phones))
-        let backUp: SwipeWaiting = (total, "Back up to apply \(some)...", MenuTarget.window(.phones))
+        // Held by the backup alone, the action opens Library, where the button is (U1081).
+        let backUp: SwipeWaiting = (total, "Back up to apply \(some)...", MenuTarget.window(.library))
         let why: SwipeWaiting = (total, "See why \(some) wait...", MenuTarget.window(.phones))
         // U1080: what holds them now, read live, over the last run's one reason;
         // once none holds, a wait the list reads has lifted and goes to review.
         var reason = facts.reason
         if let blockers = facts.blockers {
-            if !blockers.isEmpty { return (total, blockedTitle(blockers, some), .window(.phones)) }
+            if !blockers.isEmpty {
+                let alone = blockers == [SwipeBlocker(code: "backup_stale", known: true)]
+                return (total, blockedTitle(blockers, some), .window(alone ? .library : .phones))
+            }
             if reason == .rekordboxOpen || reason == .backupStale { reason = .needsPerson }
         }
         switch reason {
@@ -485,11 +472,23 @@ extension MenuSummary {
         }
     }
 
+    /// The due backup's action, which opens Library at Back up now; it
+    /// opens, it never starts one (U1081).
     static func backupTitle(_ backup: Readable<BackupAges>) -> String {
         guard case .value(let ages) = backup, let oldest = oldestAge(ages) else {
-            return "Make a backup..."
+            return "Back up now..."
         }
-        return "Make a backup (the last is \(MenuSummary.span(oldest)) old)..."
+        return "Back up now (the last is \(MenuSummary.span(oldest)) old)..."
+    }
+
+    /// With more than the backup holding a phone's answers, the Phones and
+    /// swipes section offers the backup too, opening Library (U1081).
+    public static func phonesBackup(_ state: StatusState) -> MenuAction? {
+        guard case .value(let facts)? = state.current?.glance.swipe, let blockers = facts.blockers,
+              facts.waiting.values.reduce(0, +) > 0, blockers.count > 1,
+              blockers.contains(SwipeBlocker(code: "backup_stale", known: true))
+        else { return nil }
+        return MenuAction("Back up now...", .window(.library))
     }
 
     // MARK: status lines
@@ -499,8 +498,8 @@ extension MenuSummary {
         return known.count == 2 ? known.max() : nil
     }
 
-    static func libraryLine(_ glance: Glance) -> String {
-        let backups: String
+    static func libraryLine(_ glance: Glance, backingUp: Bool = false) -> String {
+        var backups: String
         switch glance.backup {
         case .unreadable:
             backups = "backups could not be read"
@@ -513,6 +512,9 @@ extension MenuSummary {
                 backups = "backup age unknown"
             }
         }
+        // A backup running, the app's own or one the glance's jobs name, so it
+        // is said after an app restart too (U1081).
+        if backingUp || isBackupRunning(glance.jobsRunning) { backups = "a backup is running" }
         let rekordbox: String
         switch glance.rekordbox {
         case .value(.closed): rekordbox = "rekordbox closed"
@@ -524,20 +526,23 @@ extension MenuSummary {
 
     /// The Sync item: its words and whether it starts a pass. Its reason is
     /// said in words; the window keeps the ids.
-    static func syncLine(_ glance: Glance, availability: SyncAvailability, running: Bool) -> (String, Bool) {
+    static func syncLine(
+        _ glance: Glance, availability: SyncAvailability, running: Bool, backingUp: Bool = false
+    ) -> (String, Bool) {
         if running { return ("Sync: running", false) }
+        if backingUp { return (syncBackingUp, false) }
         guard case .unavailable = availability else { return ("Sync now", true) }
         // The order SyncAvailability.of checks in, so the words say its reason.
         switch glance.jobsRunning {
         case .unreadable: return ("Sync: waiting, the jobs could not be read", false)
         case .value(let jobs) where !jobs.isEmpty:
             let backup = jobs.contains { $0.verb.hasPrefix("backup") }
-            return (backup ? "Sync: waiting for the backup to finish" : "Sync: waiting for a job to finish", false)
+            return (backup ? syncBackingUp : "Sync: waiting for a job to finish", false)
         case .value: break
         }
         switch glance.gates {
         case .unreadable: return ("Sync: waiting, the gates could not be read", false)
-        case .value(let items) where !items.isEmpty: return ("Sync: waiting for an answer", false)
+        case .value(let items) where !items.isEmpty: return (syncHold(items).title, false)
         case .value: break
         }
         switch glance.rekordbox {
@@ -549,6 +554,41 @@ extension MenuSummary {
         case .unreadable: return ("Sync: waiting, the backups could not be read", false)
         case .value: return ("Sync: waiting for a backup", false)
         }
+    }
+
+    /// The Sync item while a backup holds it (U1081).
+    static let syncBackingUp = "Sync: a backup is running"
+
+    /// Whether the glance's running jobs name a backup.
+    static func isBackupRunning(_ jobs: Readable<[RunningJob]>) -> Bool {
+        guard case .value(let found) = jobs else { return false }
+        return found.contains { $0.verb == BackupCall.handlerKey }
+    }
+
+    /// What holds Sync among the waiting gates, as the Sync item and the
+    /// window's reason line say it (U1081): the one approval by name, the
+    /// recent ones by count, or the older ones the Older submenu counts.
+    static func syncHold(_ items: [GateItem]) -> (title: String, reason: String) {
+        let found = items.compactMap { item -> WaitingGate? in
+            if case .gate(let one) = item { return one }
+            return nil
+        }
+        let recent = found.filter { !$0.old }
+        if recent.count == 1 {
+            let name = gateName(recent[0])
+            return ("Sync: waiting for \(name)", "Sync waits: \(name) is waiting; opening or dismissing it frees Sync")
+        }
+        if recent.count > 1 {
+            return ("Sync: waiting for \(recent.count) approvals",
+                    "Sync waits: \(recent.count) approvals are waiting; opening or dismissing them frees Sync")
+        }
+        if !found.isEmpty {
+            let older = count(found.count, "older approval")
+            let (hold, them) = found.count == 1 ? ("holds", "it") : ("hold", "them")
+            return ("Sync: held by \(older)",
+                    "Sync waits: \(older) under Older \(hold) it; opening or dismissing \(them) frees Sync")
+        }
+        return ("Sync: waiting, a run could not be read", "Sync waits: a waiting run could not be read")
     }
 
     static func phonesLine(_ facts: PhoneFacts, now: Date) -> String {
@@ -710,7 +750,10 @@ public struct DetailBlock: Equatable, Sendable, Identifiable {
 public enum DetailSections {
     public static func of(_ state: StatusState, timeZone: TimeZone = .current) -> [DetailBlock] {
         guard let reading = state.current else {
-            return [DetailBlock(.needsYou, StatusMenu.lines(for: state, timeZone: timeZone))]
+            // A failed call leads with why status could not be read and its step (U1081).
+            let lines = StatusMenu.lines(for: state, timeZone: timeZone)
+            let problems = Problems.of(state)
+            return [DetailBlock(.needsYou, problems.isEmpty ? lines : Problems.lines(problems) + Array(lines.dropFirst()))]
         }
         let glance = reading.glance
         var recent: [GateItem] = []
@@ -720,7 +763,7 @@ public enum DetailSections {
                 if case .gate(let one) = item, one.old { older.append(item) } else { recent.append(item) }
             }
         }
-        var needs = [StatusMenu.attentionLine(glance.attention)]
+        var needs = [StatusMenu.attentionLine(glance.attention)] + Problems.lines(Problems.of(glance))
         if case .unreadable = glance.gates {
             needs += StatusMenu.gateLines(glance.gates, at: reading.at)
         } else if recent.isEmpty {

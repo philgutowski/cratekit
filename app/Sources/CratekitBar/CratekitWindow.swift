@@ -61,10 +61,11 @@ struct DetailView: View {
     @ObservedObject var stuck: SwipeStuckModel
     @ObservedObject var gate: GateModel
     @ObservedObject var schedule: ScheduleModel
+    @ObservedObject var backup: BackupModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let summary = status.summary(phones: swipe.facts, sync: sync)
+        let summary = status.summary(phones: swipe.facts, sync: sync, backup: backup)
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -102,6 +103,8 @@ struct DetailView: View {
                 // A phone away over a day, and the step to bring it back (U1079).
                 let away = PhoneReach.sentences(swipe.facts, now: Date()).map { MenuLine(.item, $0) }
                 return DetailBlock(.phones, away + ServiceMenu.lines(swipe.state.service, down: swipe.state.serviceDown) + block.lines + stuck.lines)
+            case .library:
+                return DetailBlock(.library, block.lines + backup.lines)
             case .older:
                 let said = detail.dismissal.map { [MenuLine(.item, "Last dismiss: \($0)")] } ?? []
                 return DetailBlock(.older, block.lines + said)
@@ -118,9 +121,24 @@ struct DetailView: View {
             ForEach(Array(summary.needsYou.enumerated()), id: \.offset) { _, action in
                 actionButton(action, in: section)
             }
+            // Every problem the verdict counts is listed below with its step (U1081).
+            if !Problems.of(status.state).isEmpty {
+                HStack {
+                    Button("Refresh") { Task { await status.refresh() } }
+                    Button("Copy details") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(
+                            Problems.details(status.state, verdict: summary.verdict), forType: .string)
+                    }
+                }
+            }
+        case .library:
+            BackupControls(backup: backup, status: status, sync: sync, stuck: stuck)
         case .phones:
             // The review lives here too, so the section the old button showed is no dead end.
             if let action = summary.swipe { actionButton(action, in: section) }
+            // More than the backup holds the answers: the backup is offered too (U1081).
+            if let offer = MenuSummary.phonesBackup(status.state) { actionButton(offer, in: section) }
         case .sync:
             Button(summary.sync) { sync.start(SyncAvailability.of(status.state), status: status) }
                 .disabled(!summary.syncEnabled || stuck.applying || stuck.reviewing)
@@ -148,7 +166,8 @@ struct DetailView: View {
     func actionButton(_ action: MenuAction, in section: DetailSection) -> some View {
         if !action.acts(in: section) {
             Text(action.title)
-        } else if action.target == .swipeReview, let held = stuck.reviewHeld(syncRunning: sync.phase.isRunning) {
+        } else if action.target == .swipeReview,
+                  let held = stuck.reviewHeld(syncRunning: sync.phase.isRunning, backingUp: backup.underWay(status)) {
             Button(held) {}.disabled(true)
         } else {
             Button(action.title) { act(action.target) }
@@ -166,7 +185,7 @@ struct DetailView: View {
         case .window(let section):
             detail.scroll.go(section)
         case .swipeReview:
-            stuck.review(syncRunning: sync.phase.isRunning, status: status) { run in
+            stuck.review(syncRunning: sync.phase.isRunning, backingUp: backup.underWay(status), status: status) { run in
                 gate.open(run: run)
                 openWindow(id: GateModel.windowId)
             }

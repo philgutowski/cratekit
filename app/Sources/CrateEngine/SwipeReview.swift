@@ -18,7 +18,7 @@ public enum SwipeReviewCall {
     /// A Python test holds these keys to the engine's.
     public static let said: [String: String] = [
         "rekordbox-running": "rekordbox or its agent is running. Quit both, then review again.",
-        "backup-not-fresh": "A backup is five days old or its age is unknown. Make a backup, then review again.",
+        "backup-not-fresh": "A backup is five days old or its age is unknown. Use Back up now in the window's Library section, then review again.",
         "volume-away": "The library's volume is not on the Mac. Connect it, then review again.",
         "rehearsal-refused": "The rehearsal on a copy of the library failed or differed, so nothing was shown to approve.",
         "plan-refused": "The plan refused, so nothing was shown to approve.",
@@ -77,12 +77,13 @@ public enum SwipeReviewOutcome: Equatable, Sendable {
     }
 
     /// Why the review button is held, nil when it may start a run: the app's
-    /// own apply, a review already under way, or a sync pass running, as Sync
-    /// is held.
-    public static func held(applying: Bool, reviewing: Bool, syncRunning: Bool) -> String? {
+    /// own apply, a review already under way, a sync pass running, as Sync
+    /// is held, or a backup running (U1081).
+    public static func held(applying: Bool, reviewing: Bool, syncRunning: Bool, backingUp: Bool = false) -> String? {
         if reviewing { return "Bringing the plan to its gate..." }
         if applying { return "The app is applying the waiting answers" }
         if syncRunning { return "A sync pass is running" }
+        if backingUp { return BackupAvailability.held }
         return nil
     }
 }
