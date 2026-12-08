@@ -122,7 +122,7 @@ final class MenuSummaryTests: XCTestCase {
         ])
         XCTAssertEqual(made.needsYou[0].target, .swipeReview, "U1078: the review, not a scroll to Phones")
         XCTAssertEqual(made.needsYou[1].target, .gate(runId: "id-run-a1b2c3d4e5"))
-        XCTAssertEqual(made.library, "Library: backups 1 day old, rekordbox closed")
+        XCTAssertEqual(made.library, "Library: a backup is running, rekordbox closed", "U1081: its backup job is running")
         XCTAssertEqual(made.sync, "Sync: a backup is running")
         XCTAssertFalse(made.syncEnabled)
         XCTAssertEqual(made.phones, "Phones: service on, 1 paired")

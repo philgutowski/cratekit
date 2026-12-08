@@ -31,11 +31,15 @@ final class BackupRunTests: XCTestCase {
 
         func release() { gate.signal() }
 
-        func run(_ call: VerbCall) async -> VerbResult {
+        private func take(_ call: VerbCall) -> VerbResult {
             lock.lock()
+            defer { lock.unlock() }
             made.append(call)
-            let next = queue.isEmpty ? VerbResult.launchFailed("no fixture left") : queue.removeFirst()
-            lock.unlock()
+            return queue.isEmpty ? VerbResult.launchFailed("no fixture left") : queue.removeFirst()
+        }
+
+        func run(_ call: VerbCall) async -> VerbResult {
+            let next = take(call)
             if holding {
                 await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                     DispatchQueue.global().async {
