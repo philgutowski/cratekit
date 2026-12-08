@@ -3890,3 +3890,26 @@ only for whether a run is coming.
 **Measured cost.** Driven at the review on a fixture database with WIP's marker set to NULL: FAIL, reason `soft-delete-marker-unreadable`, remedy `run-doctor`, detail "a copy of the database could not be opened". The status is right, since the plans refuse on the same row; the words and the act are wrong. Whether rekordbox ever stores a NULL marker on a playlist row was not driven; R-2525 covers the planners refusing on it.
 
 **Closes when:** `_copy_unopened` tells an open that failed from a read that refused after it, and a refusal whose remedy is `run-doctor` is shown inside doctor with the act the cause's steps name. Ledger only: a wording fix behind a FAIL that is already right.
+
+---
+
+## R-2544. A swipe review's Apply in the app writes over backups that turned five days old after the click
+
+**Found:** at the review of #1396, U1078, 2026-12-08.
+
+**The mechanism.** `crate swipe serve --review-waiting` mints the backup acknowledgment as
+`app` by the ages rule when the person clicks Review, then leaves the run at
+`swipe.apply.confirm`. The person answers in the gate window later; `swipe apply` checks
+only that the acknowledgment is still valid (`apply_cli._preconditions`), for up to its
+twelve hours (`session_ack.DEFAULT_ACK_VALIDITY`), and reads no age again. A backup four
+days and some hours old at the click can be past five days at the Apply.
+
+**Measured cost.** Driven at the review: a review brought to its gate over backups four days
+old, both ages then recorded as five days two hours, and the app's own answer (`run decide
+--actor app --expect-digest --continue`) exited 0 and removed the row, its file moved to the
+Trash. The write is the one the person approved on the screen, nothing is lost, and every gate
+the app answers already rests on the same twelve hour window.
+
+**Closes when:** the gate window mints the acknowledgment again before answering a gate that
+writes the database, or the ages rule's acknowledgment records the ages it read and
+`_preconditions` refuses once they plus the time since reach five days. Ledger only.
