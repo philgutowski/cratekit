@@ -316,9 +316,15 @@ public enum StatusMenu {
         case .unreadable(let message):
             return [MenuLine(.problem, "Backup ages could not be read: \(message)")]
         case .value(let ages):
-            return [portionLine("Files backup", ages.files),
-                    portionLine("Database backup", ages.database)]
+            return portionLines("Files backup", ages.files) + portionLines("Database backup", ages.database)
         }
+    }
+
+    /// A portion's line, and an instant recorded ahead of now under Details (U1083).
+    static func portionLines(_ name: String, _ portion: BackupPortion) -> [MenuLine] {
+        let line = portionLine(name, portion)
+        guard portion.state == .recordedInTheFuture, let at = portion.completedAt else { return [line] }
+        return [line, MenuLine(.detail, "\(name) recorded as completed at \(at)")]
     }
 
     static func portionLine(_ name: String, _ portion: BackupPortion) -> MenuLine {
@@ -331,8 +337,7 @@ public enum StatusMenu {
         case .neverRecorded:
             return MenuLine(.item, "\(name): never recorded")
         case .recordedInTheFuture:
-            let when = portion.completedAt.map { ", at \($0)" } ?? ""
-            return MenuLine(.problem, "\(name): recorded ahead of now\(when)")
+            return MenuLine(.problem, "\(name): recorded ahead of now")
         case .unknown(let word):
             let age = portion.ageSeconds.map { ", \(days($0)) old" } ?? ""
             return MenuLine(.problem, "\(name): \"\(word)\", a state this app does not know\(age)")

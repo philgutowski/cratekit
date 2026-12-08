@@ -252,7 +252,7 @@ final class StatusTests: XCTestCase {
             state: .recordedInTheFuture, ageSeconds: nil, completedAt: "2030-01-01T00:00:00+00:00")
         XCTAssertEqual(
             StatusMenu.portionLine("Files backup", future),
-            MenuLine(.problem, "Files backup: recorded ahead of now, at 2030-01-01T00:00:00+00:00"))
+            MenuLine(.problem, "Files backup: recorded ahead of now"))
         let never = BackupPortion(state: .neverRecorded, ageSeconds: nil, completedAt: nil)
         XCTAssertEqual(
             StatusMenu.portionLine("Database backup", never),
