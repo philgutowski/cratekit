@@ -35,6 +35,7 @@ from cratekit.acquire.adapter import (
     NoFileLanded,
     Offer,
     Remedy,
+    StreamRefused,
     TierChoice,
     TrackRequest,
     TrackSource,
@@ -146,6 +147,14 @@ def choose_tier(rate: int | None, *, unread: str = "") -> TierChoice:
         tier=CD_QUALITY, passed_over=f"the master's rate could not be read ({unread})"
     )
 
+
+#: Why a hi res probe took CD quality when the provider refused the track's stream
+#: and not the session (R-927).
+PROBE_REFUSED = "the hi res stream was refused"
+
+#: The stream request's endpoint, which a 401 about one track names (R-927).
+STREAM_ENDPOINT = "playbackinfo"
+
 #: How to mint a usable session. Only a PKCE session gets lossless audio (R-196).
 REAUTHORISE_HINT = (
     "mint a new one with the vendored downloader's own login command, then record "
@@ -235,6 +244,9 @@ class _VendoredSource:
         self._tiers: dict[str, TierChoice] = {}
         #: The track each offer looked up, so the probe asks for its stream alone (U1077).
         self._offered: dict[str, Any] = {}
+        #: Tracks whose lookup succeeded here and whose stream was not yet refused (R-927).
+        self._looked_up: set[str] = set()
+        self._looked_up_lock = Lock()
 
     @property
     def settings(self) -> AdapterSettings:
@@ -349,10 +361,35 @@ class _VendoredSource:
                 self._refused = dead
                 raise
             raise
+        with self._looked_up_lock:
+            self._looked_up.add(str(request.key))
         if self._settings.quality == HI_RES:
             self._offered[request.key] = track
         quality = str(getattr(track, "audio_quality", "") or "")
         return Offer(lossless="LOSSLESS" in quality.upper(), detail=quality)
+
+    def _judge_stream(self, exc: BaseException, key: str) -> None:
+        """``raise_if_session_dead`` for a track's stream request, read per R-927.
+
+        A refusal the session would die of is this track's own, ``StreamRefused``,
+        when it names the stream endpoint, the lookup of this same track succeeded
+        on this source, and its stream was not refused before. Any other refusal,
+        a refused lookup, a stream with no lookup, and a second refusal on the same
+        track still raise ``AdapterAuthFailed``.
+        """
+        try:
+            raise_if_session_dead(exc)
+        except AdapterAuthFailed:
+            with self._looked_up_lock:
+                own = key in self._looked_up and STREAM_ENDPOINT in str(exc)
+                self._looked_up.discard(key)
+            if not own:
+                raise
+            raise StreamRefused(
+                f"the provider refused the stream of {key} right after the same session "
+                f"looked it up, so the account may not stream it; no sign in is needed "
+                f"({exc})"
+            ) from exc
 
     def tier_of(self, key: str) -> TierChoice | None:
         """The stream the last fetch of ``key`` chose, or None under ``lossless`` (U1077)."""
@@ -364,7 +401,8 @@ class _VendoredSource:
         One stream request inside the session's pacing, on the track the offer
         looked up, or a lookup first when none did. A park, a dead session, a
         rate limit, a refusal of this product's or a code defect propagates; any
-        other failure is the provider not answering, so the track takes CD quality.
+        other failure is the provider not answering, so the track takes CD quality,
+        as does the track's own refusal of the stream (R-927).
         """
         from tidalapi.media import Quality  # noqa: PLC0415 - the tool's own dependency
 
@@ -378,7 +416,10 @@ class _VendoredSource:
             self._gate.raise_if_parked()
             if isinstance(exc, CratekitError) or is_rate_limit(exc):
                 raise
-            raise_if_session_dead(exc)
+            try:
+                self._judge_stream(exc, key)
+            except StreamRefused:
+                return None, PROBE_REFUSED
             return None, describe_cause(exc)
         finally:
             session.audio_quality = previous
@@ -410,7 +451,9 @@ class _VendoredSource:
         session = self._session
         previous = session.audio_quality
         try:
-            return _item(downloader, {**asked, "quality_audio": quality})
+            return _item(
+                downloader, {**asked, "quality_audio": quality}, judge=self._judge_stream
+            )
         finally:
             # The tool puts its own quality back only when the item returns.
             session.audio_quality = previous
@@ -452,14 +495,14 @@ class _VendoredSource:
                 ok, landed = self._item_at_chosen_tier(downloader, request, asked)
         else:
             # Any other policy calls the tool exactly as before U1077.
-            ok, landed = _item(downloader, asked)
+            ok, landed = _item(downloader, asked, judge=self._judge_stream)
         # Asked again after the tool returns, so a swallowed trip parks (R-705).
         self._gate.raise_if_parked()
         # THE SWALLOWED ERROR is judged as if it escaped, on a failed item, for
         # the dead session and defect escalations only (R-703).
         cause = tool_log.cause
         if not ok and isinstance(cause, BaseException):
-            raise_if_session_dead(cause)
+            self._judge_stream(cause, str(request.key))
         return landed_file(
             ok,
             landed,
@@ -469,12 +512,14 @@ class _VendoredSource:
         )
 
 
-def _item(downloader: Any, asked: Mapping[str, Any]) -> tuple[bool, object]:
-    """One call of the tool's ``item``, a dead session raised as one."""
+def _item(
+    downloader: Any, asked: Mapping[str, Any], *, judge: Callable[[BaseException, str], None]
+) -> tuple[bool, object]:
+    """One call of the tool's ``item``, a dead session raised as one by ``judge``."""
     try:
         return downloader.item(**asked)
     except Exception as exc:
-        raise_if_session_dead(exc)
+        judge(exc, str(asked["media_id"]))
         raise
 
 
@@ -849,7 +894,8 @@ class VendoredAdapter(BaseAdapter):
 
 __all__ = [
     "DOWNLOADER_ARGUMENTS", "LOSSLESS_BY_CONTAINER", "MP4_LOSSLESS_CODECS", "QUALITY_BY_POLICY",
-    "REAUTHORISE_HINT", "SESSION_NOT_STORED", "STAGING_TEMPLATE", "TOKEN_FILENAME",
+    "PROBE_REFUSED", "REAUTHORISE_HINT", "SESSION_NOT_STORED", "STAGING_TEMPLATE",
+    "STREAM_ENDPOINT", "TOKEN_FILENAME",
     "VendoredAdapter", "apply_settings", "codec_of", "describe_cause", "disabled_progress", "drive",
     "download_events", "is_authentication_failure", "is_rate_limit", "landed_file", "login_mode",
     "observe_session", "raise_if_session_dead", "tool_settings",

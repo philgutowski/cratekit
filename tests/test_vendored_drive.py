@@ -68,11 +68,15 @@ class Provider:
         self.withdraw_at: int | None = None
         #: Refuse the login itself.
         self.reject_login = False
+        #: Paths answered 401 alone, as a track the account may not stream (R-927).
+        self.refused: set[str] = set()
 
     def answer(self, url: str) -> Response:
         path = url.removeprefix(BASE)
         self.asked.append(path)
         if self.reject_login and path == "sessions":
+            return Response(401)
+        if path in self.refused:
             return Response(401)
         if self.withdraw_at is not None and len(self.asked) > self.withdraw_at:
             return Response(401)
@@ -421,6 +425,59 @@ def test_a_192_khz_master_is_downloaded_at_cd_quality_through_the_drive(
     assert acquire_cli.quality_sentence(read.quality) == (
         "2 at CD quality because the master was 192 kHz"
     )
+
+
+def test_a_hi_res_stream_the_account_may_not_have_is_taken_at_cd_quality(
+    cfg, library, tool, provider, keychain, temporary, slept
+):
+    """R-927 on the probe, driven through the verb: the job ends done, no sign in."""
+    tracks = keys(3)
+    provider.refused = {f"tracks/{tracks[1]}/playbackinfopostpaywall"}
+    job_id = queued(library, tracks)
+    resumed(job_id)
+    assert set(states(job_id).values()) == {jobs.ItemState.DONE}
+    assert str(tool.qualities[tracks[1]]) == "LOSSLESS"
+    assert provider.count("sessions") == 1
+    with jobs.open_store() as store:
+        read = acquire_cli.read_download(store, job_of(job_id))
+    assert acquire_cli.quality_sentence(read.quality) == (
+        "2 hi res, 1 at CD quality because the master's rate could not be read "
+        "(the hi res stream was refused)"
+    )
+
+
+def test_a_track_the_account_may_not_stream_is_skipped_and_the_rest_downloads(
+    cfg, library, tool, provider, keychain, temporary, slept
+):
+    """R-927 on the download: the track is declined and named, the job succeeds."""
+    tracks = keys(3)
+    provider.refused = {f"tracks/{tracks[1]}/playbackinfo"}
+    job_id = queued(library, tracks)
+    envelope = resumed(job_id)
+    assert job_of(job_id).state is jobs.JobState.SUCCEEDED
+    assert states(job_id) == {
+        tracks[0]: jobs.ItemState.DONE, tracks[1]: jobs.ItemState.SKIPPED,
+        tracks[2]: jobs.ItemState.DONE,
+    }
+    (warning,) = [w for w in envelope["warnings"] if w["code"] == acquire_cli.DECLINED_WARNING]
+    assert tracks[1] in warning["message"] and "unavailable-permanent" in warning["message"]
+    assert provider.count("sessions") == 1
+
+
+def test_a_track_refused_on_both_streams_blocks_the_job_as_a_dead_session(
+    cfg, library, tool, provider, keychain, temporary, slept
+):
+    tracks = keys(3)
+    provider.refused = {
+        f"tracks/{tracks[1]}/playbackinfopostpaywall", f"tracks/{tracks[1]}/playbackinfo",
+    }
+    job_id = queued(library, tracks)
+    _code, envelope = drive(resume_argv(job_id))
+    assert envelope["cause"]["reason"] == "auth-failed", envelope
+    assert job_of(job_id).state is jobs.JobState.BLOCKED
+    assert [states(job_id)[key] for key in tracks] == [
+        jobs.ItemState.DONE, jobs.ItemState.PENDING, jobs.ItemState.PENDING,
+    ]
 
 
 def test_every_call_of_the_drive_goes_through_the_gate(cfg, library, tool, provider, stored):
