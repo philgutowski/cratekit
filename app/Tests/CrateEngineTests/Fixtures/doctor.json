@@ -87,6 +87,13 @@
         "title": "the product's playlists are numbered 1 to N"
       },
       {
+        "detail": "every one of 10 active lossless rows that store a rate is at one of 44.1 kHz, 48 kHz and 96 kHz, read off a disposable copy of the database",
+        "key": "library.sample_rates",
+        "remedy": null,
+        "status": "ok",
+        "title": "lossless rows are at a rate rekordbox exports"
+      },
+      {
         "detail": "a keychain backend that can store a credential is available",
         "key": "keychain.reachable",
         "remedy": null,
@@ -305,11 +312,11 @@
       }
     ],
     "summary": {
-      "checked": 43,
+      "checked": 44,
       "counts": {
         "fail": 0,
         "info": 15,
-        "ok": 28
+        "ok": 29
       },
       "failing": 0
     }
