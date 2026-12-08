@@ -39,8 +39,11 @@ from cratekit.core import config, provider_gate
 DISTRIBUTION = "streamrip"
 
 #: Cratekit's quality vocabulary to this tool's numeric tiers, pushed on every call
-#: because the tool's own default is lossy (KTD20).
-QUALITY_TIERS: dict[str, int] = {"lossy": 1, "lossless": 2, "hi_res": 3}
+#: because the tool's own default is lossy (KTD20). ``hi_res`` is tier 2, CD quality:
+#: the master is taken only at a rate rekordbox exports, this tool cannot read that
+#: rate before it downloads, and CD quality is the rule's answer when it is unread
+#: (U1077). Tier 3 would land a 192 kHz master no USB export carries.
+QUALITY_TIERS: dict[str, int] = {"lossy": 1, "lossless": 2, "hi_res": 2}
 
 #: Tiers at or above this are lossless; a threshold so newer higher tiers still pass.
 LOSSLESS_TIER_FLOOR = 2

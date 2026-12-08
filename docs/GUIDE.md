@@ -1085,6 +1085,23 @@ logs in again from the stored session; a run that finished says so
 in a `provider-session-not-stored` warning, and a run that parked or failed
 reports its own cause.
 
+Under `acquisition.quality = "hi_res"`, the default, the vendored adapter asks
+the provider at what rate each track's hi res master is, one request more a
+track inside the same pacing, and downloads the master when it is at 44.1, 48
+or 96 kHz, the rates rekordbox exports FLAC, ALAC, WAV and AIFF at, and CD
+quality (16 bit, 44.1 kHz) when it is at any other rate (88.2, 176.4 or 192
+kHz) or the provider's answer could not be read. A stream answer that names no
+rate reads as 44.1 kHz in the client library, so such a master is taken, and
+converted at landing if it arrives at another rate. Each track's choice,
+and the master's rate when it was passed over, is recorded beside the job, and
+`acquire download` and the `sync land` download line sum it: `12 hi res, 3 at
+CD quality because the master was 192 kHz`. `lossless` takes CD quality
+always and downloads exactly as before. Under `hi_res` the vendored adapter
+downloads one track at a time whatever `acquisition.concurrency` says, since
+the stream it chooses is set on the session every download shares. The
+`streamrip` adapter cannot read the master's rate first, so under `hi_res` it
+takes CD quality.
+
 Then the tail and the landing, in this order (`sync land`, `label sync --go`
 and `sync bandcamp` run it for you):
 
@@ -1234,6 +1251,34 @@ batch: a folder and an INBOX playlist of the same name. Staging must be on the
 library's volume. A file whose name is taken stays in staging and is named.
 Two landings under one batch name never run at once.
 
+rekordbox leaves a FLAC, ALAC, WAV or AIFF file at a rate other than 44.1, 48
+or 96 kHz out of every USB export. A download avoids one by its choice of
+stream (`acquisition.quality`, above), so conversion is the last resort, for a
+file with no other copy: a Bandcamp purchase, a set, a file you dropped in, or
+a download that arrived at a rate its stream did not report. Before it plans,
+`intake land` converts each such staged FLAC, WAV or AIFF file in place, 24
+bit, to the highest of those rates below its own (96 kHz from 176.4 or 192, 48
+from 88.2) or to 44.1 kHz when it is below that, keeping its container, every
+tag and picture (a WAV's RIFF INFO list and an AIFF's text chunks byte for
+byte), and its length to a millisecond, and writing no tempo. The
+original moves to `converted originals` in the staging folder, never into the
+library, and the run's record (`landing_conversions` in the installation's
+state folder) names both rates; the landing and the sync pass name each file
+in an `intake-converted` warning, and a refusal that follows the conversion
+names it too. A file that cannot be converted, an ALAC
+`.m4a`, a file whose rate cannot be read, one carrying what a conversion could
+not keep (a cue list, a broadcast extension, a FLAC's leading ID3 tag), a
+failed conversion or no ffmpeg, is
+left as it was with an `intake-not-converted` warning saying why, held in
+staging with the remedy, and the rest of the batch lands; on the database
+native medium it is in the plan the gate shows. A file at 44.1, 48 or 96 kHz,
+an MP3 or an AAC `.m4a` is never touched. `intake file` converts nothing,
+since its file already sits in the library, and refuses such a file on either
+medium. `crate
+doctor`'s `library.sample_rates` line names every collection row already
+stored at such a rate, by title and path, read off a copy of the database (an
+`.m4a` row is read as ALAC, since a row does not say its codec).
+
 The batch name, unless `--name` gives one:
 
 | Handed | Batch |
@@ -1286,7 +1331,9 @@ analyze adopt` after the visit. Neither is a warning.
 
 - `--rehearse` copies the database and library state to a scratch folder,
   applies the landing to the copy over clones of the staged files, reports the
-  digest and removes the folder. Nothing live changes. The live landing's
+  digest and removes the folder. Nothing in the library or the database
+  changes; a staged file rekordbox cannot export is converted in staging
+  first, as every landing does, so the live landing plans the same file. The live landing's
   gate then carries `rehearsal_verdict` on the newest rehearsal of the same
   folder and batch: `equal` when the digests are; `differs-in-paths` when
   every differing line is a path the scratch area stands for (the staging
@@ -3803,9 +3850,9 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `naming.path_budget_bytes` | 250 |
 | `naming.filename_max_bytes` | 255 |
 | `acquisition.adapter` | `"vendored"` (see [`adapters.md`](adapters.md)) |
-| `acquisition.quality` | `"lossless"` |
+| `acquisition.quality` | `"hi_res"` (the hi res master when rekordbox exports its rate, CD quality otherwise; `"lossless"` is CD quality always) |
 | `acquisition.pacing_delay_s` | unset (the adapter's own pacing) |
-| `acquisition.concurrency` | 1 |
+| `acquisition.concurrency` | 1 (under `hi_res`, the vendored adapter downloads one at a time whatever it says) |
 | `acquisition.lossless_policy` | `"strict"` (or `"allow_lossy_marked"`, which marks every lossy file) |
 | `analysis.jobs` | unset (probed from memory, never from a CPU count) |
 | `analysis.energy_calibration` | `"auto"` (no verb reads it yet) |

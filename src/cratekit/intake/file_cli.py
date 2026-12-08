@@ -61,6 +61,8 @@ def intake_file(ctx) -> Envelope:
     cfg = intake_cli._load()
     path = Path(ctx.args.source)
     rows = normalize.from_audio_file(path)
+    # Before either medium plans it (U1077): a file rekordbox would not export.
+    pipeline.refuse_unexportable(path)
     items = [{"path": str(path), "artist": row.artist, "title": row.title} for row in rows]
     plan = intake_cli._plan(items, kind="file")
     # What the switch read is handed to the writer: one read for check and write.

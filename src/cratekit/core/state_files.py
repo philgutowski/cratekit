@@ -513,6 +513,20 @@ STATE_FILES: tuple[StateFile, ...] = (
         medium=Medium.DIRECTORY,
     ),
     _installation(
+        "acquired_quality", "acquired_quality",
+        "U1077: which stream each downloaded track took, the hi res master or CD quality, and "
+        "the master's rate when it was passed over, one file per job and item beside the queue "
+        "as the backup outcomes are, so the pass that lands the download can say why.",
+        medium=Medium.DIRECTORY,
+    ),
+    _installation(
+        "landing_conversions", "landing_conversions",
+        "U1077: each landing run's conversions of a staged file rekordbox could not export, "
+        "the file, both rates and where its original is kept, and the files it could not "
+        "convert, one file per run, so a converted track can be traced to its original.",
+        medium=Medium.DIRECTORY,
+    ),
+    _installation(
         "backup_manifest", "backup_manifest.json.gz",
         "What the last file mirror left on the remote, path by path, so a backup sends only "
         "change (U317). INSTALLATION because the library's state folder is mirrored; a record for "

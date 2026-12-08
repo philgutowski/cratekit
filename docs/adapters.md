@@ -66,11 +66,23 @@ the tool did not take stops the run with `repair-adapter-settings`.
 [acquisition]
 adapter = "vendored"           # or "streamrip"
 lossless_policy = "strict"     # or "allow_lossy_marked"
-quality = "lossless"
-concurrency = 1                # simultaneous acquisitions, at least 1
+quality = "hi_res"             # or "lossless", CD quality always
+concurrency = 1                # simultaneous acquisitions, at least 1; one under hi_res on vendored
 # pacing_delay_s = 6.0         # unset: the adapter's default, 6 s; 0.0: no pacing
 ```
 
+- `hi_res`, the default, takes the hi res master only at a rate rekordbox
+  exports (44.1, 48 or 96 kHz) and CD quality otherwise, never converting.
+  `vendored` reads the master's rate with one stream request on the track its
+  offer looked up, and passes the chosen tier as the tool's per call
+  `quality_audio`, holding one lock per source across the two, since that call
+  writes the session every fetch shares, so its fetches run one at a time
+  whatever `concurrency` says. A stream request that fails takes CD quality and
+  says why; a park, a dead session, a rate limit or a defect is raised as
+  before. An answer naming no rate reads as 44.1 kHz in the client library, so
+  that master is taken, and `intake land` converts it if it arrives at another
+  rate. The choice rides on `TrackResult.tier`. `streamrip` cannot read the
+  rate first, so its `hi_res` is tier 2, CD quality.
 - The retired key `tidal_dl_ng` still selects `vendored`.
 - An unknown key is refused with `choose-known-adapter`, never replaced by the
   default.

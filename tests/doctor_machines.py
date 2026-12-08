@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cratekit.acquire.export_rates import StoredRates
 from cratekit.cli.doctor import InstallOrigin as _InstallOrigin
 from cratekit.cli.doctor import Probes as _Probes
 from cratekit.core.cause import refuse
@@ -78,6 +79,8 @@ def green(**overrides) -> _Probes:
         path_survey=lambda _cfg: ResolutionTotals(active=10, unresolved=0, unmapped=0),
         # U958. Every playlist of the product's numbered 1 to N, described rather than built.
         numbers_survey=lambda _cfg, _declared: NumbersPlan(items=(), scanned=12),
+        # U1077. Every lossless row stored at a rate rekordbox exports.
+        rate_survey=lambda _cfg: StoredRates(held=(), scanned=10, unread=0),
         # U1075. Every keep folder found once at the root.
         keep_survey=lambda _cfg: (),
         # A release install that is current, so no green run reaches the
@@ -132,6 +135,11 @@ def hostile(**overrides) -> _Probes:
                 ),
             ),
             scanned=12,
+        ),
+        # U1077. One of the eleven rows of 2026-12-07: a 192 kHz FLAC no USB export carries.
+        rate_survey=lambda _cfg: StoredRates(
+            held=(("Probe Title", "Music/Probe Title.flac", 192000),),
+            scanned=10, unread=0,
         ),
         # U1075. A keep folder rekordbox holds with a case slip, 'wip ', which still refuses.
         keep_survey=lambda _cfg: (

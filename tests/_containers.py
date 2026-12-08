@@ -26,12 +26,12 @@ def require_ffmpeg() -> str:
     return binary
 
 
-def synth_container(tmp_path: Path, suffix: str) -> Path:
-    """One second of silence in the given container."""
+def synth_container(tmp_path: Path, suffix: str, *, rate: int = 44100) -> Path:
+    """One second of silence in the given container, at ``rate`` hertz."""
     require_ffmpeg()
-    out = tmp_path / f"probe{suffix}"
+    out = tmp_path / (f"probe{suffix}" if rate == 44100 else f"probe-{rate}{suffix}")
     proc = subprocess.run(
-        ["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+        ["ffmpeg", "-y", "-f", "lavfi", "-i", f"anullsrc=r={rate}:cl=stereo",
          "-t", "1", str(out)],
         capture_output=True, text=True,
     )

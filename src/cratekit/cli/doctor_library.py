@@ -967,3 +967,68 @@ def _check_paths_resolved(inputs: _Inputs) -> Finding:
             f"database; {totals.unresolved} resolve to no file here"
         ),
     )
+
+
+def _check_sample_rates(inputs: _Inputs) -> Finding:
+    """Every collection row stored at a rate rekordbox will not export (U1077).
+
+    rekordbox judges an export by the ``SampleRate`` on the row, so the row is
+    read, not the file, off a disposable copy once rekordbox is known closed, as
+    ``library.paths_resolved`` reads. INFO naming each such row by title and path
+    with the remedy, or the rows that store no rate yet; OK only when every
+    lossless row was read and none is held.
+    """
+    key, title = "library.sample_rates", "lossless rows are at a rate rekordbox exports"
+    if inputs.cfg is None:
+        return _unchecked(key, title)
+    from cratekit.acquire import export_rates  # lazy: doctor's help loads none of it
+
+    question = "whether every lossless row is at a rate rekordbox exports"
+    withheld = _copy_withheld(inputs, key, title, question)
+    if withheld is not None:
+        return withheld
+    try:
+        stored = inputs.probes.rate_survey(inputs.cfg)
+    except CratekitError as exc:
+        return _copy_unopened(key, title, question, exc)
+    if stored is None:
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.INFO,
+            detail=(
+                f"no database file at {inputs.cfg.library.db_path}, so no row was read "
+                f"and nothing was asserted about the rates rows are stored at"
+            ),
+        )
+    unread = (
+        f"; {stored.unread} store no rate yet, usually rows rekordbox has not analysed, "
+        f"so nothing is said of them"
+        if stored.unread
+        else ""
+    )
+    if stored.held:
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.INFO,
+            detail=(
+                f"{len(stored.held)} of {stored.scanned} active lossless rows are stored "
+                f"at a rate rekordbox does not export, so every USB export leaves them "
+                f"out: {export_rates.row_sentence(stored.held)}. rekordbox exports FLAC, "
+                f"ALAC, WAV and AIFF only at {export_rates.listed()}, and Cratekit converts "
+                f"a file only as it lands, never one already in the library, so replace "
+                f"each file with a copy at one of those rates and analyse it again in "
+                f"rekordbox, which refreshes the stored rate (Reload Tag does not){unread}"
+            ),
+        )
+    return Finding(
+        key=key,
+        title=title,
+        status=Status.INFO if stored.unread else Status.OK,
+        detail=(
+            f"every one of {stored.scanned - stored.unread} active lossless rows that "
+            f"store a rate is at one of {export_rates.listed()}, read off a disposable "
+            f"copy of the database{unread}"
+        ),
+    )

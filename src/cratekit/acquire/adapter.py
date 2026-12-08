@@ -160,6 +160,36 @@ class TrackRequest:
             raise ValueError("a track request needs the provider's stable identifier")
 
 
+#: The two streams a hi res run chooses between, in the policy's own words (U1077).
+HI_RES = "hi_res"
+CD_QUALITY = "lossless"
+
+
+@dataclass(frozen=True, slots=True)
+class TierChoice:
+    """Which stream a hi res run took for one track, and why (U1077).
+
+    ``master_rate`` is the hi res master's rate as the provider reported it, or
+    None when it could not be read; ``passed_over`` says why the master was not
+    taken, empty when it was.
+    """
+
+    tier: str
+    master_rate: int | None = None
+    passed_over: str = ""
+
+    def __post_init__(self) -> None:
+        if self.tier not in (HI_RES, CD_QUALITY):
+            raise ValueError(f"{self.tier!r} is not a stream a hi res run takes")
+        if (self.tier == CD_QUALITY) != bool(self.passed_over):
+            raise ValueError("a master passed over must say why, and only then")
+
+    def to_json(self) -> dict[str, object]:
+        return {
+            "tier": self.tier, "master_rate": self.master_rate, "passed_over": self.passed_over,
+        }
+
+
 @dataclass(frozen=True, slots=True)
 class TrackResult:
     """The adapter's answer for one requested track. Self-validating.
@@ -177,6 +207,8 @@ class TrackResult:
     requires_lossy_marker: bool = False
     detail: str = ""
     remedy: Remedy | None = None
+    #: The stream a hi res run chose (U1077); None when the run chose none.
+    tier: TierChoice | None = None
 
     def __post_init__(self) -> None:
         if self.outcome is TrackOutcome.ACQUIRED:
@@ -452,6 +484,8 @@ class AdapterSettings:
     """
 
     download_staging: Path
+    #: The policy word. A product run is built by ``from_config``, whose default is
+    #: ``hi_res`` (U1077); a run built by hand asks for ``lossless`` unless it says.
     quality: str = "lossless"
     lossless_policy: LosslessPolicy = LosslessPolicy.STRICT
     #: None is the adapter's default; 0.0 means pacing off. Never a falsy test.
@@ -635,9 +669,12 @@ def acquire_one(
         raise_if_defect(exc)
         return _unavailable(request, exc)
 
+    # A source that chooses a stream per track says which (U1077); others say nothing.
+    tier_of = getattr(source, "tier_of", None)
     return TrackResult(
         key=request.key, outcome=TrackOutcome.ACQUIRED, path=Path(path), lossless=offer.lossless,
         requires_lossy_marker=decision.marker_required,
+        tier=tier_of(request.key) if callable(tier_of) else None,
     )
 
 
@@ -739,6 +776,7 @@ class BaseAdapter:
 __all__ = [
     "DEFECT_ERRORS", "FAILED_INVOCATIONS", "TRANSIENT_MARKERS", "AcquisitionAdapter",
     "AdapterAuthFailed", "AdapterBroken", "AdapterError", "AdapterSettings", "BaseAdapter",
+    "CD_QUALITY", "HI_RES", "TierChoice",
     "IncompleteHandling", "InvocationOutcome", "InvocationResult", "LosslessPolicy",
     "LosslessRefused", "NoFileLanded", "Offer", "PolicyDecision", "Remedy", "TrackOutcome",
     "TrackRequest", "TrackResult", "TrackSource", "UnknownAdapter", "acquire_one",

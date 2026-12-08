@@ -80,6 +80,9 @@ from tests import doctor_machines
 from tests._hardware import filesystem_kind, hdiutil_available, read_only_volume
 from tests.test_active_taxonomy import shipped_without, write_active
 from tests.test_cli_contract import INTERACTIVE_ALLOWLIST
+from tests.test_paths_resolved import _never_the_live_path
+from tests.test_paths_resolved import bench as bench  # noqa: F401 - a fixture, used by name
+from tests.test_paths_resolved import opened as opened  # noqa: F401 - a fixture, used by name
 from tests.test_session_log_unlisted import _refuse_listing
 from tests.test_taxonomy_upgrade import live_shaped
 
@@ -395,7 +398,8 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
         "interpreter.version", "config.present", "library.mounted", "library.identity",
         "library.db_containment", "library.trash", "taxonomy.active", "taxonomy.schema",
         "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
-        "library.playlist_numbers", "library.keep_folders_found", "keychain.reachable", "keychain.approval",
+        "library.playlist_numbers", "library.keep_folders_found", "library.sample_rates",
+        "keychain.reachable", "keychain.approval",
         "credential.bandcamp", "credential.discogs",
         "credential.provider", "credential.recognition", "account.binding",
         *(f"binary.{name}" for name in doctor.BINARY_NAMES), "adapter.contract",
@@ -5582,3 +5586,114 @@ def test_with_no_configuration_every_backup_record_check_is_unchecked_not_broken
     for key in NEVER_SAID:
         finding = checked(doctor.answer(checks[key], inputs), INFO)
         assert finding.detail.startswith("not checked:"), finding.detail
+
+
+# U1077: rows stored at a rate rekordbox will not export
+
+
+def _rates_finding(cfg, probes) -> doctor.Finding:
+    findings = doctor.run(cfg, probes=probes).findings
+    return next(f for f in findings if f.key == "library.sample_rates")
+
+
+def _store_rates(bench, rates: dict[str, int | None]) -> None:
+    """Set the stored ``SampleRate`` of each row named by title, on the disposable database."""
+    conn = sqlite3.connect(bench.db_path)
+    for title, rate in rates.items():
+        conn.execute("UPDATE djmdContent SET SampleRate = ? WHERE Title = ?", (rate, title))
+    conn.commit()
+    conn.close()
+
+
+def test_doctor_names_a_row_stored_at_192_khz_by_title_and_path_off_a_copy(
+    bench, rates_silence, opened
+):
+    bench.add_rows(local=4, silence=rates_silence)
+    _store_rates(bench, {
+        "local-0.flac": 192000, "local-1.flac": 44100, "local-2.flac": 48000,
+        "local-3.flac": 96000,
+    })
+    _store_rates_of_the_rest(bench)
+    before = bench.digest()
+    finding = _rates_finding(bench.cfg, doctor_machines.green(rate_survey=_real_rates()))
+    assert finding.status is doctor.Status.INFO
+    assert finding.detail.startswith("1 of 4 active lossless rows"), finding.detail
+    assert "local-0.flac at " in finding.detail and "(192 kHz)" in finding.detail
+    for quiet in ("local-1.flac", "local-2.flac", "local-3.flac"):
+        assert quiet not in finding.detail
+    assert "never one already in the library" in finding.detail
+    assert "analyse it again" in finding.detail
+    _never_the_live_path(opened, bench.db_path)
+    assert bench.digest() == before
+
+
+def test_doctor_names_no_row_the_user_already_removed(bench, rates_silence, opened):
+    """A tombstoned row is not the collection's, so a 192 kHz one is not named."""
+    bench.add_rows(local=2, silence=rates_silence)
+    _store_rates(bench, {"local-0.flac": 192000, "local-1.flac": 44100})
+    _store_rates_of_the_rest(bench)
+    conn = sqlite3.connect(bench.db_path)
+    conn.execute("UPDATE djmdContent SET rb_local_deleted = 1 WHERE Title = 'local-0.flac'")
+    conn.commit()
+    conn.close()
+    finding = _rates_finding(bench.cfg, doctor_machines.green(rate_survey=_real_rates()))
+    assert finding.status is doctor.Status.OK, finding.detail
+    assert "local-0.flac" not in finding.detail
+
+
+def test_doctor_is_quiet_on_44_1_48_and_96_khz(bench, rates_silence, opened):
+    bench.add_rows(local=3, silence=rates_silence)
+    _store_rates(bench, {"local-0.flac": 44100, "local-1.flac": 48000, "local-2.flac": 96000})
+    _store_rates_of_the_rest(bench)
+    finding = _rates_finding(bench.cfg, doctor_machines.green(rate_survey=_real_rates()))
+    assert finding.status is doctor.Status.OK, finding.detail
+    assert "every one of 3 active lossless rows" in finding.detail
+
+
+def test_doctor_says_a_row_with_no_stored_rate_is_unread_rather_than_ok(
+    bench, rates_silence, opened
+):
+    """Absence is not a rate: a row rekordbox has not analysed is named as unread."""
+    bench.add_rows(local=2, silence=rates_silence)
+    _store_rates(bench, {"local-0.flac": 96000, "local-1.flac": None})
+    _store_rates_of_the_rest(bench)
+    finding = _rates_finding(bench.cfg, doctor_machines.green(rate_survey=_real_rates()))
+    assert finding.status is doctor.Status.INFO, finding.detail
+    assert "1 store no rate yet" in finding.detail
+
+
+def test_doctor_reads_no_rates_when_there_is_no_database(bench, opened):
+    bench.db_path.unlink()
+    finding = _rates_finding(bench.cfg, doctor_machines.green(rate_survey=_real_rates()))
+    assert finding.status is doctor.Status.INFO
+    assert finding.detail.startswith("no database file at")
+
+
+def test_the_two_synthetic_machines_answer_the_rate_check_opposite_ways(bench):
+    green = _rates_finding(bench.cfg, doctor_machines.green())
+    hostile_rows = _rates_finding(
+        bench.cfg,
+        doctor_machines.green(rate_survey=doctor_machines.hostile().rate_survey),
+    )
+    assert green.status is doctor.Status.OK
+    assert hostile_rows.status is doctor.Status.INFO
+    assert "Probe Title" in hostile_rows.detail and "192 kHz" in hostile_rows.detail
+
+
+def _real_rates():
+    return doctor_model._survey_rates
+
+
+def _store_rates_of_the_rest(bench) -> None:
+    """The builder's own rows are given 44.1 kHz, so a count reads only the test's rows."""
+    conn = sqlite3.connect(bench.db_path)
+    conn.execute("UPDATE djmdContent SET SampleRate = 44100 WHERE Title NOT LIKE 'local-%'")
+    conn.commit()
+    conn.close()
+
+
+@pytest.fixture
+def rates_silence(tmp_path_factory) -> Path:
+    from tests._containers import synth_container
+
+    return synth_container(tmp_path_factory.mktemp("rates"), ".flac")

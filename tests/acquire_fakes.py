@@ -24,12 +24,15 @@ FAKE_DECLARATION = "tests.acquire_fakes:FakeAdapter"
 
 
 def wav_bytes(frames: int = 800) -> bytes:
-    """A valid mono 16 bit RIFF WAVE of silence. Mutagen: ``WAVE``, lossless."""
+    """A valid mono 16 bit RIFF WAVE of silence. Mutagen: ``WAVE``, lossless.
+
+    At 44.1 kHz, a rate rekordbox exports, so a landing does not hold it (U1077).
+    """
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as handle:
         handle.setnchannels(1)
         handle.setsampwidth(2)
-        handle.setframerate(8000)
+        handle.setframerate(44100)
         handle.writeframes(b"\x00\x00" * frames)
     return buffer.getvalue()
 
