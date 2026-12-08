@@ -1,0 +1,75 @@
+# U1083's Swift guards, measured on a fenced Linux copy of app/ with a Swift
+# 6.0.3 toolchain (CrateEngine and its tests; the views cannot build there),
+# since scripts/mutate.py drives pytest and no Python guard changed.
+name = "u1083-swift"
+
+[[rows]]
+id = "NULL_CONTROL"
+description = "a comment added, a semantically empty change"
+file = "app/Sources/CrateEngine/PlainWords.swift"
+old = '''    /// The approval window's title when the gate has no plain name.'''
+new = '''    /// The approval window's title when the gate has no plain name. (null control)'''
+
+[[rows]]
+id = "W1_apply_label"
+description = "PlainWords.label: apply keeps its own word, Apply, not the phone's Approve"
+file = "app/Sources/CrateEngine/PlainWords.swift"
+old = '''        case approveOption: return "Approve"'''
+new = '''        case approveOption: return "Apply"'''
+
+[[rows]]
+id = "W2_confirm_says_it_writes"
+description = "GateScreen.confirmation: a gate that writes the database no longer says it changes the rekordbox library"
+file = "app/Sources/CrateEngine/GateScreen.swift"
+old = '''        if writesDatabase { message += " " + PlainWords.changesLibrarySentence }'''
+new = '''        if false { message += " " + PlainWords.changesLibrarySentence }'''
+
+[[rows]]
+id = "W3_revoke_cancel_runs_nothing"
+description = "SwipePanel.revoke: the confirm is asked and its answer ignored, so Cancel revokes"
+file = "app/Sources/CrateEngine/SwipePanel.swift"
+old = '''        guard await confirm(RevokeQuestion(phone, waiting: waiting)) else { return state }'''
+new = '''        _ = await confirm(RevokeQuestion(phone, waiting: waiting))'''
+
+[[rows]]
+id = "W4_revoke_unread_count"
+description = "RevokeQuestion: a count that could not be read is said as no swipes waiting"
+file = "app/Sources/CrateEngine/Phones.swift"
+old = '''            swipes = "How many of its swipes still wait could not be read; any that wait are never applied."'''
+new = '''            swipes = "It has no swipes waiting."'''
+
+[[rows]]
+id = "W5_gate_run_id_kept"
+description = "StatusMenu.gateLine: an approval's run id is dropped from Details rather than moved there"
+file = "app/Sources/CrateEngine/StatusReading.swift"
+old = '''                MenuLine(.detail, "Run \(gate.runId)"),
+            ]'''
+new = '''            ]'''
+
+[[rows]]
+id = "W6_phone_unread_not_unpaired"
+description = "StatusMenu.phoneName: a phones list not read yet reads as a phone no longer paired"
+file = "app/Sources/CrateEngine/StatusReading.swift"
+old = '''        guard let phones else { return "phone \(phone) (its name is not read yet)" }'''
+new = '''        guard let phones else { return "a phone no longer paired" }'''
+
+[[rows]]
+id = "W7_is_plain_engine_words"
+description = "PlainWords.isPlain: the engine's own words (gate, run, digest, verb, actor, acknowledgment, answers) pass"
+file = "app/Sources/CrateEngine/PlainWords.swift"
+old = '''            return MenuSummary.looksInternal(word) || internalWords.contains(bare)'''
+new = '''            return MenuSummary.looksInternal(word) || bare.isEmpty'''
+
+[[rows]]
+id = "W8_refused_answer_says_done"
+description = "GateResult.opening: an answer the engine refused opens with Done."
+file = "app/Sources/CrateEngine/GateSummary.swift"
+old = '''        if let cause = envelope.cause { return ["Stopped: \(cause.message)"] }'''
+new = '''        if envelope.cause != nil { return ["Done."] }'''
+
+[[rows]]
+id = "W9_too_old_said"
+description = "AcknowledgmentOutcome.lines: a refusal over a backup five days old is said as could not be checked"
+file = "app/Sources/CrateEngine/GateSession.swift"
+old = '''            let said = ages.contains(where: \.tooOld)'''
+new = '''            let said = !ages.contains(where: \.tooOld)'''
