@@ -112,8 +112,9 @@ final class BackupRunTests: XCTestCase {
         let first = try XCTUnwrap(made.start(.available))
         XCTAssertTrue(made.phase.isRunning)
         XCTAssertNil(made.start(.available), "a second click started a second backup")
-        fake.release()
-        fake.release()
+        // One release per call the first backup makes, and two spare, so a
+        // second backup that wrongly started cannot hang the suite.
+        for _ in 0..<4 { fake.release() }
         _ = await first.value
         XCTAssertEqual(made.backupsStarted, 1)
         XCTAssertEqual(fake.calls.count, 2)
