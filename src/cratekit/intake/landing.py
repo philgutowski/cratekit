@@ -857,7 +857,7 @@ def _unplaceable(path: Path, declared: taxonomy.Taxonomy) -> Refused | None:
 
 def _unexportable(item: Path) -> Refused | None:
     """A file at a rate rekordbox will not export, held rather than landed (U1077)."""
-    rate = export_rates.unexportable_rate(item)
+    rate = export_rates.held_rate(item)
     if rate is None:
         return None
     return Refused(

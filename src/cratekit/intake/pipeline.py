@@ -80,13 +80,18 @@ def ingest_file(
     With none, ``place_files`` reads them itself.
     """
     normalize.from_audio_file(path)
-    # The one file, refused before the splice when rekordbox would not export it (U1077).
-    rate = export_rates.unexportable_rate(path)
+    # The one file, refused before the splice when rekordbox would not export it
+    # (U1077). It is not converted: it sits in the library, and a conversion
+    # replaces the file a landing moves out of staging, never one already held.
+    rate = export_rates.held_rate(path)
     if rate is not None:
         raise refuse(
             "intake-list-unusable",
             export_rates.held_sentence(
-                path.name, rate, left="it was not added to an intake file"
+                path.name, rate,
+                left="it was not added to an intake file; intake file converts nothing, "
+                "since the file is already in the library, so land it from download "
+                "staging, which converts it, or put a copy at one of those rates in its place",
             ),
             origin=("intake.pipeline",),
             detail={"path": str(path), "sample_rate": rate},

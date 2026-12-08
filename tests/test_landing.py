@@ -176,10 +176,11 @@ def test_a_file_with_no_declared_sub_is_left_in_staging_naming_tag_folder(
     assert [item.path.name for item in result.placed] == ["Placed.flac"]
 
 
-def test_a_hand_dropped_192_khz_flac_is_held_while_its_batch_mates_land(
+def test_a_file_the_conversion_left_at_192_khz_is_held_while_its_batch_mates_land(
     cfg, silence, export, tmp_path
 ):
-    """U1077: rekordbox exports no FLAC at 192 kHz, and Cratekit converts nothing."""
+    """U1077: the engine's own screen, behind ``intake land``'s conversion, holds what
+    could not be converted rather than land a file no USB export carries."""
     (tmp_path / "hi").mkdir()
     hi = synth_container(tmp_path / "hi", ".flac", rate=192000)
     _stage(cfg, silence, "Kept.flac")
@@ -188,8 +189,8 @@ def test_a_hand_dropped_192_khz_flac_is_held_while_its_batch_mates_land(
     assert (_staging(cfg) / "Master.flac").is_file()
     (held,) = result.refused
     assert held.path.name == "Master.flac"
-    assert "Master.flac" in held.sentence and "192 kHz" in held.sentence
-    assert "converts nothing" in held.sentence
+    assert "Master.flac is encoded at 192 kHz" in held.sentence
+    assert "could not be converted" in held.sentence
     assert [item.path.name for item in result.placed] == ["Kept.flac"]
 
 

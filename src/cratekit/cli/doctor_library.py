@@ -953,9 +953,10 @@ def _check_sample_rates(inputs: _Inputs) -> Finding:
                 f"{len(stored.held)} of {stored.scanned} active lossless rows are stored "
                 f"at a rate rekordbox does not export, so every USB export leaves them "
                 f"out: {export_rates.row_sentence(stored.held)}. rekordbox exports FLAC, "
-                f"ALAC, WAV and AIFF only at {export_rates.listed()} and Cratekit converts "
-                f"nothing, so replace each file with a copy at one of those rates and "
-                f"analyse it again in rekordbox, which refreshes the stored rate{unread}"
+                f"ALAC, WAV and AIFF only at {export_rates.listed()}, and Cratekit converts "
+                f"a file only as it lands, never one already in the library, so replace "
+                f"each file with a copy at one of those rates and analyse it again in "
+                f"rekordbox, which refreshes the stored rate (Reload Tag does not){unread}"
             ),
         )
     return Finding(

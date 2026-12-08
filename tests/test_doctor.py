@@ -5621,9 +5621,24 @@ def test_doctor_names_a_row_stored_at_192_khz_by_title_and_path_off_a_copy(
     assert "local-0.flac at " in finding.detail and "(192 kHz)" in finding.detail
     for quiet in ("local-1.flac", "local-2.flac", "local-3.flac"):
         assert quiet not in finding.detail
-    assert "converts nothing" in finding.detail and "analyse it again" in finding.detail
+    assert "never one already in the library" in finding.detail
+    assert "analyse it again" in finding.detail
     _never_the_live_path(opened, bench.db_path)
     assert bench.digest() == before
+
+
+def test_doctor_names_no_row_the_user_already_removed(bench, rates_silence, opened):
+    """A tombstoned row is not the collection's, so a 192 kHz one is not named."""
+    bench.add_rows(local=2, silence=rates_silence)
+    _store_rates(bench, {"local-0.flac": 192000, "local-1.flac": 44100})
+    _store_rates_of_the_rest(bench)
+    conn = sqlite3.connect(bench.db_path)
+    conn.execute("UPDATE djmdContent SET rb_local_deleted = 1 WHERE Title = 'local-0.flac'")
+    conn.commit()
+    conn.close()
+    finding = _rates_finding(bench.cfg, doctor_machines.green(rate_survey=_real_rates()))
+    assert finding.status is doctor.Status.OK, finding.detail
+    assert "local-0.flac" not in finding.detail
 
 
 def test_doctor_is_quiet_on_44_1_48_and_96_khz(bench, rates_silence, opened):

@@ -16,6 +16,8 @@ landed file matches is a warning naming the track, never a failure.
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import re
 from pathlib import Path
 from typing import Any, Callable
@@ -27,6 +29,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import (
     account_playlists,
     batch_name,
+    convert,
     filing,
     ingest,
     land_native,
@@ -526,6 +529,11 @@ def intake_land(ctx) -> Envelope:
         )
     )
     stem = intake_stem(pass_name=pass_name, name=ctx.args.name, run_id=ctx.run.run_id)
+    # THE LAST RESORT, BEFORE THE PLAN (U1077): a staged file rekordbox cannot
+    # export is converted in staging, so the plan, the gate and a rehearsal all
+    # read the file that lands. What it did is recorded and said on every answer.
+    converted = convert.convert_folder(folder, cfg)
+    record_conversions(ctx.run.run_id, converted)
     planned = _planned(folder, cfg, batch)
     target = landing.target_dir(cfg, batch)
     # WHICH ACCOUNT PLAYLIST ASKED FOR EACH FILE (U113), before the gate, so
@@ -577,9 +585,13 @@ def intake_land(ctx) -> Envelope:
         # held (U146), on the native medium alone, since the bridge places none.
         hearted = account_playlists.hearted(cfg, pass_name, planned.items)
         owned = account_playlists.owned_hearts(cfg, pass_name)
-        return _land_native(
-            ctx, cfg, planned, medium=medium, owned=owned, rehearse=rehearse, manifest=manifest,
-            label=label, label_from_tags=label_from_tags, claims=claims, hearted=hearted,
+        return noted(
+            _land_native(
+                ctx, cfg, planned, medium=medium, owned=owned, rehearse=rehearse,
+                manifest=manifest, label=label, label_from_tags=label_from_tags, claims=claims,
+                hearted=hearted, converted=converted,
+            ),
+            converted,
         )
     if ctx.args.export is None and declared is not None:
         raise refuse(
@@ -626,7 +638,9 @@ def intake_land(ctx) -> Envelope:
     try:
         option = ctx.gate.require(
             spec, digest=payload["digest"],
-            context=_shown(planned, cfg=cfg, emptied=len(emptied), **facts),
+            context=shown_converted(
+                _shown(planned, cfg=cfg, emptied=len(emptied), **facts), converted
+            ),
         )
     except CratekitError as exc:
         # THE REFUSAL TAKES THE PLACE OF AN UNANSWERED GATE ONLY: an answer
@@ -637,7 +651,7 @@ def intake_land(ctx) -> Envelope:
             raise unusable from None
         raise
     if option != "apply" or not planned.items:
-        return ctx.envelope(data=payload, outcome=Outcome.NO_OP)
+        return noted(ctx.envelope(data=payload, outcome=Outcome.NO_OP), converted)
     # The engine lists the folder again and refuses a fingerprint that moved.
     # ONE LANDING PER BATCH NAME AND PER INTAKE FILE, held across the apply
     # (R-432, U110): the engine checks a target free and then renames over it,
@@ -651,19 +665,61 @@ def intake_land(ctx) -> Envelope:
             manifest_digest=manifest.digest if manifest is not None else None,
             split=split, pass_name=pass_name,
         )
-    return ctx.envelope(
-        data=_reported(payload, landed),
-        outcome=Outcome.PENDING,
-        code=ExitCode.PENDING_HUMAN,
-        pending=ingest.persisted_pending(cfg, landed.placed),
-        warnings=[
-            *(
-                {"code": entry.reason, "message": entry.sentence}
-                for entry in (*landed.refused, *landed.unlabelled)
-            ),
-            *account_playlists.left_warning((*emptied, *landed.left)),
-        ],
+    return noted(
+        ctx.envelope(
+            data=_reported(payload, landed),
+            outcome=Outcome.PENDING,
+            code=ExitCode.PENDING_HUMAN,
+            pending=ingest.persisted_pending(cfg, landed.placed),
+            warnings=[
+                *(
+                    {"code": entry.reason, "message": entry.sentence}
+                    for entry in (*landed.refused, *landed.unlabelled)
+                ),
+                *account_playlists.left_warning((*emptied, *landed.left)),
+            ],
+        ),
+        converted,
     )
+
+
+#: The inventory key of the per run conversion records (U1077).
+CONVERSIONS_KEY = "landing_conversions"
+
+
+def conversions_path(run_id: str) -> Path:
+    """The record of what one landing run converted, beside the queue (U1077)."""
+    return config.state_path(CONVERSIONS_KEY) / f"{run_id.replace(':', '-')}.json"
+
+
+def record_conversions(run_id: str, converted: convert.Conversions) -> None:
+    """Write what this run converted and could not, before anything else happens."""
+    if not converted:
+        return
+    config.atomic_write_bytes(
+        json.dumps({"run_id": run_id, **converted.to_json()}, indent=2, sort_keys=True).encode()
+        + b"\n",
+        conversions_path(run_id),
+    )
+
+
+def noted(envelope: Envelope, converted: convert.Conversions) -> Envelope:
+    """``envelope`` naming what this run converted, as warnings (U1077).
+
+    Warnings, not data, since a payload schema may be closed; the whole of it is
+    in :func:`conversions_path`'s record.
+    """
+    if not converted:
+        return envelope
+    return dataclasses.replace(envelope, warnings=(*envelope.warnings, *converted.warnings()))
+
+
+def shown_converted(shown: dict[str, Any], converted: convert.Conversions) -> dict[str, Any]:
+    """The gate screen with the conversions said, as warnings a tail lifts (U181)."""
+    if converted:
+        shown["converted"] = [one.sentence() for one in converted.converted]
+        shown["warnings"] = [*(shown.get("warnings") or ()), *converted.warnings()]
+    return shown
 
 
 # ---------------------------------------------------------------------------
@@ -673,7 +729,8 @@ def intake_land(ctx) -> Envelope:
 
 def _land_native(
     ctx, cfg: config.Config, planned: landing.Plan, *, medium: ingest.IntakeMedium,
-    owned: tuple[account_playlists.HeartRow, ...] = (), rehearse: bool = False, **asked,
+    owned: tuple[account_playlists.HeartRow, ...] = (), rehearse: bool = False,
+    converted: convert.Conversions = convert.Conversions(), **asked,
 ) -> Envelope:
     """Plan the rows against the database, ask, then move, write and file.
 
@@ -766,7 +823,7 @@ def _land_native(
             shown["account archive"] = archive_planned.shown
         # THE REHEARSAL THIS PLAN IS COMPARED AGAINST (U162).
         shown.update(rehearsal_facts(planned, **compared(rows)))
-        return shown
+        return shown_converted(shown, converted)
 
     plan = planner(cfg, planned)
 

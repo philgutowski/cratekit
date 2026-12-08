@@ -74,11 +74,14 @@ Lifecycle: authenticate once, then per track offer, apply policy, fetch, pace.
 A sample rate rekordbox exports FLAC, ALAC, WAV and AIFF at: 44.1, 48 or 96
 kHz, judged by the `SampleRate` stored on the row (U1077). A download under
 `hi_res` takes the **hi res master** only at an exportable rate and **CD
-quality** (16 bit, 44.1 kHz) otherwise; a landing holds a file at any other
-rate in staging, and `doctor`'s `library.sample_rates` names a row stored at
-one. Nothing converts. The rule is `acquire/export_rates.py`.
+quality** (16 bit, 44.1 kHz) otherwise. A staged file with no other copy at
+another rate is **converted** by `intake land` as the last resort, 24 bit, its
+container and tags kept and its original moved to `converted originals`; one
+that cannot be is held in staging, and `doctor`'s `library.sample_rates` names
+a row stored at such a rate. The rule is `acquire/export_rates.py`, the
+conversion `intake/convert.py`.
 
-*Avoid:* calling a held file broken, or a 96 kHz master converted.
+*Avoid:* converting a file that had a lower tier to take.
 
 ### Declined track
 A track a download job settles without landing because its frozen policy

@@ -9,8 +9,10 @@ here is a stand in or a fixture; nothing reaches the provider.
 from __future__ import annotations
 
 import json
+import subprocess
 import wave
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from tidalapi.media import Quality
@@ -33,6 +35,7 @@ from cratekit.acquire.adapter import (
 from cratekit.core import config, jobs
 from cratekit.core.config_schema import AcquisitionConfig
 from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import convert
 from tests._containers import synth_container
 from tests.acquire_fakes import (
     FAKE_ADAPTER,
@@ -224,8 +227,8 @@ class ProviderRefused(Exception):
 
 
 @pytest.mark.parametrize(
-    "answer", [ProviderRefused("503 Service Unavailable"), "not a number", None, 0],
-    ids=["refused", "text", "none", "zero"],
+    "answer", [ProviderRefused("503 Service Unavailable"), "not a number", None, 0, True],
+    ids=["refused", "text", "none", "zero", "bool"],
 )
 def test_a_stream_request_that_fails_falls_back_to_cd_quality_and_says_so(tmp_path, answer):
     source, _session, settings = source_over(tmp_path, {"1": answer})
@@ -264,6 +267,46 @@ def test_a_defect_on_the_probe_is_raised_as_one_not_hidden_as_cd_quality(tmp_pat
     source.offer(TrackRequest(key="1"))
     with pytest.raises(AdapterBroken, match="defect"):
         source.fetch(TrackRequest(key="1"), settings.download_staging)
+
+
+def test_a_refusal_of_this_products_own_on_the_probe_is_raised_not_hidden(tmp_path):
+    """A cause this product raised (a binding, a gate) is never read as an unread rate."""
+    from cratekit.core.cause import CratekitError, refuse
+
+    ours = refuse("internal-error", "a refusal of the product's own", origin=("test",))
+    source, _session, settings = source_over(tmp_path, {"1": ours})
+    source.offer(TrackRequest(key="1"))
+    with pytest.raises(CratekitError, match="the product's own"):
+        source.fetch(TrackRequest(key="1"), settings.download_staging)
+    assert Downloader.calls == []
+
+
+class ParkingGate:
+    """The provider gate after a park the client swallowed: asked again, it raises it."""
+
+    def __init__(self, park: BaseException, *, at: int) -> None:
+        self.park, self.at, self.asked = park, at, 0
+
+    def raise_if_parked(self) -> None:
+        self.asked += 1
+        if self.asked >= self.at:
+            raise self.park
+
+
+@pytest.mark.parametrize(("answer", "at"), [(ProviderRefused("the gate tripped"), 1), (96000, 1)],
+                         ids=["inside-the-failure", "after-an-answer"])
+def test_a_park_met_by_the_probe_parks_the_track_rather_than_take_cd_quality(
+    tmp_path, answer, at
+):
+    from cratekit.core.cause import CratekitError, refuse
+
+    park = refuse("provider-blocked", "the provider is cooling down", origin=("test",))
+    source, _session, settings = source_over(tmp_path, {"1": answer})
+    source._gate = ParkingGate(park, at=at)
+    source.offer(TrackRequest(key="1"))
+    with pytest.raises(CratekitError, match="cooling down"):
+        source.fetch(TrackRequest(key="1"), settings.download_staging)
+    assert Downloader.calls == []
 
 
 def test_lossless_calls_the_tool_exactly_as_before_and_asks_for_no_stream(tmp_path):
@@ -418,34 +461,253 @@ def test_a_wav_is_read_at_its_own_rate(tmp_path, rate):
     path = wav_at(tmp_path / f"a{rate}.wav", rate)
     assert export_rates.file_rate(path) == rate
     expected = None if rate in TAKEN else rate
-    assert export_rates.unexportable_rate(path) == expected
+    assert export_rates.held_rate(path) == expected
 
 
 def test_a_flac_is_read_at_its_own_rate(tmp_path):
     path = synth_container(tmp_path, ".flac", rate=192000)
-    assert export_rates.unexportable_rate(path) == 192000
-    assert export_rates.unexportable_rate(synth_container(tmp_path, ".flac")) is None
+    assert export_rates.held_rate(path) == 192000
+    assert export_rates.held_rate(synth_container(tmp_path, ".flac")) is None
 
 
-def test_a_file_whose_rate_cannot_be_read_is_not_held(tmp_path):
+def test_a_file_whose_rate_cannot_be_read_is_held_as_unread(tmp_path):
+    """It cannot be shown exportable, so it does not land unasked (U1077)."""
     junk = tmp_path / "junk.flac"
     junk.write_bytes(b"not a flac stream at all")
     assert export_rates.file_rate(junk) is None
-    assert export_rates.unexportable_rate(junk) is None
+    assert export_rates.held_rate(junk) == export_rates.UNREAD
+    said = export_rates.held_sentence(junk.name, export_rates.UNREAD)
+    assert "junk.flac has a sample rate that could not be read" in said
 
 
 def test_an_mp3_is_not_held_to_the_lossless_list(tmp_path):
     """The export dialog limits FLAC, ALAC, WAV and AIFF; the rate is not even read."""
     odd = wav_at(tmp_path / "a.wav", 32000)
     renamed = odd.rename(tmp_path / "a.mp3")
-    assert export_rates.unexportable_rate(renamed) is None
+    assert export_rates.held_rate(renamed) is None
+
+
+def test_an_aac_m4a_is_not_held_and_an_alac_one_is(tmp_path):
+    aac = tmp_path / "aac.m4a"
+    alac = tmp_path / "alac.m4a"
+    for out, codec in ((aac, "aac"), (alac, "alac")):
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+             "anullsrc=r=32000:cl=stereo", "-t", "1", "-c:a", codec, str(out)],
+            check=True,
+        )
+    assert export_rates.held_rate(aac) is None
+    assert export_rates.held_rate(alac) == 32000
 
 
 def test_the_held_sentence_names_the_file_its_rate_and_the_remedy():
     said = export_rates.held_sentence("Track.flac", 192000)
-    assert "Track.flac" in said and "192 kHz" in said
+    assert "Track.flac is encoded at 192 kHz" in said
     assert "44.1 kHz, 48 kHz and 96 kHz" in said
-    assert "left in staging" in said and "converts nothing" in said
+    assert "could not be converted" in said and "left in staging" in said
+
+
+# The last resort: a staged file with no other copy is converted at landing
+
+
+def tone(path: Path, rate: int, *, codec: tuple[str, ...], seconds: float = 2.5) -> Path:
+    """A real file of a tone at ``rate``, so a resampler has something to keep."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+         f"sine=frequency=440:sample_rate={rate}:duration={seconds}", "-ac", "2", *codec,
+         str(path)],
+        check=True,
+    )
+    return path
+
+
+FLAC_24 = ("-c:a", "flac", "-sample_fmt", "s32")
+WAV_24 = ("-c:a", "pcm_s24le")
+
+
+def staging_cfg(tmp_path: Path) -> SimpleNamespace:
+    """The two settings a conversion reads: download staging and the library root."""
+    return SimpleNamespace(
+        paths=SimpleNamespace(download_staging=str(tmp_path / "staging")),
+        library=SimpleNamespace(root=str(tmp_path / "library")),
+    )
+
+
+def tagged_flac(path: Path, rate: int) -> Path:
+    from mutagen.flac import FLAC, Picture
+
+    tone(path, rate, codec=FLAC_24)
+    handle = FLAC(path)
+    handle["title"] = "Master"
+    handle["artist"] = "Probe"
+    handle["comment"] = ["first", "second"]
+    picture = Picture()
+    picture.type, picture.mime, picture.data = 3, "image/png", b"\x89PNG cover bytes"
+    handle.add_picture(picture)
+    handle.save()
+    return path
+
+
+@pytest.mark.parametrize(("rate", "target"), [
+    (192000, 96000), (176400, 96000), (88200, 48000), (32000, 44100), (22050, 44100),
+    (47000, 44100), (50000, 48000),
+])
+def test_a_file_is_converted_to_the_highest_exportable_rate_below_its_own(rate, target):
+    assert convert.target_rate(rate) == target
+
+
+def test_a_hand_dropped_192_khz_flac_becomes_96_khz_with_its_tags_pictures_and_length(
+    tmp_path,
+):
+    from mutagen.flac import FLAC
+
+    cfg = staging_cfg(tmp_path)
+    staged = tagged_flac(tmp_path / "staging" / "Master.flac", 192000)
+    before = FLAC(staged)
+    tags, pictures, length = list(before.tags), before.pictures, before.info.length
+
+    done = convert.convert_folder(staged.parent, cfg)
+
+    (one,) = done.converted
+    assert (one.from_rate, one.to_rate) == (192000, 96000) and done.failed == ()
+    after = FLAC(staged)
+    assert after.info.sample_rate == 96000 and after.info.bits_per_sample == 24
+    assert list(after.tags) == tags
+    assert [p.data for p in after.pictures] == [p.data for p in pictures]
+    assert abs(after.info.length - length) <= 0.001
+    # No tempo was written that was not there.
+    assert not {key.lower() for key, _ in after.tags} & {"bpm", "tbpm", "tempo"}
+    kept = tmp_path / "staging" / convert.ORIGINALS_DIRNAME / "Master.flac"
+    assert one.original == kept and FLAC(kept).info.sample_rate == 192000
+    assert "converted from 192 kHz to 96 kHz" in one.sentence()
+
+
+def test_an_88_2_khz_file_becomes_48_khz(tmp_path):
+    from mutagen.flac import FLAC
+
+    staged = tone(tmp_path / "staging" / "Odd.flac", 88200, codec=FLAC_24)
+    done = convert.convert_folder(staged.parent, staging_cfg(tmp_path))
+    assert [(one.from_rate, one.to_rate) for one in done.converted] == [(88200, 48000)]
+    assert FLAC(staged).info.sample_rate == 48000
+
+
+def test_a_wav_keeps_its_container_and_every_id3_frame(tmp_path):
+    from mutagen.id3 import APIC, TIT2, TXXX
+    from mutagen.wave import WAVE
+
+    staged = tone(tmp_path / "staging" / "Set.wav", 176400, codec=WAV_24)
+    handle = WAVE(staged)
+    handle.add_tags()
+    handle.tags.add(TIT2(encoding=3, text="Set"))
+    handle.tags.add(TXXX(encoding=3, desc="ENERGY", text="7"))
+    handle.tags.add(APIC(encoding=3, mime="image/png", type=3, desc="cover", data=b"png"))
+    handle.save(v2_version=3)
+    frames = sorted(WAVE(staged).tags.keys())
+
+    done = convert.convert_folder(staged.parent, staging_cfg(tmp_path))
+
+    assert [one.to_rate for one in done.converted] == [96000]
+    after = WAVE(staged)
+    assert after.info.sample_rate == 96000 and after.info.bits_per_sample == 24
+    assert sorted(after.tags.keys()) == frames
+    assert after.tags.version[1] == 3
+
+
+@pytest.mark.parametrize("rate", TAKEN)
+def test_a_file_at_an_exportable_rate_is_left_byte_identical(tmp_path, rate):
+    staged = tone(tmp_path / "staging" / "Kept.flac", rate, codec=FLAC_24)
+    before = staged.read_bytes()
+    done = convert.convert_folder(staged.parent, staging_cfg(tmp_path))
+    assert not done
+    assert staged.read_bytes() == before
+    assert not (staged.parent / convert.ORIGINALS_DIRNAME).exists()
+
+
+def test_a_tidal_track_taken_at_cd_quality_is_never_converted(tmp_path):
+    """The download chose LOSSLESS for a 192 kHz master, so 44.1 kHz landed: nothing to do."""
+    staged = wav_at(tmp_path / "staging" / "123.wav", 44100, width=2)
+    before = staged.read_bytes()
+    assert not convert.convert_folder(staged.parent, staging_cfg(tmp_path))
+    assert staged.read_bytes() == before
+
+
+class Failing:
+    """An ffmpeg that fails, as one meeting a file it cannot decode."""
+
+    def __call__(self, argv):
+        return subprocess.CompletedProcess(argv, 1, "", "Invalid data found when processing input")
+
+
+def test_a_failed_conversion_leaves_the_file_as_it_was_and_says_why(tmp_path):
+    staged = tone(tmp_path / "staging" / "Master.flac", 192000, codec=FLAC_24)
+    before = staged.read_bytes()
+    done = convert.convert_folder(staged.parent, staging_cfg(tmp_path), runner=Failing())
+    (left,) = done.failed
+    assert "ffmpeg could not convert it" in left.why and "Invalid data" in left.why
+    assert staged.read_bytes() == before
+    assert sorted(p.name for p in staged.parent.iterdir()) == ["Master.flac"]
+    (warning,) = done.warnings()
+    assert warning["code"] == convert.NOT_CONVERTED_WARNING
+
+
+def test_a_conversion_whose_tags_do_not_read_back_is_discarded(tmp_path, monkeypatch):
+    staged = tagged_flac(tmp_path / "staging" / "Master.flac", 192000)
+    before = staged.read_bytes()
+    monkeypatch.setattr(convert, "_copy_tags", lambda _source, _target: None)
+    (left,) = convert.convert_folder(staged.parent, staging_cfg(tmp_path)).failed
+    assert "tags did not read back" in left.why
+    assert staged.read_bytes() == before
+    assert sorted(p.name for p in staged.parent.iterdir()) == ["Master.flac"]
+
+
+def test_no_ffmpeg_leaves_the_file_and_names_it(tmp_path):
+    from cratekit.core import binaries
+
+    staged = tone(tmp_path / "staging" / "Master.flac", 192000, codec=FLAC_24)
+
+    def missing(name):
+        raise binaries.BinaryNotFound(
+            f"{name} is not installed", binary=name, remedy=binaries.Remedy.INSTALL_BINARY
+        )
+
+    (left,) = convert.convert_folder(
+        staged.parent, staging_cfg(tmp_path), resolve=missing
+    ).failed
+    assert "ffmpeg, which converts it, could not be found" in left.why
+
+
+def test_an_original_already_kept_under_the_name_is_never_replaced(tmp_path):
+    staged = tone(tmp_path / "staging" / "Master.flac", 192000, codec=FLAC_24)
+    kept = staged.parent / convert.ORIGINALS_DIRNAME / "Master.flac"
+    kept.parent.mkdir()
+    kept.write_bytes(b"an earlier original")
+    (left,) = convert.convert_folder(staged.parent, staging_cfg(tmp_path)).failed
+    assert "already holds an original" in left.why
+    assert kept.read_bytes() == b"an earlier original"
+
+
+def test_an_alac_or_unreadable_file_is_left_and_said(tmp_path):
+    alac = tmp_path / "staging" / "Alac.m4a"
+    alac.parent.mkdir(parents=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=192000:cl=stereo",
+         "-t", "1", "-c:a", "alac", str(alac)],
+        check=True,
+    )
+    (tmp_path / "staging" / "Junk.flac").write_bytes(b"not a flac stream at all")
+    done = convert.convert_folder(alac.parent, staging_cfg(tmp_path))
+    why = {one.name: one.why for one in done.failed}
+    assert "not converted here" in why["Alac.m4a"]
+    assert "could not be read" in why["Junk.flac"]
+
+
+def test_a_folder_the_library_owns_is_never_converted_in(tmp_path):
+    cfg = staging_cfg(tmp_path)
+    owned = tone(tmp_path / "library" / "Music" / "Master.flac", 192000, codec=FLAC_24)
+    before = owned.read_bytes()
+    assert not convert.convert_folder(owned.parent, cfg)
+    assert owned.read_bytes() == before
 
 
 def test_the_survey_names_each_stored_row_rekordbox_would_refuse():

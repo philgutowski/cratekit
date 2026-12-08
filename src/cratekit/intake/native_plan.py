@@ -200,7 +200,7 @@ def plan_rows(
         held = _holding(match)
         file_type = file_type_of(target)
         # Read off the staged file, which is the one that moves (U1077).
-        rate = export_rates.unexportable_rate(source)
+        rate = export_rates.held_rate(source)
         if file_type is None:
             action = UNSUPPORTED
             why = (

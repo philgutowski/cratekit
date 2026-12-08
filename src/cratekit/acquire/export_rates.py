@@ -3,15 +3,15 @@
 rekordbox 7.3.0 exports FLAC, ALAC, WAV and AIFF only at 44.1, 48 and 96 kHz,
 its own export dialog says, and it judges a row by the ``SampleRate`` stored on
 it, not by the file. A file at any other rate lands, plays and analyses, then
-fails every USB export with "One or more files were not exported". Nothing in
-Cratekit resamples, so such a file is held before it lands, a provider download
-takes the CD quality stream when the master is at such a rate, and ``doctor``
-names any row already stored at one.
+fails every USB export with "One or more files were not exported". So a
+provider download takes the CD quality stream when the master is at such a
+rate, a file with no other copy is converted at landing as the last resort
+(``intake/convert.py``), one that could not be is held, and ``doctor`` names
+any row already stored at such a rate.
 
 The rate is read off the file through mutagen, the reader every landed file is
-already probed with (``vendored.codec_of``). A file whose rate cannot be read is
-not held here: that says nothing about its rate, and a file the reader cannot
-parse is refused or tagged by the checks that read its tags.
+already probed with (``vendored.codec_of``). A file of a rate bound kind whose
+rate cannot be read is held too, since it cannot be shown exportable.
 """
 
 from __future__ import annotations
@@ -25,8 +25,11 @@ from pathlib import Path
 EXPORTABLE_RATES: frozenset[int] = frozenset({44100, 48000, 96000})
 
 #: The suffixes of the kinds the export dialog limits: FLAC, ALAC (in ``.m4a``),
-#: WAV and AIFF. An MP3 or an AAC file is not held to the list.
+#: WAV and AIFF. An MP3 is not held to the list, nor an ``.m4a`` holding AAC.
 RATE_BOUND_SUFFIXES: frozenset[str] = frozenset({".flac", ".m4a", ".wav", ".aif", ".aiff"})
+
+#: The suffix shared by ALAC and AAC, told apart by the codec read off the file.
+MP4_SUFFIX = ".m4a"
 
 
 def exportable(rate: int) -> bool:
@@ -39,8 +42,8 @@ def rate_bound(path: Path | str) -> bool:
     return Path(str(path)).suffix.lower() in RATE_BOUND_SUFFIXES
 
 
-def file_rate(path: Path) -> int | None:
-    """The sample rate the file at ``path`` is encoded at, or None when unread.
+def _info(path: Path) -> object | None:
+    """Mutagen's stream info for the file at ``path``, or None when unread.
 
     Mutagen is imported inside, as ``core/tags.py`` does, to keep this importable.
     """
@@ -50,16 +53,37 @@ def file_rate(path: Path) -> int | None:
         handle = mutagen.File(str(path))
     except Exception:  # noqa: BLE001 - every container fails differently; none may escape
         return None
-    rate = getattr(getattr(handle, "info", None), "sample_rate", None)
-    return rate if isinstance(rate, int) and rate > 0 else None
+    return getattr(handle, "info", None)
 
 
-def unexportable_rate(path: Path) -> int | None:
-    """The rate of a rate bound file rekordbox would not export, else None."""
+def file_rate(path: Path) -> int | None:
+    """The sample rate the file at ``path`` is encoded at, or None when unread."""
+    rate = getattr(_info(path), "sample_rate", None)
+    return rate if isinstance(rate, int) and not isinstance(rate, bool) and rate > 0 else None
+
+
+#: A held file's rate when it could not be read, which no rate equals.
+UNREAD = 0
+
+
+def held_rate(path: Path) -> int | None:
+    """Why a file of a rate bound kind may not land as it is, else None (U1077).
+
+    Its rate when rekordbox would not export it, :data:`UNREAD` when the rate
+    could not be read; None for any other file. An ``.m4a`` is held only when it
+    is ALAC, the codec read off the file.
+    """
     if not rate_bound(path):
         return None
-    rate = file_rate(path)
-    return rate if rate is not None and not exportable(rate) else None
+    info = _info(path)
+    if Path(str(path)).suffix.lower() == MP4_SUFFIX:
+        codec = str(getattr(info, "codec", "") or "").lower()
+        if info is not None and codec != "alac":
+            return None
+    rate = getattr(info, "sample_rate", None)
+    if not isinstance(rate, int) or isinstance(rate, bool) or rate <= 0:
+        return UNREAD
+    return None if exportable(rate) else rate
 
 
 def khz(rate: int) -> str:
@@ -74,16 +98,26 @@ def listed() -> str:
 
 
 #: What a landing did with a held file, the default; ``intake file`` says its own.
-LEFT_IN_STAGING = "it was left in staging rather than landed"
+LEFT_IN_STAGING = (
+    "it could not be converted to one of those rates, so it was left in staging "
+    "rather than landed; the conversion warning says why, so fix what it names, or "
+    "put a copy at one of those rates in its place, and land it again"
+)
 
 
 def held_sentence(name: str, rate: int, *, left: str = LEFT_IN_STAGING) -> str:
-    """Why a file is held at landing, and what to do: the file and its rate named."""
+    """Why a file is held, and what to do: the file and its rate named.
+
+    ``rate`` is :data:`UNREAD` for a file whose rate could not be read.
+    """
+    said = (
+        f"is encoded at {khz(rate)}"
+        if rate != UNREAD
+        else "has a sample rate that could not be read"
+    )
     return (
-        f"{name} is encoded at {khz(rate)}, and rekordbox exports FLAC, ALAC, WAV "
-        f"and AIFF only at {listed()}, so {left}; Cratekit converts nothing, so "
-        f"replace it with a copy at one of those rates (for a download, the CD "
-        f"quality one) and land it again"
+        f"{name} {said}, and rekordbox exports FLAC, ALAC, WAV and AIFF only at "
+        f"{listed()}, so {left}"
     )
 
 
@@ -131,7 +165,7 @@ def row_sentence(rows: Iterable[tuple[str, str, int]]) -> str:
 
 
 __all__ = [
-    "EXPORTABLE_RATES", "LEFT_IN_STAGING", "RATE_BOUND_SUFFIXES", "StoredRates", "exportable",
-    "file_rate", "held_sentence", "khz", "listed", "rate_bound", "row_sentence", "survey",
-    "unexportable_rate",
+    "EXPORTABLE_RATES", "LEFT_IN_STAGING", "MP4_SUFFIX", "RATE_BOUND_SUFFIXES", "UNREAD",
+    "StoredRates", "exportable", "file_rate", "held_rate", "held_sentence", "khz", "listed",
+    "rate_bound", "row_sentence", "survey",
 ]

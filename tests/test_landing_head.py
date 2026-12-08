@@ -136,6 +136,7 @@ def test_intake_file_refuses_a_192_khz_flac_before_any_intake_file(cfg, tmp_path
     assert cause.reason == "intake-list-unusable"
     assert "Master.flac" in cause.message and "192 kHz" in cause.message
     assert "not added to an intake file" in cause.message
+    assert "intake file converts nothing" in cause.message
     assert not destination.exists()
 
 
