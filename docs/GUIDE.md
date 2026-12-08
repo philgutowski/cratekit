@@ -677,7 +677,7 @@ Tailscale app on the phone and tap Connect. A device is named by the first
 part of its MagicDNS name (`iphone-15-plus` from
 `iphone-15-plus.example.ts.net`), since an iPhone gives its host name as
 `localhost`, then by its host name, and one Tailscale names by `localhost`
-alone is said as `A phone` (U1084). The service
+alone is said as a phone (U1084). The service
 records no tailnet address for a phone, so the app does not guess which
 paired phone a Tailscale device is: it names every iPhone or iPad Tailscale
 shows offline. Tailscale not installed, not running, or not readable leaves

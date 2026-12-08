@@ -46,7 +46,8 @@ public enum TailscaleStatus {
 
     /// A peer's name (U1084). An iPhone reports its `HostName` as `localhost`,
     /// so the first label of its MagicDNS name, `iphone-15-plus` from
-    /// `iphone-15-plus.example.ts.net.`, comes first; the host name only when
+    /// `iphone-15-plus.example.ts.net.` (the split drops the trailing dot),
+    /// comes first; the host name only when
     /// that is absent or empty; and a device named by `localhost` alone is
     /// said as "a phone", or "a device" when it is not one.
     static func name(dns: String?, host: String, os: String) -> String {
@@ -61,9 +62,7 @@ public enum TailscaleStatus {
     public static let unnamedDevice = "a device"
 
     static func label(_ dns: String) -> String {
-        var trimmed = Substring(dns.trimmingCharacters(in: .whitespaces))
-        while trimmed.hasSuffix(".") { trimmed = trimmed.dropLast() }
-        return String(trimmed.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+        String(dns.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
     }
 
     static func isLocalhost(_ name: String) -> Bool { name.lowercased() == "localhost" }
@@ -157,7 +156,7 @@ public enum PhoneReach {
         return away(phones, now: now).map { phone in
             var said = "\(phone.label) has not reached the Mac in \(MenuSummary.span(phone.seconds))."
             if !off.isEmpty {
-                said += " \(opening(list(off))) \(off.count == 1 ? "is" : "are") off Tailscale: \(connectStep), then open Sift."
+                said += " \(opening(off)) \(off.count == 1 ? "is" : "are") off Tailscale: \(connectStep), then open Sift."
             }
             return said
         }
@@ -171,13 +170,12 @@ public enum PhoneReach {
         return "Phones: \(MenuSummary.span(first.seconds)) since \(first.label) synced"
     }
 
-    /// A list that opens a sentence with an unnamed device takes a capital,
-    /// "A phone is off Tailscale"; a device's own name is never changed.
-    static func opening(_ said: String) -> String {
-        for word in [TailscaleStatus.unnamedPhone, TailscaleStatus.unnamedDevice] where said.hasPrefix(word) {
-            return word.prefix(1).uppercased() + said.dropFirst()
-        }
-        return said
+    /// The list of names opening a sentence: an unnamed phone first takes a
+    /// capital, "A phone is off Tailscale"; a device's own name is never changed.
+    static func opening(_ names: [String]) -> String {
+        let said = list(names)
+        guard names.first == TailscaleStatus.unnamedPhone else { return said }
+        return said.prefix(1).uppercased() + said.dropFirst()
     }
 
     static func list(_ names: [String]) -> String {

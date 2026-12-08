@@ -71,7 +71,9 @@ final class PhoneReachTests: XCTestCase {
             "nodekey:dd": {"HostName": "LOCALHOST", "DNSName": "", "OS": "iOS", "Online": true},
             "nodekey:ee": {"HostName": "studio-pc", "DNSName": "", "OS": "windows", "Online": false},
             "nodekey:ff": {"HostName": "localhost", "DNSName": "localhost.example.ts.net.",
-                           "OS": "linux", "Online": false}
+                           "OS": "linux", "Online": false},
+            "nodekey:gg": {"HostName": "Owners-iPhone", "DNSName": "work-phone.example.ts.net.",
+                           "OS": "iOS", "Online": true}
           }
         }
         """
@@ -85,6 +87,7 @@ final class PhoneReachTests: XCTestCase {
             TailnetPeer(name: "a phone", os: "iOS", online: true),
             TailnetPeer(name: "studio-pc", os: "windows", online: false),
             TailnetPeer(name: "a device", os: "linux", online: false),
+            TailnetPeer(name: "work-phone", os: "iOS", online: true),
         ])
         XCTAssertEqual(PhoneReach.offline(peers), ["iphone-15-plus", "spare-iphone", "a phone"])
         let facts = Self.facts(synced: 2 * 86_400, tailnet: Array(peers.prefix(2)))
@@ -112,6 +115,9 @@ final class PhoneReachTests: XCTestCase {
         XCTAssertEqual(TailscaleStatus.name(dns: nil, host: "pocket-phone", os: "iOS"), "pocket-phone")
         XCTAssertEqual(TailscaleStatus.name(dns: ".example.ts.net.", host: "pocket-phone", os: "iOS"), "pocket-phone")
         XCTAssertEqual(TailscaleStatus.name(dns: nil, host: "", os: "iOS"), "a phone")
+        // A device's own name that begins like the unnamed phone keeps its case.
+        XCTAssertEqual(PhoneReach.opening(["a phone box"]), "a phone box")
+        XCTAssertEqual(PhoneReach.opening(["a phone", "a phone"]), "A phone and a phone")
     }
 
     func testAStatusThatCannotBeReadIsNilNeverAFailure() {
