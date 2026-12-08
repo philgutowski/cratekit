@@ -1,0 +1,126 @@
+{
+  "cause": {
+    "code": 30,
+    "detail": {
+      "plist": "/fixture/agents/cratekit.sync-night.plist",
+      "problems": [
+        "it runs when it is loaded, not only at night"
+      ]
+    },
+    "inner": null,
+    "message": "it runs when it is loaded, not only at night",
+    "origin": [
+      "cli.schedule"
+    ],
+    "reason": "schedule-agent-unusable",
+    "remediation": {
+      "doc": null,
+      "remedy": null,
+      "steps": [
+        "run crate schedule install to replace it, or crate schedule remove"
+      ]
+    },
+    "retryable": false,
+    "scope": "run"
+  },
+  "data": {
+    "checks": [
+      {
+        "detail": "installed at /fixture/agents/cratekit.sync-night.plist",
+        "key": "schedule.agent",
+        "remedy": null,
+        "status": "ok",
+        "title": "agent"
+      },
+      {
+        "detail": "13:30 each day, local time",
+        "key": "schedule.at",
+        "remedy": null,
+        "status": "info",
+        "title": "runs at"
+      },
+      {
+        "detail": "/fixture/bin/crate sync night",
+        "key": "schedule.crate",
+        "remedy": null,
+        "status": "fail",
+        "title": "runs"
+      },
+      {
+        "detail": "it runs when it is loaded, not only at night",
+        "key": "schedule.problem",
+        "remedy": null,
+        "status": "fail",
+        "title": "not the night's agent"
+      },
+      {
+        "detail": "/fixture/agent-state/cratekit_state_dir/schedule/sync-night.log",
+        "key": "schedule.log",
+        "remedy": null,
+        "status": "info",
+        "title": "log"
+      },
+      {
+        "detail": "loaded into gui/501",
+        "key": "schedule.loaded",
+        "remedy": null,
+        "status": "ok",
+        "title": "launchd"
+      },
+      {
+        "detail": "not the night pass's agent",
+        "key": "schedule.next",
+        "remedy": null,
+        "status": "info",
+        "title": "next run"
+      },
+      {
+        "detail": "no night pass has run on this installation",
+        "key": "schedule.last",
+        "remedy": null,
+        "status": "info",
+        "title": "last run"
+      }
+    ],
+    "summary": {
+      "schedule": {
+        "argv": [
+          "/fixture/bin/crate",
+          "sync",
+          "night"
+        ],
+        "at": "13:30",
+        "crate": "/fixture/bin/crate",
+        "environment": {
+          "CRATEKIT_CONFIG_DIR": "/fixture/agent-state/cratekit_config_dir",
+          "CRATEKIT_PROVIDER_GATE_DIR": "/fixture/agent-state/cratekit_provider_gate_dir",
+          "CRATEKIT_STATE_DIR": "/fixture/agent-state/cratekit_state_dir",
+          "PATH": "/usr/bin:/bin"
+        },
+        "installed": true,
+        "label": "cratekit.sync-night",
+        "last": "no night pass has run on this installation",
+        "loaded": "loaded",
+        "next": "not the night pass's agent",
+        "next_run": null,
+        "plist": "/fixture/agents/cratekit.sync-night.plist",
+        "problems": [
+          "it runs when it is loaded, not only at night"
+        ],
+        "runs_the_night": false,
+        "unreadable": null
+      }
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 30,
+  "outcome": "failed",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "schedule.show",
+  "warnings": []
+}

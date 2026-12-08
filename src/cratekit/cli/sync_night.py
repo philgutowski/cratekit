@@ -167,6 +167,10 @@ def _write_status(record: Mapping[str, Any]) -> str | None:
     return None
 
 
+#: The record's field for the noon to noon window the firing counts against (U1074).
+BUDGET_WINDOW_KEY = "budget_window"
+
+
 @dataclasses.dataclass
 class _Firing:
     """What this firing knows, as it learns it."""
@@ -175,6 +179,11 @@ class _Firing:
     started: datetime
     run_id: str
     fields: dict[str, Any] = dataclasses.field(default_factory=dict)
+
+    @property
+    def head(self) -> str:
+        """The line's head: the budget's night and the time it really ran (U1074)."""
+        return f"night of {self.night}, run at {_local_time(self.started)}"
 
     def record(self, outcome: str, line: str, **more: Any) -> dict[str, Any]:
         record: dict[str, Any] = {
@@ -199,6 +208,7 @@ class _Firing:
             "calls": None,
             "spent_tonight": None,
             "budget": None,
+            BUDGET_WINDOW_KEY: night_budget.window(self.started),
         }
         record.update(self.fields)
         record.update(more)
@@ -324,7 +334,7 @@ def _staged(cfg: config.Config) -> tuple[Path, tuple[Path, ...]]:
             f"the staging folder {staging} could not be listed ({exc}), so whether it "
             f"holds a pass waiting to land cannot be read, and crate sync night makes "
             f"no call",
-            steps=(f"make {staging} readable; the next night runs then",),
+            steps=(f"make {staging} readable; the next scheduled run goes ahead then",),
             origin=_ORIGIN,
             detail={"folder": str(staging)},
         ) from None
@@ -398,7 +408,7 @@ def _online() -> None:
         f"the Mac had no connection to the provider: {', '.join(down)} did not answer "
         f"from {_local_time(began)} to {_local_time(checked)}, so crate sync night "
         f"took no lock, opened no budget and made no call",
-        steps=("nothing to do once the Mac is online; the next night runs as usual",),
+        steps=("nothing to do once the Mac is online; the next scheduled run goes ahead as usual",),
         origin=_ORIGIN,
         detail={REFUSAL_KEY: OFFLINE, "hosts": list(down), "checked": _iso(checked)},
     )
@@ -420,7 +430,7 @@ def _nothing_waits(cfg: config.Config, last: Mapping[str, Any] | None) -> None:
         )
     steps.append(
         "land what is there at the Mac with the crate-sync skill, which reads "
-        "crate sync night --last, or move it out of the folder; the next night runs then"
+        "crate sync night --last, or move it out of the folder; the next scheduled run goes ahead then"
     )
     raise refuse(
         "refused-by-policy",
@@ -664,11 +674,11 @@ def _refused(
         # Plain words first, the clause the menu bar app shows as the cause, short
         # enough that its title is never cut (U1069).
         line = (
-            f"night of {firing.night}: refused: no internet at "
+            f"{firing.head}: refused: no internet at "
             f"{_local_time(_clock())}, no calls; {cause.message}"
         )
     else:
-        line = f"night of {firing.night}: {line_head}: {cause.message}"
+        line = f"{firing.head}: {line_head}: {cause.message}"
     # The firing's own act and power, kept beside an owed record's (U982).
     refusal = {"outcome": REFUSED, "night": firing.night, "run_id": firing.run_id,
                "ended": _iso(_clock()), "reason": cause.reason, "line": line, "next": step,
@@ -784,7 +794,7 @@ def _ended(
         spend += f"; {len(refused)} track(s) refused by the download: " + ", ".join(
             f"{row['item_id']} ({row['reason']})" for row in refused
         )
-    head = f"night of {firing.night}"
+    head = firing.head
     if continued:
         head += f", continuing pass {continued}"
     warnings = [

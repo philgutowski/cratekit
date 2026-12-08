@@ -41,8 +41,12 @@ public enum CrateEnvironment {
     /// calls by name resolves to the system's, never a login shell's.
     public static let systemPath = "/usr/bin:/bin:/usr/sbin:/sbin"
 
-    public static func minimal(for crate: URL, from environment: [String: String]) -> [String: String] {
+    public static func minimal(for crate: URL, from environment: [String: String],
+                               carried: [String: String] = [:]) -> [String: String] {
         var made: [String: String] = [:]
+        // What an installed agent carries, so a verb reads its installation
+        // (U1074); only absolute directories, as install writes them.
+        for (key, value) in carried where value.hasPrefix("/") { made[key] = value }
         for key in passedKeys {
             if let value = environment[key], !value.isEmpty { made[key] = value }
         }
@@ -66,10 +70,14 @@ public struct CrateRunner: Sendable {
 
     public let setup: CrateSetup
     public let environment: [String: String]
+    /// Names and values added to the minimal environment, an agent's own.
+    public let carried: [String: String]
 
-    public init(path: String?, environment: [String: String] = ProcessInfo.processInfo.environment) {
+    public init(path: String?, environment: [String: String] = ProcessInfo.processInfo.environment,
+                carried: [String: String] = [:]) {
         self.setup = CrateSetup.check(path)
         self.environment = environment
+        self.carried = carried
     }
 
     /// The arguments crate is started with for `call`.
@@ -93,7 +101,7 @@ public struct CrateRunner: Sendable {
         let process = Process()
         process.executableURL = crate
         process.arguments = Self.arguments(for: call)
-        process.environment = CrateEnvironment.minimal(for: crate, from: environment)
+        process.environment = CrateEnvironment.minimal(for: crate, from: environment, carried: carried)
         process.standardInput = FileHandle.nullDevice
         let stdout = Pipe()
         let stderr = Pipe()

@@ -72,6 +72,15 @@ def frees_at(now: datetime) -> datetime:
     return noon if local < noon else noon + timedelta(days=1)
 
 
+def window(now: datetime) -> dict[str, str]:
+    """The noon to noon window ``now`` counts against, as the record names it (U1074)."""
+    until = frees_at(now)
+    return {
+        "from": (until - timedelta(days=1)).isoformat(timespec="minutes"),
+        "until": until.isoformat(timespec="minutes"),
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class Ledger:
     """What the ledger holds: the night, its finished firings' spend, and the
@@ -111,7 +120,8 @@ def ledger_path() -> Path:
 def _unreadable(why: str, path: Path) -> CratekitError:
     return refuse(
         provider_gate.NIGHT,
-        f"{why}, so what the night pass has spent tonight cannot be read and it "
+        f"{why}, so what the night pass has spent in this noon to noon budget cannot "
+        f"be read and it "
         f"makes no call",
         remedy=Remedy.REPORT_DEFECT,
         steps=(f"look at {path} and the provider gate's state file beside it",),
@@ -202,7 +212,7 @@ def open_night(budget: int, *, now: datetime, path: Path | None = None) -> Opene
         if moved < 0 and ledger.night == night:
             raise _unreadable(
                 "the provider gate's running total is below the mark an earlier "
-                "firing of tonight left",
+                "firing in this noon to noon window left",
                 target,
             )
         # A MARK OF AN EARLIER NIGHT ABOVE THE TOTAL is dropped at the new
@@ -218,12 +228,12 @@ def open_night(budget: int, *, now: datetime, path: Path | None = None) -> Opene
         raise refuse(
             provider_gate.NIGHT,
             f"the night pass has spent {spent} of the {budget} calls to the streaming "
-            f"provider it may make tonight, [provider] night_calls, counted from every "
-            f"process that reads the gate, so it makes no call until the next night "
-            f"begins at {frees}",
+            f"provider it may make from noon to noon, [provider] night_calls, counted from every "
+            f"process that reads the gate, so it makes no call until the next noon "
+            f"to noon budget begins at {frees}",
             remedy=Remedy.RETRY_LATER,
             steps=(
-                f"the next night's pass runs after {frees}",
+                f"a run after {frees} has the next budget",
                 "or raise [provider] night_calls for every night",
             ),
             origin=_ORIGIN,
@@ -265,4 +275,5 @@ __all__ = [
     "open_night",
     "read",
     "spent_tonight",
+    "window",
 ]
