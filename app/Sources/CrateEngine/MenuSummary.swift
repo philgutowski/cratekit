@@ -278,6 +278,11 @@ extension MenuSummary {
         let total = facts.waiting.values.reduce(0, +)
         guard total > 0 else { return nil }
         let some = count(total, "swipe")
+        // U1080: what holds them now, read live, over the last run's one reason.
+        if let blockers = facts.blockers {
+            if !blockers.isEmpty { return (total, blockedTitle(blockers, some)) }
+            if facts.reason == .rekordboxOpen || facts.reason == .backupStale { return (total, "Review \(some)...") }
+        }
         switch facts.reason {
         case .none:
             return nil
@@ -290,6 +295,34 @@ extension MenuSummary {
         case .unrecognised:
             return (total, "See why \(some) wait...")
         }
+    }
+
+    /// One title naming every blocker, what a person does for each (U1080);
+    /// a code this app does not know asks to see why.
+    /// Backup ages are read off the volume, so an unread age beside a volume
+    /// known away is left to the window's line, keeping the title short.
+    static func blockedTitle(_ blockers: [SwipeBlocker], _ some: String) -> String {
+        let away = blockers.contains(SwipeBlocker(code: "volume_away", known: true))
+        var steps: [String] = []
+        for one in blockers {
+            switch (one.code, one.known) {
+            case ("rekordbox_open", true): steps.append("quit rekordbox")
+            case ("rekordbox_open", false): steps.append("check rekordbox")
+            case ("backup_stale", true): steps.append("back up")
+            case ("backup_stale", false): if !away { steps.append("check backups") }
+            case ("volume_away", true): steps.append("connect the volume")
+            case ("volume_away", false): steps.append("check the volume")
+            default: return "See why \(some) wait..."
+            }
+        }
+        let said = andList(steps)
+        return String(said.prefix(1)).uppercased() + String(said.dropFirst()) + " to apply \(some)..."
+    }
+
+    /// `a`, `a and b`, `a, b and c`.
+    static func andList(_ parts: [String]) -> String {
+        guard parts.count > 1 else { return parts.first ?? "" }
+        return parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
     }
 
     /// The waiting gates as actions, newest first, and those idle past the
