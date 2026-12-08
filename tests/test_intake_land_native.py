@@ -1139,6 +1139,27 @@ def test_a_suffix_the_database_has_no_type_for_is_left_in_staging_and_the_batch_
     assert any("Two.opus" in w["message"] for w in acted["warnings"])
 
 
+def test_a_192_khz_flac_is_planned_as_held_and_left_in_staging_while_the_batch_lands(
+        one_staged, tmp_path):
+    """U1077: in the plan, so the gate and the rehearsal read it; rekordbox exports no
+    FLAC at 192 kHz and Cratekit converts nothing."""
+    cfg = one_staged
+    (tmp_path / "hi").mkdir()
+    _stage(cfg, synth_container(tmp_path / "hi", ".flac", rate=192000), "Master.flac")
+    shown = _shown(_land())
+    assert shown["adds"] == 1 and shown["left in staging"] == 1
+    (held,) = [item for item in shown["items"] if item["action"] == native.UNSUPPORTED]
+    assert "Master.flac" in held["why"] and "192 kHz" in held["why"]
+    acted = _landed_ok()
+    assert _staged_names(cfg) == ["Master.flac"]
+    assert [Path(row[2]).name for row in _landed_rows(cfg)] == ["One.flac"]
+    assert acted["data"]["totals"]["refused"] == 1 and acted["data"]["totals"]["added"] == 1
+    assert any(
+        "Master.flac" in w["message"] and "converts nothing" in w["message"]
+        for w in acted["warnings"]
+    )
+
+
 def test_a_file_whose_tags_resolve_to_no_sub_stays_in_staging_on_the_native_medium_too(
         one_staged, silence, monkeypatch):
     """A row with no route is refused, driven at the check's seam."""

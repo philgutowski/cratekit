@@ -513,6 +513,13 @@ STATE_FILES: tuple[StateFile, ...] = (
         medium=Medium.DIRECTORY,
     ),
     _installation(
+        "acquired_quality", "acquired_quality",
+        "U1077: which stream each downloaded track took, the hi res master or CD quality, and "
+        "the master's rate when it was passed over, one file per job and item beside the queue "
+        "as the backup outcomes are, so the pass that lands the download can say why.",
+        medium=Medium.DIRECTORY,
+    ),
+    _installation(
         "backup_manifest", "backup_manifest.json.gz",
         "What the last file mirror left on the remote, path by path, so a backup sends only "
         "change (U317). INSTALLATION because the library's state folder is mirrored; a record for "

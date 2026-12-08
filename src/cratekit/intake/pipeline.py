@@ -13,6 +13,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Callable
 
+from cratekit.acquire import export_rates
 from cratekit.acquire.adapter import LosslessPolicy, decide_lossless
 from cratekit.acquire.match import MatchResult, Wanted
 from cratekit.core import config, taxonomy, tree_registry
@@ -79,6 +80,17 @@ def ingest_file(
     With none, ``place_files`` reads them itself.
     """
     normalize.from_audio_file(path)
+    # The one file, refused before the splice when rekordbox would not export it (U1077).
+    rate = export_rates.unexportable_rate(path)
+    if rate is not None:
+        raise refuse(
+            "intake-list-unusable",
+            export_rates.held_sentence(
+                path.name, rate, left="it was not added to an intake file"
+            ),
+            origin=("intake.pipeline",),
+            detail={"path": str(path), "sample_rate": rate},
+        )
     placed = ingest.place_files(
         [path],
         cfg=cfg,

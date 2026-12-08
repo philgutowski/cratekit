@@ -49,6 +49,7 @@ KEBAB_LITERALS = {
         'path-unreadable',
         'unavailable-permanent',
         'unavailable-transient',
+        'utf-8',  # 2026-12-08, U1077: the per track quality record's encoding.
     ],
     'acquire/download.py': [
         'cratekit-acquire',

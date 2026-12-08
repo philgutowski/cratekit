@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Mapping, Sequence
 
+from cratekit.acquire import export_rates
 from cratekit.cli.output import digest_of
 from cratekit.core import config, locations, rb_writer, session, tags, tree_registry
 from cratekit.core.cause import CratekitError, Remedy, refuse
@@ -198,6 +199,8 @@ def plan_rows(
             )
         held = _holding(match)
         file_type = file_type_of(target)
+        # Read off the staged file, which is the one that moves (U1077).
+        rate = export_rates.unexportable_rate(source)
         if file_type is None:
             action = UNSUPPORTED
             why = (
@@ -205,6 +208,9 @@ def plan_rows(
                 f"for, so no content row can name it and it was left in staging; "
                 f"convert it, or land it through the xml bridge"
             )
+        elif rate is not None:
+            # In the plan, so the gate and the rehearsal both read it (U1077).
+            action, why = UNSUPPORTED, export_rates.held_sentence(target.name, rate)
         else:
             action, why = (ADD if held is None else PRESENT), ""
         rows.append(

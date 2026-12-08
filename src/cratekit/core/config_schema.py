@@ -168,7 +168,9 @@ class AcquisitionConfig:
     """What acquires, at what quality, under which lossless policy."""
 
     adapter: str = "vendored"
-    quality: str = "lossless"
+    #: ``hi_res``: the master when rekordbox exports its rate, CD quality otherwise,
+    #: never converted (U1077); ``lossless`` is CD quality always, ``lossy`` lossy.
+    quality: str = "hi_res"
     #: None means "the adapter's own default". The adapter owns pacing (KTD20).
     pacing_delay_s: float | None = None
     #: How many acquisitions run at once (R10). One declared value the adapter

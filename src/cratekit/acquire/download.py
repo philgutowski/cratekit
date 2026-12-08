@@ -376,6 +376,11 @@ class _SignalProbe:
             self._observe(exc)
             raise
 
+    def tier_of(self, key: str):
+        """The stream the source chose for ``key`` (U1077), or None when it chooses none."""
+        tier_of = getattr(self._inner, "tier_of", None)
+        return tier_of(key) if callable(tier_of) else None
+
     def _observe(self, exc: BaseException) -> None:
         signal = classify_signal(exc)
         if signal in INERT_SIGNALS:

@@ -190,7 +190,8 @@ KEBAB_LITERALS = {
     'intake/native.py': ['decision-stale', 'internal-error', 'land-native', 'whitelist-violation'],
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/normalize.py': ['intake-list-unusable'],
-    'intake/pipeline.py': ['lossy-refused'],
+    # 2026-12-08, U1077: intake file refuses a file at a rate rekordbox will not export.
+    'intake/pipeline.py': ['intake-list-unusable', 'lossy-refused'],
     'intake/recognize.py': ['intake-recognition-unready'],
     # U166, 2026-10-28: the INBOX / Analyze clear, its engine and its verb.
     'intake/analyzed.py': ['decision-stale', 'inbox-analyzed', 'session-committed-unverified'],
@@ -365,7 +366,8 @@ LITERAL_HOLDERS = {
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/native.py': ['decision-stale', 'internal-error', 'whitelist-violation'],
     'intake/normalize.py': ['intake-list-unusable'],
-    'intake/pipeline.py': ['lossy-refused'],
+    # 2026-12-08, U1077: intake file refuses a file at a rate rekordbox will not export.
+    'intake/pipeline.py': ['intake-list-unusable', 'lossy-refused'],
     'intake/recognize.py': ['intake-recognition-unready'],
     # U166, 2026-10-28: the INBOX / Analyze clear, its engine and its verb.
     'intake/analyzed.py': ['decision-stale', 'session-committed-unverified'],

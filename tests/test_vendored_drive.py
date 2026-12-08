@@ -107,6 +107,12 @@ class ToolSession:
         self.is_pkce = False
         #: Refresh the access token in memory on this track's lookup, as the client does.
         self.refresh_at: str | None = None
+        #: The quality the next stream request asks at, as the client keeps it (U1077).
+        self.audio_quality = "LOSSLESS"
+        #: The rate every hi res master reports, one rekordbox exports (U1077).
+        self.master_rate = 96000
+        #: The quality each stream request was asked at, in order.
+        self.streamed_at: list[str] = []
 
     def _get(self, path: str) -> Response:
         response = self.request_session.request("GET", BASE + path)
@@ -129,7 +135,16 @@ class ToolSession:
             self.access_token = "FAKE-value-3"
             self.expiry_time = datetime(2030, 1, 1)
         self._get(f"tracks/{key}")
-        return SimpleNamespace(audio_quality="LOSSLESS", album=SimpleNamespace(id=f"a{key}"))
+        return SimpleNamespace(
+            audio_quality="LOSSLESS", album=SimpleNamespace(id=f"a{key}"),
+            get_stream=lambda: self.stream(key),
+        )
+
+    def stream(self, key: str) -> Any:
+        """The stream answer at the session's quality: one request (U1077)."""
+        self.streamed_at.append(str(self.audio_quality))
+        self._get(f"tracks/{key}/playbackinfopostpaywall")
+        return SimpleNamespace(sample_rate=self.master_rate, bit_depth=24)
 
     def album(self, album_id: str) -> Any:
         self._get(f"albums/{album_id}")
@@ -151,6 +166,8 @@ class Tool:
         self.token_files: list[tuple[Path, int, int]] = []
         #: Called in the middle of a named track's download.
         self.during: dict[str, Any] = {}
+        #: The per call quality each track's download was asked at (U1077).
+        self.qualities: dict[str, Any] = {}
 
     def settings_class(self) -> type:
         class Settings:
@@ -206,7 +223,10 @@ class Tool:
                 self.path_base = path_base
                 self.fn_logger = fn_logger
 
-            def item(self, *, file_template, media_id, media_type) -> tuple[bool, str]:
+            def item(
+                self, *, file_template, media_id, media_type, quality_audio=None
+            ) -> tuple[bool, str]:
+                tool.qualities[media_id] = quality_audio
                 try:
                     track = self.session.track(media_id)
                     self.session.album(track.album.id)
@@ -359,7 +379,12 @@ def parked(job_id: str) -> dict:
     return failed(drive(resume_argv(job_id)))
 
 
-def test_a_ten_track_job_logs_in_once_and_spends_four_calls_a_track(
+#: Calls a track spends under the default ``hi_res``: the offer, the one stream
+#: request that reads the master's rate (U1077), and the tool's three.
+CALLS_A_TRACK = 5
+
+
+def test_a_ten_track_job_logs_in_once_and_spends_five_calls_a_track(
     cfg, library, tool, provider, keychain, temporary, slept
 ):
     tracks = keys(10)
@@ -370,9 +395,32 @@ def test_a_ten_track_job_logs_in_once_and_spends_four_calls_a_track(
     assert provider.count("users/") == 1
     for key in tracks:
         assert provider.per_track(key) == [
-            f"tracks/{key}", f"tracks/{key}", f"albums/a{key}", f"tracks/{key}/playbackinfo",
+            f"tracks/{key}", f"tracks/{key}/playbackinfopostpaywall", f"tracks/{key}",
+            f"albums/a{key}", f"tracks/{key}/playbackinfo",
         ], key
-    assert len(provider.asked) == 2 + 4 * len(tracks)
+    assert len(provider.asked) == 2 + CALLS_A_TRACK * len(tracks)
+    # The master was read at hi res and, at 96 kHz, taken at hi res.
+    assert tool.session.streamed_at == ["HI_RES_LOSSLESS"] * len(tracks)
+    assert {str(quality) for quality in tool.qualities.values()} == {"HI_RES_LOSSLESS"}
+    # And each choice reached the job's report through the paced pool (U1077).
+    with jobs.open_store() as store:
+        read = acquire_cli.read_download(store, job_of(job_id))
+    assert acquire_cli.quality_sentence(read.quality) == "10 hi res"
+
+
+def test_a_192_khz_master_is_downloaded_at_cd_quality_through_the_drive(
+    cfg, library, tool, provider, keychain, temporary, slept
+):
+    """The one rekordbox cannot export, driven through the verb (U1077)."""
+    tool.session.master_rate = 192000
+    job_id = queued(library, keys(2))
+    resumed(job_id)
+    assert {str(quality) for quality in tool.qualities.values()} == {"LOSSLESS"}
+    with jobs.open_store() as store:
+        read = acquire_cli.read_download(store, job_of(job_id))
+    assert acquire_cli.quality_sentence(read.quality) == (
+        "2 at CD quality because the master was 192 kHz"
+    )
 
 
 def test_every_call_of_the_drive_goes_through_the_gate(cfg, library, tool, provider, stored):
@@ -380,7 +428,7 @@ def test_every_call_of_the_drive_goes_through_the_gate(cfg, library, tool, provi
     job_id = queued(library, keys(3))
     before = provider_gate.spend().calls
     drive(resume_argv(job_id))
-    assert provider_gate.spend().calls - before == len(provider.asked) == 2 + 4 * 3
+    assert provider_gate.spend().calls - before == len(provider.asked) == 2 + CALLS_A_TRACK * 3
 
 
 def test_the_pacing_delay_is_still_taken_before_every_acquisition(
@@ -492,7 +540,7 @@ def test_a_session_withdrawn_mid_drive_parks_and_a_resume_lands_the_rest(
 ):
     tracks = keys(5)
     job_id = queued(library, tracks)
-    provider.withdraw_at = 2 + 4 * 2
+    provider.withdraw_at = 2 + CALLS_A_TRACK * 2
 
     _code, envelope = drive(resume_argv(job_id))
     assert envelope["cause"]["reason"] == "auth-failed", envelope
@@ -556,7 +604,7 @@ def test_a_refresh_before_a_withdrawal_still_reaches_the_keychain(
     """The drive that parks still writes back what the provider gave it."""
     tracks = keys(4)
     tool.session.refresh_at = tracks[0]
-    provider.withdraw_at = 2 + 4 * 2
+    provider.withdraw_at = 2 + CALLS_A_TRACK * 2
     job_id = queued(library, tracks)
     drive(resume_argv(job_id))
     assert job_of(job_id).state is jobs.JobState.BLOCKED
@@ -824,7 +872,7 @@ def test_a_refresh_the_keychain_cannot_take_leaves_a_park_its_own_cause(
 ):
     tracks = keys(4)
     tool.session.refresh_at = tracks[0]
-    provider.withdraw_at = 2 + 4 * 2
+    provider.withdraw_at = 2 + CALLS_A_TRACK * 2
     job_id = queued(library, tracks)
     no_keychain(monkeypatch)
     envelope = resumed(job_id, ExitCode.UPSTREAM_AUTH)

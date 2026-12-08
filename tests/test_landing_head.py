@@ -10,7 +10,9 @@ from pathlib import Path
 import pytest
 
 from cratekit.core import config, tags
+from cratekit.core.cause import CratekitError
 from cratekit.intake import ingest, landing, pipeline
+from tests._containers import synth_container
 from tests.test_landing import cfg as cfg
 from tests.test_landing import silence as silence
 from tests.xml_fixtures import _fresh_xml
@@ -118,6 +120,23 @@ def test_intake_file_names_its_track_from_the_same_head(cfg, silence, tmp_path):
     names = re.findall(rb'<TRACK TrackID="\d+" Name="([^"]*)"', body)
     assert [html.unescape(n.decode()) for n in names] == [HEADED]
     _no_tempo(body)
+
+
+def test_intake_file_refuses_a_192_khz_flac_before_any_intake_file(cfg, tmp_path):
+    """U1077: the one file is refused, naming itself and its rate; nothing is written."""
+    (tmp_path / "hi").mkdir()
+    audio = Path(cfg.library.root) / "Master.flac"
+    shutil.copyfile(synth_container(tmp_path / "hi", ".flac", rate=192000), audio)
+    export = tmp_path / "fresh.xml"
+    export.write_bytes(_fresh_xml())
+    destination = Path(cfg.library.root) / "one_inboxed.xml"
+    with pytest.raises(CratekitError) as caught:
+        pipeline.ingest_file(audio, cfg=cfg, export=export, destination=destination)
+    cause = caught.value.cause
+    assert cause.reason == "intake-list-unusable"
+    assert "Master.flac" in cause.message and "192 kHz" in cause.message
+    assert "not added to an intake file" in cause.message
+    assert not destination.exists()
 
 
 def test_the_lossy_flag_reported_is_the_one_the_name_was_rendered_from(cfg, silence, tmp_path):

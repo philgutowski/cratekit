@@ -44,6 +44,7 @@ from cratekit.core.exit_codes import Remedy
 from cratekit.write import metadata_cli
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle avoidance for typing only
+    from cratekit.acquire.export_rates import StoredRates
     from cratekit.deletion.trash import TrashStatus
     from cratekit.write.numbers import NumbersPlan
 
@@ -202,6 +203,31 @@ def _survey_numbers(cfg: config.Config, declared: taxonomy.Taxonomy) -> NumbersP
         return None
     with rb_writer.read_only_copy(source, cfg=cfg) as db:
         return numbers.plan(db, declared)
+
+
+def _survey_rates(cfg: config.Config) -> StoredRates | None:
+    """The rates the collection's active lossless rows store, off a copy (U1077).
+
+    Off a copy, never the live path, as :func:`_survey_paths` reads. None when
+    there is no database file; one that cannot be opened raises its own refusal.
+    The ROW's rate is read, since rekordbox judges an export by it, not the file.
+    """
+    from cratekit.acquire import export_rates  # lazy: doctor's help loads none of it
+    from cratekit.write import trees
+
+    source = rb_writer.live_db_path(cfg)
+    if not source.is_file():
+        return None
+    with rb_writer.read_only_copy(source, cfg=cfg) as db:
+        return export_rates.survey(
+            (
+                str(getattr(row, "Title", "") or ""),
+                str(getattr(row, "FolderPath", "") or ""),
+                getattr(row, "SampleRate", None),
+            )
+            for row in db.get_content()
+            if not trees.soft_delete_marker(row)
+        )
 
 
 def _probe_trash(path: Path) -> TrashStatus:
@@ -432,6 +458,9 @@ class Probes:
     numbers_survey: Callable[[config.Config, taxonomy.Taxonomy], NumbersPlan | None] = (
         _survey_numbers
     )
+    #: The rates the active lossless rows store, off a copy, or None when there is
+    #: no database file (U1077). Asked as ``path_survey`` is.
+    rate_survey: Callable[[config.Config], StoredRates | None] = _survey_rates
     #: How this copy was installed, read off its PEP 610 record (U159).
     install_origin: Callable[[], InstallOrigin] = _install_origin
     #: The tags a repository publishes, or None when they could not be read.

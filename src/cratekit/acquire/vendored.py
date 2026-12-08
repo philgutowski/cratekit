@@ -19,11 +19,13 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
 from pathlib import Path
-from threading import Event
+from threading import Event, Lock
 from typing import Any
 
-from cratekit.acquire import account_binding, provider_session
+from cratekit.acquire import account_binding, export_rates, provider_session
 from cratekit.acquire.adapter import (
+    CD_QUALITY,
+    HI_RES,
     AdapterAuthFailed,
     AdapterBroken,
     AdapterSettings,
@@ -33,11 +35,13 @@ from cratekit.acquire.adapter import (
     NoFileLanded,
     Offer,
     Remedy,
+    TierChoice,
     TrackRequest,
     TrackSource,
     verify_applied,
 )
 from cratekit.core import binaries, config, provider_gate
+from cratekit.core.cause import CratekitError
 
 #: Cratekit's quality vocabulary to the client's enum VALUE. Pushed every run,
 #: because the tool's factory default is lossy.
@@ -124,6 +128,24 @@ def apply_settings(
 
 _ABSENT = object()
 
+
+def choose_tier(rate: int | None, *, unread: str = "") -> TierChoice:
+    """The stream a hi res run takes for one track, from its master's rate (U1077).
+
+    The master at a rate rekordbox exports; CD quality otherwise, and when the
+    rate could not be read, ``unread`` saying why. Nothing is ever converted.
+    """
+    if rate is not None and export_rates.exportable(rate):
+        return TierChoice(tier=HI_RES, master_rate=rate)
+    if rate is not None:
+        return TierChoice(
+            tier=CD_QUALITY, master_rate=rate,
+            passed_over=f"the master was {export_rates.khz(rate)}",
+        )
+    return TierChoice(
+        tier=CD_QUALITY, passed_over=f"the master's rate could not be read ({unread})"
+    )
+
 #: How to mint a usable session. Only a PKCE session gets lossless audio (R-196).
 REAUTHORISE_HINT = (
     "mint a new one with the vendored downloader's own login command, then record "
@@ -206,6 +228,13 @@ class _VendoredSource:
         #: The refusal this source met (U274). Once refused it is never asked again,
         #: since a second login into a refused session risks a lockout.
         self._refused: AdapterAuthFailed | None = None
+        #: Held across a hi res probe and its download (U1077): the tool's per call
+        #: quality is a write to the one session every fetch shares.
+        self._tier_lock = Lock()
+        #: The stream each hi res fetch chose, by track key (U1077).
+        self._tiers: dict[str, TierChoice] = {}
+        #: The track each offer looked up, so the probe asks for its stream alone (U1077).
+        self._offered: dict[str, Any] = {}
 
     @property
     def settings(self) -> AdapterSettings:
@@ -320,8 +349,44 @@ class _VendoredSource:
                 self._refused = dead
                 raise
             raise
+        if self._settings.quality == HI_RES:
+            self._offered[request.key] = track
         quality = str(getattr(track, "audio_quality", "") or "")
         return Offer(lossless="LOSSLESS" in quality.upper(), detail=quality)
+
+    def tier_of(self, key: str) -> TierChoice | None:
+        """The stream the last fetch of ``key`` chose, or None under ``lossless`` (U1077)."""
+        return self._tiers.get(key)
+
+    def _master_rate(self, key: str) -> tuple[int | None, str]:
+        """The hi res master's rate for one track, or None and why it is unread (U1077).
+
+        One stream request inside the session's pacing, on the track the offer
+        looked up, or a lookup first when none did. A park, a dead session, a
+        rate limit, a refusal of this product's or a code defect propagates; any
+        other failure is the provider not answering, so the track takes CD quality.
+        """
+        from tidalapi.media import Quality  # noqa: PLC0415 - the tool's own dependency
+
+        session = self._session
+        track = self._offered.pop(key, None)
+        previous = session.audio_quality
+        try:
+            session.audio_quality = Quality.hi_res_lossless
+            stream = (track if track is not None else session.track(key)).get_stream()
+        except Exception as exc:
+            self._gate.raise_if_parked()
+            if isinstance(exc, CratekitError) or is_rate_limit(exc):
+                raise
+            raise_if_session_dead(exc)
+            return None, describe_cause(exc)
+        finally:
+            session.audio_quality = previous
+        self._gate.raise_if_parked()
+        rate = getattr(stream, "sample_rate", None)
+        if isinstance(rate, int) and not isinstance(rate, bool) and rate > 0:
+            return rate, ""
+        return None, f"the stream answered with no sample rate ({rate!r})"
 
     def fetch(self, request: TrackRequest, destination: Path) -> Path:
         self._refuse_if_refused()
@@ -330,6 +395,25 @@ class _VendoredSource:
         except AdapterAuthFailed as dead:
             self._refused = dead
             raise
+
+    def _item_at_chosen_tier(
+        self, downloader: Any, request: TrackRequest, asked: Mapping[str, Any]
+    ) -> tuple[bool, object]:
+        """Read the master's rate, choose the stream, and download it (U1077)."""
+        from tidalapi.media import Quality  # noqa: PLC0415 - the tool's own dependency
+
+        self._tiers.pop(request.key, None)
+        rate, unread = self._master_rate(str(request.key))
+        choice = choose_tier(rate, unread=unread)
+        self._tiers[request.key] = choice
+        quality = Quality(QUALITY_BY_POLICY[choice.tier])
+        session = self._session
+        previous = session.audio_quality
+        try:
+            return _item(downloader, {**asked, "quality_audio": quality})
+        finally:
+            # The tool puts its own quality back only when the item returns.
+            session.audio_quality = previous
 
     def _fetch(self, request: TrackRequest, destination: Path) -> Path:
         from cratekit._vendor.downloader.constants import MediaType  # noqa: PLC0415
@@ -357,14 +441,18 @@ class _VendoredSource:
         # What the constructor logged is never this track's cause.
         tool_log.forget()
         observe_session(downloader, tool_log)
-        try:
-            ok, landed = downloader.item(
-                file_template=STAGING_TEMPLATE, media_id=str(request.key),
-                media_type=MediaType.TRACK,
-            )
-        except Exception as exc:
-            raise_if_session_dead(exc)
-            raise
+        asked: dict[str, Any] = {
+            "file_template": STAGING_TEMPLATE, "media_id": str(request.key),
+            "media_type": MediaType.TRACK,
+        }
+        if self._settings.quality == HI_RES:
+            # The probe and the download under one hold, so no other fetch's quality
+            # stands on the session between them (U1077).
+            with self._tier_lock:
+                ok, landed = self._item_at_chosen_tier(downloader, request, asked)
+        else:
+            # Any other policy calls the tool exactly as before U1077.
+            ok, landed = _item(downloader, asked)
         # Asked again after the tool returns, so a swallowed trip parks (R-705).
         self._gate.raise_if_parked()
         # THE SWALLOWED ERROR is judged as if it escaped, on a failed item, for
@@ -379,6 +467,15 @@ class _VendoredSource:
             policy=self._settings.lossless_policy,
             cause=cause,
         )
+
+
+def _item(downloader: Any, asked: Mapping[str, Any]) -> tuple[bool, object]:
+    """One call of the tool's ``item``, a dead session raised as one."""
+    try:
+        return downloader.item(**asked)
+    except Exception as exc:
+        raise_if_session_dead(exc)
+        raise
 
 
 def _vendored_downloader() -> Any:  # pragma: no cover - needs the vendored tree's deps
