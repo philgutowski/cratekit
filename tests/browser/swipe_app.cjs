@@ -125,9 +125,9 @@ class Fake {
     this.paths = (this.paths || []).concat(url.pathname);
     if (this.offline) return route.abort("internetdisconnected");
     // U1079: the Mac answering every route with a refusal, by its status.
-    if (this.refuse && url.pathname.startsWith("/api/")) {
-      return route.fulfill({ status: this.refuse, contentType: "application/json",
-        body: JSON.stringify({ error: { code: "refused", message: `Refused for the test (${this.refuse}).` } }) });
+    if (this.refuseAll && url.pathname.startsWith("/api/")) {
+      return route.fulfill({ status: this.refuseAll, contentType: "application/json",
+        body: JSON.stringify({ error: { code: "refused", message: `Refused for the test (${this.refuseAll}).` } }) });
     }
     if (!url.pathname.startsWith("/api/")) {
       const file = path.join(WEB, url.pathname === "/" ? "index.html" : url.pathname.slice(1));
@@ -1350,11 +1350,11 @@ const scenarios = {
     const fake = new Fake();
     const page = await open(browser, fake, { origin: SECURE });
     await controlled(page);
-    fake.refuse = 503;
+    fake.refuseAll = 503;
     await page.click("#start-button");
     await page.waitForFunction(() => /Refused for the test \(503\)/.test(document.querySelector("#deck-error").textContent));
     assert.equal(await page.$eval("#reach-banner", (el) => el.hidden), true, "a 503 is not the banner");
-    fake.refuse = 401;
+    fake.refuseAll = 401;
     await page.reload();
     await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "pair"
       || document.querySelector("#app").dataset.screen === "start");
