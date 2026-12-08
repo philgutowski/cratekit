@@ -23,7 +23,7 @@ final class SwipeModel: ObservableObject {
     }
 
     /// The service and the phones, as the menu's summary reads them.
-    var facts: PhoneFacts { PhoneFacts(service: state.service, phones: state.phones) }
+    var facts: PhoneFacts { PhoneFacts(service: state.service, phones: state.phones, tailnet: state.tailnet) }
 
     func refresh() async { state = await panel.refresh() }
     func install() async { state = await panel.install() }

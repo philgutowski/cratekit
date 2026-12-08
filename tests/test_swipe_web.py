@@ -304,6 +304,8 @@ def test_the_scenarios_cover_the_brief() -> None:
         "auto_approve_closed_midflight", "auto_approve_overlapping_reads",
         # U1058: several phones on one library, two browser contexts against one Mac.
         "several_phones",
+        # U1079: the phone cannot reach the Mac.
+        "reach_banner", "reach_refused", "reach_nothing_unsent",
     }
 
 
@@ -522,3 +524,27 @@ def test_the_heart_reads_the_deals_favourite_and_the_cache_moved_for_u1063() -> 
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 18
+
+
+def test_no_answer_from_the_mac_shows_the_tailscale_banner_and_the_cache_moved_for_u1079() -> None:
+    """U1079: the one fetch point says whether the Mac answered; only no answer at all
+    shows the banner, with this phone's answers waiting and the Tailscale step.
+
+    The behaviour is held by the browser scenarios ``reach_banner``, ``reach_refused``
+    and ``reach_nothing_unsent``.
+    """
+    api = (WEB / "api.js").read_text(encoding="utf-8")
+    failed = api.index('throw new ApiError(0, "network"')
+    assert api.rindex("reached(false);", 0, failed) > api.index("} catch (error) {")
+    assert api.index("reached(true);") < api.index("if (response.status === 401)")
+    app = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "api.onReach(" in app and "outbox.pending().length" in app
+    assert "Open the Tailscale app on this phone and tap Connect" in app
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert 'id="reach-banner"' in html and html.index('id="reach-banner"') < html.index('id="screen-pair"')
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    assert '#app[data-screen="pair"] .reach-banner' in css, "never over pairing"
+    assert "REACH_AGAIN_MS" in app and 'addEventListener("visibilitychange"' in app
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
+    assert version >= 21

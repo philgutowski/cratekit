@@ -103,6 +103,11 @@ the Mac may deal them again at once from any source (U1027). The list is kept
 in memory only, and sent again until a deal reply comes: a release lost to a
 reload leaves those rows held fourteen days, as before.
 
+No answer (U1079): a request that gets no answer at all, status 0, shows the
+phone a banner saying it cannot reach the Mac, with its answers waiting to send
+and the step to reconnect Tailscale; any reply, a refusal included, takes it
+away. A refusal keeps its own words.
+
 Offline (U996): nothing is sent while the browser says it is offline, so an
 answer given then stays unsent and undoable. The phone carries a pack of
 dealt tracks with their clip and cover bytes, 100 unless the phone's setting
