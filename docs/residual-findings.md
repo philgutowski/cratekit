@@ -3962,3 +3962,87 @@ later, on the deck, with the step.
 
 **Closes when:** Sift reads the Mac once at opening without the automatic
 Approve, or Phillip says the tap is fine. Ledger only.
+
+---
+
+## R-2547. Under hi_res the vendored adapter downloads one track at a time, whatever acquisition.concurrency says
+
+**Found:** at review round one of #1393, U1077, 2026-12-08.
+
+**The mechanism.** `_VendoredSource` holds `_tier_lock` across the probe of the master's rate and the download, since the tool's per call `quality_audio` writes the quality of the one session every fetch shares (`acquire/vendored.py`, `_item_at_chosen_tier`). Under `hi_res`, the default, the paced pool's workers therefore download one at a time.
+
+**Measured cost.** The round one review drove `acquire_concurrently` with concurrency 3 over six fake tracks of 0.3 s each: `lossless` peaked at 3 at once (0.70 s), `hi_res` at 1 (1.81 s). Throughput only; a download job claims one item at a time today, so the product's own path was already serial. `docs/GUIDE.md` and `docs/adapters.md` say so.
+
+**Closes when:** the stream is chosen without writing the shared session (a session per worker, or the tool asked for the stream at a quality passed to the call alone), and a test drives three hi res downloads at once to three distinct qualities. Ledger only.
+
+---
+
+## R-2548. A stream answer naming no sample rate reads as 44.1 kHz, so the hi res master is taken and recorded as hi res
+
+**Found:** at review round one of #1393, U1077, 2026-12-08.
+
+**The mechanism.** tidalapi's `Stream.parse` fills `sample_rate` with 44100 when the provider's `playbackinfopostpaywall` answer has no `sampleRate` (its own comment says the field is absent for some quality modes). `_VendoredSource._master_rate` cannot tell that default from a real 44.1 kHz, so `choose_tier` takes HI_RES_LOSSLESS and the record says `hi res`.
+
+**Measured cost.** Driven with the installed client's own parser and no `sampleRate` in the answer: the choice was `hi_res` at 44100. If the master was 192 kHz it lands at 192 kHz and `intake land` converts it to 96 kHz as the last resort, so the library stays exportable, but a conversion happened where CD quality was there to take, and the run's report counted it hi res. Whether the live provider omits the field for HI_RES_LOSSLESS is unmeasured (it needs the live API).
+
+**Closes when:** the probe reads the rate off the stream's manifest (`get_stream_manifest().sample_rate`, from the DASH answer) or the raw JSON, treats an absent rate as unread and takes CD quality, with a test over the real parser. Ledger only; the attended sitting that proves U1077 reads the answer once.
+
+---
+
+## R-2549. A landing conversion keeps the file's container rather than writing 24 bit FLAC, and an ALAC file is held rather than converted
+
+**Found:** in the build of #1393, U1077, 2026-12-08.
+
+**The mechanism.** The brief says a file with no other copy is resampled "to 24 bit FLAC". `intake/convert.py` keeps the container instead (FLAC stays FLAC, WAV stays WAV, AIFF stays AIFF, each 24 bit), so the tag block, a WAV's RIFF INFO list and an AIFF's text chunks are carried whole and read back; moving a WAV's ID3 frames or INFO list into Vorbis comments would translate tags, which the brief's "keeps every tag" forbids losing. An ALAC `.m4a` is not converted at all and is held with "convert it to 44.1, 48 or 96 kHz by hand".
+
+**Measured cost.** A converted WAV or AIFF is larger than the same audio in FLAC would be. A hand dropped hi res ALAC file does not land until converted by hand; Bandcamp downloads take FLAC first, so the only producer measured is a hand drop.
+
+**Closes when:** Phillip rules: keep the container (the conservative call taken here), or write FLAC with a tag translation tested over every frame and atom kind, and convert ALAC the same way. Ledger only.
+
+---
+
+## R-2550. intake land --rehearse converts a staged file in live staging, before its witness
+
+**Found:** at review round two of #1393, U1077, 2026-12-08.
+
+**The mechanism.** The conversion runs in `intake land` before the plan, in every mode, so the rehearsal and the live landing plan the same converted file and their digests agree. A `--rehearse` run therefore resamples the staged file in place and moves its original to `converted originals`, before `_rehearse_native` takes its witness of the staging folder, which sees the folder as converted.
+
+**Measured cost.** None to the library or the database, which the rehearsal still does not write. A person reading "a rehearsal changes nothing live" from an older note would be told something false; the `--rehearse` help and `docs/GUIDE.md` now say the conversion happens. The tail already rewrites staged files (tags, names) before a landing, so this is the same class of write.
+
+**Closes when:** the conversion becomes a tail step of its own before the rehearsal (its own verb, record and report line), if Phillip wants a rehearsal that touches nothing in staging. Ledger only.
+
+---
+
+## R-2551. A lossless file whose rate mutagen cannot read, an RF64 WAV among them, is held at landing as unread
+
+**Found:** at review round two of #1393, U1077, 2026-12-08.
+
+**The mechanism.** `export_rates.held_rate` holds a FLAC, WAV, AIFF or ALAC file whose sample rate mutagen cannot read, as the brief says ("a file that cannot be probed ... refuses its landing"). mutagen raises on an RF64 WAV (`ffmpeg -rf64 always`), so such a file is held with "has a sample rate that could not be read" and is not converted.
+
+**Measured cost.** Eight other candidates were driven and none was wrongly held (AIFF-C sowt and fl32, float WAV, six channel WAV, ALAC at 44.1 and 192, FLAC 96, AIFF 24). Whether rekordbox plays or exports RF64 is unmeasured; no source of RF64 in this workflow was found.
+
+**Closes when:** the probe falls back to ffprobe for a file mutagen cannot read, with an RF64 fixture. Ledger only.
+
+---
+
+## R-2552. Guards of U1077 that killed nothing on the reviews' subsets or the table
+
+**Found:** at the reviews and the mutation table of #1393, U1077, 2026-12-08.
+
+**The mechanism.** These guards survived a mutation on a review's subset of touched test files, or are not exercised by any test, and were not measured by the table at its 25 row cap: the per source `_tier_lock` in `acquire/vendored.py` (single threaded tests cannot see it), `landing.conversion_lock` (a second holder in the same process is not refused by a per process lock), `_copy_withheld` in doctor's `library.sample_rates`, the `OSError` branch of `acquire/cli.read_quality`, `_tiers.pop` before a probe, the bridge gate's `shown_converted`, and the native applied run's conversion warnings (the first act converts, so the applied act has none to say). The table's C3 (`LENGTH_TOLERANCE_S` widened to a tenth of a second) read zero; a test added after the pass, a conversion fifty milliseconds short, kills it when applied by hand, not re-measured by the driver.
+
+**Measured cost.** None driven: each guard sits beside a measured one or under a path the product reaches single threaded. A regression in one of them would pass the suite.
+
+**Closes when:** each has a test that fails without it: two processes holding the conversion lock, two threads probing at two qualities, the bridge gate's screen read for its conversion warning, an unreadable record file. Ledger only.
+
+---
+
+## R-2553. doctor's library.sample_rates reads every .m4a row as ALAC, so an AAC row at an odd rate would be named
+
+**Found:** at review round one of #1393, U1077, 2026-12-08.
+
+**The mechanism.** A collection row records its path and `SampleRate` but not its codec, so `export_rates.survey` holds every `.m4a` row to the lossless list, while a landing reads the codec off the file and holds an `.m4a` only when it is ALAC.
+
+**Measured cost.** An AAC `.m4a` row stored below 44.1 kHz (or at 88.2 kHz and above) would be named by doctor though rekordbox may export it. No such row was measured; AAC at those rates is rare. The line is INFO and stops nothing; `docs/GUIDE.md` says an `.m4a` row is read as ALAC.
+
+**Closes when:** the survey reads the row's file codec where the file resolves, or rekordbox's own `FileType` and bit rate tell ALAC from AAC. Ledger only.
