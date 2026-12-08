@@ -4194,3 +4194,54 @@ walk, so a new string there is not held to the vocabulary.
 
 **Closes when:** the window's appended lines are built in the engine as one
 list per section and the walk reads that list. Ledger only.
+
+---
+
+## R-2563. A killed backup driver holds Back up now, the swipe review and Sync as a backup running, with no step from the app
+
+**Found:** at the review of #1407, U1081, 2026-12-08.
+
+**The mechanism.** The app reads a backup as running whenever the glance's
+`jobs_running` names `backup.run` (`BackupAvailability.of`, `libraryLine`,
+`SwipeReviewOutcome.held`). A `crate backup run --job` driver killed mid item
+leaves its job `running`, and the glance reads it so until something
+reconciles it (R-2083). Back up now then reads `Backing up...`, the menu's
+Library line says a backup is running, and the review says `A backup is
+running`, with no step named in the app. Sync and the app's own apply were
+held the same way before this unit.
+
+**Measured cost.** Driven by the review with a real `backup run --job` child
+killed by SIGKILL over a sleeping rclone stand in: the job stayed `running`,
+the glance listed it, and the app's queue call returned `running`, so the app
+followed it as under way. A person is told a backup runs when none does, and
+cannot start one from the app until `crate job show` or `crate backup run
+--job` reconciles the job. The brief requires the button disabled while the
+glance names a running backup, so the fix lies in R-2083's reconciliation.
+
+**Closes when:** the glance reconciles a dead driver's job before naming it
+running (R-2083), or the app offers the job's drive line, which the driver
+lock makes safe, when a backup it reads as running has had no progress for a
+set time. Ledger only: it widens R-2083, which owns the cause.
+
+---
+
+## R-2564. A swipe apply answered in the gate window and a backup running do not hold each other, in the app or at the verb
+
+**Found:** at the review of #1407, U1081, 2026-12-08.
+
+**The mechanism.** Back up now holds against the app's own apply and the
+review (`BackupHolds`), but the gate window's Apply on a `swipe.apply` run,
+which writes the live database, checks no running job and no backup, and
+neither `crate swipe apply` nor `crate backup run` checks for the other the
+way `sync_land.preflight` checks for a backup driver. A database snapshot
+could be taken while an apply writes the live database, the kind of copy the
+backup verb already refuses to take while rekordbox runs. A phone's Approve
+starting an apply during a manual backup is the same gap.
+
+**Measured cost.** Not driven: reachability and cost are unmeasured. It needs
+both backups fresh, a review brought to its gate, and Apply clicked while a
+backup started from the app or the terminal runs.
+
+**Closes when:** the swipe apply refuses while a backup job is running and the
+backup's database portion refuses while a database write holds its lock, or
+the gate window holds Apply while a backup runs. Ledger only until driven.
