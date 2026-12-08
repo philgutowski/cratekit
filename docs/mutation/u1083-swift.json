@@ -1,0 +1,168 @@
+{
+ "head": "e1f3d7828f33720cf32c1f15a81ab376c794a270",
+ "baseline_failing": [],
+ "collected": 231,
+ "after_restore_failing": [],
+ "rows": [
+  {
+   "id": "NULL_CONTROL",
+   "status": "survived",
+   "kills": 0,
+   "killed_by": [],
+   "ran": 231,
+   "description": "a comment added, a semantically empty change",
+   "file": "app/Sources/CrateEngine/PlainWords.swift",
+   "seconds": 13
+  },
+  {
+   "id": "W1_apply_label",
+   "status": "killed",
+   "kills": 4,
+   "killed_by": [
+    "GateSummaryTests.testTheSummaryLeavesWhatIsAnsweredAndSentAsItWas",
+    "PlainWordsTests.testEachOptionIsLabelledAndWhatIsSentStaysTheOption",
+    "PlainWordsTests.testTheConfirmSaysTheActAndWhatHappensAndNoIdOrDigest",
+    "SwipeStuckTests.testAStaleDigestTapOnTheSwipeGateRefusesAndReloads"
+   ],
+   "ran": 231,
+   "description": "PlainWords.label: apply keeps its own word, Apply, not the phone's Approve",
+   "file": "app/Sources/CrateEngine/PlainWords.swift",
+   "seconds": 13
+  },
+  {
+   "id": "W2_confirm_says_it_writes",
+   "status": "killed",
+   "kills": 4,
+   "killed_by": [
+    "GateSummaryTests.testTheSummaryLeavesWhatIsAnsweredAndSentAsItWas",
+    "GateTests.testAnExplicitGateNeedsTheConfirmation",
+    "PlainWordsTests.testTheConfirmSaysTheActAndWhatHappensAndNoIdOrDigest",
+    "SwipeStuckTests.testAStaleDigestTapOnTheSwipeGateRefusesAndReloads"
+   ],
+   "ran": 231,
+   "description": "GateScreen.confirmation: a gate that writes the database no longer says it changes the rekordbox library",
+   "file": "app/Sources/CrateEngine/GateScreen.swift",
+   "seconds": 13
+  },
+  {
+   "id": "W3_revoke_cancel_runs_nothing",
+   "status": "killed",
+   "kills": 1,
+   "killed_by": [
+    "PlainWordsTests.testRevokeRunsNothingUntilTheConfirmsRevoke"
+   ],
+   "ran": 231,
+   "description": "SwipePanel.revoke: the confirm is asked and its answer ignored, so Cancel revokes",
+   "file": "app/Sources/CrateEngine/SwipePanel.swift",
+   "seconds": 13
+  },
+  {
+   "id": "W4_revoke_unread_count",
+   "status": "killed",
+   "kills": 2,
+   "killed_by": [
+    "CrateRunnerTests.testAnEnvelopeOnStdoutIsDecoded",
+    "PlainWordsTests.testRevokeRunsNothingUntilTheConfirmsRevoke"
+   ],
+   "ran": 231,
+   "description": "RevokeQuestion: a count that could not be read is said as no swipes waiting",
+   "file": "app/Sources/CrateEngine/Phones.swift",
+   "seconds": 14
+  },
+  {
+   "id": "W5_gate_run_id_kept",
+   "status": "killed",
+   "kills": 3,
+   "killed_by": [
+    "MenuSummaryTests.testTheWindowHoldsEveryLineTheOldMenuShowed",
+    "PlainWordsTests.testEveryFixtureIsPlainOutsideDetailsAndKeepsEveryIdUnderIt",
+    "StatusTests.testTheMenuListsEachSourceInOrder"
+   ],
+   "ran": 231,
+   "description": "StatusMenu.gateLine: an approval's run id is dropped from Details rather than moved there",
+   "file": "app/Sources/CrateEngine/StatusReading.swift",
+   "seconds": 16
+  },
+  {
+   "id": "W6_phone_unread_not_unpaired",
+   "status": "killed",
+   "kills": 3,
+   "killed_by": [
+    "PlainWordsTests.testTheSwipesAreNamedByThePhonesLabelOrItsIdSaidAsSuch",
+    "StatusFixtureTests.testTheSwipesWaitingFixtureSaysWhatWaitsWhyAndTheLastApply",
+    "StatusTests.testSwipeFactsShowEachPhoneWhyTheyWaitAndTheLastApply"
+   ],
+   "ran": 231,
+   "description": "StatusMenu.phoneName: a phones list not read yet reads as a phone no longer paired",
+   "file": "app/Sources/CrateEngine/StatusReading.swift",
+   "seconds": 14
+  },
+  {
+   "id": "W7_is_plain_engine_words",
+   "status": "killed",
+   "kills": 1,
+   "killed_by": [
+    "PlainWordsTests.testTheWordsTheMenuForbidsAreCaught"
+   ],
+   "ran": 231,
+   "description": "PlainWords.isPlain: the engine's own words (gate, run, digest, verb, actor, acknowledgment, answers) pass",
+   "file": "app/Sources/CrateEngine/PlainWords.swift",
+   "seconds": 15
+  },
+  {
+   "id": "W8_refused_answer_says_done",
+   "status": "killed",
+   "kills": 1,
+   "killed_by": [
+    "PlainWordsTests.testAnAnswerOpensWithAPlainSentenceAndKeepsTheEnvelopeForDetails"
+   ],
+   "ran": 231,
+   "description": "GateResult.opening: an answer the engine refused opens with Done.",
+   "file": "app/Sources/CrateEngine/GateSummary.swift",
+   "seconds": 15
+  },
+  {
+   "id": "W9_too_old_said",
+   "status": "killed",
+   "kills": 1,
+   "killed_by": [
+    "PlainWordsTests.testTheBackupCheckSaysConfirmedAndTheAgesInTheLibrarysWords"
+   ],
+   "ran": 231,
+   "description": "AcknowledgmentOutcome.lines: a refusal over a backup five days old is said as could not be checked",
+   "file": "app/Sources/CrateEngine/GateSession.swift",
+   "seconds": 12
+  }
+ ],
+ "second_head": {
+  "head": "22d41ca8c6521a6f41e99b2c90079cf7ece989b7",
+  "baseline_failing": [],
+  "collected": 249,
+  "rows": [
+   {
+    "id": "NULL_CONTROL",
+    "status": "survived",
+    "kills": 0,
+    "killed_by": [],
+    "ran": 249,
+    "description": "a comment added, a semantically empty change",
+    "file": "app/Sources/CrateEngine/PlainWords.swift",
+    "seconds": 13
+   },
+   {
+    "id": "W10_no_answer_says_the_plan",
+    "status": "killed",
+    "kills": 2,
+    "killed_by": [
+     "GateTests.testAnExplicitGateNeedsTheConfirmation",
+     "PlainWordsTests.testTheConfirmSaysTheActAndWhatHappensAndNoIdOrDigest"
+    ],
+    "ran": 249,
+    "description": "GateScreen.confirmation: a no answer says the plan's sentence, round one's defect, over an answer that writes nothing this approval plans",
+    "file": "app/Sources/CrateEngine/GateScreen.swift",
+    "seconds": 13
+   }
+  ],
+  "after_restore_failing": []
+ }
+}

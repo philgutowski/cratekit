@@ -73,3 +73,10 @@ description = "AcknowledgmentOutcome.lines: a refusal over a backup five days ol
 file = "app/Sources/CrateEngine/GateSession.swift"
 old = '''            let said = ages.contains(where: \.tooOld)'''
 new = '''            let said = !ages.contains(where: \.tooOld)'''
+
+[[rows]]
+id = "W10_no_answer_says_the_plan"
+description = "GateScreen.confirmation: a no answer says the plan's sentence, round one's defect, over an answer that writes nothing this approval plans"
+file = "app/Sources/CrateEngine/GateScreen.swift"
+old = '''            return GateConfirmation(title: "\(act) \(what)?", message: Self.noAnswerWords, button: act)'''
+new = '''            return GateConfirmation(title: "\(act) \(what)?", message: summary?.headline.first ?? "This approval.", button: act)'''
