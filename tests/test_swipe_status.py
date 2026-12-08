@@ -47,11 +47,12 @@ def ran(held, outcome: str, reason: str = "") -> None:
 
 
 def facts(held, *, on: bool = True):
-    return status.facts(held.conn, on=on)
+    return status.facts(held.conn, on=on, holding=list)
 
 
 def test_no_answers_and_no_apply_read_quiet(held):
-    assert facts(held) == status.quiet() == {"waiting": {}, "last_apply": None, "reason": "none"}
+    assert facts(held) == status.quiet() == {
+        "waiting": {}, "last_apply": None, "reason": "none", "blockers": []}
 
 
 def test_a_like_a_skip_and_an_undo_wait_for_nothing(held):

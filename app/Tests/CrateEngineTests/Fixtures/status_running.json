@@ -50,6 +50,7 @@
         "night": null,
         "rekordbox": "open",
         "swipe": {
+          "blockers": [],
           "last_apply": null,
           "reason": "none",
           "waiting": {}

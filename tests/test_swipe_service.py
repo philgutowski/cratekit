@@ -725,9 +725,13 @@ def _tables(cfg):
         return {name: held.conn.execute(f"SELECT * FROM {name}").fetchall() for name in names}  # noqa: S608
 
 
-def test_the_status_reads_this_phones_count_and_the_last_runs_reason(served):
-    from cratekit.swipe import auto_apply
+def test_the_status_reads_this_phones_count_and_the_last_runs_reason(served, monkeypatch):
+    from cratekit.swipe import auto_apply, status
 
+    # U1080: the live blockers, read by status.blockers for the served library.
+    held_by = [{"code": "rekordbox_open", "known": True}]
+    asked = []
+    monkeypatch.setattr(status, "blockers", lambda cfg, **_: asked.append(cfg) or held_by)
     mine, token = _pair(served, "mine")
     theirs, other = _pair(served, "theirs")
     assert _post(served, f"{API}/answers", _batch(_answer(mine, "a", "dislike")), token).status == 200
@@ -737,7 +741,8 @@ def test_the_status_reads_this_phones_count_and_the_last_runs_reason(served):
     reply = _get(served, f"{API}/status", token)
     assert reply.status == 200
     assert reply.json() == {"version": 1, "reason": "needs_person", "last_apply": None, "waiting": 1,
-                            "applying": False}
+                            "applying": False, "blockers": held_by}
+    assert asked and asked[0] is served.cfg
     assert _get(served, f"{API}/status", other).json()["waiting"] == 2
     served.runner = auto_apply.Runner(served.cfg, lambda _cfg: None)
     with store.open_store(served.cfg) as held:
@@ -879,7 +884,7 @@ def test_the_shares_say_this_phone_and_all_phones_and_a_revoked_phone_holds_noth
     assert _get(served, f"{API}/shares", token).json()["phones"] == {"waiting": 2, "applied": 1, "held": 1}
     # The status reply is as it was: the shares are a route of their own.
     assert set(_get(served, f"{API}/status", token).json()) == {
-        "version", "reason", "last_apply", "waiting", "applying"}
+        "version", "reason", "last_apply", "waiting", "applying", "blockers"}
 
 
 def test_phones_lists_the_tracks_each_phone_holds(library):  # noqa: F811

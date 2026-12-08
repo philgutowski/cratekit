@@ -1310,6 +1310,63 @@ const scenarios = {
     return page;
   },
 
+  async mac_blockers(browser) {
+    // U1080: every blocker the Mac reads live is named together; one alone keeps
+    // its own words; none, with answers waiting on a person, says so beside the
+    // Approve; an older Mac with no list keeps the reason's line.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    const line = (text) => page.waitForFunction((t) => document.querySelector("#mac-status").textContent === t, text)
+      .catch(async (error) => { throw new Error(`${error.message}: the line read "${await statusText(page)}"`); });
+    const known = (code) => ({ code, known: true });
+    fake.status = { reason: "backup_stale", waiting: 3, last_apply: null, applying: false,
+      blockers: [known("rekordbox_open"), known("backup_stale")] };
+    fake.approval = { waiting: false, digest: null, counts: { remove: 0, favourite: 0, genres: 0, vocals: 0 } };
+    await swipe(page, "like");
+    await send(page);
+    await line("3 answers waiting until rekordbox is closed and a fresh backup");
+    assert.equal(await page.$eval("#mac-status", (el) => el.dataset.waiting), "true");
+    // Only the backup: today's words.
+    fake.status = { ...fake.status, waiting: 1, blockers: [known("backup_stale")] };
+    await swipe(page, "like");
+    await send(page);
+    await line("1 answer waiting for a fresh backup");
+    // A check the Mac could not read is named, never read as clear.
+    fake.status = { ...fake.status, reason: "none", waiting: 2, blockers: [{ code: "backup_stale", known: false }] };
+    await swipe(page, "like");
+    await send(page);
+    await line("2 answers waiting until the Mac can read its backup ages");
+    assert.equal(await page.$eval("#mac-status", (el) => el.dataset.waiting), "true", "a live blocker under reason none still waits");
+    // Rekordbox open beside the volume away and its unread ages, in the Mac's order.
+    fake.status = { ...fake.status, waiting: 2, blockers: [known("rekordbox_open"),
+      { code: "backup_stale", known: false }, known("volume_away")] };
+    await swipe(page, "like");
+    await send(page);
+    await line("2 answers waiting until rekordbox is closed, the Mac can read its backup ages and the library volume is back");
+    // A code this phone does not know is never said as clear.
+    fake.status = { ...fake.status, blockers: [known("lid_closed")] };
+    await swipe(page, "like");
+    await send(page);
+    await line("2 answers waiting on the Mac");
+    // Nothing in the way, genres waiting on a person: the Approve, nothing claimed to block.
+    fake.status = { reason: "needs_person", waiting: 2, last_apply: null, applying: false, blockers: [] };
+    fake.approval = { waiting: true, digest: "d1", counts: { remove: 0, favourite: 0, genres: 2, vocals: 0 } };
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForFunction(() => !document.querySelector("#approval").hidden);
+    await line("Nothing in the way: 2 answers waiting for your OK");
+    // An older Mac sends no list: the reason's line, unchanged.
+    fake.status = { reason: "rekordbox_open", waiting: 3, last_apply: null, applying: false };
+    await swipe(page, "like");
+    await send(page);
+    await line("3 answers waiting until rekordbox is closed");
+    await shot(page, "mac-blockers");
+    return page;
+  },
+
   async phone_approval(browser) {
     // U1010: while answers wait for a person, the counts and one Approve, bound to
     // the digest the counts came with; a changed plan shows its new counts. Since

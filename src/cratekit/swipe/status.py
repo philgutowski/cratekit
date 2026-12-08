@@ -18,6 +18,10 @@ holds, so the two never read differently.
   run kept as off, only a vocals answer or a genre waiting) or the last run
   waited for anything else. It is the reason the last run recorded, never a
   probe of the Mac now: it lifts at the next sync, as the wait does.
+* ``blockers`` is what holds them right now (U1080), read live at the status
+  read while answers wait: :func:`blockers`, every check of the apply's gate
+  that would refuse, each ``{code, known}``, ``known`` false where the check
+  could not read its facts, which is never clear. Empty when nothing waits.
 
 :func:`shares` is each phone's answers waiting and applied and the tracks it
 holds in a deal it has not answered, and all phones' together (U1058), which
@@ -33,12 +37,13 @@ Layer: modules.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterable, Mapping
-from datetime import datetime
+from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from cratekit.core import config
+from cratekit.core import config, session
+from cratekit.core.cause import CratekitError
 from cratekit.swipe import answers, deck, store
 
 #: The waiting reasons, the stable codes the glance and the phone read.
@@ -47,6 +52,14 @@ REKORDBOX_OPEN = "rekordbox_open"
 BACKUP_STALE = "backup_stale"
 NEEDS_PERSON = "needs_person"
 REASONS: tuple[str, ...] = (NONE, REKORDBOX_OPEN, BACKUP_STALE, NEEDS_PERSON)
+
+#: A blocker beside the two reasons above (U1080): the library volume away.
+VOLUME_AWAY = "volume_away"
+#: What :func:`blockers` names, in the order it lists them.
+BLOCKERS: tuple[str, ...] = (REKORDBOX_OPEN, BACKUP_STALE, VOLUME_AWAY)
+#: The volume refusals of ``session.assert_backup_record_reachable`` that
+#: know the volume is away; any other refusal there could not tell.
+_VOLUME_REFUSALS: frozenset[str] = frozenset({"library-volume-unmounted", "library-volume-mismatch"})
 
 #: The answers an applier settles, U994's list, spelled in the store's text.
 _COUNTED: tuple[str, ...] = tuple(
@@ -139,8 +152,52 @@ def reason(kinds: Iterable[str], last: tuple[str, str] | None, *, on: bool) -> s
     return _BY_RUN_REASON.get(last[1], NEEDS_PERSON)
 
 
-def facts(conn: sqlite3.Connection, *, on: bool) -> dict[str, Any]:
-    """``{waiting, last_apply, reason}`` off one connection to the answers store."""
+def blockers(
+    cfg: config.Config, *, now: datetime | None = None, lister: session.ProcessLister | None = None,
+) -> list[dict[str, Any]]:
+    """Every check of the apply's gate that would refuse now, each ``{code, known}`` (U1080).
+
+    The gate's own functions, unchanged and only asked, through ``core.session``:
+    rekordbox and its agent by ``rekordbox_processes_running``, the shared
+    process list and the scan the write handle's probe falls back to, as the
+    glance's ``rekordbox`` reads it; the volume by
+    ``assert_backup_record_reachable``, which every acknowledgment asks first;
+    the backup ages by ``stale_portions``, the ages rule
+    the app and a phone mint by. Each is asked whatever the others answer, so a
+    second blocker is never hidden behind the first. Anything a check raises
+    makes its blocker ``known`` false, never clear, and the ages are not read
+    off a volume that check did not establish. Reads only, and loads none of
+    the modules ``crate status`` keeps out (U1004). ``now`` and ``lister`` are the clock and the process table
+    to read, the glance's own when it asks.
+    """
+    held: dict[str, bool] = {}
+    try:
+        if session.rekordbox_processes_running(lister=lister):
+            held[REKORDBOX_OPEN] = True
+    except Exception:  # noqa: BLE001 - could not tell is never clear
+        held[REKORDBOX_OPEN] = False
+    try:
+        session.assert_backup_record_reachable(cfg)
+    except Exception as exc:  # noqa: BLE001 - could not tell is never clear
+        held[VOLUME_AWAY] = isinstance(exc, CratekitError) and exc.cause.reason in _VOLUME_REFUSALS
+        held[BACKUP_STALE] = False
+    else:
+        try:
+            if session.stale_portions(cfg, now or datetime.now(timezone.utc)):
+                held[BACKUP_STALE] = True
+        except Exception:  # noqa: BLE001 - could not tell is never clear
+            held[BACKUP_STALE] = False
+    return [{"code": code, "known": held[code]} for code in BLOCKERS if code in held]
+
+
+def facts(
+    conn: sqlite3.Connection, *, on: bool, holding: Callable[[], list[dict[str, Any]]]
+) -> dict[str, Any]:
+    """``{waiting, last_apply, reason, blockers}`` off one connection to the answers store.
+
+    ``holding`` reads the blockers, :func:`blockers` for the library, asked only
+    while answers wait, so a quiet library probes nothing.
+    """
     waiting = _waiting(conn)
     by_phone: dict[str, int] = {}
     for phone, _kind in waiting:
@@ -149,6 +206,7 @@ def facts(conn: sqlite3.Connection, *, on: bool) -> dict[str, Any]:
         "waiting": dict(sorted(by_phone.items())),
         "last_apply": _last_apply(conn),
         "reason": reason((kind for _phone, kind in waiting), _last_run(conn), on=on),
+        "blockers": holding() if waiting else [],
     }
 
 
@@ -183,10 +241,12 @@ def shares(conn: sqlite3.Connection, *, now: datetime, waits: deck.Waits) -> dic
 
 def quiet() -> dict[str, Any]:
     """The facts of a library no phone has answered for."""
-    return {"waiting": {}, "last_apply": None, "reason": NONE}
+    return {"waiting": {}, "last_apply": None, "reason": NONE, "blockers": []}
 
 
-def read(cfg: config.Config) -> dict[str, Any]:
+def read(
+    cfg: config.Config, *, now: datetime | None = None, lister: session.ProcessLister | None = None,
+) -> dict[str, Any]:
     """:func:`facts` for ``cfg``'s library, read through a connection that cannot write.
 
     No store file reads as :func:`quiet`; a store this build cannot read, or a
@@ -197,7 +257,8 @@ def read(cfg: config.Config) -> dict[str, Any]:
         return quiet()
     conn = _read_only(path)
     try:
-        return facts(conn, on=cfg.swipe.auto_apply)
+        return facts(
+            conn, on=cfg.swipe.auto_apply, holding=lambda: blockers(cfg, now=now, lister=lister))
     finally:
         conn.close()
 
@@ -248,6 +309,6 @@ def trash_refusal(cfg: config.Config, reason: str) -> tuple[str, str, bool] | No
 
 
 __all__ = [
-    "BACKUP_STALE", "NEEDS_PERSON", "NONE", "REASONS", "REKORDBOX_OPEN", "SHARES", "facts",
-    "quiet", "read", "reason", "shares", "trash_refusal",
+    "BACKUP_STALE", "BLOCKERS", "NEEDS_PERSON", "NONE", "REASONS", "REKORDBOX_OPEN", "SHARES",
+    "VOLUME_AWAY", "blockers", "facts", "quiet", "read", "reason", "shares", "trash_refusal",
 ]

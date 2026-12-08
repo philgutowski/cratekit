@@ -383,6 +383,18 @@ def _too_old_for_a_session(shown: Sequence[ShownAge]) -> list[str]:
     return named
 
 
+def stale_portions(cfg: config.Config, now: datetime) -> list[str]:
+    """Each backup portion the ages rule refuses to mint over, with why; empty when
+    every portion is under :data:`SESSION_MAX_BACKUP_AGE` (U1080).
+
+    Read only, by the two functions :func:`record_acknowledgment`'s ages rule
+    judges with, so a status read and a run never disagree about the rule. An
+    unreadable fact file raises its ``backup-facts-unreadable`` refusal. Ask
+    :func:`assert_backup_record_reachable` first, as every rule does.
+    """
+    return _too_old_for_a_session(_shown_ages(cfg, now))
+
+
 def record_acknowledgment(
     cfg: config.Config,
     *,

@@ -264,6 +264,7 @@ def test_the_scenarios_cover_the_brief() -> None:
         "long_flight_lands", "pack_upgrade",
         # U1009: the Mac's status line.
         "mac_status",
+        "mac_blockers",
         # U1020: the top bar below Safari's status area.
         "top_inset",
         # U1043: the top bar above the glow.

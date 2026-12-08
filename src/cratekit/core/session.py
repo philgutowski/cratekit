@@ -85,6 +85,7 @@ from cratekit.core.session_ack import has_controlling_terminal as has_controllin
 from cratekit.core.session_ack import is_phone_actor as is_phone_actor
 from cratekit.core.session_ack import read_acknowledgment as read_acknowledgment
 from cratekit.core.session_ack import record_acknowledgment as record_acknowledgment
+from cratekit.core.session_ack import stale_portions as stale_portions
 from cratekit.core.session_analysis import analysis_files_under as analysis_files_under
 from cratekit.core.session_analysis import analysis_files_unmoved
 from cratekit.core.session_analysis import is_analysis_file as is_analysis_file
