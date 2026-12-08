@@ -80,8 +80,8 @@ public enum SwipeReviewOutcome: Equatable, Sendable {
     /// own apply, a review already under way, or a sync pass running, as Sync
     /// is held.
     public static func held(applying: Bool, reviewing: Bool, syncRunning: Bool) -> String? {
-        if reviewing { return "Bringing the plan to its gate..." }
-        if applying { return "The app is applying the waiting answers" }
+        if reviewing { return "Preparing the review..." }
+        if applying { return "The Mac app is applying the waiting swipes" }
         if syncRunning { return "A sync pass is running" }
         return nil
     }

@@ -186,7 +186,8 @@ final class GateTests: XCTestCase {
         }
         let after = await task.value
         guard case .showing(_, let note) = after else { return XCTFail("not shown again: \(after)") }
-        XCTAssertTrue(note?.contains("plan moved") == true, "\(String(describing: note))")
+        XCTAssertTrue(note?.said.contains("plan changed") == true, "\(String(describing: note))")
+        XCTAssertTrue(note?.engine.contains("digest") == true, "the engine's message is kept for Details")
         let verbs = fake.seen.map { $0.arguments.contains("decide") ? "decide" : "show" }
         XCTAssertEqual(verbs, ["show", "decide", "show"])
         XCTAssertEqual(made.answersSent.count, 1)
@@ -254,8 +255,10 @@ final class GateTests: XCTestCase {
             guard case .needsConfirmation(let words, _) = made.answer(option, confirmedOn: nil) else {
                 return XCTFail("\(option) on an explicit gate asked no confirmation")
             }
-            XCTAssertTrue(words.contains(GateScreen.short(try XCTUnwrap(read.digest))), words)
-            XCTAssertTrue(words.contains("writes the rekordbox database"), words)
+            // The digest is bound by the screen, never said in the confirm (U1083).
+            XCTAssertFalse(words.message.contains(GateScreen.short(try XCTUnwrap(read.digest))), words.message)
+            XCTAssertTrue(words.message.hasSuffix(PlainWords.changesLibrarySentence), words.message)
+            XCTAssertEqual(words.button, PlainWords.label(option))
         }
         XCTAssertEqual(fake.seen.count, 1, "a confirmation sent something")
         // A gate that is not explicit asks it for every option but the no answer.

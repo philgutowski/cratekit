@@ -35,16 +35,18 @@ public enum SyncAvailability: Equatable, Sendable {
         case .unreadable(let message):
             return .unavailable("Sync waits: the running jobs could not be read: \(message)")
         case .value(let jobs) where !jobs.isEmpty:
-            let named = jobs.map { "\($0.verb) \($0.jobId)" }.joined(separator: ", ")
-            return .unavailable("Sync waits: a job is running: \(named)")
+            // The job's verb and id are the Jobs section's Details (U1083).
+            return .unavailable(jobs.count == 1
+                ? "Sync waits: a job is running; it may start once the job ends"
+                : "Sync waits: \(jobs.count) jobs are running; it may start once they end")
         case .value:
             break
         }
         switch glance.gates {
         case .unreadable(let message):
-            return .unavailable("Sync waits: the waiting gates could not be read: \(message)")
+            return .unavailable("Sync waits: the waiting approvals could not be read: \(message)")
         case .value(let items) where !items.isEmpty:
-            return .unavailable("Sync waits: a gate is waiting; answer it first")
+            return .unavailable("Sync waits: an approval is waiting; approve or dismiss it first")
         case .value:
             break
         }

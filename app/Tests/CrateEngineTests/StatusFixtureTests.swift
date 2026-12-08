@@ -57,9 +57,9 @@ final class StatusFixtureTests: XCTestCase {
             "Database backup: 2 days old",
             "rekordbox: closed",
             "No job running",
-            "No gate waiting",
+            "Nothing waits for your approval",
             "Night pass: none recorded",
-            "No phone answers waiting",
+            "No swipes waiting",
         ])
     }
 
@@ -83,11 +83,11 @@ final class StatusFixtureTests: XCTestCase {
         XCTAssertEqual(pass.outcome, "waiting-at-gate")
         XCTAssertEqual(pass.gateRun, "run-fixture-landing")
         let shown = try texts("status_gate")
-        XCTAssertTrue(shown.contains(
-            "intake.land at intake.land.native, waiting 3 hours, writes the database"), "\(shown)")
-        XCTAssertTrue(shown.contains { $0.hasPrefix("profile.set at profile.set.apply, waiting ")
+        XCTAssertTrue(shown.contains("Landing approval, waiting 3 hours, changes the rekordbox library"), "\(shown)")
+        XCTAssertTrue(shown.contains { $0.hasPrefix("profile.set at profile.set.apply, waiting since ")
             && $0.hasSuffix(", writes no database, old") }, "\(shown)")
         XCTAssertTrue(shown.contains("Night pass: \(pass.line)"), "\(shown)")
+        XCTAssertTrue(shown.contains("Night pass: a landing waits for your approval"), "\(shown)")
     }
 
     func testTheRunningFixtureListsTheJobAndAnOpenRekordbox() throws {
@@ -138,7 +138,8 @@ final class StatusFixtureTests: XCTestCase {
         let problems = lines.filter { $0.kind == .problem }.map(\.text)
         XCTAssertTrue(problems.contains("rekordbox could not be checked: \(rekordbox)"), "\(problems)")
         XCTAssertTrue(
-            problems.contains("Run run-fixture-damaged could not be read: \(damaged[0].1)"), "\(problems)")
+            problems.contains("An approval could not be read: \(damaged[0].1)"), "\(problems)")
+        XCTAssertTrue(lines.contains(MenuLine(.detail, "Run run-fixture-damaged")), "the run id is kept under Details")
         XCTAssertTrue(problems.contains("Night pass could not be read: \(nightMessage)"), "\(problems)")
         XCTAssertTrue(
             problems.contains { $0.hasPrefix("Database backup: recorded ahead of now") }, "\(problems)")
@@ -154,8 +155,8 @@ final class StatusFixtureTests: XCTestCase {
         let shown = try texts("status_swipes_waiting")
         XCTAssertEqual(shown.first,
             "swipes-waiting: a phone's answers wait, the last unattended run found rekordbox open or a backup stale")
-        XCTAssertTrue(shown.contains("Phone answers waiting: 2 from phone-1"), "\(shown)")
-        XCTAssertTrue(shown.contains("Held: the last unattended run found rekordbox open"), "\(shown)")
+        XCTAssertTrue(shown.contains("2 swipes waiting from phone phone-1 (its name is not read yet)"), "\(shown)")
+        XCTAssertTrue(shown.contains("They wait until rekordbox is closed"), "\(shown)")
         // U1080: rekordbox still open, the one blocker the engine read live.
         XCTAssertEqual(facts.blockers, [SwipeBlocker(code: "rekordbox_open", known: true)])
         XCTAssertTrue(shown.contains("In the way now: rekordbox is open"), "\(shown)")

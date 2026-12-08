@@ -99,18 +99,17 @@ public struct SwipeWatch: Equatable, Sendable {
     }
 
     static func notice(_ reason: SwipeReason, waiting: Int) -> SwipeNotice {
-        let title = waiting == 1
-            ? "Cratekit: 1 phone answer is waiting" : "Cratekit: \(waiting) phone answers are waiting"
+        let title = waiting == 1 ? "Cratekit: 1 swipe is waiting" : "Cratekit: \(waiting) swipes are waiting"
         let body: String
         switch reason {
         case .rekordboxOpen:
-            body = "rekordbox or its agent is running on the Mac. Quit both and the app applies them,"
+            body = "rekordbox or its agent is running on the Mac. Quit both and the Mac app applies them,"
                 + " or the phone's next sync does."
         case .backupStale:
             body = "A backup is five days old or its age is unknown. They apply at the phone's next sync"
                 + " after a backup."
         default:
-            body = "They wait for \(reason.code)."
+            body = "They wait on the Mac; the Cratekit window says why."
         }
         return SwipeNotice(reason: reason, title: title, body: body)
     }
@@ -154,15 +153,22 @@ public enum SwipeApplyOutcome: Equatable, Sendable {
             message: summary?["message"]?.stringValue ?? "")
     }
 
-    public var line: MenuLine {
+    /// The app's own apply in words (U1083), the engine's outcome, reason
+    /// and message under Details.
+    public var lines: [MenuLine] {
         switch self {
         case .ran(let outcome, let reason, let message):
-            var text = "When rekordbox quit, the app's apply: \(outcome)"
-            if !reason.isEmpty { text += " (\(reason))" }
-            if !message.isEmpty { text += ": \(message)" }
-            return MenuLine(outcome == "applied" || outcome == "nothing to apply" ? .item : .problem, text)
+            let engine = MenuLine(.detail, "outcome: \(outcome)" + (reason.isEmpty ? "" : " (\(reason))")
+                + (message.isEmpty ? "" : ": \(message)"))
+            switch outcome {
+            case "applied": return [MenuLine(.item, "When rekordbox quit, the Mac app applied the waiting swipes"), engine]
+            case "nothing to apply": return [MenuLine(.item, "When rekordbox quit, no swipes were left to apply"), engine]
+            default:
+                let why = SwipeReviewCall.said[reason].map { ": \($0)" } ?? ""
+                return [MenuLine(.problem, "When rekordbox quit, the waiting swipes were not applied\(why)"), engine]
+            }
         case .failed(let message):
-            return MenuLine(.problem, "When rekordbox quit, the app's apply failed: \(message)")
+            return [MenuLine(.problem, "When rekordbox quit, the Mac app could not apply the waiting swipes: \(message)")]
         }
     }
 }

@@ -28,7 +28,25 @@ final class SwipeModel: ObservableObject {
     func refresh() async { state = await panel.refresh() }
     func install() async { state = await panel.install() }
     func restart() async { state = await panel.restart() }
-    func revoke(_ phone: String) async { state = await panel.revoke(phone) }
+    /// Revoke `phone` once the person answers Revoke to the one question
+    /// (U1083); Cancel runs nothing.
+    func revoke(_ phone: PairedPhone, waiting: Readable<SwipeFacts>?) async {
+        state = await panel.revoke(phone, waiting: waiting) { question in
+            await MainActor.run { SwipeModel.ask(question) }
+        }
+    }
+
+    @MainActor static func ask(_ question: RevokeQuestion) -> Bool {
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = question.title
+        alert.informativeText = question.message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: RevokeQuestion.revoke)
+        alert.addButton(withTitle: RevokeQuestion.cancel)
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
     func setNeverRemoves(_ phone: String, _ on: Bool) async { state = await panel.setNeverRemoves(phone, on) }
     func pair(_ cap: PhoneCap) async { state = await panel.pair(cap) }
     func closePairing() async {
@@ -67,17 +85,17 @@ struct SwipeMenuView: View {
                 if phones.isEmpty { Text("No phone paired") }
                 ForEach(phones, id: \.phone) { phone in
                     Menu(PhoneList.line(phone, waiting: waiting, now: Date())) {
-                        Toggle("Never removes", isOn: Binding(
+                        Toggle("Dislikes only mark, never delete", isOn: Binding(
                             get: { phone.neverRemoves },
                             set: { on in Task { await model.setNeverRemoves(phone.phone, on) } }))
-                        Button("Revoke \(phone.label)") { Task { await model.revoke(phone.phone) } }
+                        Button("Revoke \(phone.label)...") { Task { await model.revoke(phone, waiting: waiting) } }
                     }
                 }
             }
         }
         Menu("Pair a phone") {
-            Button("Whose dislikes may remove") { pair(.remove) }
-            Button("That never removes") { pair(.mark) }
+            Button("A phone that can delete tracks") { pair(.remove) }
+            Button("A phone that only marks dislikes") { pair(.mark) }
         }
     }
 
@@ -111,8 +129,9 @@ struct PairingView: View {
                     Label("The QR code could not be drawn", systemImage: "exclamationmark.triangle")
                 }
                 Text(code.shown).font(.system(.title, design: .monospaced))
-                Text("Until \(code.expires), for one phone that \(code.cap == PhoneCap.mark.rawValue ? "never removes" : "may remove")")
-                    .font(.caption)
+                ForEach(code.instructions(), id: \.self) { line in
+                    Text(line).font(.caption).multilineTextAlignment(.center)
+                }
             }
         }
         .padding(24)

@@ -284,13 +284,23 @@ public struct GateScreen: Equatable, Sendable {
     }
 
     /// The one confirmation an answer asks, or nil when it asks none: every
-    /// option but the no answer, and every option of an explicit gate.
-    public func confirmation(_ option: String) -> String? {
+    /// option but the no answer, and every option of an explicit gate. It
+    /// says the act and what happens in plain words (U1083), named by
+    /// `named`, the approval's plain name when the glance gave one; the gate,
+    /// the run and the digest stay in Details, and the answer stays bound to
+    /// this screen by `GateSession`, whatever the words.
+    public func confirmation(_ option: String, named: String? = nil) -> GateConfirmation? {
         guard !isNoAnswer(option) || explicit == true else { return nil }
-        var made = "Answer \(option) to \(name) on run \(runId)"
-        made += digest.map { ", over the plan with digest \(GateScreen.short($0))" } ?? ", a gate with no digest"
-        if writesDatabase { made += ". This writes the rekordbox database" }
-        return made + "?"
+        let act = PlainWords.label(option)
+        let what: String
+        switch name {
+        case Self.landingGate: what = "this landing"
+        case Self.swipeApplyGate: what = "these swipes"
+        default: what = named.map { "the \($0.lowercasedFirst)" } ?? "this approval"
+        }
+        var message = summary?.headline.first ?? "\(named ?? "This approval")."
+        if writesDatabase { message += " " + PlainWords.changesLibrarySentence }
+        return GateConfirmation(title: "\(act) \(what)?", message: message, button: act)
     }
 
     /// A digest in short form: its algorithm and first twelve characters.
@@ -299,6 +309,14 @@ public struct GateScreen: Equatable, Sendable {
         guard parts.count == 2 else { return String(digest.prefix(12)) }
         return "\(parts[0]):\(parts[1].prefix(12))"
     }
+}
+
+/// The one confirm an answer asks (U1083): its question naming the act, what
+/// happens in a sentence or two, and the button, which repeats the act.
+public struct GateConfirmation: Equatable, Sendable {
+    public let title: String
+    public let message: String
+    public let button: String
 }
 
 extension String {

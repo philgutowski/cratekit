@@ -147,11 +147,14 @@ final class SwipeStuckTests: XCTestCase {
         let applied = SwipeTests.result(
             "{\"checks\": [], \"summary\": {\"run_id\": \"r-3\", \"outcome\": \"applied\", \"reason\": \"\", \"message\": \"\"}}")
         XCTAssertEqual(SwipeApplyOutcome(applied), .ran(outcome: "applied", reason: "", message: ""))
-        XCTAssertEqual(SwipeApplyOutcome(applied).line.kind, .item)
+        XCTAssertEqual(SwipeApplyOutcome(applied).lines.first?.kind, .item)
         let waited = SwipeTests.result(
             "{\"checks\": [], \"summary\": {\"run_id\": \"\", \"outcome\": \"waiting\", \"reason\": \"backup-not-fresh\", \"message\": \"too old\"}}")
-        XCTAssertEqual(SwipeApplyOutcome(waited).line.kind, .problem)
-        XCTAssertTrue(SwipeApplyOutcome(waited).line.text.contains("backup-not-fresh"))
+        XCTAssertEqual(SwipeApplyOutcome(waited).lines.first?.kind, .problem)
+        // The plain reason in view, the engine's code under Details (U1083).
+        XCTAssertEqual(SwipeApplyOutcome(waited).lines.first?.text,
+                       "When rekordbox quit, the waiting swipes were not applied: " + SwipeReviewCall.said["backup-not-fresh"]!)
+        XCTAssertTrue(SwipeApplyOutcome(waited).lines.contains { $0.kind == .detail && $0.text.contains("backup-not-fresh") })
         guard case .failed = SwipeApplyOutcome(SwipeTests.result("{\"checks\": [], \"summary\": {}}")) else {
             return XCTFail("an envelope with no outcome read as a run")
         }
@@ -231,7 +234,8 @@ final class SwipeStuckTests: XCTestCase {
         guard case .needsConfirmation(let words, _) = made.answer("apply", confirmedOn: nil) else {
             return XCTFail("apply on the swipe gate asked no confirmation")
         }
-        XCTAssertTrue(words.contains("writes the rekordbox database"), words)
+        XCTAssertEqual(words.title, "Approve these swipes?")
+        XCTAssertTrue(words.message.hasSuffix(" " + PlainWords.changesLibrarySentence), words.message)
         guard case .sent(let task) = made.answer("apply", confirmedOn: shown) else { return XCTFail("not sent") }
         let after = await task.value
         let decide = try XCTUnwrap(fake.seen.dropFirst().first)
@@ -239,7 +243,7 @@ final class SwipeStuckTests: XCTestCase {
             Array(decide.arguments.suffix(5)),
             ["--actor", "app", "--expect-digest", "digest-fixture-1", "--continue"])
         guard case .showing(_, let note) = after else { return XCTFail("not shown again: \(after)") }
-        XCTAssertTrue(note?.contains("plan moved") == true)
+        XCTAssertTrue(note?.said.contains("plan changed") == true)
         XCTAssertEqual(made.answersSent.count, 1)
     }
 }
