@@ -1435,10 +1435,19 @@ def _routing_tree() -> tuple[str, str]:
 
 
 def _a_file_in_the_library() -> Path:
-    """One empty file with an audio suffix under the library, holding no tags."""
+    """One real FLAC at 44.1 kHz under the library, holding no tags.
+
+    Real audio, since a file whose rate cannot be read is refused (U1077).
+    """
+    import shutil
+
+    from tests._containers import synth_container
+
     path = Path(config.load().library.root) / "Music" / "conformance-single.flac"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.touch()
+    scratch = path.parent.parent / "conformance-scratch"
+    scratch.mkdir(exist_ok=True)
+    shutil.copyfile(synth_container(scratch, ".flac"), path)
     return path
 
 

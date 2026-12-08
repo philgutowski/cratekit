@@ -14,21 +14,27 @@ profile with no audio stack.
 
 from __future__ import annotations
 
+import collections
 import dataclasses
+import json
 import os
 import shutil
 import time
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
 from cratekit import acquire
 from cratekit.acquire import account_binding, download, match, match_cli, vendored
 from cratekit.acquire.adapter import (
+    CD_QUALITY,
     FAILED_INVOCATIONS,
+    HI_RES,
     AdapterSettings,
     InvocationOutcome,
     LosslessPolicy,
     LosslessRefused,
+    TierChoice,
     TrackOutcome,
     TrackRequest,
     TrackResult,
@@ -224,7 +230,11 @@ def acquire_download(ctx) -> Envelope:
         sweep_staging(Path(cfg.paths.download_staging), store)
         if ctx.args.job:
             job, warnings = drive_queued(ctx, store, ctx.args.job)
-            return ctx.envelope(data=jobs.reported(store, job), warnings=warnings)
+            done = [i for i in jobs.items(store, job.job_id) if i.state is jobs.ItemState.DONE]
+            said = quality_sentence(read_quality(job.job_id, done))
+            # Under ``progress``, the one open field (U51); only when a stream was chosen.
+            extra = {"quality": said} if said else None
+            return ctx.envelope(data=jobs.reported(store, job, extra), warnings=warnings)
         # Read from the path as typed, so ``read_list`` can still refuse a pasted URL.
         job = queue_list(store, cfg, Path(str(ctx.args.list)), handler_key=ctx.entry.handler_key)
         if job is None:
@@ -539,6 +549,76 @@ def declined_warnings(store: jobs.JobStore, job: jobs.Job) -> tuple[dict[str, st
     return tuple(found)
 
 
+#: The inventory key of the per track quality records (U1077).
+QUALITY_KEY = "acquired_quality"
+
+
+def quality_path(job_id: str, ordinal: int) -> Path:
+    """One downloaded track's quality record: the stream it took, and why (U1077)."""
+    return config.state_path(QUALITY_KEY) / job_id / f"{ordinal}.json"
+
+
+def write_quality(job_id: str, item: jobs.Item, choice: TierChoice) -> Path:
+    """Record the stream one track took, before its file is handed to the engine."""
+    path = quality_path(job_id, item.ordinal)
+    payload = {"item_id": item.item_id, **choice.to_json()}
+    config.atomic_write_bytes(
+        json.dumps(payload, indent=2, sort_keys=True).encode("utf-8") + b"\n", path
+    )
+    return path
+
+
+def read_quality(job_id: str, landed: Iterable[jobs.Item]) -> tuple[dict[str, Any], ...]:
+    """The quality record of each landed track that has one, in claim order (U1077).
+
+    A record that cannot be read is reported as unreadable, never skipped, so the
+    count it joins does not read as smaller than what landed.
+    """
+    found: list[dict[str, Any]] = []
+    for item in sorted(landed, key=lambda one: one.ordinal):
+        path = quality_path(job_id, item.ordinal)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            found.append({"item_id": item.item_id, "unreadable": f"{path}: {exc}"})
+            continue
+        try:
+            record = json.loads(text)
+        except ValueError as exc:
+            record = {"unreadable": f"{path}: {exc}"}
+        if not isinstance(record, dict):
+            record = {"unreadable": f"{path}: not a record"}
+        found.append({**record, "item_id": item.item_id})
+    return tuple(found)
+
+
+def quality_sentence(records: Iterable[Mapping[str, Any]]) -> str:
+    """How many tracks took the master and how many CD quality, and why (U1077).
+
+    ``12 hi res, 3 at CD quality because the master was 192 kHz``; empty when no
+    track of the run chose a stream, as under ``lossless``.
+    """
+    taken = 0
+    passed: collections.Counter[str] = collections.Counter()
+    unread = 0
+    for record in records:
+        if record.get("tier") == HI_RES:
+            taken += 1
+        elif record.get("tier") == CD_QUALITY:
+            passed[str(record.get("passed_over") or "no reason was recorded")] += 1
+        else:
+            unread += 1
+    if not (taken or passed or unread):
+        return ""
+    parts = [f"{taken} hi res"] if taken else []
+    parts += [f"{count} at CD quality because {why}" for why, count in sorted(passed.items())]
+    if unread:
+        parts.append(f"{unread} whose stream was recorded unreadably")
+    return ", ".join(parts)
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class DownloadRead:
     """A download job after its drive, as every verb that lands one reads it (R-1115).
@@ -554,6 +634,8 @@ class DownloadRead:
     refused: tuple[dict[str, Any], ...]
     failed: tuple[str, ...]
     settled: bool
+    #: Each landed track's quality record (U1077), empty when none chose a stream.
+    quality: tuple[dict[str, Any], ...] = ()
 
     @property
     def landed(self) -> bool:
@@ -586,12 +668,14 @@ def read_download(store: jobs.JobStore, job: jobs.Job) -> DownloadRead:
         if item.cause is not None
         and (item.item_id in for_good or item.state is jobs.ItemState.SKIPPED)
     )
+    done = [item for item in held if item.state is jobs.ItemState.DONE]
     return DownloadRead(
         job=job,
-        done=sum(1 for item in held if item.state is jobs.ItemState.DONE),
+        done=len(done),
         refused=refused,
         failed=tuple(item.item_id for item in failed if item.item_id in for_good),
         settled=settled,
+        quality=read_quality(job.job_id, done),
     )
 
 
@@ -661,6 +745,9 @@ def _acquire(job, item, cfg) -> jobs.Produced:
             origin=("acquire.cli",),
             detail={"path": str(final), "key": request.key, "landed": str(landed)},
         )
+    # Written last, so a track refused above leaves no record of a stream it kept.
+    if result.tier is not None:
+        write_quality(job.job_id, item, result.tier)
     return jobs.Produced(staged=landed, final=final)
 
 

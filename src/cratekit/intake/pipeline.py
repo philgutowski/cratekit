@@ -13,6 +13,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Callable
 
+from cratekit.acquire import export_rates
 from cratekit.acquire.adapter import LosslessPolicy, decide_lossless
 from cratekit.acquire.match import MatchResult, Wanted
 from cratekit.core import config, taxonomy, tree_registry
@@ -62,6 +63,28 @@ def identify_only(
     return IdentifyResult(**copied, tracklist=recognize.tracklist_text(found.rows))
 
 
+def refuse_unexportable(path: Path) -> None:
+    """Refuse one file ``intake file`` would add, when rekordbox would not export it (U1077).
+
+    On both media, before anything is planned. It is not converted: it sits in
+    the library, and a conversion replaces a file a landing moves out of
+    staging, never one already held.
+    """
+    rate = export_rates.held_rate(path)
+    if rate is not None:
+        raise refuse(
+            "intake-list-unusable",
+            export_rates.held_sentence(
+                path.name, rate,
+                left="it was not added; intake file converts nothing, since the file is "
+                "already in the library, so land it from download staging, which converts "
+                "it, or put a copy at one of those rates in its place",
+            ),
+            origin=("intake.pipeline",),
+            detail={"path": str(path), "sample_rate": rate},
+        )
+
+
 def ingest_file(
     path: Path,
     *,
@@ -79,6 +102,7 @@ def ingest_file(
     With none, ``place_files`` reads them itself.
     """
     normalize.from_audio_file(path)
+    refuse_unexportable(path)
     placed = ingest.place_files(
         [path],
         cfg=cfg,

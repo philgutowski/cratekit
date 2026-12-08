@@ -841,10 +841,15 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         if not listed.staged:
             raise _Done(DOWNLOAD)
         return 0
+    # Which stream each track took (U1077), said only when the run chose one.
+    quality = acquire_cli.quality_sentence(read.quality)
+    if quality:
+        report.summary["download_quality"] = quality
     report.check(
         DOWNLOAD,
         "ok",
         f"download job {job.job_id} landed {done} track(s)"
+        + (f" ({quality})" if quality else "")
         + (f"; {len(refused)} refused and skipped" if refused else ""),
     )
     return done

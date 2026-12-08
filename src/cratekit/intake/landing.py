@@ -44,7 +44,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping, Sequence, TypeVar
 
-from cratekit.acquire import listdoc, match, match_cli
+from cratekit.acquire import export_rates, listdoc, match, match_cli
 from cratekit.core import (
     active_taxonomy,
     analysis_store,
@@ -322,6 +322,30 @@ def _held(key: str, refusal: Callable[[str, Path], CratekitError]) -> Iterator[P
         yield path
     finally:
         lock.__exit__(None, None, None)
+
+
+@contextmanager
+def conversion_lock(folder: Path) -> Iterator[Path]:
+    """Hold the one conversion per staging folder lock, or refuse without waiting (U1077).
+
+    Two landings of one folder would each convert a file and move its original
+    to the same kept name, the second over the first.
+    """
+    resolved = str(folder.resolve())
+
+    def refusal(who: str, held: Path) -> CratekitError:
+        return refuse(
+            "job-driver-held",
+            f"another landing is converting the files in {folder} ({who}), so "
+            f"nothing was converted or moved",
+            steps=("wait for that landing to finish, then run this one again",),
+            retryable=True,
+            origin=_ORIGIN,
+            detail={"folder": resolved, "lock": str(held), "holder": who},
+        )
+
+    with _held(lock_key("conversion\0" + resolved), refusal) as path:
+        yield path
 
 
 @contextmanager
@@ -855,6 +879,17 @@ def _unplaceable(path: Path, declared: taxonomy.Taxonomy) -> Refused | None:
     )
 
 
+def _unexportable(item: Path) -> Refused | None:
+    """A file at a rate rekordbox will not export, held rather than landed (U1077)."""
+    rate = export_rates.held_rate(item)
+    if rate is None:
+        return None
+    return Refused(
+        path=item, reason="intake-list-unusable",
+        sentence=export_rates.held_sentence(item.name, rate),
+    )
+
+
 def _occupied(item: Path, final: Path) -> Refused | None:
     """A target that already holds something, which is never replaced."""
     if not (final.exists() or final.is_symlink()):
@@ -922,15 +957,19 @@ def _screen(
     """Which planned files may move, and which are refused alone, on both media.
 
     A file is refused when the medium refuses it (``also_refused``, by staged
-    path), its tags resolve to no declared sub, or its target is occupied. A
-    batch where nothing may move refuses before the batch folder is made.
+    path), it is at a rate rekordbox will not export (U1077), its tags resolve
+    to no declared sub, or its target is occupied. A batch where nothing may
+    move refuses before the batch folder is made.
     """
     named = dict(also_refused or {})
     refused: list[Refused] = []
     movable: list[Path] = []
     for item in plan.items:
         blocked = (
-            named.get(item) or _unplaceable(item, declared) or _occupied(item, target / item.name)
+            named.get(item)
+            or _unexportable(item)
+            or _unplaceable(item, declared)
+            or _occupied(item, target / item.name)
         )
         if blocked is not None:
             refused.append(blocked)

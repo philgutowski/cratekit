@@ -176,6 +176,24 @@ def test_a_file_with_no_declared_sub_is_left_in_staging_naming_tag_folder(
     assert [item.path.name for item in result.placed] == ["Placed.flac"]
 
 
+def test_a_file_the_conversion_left_at_192_khz_is_held_while_its_batch_mates_land(
+    cfg, silence, export, tmp_path
+):
+    """U1077: the engine's own screen, behind ``intake land``'s conversion, holds what
+    could not be converted rather than land a file no USB export carries."""
+    (tmp_path / "hi").mkdir()
+    hi = synth_container(tmp_path / "hi", ".flac", rate=192000)
+    _stage(cfg, silence, "Kept.flac")
+    _stage(cfg, hi, "Master.flac")
+    result = _land(cfg, export)
+    assert (_staging(cfg) / "Master.flac").is_file()
+    (held,) = result.refused
+    assert held.path.name == "Master.flac"
+    assert "Master.flac is encoded at 192 kHz" in held.sentence
+    assert "could not be converted" in held.sentence
+    assert [item.path.name for item in result.placed] == ["Kept.flac"]
+
+
 STUB = (
     b'<?xml version="1.0" encoding="UTF-8"?>\r\n<DJ_PLAYLISTS>\r\n'
     b'  <COLLECTION Entries="1">\r\n    <TRACK Name="A - One"/>\r\n'

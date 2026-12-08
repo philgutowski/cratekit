@@ -94,6 +94,13 @@
         "title": "every keep folder is found at the root of the playlist tree"
       },
       {
+        "detail": "every one of 10 active lossless rows that store a rate is at one of 44.1 kHz, 48 kHz and 96 kHz, read off a disposable copy of the database",
+        "key": "library.sample_rates",
+        "remedy": null,
+        "status": "ok",
+        "title": "lossless rows are at a rate rekordbox exports"
+      },
+      {
         "detail": "a keychain backend that can store a credential is available",
         "key": "keychain.reachable",
         "remedy": null,
@@ -312,11 +319,11 @@
       }
     ],
     "summary": {
-      "checked": 44,
+      "checked": 45,
       "counts": {
         "fail": 0,
         "info": 15,
-        "ok": 29
+        "ok": 30
       },
       "failing": 0
     }

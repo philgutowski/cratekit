@@ -2163,3 +2163,25 @@ def test_one_go_resuming_two_earlier_downloads_runs_no_tail_and_names_each_landi
     for one in parked:
         manifest = one.payload[go.ORIGIN_KEY]["manifest"]
         assert any(manifest in step for step in summary["next"]), manifest
+
+
+def test_a_label_download_line_says_which_stream_each_track_took():
+    """U1077: the same sum the sync pass gives, off the same read."""
+    from types import SimpleNamespace
+
+    read = acquire_cli.DownloadRead(
+        job=SimpleNamespace(state="succeeded"), done=2, refused=(), failed=(), settled=True,
+        quality=(
+            {"tier": "hi_res", "master_rate": 96000, "passed_over": ""},
+            {"tier": "lossless", "master_rate": 192000,
+             "passed_over": "the master was 192 kHz"},
+        ),
+    )
+    assert go._downloaded(read, 2) == (
+        "succeeded, 2 of 2 track(s) downloaded "
+        "(1 hi res, 1 at CD quality because the master was 192 kHz)"
+    )
+    plain = acquire_cli.DownloadRead(
+        job=SimpleNamespace(state="succeeded"), done=1, refused=(), failed=(), settled=True,
+    )
+    assert go._downloaded(plain, 1) == "succeeded, 1 of 1 track(s) downloaded"

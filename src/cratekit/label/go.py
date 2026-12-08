@@ -422,6 +422,10 @@ def _drive(
 def _downloaded(read: acquire_cli.DownloadRead, listed: int) -> str:
     """How a download ended, in words: its state, its count, and each refused track."""
     said = f"{read.job.state}, {read.done} of {listed} track(s) downloaded"
+    # Which stream each track took (U1077), said only when the run chose one.
+    quality = acquire_cli.quality_sentence(read.quality)
+    if quality:
+        said += f" ({quality})"
     if read.refused:
         said += f"; {len(read.refused)} refused for good and skipped: " + ", ".join(
             f"{row['item_id']} ({row['reason']})" for row in read.refused
