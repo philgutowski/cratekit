@@ -301,6 +301,29 @@ function renderDeck() {
   wave.show(track);
 }
 
+// U1079: whether the last request reached the Mac. A request with no answer at
+// all shows the banner; any answer, a refusal included, takes it away.
+let unreachable = false;
+
+function reachLine() {
+  const waiting = outbox.pending().length;
+  return "This phone cannot reach the Mac. "
+    + (waiting ? `${plural(waiting, "answer")} ${waiting === 1 ? "waits" : "wait"} on this phone to send. ` : "")
+    + "Open the Tailscale app on this phone and tap Connect, then come back to Sift.";
+}
+
+function renderReach() {
+  const banner = $("#reach-banner");
+  banner.hidden = !unreachable;
+  banner.textContent = unreachable ? reachLine() : "";
+}
+
+api.onReach((answered) => {
+  if (unreachable === !answered) return;
+  unreachable = !answered;
+  renderReach();
+});
+
 function renderBadge() {
   const waiting = outbox.items.length;
   const badge = $("#pending-count");
@@ -328,6 +351,7 @@ function renderUnsent() {
 /** The outbox changed or a store answered: the badge, History's line and the deck. */
 function renderSaved() {
   renderBadge();
+  renderReach();
   renderUnsent();
   renderDeck();
 }

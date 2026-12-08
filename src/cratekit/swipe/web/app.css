@@ -223,6 +223,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 /* Screens: one shows at a time; a sheet covers the deck. */
 
 .screen { display: none; }
+/* U1079: the phone cannot reach the Mac, over the start and swipe screens. */
+.reach-banner {
+  position: relative; z-index: 4; flex: none;
+  margin: 0 0 10px; padding: 10px 14px; border-radius: 14px;
+  background: var(--card); color: var(--ink); font-size: 14px; line-height: 1.35;
+  border: 1px solid var(--dislike);
+}
+#app[data-screen="pair"] .reach-banner, #app[data-screen="boot"] .reach-banner { display: none; }
 #app[data-screen="pair"] .topbar, #app[data-screen="start"] .topbar, #app[data-screen="boot"] .topbar { visibility: hidden; }
 #app[data-screen="pair"] #screen-pair,
 #app[data-screen="start"] #screen-start { display: flex; }
