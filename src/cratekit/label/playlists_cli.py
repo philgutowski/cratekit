@@ -68,19 +68,21 @@ NOTHING_LEFT_SAID = (
     "{undated} with no year, {unnamed} named by no release"
 )
 #: What it says instead when tracks were left out as removed from the library.
+#: It names no route: delete review and a phone dislike's swipe apply write the
+#: same tombstone, and a label read asks only whether one stands (U1076).
 NOTHING_LEFT_TOMBSTONED_SAID = (
     "label sync goes took {taken} release(s) of this label and none of them has "
     "a dated track left to add, since {tombstoned} track(s) of them were removed "
-    "from the library through crate delete review and are never added"
+    "from the library on purpose, a removal Cratekit recorded, and are never added"
 )
 
 
 def tombstoned_said(count: int) -> str:
-    """What a screen says of the tracks the library removed on purpose (U243)."""
+    """What a screen says of the tracks the library removed on purpose (U243, U1076)."""
     return (
-        f"{count} track(s) of this catalogue were removed from the library through "
-        f"crate delete review, so no build adds them and crate label prune takes "
-        f"them off the year playlists this product made"
+        f"{count} track(s) of this catalogue were removed from the library on "
+        f"purpose, a removal Cratekit recorded, so no build adds them and crate "
+        f"label prune takes them off the year playlists this product made"
     )
 
 

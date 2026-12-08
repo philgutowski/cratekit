@@ -13,6 +13,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.deletion import library, stores
 from cratekit.label import catalogue, kept_reads, tombstoned
 from cratekit.modules.outbound import ledger
+from cratekit.swipe import apply as swipe_apply
 from tests import outbound_fakes
 from tests import test_label_dated as dated_suite
 from tests import test_label_heard as heard_suite
@@ -62,11 +63,12 @@ def _catalogue() -> FakeCatalogue:
                          confirmed={"r1", "r2", "r3", "r4", "r5", "r7"})
 
 
-def _tombstone(cfg, artist: str, title: str, content_id: str = "41") -> None:
+def _tombstone(cfg, artist: str, title: str, content_id: str = "41",
+               actor: str = "a-person") -> None:
     """A removal recorded by the deletion pass's own recorder, as a trash records it."""
     row = library.RemovedRow(content_id=content_id, recorded=f"/a/library/Music/{content_id}.flac",
                              sequence=50, size=11, artist=artist, title=title)
-    stores.record_tombstone(cfg, row, actor="a-person", trashed_to="/a/trash")
+    stores.record_tombstone(cfg, row, actor=actor, trashed_to="/a/trash")
 
 
 def _two_acts(argv: list[str], gate: str, option: str = "apply") -> tuple[int, dict]:
@@ -448,3 +450,39 @@ def test_hearing_a_playlist_of_only_removed_tracks_says_nothing_goes_in_the_year
     shown = refused["cause"]["detail"]["shown"]
     assert shown["year playlist"].startswith("nothing goes in the year: all 2 track(s)")
     assert not [one for one in shown.get("items", []) if one.get("action") == "add"]
+
+
+# U1076. A screen names no route, since a phone dislike tombstones as delete review does
+
+#: Who wrote the tombstone: a person confirming delete review, and swipe apply.
+ROUTES = ("a-person", swipe_apply.ACTOR)
+#: What every label screen says of a removed track, whichever route wrote it.
+ON_PURPOSE = "removed from the library on purpose, a removal Cratekit recorded"
+
+
+@pytest.mark.parametrize("actor", ROUTES)
+def test_a_prune_gate_names_no_route_for_a_removed_track(built, actor):
+    _tombstone(built.cfg, ACT, "Track t4", actor=actor)
+    said = _gated(["label", "prune", LABEL])["cause"]["detail"]["shown"]["removed from the library"]
+    assert said.startswith(f"1 track(s) of this catalogue were {ON_PURPOSE}, so no build adds them")
+    assert "delete review" not in said
+    assert _taken(_prune()) == [("pl-3", "t4")]
+
+
+@pytest.mark.parametrize("actor", ROUTES)
+def test_a_build_gate_names_no_route_for_a_removed_track(followed, actor):
+    _tombstone(followed.cfg, ACT, "Track t4", actor=actor)
+    said = _gated(["label", "playlists", LABEL])["cause"]["detail"]["shown"][
+        "removed from the library"]
+    assert ON_PURPOSE in said
+    assert "delete review" not in said
+
+
+@pytest.mark.parametrize("actor", ROUTES)
+def test_the_no_op_of_a_wholly_removed_release_names_no_route(followed, actor):
+    _took(followed.cfg, ("r2", "2022"))
+    _tombstone(followed.cfg, ACT, "Track t3", actor=actor)
+    said = _gated(["label", "playlists", LABEL, "--releases"])["cause"]["detail"]["shown"][
+        "nothing to build"]
+    assert f"1 track(s) of them were {ON_PURPOSE}, and are never added:" in said
+    assert "delete review" not in said
