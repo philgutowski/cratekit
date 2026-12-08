@@ -2,7 +2,8 @@ import Foundation
 
 /// One device on the tailnet as the Mac's Tailscale sees it (U1079).
 public struct TailnetPeer: Equatable, Sendable {
-    /// The device's name on the tailnet, as Tailscale shows it.
+    /// The device's name on the tailnet as a person knows it (U1084): its
+    /// MagicDNS label, else its host name, never `localhost`.
     public let name: String
     /// Tailscale's word for its system, `iOS` for an iPhone or iPad.
     public let os: String
@@ -34,12 +35,37 @@ public enum TailscaleStatus {
         guard let members = table.objectValue else { return nil }
         var made: [TailnetPeer] = []
         for key in members.keys.sorted() {
-            guard let peer = members[key], let name = peer["HostName"]?.stringValue,
+            guard let peer = members[key], let host = peer["HostName"]?.stringValue,
                   let online = peer["Online"]?.boolValue else { return nil }
-            made.append(TailnetPeer(name: name, os: peer["OS"]?.stringValue ?? "", online: online))
+            let os = peer["OS"]?.stringValue ?? ""
+            let name = name(dns: peer["DNSName"]?.stringValue, host: host, os: os)
+            made.append(TailnetPeer(name: name, os: os, online: online))
         }
         return made
     }
+
+    /// A peer's name (U1084). An iPhone reports its `HostName` as `localhost`,
+    /// so the first label of its MagicDNS name, `iphone-15-plus` from
+    /// `iphone-15-plus.example.ts.net.` (the split drops the trailing dot),
+    /// comes first; the host name only when
+    /// that is absent or empty; and a device named by `localhost` alone is
+    /// said as "a phone", or "a device" when it is not one.
+    static func name(dns: String?, host: String, os: String) -> String {
+        for candidate in [label(dns ?? ""), host] where !candidate.isEmpty && !isLocalhost(candidate) {
+            return candidate
+        }
+        return os.lowercased() == "ios" ? unnamedPhone : unnamedDevice
+    }
+
+    /// What a device with no name but `localhost` is called (U1084).
+    public static let unnamedPhone = "a phone"
+    public static let unnamedDevice = "a device"
+
+    static func label(_ dns: String) -> String {
+        String(dns.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+    }
+
+    static func isLocalhost(_ name: String) -> Bool { name.lowercased() == "localhost" }
 
     /// Run the app's command line once, at most `timeout`, off the caller's thread.
     public static func read(binary: String = binary, timeout: TimeInterval = timeout) async -> [TailnetPeer]? {
@@ -130,7 +156,7 @@ public enum PhoneReach {
         return away(phones, now: now).map { phone in
             var said = "\(phone.label) has not reached the Mac in \(MenuSummary.span(phone.seconds))."
             if !off.isEmpty {
-                said += " \(list(off)) \(off.count == 1 ? "is" : "are") off Tailscale: \(connectStep), then open Sift."
+                said += " \(opening(off)) \(off.count == 1 ? "is" : "are") off Tailscale: \(connectStep), then open Sift."
             }
             return said
         }
@@ -142,6 +168,14 @@ public enum PhoneReach {
     public static func short(_ facts: PhoneFacts, now: Date) -> String? {
         guard case .value(let phones) = facts.phones, let first = away(phones, now: now).first else { return nil }
         return "Phones: \(MenuSummary.span(first.seconds)) since \(first.label) synced"
+    }
+
+    /// The list of names opening a sentence: an unnamed phone first takes a
+    /// capital, "A phone is off Tailscale"; a device's own name is never changed.
+    static func opening(_ names: [String]) -> String {
+        let said = list(names)
+        guard names.first == TailscaleStatus.unnamedPhone else { return said }
+        return said.prefix(1).uppercased() + said.dropFirst()
     }
 
     static func list(_ names: [String]) -> String {
