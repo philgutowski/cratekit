@@ -1,0 +1,261 @@
+name = "u1075"
+pass_kind = "light"
+
+[[rows]]
+id = "K1_no_strip"
+description = "_keep_key: keep the spaces around a name, as U1059 did, so 'WIP ' is not WIP"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    return unicodedata.normalize("NFC", str(name or "")).strip()'''
+new = '''    return unicodedata.normalize("NFC", str(name or ""))'''
+
+[[rows]]
+id = "K2_strip_right_only"
+description = "_keep_key: strip only trailing spaces, so ' WIP' is not WIP"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    return unicodedata.normalize("NFC", str(name or "")).strip()'''
+new = '''    return unicodedata.normalize("NFC", str(name or "")).rstrip()'''
+
+[[rows]]
+id = "K3_casefold"
+description = "_keep_key: match regardless of case, so 'wip' resolves as WIP"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    return unicodedata.normalize("NFC", str(name or "")).strip()'''
+new = '''    return unicodedata.normalize("NFC", str(name or "")).strip().casefold()'''
+
+[[rows]]
+id = "K4_no_nfc_shadow"
+description = "_shadow_key: gather root nodes without NFC, so a decomposed name is not found"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    shown = unicodedata.normalize("NFC", str(name or ""))'''
+new = '''    shown = str(name or "")'''
+
+[[rows]]
+id = "K5_shadow_keeps_marks"
+description = "_shadow_key: keep invisible marks, so a marked folder and a spaced twin are two folders"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    return "".join(one for one in shown if unicodedata.category(one) != "Cf").strip()'''
+new = '''    return shown.strip()'''
+
+[[rows]]
+id = "K6_in_yours_unknown"
+description = "in_yours: drop the keep of a membership whose playlist row the table lacks (U1059 sample)"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''            if playlist_id in keep.nodes or playlist_id not in keep.known'''
+new = '''            if playlist_id in keep.nodes'''
+
+[[rows]]
+id = "K7_blank_matches"
+description = "_resolve: let a blank setting match a blank root name"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    found = tree.roots.get(_shadow_key(folder), []) if _shadow_key(folder) else []'''
+new = '''    found = tree.roots.get(_shadow_key(folder), [])'''
+
+[[rows]]
+id = "K8_marked_resolves"
+description = "_resolve: accept the one node a mark away as the folder"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    if len(found) == 1 and _keep_key(tree.names[found[0]]) == key:'''
+new = '''    if len(found) == 1:'''
+
+[[rows]]
+id = "K9_twins_resolve"
+description = "_resolve: accept a folder found twice, as the first of the two"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    if len(found) == 1 and _keep_key(tree.names[found[0]]) == key:
+        return found, None'''
+new = '''    if len(found) >= 1 and _keep_key(tree.names[found[0]]) == key:
+        return found[:1], None'''
+
+[[rows]]
+id = "K10_root_any_depth"
+description = "_read_tree: gather a node at any depth as at the root (U1059 sample)"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        if parent in rb_writer.ROOT_PARENT_SENTINELS:
+            name ='''
+new = '''        if True:
+            name ='''
+
+[[rows]]
+id = "K11_removed_live"
+description = "_read_tree: read rows marked removed as live (U1059 sample)"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        if rb_writer.node_removed(row):
+            continue
+        parent ='''
+new = '''        if False:
+            continue
+        parent ='''
+
+[[rows]]
+id = "K12_no_raise"
+description = "keep_nodes: pass over a folder that cannot be named instead of refusing"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        if refusal is not None:
+            raise refusal'''
+new = '''        if refusal is not None:
+            continue'''
+
+[[rows]]
+id = "K13_named_dropped"
+description = "_resolve: leave the names found out of a twice refusal's detail"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        detail["named"] = named'''
+new = '''        pass'''
+
+[[rows]]
+id = "K14_near_case_sensitive"
+description = "_near: compare loosely without casefold, so 'wip ' is no near miss for WIP"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    loose = " ".join(_keep_key(folder).split()).casefold()'''
+new = '''    loose = " ".join(_keep_key(folder).split())'''
+
+[[rows]]
+id = "K15_near_cutoff"
+description = "_near: lower the spelling cutoff to 0.6, so a loose likeness is named"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''n=1, cutoff=0.8)'''
+new = '''n=1, cutoff=0.6)'''
+
+[[rows]]
+id = "K16_near_not_in_steps"
+description = "_resolve: leave the near miss out of the steps"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''            steps.append(f"the root folder {near!r} comes closest: rename it, or name it so in the setting")'''
+new = '''            pass'''
+
+[[rows]]
+id = "K17_near_not_in_message"
+description = "_resolve: leave the near miss out of the message"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''            where = f"is not (the closest is {near!r})"'''
+new = '''            where = "is not"'''
+
+[[rows]]
+id = "K18_refusals_no_dedupe"
+description = "keep_refusals: read a folder the setting names twice twice"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''        for refusal in (_resolve(tree, folder)[1] for folder in dict.fromkeys(folders))'''
+new = '''        for refusal in (_resolve(tree, folder)[1] for folder in folders)'''
+
+[[rows]]
+id = "K19_refusals_empty"
+description = "keep_refusals: return nothing, so doctor reads every folder as found"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_doctor.py", "tests/test_cli_contract.py"]
+old = '''    tree = _read_tree(db)
+    return tuple('''
+new = '''    tree = _read_tree(db)
+    return () and tuple('''
+
+[[rows]]
+id = "D1_survey_none_as_found"
+description = "_survey_keep: read no database file as every folder found"
+file = "src/cratekit/cli/doctor_model.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_doctor.py", "tests/test_cli_contract.py"]
+old = '''    if not source.is_file():
+        return None
+    with rb_writer.read_only_copy(source, cfg=cfg) as db:
+        return removed.keep_refusals'''
+new = '''    if not source.is_file():
+        return ()
+    with rb_writer.read_only_copy(source, cfg=cfg) as db:
+        return removed.keep_refusals'''
+
+[[rows]]
+id = "D2_no_withheld"
+description = "_check_keep_folders_found: take the copy without asking whether rekordbox runs"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_doctor.py", "tests/test_cli_contract.py"]
+old = '''    question = "whether every keep folder is found at the root of the playlist tree"
+    withheld = _copy_withheld(inputs, key, title, question)'''
+new = '''    question = "whether every keep folder is found at the root of the playlist tree"
+    withheld = None'''
+
+[[rows]]
+id = "D3_fail_as_info"
+description = "_check_keep_folders_found: answer an unnamed keep folder INFO, not FAIL"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_doctor.py", "tests/test_cli_contract.py"]
+old = '''            status=Status.FAIL,
+            detail=(
+                f"{len(refusals)} of the'''
+new = '''            status=Status.INFO,
+            detail=(
+                f"{len(refusals)} of the'''
+
+[[rows]]
+id = "D4_no_remedy"
+description = "_check_keep_folders_found: give the FAIL no remedy"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_doctor.py", "tests/test_cli_contract.py"]
+old = '''            remedy=Remedy.FIX_CONFIG_VALUES,
+            cause=refusals[0],'''
+new = '''            remedy=None,
+            cause=refusals[0],'''
+
+[[rows]]
+id = "D5_none_as_ok"
+description = "_check_keep_folders_found: read no database file as OK"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_doctor.py", "tests/test_cli_contract.py"]
+old = '''    if refusals is None:
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.INFO,'''
+new = '''    if refusals is None:
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.OK,'''
+
+[[rows]]
+id = "D6_apply_undeclared"
+description = "registry: swipe apply no longer declares the keep folder row"
+file = "src/cratekit/cli/registry_later.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_doctor.py", "tests/test_cli_contract.py"]
+old = '''            "rekordbox.pins", "library.paths_resolved", "library.keep_folders_found",'''
+new = '''            "rekordbox.pins", "library.paths_resolved",'''

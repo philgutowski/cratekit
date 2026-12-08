@@ -21,7 +21,7 @@ import pytest
 
 from cratekit.core import config, rb_writer
 from cratekit.core.cause import CratekitError
-from cratekit.core.exit_codes import ExitCode
+from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.swipe import answers, plan, rules, store
 from cratekit.sync import removed
 from tests.cli_drive import drive
@@ -210,7 +210,7 @@ def test_a_keep_folder_is_named_as_written_and_only_at_the_root(tree, db):
     _hand_made(db, "Warmup", "1", parent=_keep_folder(db, "WIP"))
     with pytest.raises(CratekitError) as caught:
         _plan(tree, _dislike(tree.cfg, "1"), keep=("wip",))
-    assert caught.value.cause.detail == {"folder": "wip", "found": 0}
+    assert caught.value.cause.detail == {"folder": "wip", "found": 0, "near": "WIP"}
     _nested(db, ("INSPIRATION", "Nested"), "Mine", "1")
     with pytest.raises(CratekitError) as caught:
         _plan(tree, _dislike(tree.cfg, "1"), keep=("Nested",))
@@ -227,7 +227,7 @@ def test_a_keep_folder_missing_or_doubled_refuses_with_nothing_offered(tree, db,
         _plan(tree, _dislike(tree.cfg, "1"), keep=keep)
     cause = caught.value.cause
     assert cause.reason == removed.KEEP_UNRESOLVED == "keep-folder-unresolved"
-    assert cause.detail == {"folder": keep[1], "found": found}
+    assert cause.detail == {"folder": keep[1], "found": found, **({"named": [keep[1]] * 2} if found else {})}
     assert repr(keep[1]) in cause.message
 
 
@@ -271,6 +271,186 @@ def test_a_keep_folder_under_any_root_marker_is_found(tree, db, cfg, parent):
     _sql(cfg, "UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", parent, str(_keep_folder(db, "WIP").ID))
     db.session.expire_all()
     assert _one(tree).kept_by == ("Warmup",)
+
+
+# A stray space around a keep folder's name (U1075)
+
+
+def _renamed(db, name: str, to: str):
+    """The keep folder ``name`` stored as ``to``, as rekordbox holds a name typed with a space."""
+    folder = _keep_folder(db, name)
+    folder.Name = to
+    db.session.commit()
+    return folder
+
+
+@pytest.mark.parametrize("stored", ["WIP ", " WIP", "\tWIP  "])
+def test_a_keep_folder_stored_with_spaces_around_it_keeps_and_the_rest_is_offered(tree, db, stored):
+    _hand_made(db, "Warmup", "1", parent=_renamed(db, "WIP", stored))
+    _nested(db, ("INSPIRATION",), "Late night", "2")
+    answered = _plan(tree, _dislike(tree.cfg, "1"), _dislike(tree.cfg, "2", arrival=2)).answers
+    assert [(one.answer, one.kept_by) for one in answered] == [
+        (plan.KEPT, ("Warmup",)), (plan.OFFERED, ()),
+    ]
+
+
+def test_a_setting_written_with_spaces_finds_the_folder_as_stored(tree, db):
+    _hand_made(db, "Warmup", "1", parent=_keep_folder(db, "WIP"))
+    assert _one(tree, keep=(" WIP ", "GIG READY")).kept_by == ("Warmup",)
+
+
+@pytest.mark.parametrize("stored", ["wip ", "GIG  READY"])
+def test_a_keep_folder_differing_in_case_or_inner_spaces_refuses_naming_the_near_miss(tree, db, stored):
+    folder = "WIP" if stored.strip().lower() == "wip" else "GIG READY"
+    _renamed(db, folder, stored)
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"))
+    cause = caught.value.cause
+    assert cause.reason == removed.KEEP_UNRESOLVED
+    assert cause.detail == {"folder": folder, "found": 0, "near": stored}
+    assert repr(stored) in cause.message
+    assert any(repr(stored) in step for step in cause.remediation.steps)
+
+
+def test_a_folder_and_its_spaced_twin_at_the_root_refuse_as_two_naming_both(tree, db):
+    db.create_playlist_folder("WIP ")
+    db.session.commit()
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"))
+    cause = caught.value.cause
+    assert cause.detail == {"folder": "WIP", "found": 2, "named": ["WIP", "WIP "]}
+    assert "is 2 times ('WIP', 'WIP ')" in cause.message
+
+
+def test_a_spaced_keep_folder_only_below_the_root_still_refuses(tree, db):
+    _nested(db, ("INSPIRATION", "Nested "), "Mine", "1")
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"), keep=("Nested",))
+    assert caught.value.cause.detail == {"folder": "Nested", "found": 0}
+
+
+def test_a_misspelt_keep_folder_names_the_closest_root_folder(tree, db):
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"), keep=("Bandcamp Purchase",))
+    assert caught.value.cause.detail["near"] == "Bandcamp Purchases"
+
+
+def test_a_blank_keep_folder_never_matches_a_blank_root_name(tree, db):
+    """The configuration check refuses a blank name; the lookup refuses it too."""
+    _hand_made(db, " ", "1")
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"), keep=("  ",))
+    assert caught.value.cause.detail["found"] == 0
+
+
+@pytest.mark.parametrize("mark", ["\u200b", "\ufeff", "\u2060"])
+def test_a_keep_folder_beside_a_twin_one_invisible_mark_away_refuses_as_two(tree, db, mark):
+    """Review round one: the real folder carries a mark, an empty spaced twin does not."""
+    _hand_made(db, "Warmup", "1", parent=_renamed(db, "WIP", f"WIP{mark}"))
+    db.create_playlist_folder("WIP ")
+    db.session.commit()
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"))
+    assert caught.value.cause.detail == {"folder": "WIP", "found": 2, "named": ["WIP ", f"WIP{mark}"]}
+
+
+def test_a_keep_folder_one_invisible_mark_away_alone_is_not_found_and_is_named(tree, db):
+    _renamed(db, "WIP", "WIP\u200b")
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"))
+    assert caught.value.cause.detail == {"folder": "WIP", "found": 0, "near": "WIP\u200b"}
+
+
+def test_a_name_only_loosely_like_a_root_folder_names_no_near_miss(tree, db):
+    with pytest.raises(CratekitError) as caught:
+        _plan(tree, _dislike(tree.cfg, "1"), keep=("Purchases",))
+    assert caught.value.cause.detail == {"folder": "Purchases", "found": 0}
+
+
+def test_a_keep_folder_the_setting_names_twice_is_refused_once(tree, db):
+    assert [one.detail["folder"] for one in removed.keep_refusals(db, ("Gone", "Gone"))] == ["Gone"]
+
+
+def test_every_unnamed_keep_folder_is_listed_from_one_read(tree, db):
+    _renamed(db, "WIP", "WIP ")
+    _renamed(db, "ARCHIVE", "Archive")
+    db.create_playlist_folder("GIG READY ")
+    db.session.commit()
+    told = removed.keep_refusals(db, (*config.DEFAULT_KEEP_FOLDERS, "WIP"))
+    assert [(one.detail["folder"], one.detail["found"]) for one in told] == [
+        ("GIG READY", 2), ("ARCHIVE", 0),
+    ]
+    assert removed.keep_refusals(db, ("WIP", "Bandcamp Purchases")) == ()
+
+
+def _doctor_row(cfg):
+    from cratekit.cli import doctor, doctor_model
+    from tests import doctor_machines
+
+    probes = doctor_machines.green(keep_survey=doctor_model._survey_keep)
+    return next(f for f in doctor.run(cfg, probes=probes).findings if f.key == "library.keep_folders_found")
+
+
+def test_doctor_passes_when_every_keep_folder_resolves_off_a_copy(db, cfg):
+    _renamed(db, "WIP", "WIP ")
+    row = _doctor_row(cfg)
+    assert row.status.value == "ok"
+    assert "every keep folder the setting names ('WIP', 'GIG READY'" in row.detail
+
+
+def test_doctor_names_each_keep_folder_it_cannot_find_and_the_verbs_it_stops(db, cfg):
+    _renamed(db, "WIP", "wip")
+    _renamed(db, "ARCHIVE", "Old")
+    row = _doctor_row(cfg)
+    assert row.status.value == "fail"
+    assert row.remedy is Remedy.FIX_CONFIG_VALUES
+    assert row.cause.reason == removed.KEEP_UNRESOLVED
+    assert "2 of the 4 keep folders the setting names cannot be found" in row.detail
+    assert "'WIP'" in row.detail and "'wip'" in row.detail and "'ARCHIVE'" in row.detail
+    assert "sync removed that would remove a track refuses" in row.detail
+
+
+def test_doctor_reads_no_database_file_as_unknown_never_as_found(cfg, tmp_path):
+    from cratekit.cli import doctor_model
+
+    gone = dataclasses.replace(cfg, library=dataclasses.replace(cfg.library, db_path=tmp_path / "none.db"))
+    assert doctor_model._survey_keep(gone) is None
+    row = _doctor_row(gone)
+    assert row.status.value == "info"
+    assert "nothing was asserted about the keep folders" in row.detail
+
+
+def test_doctor_takes_no_copy_while_rekordbox_runs(cfg):
+    from cratekit.cli import doctor
+    from tests import doctor_machines
+
+    def survey(_cfg):
+        raise AssertionError("a copy was taken under a running rekordbox")
+
+    probes = doctor_machines.green(keep_survey=survey, process_lister=lambda: ("rekordbox",))
+    row = next(f for f in doctor.run(cfg, probes=probes).findings if f.key == "library.keep_folders_found")
+    assert row.status.value == "fail"
+    assert row.remedy is Remedy.QUIT_REKORDBOX
+
+
+@pytest.mark.parametrize("verb", ["sync.removed", "swipe.plan", "swipe.apply"])
+def test_each_verb_a_keep_folder_stops_declares_the_doctor_row(verb):
+    from cratekit.cli import registry
+
+    assert "library.keep_folders_found" in registry.entry(verb).doctor_checks
+
+
+def test_doctor_s_two_machines_answer_the_keep_row_opposite_ways(cfg):
+    from cratekit.cli import doctor
+    from tests import doctor_machines
+
+    def row(probes):
+        return next(f for f in doctor.run(cfg, probes=probes).findings if f.key == "library.keep_folders_found")
+
+    assert row(doctor_machines.green()).status.value == "ok"
+    assert row(doctor_machines.hostile()).status.value == "fail"
+    missing = row(doctor_machines.green(keep_survey=doctor_machines.hostile().keep_survey))
+    assert missing.status.value == "fail" and "'wip '" in missing.detail
 
 
 def test_a_marked_dislike_never_reads_the_keep_folders(tree):

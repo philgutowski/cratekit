@@ -1370,14 +1370,20 @@ not been measured.
 - **The keep folders** (U1059). A playlist keeps a track only when it sits
   in one of the folders `library.keep_folders` names, or anywhere beneath
   one: WIP, GIG READY, ARCHIVE and Bandcamp Purchases as shipped, each found
-  by its exact name, case as written, at the root of the playlist tree.
+  by its name, case and inner spaces as written, at the root of the playlist
+  tree; spaces before or after the name do not count, so a folder rekordbox
+  holds as `WIP ` is WIP (U1075).
   Every other playlist keeps nothing: INBOX, BY GENRE + ENERGY with its
   genre Favorites, INSPIRATION, Record Labels and its year playlists, MOODS,
   TOOLBOX, Genre Trivia!, the custom playlist twins, All Favorites and its
   dated playlists, Liked and Disliked, and a playlist at the root outside
   every folder. `crate swipe plan` reads the same rule. A keep folder that is
   not at the root, or is there twice, refuses the whole plan
-  (`keep-folder-unresolved`, naming the folder) with nothing offered, and a
+  (`keep-folder-unresolved`, naming the folder, the root name that comes
+  closest when it is missing, such as `wip`, and each name found when it is
+  there twice) with nothing offered; `crate doctor`'s
+  `library.keep_folders_found` line names every keep folder that would
+  refuse before a plan does. A
   membership whose playlist row is missing keeps the track, named by the
   playlist's id, as does a playlist whose parents do not reach the root (a
   parent row missing, or marked removed). The plan's digest covers the folders, so changing the

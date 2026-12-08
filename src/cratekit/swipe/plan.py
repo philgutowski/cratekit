@@ -14,8 +14,8 @@ the first answer that holds:
 * ``offered``.
 
 A PLAYLIST OF YOURS is a live membership in a playlist under one of the keep
-folders, ``library.keep_folders``, each found by exact name at the playlist
-tree's root (U1059); every other playlist keeps nothing, INBOX, the genre
+folders, ``library.keep_folders``, each found by name at the playlist tree's
+root (U1059), the spaces around the name not counting (U1075); every other playlist keeps nothing, INBOX, the genre
 folders, Liked and Disliked and a playlist at the root among them. The test is
 ``sync removed``'s, through the functions both planners call. EVERY DOUBT KEEPS
 THE ROW: a keep folder at the root never or twice refuses the plan, a
