@@ -505,6 +505,17 @@ loaded and answering opens the row with Swipe service is down and offers
 Install, until a read finds it up. Phones lists each phone `crate swipe phones` lists that is not
 revoked, with when it last synced and its answers waiting, from the glance,
 and the tracks it holds in a deal it has not answered (U1058);
+a phone that has not synced in over a day leads the Phones line while the
+service answers (`Phones: Test phone not synced in 4 days`), and the Phones
+submenu and the window's Phones and swipes section say it in full (U1079).
+The app reads the Mac's Tailscale status (`status --json`, from the command
+line inside the Tailscale app, at most five seconds) and, when it shows a phone
+offline, names it off Tailscale and says to open the Tailscale app on the
+phone and tap Connect (`Phones: off Tailscale, ...` on the line). The service
+records no tailnet address for a phone, so the app does not guess which
+paired phone a Tailscale device is: it names every iPhone or iPad Tailscale
+shows offline. Tailscale not installed, not running, or not readable leaves
+only the age;
 each phone's submenu has Never removes, which sets its cap to `mark` when on
 and `remove` when off (`crate swipe phones --cap`), and Revoke (`--revoke`).
 Whose favourites a phone makes, Phil's or Lisa's (U1066), is set with
@@ -2281,6 +2292,15 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   revoked phone is refused it as every route. The one exception is this
   phone's own Approve refused by the Mac's rules (below): its reason is shown,
   whether or not answers of this phone's own wait, until the next read.
+- **When the phone cannot reach the Mac** (U1079). Whenever a request to the
+  Mac gets no answer at all, Sift shows a banner over every screen but pairing:
+  `This phone cannot reach the Mac.`, how many answers wait on the phone to
+  send (`12 answers wait on this phone to send.`, left out when none do), and
+  the step: `Open the Tailscale app on this phone and tap Connect, then come
+  back to Sift.` Swiping goes on offline meanwhile. The banner goes at the next
+  answer from the Mac, and the waiting answers then send as they always do. A
+  Mac that answers with a refusal (a phone no longer paired, the service
+  failing) is not this banner: its own words show where they always did.
 - **Approving from the phone** (U1010, U1053). While answers wait for a person (the
   setting off, a vocals answer, a genre or an energy band chosen waiting, or
   the last run waiting), any paired phone shows, in the Approvals card of its
@@ -2366,6 +2386,19 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   takes away the Safari pairing nobody uses. Never use
   `tailscale funnel`, which would put the service on the public internet.
   `tailscale serve reset` takes the front down.
+
+  **Keep the phone on Tailscale.** The phone reaches the Mac only while the
+  Tailscale app on it is connected, and an iPhone drops the connection after a
+  restart, an update, or another VPN. Tailscale's own documentation (its VPN
+  On Demand page, checked 2026-12-08) says the iOS app, from version 1.48,
+  keeps a broad VPN On Demand policy while Tailscale is on, so it comes back
+  after a restart, an update or a crash, and offers rules of your own: in the
+  Tailscale app tap your profile picture, then VPN On Demand. Leave it on with
+  no rule set to Never, since a Never rule disconnects Tailscale on that
+  network, and only one VPN app on the phone can use On Demand at a time. If
+  Sift shows `This phone cannot reach the Mac`, or the menu bar app says a
+  phone is off Tailscale, open the Tailscale app on the phone and tap Connect,
+  then open Sift: the answers waiting send by themselves.
 
 The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
 `crate swipe serve` hands it to a paired phone. What it does:
