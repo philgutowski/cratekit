@@ -38,10 +38,12 @@ final class BackupModel: ObservableObject {
         }
     }
 
-    /// What the last backup came to, for the Library section.
-    var lines: [MenuLine] {
-        if case .ended(let ending) = phase { return ending.lines }
-        return []
+    /// What the last backup came to, for the Library section; one found
+    /// already under way is said only while the glance still shows it.
+    func lines(_ status: StatusModel) -> [MenuLine] {
+        guard case .ended(let ending) = phase else { return [] }
+        if ending == .underWay && !BackupAvailability.isRunning(status.state, backingUp: false) { return [] }
+        return ending.lines
     }
 }
 

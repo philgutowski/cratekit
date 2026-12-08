@@ -36,6 +36,15 @@ public enum BackupCall {
         "library-root-unproven", "database-absent", "backup-destination-unreadable",
     ]
 
+    /// The warning a job already open carries when the verb reports it rather
+    /// than filing a second, `backup.cli.ALREADY_QUEUED`; a Python test holds
+    /// it to the verb. Such a job may have been asked with a check or the
+    /// emptied override, which its envelope does not say, so the app never
+    /// drives it (review round one).
+    public static let alreadyQueued = "backup-already-queued"
+    public static let askedEarlier = "A backup asked for earlier is already queued, so the app did not run it,"
+        + " since it may carry a setting this app never uses. Continue or cancel it in the terminal, then back up again."
+
     /// What the button does, said beside it before the click.
     public static let explanation = "Copies the library's files to the backup and takes a snapshot of"
         + " the rekordbox database. It changes nothing in the library and needs rekordbox closed."
@@ -140,6 +149,10 @@ public enum BackupEnding: Equatable, Sendable {
             return .end(.failed(
                 "crate backup run ended \(envelope.outcome.rawValue) with status \(status) and named no job"
                     + StatusFailure.said(stderr)))
+        }
+        // A job asked earlier is left to the terminal, never driven from here.
+        if let twin = envelope.warnings.first(where: { $0["code"]?.stringValue == BackupCall.alreadyQueued }) {
+            return .end(.refused(words: BackupCall.askedEarlier, message: twin["message"]?.stringValue ?? ""))
         }
         switch state {
         case "queued":

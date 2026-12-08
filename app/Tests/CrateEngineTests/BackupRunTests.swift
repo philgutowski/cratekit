@@ -135,6 +135,15 @@ final class BackupRunTests: XCTestCase {
         XCTAssertEqual(fake.calls.map(\.arguments), [["backup", "run"]])
     }
 
+    func testAJobAskedEarlierIsLeftToTheTerminalNeverDriven() async throws {
+        let fake = Fake([try fixture("backup_twin_emptied")])
+        let ending = try await XCTUnwrap(controller(fake).start(.available)).value
+        XCTAssertEqual(fake.calls.map(\.arguments), [["backup", "run"]], "the emptied job was driven")
+        guard case .refused(let words, let message) = ending else { return XCTFail("\(ending)") }
+        XCTAssertEqual(words, BackupCall.askedEarlier)
+        XCTAssertTrue(message.contains("--library-emptied"), message)
+    }
+
     // MARK: the endings
 
     func testRekordboxRunningIsRefusedInPlainWordsNeverDone() async throws {

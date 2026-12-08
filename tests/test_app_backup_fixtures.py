@@ -23,6 +23,7 @@ from typing import Any, Callable
 import pytest
 
 from cratekit import cli
+from cratekit.backup import cli as backup_cli
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli import output
 from cratekit.core import jobs
@@ -100,11 +101,20 @@ def backup_refused_drive(cfg, patch) -> dict[str, Any]:
     return document
 
 
+def backup_twin_emptied(cfg, patch) -> dict[str, Any]:
+    """A person's ``backup run --library-emptied`` left queued, then the app's ask."""
+    held = emitted(["backup", "run", backup.EMPTIED_FLAG])
+    document = emitted(["backup", "run"])
+    assert document["data"]["job_id"] == held["data"]["job_id"], document
+    return document
+
+
 BACKUPS: dict[str, Callable[[Any, pytest.MonkeyPatch], dict[str, Any]]] = {
     "backup_queued": backup_queued,
     "backup_done": backup_done,
     "backup_refused_rekordbox": backup_refused_rekordbox,
     "backup_refused_drive": backup_refused_drive,
+    "backup_twin_emptied": backup_twin_emptied,
 }
 
 #: Every value of a run that is its clock's: an instant, a dated stamp, a date.
@@ -181,3 +191,16 @@ def test_the_apps_backup_words_are_reasons_the_verb_refuses_with():
     assert SETTLED_AT_THE_MAC <= said, said
     order = source.split("public static let precedence", 1)[1].split("]\n", 1)[0]
     assert set(re.findall(r'"([a-z-]+)"', order)) == said, "every worded reason has its place in the order"
+
+
+@pytest.mark.parametrize("flag", [None, "--check", "--full", backup.EMPTIED_FLAG])
+def test_every_job_already_open_is_reported_with_the_warning_the_app_leaves_alone(flag, cfg):
+    """A job already open may carry ``--check`` or the emptied override, which
+    its envelope does not say, so the app drives none: each is reported with
+    the warning the app reads (U1081, review round one)."""
+    source = SWIFT.read_text(encoding="utf-8")
+    assert f'alreadyQueued = "{backup_cli.ALREADY_QUEUED}"' in source
+    held = emitted(["backup", "run", *([flag] if flag else [])])
+    reported = emitted(["backup", "run"])
+    assert reported["data"]["job_id"] == held["data"]["job_id"], reported
+    assert [w["code"] for w in reported["warnings"]].count(backup_cli.ALREADY_QUEUED) == 1, reported

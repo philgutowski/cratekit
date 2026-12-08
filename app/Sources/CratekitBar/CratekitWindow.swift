@@ -104,7 +104,7 @@ struct DetailView: View {
                 let away = PhoneReach.sentences(swipe.facts, now: Date()).map { MenuLine(.item, $0) }
                 return DetailBlock(.phones, away + ServiceMenu.lines(swipe.state.service, down: swipe.state.serviceDown) + block.lines + stuck.lines)
             case .library:
-                return DetailBlock(.library, block.lines + backup.lines)
+                return DetailBlock(.library, block.lines + backup.lines(status))
             case .older:
                 let said = detail.dismissal.map { [MenuLine(.item, "Last dismiss: \($0)")] } ?? []
                 return DetailBlock(.older, block.lines + said)

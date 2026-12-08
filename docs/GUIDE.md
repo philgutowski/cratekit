@@ -412,8 +412,10 @@ run` with no flag, which queues the job, then the drive line that verb names,
 of its own and with no timeout, so quitting the app leaves it running. It
 never passes `--dry-run`, `--check`, `--full` or `--library-emptied` and never
 runs a restore; the verb's own refusals (rekordbox or its agent running, the
-library root, the destination) stay the authority, and a backup already
-running elsewhere is followed in the glance, not driven again. It is offered
+library root, the destination) stay the authority. A backup already
+running elsewhere is followed in the glance, not driven again, and one already
+queued, which may carry `--check` or `--library-emptied`, is left to the
+terminal with its `crate job resume` line. It is offered
 only while the glance reads rekordbox closed and no job running; otherwise its
 title says why (`Quit rekordbox to back up`, `Waiting for a job to finish`,
 `Waiting for status`). While a backup runs, whoever started it, the button
