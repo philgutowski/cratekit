@@ -414,6 +414,7 @@ public enum StatusMenu {
         case .unrecognised(let word):
             made.append(MenuLine(.problem, "Phone answers wait for \"\(word)\", a reason this app does not know"))
         }
+        if total > 0, let blockers = facts.blockers { made.append(blockersLine(blockers)) }
         if let last = facts.lastApply {
             made.append(MenuLine(
                 .item,
@@ -421,6 +422,24 @@ public enum StatusMenu {
                     + "favourited \(last.favourited), genres \(last.genres)"))
         }
         return made
+    }
+
+    /// What holds the waiting answers now, each blocker the engine read live (U1080).
+    static func blockersLine(_ blockers: [SwipeBlocker]) -> MenuLine {
+        // The list reads only these three; a run may still refuse on what it does not.
+        guard !blockers.isEmpty else { return MenuLine(.item, "Rekordbox, the backups and the volume: clear now") }
+        let said = blockers.map { one -> String in
+            switch (one.code, one.known) {
+            case ("rekordbox_open", true): return "rekordbox is open"
+            case ("rekordbox_open", false): return "whether rekordbox is open could not be read"
+            case ("backup_stale", true): return "a backup is five days old or of unknown age"
+            case ("backup_stale", false): return "the backup ages could not be read"
+            case ("volume_away", true): return "the library volume is away"
+            case ("volume_away", false): return "the library volume could not be checked"
+            default: return "\"\(one.code)\", a blocker this app does not know"
+            }
+        }
+        return MenuLine(.item, "In the way now: " + said.joined(separator: "; "))
     }
 
     /// Whole days, never rounded up.

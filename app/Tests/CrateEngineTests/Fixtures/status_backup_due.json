@@ -50,6 +50,7 @@
         },
         "rekordbox": "unknown",
         "swipe": {
+          "blockers": [],
           "last_apply": null,
           "reason": "none",
           "waiting": {}

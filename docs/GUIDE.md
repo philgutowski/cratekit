@@ -318,8 +318,19 @@ gate (with whether it writes the database and whether `crate run retire`
 would retire it), the last night pass as `crate sync night --last` reads
 it, and `swipe`: each phone's answers waiting, the last apply (when, by whom,
 and how many dislikes, favourites and genres it applied) and why answers
-wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, the
-same facts a paired phone reads as its status line. A source it could not read is `{"unreadable": "..."}` in its own key,
+wait, one of `none`, `rekordbox_open`, `backup_stale` or `needs_person`, as
+the last unattended run recorded it, and `blockers`, what holds them right now
+(U1080): while answers wait, each of the apply gate's rekordbox, backup age
+and volume checks that would refuse now, read live at each status by the
+gate's own checks, each `{code, known}` in this order, `rekordbox_open`
+(rekordbox or its agent running), `backup_stale` (a backup five days old or of
+unknown age) and `volume_away` (the library volume not there, or not the one
+recorded), `known` false where the check could not read its facts, which is
+never read as clear, and the backup unknown while the volume is away, since
+its record is there. What only a run finds, the rehearsal, the plan or a
+Trash it cannot write, is not read, so an empty list clears those three
+checks and no more. The same facts a paired phone reads
+as its status line. A source it could not read is `{"unreadable": "..."}` in its own key,
 never an empty list, `never-recorded` or `closed`; the backup ages read
 unreadable while the library root is absent, or is not on the volume recorded
 for it, since their record is on that volume. It only reads, and
@@ -337,6 +348,10 @@ swipes a person applies or that wait on rekordbox or a backup, approvals, a
 backup due), with `Working: a job is running` while one runs. Under it are at
 most three actions, most urgent first, each ending in `...` because it opens
 a window: `Review 48 swipes...`, `Landing approval (started 2 h ago)...`.
+The swipe action names every blocker the engine reads now in one title
+(U1080), `Quit rekordbox and back up to apply 3 swipes...`, and offers the
+review once none holds, even where the last run waited for rekordbox or a
+backup.
 Gates are named by what they do, from the engine's table of a plain name per
 gate (`cli/gate_names.py`, carried in the glance as each gate's `title`), and
 two alike are told apart by what they would write, then by number. Then one
@@ -362,7 +377,9 @@ menu used to list, ids included and selectable: both backup ages in whole days
 open or unknown, each running job, each run waiting at a gate with its verb,
 gate, run, how long it has waited, whether it writes the database and `old`,
 the night pass's line, the swipe service, and each phone's answers waiting,
-why they wait and the last apply, under Needs you, Library, Sync and night
+why they wait, what is in the way now (`In the way now: rekordbox is open; a
+backup is five days old or of unknown age`, or `Rekordbox, the backups and the
+volume: clear now`, U1080) and the last apply, under Needs you, Library, Sync and night
 pass, Phones and swipes, Jobs and Older gates, a problem in red. A source the
 glance could not read shows its message in its place, and a current reading
 ends with the time it was read. Every action in a section does something on
@@ -2363,11 +2380,21 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   in the Stats sheet's The Mac card, never on the swipe screen, where a dot on
   the Stats button is the one sign that the Mac waits on something (U1048,
   U1053). The line reads `Applied 2h ago: 9 deleted, 1 favourited` after an apply, or how
-  many of this phone's answers wait and on what (`3
-  answers waiting until rekordbox is closed`, `3 answers waiting for a fresh
-  backup`, `3 answers waiting on the Mac` when a person is needed, and `3
-  answers waiting for your OK` only while an Approve waits for a tap, said only
-  while this phone has answers of its own waiting), `Nothing applied yet` before
+  many of this phone's answers wait and on what, naming every blocker the Mac
+  reads now together (U1080: `3 answers waiting until rekordbox is closed and a
+  fresh backup`, `3 answers waiting until rekordbox is closed`, `3 answers
+  waiting for a fresh backup`, `until the library volume is back`, and `until
+  the Mac can read its backup ages` for a check it could not read, and `3
+  answers waiting on the Mac` for one this phone does not know); with none of
+  them holding now, a last run that waited for rekordbox or a backup reads
+  `No longer held: 3 answers to apply at the next sync`, or `No longer held: 3
+  answers waiting for your OK` while an Approve waits for a tap, and any other
+  wait keeps its own line below, since the list does not read what only a run
+  finds; a Mac from before U1080 sends no blockers, and the line is
+  the last run's reason as before (`3 answers waiting on the Mac` when a person
+  is needed, and `3 answers waiting for your OK` only while an Approve waits
+  for a tap), each said only while this phone has answers of its own waiting;
+  `Nothing applied yet` before
   any apply, with `. 3 answers to apply at the next sync` after the line when
   this phone's answers wait on nothing but the next sync, or `Applying your answers on the
   Mac` while a run is under way with this phone's answers waiting, read again every five

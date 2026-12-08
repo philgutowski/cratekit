@@ -279,8 +279,12 @@ def night(cfg: config.Config) -> dict[str, Any] | None:
     }
 
 
-def swipe(cfg: config.Config) -> dict[str, Any]:
+def swipe(
+    cfg: config.Config, *, now: datetime | None = None, lister: processes.ProcessLister | None = None,
+) -> dict[str, Any]:
     """The swipe facts, :func:`cratekit.swipe.status.read`, the phone's own reader.
+
+    Its live blockers (U1080) read the glance's own clock and process table.
 
     Imported here, as :func:`night` imports its verb, so loading ``crate status``
     does not load the swipe module. A store that cannot be read is unreadable;
@@ -289,7 +293,7 @@ def swipe(cfg: config.Config) -> dict[str, Any]:
     from cratekit.swipe import status  # noqa: PLC0415 - the phone's own reader
 
     try:
-        return status.read(cfg)
+        return status.read(cfg, now=now, lister=lister)
     except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
         return _unreadable(exc)
 
@@ -365,7 +369,7 @@ def glance(
         "jobs_running": jobs_running(cfg),
         "gates": gate_runs(older_than=older_than, now=moment, runs=runs),
         "night": night(cfg),
-        "swipe": swipe(cfg),
+        "swipe": swipe(cfg, now=moment, lister=lister),
     }
     found["attention"] = attention(found)
     return {key: found[key] for key in KEYS}

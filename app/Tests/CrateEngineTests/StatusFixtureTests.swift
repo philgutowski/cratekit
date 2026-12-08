@@ -156,6 +156,9 @@ final class StatusFixtureTests: XCTestCase {
             "swipes-waiting: a phone's answers wait, the last unattended run found rekordbox open or a backup stale")
         XCTAssertTrue(shown.contains("Phone answers waiting: 2 from phone-1"), "\(shown)")
         XCTAssertTrue(shown.contains("Held: the last unattended run found rekordbox open"), "\(shown)")
+        // U1080: rekordbox still open, the one blocker the engine read live.
+        XCTAssertEqual(facts.blockers, [SwipeBlocker(code: "rekordbox_open", known: true)])
+        XCTAssertTrue(shown.contains("In the way now: rekordbox is open"), "\(shown)")
         XCTAssertTrue(shown.contains { $0.hasPrefix("Last apply: ") && $0.contains("removed 1") }, "\(shown)")
     }
 }

@@ -1,0 +1,33 @@
+name = "u1080-composite"
+pass_kind = "light"
+
+# M4 of docs/mutation/u1080.md read zero: every producer of a refusal outside
+# the two volume reasons carries no state, so the state guard below it already
+# reads it unknown. Each composite pairs M4 with that state guard removed.
+
+[[rows]]
+id = "C1_state_guard_alone"
+description = "_away: a refusal naming no state is read by its state, so a root it could not examine reads known away"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if found is None:
+        # A root that could not be examined names no state: which volume it is on is unknown.
+        return False'''
+new = ''''''
+
+[[rows]]
+id = "C2_M4_with_the_state_guard"
+description = "_away: neither the reason nor a missing state is checked, so a permission refusal reads the volume known away"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if not isinstance(exc, CratekitError) or exc.cause.reason not in _VOLUME_REFUSALS:
+        return False
+    found = (exc.cause.detail or {}).get("state")
+    if found is None:
+        # A root that could not be examined names no state: which volume it is on is unknown.
+        return False'''
+new = '''    if not isinstance(exc, CratekitError):
+        return False
+    found = (exc.cause.detail or {}).get("state")'''

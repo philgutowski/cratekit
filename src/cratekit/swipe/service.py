@@ -444,9 +444,12 @@ class App:
     def _status(self, *, phone: str, **_ignored: Any) -> Response:
         """Why answers wait, the last apply, and how many of this phone's wait (U1009)."""
         with store.open_store(self.cfg) as held:
-            found = status.facts(held.conn, on=self.runner is not None)
+            found = status.facts(
+                held.conn, on=self.runner is not None, holding=lambda: status.blockers(self.cfg))
         return _reply(200, {
             "reason": found["reason"], "last_apply": found["last_apply"],
+            # U1080: every blocker holding answers now, read live, beside the last run's reason.
+            "blockers": found["blockers"],
             "waiting": found["waiting"].get(phone, 0),
             # A run the last batch started may still be under way, or a phone's
             # Approve: the phone says so and reads again, never showing the run

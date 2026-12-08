@@ -42,8 +42,14 @@
         "gates": [],
         "jobs_running": [],
         "night": null,
-        "rekordbox": "closed",
+        "rekordbox": "open",
         "swipe": {
+          "blockers": [
+            {
+              "code": "rekordbox_open",
+              "known": true
+            }
+          ],
           "last_apply": {
             "actor": "app",
             "at": "2025-12-31T12:00:00+00:00",

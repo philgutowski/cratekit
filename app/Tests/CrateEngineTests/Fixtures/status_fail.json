@@ -81,6 +81,7 @@
           "unreadable": "RuntimeError: the process table could not be read"
         },
         "swipe": {
+          "blockers": [],
           "last_apply": null,
           "reason": "none",
           "waiting": {}

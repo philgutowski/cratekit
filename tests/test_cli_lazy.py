@@ -170,6 +170,25 @@ def test_status_and_the_top_level_help_load_none_of_the_doctor_write_or_catalogu
     assert _heavy(result["loaded"]) == [], f"crate {' '.join(argv)} loaded {_heavy(result['loaded'])}"
 
 
+def test_status_with_answers_waiting_reads_its_blockers_and_loads_no_write_module(configured):
+    """U1080: the live blockers, asked only while answers wait, load none of the heavy
+    modules nor the apply engine."""
+    from cratekit.swipe import store
+
+    with store.open_store(config.load()) as held, held.immediate() as conn:
+        conn.execute(
+            "INSERT INTO answers (phone, answer_id, content_id, artist, title, location, kind, "
+            "value, phone_time, recorded_at, state) VALUES ('phone-1', 'a1', '1', 'a', 't', "
+            "'/x.mp3', 'dislike', '', 'T', 'T', 'waiting')")
+    result = _loaded(["--output", "json", "status"])
+    assert result["code"] == 0, result["printed"]
+    swipe = json.loads(result["printed"])["data"]["summary"]["glance"]["swipe"]
+    assert swipe["waiting"] == {"phone-1": 1} and isinstance(swipe["blockers"], list), swipe
+    written = ("cratekit.swipe.apply", "cratekit.swipe.auto_apply", "cratekit.deletion")
+    assert _heavy(result["loaded"]) == [], _heavy(result["loaded"])
+    assert [name for name in result["loaded"] if name.startswith(written)] == []
+
+
 def test_status_help_loads_none_of_what_the_glance_reads():
     """``status.py`` imports the glance and the watermarks inside the verb, not at module scope."""
     loaded = _loaded(["status", "--help"])["loaded"]

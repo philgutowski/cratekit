@@ -201,9 +201,10 @@
         "reason": "none, rekordbox_open, backup_stale or needs_person",
         "last_apply": "null, or {at, run_id, actor, removed, favourited, genres}",
         "waiting": "how many of this phone's answers wait, a whole number",
-        "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false"
+        "applying": "true while an unattended run is under way or asked for; the phone reads again until it is false",
+        "blockers": "a list of {code, known}, what holds answers right now: code rekordbox_open, backup_stale or volume_away, known false where the Mac could not read the check; empty when nothing waits"
       },
-      "note": "read only, from cratekit.swipe.status.facts, the function crate status's glance reads; reason is why answers wait, as the last unattended run recorded it; since U1010 applying is also true while an approval runs; a request changes nothing"
+      "note": "read only, from cratekit.swipe.status.facts, the function crate status's glance reads; reason is why answers wait, as the last unattended run recorded it; since U1010 applying is also true while an approval runs; since U1080 blockers is each of the apply gate's rekordbox, backup age and volume checks that would refuse now, read live by the gate's own checks while answers wait (never the rehearsal, the plan or a Trash, which only a run finds), additive, so a phone that reads only reason is unchanged; a request changes nothing"
     },
     "approval": {
       "method": "GET",

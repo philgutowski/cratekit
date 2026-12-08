@@ -68,11 +68,23 @@
     "swipe": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["waiting", "last_apply", "reason"],
+      "required": ["waiting", "last_apply", "reason", "blockers"],
       "properties": {
         "waiting": {"type": "object"},
         "last_apply": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/last_apply"}]},
-        "reason": {"enum": ["none", "rekordbox_open", "backup_stale", "needs_person"]}
+        "reason": {"enum": ["none", "rekordbox_open", "backup_stale", "needs_person"]},
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "known"],
+            "properties": {
+              "code": {"enum": ["rekordbox_open", "backup_stale", "volume_away"]},
+              "known": {"type": "boolean"}
+            }
+          }
+        }
       }
     },
     "night": {

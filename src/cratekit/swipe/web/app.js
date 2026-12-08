@@ -1038,6 +1038,32 @@ function waitFor(reason) {
   return Object.hasOwn(WAITS, String(reason)) ? WAITS[reason] : null;
 }
 
+// What holds answers right now, read live by the Mac's own gate checks (U1080),
+// each said as a DJ would; one the Mac could not read is said as such.
+const BLOCKERS = {
+  rekordbox_open: { known: "rekordbox is closed", unknown: "the Mac can tell rekordbox is closed" },
+  backup_stale: { known: "a fresh backup", unknown: "the Mac can read its backup ages" },
+  volume_away: { known: "the library volume is back", unknown: "the Mac can find the library volume" },
+};
+
+// The last run's waits the live list reads, so an empty list says they lifted.
+const LIFTED = new Set(["rekordbox_open", "backup_stale"]);
+
+// The Mac's live list, or null from an older Mac that sends none.
+function blockersOf(facts) {
+  return Array.isArray(facts.blockers) ? facts.blockers : null;
+}
+
+// "until rekordbox is closed and a fresh backup"; a stale backup alone keeps
+// its own words; null when the Mac named one this phone cannot say.
+function blockedBy(blockers) {
+  const said = blockers.map((one) => (one && Object.hasOwn(BLOCKERS, String(one.code))
+    ? BLOCKERS[one.code][one.known === true ? "known" : "unknown"] : null));
+  if (!said.length || said.includes(null)) return null;
+  if (said.length === 1 && said[0] === BLOCKERS.backup_stale.known) return "for a fresh backup";
+  return `until ${said.length === 1 ? said[0] : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`}`;
+}
+
 function plural(n, one, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
 }
@@ -1066,6 +1092,14 @@ function statusLine(facts, now, fresh, asking = false) {
   // The reason is the Mac's, over every phone's answers: said here only when
   // this phone has answers of its own waiting, or its own Approve was refused (U1010).
   const wait = waitFor(facts.reason);
+  // U1080: every blocker holding them now, over the last run's one reason. An
+  // empty list clears only what it reads, so only a wait it covers is said lifted.
+  const live = mine && !facts.refused ? blockersOf(facts) : null;
+  if (live && live.length) return `${answers(mine)} waiting ${blockedBy(live) || "on the Mac"}`;
+  if (live && LIFTED.has(facts.reason)) {
+    return asking ? `No longer held: ${answers(mine)} waiting for your OK`
+      : `No longer held: ${answers(mine)} to apply at the next sync`;
+  }
   if (wait && asking && wait.asking) return wait.asking(mine);
   if (wait && mine) return wait.mine(mine);
   if (wait && facts.refused) return wait.alone;
@@ -1108,7 +1142,8 @@ function renderStatus(fresh = statusFresh) {
   if (!held) { element.hidden = true; renderMacStats(); return; }
   const now = Date.now();
   element.textContent = statusLine(held.facts, now, fresh, Boolean(shownApproval)) + (fresh ? "" : `, as of ${ago(now - held.readAt)}`);
-  element.dataset.waiting = String(Boolean(waitFor(held.facts.reason) && Number(held.facts.waiting))
+  const blocked = Boolean(blockersOf(held.facts) && blockersOf(held.facts).length);
+  element.dataset.waiting = String(Boolean((waitFor(held.facts.reason) || blocked) && Number(held.facts.waiting))
     && !applyingMine(held.facts, fresh));
   element.hidden = false;
   renderMacStats();
@@ -1241,7 +1276,10 @@ async function refreshStatus({ auto = true } = {}) {
   try {
     const reply = await api.status();
     const facts = { reason: String(reply.reason || "none"), last_apply: reply.last_apply || null,
-      waiting: Number(reply.waiting) || 0, applying: reply.applying === true };
+      waiting: Number(reply.waiting) || 0, applying: reply.applying === true,
+      // U1080: kept only as the Mac sent it, a list, so an older Mac's reads as none sent.
+      blockers: Array.isArray(reply.blockers) ? reply.blockers.filter((one) => one && typeof one === "object")
+        .map((one) => ({ code: String(one.code), known: one.known === true })) : null };
     heldStatus = { facts, readAt: Date.now() };
     try { localStorage.setItem(STATUS_KEY, JSON.stringify(heldStatus)); } catch { /* this page only */ }
     renderStatus(true);

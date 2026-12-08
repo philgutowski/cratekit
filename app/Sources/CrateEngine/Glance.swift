@@ -166,6 +166,20 @@ public struct LastApply: Equatable, Sendable {
     public let genres: Int
 }
 
+/// One thing that stops waiting answers applying right now, read live at the
+/// status read by the apply gate's own checks (U1080).
+public struct SwipeBlocker: Equatable, Sendable {
+    /// `rekordbox_open`, `backup_stale` or `volume_away`; a newer code is kept as said.
+    public let code: String
+    /// False when the check could not read its facts, which is never clear.
+    public let known: Bool
+
+    public init(code: String, known: Bool) {
+        self.code = code
+        self.known = known
+    }
+}
+
 /// The swipe facts a paired phone reads as its status line: each phone's
 /// answers waiting, the last apply, and why answers wait.
 public struct SwipeFacts: Equatable, Sendable {
@@ -174,6 +188,8 @@ public struct SwipeFacts: Equatable, Sendable {
     /// Nil before the first apply.
     public let lastApply: LastApply?
     public let reason: SwipeReason
+    /// Every blocker holding them now (U1080); nil from an engine that reads none.
+    public var blockers: [SwipeBlocker]? = nil
 }
 
 /// How the last night pass ended, its fields as `crate sync night --last`
@@ -329,9 +345,13 @@ extension Glance {
             removed: try lastField.member("removed").int(),
             favourited: try lastField.member("favourited").int(),
             genres: try lastField.member("genres").int())
+        let blockers = try field.optionalMember("blockers")?.array().map { one in
+            SwipeBlocker(code: try one.member("code").string(), known: try one.member("known").bool())
+        }
         return SwipeFacts(
             waiting: waiting, lastApply: lastApply,
-            reason: SwipeReason(rawValue: try field.member("reason").string()))
+            reason: SwipeReason(rawValue: try field.member("reason").string()),
+            blockers: blockers)
     }
 
     private static func nightPass(_ field: Field) throws -> NightPass {

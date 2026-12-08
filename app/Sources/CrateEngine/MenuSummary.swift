@@ -303,7 +303,14 @@ extension MenuSummary {
         let quit: SwipeWaiting = (total, "Quit rekordbox to apply \(some)...", MenuTarget.window(.phones))
         let backUp: SwipeWaiting = (total, "Back up to apply \(some)...", MenuTarget.window(.phones))
         let why: SwipeWaiting = (total, "See why \(some) wait...", MenuTarget.window(.phones))
-        switch facts.reason {
+        // U1080: what holds them now, read live, over the last run's one reason;
+        // once none holds, a wait the list reads has lifted and goes to review.
+        var reason = facts.reason
+        if let blockers = facts.blockers {
+            if !blockers.isEmpty { return (total, blockedTitle(blockers, some), .window(.phones)) }
+            if reason == .rekordboxOpen || reason == .backupStale { reason = .needsPerson }
+        }
+        switch reason {
         case .none:
             return nil
         case .needsPerson:
@@ -322,6 +329,34 @@ extension MenuSummary {
         case .unrecognised:
             return why
         }
+    }
+
+    /// One title naming every blocker, what a person does for each (U1080);
+    /// a code this app does not know asks to see why.
+    /// Backup ages are read off the volume, so an unread age beside a volume
+    /// known away is left to the window's line, keeping the title short.
+    static func blockedTitle(_ blockers: [SwipeBlocker], _ some: String) -> String {
+        let away = blockers.contains(SwipeBlocker(code: "volume_away", known: true))
+        var steps: [String] = []
+        for one in blockers {
+            switch (one.code, one.known) {
+            case ("rekordbox_open", true): steps.append("quit rekordbox")
+            case ("rekordbox_open", false): steps.append("check rekordbox")
+            case ("backup_stale", true): steps.append("back up")
+            case ("backup_stale", false): if !away { steps.append("check backups") }
+            case ("volume_away", true): steps.append("connect the volume")
+            case ("volume_away", false): steps.append("check the volume")
+            default: return "See why \(some) wait..."
+            }
+        }
+        let said = andList(steps)
+        return String(said.prefix(1)).uppercased() + String(said.dropFirst()) + " to apply \(some)..."
+    }
+
+    /// `a`, `a and b`, `a, b and c`.
+    static func andList(_ parts: [String]) -> String {
+        guard parts.count > 1 else { return parts.first ?? "" }
+        return parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
     }
 
     /// Both backups known and under five days, the rule the engine's ages

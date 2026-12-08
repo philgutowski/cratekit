@@ -298,7 +298,8 @@ def status_fail(library: Path) -> dict[str, Any]:
 
 
 def status_swipes_waiting(library: Path) -> dict[str, Any]:
-    """A phone's answers held by an unattended apply that found rekordbox open (U1009)."""
+    """A phone's answers held by an unattended apply that found rekordbox open (U1009),
+    and rekordbox open still, the one blocker read live (U1080)."""
     import dataclasses
 
     from cratekit.swipe import store as swipe_store
@@ -316,12 +317,14 @@ def status_swipes_waiting(library: Path) -> dict[str, Any]:
                 swipe_store.record_run(
                     held, swipe_store.UnattendedRun(outcome="waiting", reason="rekordbox-running"))
         real = status_glance.swipe
-        patch.setattr(status_glance, "swipe", lambda cfg: real(dataclasses.replace(
-            cfg, swipe=dataclasses.replace(cfg.swipe, auto_apply=True))))
+        patch.setattr(status_glance, "swipe", lambda cfg, **read: real(dataclasses.replace(
+            cfg, swipe=dataclasses.replace(cfg.swipe, auto_apply=True)), **read))
+        _rekordbox_lists(patch, ("launchd", processes.REKORDBOX_PROCESSES[0]))
 
     document = status_of(prepare, status_glance.SWIPES_WAITING)
     swipe = document["data"]["summary"]["glance"]["swipe"]
     assert swipe["waiting"] == {"phone-1": 2} and swipe["last_apply"]["removed"] == 1, swipe
+    assert swipe["blockers"] == [{"code": "rekordbox_open", "known": True}], swipe
     return document
 
 

@@ -44,6 +44,7 @@
         "night": null,
         "rekordbox": "closed",
         "swipe": {
+          "blockers": [],
           "last_apply": null,
           "reason": "none",
           "waiting": {}
