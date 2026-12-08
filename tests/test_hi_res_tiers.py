@@ -26,6 +26,7 @@ from cratekit.acquire.adapter import (
     AdapterAuthFailed,
     AdapterBroken,
     AdapterSettings,
+    InvocationOutcome,
     Offer,
     TierChoice,
     TrackOutcome,
@@ -149,6 +150,8 @@ class Downloader:
     quality during it, and landing a real 16 bit 44.1 kHz WAV."""
 
     calls: list[dict] = []
+    #: Tracks whose download the provider refuses with a 401 (R-927).
+    refused: set[str] = set()
 
     def __init__(self, *, tidal_obj=None, path_base, fn_logger, session=None, **_rest) -> None:
         self.path_base = Path(path_base)
@@ -160,6 +163,8 @@ class Downloader:
         if quality is not None:
             # As the tool's own ``adjust_quality_audio`` does, before its stream request.
             self.session.audio_quality = quality
+        if kwargs["media_id"] in type(self).refused:
+            raise unlicensed()
         return True, str(wav_at(self.path_base / f"{kwargs['media_id']}.wav", 44100, width=2))
 
 
@@ -167,6 +172,7 @@ def source_over(tmp_path: Path, streams: dict[str, object], quality: str = "hi_r
     settings = AdapterSettings(download_staging=tmp_path / "staging", quality=quality)
     session = Session(streams)
     Downloader.calls = []
+    Downloader.refused = set()
 
     def built(**kwargs):
         return Downloader(session=session, **kwargs)
@@ -252,14 +258,72 @@ def test_a_rate_limit_on_the_probe_is_not_answered_with_a_second_request(tmp_pat
     assert Downloader.calls == []
 
 
-def test_a_dead_session_on_the_probe_ends_the_run(tmp_path):
-    source, _session, settings = source_over(
-        tmp_path, {"1": RuntimeError("401 Unauthorized: the OAuth token is invalid")}
+def unlicensed() -> RuntimeError:
+    """The provider's answer to a stream the account may not have, a dead session's 401."""
+    return RuntimeError(
+        "401 Client Error: Unauthorized for url: .../tracks/1/playbackinfopostpaywall"
     )
-    source.offer(TrackRequest(key="1"))
+
+
+def test_a_refused_probe_with_no_lookup_before_it_ends_the_run(tmp_path):
+    """Nothing on this source proved the session alive, so a 401 is the session's."""
+    source, _session, settings = source_over(tmp_path, {"1": unlicensed()})
     with pytest.raises(AdapterAuthFailed):
         source.fetch(TrackRequest(key="1"), settings.download_staging)
     assert Downloader.calls == []
+
+
+def test_a_hi_res_stream_refused_after_its_lookup_takes_cd_quality_and_says_why(tmp_path):
+    """R-927 on the probe: the track lands at CD quality and the next at hi res."""
+    source, _session, settings = source_over(tmp_path, {"1": unlicensed(), "2": 96000})
+    assert fetched(source, settings, "1").is_file()
+    assert fetched(source, settings, "2").is_file()
+    first, second = Downloader.calls
+    assert first["quality_audio"] is Quality.high_lossless
+    assert second["quality_audio"] is Quality.hi_res_lossless
+    assert source.tier_of("1") == TierChoice(
+        CD_QUALITY, None, "the master's rate could not be read (the hi res stream was refused)"
+    )
+    assert source.tier_of("2") == TierChoice(HI_RES, 96000)
+
+
+def test_a_track_refused_at_hi_res_and_again_at_cd_quality_is_a_dead_session(tmp_path):
+    """A second refusal on the same track is the session's, as before R-927."""
+    source, _session, settings = source_over(tmp_path, {"1": unlicensed()})
+    Downloader.refused = {"1"}
+    source.offer(TrackRequest(key="1"))
+    with pytest.raises(AdapterAuthFailed):
+        source.fetch(TrackRequest(key="1"), settings.download_staging)
+    # And the refusal is remembered: the next track asks nothing.
+    with pytest.raises(AdapterAuthFailed):
+        source.offer(TrackRequest(key="2"))
+
+
+@pytest.mark.parametrize("quality", ["hi_res", "lossless"])
+def test_one_refused_download_is_that_tracks_and_the_rest_of_the_run_lands(tmp_path, quality):
+    """R-927 on the download: skipped as permanently unavailable, the run ends ok."""
+    source, _session, settings = source_over(tmp_path, {"1": 96000, "2": 96000}, quality)
+    Downloader.refused = {"1"}
+    result = acquire_with_source(
+        adapter="vendored", source=source, settings=settings,
+        requests=[TrackRequest(key="1"), TrackRequest(key="2")],
+    )
+    assert result.outcome is InvocationOutcome.OK
+    refused, landed = result.results
+    assert refused.outcome is TrackOutcome.UNAVAILABLE_PERMANENT
+    assert "may not stream it" in refused.detail and refused.remedy is None
+    assert landed.outcome is TrackOutcome.ACQUIRED
+
+
+def test_a_refused_hi_res_and_cd_stream_ends_the_invocation_as_auth_failed(tmp_path):
+    source, _session, settings = source_over(tmp_path, {"1": unlicensed(), "2": 96000})
+    Downloader.refused = {"1"}
+    result = acquire_with_source(
+        adapter="vendored", source=source, settings=settings, alternatives=("streamrip",),
+        requests=[TrackRequest(key="1"), TrackRequest(key="2")],
+    )
+    assert result.outcome is InvocationOutcome.AUTH_FAILED
+    assert result.results == ()
 
 
 def test_a_defect_on_the_probe_is_raised_as_one_not_hidden_as_cd_quality(tmp_path):
@@ -363,6 +427,15 @@ def test_the_report_counts_both_outcomes_and_why():
     assert acquire_cli.quality_sentence(records) == (
         "2 hi res, 2 at CD quality because the master was 192 kHz, "
         "1 at CD quality because the master was 88.2 kHz"
+    )
+
+
+def test_the_report_counts_refused_hi_res_streams_among_cd_quality():
+    refused = vendored.choose_tier(None, unread=vendored.PROBE_REFUSED).to_json()
+    records = [{"tier": HI_RES}, refused, refused]
+    assert acquire_cli.quality_sentence(records) == (
+        "1 hi res, 2 at CD quality because the master's rate could not be read "
+        "(the hi res stream was refused)"
     )
 
 

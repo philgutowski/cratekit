@@ -782,8 +782,10 @@ events an app follows the pass by (see the root options above).
   carries on, as it has since a token was first asked for, and is not named
   among the refused. `label sync --go` and `sync bandcamp` run the same tail
   and behave the same.
-- A track the download refuses for good (lossy only, gone from the provider)
-  is named and skipped. Anything a wait would mend ends the pass.
+- A track the download refuses for good (lossy only, gone from the provider,
+  or a stream the provider refuses the account) is named and skipped, except a
+  hi res track whose CD quality stream is refused after its hi res one, which
+  ends the pass. Anything a wait would mend ends the pass.
 - A missing track already staged by an earlier unlanded download is not
   downloaded again, and not landed with this pass either: every download
   stages into the one folder and a landing takes the whole of it, so the pass
@@ -1223,7 +1225,14 @@ crate acquire audit                # files that break the lossless policy
 
 `acquire download` fetches into download staging through the configured
 adapter, paced. A track refused for good is skipped and named in an
-`acquire-refused` warning. The vendored adapter logs in to the provider once
+`acquire-refused` warning. The provider answers a track the account may not
+stream with the same 401 as a session it rejects, so the vendored adapter reads
+a 401 on a track's stream, right after the lookup of that same track succeeded,
+as that track's refusal when one more lookup of it succeeds too: it is skipped
+as `unavailable-permanent` and the rest downloads, with no sign in asked for.
+A refused lookup, any other 401, a refused stream with no lookup before it, a
+second lookup that is refused, and a second refusal on the same track still
+block the job as a rejected session, with the sign in step. The vendored adapter logs in to the provider once
 for each run of a job, not once a track, and stores a session the provider
 refreshed when the run ends. When the session cannot be stored, the next run
 logs in again from the stored session; a run that finished says so
@@ -1235,7 +1244,10 @@ the provider at what rate each track's hi res master is, one request more a
 track inside the same pacing, and downloads the master when it is at 44.1, 48
 or 96 kHz, the rates rekordbox exports FLAC, ALAC, WAV and AIFF at, and CD
 quality (16 bit, 44.1 kHz) when it is at any other rate (88.2, 176.4 or 192
-kHz) or the provider's answer could not be read. A stream answer that names no
+kHz) or the provider's answer could not be read, a hi res stream the provider
+refuses the account among them (`the hi res stream was refused`); when its CD
+quality stream is refused too, that second refusal blocks the job as a
+rejected session. A stream answer that names no
 rate reads as 44.1 kHz in the client library, so such a master is taken, and
 converted at landing if it arrives at another rate. Each track's choice,
 and the master's rate when it was passed over, is recorded beside the job, and

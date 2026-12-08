@@ -113,6 +113,15 @@ class NoFileLanded(RuntimeError):
         self.cause = cause
 
 
+class StreamRefused(RuntimeError):
+    """The provider refused one track's stream right after the same session looked it up.
+
+    PERMANENT BY TYPE (R-927): the provider answers a track the account may not
+    stream with a dead session's 401, so only a source that saw the lookup of that
+    very track succeed raises this, and only once a track.
+    """
+
+
 # The two outcome vocabularies
 
 
@@ -412,6 +421,8 @@ def classify_unavailable(exc: BaseException) -> TrackOutcome:
     """
     if isinstance(exc, NoFileLanded):
         return TrackOutcome.UNAVAILABLE_TRANSIENT
+    if isinstance(exc, StreamRefused):
+        return TrackOutcome.UNAVAILABLE_PERMANENT
     text = str(exc).lower()
     if any(marker in text for marker in TRANSIENT_MARKERS):
         return TrackOutcome.UNAVAILABLE_TRANSIENT
@@ -778,7 +789,8 @@ __all__ = [
     "AdapterAuthFailed", "AdapterBroken", "AdapterError", "AdapterSettings", "BaseAdapter",
     "CD_QUALITY", "HI_RES", "TierChoice",
     "IncompleteHandling", "InvocationOutcome", "InvocationResult", "LosslessPolicy",
-    "LosslessRefused", "NoFileLanded", "Offer", "PolicyDecision", "Remedy", "TrackOutcome",
+    "LosslessRefused", "NoFileLanded", "Offer", "PolicyDecision", "Remedy", "StreamRefused",
+    "TrackOutcome",
     "TrackRequest", "TrackResult", "TrackSource", "UnknownAdapter", "acquire_one",
     "acquire_with_source", "classify_unavailable", "raise_if_defect", "decide_lossless", "dispatch",
     "dispatch_invocation", "verify_applied",
