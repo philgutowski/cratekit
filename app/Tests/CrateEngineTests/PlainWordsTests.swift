@@ -49,7 +49,10 @@ final class PlainWordsTests: XCTestCase {
             let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
             let blocks = DetailSections.of(state, phones: [Self.fixturePhone], timeZone: utc)
             let lines = blocks.flatMap(\.lines)
-            for line in lines where line.kind != .detail {
+            // The window after a failed read too, which shows the last good reading.
+            let failed = state.recording(.failure(.timedOut(after: 30, stderr: "")), at: Self.now)
+            let kept = DetailSections.of(failed, phones: [Self.fixturePhone], timeZone: utc).flatMap(\.lines)
+            for line in (lines + kept) where line.kind != .detail {
                 XCTAssertTrue(PlainWords.isPlain(Self.own(line)), "\(name): \(line.text)")
             }
             for section in DetailSection.allCases {
@@ -164,13 +167,21 @@ final class PlainWordsTests: XCTestCase {
                     if let digest = screen.digest { XCTAssertFalse(words.contains(GateScreen.short(digest)), words) }
                 }
                 XCTAssertEqual(asked.button, PlainWords.label(option))
-                XCTAssertEqual(asked.message.hasSuffix(PlainWords.changesLibrarySentence), screen.writesDatabase,
-                               "\(name): a gate that writes says so, one that does not never does")
+                if screen.isNoAnswer(option) {
+                    // Dismissing writes nothing it planned: never the plan's sentence or the write's.
+                    XCTAssertTrue(asked.message.hasPrefix("This stops it here. Nothing it planned is written"), asked.message)
+                    XCTAssertFalse(asked.message.contains(PlainWords.changesLibrarySentence), asked.message)
+                } else {
+                    XCTAssertEqual(asked.message.hasSuffix(PlainWords.changesLibrarySentence), screen.writesDatabase,
+                                   "\(name): a gate that writes says so, one that does not never does")
+                }
             }
         }
         let landing = try Self.screen("run_show_landing_equal")
         XCTAssertEqual(landing.confirmation("apply")?.title, "Approve this landing?")
-        XCTAssertEqual(landing.confirmation("abort")?.title, "Dismiss this landing?")
+        XCTAssertEqual(landing.confirmation("abort"), GateConfirmation(
+            title: "Dismiss this landing?",
+            message: "This stops it here. Nothing it planned is written to the library.", button: "Dismiss"))
         // A gate with no summary says its plain name, or that it is an approval.
         let other = try Self.screen("run_show_other_verb")
         XCTAssertNil(other.summary)

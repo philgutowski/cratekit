@@ -298,6 +298,11 @@ public struct GateScreen: Equatable, Sendable {
         case Self.swipeApplyGate: what = "these swipes"
         default: what = named.map { "the \($0.lowercasedFirst)" } ?? "this approval"
         }
+        // A no answer writes nothing it planned, so it says so, never the plan's sentence.
+        if isNoAnswer(option) {
+            let nothing = writesDatabase ? "Nothing it planned is written to the library." : "Nothing it planned is written."
+            return GateConfirmation(title: "\(act) \(what)?", message: "This stops it here. " + nothing, button: act)
+        }
         var message = summary?.headline.first ?? "\(named ?? "This approval")."
         if writesDatabase { message += " " + PlainWords.changesLibrarySentence }
         return GateConfirmation(title: "\(act) \(what)?", message: message, button: act)

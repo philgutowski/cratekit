@@ -44,6 +44,9 @@ final class SwipeModel: ObservableObject {
         alert.alertStyle = .warning
         alert.addButton(withTitle: RevokeQuestion.revoke)
         alert.addButton(withTitle: RevokeQuestion.cancel)
+        // Return answers Cancel: revoking cannot be undone.
+        alert.buttons[0].keyEquivalent = ""
+        alert.buttons[1].keyEquivalent = "\r"
         return alert.runModal() == .alertFirstButtonReturn
     }
 

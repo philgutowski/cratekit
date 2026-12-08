@@ -55,7 +55,7 @@ public enum SwipeReviewOutcome: Equatable, Sendable {
         switch outcome {
         case SwipeReviewCall.atGate:
             guard let run = summary?["run_id"]?.stringValue, !run.isEmpty else {
-                self = .refused("The review reached the gate but named no run to open")
+                self = .refused("The review was prepared but named no plan to open")
                 return
             }
             self = .atGate(runId: run)

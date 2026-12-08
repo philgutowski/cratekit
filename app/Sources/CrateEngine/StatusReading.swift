@@ -233,9 +233,9 @@ public struct MenuLine: Equatable, Sendable {
 public enum StatusMenu {
     /// The menu for what the app knows. A failed call leads with its failure
     /// and shows the last good reading under its time, never as current.
-    public static func lines(for state: StatusState, timeZone: TimeZone = .current) -> [MenuLine] {
+    public static func lines(for state: StatusState, phones: [PairedPhone]? = nil, timeZone: TimeZone = .current) -> [MenuLine] {
         if let current = state.current {
-            return lines(for: current, timeZone: timeZone)
+            return lines(for: current, phones: phones, timeZone: timeZone)
         }
         guard let failure = state.failure else {
             return [MenuLine(.heading, "Reading crate status")]
@@ -250,13 +250,13 @@ public enum StatusMenu {
         }
         made.append(MenuLine(.heading, "The last good reading:"))
         made.append(MenuLine(.detail, "Last good reading, at \(stamp(last.at, timeZone))"))
-        return made + readingLines(for: last)
+        return made + readingLines(for: last, phones: phones)
     }
 
     /// The menu for the current reading: the reading, then when it was read,
     /// so a reading an open menu or a sleeping Mac kept is seen as old.
-    public static func lines(for reading: GoodReading, timeZone: TimeZone = .current) -> [MenuLine] {
-        readingLines(for: reading) + [MenuLine(.detail, "Read at \(stamp(reading.at, timeZone))")]
+    public static func lines(for reading: GoodReading, phones: [PairedPhone]? = nil, timeZone: TimeZone = .current) -> [MenuLine] {
+        readingLines(for: reading, phones: phones) + [MenuLine(.detail, "Read at \(stamp(reading.at, timeZone))")]
     }
 
     /// The lines of one reading, its ages measured at the reading's time;

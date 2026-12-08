@@ -222,7 +222,7 @@ public final class GateSession: @unchecked Sendable {
         // ONLY A SCREEN THIS VIEW SHOWS IS ANSWERED, and only once.
         guard let screen = current.shownScreen else {
             lock.unlock()
-            return .refused("No gate is shown here to answer")
+            return .refused("No approval is shown here to answer")
         }
         if let why = screen.unavailable(option) {
             lock.unlock()

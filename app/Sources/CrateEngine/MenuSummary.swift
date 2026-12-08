@@ -717,7 +717,7 @@ public enum DetailSections {
     /// `phones` names each phone by its label, nil when the list is not read.
     public static func of(_ state: StatusState, phones: [PairedPhone]? = nil, timeZone: TimeZone = .current) -> [DetailBlock] {
         guard let reading = state.current else {
-            return [DetailBlock(.needsYou, StatusMenu.lines(for: state, timeZone: timeZone))]
+            return [DetailBlock(.needsYou, StatusMenu.lines(for: state, phones: phones, timeZone: timeZone))]
         }
         let glance = reading.glance
         var recent: [GateItem] = []

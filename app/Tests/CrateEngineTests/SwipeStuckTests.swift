@@ -153,7 +153,7 @@ final class SwipeStuckTests: XCTestCase {
         XCTAssertEqual(SwipeApplyOutcome(waited).lines.first?.kind, .problem)
         // The plain reason in view, the engine's code under Details (U1083).
         XCTAssertEqual(SwipeApplyOutcome(waited).lines.first?.text,
-                       "When rekordbox quit, the waiting swipes were not applied: " + SwipeReviewCall.said["backup-not-fresh"]!)
+                       "When rekordbox quit, the waiting swipes were not applied; Details says why")
         XCTAssertTrue(SwipeApplyOutcome(waited).lines.contains { $0.kind == .detail && $0.text.contains("backup-not-fresh") })
         guard case .failed = SwipeApplyOutcome(SwipeTests.result("{\"checks\": [], \"summary\": {}}")) else {
             return XCTFail("an envelope with no outcome read as a run")
