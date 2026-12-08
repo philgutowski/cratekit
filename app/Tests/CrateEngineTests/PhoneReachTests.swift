@@ -135,6 +135,7 @@ final class PhoneReachTests: XCTestCase {
                 phone: "phone-7c1e9a", label: "A phone with a forty character long name", cap: "remove",
                 pairedAt: "2026-01-01T00:00:00+00:00", revokedAt: nil, lastSynced: Self.at(4 * 86_400))]),
             tailnet: nil)
-        XCTAssertTrue(try phonesLine(facts).hasPrefix("Phones: 4 days since A phone"), try phonesLine(facts))
+        let line = try phonesLine(facts)
+        XCTAssertTrue(line.hasPrefix("Phones: 4 days since A phone"), line)
     }
 }
