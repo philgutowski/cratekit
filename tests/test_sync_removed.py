@@ -417,9 +417,28 @@ def test_a_keep_folder_missing_or_doubled_refuses_with_nothing_offered_or_writte
     out = failed(drive(VERB))
 
     assert out["cause"]["reason"] == removed.KEEP_UNRESOLVED
-    assert out["cause"]["detail"] == {"folder": "WIP" if found else "Sets To Play", "found": found}
+    assert out["cause"]["detail"] == (
+        {"folder": "WIP", "found": 2, "named": ["WIP", "WIP"]} if found
+        else {"folder": "Sets To Play", "found": 0}
+    )
     assert out["pending_human_action"] is None
     assert _digest(cfg) == before
+
+
+def test_a_keep_folder_stored_with_a_trailing_space_keeps_and_the_plan_runs(five_landed, monkeypatch):
+    """Sitting 120's library (U1075): the root folder is stored as ``WIP `` and the setting says ``WIP``."""
+    cfg = five_landed
+    _hand_made(cfg, "Warmup", "New1", under=("WIP",))
+    with _opened(cfg) as handle:
+        _keep_folder(handle, "WIP").Name = "WIP "
+        handle.session.commit()
+    sunset(monkeypatch, "Held1")
+
+    answers = _by_title(_run())
+
+    assert answers["New1"]["why"] == removed.IN_YOURS
+    assert answers["New1"]["kept_by"] == ["Warmup"]
+    assert answers["New2"]["action"] == removed.OFFERED
 
 
 def test_a_membership_whose_playlist_row_is_missing_keeps_the_track_named_by_its_id(

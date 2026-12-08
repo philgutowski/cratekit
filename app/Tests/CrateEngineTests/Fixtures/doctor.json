@@ -87,6 +87,13 @@
         "title": "the product's playlists are numbered 1 to N"
       },
       {
+        "detail": "every keep folder the setting names ('WIP', 'GIG READY', 'ARCHIVE', 'Bandcamp Purchases') is found once at the root of the playlist tree, read off a disposable copy of the database",
+        "key": "library.keep_folders_found",
+        "remedy": null,
+        "status": "ok",
+        "title": "every keep folder is found at the root of the playlist tree"
+      },
+      {
         "detail": "a keychain backend that can store a credential is available",
         "key": "keychain.reachable",
         "remedy": null,
@@ -305,11 +312,11 @@
       }
     ],
     "summary": {
-      "checked": 43,
+      "checked": 44,
       "counts": {
         "fail": 0,
         "info": 15,
-        "ok": 28
+        "ok": 29
       },
       "failing": 0
     }

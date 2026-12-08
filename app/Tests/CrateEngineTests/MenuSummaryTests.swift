@@ -120,7 +120,7 @@ final class MenuSummaryTests: XCTestCase {
             "Landing approval (started 2 h ago)...",
             "Landing approval (started 5 h ago)...",
         ])
-        XCTAssertEqual(made.needsYou[0].target, .window(.phones))
+        XCTAssertEqual(made.needsYou[0].target, .swipeReview, "U1078: the review, not a scroll to Phones")
         XCTAssertEqual(made.needsYou[1].target, .gate(runId: "id-run-a1b2c3d4e5"))
         XCTAssertEqual(made.library, "Library: backups 1 day old, rekordbox closed")
         XCTAssertEqual(made.sync, "Sync: waiting for the backup to finish")

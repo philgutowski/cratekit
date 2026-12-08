@@ -176,7 +176,11 @@ struct StatusMenuView: View {
         let summary = model.summary(phones: swipe.facts, sync: sync)
         Text(summary.verdict).bold()
         ForEach(Array(summary.needsYou.enumerated()), id: \.offset) { _, action in
-            Button(action.title) { act(action.target) }
+            if action.target == .swipeReview, let held = stuck.reviewHeld(syncRunning: sync.phase.isRunning) {
+                Button(held) {}.disabled(true)
+            } else {
+                Button(action.title) { act(action.target) }
+            }
         }
         Divider()
         Text(summary.library)
@@ -184,7 +188,7 @@ struct StatusMenuView: View {
             sync.start(SyncAvailability.of(model.state), status: model)
         }
         // Held while the app's own swipe apply runs, as that apply holds for a pass.
-        .disabled(!summary.syncEnabled || stuck.applying)
+        .disabled(!summary.syncEnabled || stuck.applying || stuck.reviewing)
         Menu(summary.phones) {
             // A phone away over a day, in full (U1079).
             ForEach(PhoneReach.sentences(swipe.facts, now: Date()), id: \.self) { Text($0) }
@@ -236,8 +240,14 @@ struct StatusMenuView: View {
             gate.openAcknowledgment(passRun: passRun)
             openWindow(id: GateModel.windowId)
         case .window(let section):
-            detail.section = section
+            detail.scroll.go(section)
             openWindow(id: DetailModel.windowId)
+        case .swipeReview:
+            stuck.review(syncRunning: sync.phase.isRunning, status: model) { run in
+                gate.open(run: run)
+                openWindow(id: GateModel.windowId)
+                NSApplication.shared.activate(ignoringOtherApps: true)
+            }
         }
         NSApplication.shared.activate(ignoringOtherApps: true)
     }

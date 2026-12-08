@@ -28,6 +28,9 @@ public struct MenuSummary: Equatable, Sendable {
     public let phones: String
     /// The address a phone reaches the swipe service at, for Copy phone address.
     public let phoneAddress: String?
+    /// The action for a phone's answers waiting on a person (U1078), which the
+    /// window's Phones and swipes section carries too; nil when none wait.
+    public let swipe: MenuAction?
     /// The night pass's stop in words, nil unless it stopped or was refused.
     public let night: MenuAction?
     public let older: [OlderGate]
@@ -93,6 +96,9 @@ public enum MenuTarget: Equatable, Sendable {
     case acknowledgment(passRun: String?)
     /// The Cratekit window, at a section.
     case window(DetailSection)
+    /// Bring `crate swipe apply` to its gate and open the gate window on that
+    /// run (U1078); the person answers there, nothing is applied by the click.
+    case swipeReview
 }
 
 /// One item that does something.
@@ -182,6 +188,7 @@ extension MenuSummary {
                 syncEnabled: false,
                 phones: phonesLine(phones, now: now),
                 phoneAddress: phones.service.value?.address,
+                swipe: nil,
                 night: nil,
                 older: [])
         }
@@ -206,7 +213,7 @@ extension MenuSummary {
         // A fail the summary cannot place is still a problem, never All good.
         if glance.attention == .fail && problems == 0 { problems = 1 }
 
-        let swipes = swipesWaitingOnAPerson(glance.swipe)
+        let swipes = swipesWaitingOnAPerson(glance, now: now)
         let (recent, older) = gates(glance.gates, at: now)
         // From the ages themselves, as Sync reads them: the glance ranks a gate
         // or a running job above backup-due, and an old gate must not hide it.
@@ -224,7 +231,7 @@ extension MenuSummary {
             actions.append(MenuAction(
                 problems == 1 ? "Show the problem..." : "Show \(problems) problems...", .window(.needsYou)))
         }
-        if let swipes { actions.append(MenuAction(swipes.title, .window(.phones))) }
+        if let swipes { actions.append(MenuAction(swipes.title, swipes.target)) }
         actions += recent
         if backupDue { actions.append(MenuAction(backupTitle(glance.backup), .window(.library))) }
         actions = Array(distinct(actions.map { MenuAction(clip($0.title), $0.target) })
@@ -255,6 +262,7 @@ extension MenuSummary {
             syncEnabled: enabled,
             phones: clip(phonesLine(phones, now: now)),
             phoneAddress: phones.service.value?.address,
+            swipe: swipes.map { MenuAction(clip($0.title), $0.target) },
             night: nightAction(glance.night),
             older: older)
     }
@@ -275,26 +283,74 @@ extension MenuSummary {
         return found
     }
 
+    /// The swipe action's count, title and target.
+    typealias SwipeWaiting = (count: Int, title: String, target: MenuTarget)
+
     /// A phone's answers that wait on a person, and the action for them; nil
     /// when none wait or the next sync applies them.
-    static func swipesWaitingOnAPerson(_ swipe: Readable<SwipeFacts>) -> (count: Int, title: String)? {
-        guard case .value(let facts) = swipe else { return nil }
+    ///
+    /// `needs_person` is the last run's recorded reason, not a probe (U1078),
+    /// so the review is offered only while the glance itself reads rekordbox
+    /// closed and both backups under five days; otherwise the blocker is
+    /// named and the action only shows the Phones and swipes section. A
+    /// review already waiting at its gate, inside the acknowledgment it
+    /// minted, is opened, never a second run.
+    static func swipesWaitingOnAPerson(_ glance: Glance, now: Date) -> SwipeWaiting? {
+        guard case .value(let facts) = glance.swipe else { return nil }
         let total = facts.waiting.values.reduce(0, +)
         guard total > 0 else { return nil }
         let some = count(total, "swipe")
+        let quit: SwipeWaiting = (total, "Quit rekordbox to apply \(some)...", MenuTarget.window(.phones))
+        let backUp: SwipeWaiting = (total, "Back up to apply \(some)...", MenuTarget.window(.phones))
+        let why: SwipeWaiting = (total, "See why \(some) wait...", MenuTarget.window(.phones))
         switch facts.reason {
         case .none:
             return nil
         case .needsPerson:
-            return (total, "Review \(some)...")
+            switch glance.rekordbox {
+            case .value(.closed): break
+            case .value(.open): return quit
+            default: return why
+            }
+            guard isBackupFresh(glance.backup) else { return backUp }
+            if let waiting = waitingReview(glance.gates, now: now) { return (total, "Review \(some)...", .gate(runId: waiting)) }
+            return (total, "Review \(some)...", .swipeReview)
         case .rekordboxOpen:
-            return (total, "Quit rekordbox to apply \(some)...")
+            return quit
         case .backupStale:
-            return (total, "Back up to apply \(some)...")
+            return backUp
         case .unrecognised:
-            return (total, "See why \(some) wait...")
+            return why
         }
     }
+
+    /// Both backups known and under five days, the rule the engine's ages
+    /// rule mints by; anything else is a backup the apply would refuse.
+    static func isBackupFresh(_ backup: Readable<BackupAges>) -> Bool {
+        guard case .value(let ages) = backup else { return false }
+        return [ages.files, ages.database].allSatisfy { portion in
+            guard portion.state == .known, let age = portion.ageSeconds else { return false }
+            return age >= 0 && age < backupDueSeconds
+        }
+    }
+
+    /// The newest swipe apply run waiting at its gate for less than the
+    /// backup acknowledgment's validity, so a review already brought there is
+    /// opened again rather than run twice; one older would only refuse its
+    /// Apply, so a fresh review is run instead.
+    static func waitingReview(_ gates: Readable<[GateItem]>, now: Date) -> String? {
+        guard case .value(let items) = gates else { return nil }
+        let found = items.compactMap { item -> (run: String, age: Int)? in
+            guard case .gate(let one) = item, one.gate == GateScreen.swipeApplyGate, !one.old,
+                  let age = seconds(since: one.since, at: now), age < reviewReopenSeconds
+            else { return nil }
+            return (one.runId, age)
+        }
+        return found.min { $0.age < $1.age }?.run
+    }
+
+    /// The backup acknowledgment's validity, `session_ack.DEFAULT_ACK_VALIDITY`.
+    public static let reviewReopenSeconds = 12 * 3_600
 
     /// The waiting gates as actions, newest first, and those idle past the
     /// retire age as older gates, oldest first.
@@ -576,6 +632,30 @@ public enum DetailSection: String, CaseIterable, Equatable, Sendable {
     case phones = "Phones and swipes"
     case jobs = "Jobs"
     case older = "Older gates"
+}
+
+/// Where the Cratekit window scrolls (U1078): a section and a ticket bumped
+/// on every ask, so asking again for the section already chosen still
+/// scrolls, since the window follows this value, never the section alone.
+public struct DetailScroll: Equatable, Sendable {
+    public private(set) var section: DetailSection = .needsYou
+    public private(set) var ticket = 0
+
+    public init() {}
+
+    public mutating func go(_ to: DetailSection) {
+        section = to
+        ticket &+= 1
+    }
+}
+
+extension MenuAction {
+    /// Whether this action does something from inside `section` of the
+    /// window (U1078): one that would only show that same section is said
+    /// as text there, never offered as a button that moves nothing.
+    public func acts(in section: DetailSection) -> Bool {
+        target != .window(section)
+    }
 }
 
 /// One section of the window and its lines.
