@@ -19,6 +19,7 @@ from pathlib import Path
 from cratekit.acquire.export_rates import StoredRates
 from cratekit.cli.doctor import InstallOrigin as _InstallOrigin
 from cratekit.cli.doctor import Probes as _Probes
+from cratekit.core.cause import refuse
 from cratekit.deletion.trash import TrashLayout, TrashStatus
 from cratekit.write.metadata_cli import ResolutionTotals
 from cratekit.write.numbers import Item, NumbersPlan
@@ -80,6 +81,8 @@ def green(**overrides) -> _Probes:
         numbers_survey=lambda _cfg, _declared: NumbersPlan(items=(), scanned=12),
         # U1077. Every lossless row stored at a rate rekordbox exports.
         rate_survey=lambda _cfg: StoredRates(held=(), scanned=10, unread=0),
+        # U1075. Every keep folder found once at the root.
+        keep_survey=lambda _cfg: (),
         # A release install that is current, so no green run reaches the
         # network and none depends on how the suite's own copy was installed.
         install_origin=lambda: _InstallOrigin(
@@ -137,6 +140,14 @@ def hostile(**overrides) -> _Probes:
         rate_survey=lambda _cfg: StoredRates(
             held=(("Probe Title", "Music/Probe Title.flac", 192000),),
             scanned=10, unread=0,
+        ),
+        # U1075. A keep folder rekordbox holds with a case slip, 'wip ', which still refuses.
+        keep_survey=lambda _cfg: (
+            refuse(
+                "keep-folder-unresolved",
+                "the keep folder 'WIP' is not (the closest is 'wip ') at the root of the playlist tree",
+                steps=("make or rename one folder 'WIP' at the root in rekordbox",),
+            ).cause,
         ),
         # U181. The copy sitting 51 landed from: no vocals extra.
         vocal_requirement=lambda: ("extra", "the 'vocals' extra is not installed here"),

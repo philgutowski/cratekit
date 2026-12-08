@@ -1,0 +1,78 @@
+name = "u1078"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_review_answers_its_gate"
+description = "_drive: drop the stop at the gate, so a review answers swipe.apply.confirm as the app and applies with no person"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply_waiting.py"]
+old = '''    if not answer:
+        # U1078'''
+new = '''    if False:
+        # U1078'''
+
+[[rows]]
+id = "M2_review_asks_to_answer"
+description = "review_waiting: call attempt with answer=True, so the click alone applies"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_review_waiting.py", "tests/test_swipe_apply_waiting.py"]
+old = '''verb=approve.VERB, answer=False,'''
+new = '''verb=approve.VERB, answer=True,'''
+
+[[rows]]
+id = "M3_review_drives_the_unattended_verb"
+description = "review_waiting: drive swipe apply --unattended, so genre, vocals and energy answers never reach the person's gate"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_review_waiting.py", "tests/test_swipe_apply_waiting.py"]
+old = '''verb=approve.VERB, answer=False,'''
+new = '''verb=auto_apply.VERB, answer=False,'''
+
+[[rows]]
+id = "M4_gate_named_only_at_the_gate"
+description = "review_waiting: name the gate on every outcome, so a refusal reads to the app as a run to open"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_review_waiting.py", "tests/test_swipe_apply_waiting.py"]
+old = '''    if done.outcome == auto_apply.AT_GATE:
+        summary["gate"]'''
+new = '''    if True:
+        summary["gate"]'''
+
+[[rows]]
+id = "M5_gate_not_named"
+description = "review_waiting: never name the gate, so a review at its gate says less than its envelope promises"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_review_waiting.py", "tests/test_swipe_apply_waiting.py"]
+old = '''        summary["gate"] = auto_apply.GATE'''
+new = '''        pass'''
+
+[[rows]]
+id = "M6_flag_runs_the_unattended_apply"
+description = "serve: --review-waiting runs the unattended apply instead, so the button applies or runs nothing"
+file = "src/cratekit/cli/swipe_login.py"
+surface = "user"
+tests = ["tests/test_swipe_review_waiting.py", "tests/test_swipe_apply_waiting.py", "tests/test_swipe_login_item.py"]
+old = '''        return swipe_serve.review_waiting(ctx)'''
+new = '''        return swipe_serve.apply_waiting(ctx)'''
+
+[[rows]]
+id = "M7_review_keeps_its_run"
+description = "review_waiting: keep the review as the last unattended run, so the glance's reason reads a person's review"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_review_waiting.py", "tests/test_swipe_apply_waiting.py"]
+old = '''    summary = _summary(dataclasses.replace(done, started_at=started, ended_at=timestamp()))'''
+new = '''    summary = _summary(auto_apply.keep(load_config(("swipe", "serve")), done, started))'''
+
+[[rows]]
+id = "S1_mint_by_the_terminal_rule"
+description = "_drive (sample of an existing guard the review now runs): mint with no actor, the terminal rule that checks no age"
+file = "src/cratekit/swipe/auto_apply.py"
+surface = "user"
+tests = ["tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_swipe_approve.py", "tests/test_swipe_apply_waiting.py"]
+old = '''    session.record_acknowledgment(cfg, decided_by=wiring.actor)'''
+new = '''    session.record_acknowledgment(cfg)'''

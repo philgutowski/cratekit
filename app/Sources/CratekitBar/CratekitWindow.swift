@@ -8,8 +8,8 @@ import SwiftUI
 final class DetailModel: ObservableObject {
     static let windowId = "cratekit"
 
-    /// The section the window scrolls to when it opens.
-    @Published var section: DetailSection = .needsYou
+    /// The section the window scrolls to, asked again on every click (U1078).
+    @Published var scroll = DetailScroll()
     /// What the last Dismiss came to, nil before one.
     @Published private(set) var dismissal: String?
 
@@ -85,8 +85,8 @@ struct DetailView: View {
                 .padding(20)
                 .textSelection(.enabled)
             }
-            .onAppear { reader.scrollTo(detail.section, anchor: .top) }
-            .onChange(of: detail.section) { reader.scrollTo($0, anchor: .top) }
+            .onAppear { reader.scrollTo(detail.scroll.section, anchor: .top) }
+            .onChange(of: detail.scroll) { reader.scrollTo($0.section, anchor: .top) }
         }
         .frame(minWidth: 520, minHeight: 480)
     }
@@ -114,11 +114,14 @@ struct DetailView: View {
         switch section {
         case .needsYou:
             ForEach(Array(summary.needsYou.enumerated()), id: \.offset) { _, action in
-                Button(action.title) { act(action.target) }
+                actionButton(action, in: section)
             }
+        case .phones:
+            // The review lives here too, so the section the old button showed is no dead end.
+            if let action = summary.swipe { actionButton(action, in: section) }
         case .sync:
             Button(summary.sync) { sync.start(SyncAvailability.of(status.state), status: status) }
-                .disabled(!summary.syncEnabled || stuck.applying)
+                .disabled(!summary.syncEnabled || stuck.applying || stuck.reviewing)
             ScheduleControls(model: schedule)
         case .older:
             ForEach(summary.older, id: \.runId) { older in
@@ -136,6 +139,20 @@ struct DetailView: View {
         }
     }
 
+    /// One action in a section: a button that does something on every click,
+    /// held while a review is under way, or plain text where it would only
+    /// show this same section (U1078).
+    @ViewBuilder
+    func actionButton(_ action: MenuAction, in section: DetailSection) -> some View {
+        if !action.acts(in: section) {
+            Text(action.title)
+        } else if action.target == .swipeReview, let held = stuck.reviewHeld(syncRunning: sync.phase.isRunning) {
+            Button(held) {}.disabled(true)
+        } else {
+            Button(action.title) { act(action.target) }
+        }
+    }
+
     func act(_ target: MenuTarget) {
         switch target {
         case .gate(let run):
@@ -145,7 +162,12 @@ struct DetailView: View {
             gate.openAcknowledgment(passRun: passRun)
             openWindow(id: GateModel.windowId)
         case .window(let section):
-            detail.section = section
+            detail.scroll.go(section)
+        case .swipeReview:
+            stuck.review(syncRunning: sync.phase.isRunning, status: status) { run in
+                gate.open(run: run)
+                openWindow(id: GateModel.windowId)
+            }
         }
     }
 

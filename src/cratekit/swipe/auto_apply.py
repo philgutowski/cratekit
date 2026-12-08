@@ -67,6 +67,8 @@ PARTLY = "partly applied"
 #: The setting read off before a run, or unreadable: nothing ran, and a
 #: person applies what waits.
 OFF = "off"
+#: A person's review brought to the gate and left there unanswered (U1078).
+AT_GATE = "at gate"
 
 #: Why a run waited, each said to the phone.
 REKORDBOX = "rekordbox-running"
@@ -192,15 +194,18 @@ def run_once(cfg: config.Config, *, wiring: Wiring) -> store.UnattendedRun:
 
 def attempt(
     cfg: config.Config, wiring: Wiring, *, verb: Sequence[str] = VERB, expect: str | None = None,
+    answer: bool = True,
 ) -> store.UnattendedRun:
     """One drive as ``wiring.actor``, every refusal a wait, never raised.
 
     ``expect`` is the digest the answer is bound to: a phone's Approve names the
     one its counts were read from (U1010), and the run must offer that one or
     nothing is written. Without it the run's own offer is answered, as U994's.
+    With ``answer`` false the run is left at its gate, :data:`AT_GATE`, for a
+    person to answer in the app's gate window (U1078).
     """
     try:
-        return _drive(cfg, wiring, verb=verb, expect=expect)
+        return _drive(cfg, wiring, verb=verb, expect=expect, answer=answer)
     except CratekitError as exc:
         return waited(exc.cause, None)
     except Exception as exc:  # noqa: BLE001 - kept as a wait, never lost
@@ -222,7 +227,7 @@ def keep(cfg: config.Config, found: store.UnattendedRun, started: str) -> store.
 
 
 def _drive(
-    cfg: config.Config, wiring: Wiring, *, verb: Sequence[str], expect: str | None,
+    cfg: config.Config, wiring: Wiring, *, verb: Sequence[str], expect: str | None, answer: bool,
 ) -> store.UnattendedRun:
     run = wiring.dispatch
     # The ages rule every time, never a valid record reused: an acknowledgment
@@ -237,6 +242,9 @@ def _drive(
     offered = expect or wiring.offered(asked.run_id, GATE)
     if not offered:
         return waited(_unknown(asked), asked.run_id)
+    if not answer:
+        # U1078: the person answers it in the gate window, bound to the digest shown there.
+        return store.UnattendedRun(run_id=asked.run_id, outcome=AT_GATE)
     done = run(
         ["run", "decide", asked.run_id, GATE, APPLY, "--actor", wiring.actor,
          "--expect-digest", offered, "--continue"]
@@ -338,7 +346,7 @@ class Runner:
 
 
 __all__ = [
-    "APPLIED", "APPLIED_KINDS", "BACKUP", "BY_A_PERSON", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
+    "APPLIED", "APPLIED_KINDS", "AT_GATE", "BACKUP", "BY_A_PERSON", "OFF", "PARTLY", "PARTLY_SAID", "GATE", "NEXT_SYNC", "NOTHING", "PLAN", "REHEARSAL",
     "REKORDBOX", "Runner", "SAID", "STALE", "TRASH", "VERB", "VOLUME", "WAITED", "Wiring", "attempt",
     "classify", "keep", "run_once", "said", "waited",
 ]

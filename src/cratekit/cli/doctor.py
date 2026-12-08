@@ -61,6 +61,7 @@ from cratekit.cli.doctor_library import (
     _check_config,
     _check_db_containment,
     _check_interpreter,
+    _check_keep_folders_found,
     _check_library_identity,
     _check_library_mounted,
     _check_paths_resolved,
@@ -255,6 +256,8 @@ CHECKS: tuple[Check, ...] = (
     Check("library.paths_resolved", _check_paths_resolved),
     # Off the same kind of copy, after the paths (U958).
     Check("library.playlist_numbers", _check_playlist_numbers),
+    # Off the same kind of copy, the lookup removals refuse on (U1075).
+    Check("library.keep_folders_found", _check_keep_folders_found),
     # Off the same kind of copy, the rates rekordbox's export reads (U1077).
     Check("library.sample_rates", _check_sample_rates),
     Check("keychain.reachable", _check_keychain),

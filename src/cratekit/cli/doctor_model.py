@@ -37,6 +37,7 @@ from cratekit.core import (
     taxonomy,
 )
 from cratekit.core.cause import (
+    Cause,
     CratekitError,
     access_remedy,
 )
@@ -203,6 +204,22 @@ def _survey_numbers(cfg: config.Config, declared: taxonomy.Taxonomy) -> NumbersP
         return None
     with rb_writer.read_only_copy(source, cfg=cfg) as db:
         return numbers.plan(db, declared)
+
+
+def _survey_keep(cfg: config.Config) -> tuple[Cause, ...] | None:
+    """Why each keep folder cannot be named, off a copy of the database (U1075).
+
+    Empty when all resolve, by the lookup ``sync removed`` and the swipe plan
+    refuse on. Off a copy, as :func:`_survey_paths` reads; None when there is
+    no database file.
+    """
+    from cratekit.sync import removed  # lazy: doctor's help loads none of the sync
+
+    source = rb_writer.live_db_path(cfg)
+    if not source.is_file():
+        return None
+    with rb_writer.read_only_copy(source, cfg=cfg) as db:
+        return removed.keep_refusals(db, cfg.library.keep_folders)
 
 
 def _survey_rates(cfg: config.Config) -> StoredRates | None:
@@ -458,6 +475,9 @@ class Probes:
     numbers_survey: Callable[[config.Config, taxonomy.Taxonomy], NumbersPlan | None] = (
         _survey_numbers
     )
+    #: Why each keep folder cannot be named at the playlist tree's root, empty
+    #: when all can, off a copy, or None when there is no database file (U1075).
+    keep_survey: Callable[[config.Config], tuple[Cause, ...] | None] = _survey_keep
     #: The rates the active lossless rows store, off a copy, or None when there is
     #: no database file (U1077). Asked as ``path_survey`` is.
     rate_survey: Callable[[config.Config], StoredRates | None] = _survey_rates

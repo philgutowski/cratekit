@@ -87,6 +87,13 @@
         "title": "the product's playlists are numbered 1 to N"
       },
       {
+        "detail": "every keep folder the setting names ('WIP', 'GIG READY', 'ARCHIVE', 'Bandcamp Purchases') is found once at the root of the playlist tree, read off a disposable copy of the database",
+        "key": "library.keep_folders_found",
+        "remedy": null,
+        "status": "ok",
+        "title": "every keep folder is found at the root of the playlist tree"
+      },
+      {
         "detail": "every one of 10 active lossless rows that store a rate is at one of 44.1 kHz, 48 kHz and 96 kHz, read off a disposable copy of the database",
         "key": "library.sample_rates",
         "remedy": null,
@@ -312,11 +319,11 @@
       }
     ],
     "summary": {
-      "checked": 44,
+      "checked": 45,
       "counts": {
         "fail": 0,
         "info": 15,
-        "ok": 29
+        "ok": 30
       },
       "failing": 0
     }
