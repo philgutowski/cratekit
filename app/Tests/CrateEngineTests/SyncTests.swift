@@ -191,7 +191,7 @@ final class SyncTests: XCTestCase {
             try ending("sync_land_open_passes"), .openPasses(["run-fixture-one", "run-fixture-two"]))
         let refusal = try ending("sync_land_refused")
         XCTAssertNil(refusal.passToContinue, "a refusal before the chain left a pass")
-        guard case .refused(let message, let steps, let status, nil) = refusal else {
+        guard case .refused(let message, let steps, let status, nil, "rekordbox-running") = refusal else {
             return XCTFail("the refusal was not read")
         }
         XCTAssertTrue(message.contains("rekordbox is running"), message)

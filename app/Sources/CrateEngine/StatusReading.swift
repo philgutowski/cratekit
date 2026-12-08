@@ -226,6 +226,11 @@ public struct MenuLine: Equatable, Sendable {
         self.kind = kind
         self.text = text
     }
+
+    /// This line, folded under the window's closed Details disclosure
+    /// (U1082): what the engine said, ids and commands included, kept but
+    /// not read first, as every `.detail` line is (U1083).
+    public var folded: MenuLine { MenuLine(.detail, text) }
 }
 
 /// The status menu as lines: a projection of the glance that adds nothing

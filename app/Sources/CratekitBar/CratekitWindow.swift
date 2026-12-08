@@ -97,7 +97,8 @@ struct DetailView: View {
         DetailSections.of(status.state, phones: swipe.state.phones.value).map { block -> DetailBlock in
             switch block.section {
             case .sync:
-                return DetailBlock(.sync, block.lines + ScheduleMenu.lines(schedule.state) + sync.lines)
+                // The pass's progress or ending first, in plain words (U1082).
+                return DetailBlock(.sync, sync.lines + block.lines + ScheduleMenu.lines(schedule.state))
             case .phones:
                 // A phone away over a day, and the step to bring it back (U1079).
                 let away = PhoneReach.sentences(swipe.facts, now: Date()).map { MenuLine(.item, $0) }
@@ -122,8 +123,11 @@ struct DetailView: View {
             // The review lives here too, so the section the old button showed is no dead end.
             if let action = summary.swipe { actionButton(action, in: section) }
         case .sync:
-            Button(summary.sync) { sync.start(SyncAvailability.of(status.state), status: status) }
-                .disabled(!summary.syncEnabled || stuck.applying || stuck.reviewing)
+            HStack(alignment: .top) {
+                Button(summary.sync) { sync.start(SyncAvailability.of(status.state), status: status) }
+                    .disabled(!summary.syncEnabled || stuck.applying || stuck.reviewing)
+                Text(SyncWords.explainer).foregroundStyle(.secondary)
+            }
             ScheduleControls(model: schedule)
         case .older:
             ForEach(summary.older, id: \.runId) { older in
