@@ -365,7 +365,10 @@ the night pass's line, the swipe service, and each phone's answers waiting,
 why they wait and the last apply, under Needs you, Library, Sync and night
 pass, Phones and swipes, Jobs and Older gates, a problem in red. A source the
 glance could not read shows its message in its place, and a current reading
-ends with the time it was read.
+ends with the time it was read. Every action in a section does something on
+each click (U1078): one that shows a section scrolls the window there every
+time, even to the section already chosen, and one that would only show the
+section it sits in is plain text there, never a button that moves nothing.
 
 The window's Sync and night pass section shows the schedule as `crate schedule
 show` reads it: installed or off, the time, whether launchd holds it, the next
@@ -488,6 +491,29 @@ It holds back while a job runs, while the app's own pass runs, or while
 rekordbox or the jobs cannot be read. The window says what that run came to, and
 status is read again when it ends. Notifications need the bundled app; a `swift
 run` posts none.
+
+Answers that wait on a person, the glance's `needs_person` (a genre, vocals or
+energy answer, the setting off, or the last unattended run waiting on anything
+but rekordbox or a backup), are reviewed from the app (U1078). The
+action `Review N swipes...` is in the menu, under Needs you and in the
+window's Phones and swipes section, and it is offered only while the glance
+reads rekordbox closed and both backups under five days, since `needs_person`
+is the last run's reason and not a probe; otherwise it reads `Quit rekordbox
+to apply N swipes...` or `Back up to apply N swipes...`, shows the window at
+Phones and swipes, and starts no run. A click runs `crate --output json swipe
+serve --review-waiting`, which brings `crate swipe apply`, every kind of
+answer, to its gate as a phone's Approve does: the acknowledgment minted as
+`app` by the ages rule, the plan read on a copy and rehearsed on another, and
+the gate left unanswered. The gate window then opens on that run, and Apply
+there, confirmed once since it writes the database, is recorded as `app`
+bound to the digest shown; the click alone applies nothing. While it runs
+the action reads `Bringing the plan to its gate...` and starts nothing more,
+and it, Sync and the app's own apply hold each other. A review already
+waiting at its gate for under twelve hours, the backup acknowledgment's
+validity, is opened again rather than run twice. A
+refusal (rekordbox opened meanwhile, a backup five days old, the volume away,
+a rehearsal that fails or differs, nothing waiting) is said in an alert and
+in the Phones and swipes section, and no gate window opens.
 
 Under the Phones line, the swipe menu (U1011) shows the phone's side, read at
 launch and when the menu opens and never on the minute, each fact from a verb under
@@ -2143,6 +2169,7 @@ crate swipe serve --install
 crate swipe serve --installed
 crate swipe serve --uninstall
 crate swipe serve --apply-waiting
+crate swipe serve --review-waiting
 crate swipe pair --cap mark
 crate swipe pair --cap mark --person phil
 crate swipe phones
@@ -2265,7 +2292,11 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   --apply-waiting` runs that same run once and exits, writing what it found
   where a phone's sync writes it, so the phone's status line and `crate
   status` read it. With the setting off it runs nothing and is kept as off.
-  The menu bar app runs it when rekordbox quits (U1012). It shares no lock
+  The menu bar app runs it when rekordbox quits (U1012). `swipe serve
+  --review-waiting` brings the full `swipe apply`, every kind, to its gate
+  the same way and stops there, answering nothing and keeping no run, for
+  the menu bar app's Review swipes action (U1078); a person answers that gate
+  in the app's gate window. It shares no lock
   with a service's run in another process. The database's write lock and the
   replan at the gate keep two runs from writing the same plan.
 - **The Mac's status on the phone.** The phone reads one line about the Mac

@@ -1158,7 +1158,7 @@ LATER_VERBS: tuple[Entry, ...] = (
             "serve the phone app and its routes to paired phones on the loopback address, "
             "for Tailscale's HTTPS front, until stopped; or, on macOS, install, uninstall or "
             "show a launchd login item that keeps it running; or run the waiting answers' "
-            "unattended apply once"
+            "unattended apply once; or bring a person's apply to its gate for the menu bar app"
         ),
         module="cratekit.cli.swipe_login", builder="build_serve", handler_key="swipe.serve",
         module_id="swipe", emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
@@ -1166,7 +1166,8 @@ LATER_VERBS: tuple[Entry, ...] = (
         #: the clip cache read only. With swipe.auto_apply on, its unattended run
         #: dispatches swipe.apply, which writes under that verb's own entry,
         #: guards and gate (U994), never under this one; so does --apply-waiting,
-        #: that same run once (U1012). The login item flags
+        #: that same run once (U1012), and --review-waiting drives it to its gate
+        #: alone, answering nothing (U1078). The login item flags
         #: (U1008) write only the person's own LaunchAgents plist and its log, as
         #: schedule install does.
         writes=frozenset(),

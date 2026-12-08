@@ -6,7 +6,8 @@ through the dispatcher and reads the digest a run offered from the run's own
 record, both of the command line's layer. A feature package may not import
 them (KTD23), so this module, which may, hands them in. ``--apply-waiting``
 (U1012) runs that same unattended run once, here, for the menu bar app when
-rekordbox quits.
+rekordbox quits, and ``--review-waiting`` (U1078) brings a person's apply to
+its gate for the app's gate window.
 
 Layer: cli.
 """
@@ -14,6 +15,7 @@ Layer: cli.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import io
 from collections.abc import Sequence
 from typing import Any
@@ -55,10 +57,37 @@ def apply_waiting(ctx: Any) -> Any:
     from cratekit.swipe import auto_apply
 
     done = auto_apply.run_once(load_config(("swipe", "serve")), wiring=wiring())
-    summary = {
+    return ctx.envelope(data={"checks": [], "summary": _summary(done)})
+
+
+def _summary(done: Any) -> dict[str, Any]:
+    return {
         "run_id": done.run_id, "outcome": done.outcome, "reason": done.reason,
         "message": done.message, "started_at": done.started_at, "ended_at": done.ended_at,
     }
+
+
+def review_waiting(ctx: Any) -> Any:
+    """Bring a person's ``swipe apply`` to its gate and hand back the run (U1078).
+
+    The menu bar app's Review swipes action. :func:`auto_apply.attempt` drives
+    it as a phone's Approve does: the acknowledgment minted as ``app`` by the
+    ages rule, every kind of answer planned on a copy and rehearsed, then the
+    gate left unanswered. The app opens its gate window on the run, where a
+    person's answer is recorded as ``app`` bound to the digest shown; nothing
+    is applied here. The setting is not read, since a person asks, and no run
+    is kept, since the glance's reason is the unattended run's.
+    """
+    from cratekit.cli.output import load_config, timestamp
+    from cratekit.swipe import approve, auto_apply
+
+    started = timestamp()
+    done = auto_apply.attempt(
+        load_config(("swipe", "serve")), wiring(), verb=approve.VERB, answer=False,
+    )
+    summary = _summary(dataclasses.replace(done, started_at=started, ended_at=timestamp()))
+    if done.outcome == auto_apply.AT_GATE:
+        summary["gate"] = auto_apply.GATE
     return ctx.envelope(data={"checks": [], "summary": summary})
 
 
@@ -77,4 +106,4 @@ def serve(ctx: Any) -> Any:
     return serve_cli.serve(ctx, wiring=wiring())
 
 
-__all__ = ["apply_waiting", "build_serve", "dispatch", "offered", "serve", "wiring"]
+__all__ = ["apply_waiting", "build_serve", "dispatch", "offered", "review_waiting", "serve", "wiring"]

@@ -209,6 +209,12 @@ def build_serve(parser: argparse.ArgumentParser, entry: Any) -> None:
         "when swipe.auto_apply is on, keep it where the phone's status reads it, and exit; "
         "with the setting off it runs nothing. The menu bar app runs it when rekordbox quits",
     )
+    chosen.add_argument(
+        "--review-waiting", action="store_true",
+        help="bring the waiting answers' apply, every kind, to its gate, rehearsed on a copy, "
+        "and print its run for the menu bar app's gate window to open; nothing is applied "
+        "until a person answers that gate",
+    )
     parser.set_defaults(_handler=serve)
 
 
@@ -216,6 +222,8 @@ def serve(ctx: Context) -> Envelope:
     """The login item's three verbs, one unattended apply, else serve in the terminal until stopped."""
     if ctx.args.apply_waiting:
         return swipe_serve.apply_waiting(ctx)
+    if ctx.args.review_waiting:
+        return swipe_serve.review_waiting(ctx)
     if ctx.args.install:
         return install(ctx)
     if ctx.args.uninstall:
