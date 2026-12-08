@@ -1047,6 +1047,18 @@ logs in again from the stored session; a run that finished says so
 in a `provider-session-not-stored` warning, and a run that parked or failed
 reports its own cause.
 
+Under `acquisition.quality = "hi_res"`, the default, the vendored adapter asks
+the provider at what rate each track's hi res master is, one request more a
+track inside the same pacing, and downloads the master when it is at 44.1, 48
+or 96 kHz, the rates rekordbox exports FLAC, ALAC, WAV and AIFF at, and CD
+quality (16 bit, 44.1 kHz) when it is at any other rate (88.2, 176.4 or 192
+kHz) or the rate cannot be read. Nothing is converted. Each track's choice,
+and the master's rate when it was passed over, is recorded beside the job, and
+`acquire download` and the `sync land` download line sum it: `12 hi res, 3 at
+CD quality because the master was 192 kHz`. `lossless` takes CD quality
+always and downloads exactly as before. The `streamrip` adapter cannot read
+the master's rate first, so under `hi_res` it takes CD quality.
+
 Then the tail and the landing, in this order (`sync land`, `label sync --go`
 and `sync bandcamp` run it for you):
 
@@ -1194,7 +1206,14 @@ crate route pending
 `intake land` moves staged files into the library and adds them as one
 batch: a folder and an INBOX playlist of the same name. Staging must be on the
 library's volume. A file whose name is taken stays in staging and is named.
-Two landings under one batch name never run at once.
+So does a FLAC, ALAC, WAV or AIFF file at a rate other than 44.1, 48 or 96 kHz,
+from any source, since rekordbox leaves it out of every USB export; Cratekit
+converts nothing, so the refusal names the file and its rate and asks for a
+copy at one of those rates, and the rest of the batch lands. On the database
+native medium it is in the plan the gate shows, and `intake file` refuses
+such a file too. `crate doctor`'s `library.sample_rates` line names every
+collection row already stored at such a rate, by title and path, read off a
+copy of the database. Two landings under one batch name never run at once.
 
 The batch name, unless `--name` gives one:
 
@@ -3731,7 +3750,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `naming.path_budget_bytes` | 250 |
 | `naming.filename_max_bytes` | 255 |
 | `acquisition.adapter` | `"vendored"` (see [`adapters.md`](adapters.md)) |
-| `acquisition.quality` | `"lossless"` |
+| `acquisition.quality` | `"hi_res"` (the hi res master when rekordbox exports its rate, CD quality otherwise; `"lossless"` is CD quality always) |
 | `acquisition.pacing_delay_s` | unset (the adapter's own pacing) |
 | `acquisition.concurrency` | 1 |
 | `acquisition.lossless_policy` | `"strict"` (or `"allow_lossy_marked"`, which marks every lossy file) |

@@ -70,6 +70,16 @@ exactly one of acquired, permanently unavailable, transiently unavailable or
 refused by policy; per invocation one of ok, authentication failed or broken.
 Lifecycle: authenticate once, then per track offer, apply policy, fetch, pace.
 
+### Exportable rate
+A sample rate rekordbox exports FLAC, ALAC, WAV and AIFF at: 44.1, 48 or 96
+kHz, judged by the `SampleRate` stored on the row (U1077). A download under
+`hi_res` takes the **hi res master** only at an exportable rate and **CD
+quality** (16 bit, 44.1 kHz) otherwise; a landing holds a file at any other
+rate in staging, and `doctor`'s `library.sample_rates` names a row stored at
+one. Nothing converts. The rule is `acquire/export_rates.py`.
+
+*Avoid:* calling a held file broken, or a 96 kHz master converted.
+
 ### Declined track
 A track a download job settles without landing because its frozen policy
 refuses it for good: lossy only under the strict policy, or no longer offered.
