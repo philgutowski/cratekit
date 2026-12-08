@@ -1,3 +1,4 @@
+import AppKit
 import CrateEngine
 import Foundation
 import UserNotifications
@@ -12,20 +13,72 @@ final class SwipeStuckModel: ObservableObject {
     @Published private(set) var applying = false
     /// What the app's last apply came to, nil before the first.
     @Published private(set) var outcome: SwipeApplyOutcome?
+    /// Whether a person's review is bringing the plan to its gate (U1078).
+    @Published private(set) var reviewing = false
+    /// What the last review came to, nil before one or once it opened a gate.
+    @Published private(set) var reviewed: SwipeReviewOutcome?
 
     private var watch = SwipeWatch()
     private let notices = StuckNotices()
 
-    /// The menu's line for the app's own apply, if it has run one.
+    /// The menu's line for the app's own apply, if it has run one, and a
+    /// review under way or refused.
     var lines: [MenuLine] {
-        if applying { return [MenuLine(.item, "rekordbox quit: the app is applying the waiting answers")] }
-        return outcome.map { [$0.line] } ?? []
+        var made: [MenuLine]
+        if applying {
+            made = [MenuLine(.item, "rekordbox quit: the app is applying the waiting answers")]
+        } else {
+            made = outcome.map { [$0.line] } ?? []
+        }
+        if reviewing {
+            made.append(MenuLine(.item, "Bringing the waiting answers' plan to its gate, rehearsed on a copy"))
+        } else if let line = reviewed?.line {
+            made.append(line)
+        }
+        return made
+    }
+
+    /// Why the review is held now, nil when a click may start one.
+    func reviewHeld(syncRunning: Bool) -> String? {
+        SwipeReviewOutcome.held(applying: applying, reviewing: reviewing, syncRunning: syncRunning)
+    }
+
+    /// Bring the waiting answers' plan to its gate and open the gate window on
+    /// that run (U1078). A click while held starts nothing; a refusal is kept
+    /// for the menu and the window to say, and no gate window opens.
+    func review(syncRunning: Bool, status: StatusModel, open: @escaping (String) -> Void) {
+        guard reviewHeld(syncRunning: syncRunning) == nil else { return }
+        reviewing = true
+        reviewed = nil
+        Task {
+            let result = await GateSession.liveRun(SwipeReviewCall.call) { _ in }
+            let found = SwipeReviewOutcome(result)
+            reviewing = false
+            if case .atGate(let run) = found {
+                open(run)
+            } else {
+                reviewed = found
+                alert(found)
+            }
+            await status.refresh()
+        }
+    }
+
+    /// A refusal said where the person clicked: the menu closes on a click,
+    /// so an alert carries it there too.
+    private func alert(_ found: SwipeReviewOutcome) {
+        guard case .refused(let words) = found else { return }
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "The swipes were not reviewed"
+        alert.informativeText = words
+        alert.runModal()
     }
 
     /// Act on a reading that succeeded. `busy` holds an apply back while the
     /// app's own sync pass runs; `status` is read again when an apply ends.
     func read(_ glance: Glance, busy: Bool, status: StatusModel) {
-        for step in watch.read(glance, busy: busy || applying) {
+        for step in watch.read(glance, busy: busy || applying || reviewing) {
             switch step {
             case .notify(let notice):
                 notices.post(notice)

@@ -3878,3 +3878,38 @@ only for whether a run is coming.
 
 **Closes when:** both build the local wall time naive and resolve it with
 `.astimezone()` for the target date, under a test at each change. Ledger only.
+
+---
+
+## R-2543. Doctor reads a playlist row whose removal marker cannot be read as a copy that could not be opened, and sends the person to run doctor
+
+**Found:** at the review of #1385, U1075, 2026-12-07.
+
+**The mechanism.** `cli/doctor_library.py` turns every `CratekitError` the copy survey raises into `_copy_unopened`, which says "a copy of the database could not be opened" and passes on the cause's remedy. When one playlist row's `rb_local_deleted` is NULL, the keep folder survey (U1075) raises `soft-delete-marker-unreadable`, whose remedy is `run-doctor`, so `library.keep_folders_found` FAILs saying the copy would not open, though it opened and one row's marker could not be read, and tells a person reading doctor to run doctor. `library.playlist_numbers` (U958) sends every refusal of its survey through the same `_copy_unopened`; whether its survey raises on this row was not driven.
+
+**Measured cost.** Driven at the review on a fixture database with WIP's marker set to NULL: FAIL, reason `soft-delete-marker-unreadable`, remedy `run-doctor`, detail "a copy of the database could not be opened". The status is right, since the plans refuse on the same row; the words and the act are wrong. Whether rekordbox ever stores a NULL marker on a playlist row was not driven; R-2525 covers the planners refusing on it.
+
+**Closes when:** `_copy_unopened` tells an open that failed from a read that refused after it, and a refusal whose remedy is `run-doctor` is shown inside doctor with the act the cause's steps name. Ledger only: a wording fix behind a FAIL that is already right.
+
+---
+
+## R-2544. A swipe review's Apply in the app writes over backups that turned five days old after the click
+
+**Found:** at the review of #1396, U1078, 2026-12-08.
+
+**The mechanism.** `crate swipe serve --review-waiting` mints the backup acknowledgment as
+`app` by the ages rule when the person clicks Review, then leaves the run at
+`swipe.apply.confirm`. The person answers in the gate window later; `swipe apply` checks
+only that the acknowledgment is still valid (`apply_cli._preconditions`), for up to its
+twelve hours (`session_ack.DEFAULT_ACK_VALIDITY`), and reads no age again. A backup four
+days and some hours old at the click can be past five days at the Apply.
+
+**Measured cost.** Driven at the review: a review brought to its gate over backups four days
+old, both ages then recorded as five days two hours, and the app's own answer (`run decide
+--actor app --expect-digest --continue`) exited 0 and removed the row, its file moved to the
+Trash. The write is the one the person approved on the screen, nothing is lost, and every gate
+the app answers already rests on the same twelve hour window.
+
+**Closes when:** the gate window mints the acknowledgment again before answering a gate that
+writes the database, or the ages rule's acknowledgment records the ages it read and
+`_preconditions` refuses once they plus the time since reach five days. Ledger only.
