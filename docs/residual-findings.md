@@ -4257,3 +4257,86 @@ the gate window holds Apply while a backup runs. Ledger only until driven.
 **Measured cost.** Driven on hand made status fixtures with three iOS peers offline and no `DNSName`, an empty one or a null one: the sentence reads `A phone, a phone and a phone are off Tailscale`. Awkward, not false. Whether Tailscale ever reports an iOS peer with no `DNSName` was not measured; the sitting 122 read had one.
 
 **Closes when:** the list counts repeated unnamed phones (`2 phones`), or a status read at a sitting shows every iOS peer carries a `DNSName`. Ledger only.
+
+---
+
+## R-2566. A track the account may not stream at either quality still stops every hi res pass with the sign in step
+
+**Found:** at the review of #1416, U1085, 2026-12-08.
+
+**The mechanism.** U1085 reads one 401 on a track's stream as the track's own
+refusal (R-927), but keeps a second refusal on the same track a dead session,
+as the card and the build thread's instruction ask. Under `hi_res`, the
+default, the probe's refusal is that one: the track is taken at CD quality,
+and when the provider refuses the CD quality stream too, `AdapterAuthFailed`
+blocks the job as `auth-failed` with the sign in step. Track 176357803, the
+one A260 measured at sitting 122, was refused at both HI_RES_LOSSLESS and
+LOSSLESS, so it is this case. Driven by the review on the suite's own fakes
+(`playbackinfopostpaywall` and `playbackinfo` both refused for one track):
+three drives with a fresh session between each all exit 40 `auth-failed`, the
+job stays blocked. The same input before U1085 behaves the same; the branch did
+not cause it, it does not close it.
+
+**Measured cost.** Every hi res pass over a playlist holding such a track stops
+before its gate with a sign in nobody needs, R-927's own cost, until the job is
+cancelled and the pass requeued at `lossless`, where the one refusal is the
+track's and it is skipped. The card's live verification with 176357803 will not
+reach its gate.
+
+**Closes when:** a second refusal on the same track is judged by the same
+confirming lookup U1085 asks before the first (one more lookup of the track
+succeeding means the session is alive), so a track refused at both qualities is
+declined and named, while a dead session still fails that lookup and stops the
+run. It earns an issue: a pass a DJ runs daily cannot finish (board bar c).
+
+---
+
+## R-2567. The confirming lookup reads a 503 or a 404 as a dead session, and four of its five guards kill no test
+
+**Found:** at the review of #1416, U1085, 2026-12-08.
+
+**The mechanism.** Before a refused stream is read as the track's own (R-927),
+`_VendoredSource._answers_now` looks the track up once more. A park, a rate
+limit, a refusal of the product's own and a defect propagate; any other failure
+returns False, so the stream's 401 is raised as `AdapterAuthFailed`. A 503 or a
+404 on that one lookup therefore stops the pass as `auth-failed` with the sign
+in step, though the provider was down or the track had gone. And of its five
+guards only the confirm itself kills a test: removing the rate limit re raise
+turns a 429 on the confirm into `auth-failed`, driven by the review, with no
+suite test failing; the two park checks cover each other.
+
+**Measured cost.** Driven on the suite's fakes by review round two. The same
+input on `main` stops the pass the same way, since the 401 alone did, so U1085
+did not cause it. How often a 5xx or 404 lands on exactly that lookup is
+unmeasured without a live provider.
+
+**Closes when:** only an authentication shaped confirm failure reads as the
+session's, a transient one propagates so the track is retried, and a 404 is
+read through `classify_unavailable`; and a drive test pins a 429 on the
+confirm to a finished job. Ledger only: the remedy is wrong in a rare case the
+branch did not make worse.
+
+---
+
+## R-2568. A repair test asserts a fresh file's inode is above the two million bound, and fails on a Linux container whenever new files take low inodes
+
+**Found:** at the build of #1416, U1085, 2026-12-08.
+
+**The mechanism.** `tests/test_repair_rows.py::test_an_id_above_the_bound_that_is_the_files_inode_is_not_random`
+writes a file and stores its real inode as the row's file id, then expects the
+plan to read it as above the volume's bound of 2,000,000. On the cloud
+container's disk, new temporary files take whatever inodes the allocator hands
+out: about 712 thousand at the time of this build, so the id is within the
+bound and the test fails. It passed in the baseline and in two full battery
+runs of the same session, and failed alone, in the mutation driver's null
+control and in the final battery, on this branch's tree and on `origin/main`'s
+alike; nothing the branch touches is imported by it.
+
+**Measured cost.** Maintainer facing: a cloud battery or a mutation batch
+reports it newly failing, or refuses the batch, for a reason that is the
+machine's. The `cloud_battery.py` calibration cannot list it, since it passes
+when it was measured.
+
+**Closes when:** the test makes its file's inode stand above the bound by
+construction (a patched `stat` or an inode chosen for the check) rather than
+reading what the disk allocated. Ledger only.
