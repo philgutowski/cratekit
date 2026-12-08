@@ -307,6 +307,26 @@ def test_a_pass_with_only_owned_tracks_ends_without_a_download_or_a_landing(
     assert intake.state is jobs.JobState.SUCCEEDED, "the pass's intake job was not driven"
 
 
+def test_the_download_line_says_which_stream_each_track_took(machine, monkeypatch, tail):
+    """U1077: the pass's report sums the per track record, a passed over master by its rate."""
+    from cratekit.acquire.adapter import CD_QUALITY, HI_RES, TierChoice
+    from tests.acquire_fakes import FakeSource
+
+    cfg, script = machine
+    chosen = {
+        "101": TierChoice(HI_RES, 96000),
+        "102": TierChoice(HI_RES, 48000),
+        "103": TierChoice(CD_QUALITY, 192000, "the master was 192 kHz"),
+    }
+    monkeypatch.setattr(FakeSource, "tier_of", lambda _self, key: chosen[key], raising=False)
+    _account(monkeypatch, script, *chosen)
+
+    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    said = "2 hi res, 1 at CD quality because the master was 192 kHz"
+    assert f"landed 3 track(s) ({said})" in _check(envelope, "download")["detail"]
+    assert _summary(envelope)["download_quality"] == said
+
+
 def test_one_lossy_refusal_among_eight_downloads_lands_seven_and_reports_one(
     machine, monkeypatch, tail
 ):
@@ -327,6 +347,8 @@ def test_one_lossy_refusal_among_eight_downloads_lands_seven_and_reports_one(
     assert [row["item_id"] for row in summary["download_refused"]] == ["107"]
     assert summary["download_refused"][0]["reason"] == "lossy-refused"
     assert "landed 7 track(s); 1 refused and skipped" in _check(envelope, "download")["detail"]
+    # A source that chose no stream says nothing of one (U1077).
+    assert "download_quality" not in summary
     (warning,) = [w for w in envelope["warnings"] if w["code"] == "sync-land-download-refused"]
     assert "107" in warning["message"] and "lossy-refused" in warning["message"]
     staged = sorted(p.name for p in _staged(cfg).iterdir() if p.is_file())
