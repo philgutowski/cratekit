@@ -1,0 +1,31 @@
+name = "u1075-composite"
+pass_kind = "light"
+
+[[rows]]
+id = "K3C_casefold_both_keys"
+description = "_keep_key and _shadow_key: match regardless of case in both, so 'wip' resolves as WIP; the composite of K3, whose keep key layer alone the shadow key covers"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_swipe_plan.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_apply.py"]
+old = '''    return unicodedata.normalize("NFC", str(name or "")).strip()
+
+
+def _shadow_key(name: Any) -> str:
+    """The keep key with invisible format marks gone, a zero width space say (U1075).
+
+    Root nodes are gathered by it, so a name one mark away from a keep folder is
+    its twin and refuses, never a second folder the match passes over.
+    """
+    shown = unicodedata.normalize("NFC", str(name or ""))
+    return "".join(one for one in shown if unicodedata.category(one) != "Cf").strip()'''
+new = '''    return unicodedata.normalize("NFC", str(name or "")).strip().casefold()
+
+
+def _shadow_key(name: Any) -> str:
+    """The keep key with invisible format marks gone, a zero width space say (U1075).
+
+    Root nodes are gathered by it, so a name one mark away from a keep folder is
+    its twin and refuses, never a second folder the match passes over.
+    """
+    shown = unicodedata.normalize("NFC", str(name or ""))
+    return "".join(one for one in shown if unicodedata.category(one) != "Cf").strip().casefold()'''

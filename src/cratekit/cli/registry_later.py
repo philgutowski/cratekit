@@ -948,6 +948,7 @@ LATER_VERBS: tuple[Entry, ...] = (
         writes=frozenset({"db_tree", "db_metadata"}), destructive=True,
         doctor_checks=(
             "credential.provider", "library.mounted", "rekordbox.closed", "rekordbox.pins",
+            "library.keep_folders_found",
         ),
         gates=(
             GateSpec(
@@ -1016,7 +1017,9 @@ LATER_VERBS: tuple[Entry, ...] = (
         # U990. A plan only: a read only copy of the database, nothing written,
         # no gate; ``swipe apply`` (U991) removes what it offers.
         module_id="swipe", emits=frozenset({"plan"}), output_schema="plan/1",
-        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+        doctor_checks=(
+            "library.mounted", "rekordbox.closed", "rekordbox.pins", "library.keep_folders_found",
+        ),
     ),
     Entry(
         name="swipe.apply",
@@ -1034,7 +1037,7 @@ LATER_VERBS: tuple[Entry, ...] = (
         writes=frozenset({"db_tree", "db_metadata", "files"}), destructive=True,
         doctor_checks=(
             "library.mounted", "library.identity", "library.trash", "rekordbox.closed",
-            "rekordbox.pins", "library.paths_resolved",
+            "rekordbox.pins", "library.paths_resolved", "library.keep_folders_found",
         ),
         gates=(
             GateSpec(
