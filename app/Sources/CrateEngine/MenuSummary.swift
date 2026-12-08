@@ -34,6 +34,9 @@ public struct MenuSummary: Equatable, Sendable {
     /// The night pass's stop in words, nil unless it stopped or was refused.
     public let night: MenuAction?
     public let older: [OlderGate]
+    /// How the app's last pass ended, under the Sync item (U1082); nil while
+    /// a pass runs or before one ended.
+    public var lastSync: MenuAction? = nil
 
     public static let needsYouLimit = 3
     /// About 360 points of menu text, at the menu's 13 point system font.
@@ -44,7 +47,9 @@ public struct MenuSummary: Equatable, Sendable {
     /// Every title the menu shows at its top level, in order, for the tests
     /// that read the menu without a screen.
     public var titles: [String] {
-        var made = [verdict] + needsYou.map(\.title) + [library, sync, phones]
+        var made = [verdict] + needsYou.map(\.title) + [library, sync]
+        if let lastSync { made.append(lastSync.title) }
+        made.append(phones)
         if let night { made.append(night.title) }
         if !older.isEmpty { made.append(Self.olderTitle(older.count)) }
         return made
@@ -161,10 +166,18 @@ extension MenuSummary {
     /// The action the app's last pass leaves the menu: the backup
     /// acknowledgment it stopped at. A pass stopped at its landing leaves
     /// none, since the glance's gate is that landing's one action (U1064).
+    /// A pass refused, failed or stopped on earlier passes left open leaves
+    /// one action showing why, until the next pass starts (U1082).
     public static func pending(after ending: SyncEnding?) -> [MenuAction] {
-        guard case .some(.atAcknowledgment(_, _, let passRun)) = ending else { return [] }
-        return [MenuAction("Acknowledge the backup...", .acknowledgment(passRun: passRun))]
+        if case .some(.atAcknowledgment(_, _, let passRun)) = ending {
+            return [MenuAction("Acknowledge the backup...", .acknowledgment(passRun: passRun))]
+        }
+        if let ending, ending.stopped { return [stoppedSync] }
+        return []
     }
+
+    /// The action a stopped pass leaves.
+    public static let stoppedSync = MenuAction("Show why the sync stopped...", .window(.sync))
 
     /// The summary of what the app knows at `now`. `syncRunning` is the app's
     /// own pass; `pending` is an action the app's last pass left, the backup
@@ -174,7 +187,24 @@ extension MenuSummary {
         phones: PhoneFacts = .notYet,
         syncRunning: Bool = false,
         pending: [MenuAction] = [],
+        progress: SyncProgress? = nil,
+        lastSync: LastSync? = nil,
         now: Date = Date()
+    ) -> MenuSummary {
+        var made = summary(state, phones: phones, syncRunning: syncRunning || progress != nil,
+                           pending: pending, progress: progress, now: now)
+        // Said until the next pass starts (U1082).
+        if progress == nil && !syncRunning { made.lastSync = lastSync?.action(now: now) }
+        return made
+    }
+
+    static func summary(
+        _ state: StatusState,
+        phones: PhoneFacts,
+        syncRunning: Bool,
+        pending: [MenuAction],
+        progress: SyncProgress?,
+        now: Date
     ) -> MenuSummary {
         guard let reading = state.current else {
             let failed = state.failure != nil
@@ -184,7 +214,7 @@ extension MenuSummary {
                 count: 0,
                 needsYou: failed ? [MenuAction("Show the problem...", .window(.needsYou))] : [],
                 library: "Library: not read yet",
-                sync: syncRunning ? "Sync: running" : "Sync: waiting for status",
+                sync: syncRunning ? SyncWords.title(progress ?? SyncProgress()) : "Sync: waiting for status",
                 syncEnabled: false,
                 phones: phonesLine(phones, now: now),
                 phoneAddress: phones.service.value?.address,
@@ -193,7 +223,7 @@ extension MenuSummary {
                 older: [])
         }
         return of(reading.glance, phones: phones, syncRunning: syncRunning,
-                  pending: pending, availability: SyncAvailability.of(state), now: now)
+                  pending: pending, availability: SyncAvailability.of(state), progress: progress, now: now)
     }
 
     static func of(
@@ -202,6 +232,7 @@ extension MenuSummary {
         syncRunning: Bool,
         pending: [MenuAction],
         availability: SyncAvailability,
+        progress: SyncProgress? = nil,
         now: Date
     ) -> MenuSummary {
         var problems = unreadableCount(glance)
@@ -224,7 +255,7 @@ extension MenuSummary {
         if let swipes { counts.append(count(swipes.count, "swipe")) }
         if !recent.isEmpty { counts.append(count(recent.count, "approval")) }
         if backupDue { counts.append("a backup") }
-        counts += pending.isEmpty ? [] : ["a backup acknowledgment"]
+        counts += pending.map { $0 == stoppedSync ? "a stopped sync" : "a backup acknowledgment" }
 
         var actions = pending
         if problems > 0 {
@@ -243,15 +274,19 @@ extension MenuSummary {
         if !counts.isEmpty {
             verdict = clip("Needs you: " + counts.joined(separator: ", "))
             tone = problems > 0 ? .problem : .needsYou
-        } else if syncRunning || isJobRunning(glance.jobsRunning) {
-            verdict = "Working: a job is running"
+        } else if syncRunning {
+            verdict = SyncWords.working(progress ?? SyncProgress())
+            tone = .working
+        } else if isJobRunning(glance.jobsRunning) {
+            verdict = isBackupRunning(glance.jobsRunning) ? "Working: a backup is running" : "Working: a job is running"
             tone = .working
         } else {
             verdict = "All good"
             tone = .good
         }
 
-        let (syncText, enabled) = syncLine(glance, availability: availability, running: syncRunning)
+        let (syncText, enabled) = syncLine(
+            glance, availability: availability, running: syncRunning ? progress ?? SyncProgress() : nil)
         return MenuSummary(
             verdict: verdict,
             tone: tone,
@@ -472,6 +507,12 @@ extension MenuSummary {
         return false
     }
 
+    /// A running job the glance names as a backup, as the Sync line reads it.
+    static func isBackupRunning(_ jobs: Readable<[RunningJob]>) -> Bool {
+        if case .value(let found) = jobs { return found.contains { $0.verb.hasPrefix("backup") } }
+        return false
+    }
+
     /// A backup five days old or more, or of an age not known, never one
     /// recorded ahead of now, which is a problem of its own.
     static func isBackupDue(_ backup: Readable<BackupAges>) -> Bool {
@@ -524,8 +565,8 @@ extension MenuSummary {
 
     /// The Sync item: its words and whether it starts a pass. Its reason is
     /// said in words; the window keeps the ids.
-    static func syncLine(_ glance: Glance, availability: SyncAvailability, running: Bool) -> (String, Bool) {
-        if running { return ("Sync: running", false) }
+    static func syncLine(_ glance: Glance, availability: SyncAvailability, running: SyncProgress?) -> (String, Bool) {
+        if let running { return (SyncWords.title(running), false) }
         guard case .unavailable = availability else { return ("Sync now", true) }
         // The order SyncAvailability.of checks in, so the words say its reason.
         switch glance.jobsRunning {
