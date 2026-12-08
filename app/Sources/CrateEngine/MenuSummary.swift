@@ -144,10 +144,14 @@ public struct OlderGate: Equatable, Sendable {
 public struct PhoneFacts: Equatable, Sendable {
     public let service: Loaded<ServiceReading>
     public let phones: Loaded<[PairedPhone]>
+    /// The tailnet's peers as the Mac's Tailscale shows them, nil when it
+    /// could not be read (U1079).
+    public var tailnet: [TailnetPeer]? = nil
 
-    public init(service: Loaded<ServiceReading>, phones: Loaded<[PairedPhone]>) {
+    public init(service: Loaded<ServiceReading>, phones: Loaded<[PairedPhone]>, tailnet: [TailnetPeer]? = nil) {
         self.service = service
         self.phones = phones
+        self.tailnet = tailnet
     }
 
     public static let notYet = PhoneFacts(service: .notYet, phones: .notYet)
@@ -182,7 +186,7 @@ extension MenuSummary {
                 library: "Library: not read yet",
                 sync: syncRunning ? "Sync: running" : "Sync: waiting for status",
                 syncEnabled: false,
-                phones: phonesLine(phones),
+                phones: phonesLine(phones, now: now),
                 phoneAddress: phones.service.value?.address,
                 swipe: nil,
                 night: nil,
@@ -256,7 +260,7 @@ extension MenuSummary {
             library: clip(libraryLine(glance)),
             sync: clip(syncText),
             syncEnabled: enabled,
-            phones: clip(phonesLine(phones)),
+            phones: clip(phonesLine(phones, now: now)),
             phoneAddress: phones.service.value?.address,
             swipe: swipes.map { MenuAction(clip($0.title), $0.target) },
             night: nightAction(glance.night),
@@ -512,7 +516,11 @@ extension MenuSummary {
         }
     }
 
-    static func phonesLine(_ facts: PhoneFacts) -> String {
+    static func phonesLine(_ facts: PhoneFacts, now: Date) -> String {
+        // A phone away over a day says so first while the service answers (U1079);
+        // a service down is the line's own, plainer cause.
+        if case .value(let reading) = facts.service, reading.state == .answering, reading.problems.isEmpty,
+           let away = PhoneReach.short(facts, now: now) { return away }
         let service: String
         switch facts.service {
         case .notYet: service = "service not read yet"

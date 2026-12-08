@@ -12,6 +12,8 @@ public struct SwipePanelState: Equatable, Sendable {
     /// Set when a Restart's last read found the service not loaded or not
     /// answering, kept until a read finds it loaded and answering (R-2297).
     public var serviceDown = false
+    /// The tailnet's peers at the last refresh, nil when Tailscale could not be read (U1079).
+    public var tailnet: [TailnetPeer]?
 
     public init() {}
 }
@@ -24,6 +26,7 @@ public actor SwipePanel {
     public typealias Run = @Sendable (VerbCall) async -> VerbResult
 
     private let run: Run
+    private let tailnet: @Sendable () async -> [TailnetPeer]?
     public private(set) var state = SwipePanelState()
     /// Every call made, in order, for the tests.
     public private(set) var calls: [VerbCall] = []
@@ -32,15 +35,16 @@ public actor SwipePanel {
     private var phonesStarted = 0
     private var phonesKept = 0
 
-    public init(run: @escaping Run) {
+    public init(run: @escaping Run, tailnet: @escaping @Sendable () async -> [TailnetPeer]? = { nil }) {
         self.run = run
+        self.tailnet = tailnet
     }
 
     /// A panel that runs crate at the path the settings hold when each call starts.
     public static func live() -> SwipePanel {
         SwipePanel(run: { call in
             await CrateRunner(path: CrateSettings.cratePath()).run(call)
-        })
+        }, tailnet: { await TailscaleStatus.read() })
     }
 
     private func call(_ verb: VerbCall) async -> VerbResult {
@@ -54,6 +58,7 @@ public actor SwipePanel {
         keepService(ServiceReading.loaded(await call(SwipeVerbs.service)))
         let started = startPhones()
         keepPhones(PhoneList.loaded(await call(SwipeVerbs.phones)), started: started)
+        state.tailnet = await tailnet()
         return state
     }
 
