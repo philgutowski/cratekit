@@ -509,8 +509,8 @@ a phone that has not synced in over a day leads the Phones line while the
 service answers with nothing to reinstall (`Phones: 4 days since iPhone
 synced`), and the Phones
 submenu and the window's Phones and swipes section say it in full (U1079).
-The app reads the Mac's Tailscale status (`status --json`, from the command
-line inside the Tailscale app, at most five seconds) and, when it shows a phone
+The app reads the Mac's Tailscale status as JSON, from the command line
+inside the Tailscale app, for at most five seconds, and, when it shows a phone
 offline, names it off Tailscale in those full sentences and says to open the
 Tailscale app on the phone and tap Connect. The service
 records no tailnet address for a phone, so the app does not guess which
