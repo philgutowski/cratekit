@@ -73,9 +73,12 @@ def _away(exc: BaseException, *, unread: frozenset[str] = frozenset()) -> bool:
     """Whether a volume check's refusal says the volume is away, not that it could not tell."""
     if not isinstance(exc, CratekitError) or exc.cause.reason not in _VOLUME_REFUSALS:
         return False
+    found = (exc.cause.detail or {}).get("state")
+    if found is None:
+        # A root that could not be examined names no state: which volume it is on is unknown.
+        return False
     # The identity rule says the state as the enum prints, ``MountState.X``.
-    state = str((exc.cause.detail or {}).get("state")).rsplit(".", 1)[-1].lower()
-    return state not in unread
+    return str(found).rsplit(".", 1)[-1].lower() not in unread
 
 #: The answers an applier settles, U994's list, spelled in the store's text.
 _COUNTED: tuple[str, ...] = tuple(
@@ -171,7 +174,8 @@ def reason(kinds: Iterable[str], last: tuple[str, str] | None, *, on: bool) -> s
 def blockers(
     cfg: config.Config, *, now: datetime | None = None, lister: session.ProcessLister | None = None,
 ) -> list[dict[str, Any]]:
-    """Every check of the apply's gate that would refuse now, each ``{code, known}`` (U1080).
+    """The apply gate's rekordbox, backup age and volume checks that would refuse now,
+    each ``{code, known}`` (U1080).
 
     The gate's own functions, unchanged and only asked, through ``core.session``:
     rekordbox and its agent by ``rekordbox_processes_running``, the shared

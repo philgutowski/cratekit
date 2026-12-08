@@ -1351,10 +1351,10 @@ const scenarios = {
     await swipe(page, "like");
     await send(page);
     await line("2 answers waiting on the Mac");
-    fake.status = { ...fake.status, blockers: [known("rekordbox_open"), known("lid_closed")] };
+    fake.status = { ...fake.status, waiting: 3, blockers: [known("rekordbox_open"), known("lid_closed")] };
     await swipe(page, "like");
     await send(page);
-    await line("2 answers waiting on the Mac");
+    await line("3 answers waiting on the Mac");
     // Rekordbox closed since the last run waited on it: lifted, and the next sync applies them.
     fake.status = { reason: "rekordbox_open", waiting: 2, last_apply: null, applying: false, blockers: [] };
     await swipe(page, "like");

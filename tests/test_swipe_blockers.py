@@ -93,6 +93,23 @@ def test_the_volume_away_is_named_and_its_backup_ages_unknown(library, monkeypat
         {"code": "backup_stale", "known": False}, {"code": "volume_away", "known": True}]
 
 
+def test_a_root_that_could_not_be_examined_is_the_volume_unknown(mac, monkeypatch):
+    """Round two's drive: the read rule's own refusal for a root it could not examine
+    is the volume unknown, never said as away."""
+    from cratekit.core import preflight
+
+    def broken(*_args, **_kwargs):
+        raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(preflight, "resolve_mount_state", broken)
+    monkeypatch.setattr(session, "assert_backup_record_reachable", session_ack.assert_backup_record_reachable)
+    with pytest.raises(CratekitError) as refused:
+        session_ack.assert_backup_record_reachable(mac)
+    assert refused.value.cause.reason == "library-volume-unmounted"
+    assert status.blockers(mac) == [
+        {"code": "backup_stale", "known": False}, {"code": "volume_away", "known": False}]
+
+
 def test_a_volume_check_that_raises_anything_else_is_unknown(mac, monkeypatch):
     def broken(cfg):
         raise OSError("the volume went away mid read")
