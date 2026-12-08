@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.naming import MarkerRule, NameSpec, NameTemplate
 from cratekit.intake import normalize, pipeline, recognize
 from cratekit.intake.ingest import decide_placement, read_meta
+from tests._containers import synth_container
 from tests.test_config import valid_data
 from tests.xml_fixtures import _fresh_xml
 
@@ -34,8 +36,11 @@ def _cfg(tmp_path: Path) -> config.Config:
 
 
 def _audio(cfg: config.Config) -> Path:
+    """A real FLAC at 44.1 kHz, since a file whose rate cannot be read is refused (U1077)."""
+    scratch = Path(cfg.library.root).parent / "scratch"
+    scratch.mkdir(exist_ok=True)
     audio = Path(cfg.library.root) / "track.flac"
-    audio.write_bytes(b"fLaC")
+    shutil.copyfile(synth_container(scratch, ".flac"), audio)
     return audio
 
 
