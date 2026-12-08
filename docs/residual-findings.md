@@ -3913,3 +3913,52 @@ the app answers already rests on the same twelve hour window.
 **Closes when:** the gate window mints the acknowledgment again before answering a gate that
 writes the database, or the ages rule's acknowledgment records the ages it read and
 `_preconditions` refuses once they plus the time since reach five days. Ledger only.
+
+---
+
+## R-2545. The menu bar app cannot tell which paired phone a Tailscale device is, so it names every iPhone or iPad offline
+
+**Found:** at the build of #1397, U1079, 2026-12-08.
+
+**The mechanism.** The swipe service listens on loopback behind `tailscale
+serve` and records nothing of the tailnet about a phone: a paired phone has an
+id, a label and its last sync, never a tailnet address or device name. So
+`PhoneReach` (`app/Sources/CrateEngine/Tailscale.swift`) cannot match a phone
+away over a day to the Tailscale peer that is offline. It names every iOS peer
+Tailscale shows offline, as the brief's fallback asks, and guesses none. Whether
+`tailscale serve` forwards the client's tailnet address to the service (an
+`X-Forwarded-For` header, or Tailscale's own identity headers) could not be
+checked in a container with no Tailscale.
+
+**Measured cost.** Not driven live. With one phone and one iPhone on the
+tailnet the sentence names the right device. With an iPad or a second phone
+offline as well, the person reads every offline device's name and the one
+step, which still brings the right phone back, at the cost of a longer
+sentence.
+
+**Closes when:** a live sitting reads what `tailscale serve` forwards to the
+service, and if it carries the client's address, the service records it at
+each sync, `crate swipe phones` lists it and the menu matches by it. Ledger
+only: the fallback is truthful and the brief allows it.
+
+---
+
+## R-2546. Sift asks the Mac nothing before Start is tapped, so the start screen shows the unreachable banner only after a read from the deck
+
+**Found:** at the build of #1397, U1079, 2026-12-08.
+
+**The mechanism.** The banner (`#reach-banner`) shows when a request to the Mac
+gets no answer. Sift's first request after opening is Start's status read and
+deal (or a send of answers already waiting, once their hold has passed), so a
+phone off the tailnet opened to the start screen with nothing waiting shows no
+banner until Start is tapped. The banner then shows over the deck and stays
+over the start screen until an answer comes. U1079 added no read at opening,
+since a status read there would also run the automatic Approve (U1053) before
+the person has started Sift.
+
+**Measured cost.** Driven in Chromium (`reach_nothing_unsent` began as a start
+screen check and saw no banner there): the person sees the banner one tap
+later, on the deck, with the step.
+
+**Closes when:** Sift reads the Mac once at opening without the automatic
+Approve, or Phillip says the tap is fine. Ledger only.
