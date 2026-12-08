@@ -42,8 +42,8 @@ public enum SyncWords {
     /// The Sync item while the app's pass runs.
     public static func title(_ progress: SyncProgress) -> String {
         guard let step = progress.step else { return "Sync: starting" }
-        let counts = counts(progress).map { ", \($0)" } ?? ""
-        return MenuSummary.clip("Sync: \(self.step(step))\(counts)")
+        let tail = counts(progress).map { ", \($0)" } ?? ""
+        return MenuSummary.clip("Sync: \(self.step(step))\(tail)")
     }
 
     /// The verdict while the app's pass runs.
@@ -55,7 +55,7 @@ public enum SyncWords {
     /// The window's progress lines, in the same words as the menu.
     public static func lines(_ progress: SyncProgress) -> [MenuLine] {
         var made = [MenuLine(.heading, progress.step.map { "Syncing, \(step($0))" } ?? "Sync is starting")]
-        if let counts = counts(progress) { made.append(MenuLine(.item, "\(counts) done")) }
+        if let done = counts(progress) { made.append(MenuLine(.item, "\(done) done")) }
         if progress.skipped > 0 {
             made.append(MenuLine(.problem, "\(progress.skipped) line(s) of crate's progress could not be read"))
         }
@@ -183,7 +183,7 @@ extension SyncEnding {
     /// The window's lines: the plain sentence and its step first, then every
     /// line the engine's ending carries, exit status, ids and steps, under Details.
     public var windowLines: [MenuLine] {
-        let said = said
+        let said = self.said
         var made = [MenuLine(stopped ? .problem : .heading, said.sentence)]
         if let step = said.step { made.append(MenuLine(.item, step)) }
         if case .refused(_, _, let status, _, let reason) = self {
