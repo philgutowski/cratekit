@@ -24,6 +24,8 @@ from tests.test_swipe_deck import library  # noqa: F401 - the disposable library
 from tests.test_swipe_status import answer
 
 DAY = timedelta(days=1)
+#: The run's destructive identity rule, as ``apply_cli._preconditions`` asks it.
+IDENTITY = session.assert_volume_identity
 REKORDBOX = {"code": "rekordbox_open", "known": True}
 STALE = {"code": "backup_stale", "known": True}
 
@@ -34,6 +36,8 @@ def mac(library, monkeypatch):  # noqa: F811
     real = session_ack.assert_backup_record_reachable
     monkeypatch.setattr(
         session, "assert_backup_record_reachable", functools.partial(real, **on_the_volume(library)))
+    monkeypatch.setattr(
+        session, "assert_volume_identity", functools.partial(IDENTITY, **on_the_volume(library)))
     monkeypatch.setattr(processes, "running_process_names", lambda: ("Finder",))
     _backed_up(library, files=DAY, database=DAY)
     return library
@@ -96,6 +100,31 @@ def test_a_volume_check_that_raises_anything_else_is_unknown(mac, monkeypatch):
     monkeypatch.setattr(session, "assert_backup_record_reachable", broken)
     assert status.blockers(mac) == [
         {"code": "backup_stale", "known": False}, {"code": "volume_away", "known": False}]
+
+
+def test_an_identity_the_run_refuses_unread_is_unknown_and_the_ages_still_read(mac, monkeypatch):
+    """The review's drive: the read rule lets an unread identity by with the root there,
+    the run's destructive rule refuses it, so the status names the volume unknown."""
+    unread = functools.partial(IDENTITY, identity_provider=lambda _path: None, mount_enumerator=lambda: ())
+    with pytest.raises(CratekitError) as refused:
+        unread(mac)
+    assert auto_apply.classify(refused.value.cause) == auto_apply.VOLUME
+    monkeypatch.setattr(session, "assert_volume_identity", unread)
+    _backed_up(mac, files=timedelta(days=6))
+    assert status.blockers(mac) == [STALE, {"code": "volume_away", "known": False}]
+
+
+def test_another_volume_at_the_root_is_the_volume_away(mac, monkeypatch):
+    other = functools.partial(IDENTITY, identity_provider=lambda _path: "ANOTHER-DISK", mount_enumerator=lambda: ())
+    monkeypatch.setattr(session, "assert_volume_identity", other)
+    assert status.blockers(mac) == [{"code": "volume_away", "known": True}]
+
+
+def test_the_identity_states_read_as_unread_are_preflights():
+    from cratekit.core import preflight
+
+    assert status._IDENTITY_UNREAD == {
+        preflight.MountState.IDENTITY_UNAVAILABLE.value, preflight.MountState.IDENTITY_NOT_RECORDED.value}
 
 
 @pytest.mark.parametrize("age", [timedelta(days=4, hours=23), timedelta(days=5), timedelta(days=9)])

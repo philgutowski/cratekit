@@ -1007,17 +1007,20 @@ const BLOCKERS = {
   volume_away: { known: "the library volume is back", unknown: "the Mac can find the library volume" },
 };
 
+// The last run's waits the live list reads, so an empty list says they lifted.
+const LIFTED = new Set(["rekordbox_open", "backup_stale"]);
+
 // The Mac's live list, or null from an older Mac that sends none.
 function blockersOf(facts) {
   return Array.isArray(facts.blockers) ? facts.blockers : null;
 }
 
 // "until rekordbox is closed and a fresh backup"; a stale backup alone keeps
-// its own words; null when the Mac named none this phone can say.
+// its own words; null when the Mac named one this phone cannot say.
 function blockedBy(blockers) {
   const said = blockers.map((one) => (one && Object.hasOwn(BLOCKERS, String(one.code))
-    ? BLOCKERS[one.code][one.known === true ? "known" : "unknown"] : null)).filter(Boolean);
-  if (!said.length) return null;
+    ? BLOCKERS[one.code][one.known === true ? "known" : "unknown"] : null));
+  if (!said.length || said.includes(null)) return null;
   if (said.length === 1 && said[0] === BLOCKERS.backup_stale.known) return "for a fresh backup";
   return `until ${said.length === 1 ? said[0] : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`}`;
 }
@@ -1050,12 +1053,13 @@ function statusLine(facts, now, fresh, asking = false) {
   // The reason is the Mac's, over every phone's answers: said here only when
   // this phone has answers of its own waiting, or its own Approve was refused (U1010).
   const wait = waitFor(facts.reason);
-  // U1080: every blocker holding them now, over the last run's one reason.
+  // U1080: every blocker holding them now, over the last run's one reason. An
+  // empty list clears only what it reads, so only a wait it covers is said lifted.
   const live = mine && !facts.refused ? blockersOf(facts) : null;
   if (live && live.length) return `${answers(mine)} waiting ${blockedBy(live) || "on the Mac"}`;
-  if (live && wait) {
-    return asking ? `Nothing in the way: ${answers(mine)} waiting for your OK`
-      : `Nothing in the way now: ${answers(mine)} waiting on the Mac`;
+  if (live && LIFTED.has(facts.reason)) {
+    return asking ? `No longer held: ${answers(mine)} waiting for your OK`
+      : `No longer held: ${answers(mine)} to apply at the next sync`;
   }
   if (wait && asking && wait.asking) return wait.asking(mine);
   if (wait && mine) return wait.mine(mine);

@@ -46,13 +46,28 @@ def ran(held, outcome: str, reason: str = "") -> None:
                                                started_at=AT, ended_at=AT))
 
 
-def facts(held, *, on: bool = True):
-    return status.facts(held.conn, on=on, holding=list)
+def facts(held, *, on: bool = True, holding=list):
+    return status.facts(held.conn, on=on, holding=holding)
 
 
 def test_no_answers_and_no_apply_read_quiet(held):
     assert facts(held) == status.quiet() == {
         "waiting": {}, "last_apply": None, "reason": "none", "blockers": []}
+
+
+def test_the_blockers_are_not_read_with_nothing_waiting(held):
+    """U1080: a quiet library probes nothing; one answer waiting reads them once."""
+    asked = []
+
+    def holding():
+        asked.append(1)
+        return [{"code": "rekordbox_open", "known": True}]
+
+    answer(held, "p1", "like")
+    assert facts(held, holding=holding)["blockers"] == [] and asked == []
+    answer(held, "p1", "dislike")
+    assert facts(held, holding=holding)["blockers"] == [{"code": "rekordbox_open", "known": True}]
+    assert asked == [1]
 
 
 def test_a_like_a_skip_and_an_undo_wait_for_nothing(held):

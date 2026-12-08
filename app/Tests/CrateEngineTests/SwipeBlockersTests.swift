@@ -67,7 +67,8 @@ final class SwipeBlockersTests: XCTestCase {
     func testNothingInTheWayOffersTheReviewOverAStaleReason() throws {
         let read = try Self.glance(reason: "rekordbox_open", blockers: "[]")
         XCTAssertEqual(Self.swipeTitles(read), ["Review 3 swipes..."])
-        XCTAssertTrue(StatusMenu.swipeLines(read.swipe).contains(MenuLine(.item, "In the way now: nothing")))
+        XCTAssertTrue(StatusMenu.swipeLines(read.swipe).contains(
+            MenuLine(.item, "Rekordbox, the backups and the volume: clear now")))
     }
 
     func testAnOlderEngineKeepsTheReasonsTitle() throws {

@@ -1312,8 +1312,8 @@ const scenarios = {
 
   async mac_blockers(browser) {
     // U1080: every blocker the Mac reads live is named together; one alone keeps
-    // its own words; none, with answers waiting on a person, says so beside the
-    // Approve; an older Mac with no list keeps the reason's line.
+    // its own words; none lifts a wait the list reads, and leaves a person's
+    // wait in today's words; an older Mac with no list keeps the reason's line.
     const fake = new Fake();
     const page = await open(browser, fake, { origin: SECURE });
     await controlled(page);
@@ -1346,18 +1346,28 @@ const scenarios = {
     await swipe(page, "like");
     await send(page);
     await line("2 answers waiting until rekordbox is closed, the Mac can read its backup ages and the library volume is back");
-    // A code this phone does not know is never said as clear.
+    // A code this phone does not know, alone or beside one it does, is never said as clear.
     fake.status = { ...fake.status, blockers: [known("lid_closed")] };
     await swipe(page, "like");
     await send(page);
     await line("2 answers waiting on the Mac");
-    // Nothing in the way, genres waiting on a person: the Approve, nothing claimed to block.
+    fake.status = { ...fake.status, blockers: [known("rekordbox_open"), known("lid_closed")] };
+    await swipe(page, "like");
+    await send(page);
+    await line("2 answers waiting on the Mac");
+    // Rekordbox closed since the last run waited on it: lifted, and the next sync applies them.
+    fake.status = { reason: "rekordbox_open", waiting: 2, last_apply: null, applying: false, blockers: [] };
+    await swipe(page, "like");
+    await send(page);
+    await line("No longer held: 2 answers to apply at the next sync");
+    // Nothing blocks, genres waiting on a person: the Approve, and nothing claimed to
+    // block or to be clear, since a run may still refuse on what the list does not read.
     fake.status = { reason: "needs_person", waiting: 2, last_apply: null, applying: false, blockers: [] };
     fake.approval = { waiting: true, digest: "d1", counts: { remove: 0, favourite: 0, genres: 2, vocals: 0 } };
     await swipe(page, "like");
     await send(page);
     await page.waitForFunction(() => !document.querySelector("#approval").hidden);
-    await line("Nothing in the way: 2 answers waiting for your OK");
+    await line("2 answers waiting for your OK");
     // An older Mac sends no list: the reason's line, unchanged.
     fake.status = { reason: "rekordbox_open", waiting: 3, last_apply: null, applying: false };
     await swipe(page, "like");

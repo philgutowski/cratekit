@@ -426,7 +426,8 @@ public enum StatusMenu {
 
     /// What holds the waiting answers now, each blocker the engine read live (U1080).
     static func blockersLine(_ blockers: [SwipeBlocker]) -> MenuLine {
-        guard !blockers.isEmpty else { return MenuLine(.item, "In the way now: nothing") }
+        // The list reads only these three; a run may still refuse on what it does not.
+        guard !blockers.isEmpty else { return MenuLine(.item, "Rekordbox, the backups and the volume: clear now") }
         let said = blockers.map { one -> String in
             switch (one.code, one.known) {
             case ("rekordbox_open", true): return "rekordbox is open"

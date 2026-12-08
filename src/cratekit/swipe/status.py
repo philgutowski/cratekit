@@ -19,9 +19,12 @@ holds, so the two never read differently.
   waited for anything else. It is the reason the last run recorded, never a
   probe of the Mac now: it lifts at the next sync, as the wait does.
 * ``blockers`` is what holds them right now (U1080), read live at the status
-  read while answers wait: :func:`blockers`, every check of the apply's gate
-  that would refuse, each ``{code, known}``, ``known`` false where the check
-  could not read its facts, which is never clear. Empty when nothing waits.
+  read while answers wait: :func:`blockers`, each of the apply gate's
+  rekordbox, backup age and volume checks that would refuse now, each
+  ``{code, known}``, ``known`` false where the check could not read its facts,
+  which is never clear. Empty when nothing waits. What only a run finds (the
+  rehearsal, the plan, a Trash) is not read here, so an empty list is said as
+  those three clear, never as nothing in the way.
 
 :func:`shares` is each phone's answers waiting and applied and the tracks it
 holds in a deal it has not answered, and all phones' together (U1058), which
@@ -57,9 +60,22 @@ REASONS: tuple[str, ...] = (NONE, REKORDBOX_OPEN, BACKUP_STALE, NEEDS_PERSON)
 VOLUME_AWAY = "volume_away"
 #: What :func:`blockers` names, in the order it lists them.
 BLOCKERS: tuple[str, ...] = (REKORDBOX_OPEN, BACKUP_STALE, VOLUME_AWAY)
-#: The volume refusals of ``session.assert_backup_record_reachable`` that
-#: know the volume is away; any other refusal there could not tell.
+#: The volume refusals of ``session.assert_backup_record_reachable`` and
+#: ``session.assert_volume_identity`` that say the volume is away; any other
+#: refusal there could not tell.
 _VOLUME_REFUSALS: frozenset[str] = frozenset({"library-volume-unmounted", "library-volume-mismatch"})
+#: ``preflight.MountState``'s two verdicts where no identity was read, spelled
+#: here (a test pins them): the identity rule refuses them, having read nothing.
+_IDENTITY_UNREAD: frozenset[str] = frozenset({"identity_unavailable", "identity_not_recorded"})
+
+
+def _away(exc: BaseException, *, unread: frozenset[str] = frozenset()) -> bool:
+    """Whether a volume check's refusal says the volume is away, not that it could not tell."""
+    if not isinstance(exc, CratekitError) or exc.cause.reason not in _VOLUME_REFUSALS:
+        return False
+    # The identity rule says the state as the enum prints, ``MountState.X``.
+    state = str((exc.cause.detail or {}).get("state")).rsplit(".", 1)[-1].lower()
+    return state not in unread
 
 #: The answers an applier settles, U994's list, spelled in the store's text.
 _COUNTED: tuple[str, ...] = tuple(
@@ -162,7 +178,9 @@ def blockers(
     process list and the scan the write handle's probe falls back to, as the
     glance's ``rekordbox`` reads it; the volume by
     ``assert_backup_record_reachable``, which every acknowledgment asks first;
-    the backup ages by ``stale_portions``, the ages rule
+    and the run's destructive identity rule, ``assert_volume_identity``,
+    which also refuses an identity the first lets by; the backup ages by
+    ``stale_portions``, the ages rule
     the app and a phone mint by. Each is asked whatever the others answer, so a
     second blocker is never hidden behind the first. Anything a check raises
     makes its blocker ``known`` false, never clear, and the ages are not read
@@ -179,9 +197,13 @@ def blockers(
     try:
         session.assert_backup_record_reachable(cfg)
     except Exception as exc:  # noqa: BLE001 - could not tell is never clear
-        held[VOLUME_AWAY] = isinstance(exc, CratekitError) and exc.cause.reason in _VOLUME_REFUSALS
+        held[VOLUME_AWAY] = _away(exc)
         held[BACKUP_STALE] = False
     else:
+        try:
+            session.assert_volume_identity(cfg)
+        except Exception as exc:  # noqa: BLE001 - could not tell is never clear
+            held[VOLUME_AWAY] = _away(exc, unread=_IDENTITY_UNREAD)
         try:
             if session.stale_portions(cfg, now or datetime.now(timezone.utc)):
                 held[BACKUP_STALE] = True
