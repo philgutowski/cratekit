@@ -1,0 +1,117 @@
+name = "u1080"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_rekordbox_unread_is_clear"
+description = "blockers: a process scan that raises leaves rekordbox out of the list, read as clear"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py", "tests/test_swipe_service.py"]
+old = '''    except Exception:  # noqa: BLE001 - could not tell is never clear
+        held[REKORDBOX_OPEN] = False'''
+new = '''    except Exception:  # noqa: BLE001 - could not tell is never clear
+        pass'''
+
+[[rows]]
+id = "M2_rekordbox_open_never_named"
+description = "blockers: rekordbox running is never named"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py", "tests/test_app_fixtures.py"]
+old = '''        if session.rekordbox_processes_running(lister=lister):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M3_volume_away_reads_backup_clear"
+description = "blockers: off a volume the check could not establish, the backup ages are left out, read as clear"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''        held[VOLUME_AWAY] = _away(exc)
+        held[BACKUP_STALE] = False'''
+new = '''        held[VOLUME_AWAY] = _away(exc)'''
+
+[[rows]]
+id = "M4_any_volume_refusal_reads_known"
+description = "_away: any refusal of a volume check, one that could not examine the root among them, is said as known away"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''    if not isinstance(exc, CratekitError) or exc.cause.reason not in _VOLUME_REFUSALS:
+        return False'''
+new = '''    if not isinstance(exc, CratekitError):
+        return False'''
+
+[[rows]]
+id = "M11_identity_rule_not_asked"
+description = "blockers: the run's destructive identity rule is not asked, so an identity it refuses reads clear"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''            session.assert_volume_identity(cfg)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M12_unread_identity_reads_known"
+description = "blockers: an identity the rule could not read is said as the volume known away"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''            held[VOLUME_AWAY] = _away(exc, unread=_IDENTITY_UNREAD)'''
+new = '''            held[VOLUME_AWAY] = _away(exc)'''
+
+[[rows]]
+id = "M5_ages_unread_is_clear"
+description = "blockers: an unreadable fact file leaves the backup out of the list, read as clear"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py"]
+old = '''        except Exception:  # noqa: BLE001 - could not tell is never clear
+            held[BACKUP_STALE] = False'''
+new = '''        except Exception:  # noqa: BLE001 - could not tell is never clear
+            pass'''
+
+[[rows]]
+id = "M6_quiet_library_probes"
+description = "facts: the live checks are asked with nothing waiting, probing the Mac for a quiet library"
+file = "src/cratekit/swipe/status.py"
+surface = "maintainer"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py", "tests/test_swipe_service.py"]
+old = '''        "blockers": holding() if waiting else [],'''
+new = '''        "blockers": holding(),'''
+
+[[rows]]
+id = "M7_blockers_never_read"
+description = "facts: the blockers are never read, so every waiting answer reads nothing in the way"
+file = "src/cratekit/swipe/status.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_swipe_status.py", "tests/test_status_glance.py", "tests/test_swipe_service.py", "tests/test_app_fixtures.py"]
+old = '''        "blockers": holding() if waiting else [],'''
+new = '''        "blockers": [],'''
+
+[[rows]]
+id = "M8_ages_rule_never_stale"
+description = "stale_portions: no portion is ever too old, so a stale backup is never named"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_swipe_blockers.py", "tests/test_session_ack_by_app.py"]
+old = '''    return _too_old_for_a_session(_shown_ages(cfg, now))'''
+new = '''    return []'''
+
+[[rows]]
+id = "M9_glance_reads_its_own_clock"
+description = "status_glance.swipe: the blockers read the wall clock and process table, not the glance's own"
+file = "src/cratekit/cli/status_glance.py"
+surface = "user"
+tests = ["tests/test_status_glance.py", "tests/test_app_fixtures.py"]
+old = '''        return status.read(cfg, now=now, lister=lister)'''
+new = '''        return status.read(cfg)'''
+
+[[rows]]
+id = "M10_phone_route_drops_blockers"
+description = "service._status: the phone's status reply carries no blockers"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_service.py", "tests/test_swipe_web.py"]
+old = '''            "blockers": found["blockers"],'''
+new = ''''''
