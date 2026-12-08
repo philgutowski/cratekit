@@ -55,6 +55,12 @@ export const session = {
 const unpairedListeners = new Set();
 export function onUnpaired(listener) { unpairedListeners.add(listener); }
 
+// U1079: told false when a request gets no answer at all, true when the Mac
+// answers anything, a refusal included.
+const reachListeners = new Set();
+export function onReach(listener) { reachListeners.add(listener); }
+function reached(answered) { for (const listener of reachListeners) listener(answered); }
+
 /** Only a same origin path under the prefix is ever fetched. */
 export function sameOriginPath(address) {
   return typeof address === "string" && address.startsWith(`${PREFIX}/`) && !address.includes("//")
@@ -73,8 +79,10 @@ async function call(path, { method = "GET", body, signal, raw = false } = {}) {
     });
   } catch (error) {
     if (error && error.name === "AbortError") throw error;
+    reached(false);
     throw new ApiError(0, "network", "The Mac did not answer.");
   }
+  reached(true);
   if (response.status === 401) {
     session.forget();
     for (const listener of unpairedListeners) listener();

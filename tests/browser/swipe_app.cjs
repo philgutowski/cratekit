@@ -124,6 +124,11 @@ class Fake {
     const at = Date.now();
     this.paths = (this.paths || []).concat(url.pathname);
     if (this.offline) return route.abort("internetdisconnected");
+    // U1079: the Mac answering every route with a refusal, by its status.
+    if (this.refuseAll && url.pathname.startsWith("/api/")) {
+      return route.fulfill({ status: this.refuseAll, contentType: "application/json",
+        body: JSON.stringify({ error: { code: "refused", message: `Refused for the test (${this.refuseAll}).` } }) });
+    }
     if (!url.pathname.startsWith("/api/")) {
       const file = path.join(WEB, url.pathname === "/" ? "index.html" : url.pathname.slice(1));
       if (!file.startsWith(WEB) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
@@ -1307,6 +1312,95 @@ const scenarios = {
     const asked = fake.log.filter((r) => r.path === "/api/v1/status");
     assert.ok(asked.length >= 2 && asked.every((r) => r.method === "GET"), "the status is read by GET only");
     await shot(page, "mac-status");
+    return page;
+  },
+
+  async reach_banner(browser) {
+    // U1079: the phone off the tailnet, the browser still online: each request gets
+    // no answer, so the banner says so with this phone's answers waiting and the
+    // Tailscale step; the next answer from the Mac takes it away and they send.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    assert.equal(await page.$eval("#reach-banner", (el) => el.hidden), true, "no banner while the Mac answers");
+    page.fake.offline = true;
+    for (let i = 0; i < 12; i += 1) await swipe(page, i % 2 ? "like" : "dislike");
+    await send(page);
+    await page.waitForFunction(() => !document.querySelector("#reach-banner").hidden);
+    assert.equal(await page.$eval("#reach-banner", (el) => el.textContent),
+      "This phone cannot reach the Mac. 12 answers wait on this phone to send. "
+      + "Open the Tailscale app on this phone and tap Connect, then come back to Sift.");
+    assert.deepEqual(fake.sent(), [], "nothing reached the Mac");
+    // The count follows the outbox while the banner shows.
+    await swipe(page, "like");
+    await page.waitForFunction(() => /13 answers wait/.test(document.querySelector("#reach-banner").textContent));
+    await shot(page, "reach-banner");
+    page.fake.offline = false;
+    await page.clock.fastForward(60000);
+    await page.waitForFunction(() => document.querySelector("#reach-banner").hidden);
+    await settle(page, fake, 13);
+    assert.equal(fake.sent().length, 13, "the answers it counted send as before");
+    return page;
+  },
+
+  async reach_refused(browser) {
+    // U1079: a Mac that answers with a refusal is reached: no banner, its own words.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    fake.refuseAll = 503;
+    await page.click("#start-button");
+    await page.waitForFunction(() => /Refused for the test \(503\)/.test(document.querySelector("#deck-error").textContent));
+    assert.equal(await page.$eval("#reach-banner", (el) => el.hidden), true, "a 503 is not the banner");
+    // No answer shows the banner; a refusal after it is an answer and takes it away.
+    page.fake.offline = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => !document.querySelector("#reach-banner").hidden);
+    page.fake.offline = false;
+    await page.clock.fastForward(16000);
+    await page.waitForFunction(() => document.querySelector("#reach-banner").hidden);
+    fake.refuseAll = 401;
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "pair"
+      || document.querySelector("#app").dataset.screen === "start");
+    if (await page.$eval("#app", (el) => el.dataset.screen) === "start") {
+      await page.click("#start-button");
+      await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "pair");
+    }
+    assert.equal(await page.$eval("#reach-banner", (el) => el.hidden), true, "a 401 is not the banner");
+    return page;
+  },
+
+  async reach_nothing_unsent(browser) {
+    // U1079: offline with nothing waiting, the banner says only that the Mac
+    // cannot be reached and the step. Sift reads the Mac from Start on.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await packed(page, 40);
+    page.fake.offline = true;
+    await page.reload();
+    await startDeck(page);
+    await page.waitForFunction(() => !document.querySelector("#reach-banner").hidden);
+    assert.equal(await page.$eval("#app", (el) => el.dataset.screen), "deck");
+    assert.equal(await page.$eval("#reach-banner", (el) => el.textContent),
+      "This phone cannot reach the Mac. Open the Tailscale app on this phone and tap Connect, then come back to Sift.");
+    assert.equal(await page.$eval("#reach-banner", (el) => getComputedStyle(el).display), "block");
+    // Tailscale back with nothing waiting to send: the Mac is asked again and the banner goes.
+    page.fake.offline = false;
+    await page.clock.fastForward(16000);
+    await page.waitForFunction(() => document.querySelector("#reach-banner").hidden);
+    // And coming back to the screen asks at once.
+    page.fake.offline = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => !document.querySelector("#reach-banner").hidden);
+    page.fake.offline = false;
+    await visibility(page, "hidden");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => document.querySelector("#reach-banner").hidden);
     return page;
   },
 
