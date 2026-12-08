@@ -206,6 +206,8 @@ final class SyncSaidTests: XCTestCase {
         let plain = SyncEnding.refused(
             message: "the account is busy", steps: [], status: 1, passRun: nil, reason: "other")
         XCTAssertEqual(plain.said.sentence, "The sync stopped: the account is busy.")
+        let stopped = SyncEnding.refused(message: "the account is busy.", steps: [], status: 1, passRun: nil, reason: "other")
+        XCTAssertEqual(stopped.said.sentence, "The sync stopped: the account is busy.")
         let coded = SyncEnding.refused(
             message: "crate sync land is refused under run id-abc123def", steps: [], status: 1, passRun: nil, reason: "other")
         XCTAssertEqual(coded.said.sentence, "The sync stopped.")
@@ -277,6 +279,35 @@ final class SyncSaidTests: XCTestCase {
         XCTAssertEqual(steps.first, .notify(SyncWatch.notice(gate)))
         XCTAssertEqual(watch.read(try Self.glance(), sync: SyncSeen(running: false, ended: 1, ending: gate)),
                        [.clear(SyncNotice.passIdentifier)])
+    }
+
+    func testTheLandingSeenBeforeOrAfterTheEndingIsSaidOnceByThePass() throws {
+        let gate = try Self.ending("sync_land_gate")
+        guard case .atGate(_, let run, _, _) = gate else { return XCTFail("\(gate)") }
+        let ended = SyncSeen(running: false, ended: 1, ending: gate)
+        // Read while the pass still ran: an approval notice, which the pass's replaces.
+        var early = SyncWatch()
+        _ = early.read(try Self.glance(), sync: .idle)
+        XCTAssertEqual(early.read(try Self.glance(gates: [Self.landing(run)]),
+                                  sync: SyncSeen(running: true, ended: 0, ending: nil)).count, 1)
+        XCTAssertEqual(early.read(try Self.glance(gates: [Self.landing(run)]), sync: ended),
+                       [.clear(SyncNotice.approvalIdentifier(run)), .notify(SyncWatch.notice(gate))])
+        // The gates unreadable when the pass ended, then read: no second notice.
+        var late = SyncWatch()
+        _ = late.read(try Self.glance(), sync: .idle)
+        let unread = try StatusTests.glance(["gates": #"{"unreadable": "the run store could not be read"}"#])
+        XCTAssertEqual(late.read(unread, sync: ended), [.notify(SyncWatch.notice(gate))])
+        XCTAssertEqual(late.read(try Self.glance(gates: [Self.landing(run)]), sync: ended), [])
+    }
+
+    func testAnotherApprovalArrivingAsAPassEndsIsStillNotified() throws {
+        var watch = SyncWatch()
+        _ = watch.read(try Self.glance(), sync: .idle)
+        let refused = try Self.ending("sync_land_refused")
+        let steps = watch.read(try Self.glance(gates: [Self.landing("id-night-9")]),
+                               sync: SyncSeen(running: false, ended: 1, ending: refused))
+        XCTAssertEqual(steps.count, 2, "\(steps)")
+        XCTAssertTrue(steps.contains { if case .notify(let one) = $0 { return one.identifier == SyncNotice.approvalIdentifier("id-night-9") } else { return false } })
     }
 
     func testANewApprovalPostsOneAndItsAnswerClearsIt() throws {

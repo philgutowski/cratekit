@@ -174,7 +174,9 @@ extension SyncEnding {
             guard SyncWords.plain(message) else {
                 return SyncSaid(sentence: "The sync stopped.", step: "Details says why.")
             }
-            return SyncSaid(sentence: "The sync stopped: \(message).", step: nil)
+            var said = message
+            while let last = said.last, ".;:,".contains(last) { said.removeLast() }
+            return SyncSaid(sentence: "The sync stopped: \(said).", step: nil)
         case .failed:
             return SyncSaid(sentence: "The sync could not finish.", step: "Details says why.")
         }
@@ -283,7 +285,10 @@ public struct SyncWatch: Equatable, Sendable {
     /// never news.
     public mutating func read(_ glance: Glance, sync: SyncSeen, opened: Set<String> = []) -> [SyncWatchStep] {
         var steps: [SyncWatchStep] = []
-        var passEnded = false
+        // The gates the pass's own ending brought: its landing's run, or for
+        // a stop at another step's gate, whose run it does not name, every
+        // gate new in that reading. Its notice says them.
+        var passOwns: ((WaitingGate) -> Bool) = { _ in false }
 
         if sync.running, passNotice {
             passNotice = false
@@ -291,9 +296,15 @@ public struct SyncWatch: Equatable, Sendable {
             steps.append(.clear(SyncNotice.passIdentifier))
         }
         if let seen = ended, !sync.running, sync.ended > seen, let ending = sync.ending {
-            passEnded = true
             passNotice = true
             if case .atGate(_, let run, _, _) = ending { passGate = run } else { passGate = nil }
+            if let run = passGate {
+                passOwns = { $0.runId == run }
+                // An approval notice already up for the landing gives way to the pass's.
+                if notified.remove(run) != nil { steps.append(.clear(SyncNotice.approvalIdentifier(run))) }
+            } else if case .waiting = ending {
+                passOwns = { _ in true }
+            }
             steps.append(.notify(Self.notice(ending)))
         }
         ended = sync.ended
@@ -315,7 +326,8 @@ public struct SyncWatch: Equatable, Sendable {
             if let before = gates {
                 // An approval the pass's own ending brought is said by its notice.
                 let new = current.values.filter { gate in
-                    !before.contains(gate.runId) && !gate.old && !opened.contains(gate.runId) && !passEnded
+                    !before.contains(gate.runId) && !gate.old && !opened.contains(gate.runId)
+                        && !passOwns(gate) && gate.runId != passGate
                 }
                 for gate in new.sorted(by: { $0.runId < $1.runId }) {
                     notified.insert(gate.runId)

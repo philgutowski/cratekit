@@ -536,7 +536,9 @@ plain cause), an approval that was not in the last reading appears, such as
 a landing the night pass left (`Cratekit: Landing approval is waiting`), and
 the night pass newly reads stopped or refused (`Cratekit: the night pass
 stopped`). Each is removed once it no longer holds: the next pass starting,
-the gate answered, the night pass no longer stopped. The first reading after
+the approval or the pass's landing answered, the night pass no longer
+stopped; a pass stopped at another step's gate keeps its notice until the
+next pass starts. The first reading after
 launch posts nothing, since the badge already says it, an approval the app's
 own review opened is not news, and a source the glance could not read posts
 and clears nothing.
