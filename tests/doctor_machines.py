@@ -135,7 +135,7 @@ def hostile(**overrides) -> _Probes:
         ),
         # U1077. One of the eleven rows of 2026-12-07: a 192 kHz FLAC no USB export carries.
         rate_survey=lambda _cfg: StoredRates(
-            held=(("Probe Title", "/Volumes/Probe/Music/Probe Title.flac", 192000),),
+            held=(("Probe Title", "Music/Probe Title.flac", 192000),),
             scanned=10, unread=0,
         ),
         # U181. The copy sitting 51 landed from: no vocals extra.
