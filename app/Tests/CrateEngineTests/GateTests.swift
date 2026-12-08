@@ -259,7 +259,7 @@ final class GateTests: XCTestCase {
             XCTAssertFalse(words.message.contains(GateScreen.short(try XCTUnwrap(read.digest))), words.message)
             // Approve says the plan changes the library; Dismiss says nothing it planned is written.
             XCTAssertEqual(words.message.hasSuffix(PlainWords.changesLibrarySentence), option == "apply", words.message)
-            XCTAssertEqual(words.message.hasSuffix("Nothing it planned is written to the library."), option == "abort", words.message)
+            XCTAssertEqual(words.message == GateScreen.noAnswerWords, option == "abort", words.message)
             XCTAssertEqual(words.button, PlainWords.label(option))
         }
         XCTAssertEqual(fake.seen.count, 1, "a confirmation sent something")

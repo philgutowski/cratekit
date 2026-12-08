@@ -164,7 +164,8 @@ public enum SwipeApplyOutcome: Equatable, Sendable {
             case "applied": return [MenuLine(.item, "When rekordbox quit, the Mac app applied the waiting swipes"), engine]
             case "nothing to apply": return [MenuLine(.item, "When rekordbox quit, no swipes were left to apply"), engine]
             default:
-                return [MenuLine(.problem, "When rekordbox quit, the waiting swipes were not applied; Details says why"), engine]
+                let why = reason.isEmpty && message.isEmpty ? "" : "; Details says why"
+                return [MenuLine(.problem, "When rekordbox quit, the waiting swipes were not applied\(why)"), engine]
             }
         case .failed(let message):
             return [MenuLine(.problem, "When rekordbox quit, the Mac app could not apply the waiting swipes: \(message)")]

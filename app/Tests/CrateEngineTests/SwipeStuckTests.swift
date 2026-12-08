@@ -154,6 +154,10 @@ final class SwipeStuckTests: XCTestCase {
         // The plain reason in view, the engine's code under Details (U1083).
         XCTAssertEqual(SwipeApplyOutcome(waited).lines.first?.text,
                        "When rekordbox quit, the waiting swipes were not applied; Details says why")
+        // An outcome with no reason or message promises Details nothing (round two).
+        let off = SwipeTests.result(
+            "{\"checks\": [], \"summary\": {\"run_id\": \"\", \"outcome\": \"off\", \"reason\": \"\", \"message\": \"\"}}")
+        XCTAssertEqual(SwipeApplyOutcome(off).lines.first?.text, "When rekordbox quit, the waiting swipes were not applied")
         XCTAssertTrue(SwipeApplyOutcome(waited).lines.contains { $0.kind == .detail && $0.text.contains("backup-not-fresh") })
         guard case .failed = SwipeApplyOutcome(SwipeTests.result("{\"checks\": [], \"summary\": {}}")) else {
             return XCTFail("an envelope with no outcome read as a run")

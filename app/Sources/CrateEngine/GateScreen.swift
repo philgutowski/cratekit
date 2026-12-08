@@ -298,15 +298,19 @@ public struct GateScreen: Equatable, Sendable {
         case Self.swipeApplyGate: what = "these swipes"
         default: what = named.map { "the \($0.lowercasedFirst)" } ?? "this approval"
         }
-        // A no answer writes nothing it planned, so it says so, never the plan's sentence.
+        // A no answer writes nothing this approval plans, never the plan's sentence;
+        // a run of two approvals goes on, so it claims nothing of the others.
         if isNoAnswer(option) {
-            let nothing = writesDatabase ? "Nothing it planned is written to the library." : "Nothing it planned is written."
-            return GateConfirmation(title: "\(act) \(what)?", message: "This stops it here. " + nothing, button: act)
+            return GateConfirmation(title: "\(act) \(what)?", message: Self.noAnswerWords, button: act)
         }
         var message = summary?.headline.first ?? "\(named ?? "This approval")."
         if writesDatabase { message += " " + PlainWords.changesLibrarySentence }
         return GateConfirmation(title: "\(act) \(what)?", message: message, button: act)
     }
+
+    /// What a no answer says (U1083): true of a run with one approval and of
+    /// one with two, where another answer of the run may still write.
+    public static let noAnswerWords = "Nothing this approval plans is written. Anything you approved before it still goes ahead."
 
     /// A digest in short form: its algorithm and first twelve characters.
     public static func short(_ digest: String) -> String {

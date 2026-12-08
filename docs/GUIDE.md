@@ -518,7 +518,10 @@ confirmation that names the act (`Approve this landing?`, `Approve these
 swipes?`, or the approval's plain name), says what happens in the summary's
 first sentence, or the plain name when there is no summary, then `This
 changes the rekordbox library.` when the gate writes the database, and
-repeats the act on its button; no gate id, run id or digest is in it. The
+repeats the act on its button; no gate id, run id or digest is in it. A no
+answer says `Nothing this approval plans is written. Anything you approved
+before it still goes ahead.`, since a run of two approvals goes on to the
+next. The
 answer stays bound to the screen the confirm was asked on: `crate --output
 json --progress json run decide RUN GATE OPTION --actor app --expect-digest
 DIGEST --continue`, the window saying `Approving...` or `Dismissing...` with

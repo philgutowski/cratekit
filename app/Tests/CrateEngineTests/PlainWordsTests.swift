@@ -168,9 +168,8 @@ final class PlainWordsTests: XCTestCase {
                 }
                 XCTAssertEqual(asked.button, PlainWords.label(option))
                 if screen.isNoAnswer(option) {
-                    // Dismissing writes nothing it planned: never the plan's sentence or the write's.
-                    XCTAssertTrue(asked.message.hasPrefix("This stops it here. Nothing it planned is written"), asked.message)
-                    XCTAssertFalse(asked.message.contains(PlainWords.changesLibrarySentence), asked.message)
+                    // A no answer writes nothing this approval plans, and claims nothing of the run's others.
+                    XCTAssertEqual(asked.message, GateScreen.noAnswerWords)
                 } else {
                     XCTAssertEqual(asked.message.hasSuffix(PlainWords.changesLibrarySentence), screen.writesDatabase,
                                    "\(name): a gate that writes says so, one that does not never does")
@@ -180,8 +179,21 @@ final class PlainWordsTests: XCTestCase {
         let landing = try Self.screen("run_show_landing_equal")
         XCTAssertEqual(landing.confirmation("apply")?.title, "Approve this landing?")
         XCTAssertEqual(landing.confirmation("abort"), GateConfirmation(
-            title: "Dismiss this landing?",
-            message: "This stops it here. Nothing it planned is written to the library.", button: "Dismiss"))
+            title: "Dismiss this landing?", message: GateScreen.noAnswerWords, button: "Dismiss"))
+        // The second approval of a run of two (organize's account gate, explicit and writing):
+        // Dismiss and Skip never say the run stops or that nothing is written (round two).
+        let second = try Self.screen("run_show_other_verb")
+        let account = GateScreen(
+            runId: second.runId, verb: "organize", name: "organize.account.apply", kind: "open",
+            prompt: nil, options: ["apply", "abort", "skip"], explicit: true, writesDatabase: true,
+            digest: second.digest, facts: [], cut: [], missing: nil, verdict: nil, verdictLines: [],
+            counts: [], summary: nil)
+        for option in ["abort", "skip"] {
+            let asked = try XCTUnwrap(account.confirmation(option, named: "Account tidy"))
+            XCTAssertEqual(asked.title, "\(PlainWords.label(option)) the account tidy?")
+            XCTAssertFalse(asked.message.contains("stops") || asked.message.contains("Nothing it planned"), asked.message)
+            XCTAssertTrue(asked.message.contains("still goes ahead"), asked.message)
+        }
         // A gate with no summary says its plain name, or that it is an approval.
         let other = try Self.screen("run_show_other_verb")
         XCTAssertNil(other.summary)
