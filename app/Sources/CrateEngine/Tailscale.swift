@@ -136,12 +136,12 @@ public enum PhoneReach {
         }
     }
 
-    /// The Phones line's short form, nil when no phone is away.
+    /// The Phones line's short form, nil when no phone is away. The age comes
+    /// before the label, so the menu's clip cuts a long label and never the age;
+    /// no Tailscale device is named here, since none is matched to the phone.
     public static func short(_ facts: PhoneFacts, now: Date) -> String? {
         guard case .value(let phones) = facts.phones, let first = away(phones, now: now).first else { return nil }
-        let off = !(offline(facts.tailnet) ?? []).isEmpty
-        let synced = "\(first.label) not synced in \(MenuSummary.span(first.seconds))"
-        return off ? "Phones: off Tailscale, \(synced)" : "Phones: \(synced)"
+        return "Phones: \(MenuSummary.span(first.seconds)) since \(first.label) synced"
     }
 
     static func list(_ names: [String]) -> String {

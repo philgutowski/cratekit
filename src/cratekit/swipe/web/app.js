@@ -318,10 +318,25 @@ function renderReach() {
   banner.textContent = unreachable ? reachLine() : "";
 }
 
+// While the banner shows the Mac is asked again, on a timer and each time the
+// app comes back to the screen, so it goes once Tailscale is back even with
+// nothing waiting to send.
+const REACH_AGAIN_MS = 15000;
+
+function reachAgain() {
+  clearTimeout(reachAgain.timer);
+  if (unreachable) reachAgain.timer = setTimeout(() => { refreshStatus(); reachAgain(); }, REACH_AGAIN_MS);
+}
+
 api.onReach((answered) => {
   if (unreachable === !answered) return;
   unreachable = !answered;
   renderReach();
+  reachAgain();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (unreachable && document.visibilityState === "visible") refreshStatus();
 });
 
 function renderBadge() {

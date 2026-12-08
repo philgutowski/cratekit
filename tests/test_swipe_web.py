@@ -542,6 +542,9 @@ def test_no_answer_from_the_mac_shows_the_tailscale_banner_and_the_cache_moved_f
     assert "Open the Tailscale app on this phone and tap Connect" in app
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert 'id="reach-banner"' in html and html.index('id="reach-banner"') < html.index('id="screen-pair"')
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    assert '#app[data-screen="pair"] .reach-banner' in css, "never over pairing"
+    assert "REACH_AGAIN_MS" in app and 'addEventListener("visibilitychange"' in app
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     version = int(re.search(r'const CACHE = "sift-shell-(\d+)";', worker).group(1))
     assert version >= 21

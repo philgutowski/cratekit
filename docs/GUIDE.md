@@ -506,12 +506,13 @@ Install, until a read finds it up. Phones lists each phone `crate swipe phones` 
 revoked, with when it last synced and its answers waiting, from the glance,
 and the tracks it holds in a deal it has not answered (U1058);
 a phone that has not synced in over a day leads the Phones line while the
-service answers (`Phones: Test phone not synced in 4 days`), and the Phones
+service answers with nothing to reinstall (`Phones: 4 days since iPhone
+synced`), and the Phones
 submenu and the window's Phones and swipes section say it in full (U1079).
 The app reads the Mac's Tailscale status (`status --json`, from the command
 line inside the Tailscale app, at most five seconds) and, when it shows a phone
-offline, names it off Tailscale and says to open the Tailscale app on the
-phone and tap Connect (`Phones: off Tailscale, ...` on the line). The service
+offline, names it off Tailscale in those full sentences and says to open the
+Tailscale app on the phone and tap Connect. The service
 records no tailnet address for a phone, so the app does not guess which
 paired phone a Tailscale device is: it names every iPhone or iPad Tailscale
 shows offline. Tailscale not installed, not running, or not readable leaves
@@ -2293,12 +2294,13 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   phone's own Approve refused by the Mac's rules (below): its reason is shown,
   whether or not answers of this phone's own wait, until the next read.
 - **When the phone cannot reach the Mac** (U1079). Whenever a request to the
-  Mac gets no answer at all, Sift shows a banner over every screen but pairing:
+  Mac gets no answer at all, Sift shows a banner over the start and swipe screens:
   `This phone cannot reach the Mac.`, how many answers wait on the phone to
   send (`12 answers wait on this phone to send.`, left out when none do), and
   the step: `Open the Tailscale app on this phone and tap Connect, then come
-  back to Sift.` Swiping goes on offline meanwhile. The banner goes at the next
-  answer from the Mac, and the waiting answers then send as they always do. A
+  back to Sift.` Swiping goes on offline meanwhile. While it shows, Sift asks
+  the Mac again every fifteen seconds and each time it comes back to the
+  screen, and the banner goes at the next answer from the Mac, and the waiting answers then send as they always do. A
   Mac that answers with a refusal (a phone no longer paired, the service
   failing) is not this banner: its own words show where they always did.
 - **Approving from the phone** (U1010, U1053). While answers wait for a person (the

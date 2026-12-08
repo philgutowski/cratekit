@@ -86,7 +86,7 @@ final class PhoneReachTests: XCTestCase {
 
     func testAPhoneAwayFourDaysWithItsPeerOfflineSaysHowToReconnect() throws {
         let facts = Self.facts(synced: 4 * 86_400 + 600, tailnet: TailscaleStatus.peers(Data(Self.status.utf8)))
-        XCTAssertEqual(try phonesLine(facts), "Phones: off Tailscale, Test phone not synced in 4 days")
+        XCTAssertEqual(try phonesLine(facts), "Phones: 4 days since Test phone synced")
         XCTAssertEqual(PhoneReach.sentences(facts, now: Self.noon), [
             "Test phone has not reached the Mac in 4 days. pocket-phone is off Tailscale: "
                 + "open the Tailscale app on the phone and tap Connect, then open Sift.",
@@ -95,7 +95,7 @@ final class PhoneReachTests: XCTestCase {
 
     func testTailscaleUnreadableGivesTheAgeAlone() throws {
         let facts = Self.facts(synced: 4 * 86_400, tailnet: nil)
-        XCTAssertEqual(try phonesLine(facts), "Phones: Test phone not synced in 4 days")
+        XCTAssertEqual(try phonesLine(facts), "Phones: 4 days since Test phone synced")
         XCTAssertEqual(PhoneReach.sentences(facts, now: Self.noon), ["Test phone has not reached the Mac in 4 days."])
     }
 
@@ -117,8 +117,24 @@ final class PhoneReachTests: XCTestCase {
                        ["Test phone has not reached the Mac in 1 day."])
     }
 
-    func testAServiceDownKeepsItsOwnLine() throws {
-        let facts = Self.facts(synced: 4 * 86_400, tailnet: nil, answering: false)
-        XCTAssertFalse(try phonesLine(facts).contains("not synced"))
+    func testAServiceDownOrNeedingAReinstallKeepsItsOwnLine() throws {
+        let down = Self.facts(synced: 4 * 86_400, tailnet: nil, answering: false)
+        XCTAssertFalse(try phonesLine(down).contains("since"))
+        let reinstall = PhoneFacts(
+            service: .value(ServiceReading(
+                installed: true, loaded: "loaded", answering: true, port: 8765, problems: ["the port differs"],
+                address: nil, addressSaid: "")),
+            phones: down.phones, tailnet: nil)
+        XCTAssertEqual(try phonesLine(reinstall), "Phones: service on, needs a reinstall, 1 paired")
+    }
+
+    func testALongLabelIsClippedNeverTheAge() throws {
+        let facts = PhoneFacts(
+            service: Self.facts(synced: nil, tailnet: nil).service,
+            phones: .value([PairedPhone(
+                phone: "phone-7c1e9a", label: "A phone with a forty character long name", cap: "remove",
+                pairedAt: "2026-01-01T00:00:00+00:00", revokedAt: nil, lastSynced: Self.at(4 * 86_400))]),
+            tailnet: nil)
+        XCTAssertTrue(try phonesLine(facts).hasPrefix("Phones: 4 days since A phone"), try phonesLine(facts))
     }
 }

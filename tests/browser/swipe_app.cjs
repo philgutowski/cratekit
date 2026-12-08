@@ -1354,6 +1354,13 @@ const scenarios = {
     await page.click("#start-button");
     await page.waitForFunction(() => /Refused for the test \(503\)/.test(document.querySelector("#deck-error").textContent));
     assert.equal(await page.$eval("#reach-banner", (el) => el.hidden), true, "a 503 is not the banner");
+    // No answer shows the banner; a refusal after it is an answer and takes it away.
+    page.fake.offline = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => !document.querySelector("#reach-banner").hidden);
+    page.fake.offline = false;
+    await page.clock.fastForward(16000);
+    await page.waitForFunction(() => document.querySelector("#reach-banner").hidden);
     fake.refuseAll = 401;
     await page.reload();
     await page.waitForFunction(() => document.querySelector("#app").dataset.screen === "pair"
@@ -1382,6 +1389,18 @@ const scenarios = {
     assert.equal(await page.$eval("#reach-banner", (el) => el.textContent),
       "This phone cannot reach the Mac. Open the Tailscale app on this phone and tap Connect, then come back to Sift.");
     assert.equal(await page.$eval("#reach-banner", (el) => getComputedStyle(el).display), "block");
+    // Tailscale back with nothing waiting to send: the Mac is asked again and the banner goes.
+    page.fake.offline = false;
+    await page.clock.fastForward(16000);
+    await page.waitForFunction(() => document.querySelector("#reach-banner").hidden);
+    // And coming back to the screen asks at once.
+    page.fake.offline = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => !document.querySelector("#reach-banner").hidden);
+    page.fake.offline = false;
+    await visibility(page, "hidden");
+    await visibility(page, "visible");
+    await page.waitForFunction(() => document.querySelector("#reach-banner").hidden);
     return page;
   },
 

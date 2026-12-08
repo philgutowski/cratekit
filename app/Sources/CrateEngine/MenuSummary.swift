@@ -463,7 +463,7 @@ extension MenuSummary {
     static func phonesLine(_ facts: PhoneFacts, now: Date) -> String {
         // A phone away over a day says so first while the service answers (U1079);
         // a service down is the line's own, plainer cause.
-        if case .value(let reading) = facts.service, reading.state == .answering,
+        if case .value(let reading) = facts.service, reading.state == .answering, reading.problems.isEmpty,
            let away = PhoneReach.short(facts, now: now) { return away }
         let service: String
         switch facts.service {
