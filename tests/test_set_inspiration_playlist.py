@@ -1201,3 +1201,37 @@ def test_a_filled_playlist_holding_a_row_it_found_still_reads_back_in_set_order(
     with pytest.raises(CratekitError) as caught:
         set_playlist.assert_read_back(replace(written, read_back=("x", "b", "a")))
     assert caught.value.cause.reason == "session-committed-unverified"
+
+
+def test_a_gap_in_a_set_playlist_found_by_name_is_counted_and_refused_unrehearsed(
+    native_library, silence
+):
+    """R-2585: the set's playlist found by name under INSPIRATION, as the write finds it."""
+    cfg, _root_id = native_library
+    folder_id = _inspiration_folder_id(_with_folder(native_library))
+    _owned(cfg, silence, "Held", content_id="held-1")
+    db = rb_writer.open_db(Path(cfg.library.db_path), require_closed=True, cfg=cfg)
+    try:
+        made = db.create_playlist(NAME, parent=db.get_playlist(ID=folder_id))
+        rb_writer.add_memberships(db, made, ["held-1"])
+        rb_writer.commit_guarded(db)
+        playlist = str(made.ID)
+    finally:
+        rb_writer.close_db(db)
+    _sql(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 2 WHERE PlaylistID = ?", playlist)
+    job_id = set_job(cfg, ("One",))
+    _staged(cfg, silence, "One")
+    verb = _land("--set", job_id, *WORDS)
+    assert land_native._shown(verb)["plan writes"] == {"adds": 1, "changes": 1}
+    _refused, run_id = land_native._answered(verb)
+    code, refused = drive(["--run", run_id, *verb])
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == "rehearsal-required"
+    assert _query(cfg, "SELECT TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ?", playlist) == [(2,)]
+    land_native._rehearse(verb)
+    _ok(verb)
+    numbers = _query(
+        cfg, "SELECT ContentID, TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ? ORDER BY TrackNo",
+        playlist,
+    )
+    assert [number for _id, number in numbers] == [1, 2] and numbers[0][0] == "held-1"

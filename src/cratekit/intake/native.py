@@ -1339,13 +1339,22 @@ def _batch_playlist_row(db: Any, plan: NativePlan, anchor: Any) -> Any:
                 detail={"playlist": plan.batch_playlist_id, "name": plan.playlist},
             )
         return row
-    parent_id = str(anchor.ID)
+    found = batch_playlist_named(db, plan, str(anchor.ID))
+    return found if found is not None else db.create_playlist(plan.playlist, parent=anchor)
+
+
+def batch_playlist_named(db: Any, plan: NativePlan, parent_id: str) -> Any | None:
+    """The live INBOX playlist of the batch's name directly under ``parent_id``, or None.
+
+    THE ONE FIND, for the write and the plan's reading of the gaps its commit
+    closes (R-2585), so the two never name different playlists.
+    """
     for row in list(db.get_playlist(Name=plan.playlist)):
         if rb_writer.is_folder(row) or rb_writer.node_removed(row):
             continue
-        if str(getattr(row, "ParentID", "") or "") == parent_id:
+        if str(getattr(row, "ParentID", "") or "") == str(parent_id):
             return row
-    return db.create_playlist(plan.playlist, parent=anchor)
+    return None
 
 
 def _analyze_row(db: Any, plan: NativePlan, anchor: Any) -> Any:

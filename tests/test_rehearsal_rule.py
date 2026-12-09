@@ -709,11 +709,13 @@ def test_each_gap_the_plan_read_is_a_change_in_words(tmp_path):
 
 
 def _found(*rows):
-    return [SimpleNamespace(ID=one[0], ParentID=one[1], Attribute=0, removed=False, Name=one[2])
-            for one in rows]
+    return [
+        SimpleNamespace(ID=one[0], ParentID=one[1], Attribute=0, removed=False, Name=one[2])
+        for one in rows
+    ]
 
 
-def test_the_plan_reads_every_playlist_there_it_adds_to(monkeypatch):
+def test_the_plan_reads_every_playlist_there_it_adds_to_by_the_write_s_own_finds(monkeypatch):
     """Batch by name under the root, Analyze when a row is added, hearts, set, label years."""
     from cratekit.intake import native_plan
 
@@ -721,23 +723,65 @@ def test_the_plan_reads_every_playlist_there_it_adds_to(monkeypatch):
     monkeypatch.setattr(rb_writer, "node_removed", lambda row: row.removed)
     named = {
         "batch": _found(("b1", "root", "batch"), ("b2", "elsewhere", "batch")),
-        "2026-12": _found(("mo1", "fav", "2026-12")),
-        "2026-11": _found(("mo0", "fav", "2026-11")),
+        "2026-12": _found(("mo1", "fav", "2026-12"), ("mo9", "", "2026-12")),
+        "2026-11": _found(("mo0", "elsewhere", "2026-11"), ("mo8", "0", "2026-11")),
+        "the set": _found(("s1", "insp", "the set"), ("s2", "elsewhere", "the set")),
     }
     db = SimpleNamespace(get_playlist=lambda Name: named.get(Name, []))
     hearts = SimpleNamespace(
         skipped="", items=(1,), owned=(), source_id="af", folder_id="fav",
-        months=("2026-11", "2026-12"), present=("2026-12",),
+        months=("2026-11", "2026-12"),
     )
+    chosen = SimpleNamespace(playlist_id="", name="the set", folder_id="insp")
+    years = (SimpleNamespace(playlist_id="y1"), SimpleNamespace(playlist_id=""))
     plan = SimpleNamespace(
         batch_playlist_id="", root_id="root", playlist="batch", analyze_playlist_id="an",
-        to_add=lambda: (1,), favorites=hearts,
-        set_playlist=SimpleNamespace(playlist_id="set1"),
-        labels=SimpleNamespace(years=(SimpleNamespace(playlist_id="y1"), SimpleNamespace(playlist_id=""))),
+        to_add=lambda: (1,), favorites=hearts, set_playlist=chosen,
+        labels=SimpleNamespace(years=years),
     )
-    assert native_plan.added_to(db, plan) == ("b1", "an", "af", "mo1", "set1", "y1")
-    recorded = SimpleNamespace(**{**vars(plan), "batch_playlist_id": "rec", "to_add": lambda: (),
-                                  "favorites": None, "set_playlist": None, "labels": None})
-    assert native_plan.added_to(db, recorded) == ("rec",)
-    skipped = SimpleNamespace(**{**vars(plan), "favorites": SimpleNamespace(**{**vars(hearts), "skipped": "no home"})})
+    assert native_plan.added_to(db, plan) == ("b1", "an", "af", "mo1", "s1", "y1")
+
+    def but(**changed):
+        return SimpleNamespace(**{**vars(plan), **changed})
+
+    at_root = but(favorites=SimpleNamespace(**{**vars(hearts), "folder_id": ""}))
+    assert native_plan.added_to(db, at_root) == ("b1", "an", "af", "mo8", "mo9", "s1", "y1")
+    recorded = but(
+        batch_playlist_id="rec", to_add=lambda: (), favorites=None,
+        set_playlist=SimpleNamespace(playlist_id="set1", name="the set", folder_id="insp"),
+        labels=None,
+    )
+    assert native_plan.added_to(db, recorded) == ("rec", "set1")
+    skipped = but(favorites=SimpleNamespace(**{**vars(hearts), "skipped": "no home"}))
     assert "af" not in native_plan.added_to(db, skipped)
+    unfoldered = but(set_playlist=SimpleNamespace(playlist_id="", name="the set", folder_id=""))
+    assert "s1" not in native_plan.added_to(db, unfoldered)
+
+
+def test_a_landing_whose_closing_up_moves_only_its_own_row_lands_unrehearsed(cfg, silence):
+    """Analyze after a removal holds a marked row at 0: the append past it moves, and is the run's."""
+    _one_landed_then_two_staged(cfg, silence, gap=False)
+    land._execute(
+        cfg, f"UPDATE djmdSongPlaylist SET {rb_writer.SOFT_DELETE_COLUMN} = 1, TrackNo = 0 "
+        "WHERE PlaylistID = (SELECT ID FROM djmdPlaylist WHERE Name = ?)", native.ANALYZE,
+    )
+    shown = _shown(NEXT)
+    assert shown["plan writes"] == {"adds": 1, "changes": 0}
+    assert shown["rehearsal_verdict"]["verdict"] == "skipped"
+    code, acted = _applied(NEXT)
+    assert code == int(ExitCode.OK), acted
+    assert sorted((row[1], row[2]) for row in _analyze(cfg)) == [(0, 1), (1, 0)]
+
+
+def test_a_gap_made_after_the_rehearsal_makes_it_stale(cfg, silence):
+    """The gaps are digested: a rehearsal kept before one appeared does not stand for the plan."""
+    _one_landed_then_two_staged(cfg, silence, gap=False)
+    land._rehearse(NEXT)
+    land._execute(
+        cfg, "UPDATE djmdSongPlaylist SET TrackNo = 3 WHERE PlaylistID = "
+        "(SELECT ID FROM djmdPlaylist WHERE Name = ?)", native.ANALYZE,
+    )
+    code, refused = _applied(NEXT)
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == REQUIRED
+    assert refused["cause"]["detail"]["rehearsal_verdict"]["verdict"] != "equal"

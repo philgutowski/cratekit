@@ -263,43 +263,40 @@ def plan_rows(
 def added_to(db: Any, plan: NativePlan) -> tuple[str, ...]:
     """Every playlist already there that ``plan``'s commit may add a membership to (R-2585).
 
-    The batch playlist, recorded or found by name under the root as the write
-    finds it; Analyze when a row is added; All Favorites and every month already
-    present that a heart goes to; the set's playlist; each label year playlist.
-    An account playlist and a twin are always made, so they hold no row yet. A
-    WIDER NET COUNTS MORE, NEVER LESS: a playlist named here that the write then
-    leaves alone only asks a rehearsal it did not need.
+    Each found by the write's own find: the batch playlist, recorded or by
+    name under the root; Analyze when a row is added; All Favorites and every
+    month the hearts go to, under the folder or beside a source at the root;
+    the set's playlist, recorded or by name under its folder; each label year
+    playlist. An account playlist and a twin are always made, so they hold no
+    row yet. A WIDER NET COUNTS MORE, NEVER LESS: a playlist named here that
+    the write then leaves alone only asks a rehearsal it did not need.
     """
-    found: list[str] = []
+    found: list[Any] = []
     if plan.batch_playlist_id:
         found.append(plan.batch_playlist_id)
     else:
-        found.extend(_live_children(db, plan.root_id, plan.playlist))
+        named = native.batch_playlist_named(db, plan, plan.root_id)
+        found.append(named.ID if named is not None else "")
     if plan.to_add() and plan.analyze_playlist_id:
         found.append(plan.analyze_playlist_id)
     hearts = plan.favorites
     if hearts is not None and not hearts.skipped and (hearts.items or hearts.owned):
-        if hearts.source_id:
-            found.append(hearts.source_id)
+        from cratekit.favorites import placement  # noqa: PLC0415 - favorites is toggleable
+
+        found.append(hearts.source_id)
         for month in hearts.months:
-            if month in hearts.present and hearts.folder_id:
-                found.extend(_live_children(db, hearts.folder_id, month))
-    if plan.set_playlist is not None and plan.set_playlist.playlist_id:
-        found.append(plan.set_playlist.playlist_id)
+            row = placement.month_found(db, month, hearts.folder_id)
+            found.append(row.ID if row is not None else "")
+    chosen = plan.set_playlist
+    if chosen is not None:
+        if chosen.playlist_id:
+            found.append(chosen.playlist_id)
+        elif chosen.folder_id:
+            row = set_playlist.named_playlist_found(db, chosen.name, chosen.folder_id)
+            found.append(row.ID if row is not None else "")
     if plan.labels is not None:
-        found.extend(one.playlist_id for one in plan.labels.years if one.playlist_id)
+        found.extend(one.playlist_id for one in plan.labels.years)
     return tuple(dict.fromkeys(str(one) for one in found if one))
-
-
-def _live_children(db: Any, parent_id: str, name: str) -> list[str]:
-    """The live plain playlists named ``name`` directly under ``parent_id``."""
-    return [
-        str(row.ID)
-        for row in list(db.get_playlist(Name=name))
-        if str(getattr(row, "ParentID", "") or "") == str(parent_id)
-        and not rb_writer.is_folder(row)
-        and not rb_writer.node_removed(row)
-    ]
 
 
 def gap_closing(db: Any, plan: NativePlan) -> tuple[tuple[str, str, int, int], ...]:
