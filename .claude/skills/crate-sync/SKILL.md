@@ -212,9 +212,25 @@ ends waiting or suspect stops the pass there, and the report says what it
 named. A title that differs from rekordbox's never makes the check suspect;
 the adopt corrects it.
 
-## 5. The account's tail: every finished pass marked, then filed
+## 5. The account's tail: the pass's questions answered, every finished pass marked, then filed
 
-Both steps stop at their own explicit gate, `organize.account.apply`,
+**First answer every review question the pass raised**, so a playlist does not
+wait at the root on a version nobody chose (U1088). List them:
+
+    crate --output json review list --queue version-match
+
+and read each with `crate review show ITEM_ID`: the wanted track (artist,
+title, version words, length) against the library's version, and that file's
+own tags. Choose the library's version, `crate review resolve ITEM_ID
+--verdict accepted --option OPTION_ID --actor session`, unless the wanted one is plainly a
+different mix the playlist asked for (another remixer, an extended against a
+radio edit, a dub); then `--verdict rejected --actor session`, and the next pass downloads it.
+Write each answer and its reason into the closing report. Ask Phillip nothing
+about them. A question left open does not hold its playlist: the mark settles
+it as asked and names it in the leftovers log, as it does a track the download
+refused for good.
+
+Both steps below stop at their own explicit gate, `organize.account.apply`,
 answered as the session once its plan is read. Neither writes the database.
 Filing moves playlists on the account; marking changes nothing on it and
 records each finished playlist as taken in Cratekit's own record, since the
@@ -350,7 +366,9 @@ One message, in this order, and nothing before it except a stop:
    above all), the genre guess (`data.summary.guess`: how many files carried a
    genre before and after it, and the ties it wrote, from the `tag-guess-split`
    warning), every track still with no genre (it waits in INBOX for a hand tag),
-   every review item, every playlist left unmarked with its reason, and every
+   every review question and the answer the session gave it with its reason,
+   every track `crate sync leftovers` names as left behind and why, every
+   playlist left unmarked with its reason, and every
    difference the rehearsal showed.
 5. **What the pass proved.** Every record under `docs/restart/` that
    reached `main` since the last sitting in `docs/cutover.md` and carries

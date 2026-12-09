@@ -817,6 +817,10 @@ def test_a_track_the_download_refused_is_named_in_the_record(machine, monkeypatc
     rows = {row["key"]: row["detail"] for row in envelope["data"]["checks"]}
     assert rows["sync.night.download_refused"] == "107 (lossy-refused)"
     assert rows["sync.night.gate_run"] == "land-run"
+    # U1088: the refusal is a track left behind, with the log that names it.
+    assert record["leftovers"] == 1
+    assert record["leftovers_log"] == str(config.state_path("sync_leftovers", cfg))
+    assert rows["sync.night.leftovers"].startswith("1 track(s), named by crate sync leftovers")
 
 
 def test_a_gate_unreadable_at_the_close_is_said_not_read_as_nothing(plain, monkeypatch):

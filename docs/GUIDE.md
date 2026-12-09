@@ -791,6 +791,13 @@ events an app follows the pass by (see the root options above).
   or a stream the provider refuses the account) is named and skipped, except a
   hi res track whose CD quality stream is refused after its hi res one, which
   ends the pass. Anything a wait would mend ends the pass.
+- The pass's summary carries `leftovers`, how many of its tracks the mark will
+  settle without them: those its download refused under the policy for good
+  (lossy only, not found, not streamable) and those an open review question
+  waits on, and `leftovers_log`,
+  the log that names each once the pass's playlists are marked (`crate sync
+  leftovers`, under Mark the account); above zero a `sync-land-leftovers`
+  warning says it, and the menu bar app's notice after a Sync names the count.
 - A missing track already staged by an earlier unlanded download is not
   downloaded again, and not landed with this pass either: every download
   stages into the one folder and a landing takes the whole of it, so the pass
@@ -1048,7 +1055,8 @@ unattended run needs, each a refusal before any provider call:
 - Whatever the ending it leaves one line: `crate doctor` shows it as
   `sync.night`, and `crate sync night --last` prints the line and, a row
   each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
-  staging folder, what to do next and any track the download refused, and
+  staging folder, what to do next, any track the download refused and how
+  many tracks the pass left behind (`leftovers`), and
   runs nothing; where `pmset` answers, the record also says, as
   `on_battery`, whether the Mac drew from its battery when the firing
   started, and `--last`'s power at the start row says it for the latest
@@ -1459,7 +1467,10 @@ The batch name, unless `--name` gives one:
 
 A second batch of the same name the same day gets ` 2`, then ` 3`. A pass
 that swept your own account playlists also gives each its own INBOX
-playlist, named as on the account with the landing's date at the end.
+playlist, named as on the account with the landing's month and year at the
+end, lower case: `Melodic and Deep dec 26`. A second landing of it in the same
+month gets `Melodic and Deep dec 26 2`. A playlist named before this form came
+in, `Melodic and Deep 2026-12-09`, keeps its name.
 
 **On the xml bridge** the landing needs `--export`, takes `intake.land.confirm`,
 and writes an importable file beside the library: `PASS_inboxed.xml` with
@@ -1542,7 +1553,11 @@ analyze adopt` after the visit. Neither is a warning.
   / <Label> / <Label> <year>`. `--label NAME` files every file under one label;
   `--label-from-tags` files each by its own label tag. Either uses the file's
   date tag for the year; a file without one is named and filed nowhere.
-- `--set JOB` also writes the set's permanent playlist under INSPIRATION.
+- `--set JOB` also writes the set's permanent playlist under INSPIRATION,
+  named in the source system's form, the posted day, the DJ, the set's name and
+  the set's month: `3_25_26 Public Service NYC Live at Signal feb 26`. A set
+  named before this form came in, ending `2-26`, keeps its name and is still
+  found by it.
   `crate intake inspiration --job JOB` does the same for a set landed without
   it.
 - A row landed by an older version that will not load to a deck is mended by
@@ -1555,16 +1570,36 @@ crate sync mark --pass PASS                     # database native
 crate sync mark --xml /path/to/PASS_inboxed.xml # xml bridge
 crate sync mark --pass PASS --playlist ID       # only these playlists
 crate sync unmark --pass PASS
+crate sync leftovers                            # the tracks marked playlists left behind
 crate sync taken                                # record what is already taken
 crate sync strip                                # take the old prefix off, once
 ```
 
 `sync mark` records each account playlist of the pass whose every track is now
-in the library as **taken** in Cratekit's own record, behind
+settled as **taken** in Cratekit's own record, behind
 `sync.mark.confirm`. No title changes on the account: the `DOWNLOADED ` prefix
-is retired. A taken playlist is never offered by `sync all` again. A playlist
-with a track still missing is left and the track named; one renamed since the
-plan is skipped; none is taken twice. A partial failure names what was taken,
+is retired. A taken playlist is never offered by `sync all` again. A track
+counts as settled when it landed, the library owns it, a tombstone suppresses
+it, the pass's download refused it for good (lossy only, not streamable, not
+found, any refusal the policy made permanent), or a review question about it
+is still open; a question answered keep counts as owned, and one answered for
+the other version holds the playlist until a later pass downloads it. The plan
+counts each playlist's tracks by those five kinds. A refusal that may pass
+later (a sign in, a rate limit, a failure that waiting mends) holds the
+playlist, and so does a track missing with no refusal and no question, which
+is named; one renamed since the plan is skipped; none is taken twice.
+
+Every track a mark settles as refused or asked rather than found goes in the
+leftovers log, one entry per playlist and track: the pass, the playlist, the
+track, the reason in a word and a sentence, and a question's review item.
+`crate sync leftovers` lists it by playlist with counts (`--output json` for
+the record); it opens no database and asks no gate. A question answered keep
+since is not listed, and one answered for the other version is listed saying
+so: a marked playlist is never swept again, so no pass downloads it. An entry
+leaves when a later mark that takes a playlist finds its track in the library
+(a question answered keep included), or when `sync unmark` lets its playlist
+go. A log that cannot be read
+refuses the mark, never read as empty. A partial failure names what was taken,
 and a rerun does the rest. `sync unmark` lets go what the pass took, and puts
 back any title a pass's mark wrote before the prefix was retired, only where
 the title is still exactly what the mark wrote. Unmarking does not make the
@@ -1908,7 +1943,10 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   either side land on both, and a track the library lacks is queued once,
   however many pairs list it: a pair listing a track another pair's job
   holds names it awaiting. A track a landing brought in through any account playlist is the library's
-  and is added, never queued again. When one side added and the other removed between syncs, the later change
+  and is added, never queued again. A track a pair's own job queued joins
+  the pair at the next `sync pair` once any crate landing since brings it
+  in, found by its file's ISRC, so a job driven by hand with `intake land
+  --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
   wins; with either time unknown the track stays and is named.
 - A twin's missing tracks are held, not downloaded, until `sync release`
   names that twin.

@@ -893,6 +893,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # U320. The record of synced playlists answered not found is unreadable
         # or locked; empty would forget every retirement and first sighting.
         "sync-unavailable-record-unusable": ExitCode.PRECONDITION,
+        # U1088. The leftovers log of tracks marked playlists were settled
+        # without is unreadable or locked; empty would mark over tracks unnamed.
+        "sync-leftovers-unusable": ExitCode.PRECONDITION,
         # ── U20's refusals ──
         # A tree cannot flip with a run open, an intake XML pending, no Fresh
         # Export, or no snapshot.

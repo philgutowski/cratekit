@@ -142,7 +142,7 @@ def test_a_hearted_file_lands_in_its_batch_all_favorites_and_a_month_made_for_it
     _hearted(cfg, silence, {"Hearted": NOV})
     batch = batch_name.readable(cfg, pass_name=PASS)
     acted, refused = _landed()
-    assert _inbox(cfg, root_id) == {batch: ["Hearted"], "Sunset Warmup 2026-10-03": ["One"]}
+    assert _inbox(cfg, root_id) == {batch: ["Hearted"], "Sunset Warmup oct 26": ["One"]}
     assert _favorites(cfg, folder_id) == {SOURCE: ["Hearted"], "2026-11": ["Hearted"]}
     # The screen said where the heart goes before anybody answered.
     shown = refused["cause"]["detail"]["shown"]
@@ -265,7 +265,7 @@ def test_a_heart_a_playlist_also_asked_for_is_in_that_playlist_and_in_all_favori
     accounts.swept(cfg, {"pl-a": ("Sunset Warmup", ("Shared",))})
     _hearted(cfg, silence, {"Shared": NOV})
     _landed()
-    assert _inbox(cfg, root_id) == {"Sunset Warmup 2026-10-03": ["Shared"]}
+    assert _inbox(cfg, root_id) == {"Sunset Warmup oct 26": ["Shared"]}
     assert _favorites(cfg, folder_id) == {SOURCE: ["Shared"], "2026-11": ["Shared"]}
     assert len(_query(cfg, "SELECT ID FROM djmdContent WHERE Title = ?", "Shared")) == 1
 

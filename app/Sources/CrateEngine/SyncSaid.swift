@@ -247,11 +247,15 @@ public struct SyncSeen: Equatable, Sendable {
     /// How many of the app's passes have ended, so two endings alike are two.
     public let ended: Int
     public let ending: SyncEnding?
+    /// How many tracks the ended pass left behind, refused for good or
+    /// waiting on a question (U1088), read off its summary.
+    public let leftovers: Int
 
-    public init(running: Bool, ended: Int, ending: SyncEnding?) {
+    public init(running: Bool, ended: Int, ending: SyncEnding?, leftovers: Int = 0) {
         self.running = running
         self.ended = ended
         self.ending = ending
+        self.leftovers = leftovers
     }
 
     public static let idle = SyncSeen(running: false, ended: 0, ending: nil)
@@ -305,7 +309,7 @@ public struct SyncWatch: Equatable, Sendable {
             } else if case .waiting = ending {
                 passOwns = { _ in true }
             }
-            steps.append(.notify(Self.notice(ending)))
+            steps.append(.notify(Self.notice(ending, leftovers: sync.leftovers)))
         }
         ended = sync.ended
 
@@ -359,10 +363,10 @@ public struct SyncWatch: Equatable, Sendable {
         }
     }
 
-    static func notice(_ ending: SyncEnding) -> SyncNotice {
+    static func notice(_ ending: SyncEnding, leftovers: Int = 0) -> SyncNotice {
         let said = ending.said
         let title: String
-        let body: String
+        var body: String
         switch ending {
         case .nothingToLand(_, let warnings):
             title = warnings.isEmpty ? "Cratekit: sync finished, nothing new" : "Cratekit: sync finished, nothing landed"
@@ -374,7 +378,16 @@ public struct SyncWatch: Equatable, Sendable {
             title = "Cratekit: the sync stopped"
             body = [said.sentence, said.step].compactMap { $0 }.joined(separator: " ")
         }
+        if let left = leftSaid(leftovers) { body += " " + left }
         return SyncNotice(identifier: SyncNotice.passIdentifier, title: title, body: body)
+    }
+
+    /// The sentence a notice adds for the tracks a pass left behind (U1088),
+    /// nil when it left none.
+    static func leftSaid(_ count: Int) -> String? {
+        guard count > 0 else { return nil }
+        let tracks = count == 1 ? "1 track was" : "\(count) tracks were"
+        return "\(tracks) left behind, refused for good or waiting on a question."
     }
 
     static func approval(_ gate: WaitingGate) -> SyncNotice {

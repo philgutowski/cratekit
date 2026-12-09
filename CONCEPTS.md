@@ -92,6 +92,18 @@ it in an `acquire-refused` warning. Raised by a worker as `jobs.Declined`.
 
 *Avoid:* calling it a failure, or reading `settled` as all landed.
 
+### Leftover
+A track a marked sync playlist was settled without (U1088): refused for good by
+the pass's own download (a declined track, or any refusal the policy made
+permanent), or asked about in a review question still open. It no longer holds
+its playlist from being marked, and it is an entry in the leftovers log,
+`sync_leftovers.json`, which `crate sync leftovers` lists. A refusal waiting
+mends, or a track missing with no refusal and no question, is no leftover: it
+still holds the playlist.
+
+*Avoid:* calling an outstanding track a leftover, or reading the log as every
+track the library lacks.
+
 ### Searcher
 The injected component that asks the record catalogues for a track's genre,
 `tagging/searchers.py`, which reads Discogs in `tagging/discogs.py` and the
@@ -429,7 +441,7 @@ inode bound (APFS only).
 ### Account playlist
 A playlist made on the streaming account (not hearts, a set or a label year). A
 landing of its pass gives it its own INBOX playlist named as on the account plus
-the landing date, mirroring it: every track the library holds, in account order.
+the landing's month and year, lower case (`Melodic and Deep dec 26`), mirroring it: every track the library holds, in account order.
 A track neither owned nor landed is LEFT and warned. Files still land in the one
 batch folder.
 
@@ -1238,7 +1250,7 @@ Excluded from sync as `set-playlist`. Once downloaded, filed under
 
 ### Inspiration playlist
 An identified set's permanent rekordbox playlist under the taxonomy's
-`[inspiration]` folder, named `{M_DD_YY posted} {DJ} {set name} {M-YY of the set}`,
+`[inspiration]` folder, named `{M_DD_YY posted} {DJ} {set name} {mon YY of the set}` (`feb 26`, U1091),
 the day the set went up read from its page (`--posted` overrides it, and the
 landing day stands in when the page names none), holding every owned
 identified track in set order. Written by a landing given

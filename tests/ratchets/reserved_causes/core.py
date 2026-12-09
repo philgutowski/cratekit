@@ -287,6 +287,7 @@ KEBAB_LITERALS = {
         'swipe-serve-unavailable',  # 2026-12-01, U993
         'swipe-store-unusable',  # 2026-12-01, U985
         'sync-artifacts-unusable',
+        'sync-leftovers-unusable',  # 2026-12-09, U1088.
         'sync-mark-record-unusable',
         'sync-marks-blocked',
         # 2026-10-10, U130: the four sync pair causes joined.

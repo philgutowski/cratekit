@@ -392,35 +392,56 @@ def adjudicate(
                 items, queue=QUEUE, kind=match.QUESTION_KIND, identity=identity,
                 payload=found.to_json(), options=_options(found), handler_key=handler_key,
             )
-        # Only a person's verdict is an answer; anything else reads as None and
-        # leaves the track a question.
-        titles = {one.option_id: (one.detail or {}).get("title") for one in held.options}
-        accepted = (
-            None
-            if held.verdict not in review.PERSON_VERDICTS
-            else held.verdict is review.Verdict.ACCEPTED
-        )
         settled.append(
-            match.apply_verdict(
-                found,
-                accepted=accepted,
-                # An older answer's identifier is carried to its file by title.
-                option=(
-                    None if held.option is None
-                    else match.current_option(found, held.option, titles.get(held.option))
-                ),
-                # The candidates on screen when the person answered, so an
-                # unspecific yes binds to what they saw.
-                offered=tuple(
-                    match.current_option(found, one.option_id, titles.get(one.option_id))
-                    for one in held.options
-                ),
-                item_id=held.item_id,
-                suppresses=suppresses,
-                suppression_id=suppression_id,
-            )
+            _answered(found, held, suppresses=suppresses, suppression_id=suppression_id)
         )
     return match.MatchResult(matches=tuple(settled))
+
+
+def _answered(
+    found: match.TrackMatch, held: review.Item, *,
+    suppresses: Callable[[str, Mapping[str, Any]], bool], suppression_id: Callable[..., str],
+) -> match.TrackMatch:
+    """``found`` with ``held``'s answer folded in, the one reading of an answer."""
+    # Only a person's verdict is an answer; anything else reads as None and
+    # leaves the track a question.
+    titles = {one.option_id: (one.detail or {}).get("title") for one in held.options}
+    accepted = (
+        None
+        if held.verdict not in review.PERSON_VERDICTS
+        else held.verdict is review.Verdict.ACCEPTED
+    )
+    return match.apply_verdict(
+        found,
+        accepted=accepted,
+        # An older answer's identifier is carried to its file by title.
+        option=(
+            None if held.option is None
+            else match.current_option(found, held.option, titles.get(held.option))
+        ),
+        # The candidates on screen when the person answered, so an
+        # unspecific yes binds to what they saw.
+        offered=tuple(
+            match.current_option(found, one.option_id, titles.get(one.option_id))
+            for one in held.options
+        ),
+        item_id=held.item_id,
+        suppresses=suppresses,
+        suppression_id=suppression_id,
+    )
+
+
+def read_answer(
+    items: review.ReviewStore, found: match.TrackMatch, *,
+    suppresses: Callable[[str, Mapping[str, Any]], bool], suppression_id: Callable[..., str],
+) -> tuple[match.TrackMatch, review.Item | None]:
+    """A needs-review row's question READ BACK and never offered (U1088): the row
+    with any answer folded in as :func:`adjudicate` folds it, and the item, or
+    None when nobody was ever asked."""
+    held = _item(items, review.item_id_for(QUEUE, match.QUESTION_KIND, found.question_identity))
+    if held is None:
+        return found, None
+    return _answered(found, held, suppresses=suppresses, suppression_id=suppression_id), held
 
 
 # ---------------------------------------------------------------------------
@@ -724,6 +745,7 @@ __all__ = [
     "CANDIDATES_WITHHELD", "CLEAR_VERB", "LIST_KEYS", "LIST_VERSION", "ListResolved", "QUEUE",
     "SETTLED_WORDS", "READING_UNSETTLED", "REVIEW_VERB", "SUPPRESSED_WARNING",
     "TOMBSTONE_OVER_OWNED", "TOMBSTONE_STORE", "UNGATED", "VERDICT_UNAPPLICABLE", "adjudicate",
-    "build", "library_template", "library_view", "match_list", "read_list", "resolve_list",
+    "build", "library_template", "library_view", "match_list", "read_answer", "read_list",
+    "resolve_list",
     "suppression_view",
 ]

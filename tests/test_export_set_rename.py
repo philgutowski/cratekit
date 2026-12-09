@@ -171,7 +171,7 @@ def test_a_backfill_after_the_rename_plans_no_twin_and_a_named_export_adds_to_it
     """R-1004's twin: no frozen name, exported as queued, INSPIRATION now as posted."""
     cfg, _fake, held = account
     job = _succeeded_set_job(cfg, "", created="2026-10-09T12:00:00+00:00")
-    posted, queued = set_cli._names_for_job(job)
+    posted, queued, *_made_before_u1091 = set_cli._names_for_job(job)
     remote_id = _recorded(cfg, held, queued)
     _inspiration_named(monkeypatch, posted)
     monkeypatch.setattr(set_cli, "_inspiration_playlists", lambda _cfg: [(posted, INSPIRATION_ID)])
@@ -196,7 +196,8 @@ def test_a_job_with_no_frozen_name_is_found_by_the_queued_day_and_refrozen(accou
     cfg, _fake, held = account
     job = _succeeded_set_job(cfg, "", created="2026-10-09T12:00:00+00:00")
     names = set_cli._names_for_job(job)
-    assert names[0] == "5_03_26 Probe Friday Night Mix 5-26"
+    assert names[0] == "5_03_26 Probe Friday Night Mix may 26"
+    assert names[2] == "5_03_26 Probe Friday Night Mix 5-26"
     queued = names[1]
     assert queued.startswith("10_09_26 ")
     remote_id = _recorded(cfg, held, queued)
@@ -447,7 +448,7 @@ def test_two_playlists_under_two_older_names_are_a_twin_not_a_choice(landed):
     cfg, held, job_id, remote_id = landed
     _landed(cfg, job_id, LANDED)
     with jobs.open_store() as store:
-        queued = set_cli._names_for_job(jobs.get(store, job_id))[-1]
+        queued = set_cli._names_for_job(jobs.get(store, job_id))[1]
     twin = _recorded(cfg, held, queued)
     done = _unresolved(job_id)
     detail = done["cause"]["detail"]

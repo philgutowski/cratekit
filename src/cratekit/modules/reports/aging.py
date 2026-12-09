@@ -31,6 +31,13 @@ from cratekit.modules.reports.export import LibraryView, Playlist
 _ISO_IN_NAME = re.compile(r"(20\d{2})-(\d{1,2})-(\d{1,2})")
 _MONTH_FIRST_IN_NAME = re.compile(r"(\d{1,2})[_-](\d{1,2})[_-](\d{2,4})")
 
+#: The month word a landing appends (U1091), ``Melodic and Deep dec 26``, or with
+#: the second landing's counter, ``Melodic and Deep dec 26 2``: only at the end and
+#: only in lower case, as ``intake.batch_name.MONTH_WORDS`` writes it (a test holds
+#: the two equal). It dates the name ahead of a date the account's own name carries.
+_MONTH_WORDS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_MONTH_WORD_AT_END = re.compile(rf"(?:^|\s)({'|'.join(_MONTH_WORDS)}) (\d{{2}})(?: \d+)?$")
+
 #: The window a two digit year is read into, so ``_99_`` is 2099 rather than
 #: 1999. It bounds the year, not the age; a future date is caught in ``_grouping``.
 _CENTURY = 2000
@@ -80,6 +87,9 @@ class Grouping:
     track_count: int
     intake_date: date | None = None
     age_days: int | None = None
+    #: Dated by a month word alone (U1091): ``intake_date`` is the month's first
+    #: day, so ``age_days`` is the most the grouping can be, never its exact age.
+    month_only: bool = False
 
     @property
     def display(self) -> str:
@@ -103,24 +113,51 @@ class AgingReport:
 
 
 def parse_intake_date(name: str) -> date | None:
-    """The FIRST plausible date in a grouping's name, or None.
+    """The FIRST plausible date in a grouping's name, or None, as :func:`intake_dating` reads it."""
+    return intake_dating(name)[0]
 
-    The first, because a renamed list carries its intake date at the front. An
+
+def intake_dating(name: str) -> tuple[date | None, bool]:
+    """The date a grouping's name gives, and whether it gives only the month.
+
+    An ISO date anywhere first. Then the month word a landing appends (U1091),
+    which outranks a date the account playlist's own name carries
+    (``Phil 9-30-26 dec 26``, ``3_9_26_phil dec 26``): the name is that month's
+    first day with the second half True, so the age is the most it can be and
+    is said so. A month first date at the very front wins over it only when it
+    falls on or after that day, as a set's posted day does after its set's
+    month (``3_25_26 ... feb 26``), since a landing is never before the day
+    its name opens with. Without a month word, a month first date at the front,
+    where a renamed list carries its intake date, then the first anywhere. An
     impossible day returns None, so the name is shown undated and gets fixed.
     """
     iso = _ISO_IN_NAME.search(name)
     if iso is not None:
-        return _date_or_none(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
+        return _date_or_none(int(iso.group(1)), int(iso.group(2)), int(iso.group(3))), False
+    front = _MONTH_FIRST_IN_NAME.match(name)
+    opens = _month_first(front) if front is not None else None
+    worded = _MONTH_WORD_AT_END.search(name)
+    if worded is not None:
+        month = date(_CENTURY + int(worded.group(2)), _MONTH_WORDS.index(worded.group(1)) + 1, 1)
+        if opens is not None and opens >= month:
+            return opens, False
+        return month, True
+    if opens is not None:
+        return opens, False
     for match in _MONTH_FIRST_IN_NAME.finditer(name):
-        month, day, year = (int(match.group(index)) for index in (1, 2, 3))
-        if year < 100:
-            year += _CENTURY
-        if not (_YEAR_FLOOR <= year <= _YEAR_CEILING):
-            continue
-        found = _date_or_none(year, month, day)
-        if found is not None:
-            return found
-    return None
+        if (found := _month_first(match)) is not None:
+            return found, False
+    return None, False
+
+
+def _month_first(match: re.Match[str]) -> date | None:
+    """The date a month first match names, its two digit year read into the window, or None."""
+    month, day, year = (int(match.group(index)) for index in (1, 2, 3))
+    if year < 100:
+        year += _CENTURY
+    if not (_YEAR_FLOOR <= year <= _YEAR_CEILING):
+        return None
+    return _date_or_none(year, month, day)
 
 
 def _date_or_none(year: int, month: int, day: int) -> date | None:
@@ -171,7 +208,7 @@ def _grouping(playlist: Playlist, *, today: date) -> Grouping:
     """One playlist as a dated grouping. A future date is UNDATED, not current,
     because a typo in a year must not make a grouping permanently young.
     """
-    intake_date = parse_intake_date(playlist.display)
+    intake_date, month_only = intake_dating(playlist.display)
     if intake_date is not None and intake_date > today:
         intake_date = None
     return Grouping(
@@ -179,6 +216,7 @@ def _grouping(playlist: Playlist, *, today: date) -> Grouping:
         track_count=len(playlist.track_ids),
         intake_date=intake_date,
         age_days=None if intake_date is None else (today - intake_date).days,
+        month_only=intake_date is not None and month_only,
     )
 
 
