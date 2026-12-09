@@ -91,7 +91,8 @@ def test_an_owned_track_hearted_today_joins_all_favorites_and_its_month_with_not
     row = _owned(cfg, silence, "Owned")
     hearts.hearts_swept(cfg, {"Owned": NOV})
     rows_before = _content_count(cfg)
-    acted, refused = _lands(verb=LAND)
+    # Pink on a row that existed is a change, so the rule rehearses it first (U1093).
+    acted, refused = _lands(verb=LAND, rehearse=True)
     assert hearts._favorites(cfg, folder_id) == {SOURCE: ["Owned"], "2026-11": ["Owned"]}
     # Nothing was downloaded or landed: no row made, staging untouched, no INBOX batch.
     assert _content_count(cfg) == rows_before
@@ -120,7 +121,10 @@ def test_an_owned_track_hearted_today_joins_all_favorites_and_its_month_with_not
     _mark_removed(cfg, source_id, row)
     assert _live(cfg, source_id) == []
     hearts.hearts_swept(cfg, {"Owned": NOV})
-    acted, _refused = _lands(verb=LAND)
+    # Pink already and its month held: one membership, an add, so no rehearsal (U1093).
+    acted, again = _lands(verb=LAND)
+    assert again["cause"]["detail"]["shown"]["plan writes"] == {"adds": 1, "changes": 0}
+    assert again["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "skipped"
     assert _live(cfg, source_id) == [row]
     assert hearts._favorites(cfg, folder_id)["2026-11"] == ["Owned"]
     assert acted["data"]["totals"]["hearts placed"] == 1, "the month already held it"
@@ -186,7 +190,7 @@ def test_an_owned_heart_the_account_dates_nowhere_goes_to_undated(cfg, silence):
     assert code == int(ExitCode.ACK_REQUIRED), refused
     assert hearts._favorites(cfg, folder_id) == {SOURCE: []}
     session.record_acknowledgment(cfg, terminal=lambda: True)
-    acted, _refused = _lands(verb=LAND)
+    acted, _refused = _lands(verb=LAND, rehearse=True)
     assert hearts._favorites(cfg, folder_id) == {SOURCE: ["Dateless"], "Undated": ["Dateless"]}
 
 
@@ -261,7 +265,7 @@ def test_an_owned_heart_is_coloured_pink_and_one_a_person_coloured_is_held(cfg, 
     chosen = _owned(cfg, silence, "Chosen")
     _colour_red(cfg, chosen)
     hearts.hearts_swept(cfg, {"Owned": NOV, "Chosen": NOV})
-    acted, refused = _lands(verb=LAND)
+    acted, refused = _lands(verb=LAND, rehearse=True)
     assert sorted(hearts._favorites(cfg, folder_id)[SOURCE]) == ["Chosen", "Owned"]
     assert (hearts._colour_of(cfg, "Owned"), hearts._colour_of(cfg, "Chosen")) == (PINK_ID, RED_ID)
     shown = refused["cause"]["detail"]["shown"]
@@ -302,3 +306,116 @@ def test_a_coloured_owned_heart_placed_by_hand_between_the_two_acts_makes_the_an
     assert code != int(ExitCode.OK), acted
     assert acted["cause"]["reason"] == "decision-stale", acted["cause"]
     assert hearts._favorites(cfg, folder_id) == {SOURCE: ["Chosen"]}, "nothing was written"
+
+
+# The owned hearts alone on the rehearsal rule (U1093)
+
+
+def _pink(cfg: config.Config, row: str) -> None:
+    """``row`` carries Pink already, so placing it only adds."""
+    _execute(cfg, "UPDATE djmdContent SET ColorID = ? WHERE ID = ?", PINK_ID, row)
+
+
+def _month(cfg: config.Config, folder_id: str, name: str = "2026-11") -> None:
+    """The month is there already, so placing into it makes no playlist among others."""
+    with _opened(cfg) as handle:
+        handle.create_playlist(name, parent=handle.get_playlist(ID=folder_id))
+        handle.session.commit()
+
+
+def _asked_owned() -> dict:
+    code, asked = drive(LAND)
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    return asked
+
+
+def _decided_as(asked: dict, actor: str) -> tuple[int, dict]:
+    run_id = asked["run_id"]
+    digest = asked["cause"]["detail"]["shown"]["digest"]
+    code, decided = drive([
+        "run", "decide", run_id, land_cli.NATIVE_GATE, "apply", "--actor", actor,
+        "--expect-digest", digest,
+    ])
+    assert code == int(ExitCode.OK), decided
+    return drive(["--run", run_id, *LAND])
+
+
+def test_owned_hearts_that_only_add_go_straight_to_the_gate_and_the_app_may_apply(cfg, silence):
+    folder_id, source_id = hearts._home(cfg)
+    row = _owned(cfg, silence, "Owned")
+    _pink(cfg, row)
+    _month(cfg, folder_id)
+    hearts.hearts_swept(cfg, {"Owned": NOV})
+    shown = _asked_owned()["cause"]["detail"]["shown"]
+    assert shown["plan writes"] == {"adds": 2, "changes": 0}
+    assert shown["rehearsal requirement"].startswith("adds only, not rehearsed")
+    assert shown["rehearsal_verdict"]["verdict"] == "skipped"
+    code, acted = _decided_as(_asked_owned(), session.APP_ACTOR)
+    assert code == int(ExitCode.OK), acted
+    assert hearts._favorites(cfg, folder_id) == {SOURCE: ["Owned"], "2026-11": ["Owned"]}
+    assert source_id
+
+
+def test_owned_hearts_that_colour_a_row_are_refused_unrehearsed_for_every_actor(cfg, silence):
+    folder_id, _source_id = hearts._home(cfg)
+    row = _owned(cfg, silence, "Owned")
+    hearts.hearts_swept(cfg, {"Owned": NOV})
+    asked = _asked_owned()
+    shown = asked["cause"]["detail"]["shown"]
+    # Pink on a row that existed, and a month made beside All Favorites.
+    assert shown["plan writes"] == {"adds": 2, "changes": 2}
+    assert shown["rehearsal_verdict"]["verdict"] == "none"
+    code, refused = _decided_as(asked, "session")
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == "rehearsal-required"
+    assert f"the owned row {row} takes the Pink colour" in str(refused["cause"]["detail"])
+    assert hearts._favorites(cfg, folder_id) == {SOURCE: []}
+    assert hearts._colour_of(cfg, "Owned") != PINK_ID
+
+
+def test_if_required_rehearses_owned_hearts_alone_only_when_the_rule_requires(cfg, silence):
+    folder_id, _source_id = hearts._home(cfg)
+    row = _owned(cfg, silence, "Owned")
+    hearts.hearts_swept(cfg, {"Owned": NOV})
+    code, rehearsed = drive([*LAND, "--rehearse", "--if-required"])
+    assert code == int(ExitCode.OK), rehearsed
+    said = rehearsed["data"]["totals"]["rehearsal"]
+    assert (said["hearts placed"], said["colours"], said["integrity"]) == (2, 1, "ok")
+    # The copy took them; the library did not.
+    assert hearts._favorites(cfg, folder_id) == {SOURCE: []}
+    assert hearts._colour_of(cfg, "Owned") != PINK_ID
+    asked = _asked_owned()
+    assert asked["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "equal"
+    code, acted = _decided_as(asked, "session")
+    assert code == int(ExitCode.OK), acted
+    assert hearts._colour_of(cfg, "Owned") == PINK_ID
+    # Placed by hand from the month and hearted again: one membership, skipped.
+    _mark_removed(cfg, _source_id, row)
+    hearts.hearts_swept(cfg, {"Owned": NOV})
+    code, skipped = drive([*LAND, "--rehearse", "--if-required"])
+    assert code == int(ExitCode.OK), skipped
+    assert skipped["data"]["totals"]["rehearsal"]["verdict"] == "skipped"
+
+
+def test_owned_hearts_classified_adds_only_whose_commit_rewrites_a_row_are_refused(
+    cfg, silence, monkeypatch
+):
+    folder_id, _source_id = hearts._home(cfg)
+    row = _owned(cfg, silence, "Owned")
+    other = _owned(cfg, silence, "Other")
+    _pink(cfg, row)
+    _month(cfg, folder_id)
+    hearts.hearts_swept(cfg, {"Owned": NOV})
+    real = backfill.apply
+
+    def rewriting(cfg, db, approved, **kwargs):
+        # A defect the classification cannot see: a row that was there rewritten.
+        db.get_content(ID=other).Commnt = "rewritten"
+        return real(cfg, db, approved, **kwargs)
+
+    monkeypatch.setattr(backfill, "apply", rewriting)
+    code, refused = _decided_as(_asked_owned(), "session")
+    assert code != int(ExitCode.OK), refused
+    assert refused["cause"]["reason"] == "adds-only-violated"
+    assert hearts._favorites(cfg, folder_id) == {SOURCE: [], "2026-11": []}
+    assert _query(cfg, "SELECT Commnt FROM djmdContent WHERE ID = ?", other) != [("rewritten",)]

@@ -286,12 +286,14 @@ def test_an_app_answer_on_owned_hearts_alone_is_refused_and_places_nothing(nativ
 # The pass's choice to rehearse
 
 
-def test_sync_land_rehearses_a_staged_native_landing_only(native_library, tmp_path):
+def test_sync_land_rehearses_every_native_landing_and_the_owned_hearts_alone(
+        native_library, tmp_path):
     cfg, _root = native_library
     empty = tmp_path / "empty"
     empty.mkdir()
-    assert "holds no file a landing takes" in sync_land._unrehearsed(cfg, empty)
-    assert "holds no file a landing takes" in sync_land._unrehearsed(cfg, tmp_path / "absent")
+    # The owned hearts alone are rehearsed on a copy of their own (U1093).
+    assert sync_land._unrehearsed(cfg, empty) is None
+    assert sync_land._unrehearsed(cfg, tmp_path / "absent") is None
     full = tmp_path / "full"
     full.mkdir()
     (full / "One.flac").write_bytes(b"x")

@@ -1169,25 +1169,9 @@ def _keep(
 # ---------------------------------------------------------------------------
 
 
-def _unrehearsed(cfg: config.Config, folder: Path) -> str | None:
-    """Why the landing over ``folder`` is not rehearsed, or None when it is.
-
-    Not when the folder holds no file a landing takes, since the landing then
-    places the pass's owned hearts alone, which ``--rehearse`` refuses; not
-    on the xml bridge, where a landing writes no database. A medium that
-    cannot be read is rehearsed, so the rehearsal names it.
-    """
-    from cratekit.intake import ingest, landing  # noqa: PLC0415 - the landing's own reading
-
-    if not folder.is_dir() or not landing.listing(folder):
-        return f"{folder} holds no file a landing takes"
-    try:
-        native = ingest.intake_medium(cfg).native
-    except CratekitError:
-        return None
-    if not native:
-        return "the intake tree is on the xml bridge, where a landing writes no database"
-    return None
+#: Why the landing over a folder is not rehearsed, or None when it is (U1093),
+#: the one reading every pass shares.
+_unrehearsed = tail.unrehearsed
 
 
 # ---------------------------------------------------------------------------

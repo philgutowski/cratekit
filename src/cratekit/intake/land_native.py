@@ -26,6 +26,7 @@ from cratekit.intake import (
     landing,
     native,
     rehearsal_rule,
+    rehearsal_verbs,
     set_playlist,
     shelve,
 )
@@ -1099,16 +1100,20 @@ def ask_then_write(
         rb_writer.close_db(db)
 
 
-def _place_owned(
-    ctx, cfg: config.Config, spec, *, declared, owned: tuple[account_playlists.HeartRow, ...],
-    empty: dict,
-) -> Envelope:
-    """The pass's owned hearts All Favorites lacks, placed when no file was downloaded (U146).
+#: The owned hearts alone on the rehearsal rule (U1093): their own verb, so a
+#: proof of the landing never stands for them, nor theirs for the landing.
+OWNED_VERB = rehearsal_verbs.Verb(
+    name="intake land, owned hearts",
+    rehearse="crate intake land over the same folder and pass with --rehearse",
+)
 
-    THE LANDING'S GATE AND THE BACKFILL'S WRITER. Asked first of a read handle,
-    so a pass whose hearts are all placed opens nothing to write and ends
-    NO_OP; otherwise in :func:`ask_then_write`'s order. A library with no All
-    Favorites, or two, is not a refusal: the pass ends NO_OP and says why.
+
+def _owned_plan(ctx, cfg: config.Config, *, declared, owned, empty: dict):
+    """The owned hearts planned on a read handle: ``(source, plan)``, or the envelope that ends the run.
+
+    A library with no All Favorites, or two, is not a refusal: the pass ends
+    NO_OP and says why; a pass whose hearts are all placed opens nothing to
+    write and ends NO_OP.
     """
     from cratekit.favorites import backfill, placement  # noqa: PLC0415 - favorites is toggleable
 
@@ -1137,25 +1142,67 @@ def _place_owned(
         rb_writer.close_db(db)
     if not first.writes:
         return ctx.envelope(data=empty, outcome=Outcome.NO_OP)
+    return source, first
+
+
+def owned_requirement(cfg: config.Config, planned) -> rehearsal_rule.Requirement:
+    """Whether the owned hearts' plan must be rehearsed before its apply (U1093)."""
+    return rehearsal_verbs.requirement(OWNED_VERB, classify_owned(planned), cfg)
+
+
+def _place_owned(
+    ctx, cfg: config.Config, spec, *, declared, owned: tuple[account_playlists.HeartRow, ...],
+    empty: dict,
+) -> Envelope:
+    """The pass's owned hearts All Favorites lacks, placed when no file was downloaded (U146).
+
+    THE LANDING'S GATE AND THE BACKFILL'S WRITER. Asked first of a read handle,
+    so a pass whose hearts are all placed opens nothing to write and ends
+    NO_OP; otherwise in :func:`ask_then_write`'s order. ON THE REHEARSAL RULE
+    (U1093): the gate shows what the plan adds and changes and its verdict, an
+    apply the rule requires a rehearsal for is refused without an equal one,
+    and the handle is marked adds only when the plan is.
+    """
+    from cratekit.favorites import backfill  # noqa: PLC0415 - favorites is toggleable
+
+    first = _owned_plan(ctx, cfg, declared=declared, owned=owned, empty=empty)
+    if not isinstance(first, tuple):
+        return first
+    source, _planned = first
+
+    def judged(planned: backfill.BackfillPlan) -> tuple[rehearsal_rule.Requirement, dict]:
+        needed = owned_requirement(cfg, planned)
+        digest = backfill.payload(planned, cfg)["digest"]
+        return needed, rehearsal_verbs.verdict(OWNED_VERB, digest, needed)
+
+    def shown(planned: backfill.BackfillPlan) -> dict[str, Any]:
+        return {**backfill.landing_facts(planned), **rehearsal_verbs.facts(*judged(planned))}
 
     def written(db, approved: backfill.BackfillPlan) -> backfill.Backfilled:
-        # THE OWNED HEARTS ARE NEVER REHEARSED, so the app's answer meets no
-        # rehearsal to read and is refused before the write (U964).
-        if ctx.gate.answered_by_app(spec.name):
+        needed, found = judged(approved)
+        actor = approving_actor(ctx, spec)
+        # THE APP APPLIES ONLY OVER AN EQUAL REHEARSAL OR A SKIPPED ONE (U964,
+        # U1093), and any answer only over one the rule requires.
+        if ctx.gate.answered_by_app(spec.name) and found["verdict"] not in (
+            rehearsal_verbs.APP_MAY_APPLY
+        ):
             raise refuse_app_apply(
-                spec.name,
-                no_rehearsal(backfill.payload(approved, cfg)["digest"]),
-                "the pass's owned hearts are placed with no file landed, which no "
-                "rehearsal covers",
-                actor=approving_actor(ctx, spec),
+                spec.name, found,
+                "the pass's owned hearts are placed with no file landed, and no equal "
+                "rehearsal of them was kept",
+                actor=actor,
             )
-        return backfill.apply(
-            cfg, db, approved, source=source, analysis_roots=analysis_store.watch_roots(cfg)
-        )
+        rehearsal_verbs.assert_may_apply(OWNED_VERB, spec.name, found, needed, actor=actor)
+        with rb_writer.adds_only(db, needed.classified.adds_only):
+            done = backfill.apply(
+                cfg, db, approved, source=source, analysis_roots=analysis_store.watch_roots(cfg)
+            )
+        rehearsal_verbs.prove(OWNED_VERB, ctx.run.run_id, found, needed)
+        return done
 
     payload, done = ask_then_write(
         ctx, cfg, spec, plan=lambda db: backfill.plan_owned(cfg, db, source=source, rows=owned),
-        payload=lambda planned: backfill.payload(planned, cfg), shown=backfill.landing_facts,
+        payload=lambda planned: backfill.payload(planned, cfg), shown=shown,
         write=written,
     )
     if done is None:
@@ -1169,6 +1216,43 @@ def _place_owned(
     )
     warnings = [_note(FAVORITES_PLACED, said), *_colour_notes(placed)]
     return ctx.envelope(data={**payload, "totals": totals}, warnings=warnings)
+
+
+def rehearse_owned(
+    ctx, cfg: config.Config, *, declared, owned: tuple[account_playlists.HeartRow, ...],
+    empty: dict, if_required: bool,
+) -> Envelope:
+    """The owned hearts alone rehearsed on a copy, or skipped when the rule requires none (U1093).
+
+    Planned on a read handle, as the live run plans them, then written on a
+    copy in a scratch area under the same adds only mark, read back, checked,
+    and recorded by digest, so the live run's gate reads ``equal``.
+    """
+    from cratekit.favorites import backfill  # noqa: PLC0415 - favorites is toggleable
+
+    first = _owned_plan(ctx, cfg, declared=declared, owned=owned, empty=empty)
+    if not isinstance(first, tuple):
+        return first
+    source, planned = first
+    payload = backfill.payload(planned, cfg)
+    needed = owned_requirement(cfg, planned)
+    if if_required and not needed.required:
+        said = rehearsal_verbs.skipped(payload["digest"], needed)
+        return ctx.envelope(data={**payload, "totals": {**payload["totals"], "rehearsal": said}})
+
+    def write(area_cfg: config.Config, db: Any) -> dict[str, Any]:
+        done = backfill.apply(
+            area_cfg, db, planned, source=source,
+            analysis_roots=analysis_store.watch_roots(area_cfg),
+        )
+        backfill.assert_read_back(done)
+        return {"hearts placed": done.placed.added, "colours": done.placed.colour_writes}
+
+    facts = rehearsal_verbs.rehearse(
+        cfg, ctx.run.run_id, OWNED_VERB, digest=payload["digest"],
+        plan=[str(item) for item in payload["items"]], needed=needed, write=write,
+    )
+    return ctx.envelope(data={**payload, "totals": {**payload["totals"], "rehearsal": facts}})
 
 
 # The rehearsal rule's classification (U1092)
@@ -1214,3 +1298,26 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
                 for month in hearts.creates
             )
     return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))
+
+
+def classify_owned(planned) -> rehearsal_rule.Classified:
+    """The owned hearts' plan split into adds and changes, as the landing reads its hearts (U1093).
+
+    Adds: each membership in All Favorites or its month. Changes: a colour put
+    on a row that existed before the run (Pink on an owned row with none, and a
+    favourite colour moved by whose favourite it is), and a month playlist made
+    among the months already there, which renumbers their order.
+    """
+    shown = planned.placements
+    changed = [f"the owned row {one} takes the Pink colour" for one in shown.to_colour]
+    changed.extend(
+        f"the owned row {content_id} takes the colour {name}"
+        for content_id, _colour, name in shown.moves
+    )
+    if shown.home.present:
+        changed.extend(
+            f"the month playlist {month!r} is made among the months already there, "
+            f"which renumbers their order"
+            for month in shown.creates
+        )
+    return rehearsal_rule.Classified(adds=shown.adds, changes=len(changed), changed=tuple(changed))
