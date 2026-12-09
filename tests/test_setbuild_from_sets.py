@@ -37,12 +37,12 @@ from tests.cli_drive import drive, drive_human
 from tests.label_fakes import FakeCatalogue, catalogue_factory
 from tests.test_intake_missing_search import Hit
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
+from tests.test_outbound_workers import _asked
+from tests.test_outbound_workers import bind as bind_account
 from tests.test_setbuilder_cli import configured as configured  # noqa: PLC0414 - fixture
 from tests.test_setbuilder_cli import library as library  # noqa: PLC0414 - fixture
 from tests.test_setbuilder_cli import place as place  # noqa: PLC0414 - fixture
 from tests.test_setbuilder_cli import silence as silence  # noqa: PLC0414 - fixture
-from tests.test_outbound_workers import _asked
-from tests.test_outbound_workers import bind as bind_account
 
 FIXTURES = Path(__file__).parent / "fixtures" / "setbuild_sets"
 GATE = "setbuild.from_sets.confirm"
@@ -307,12 +307,13 @@ def world(installed, monkeypatch):
     return SimpleNamespace(cfg=installed, catalogue=fake, account=held, pages=pages)
 
 
-def own(cfg, artist: str, title: str, tmp_path: Path) -> None:
+def own(cfg, artist: str, title: str, tmp_path: Path, key: str | None = None) -> Path:
     """One tagged file in the library, so the match calls the track owned."""
     folder = Path(cfg.library.root) / cfg.library.music_dir
     path = folder / f"{artist} - {title}.flac"
     path.write_bytes(synth_container(tmp_path, ".flac").read_bytes())
-    assert tags.write_tags(path, {"title": title, "artist": artist})
+    assert tags.write_tags(path, {"title": title, "artist": artist, "initialkey": key})
+    return path
 
 
 ARGV = ["setbuild", "--from-sets", "--unowned", LABEL]
@@ -462,3 +463,26 @@ def test_the_verb_stays_read_only_without_from_sets():
     entry = registry.entry("setbuild")
     assert entry.destructive is False
     assert [gate.name for gate in entry.gates] == [GATE]
+
+
+def test_an_owned_anchor_named_or_by_path_reads_the_same_sets(world, tmp_path):
+    path = own(world.cfg, *ANCHOR, tmp_path, key="8A")
+    for anchor in (["--named", LABEL], [str(path)]):
+        refused = _asked(["setbuild", "--from-sets", *anchor])
+        totals = refused["cause"]["detail"]
+        assert totals["gate"] == GATE
+        said = json.dumps(refused)
+        assert "Kestrel" in said and "Sable" in said, anchor
+
+
+def test_a_named_version_is_asked_for_as_named_never_as_the_extended_mix(world):
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "Copper Sky</span>", "Copper Sky (Dub)</span>"
+    )
+    world.catalogue.searches[("Fennel", "Copper Sky Dub")] = [
+        Hit("t-fennel-dub", "Fennel", "Copper Sky", version="Dub")
+    ]
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    assert "t-fennel-dub" in world.account.playlists["pl-1"]
+    assert "t-fennel-ext" not in world.account.playlists["pl-1"]
