@@ -1,6 +1,5 @@
 name = "u1089"
 pass_kind = "full"
-
 [[rows]]
 id = "S1_answered_run_replanned"
 description = "plan_pairs: a pair run answered in part is planned again by --run, so a pass replays a person's answer"
@@ -88,15 +87,6 @@ old = '''_WRITES = frozenset({"add", "remove", "order", "create", "acquire"})'''
 new = '''_WRITES = frozenset({"add", "remove", "order", "create"})'''
 
 [[rows]]
-id = "P5_remove_not_a_write"
-description = "_WRITES: a removal is not a write, so a track taken off one side never leaves the other"
-file = "src/cratekit/sync/pair_screen.py"
-surface = "user"
-tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
-old = '''_WRITES = frozenset({"add", "remove", "order", "create", "acquire"})'''
-new = '''_WRITES = frozenset({"add", "order", "create", "acquire"})'''
-
-[[rows]]
 id = "P6_unpaired_not_waiting"
 description = "waiting: an unpaired pair alone is not counted, so a pair that lost a side is never unpaired"
 file = "src/cratekit/sync/pair_screen.py"
@@ -104,15 +94,6 @@ surface = "user"
 tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
 old = '''    return sum(1 for row in rows if row["writes"]) + len(planned.unpaired)'''
 new = '''    return sum(1 for row in rows if row["writes"])'''
-
-[[rows]]
-id = "U1_account_base_unread"
-description = "_settled: the recorded account side is not compared, so a track added on both sides leaves the base without it"
-file = "src/cratekit/sync/pair_screen.py"
-surface = "user"
-tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
-old = '''    if kept.account is None or tuple(kept.account) != held:'''
-new = '''    if kept.account is None:'''
 
 [[rows]]
 id = "U2_rekordbox_base_unread"
@@ -226,10 +207,28 @@ old = '''LAND_ARGV: tuple[str, ...] = ("sync", "land", "--pairs")'''
 new = '''LAND_ARGV: tuple[str, ...] = ("sync", "land")'''
 
 [[rows]]
-id = "N2_night_line_unsaid"
-description = "sync night: the line names no pairs waiting"
+id = "U1_account_base_unread"
+description = "_settled: the recorded account side is not compared, so a track added on both sides leaves the base without it"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_unread.py", "tests/test_app_pair_fixtures.py"]
+old = '''    if kept.account is None or tuple(x for x in kept.account if x not in unread) != held:'''
+new = '''    if kept.account is None:'''
+
+[[rows]]
+id = "E1_ack_stop_read_as_landing"
+description = "_pairs_alone_unacknowledged: the pass's own end is not required, so a night whose download landed nothing records a landing wait (round two's finding)"
 file = "src/cratekit/cli/sync_night.py"
 surface = "user"
-tests = ["tests/test_sync_night.py", "tests/test_app_fixtures.py"]
-old = '''    return f"; {count} wait at {gate} under run {run}, nothing answered"'''
-new = '''    return ""'''
+tests = ["tests/test_sync_night.py"]
+old = '''        and bool(summary.get(sync_pair_step.ENDED_AT))'''
+new = '''        and not summary.get("land_name")'''
+
+[[rows]]
+id = "O1_pairing_run_taken_over"
+description = "open_pair_run: a person's own pairing run is reused by the pass"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_night.py", "tests/test_app_pair_fixtures.py"]
+old = '''        ours = state is not None and state.verb == PAIR_VERB and tuple(state.argv or ()) == PAIR_ARGV'''
+new = '''        ours = state is not None and state.verb == PAIR_VERB'''

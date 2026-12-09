@@ -255,9 +255,9 @@ A night's pass and the menu bar app's Sync plan this step too (`crate sync
 land --pairs`) and stop at its gates answering neither: `data.summary.pairs`
 (a night's record keeps `pairs_waiting`, `pair_run` and `pair_gate`) names
 the run that waits. Plan this step afresh as above, then answer `skip` on
-each gate of that older run (`crate run decide RUN GATE skip --actor
-session`), which writes nothing, so no stale approval is left waiting; skip
-this when Phillip already finished it in the app's approval window.
+the gate that older run waits at (`pair_gate`: `crate run decide RUN GATE
+skip --actor session`), which writes nothing and leaves it waiting no more;
+skip this when Phillip already finished it in the app's approval window.
 
 ## 5. The account's tail: every finished pass marked, then filed
 

@@ -1067,8 +1067,9 @@ unattended run needs, each a refusal before any provider call:
 - It plans the paired playlists after the pass, as `sync land --pairs`
   does (U1089), and stops at their gates answering neither: the line, the
   record (`pairs_waiting`, `pair_run`, `pair_gate`, `pair_state`) and
-  `--last` name the pairs waiting and the run to answer. A pair run already
-  waiting with no answer is planned afresh under the same run, its old plan
+  `--last` name the pairs waiting and the run to answer. A run of every pair
+  already waiting with no answer (never a person's own pairing of one
+  playlist) is planned afresh under the same run, its old plan
   let go, so the next firing never stacks a second and its screen is the
   lists as they stand; planned with nothing to write, it waits no more. One
   answered in part is left as it is and named. The landing's gate is
