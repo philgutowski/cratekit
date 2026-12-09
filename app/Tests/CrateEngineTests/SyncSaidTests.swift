@@ -86,7 +86,8 @@ final class SyncSaidTests: XCTestCase {
     }
 
     func testEveryStepHasAPlainWord() {
-        XCTAssertEqual(SyncWords.steps.count, 12)
+        // sync_land.PAIRED_STEPS: the twelve, then the pair step (U1089).
+        XCTAssertEqual(SyncWords.steps.count, 13)
         for (_, word) in SyncWords.steps { Self.assertPlain(word) }
     }
 
@@ -168,7 +169,7 @@ final class SyncSaidTests: XCTestCase {
             object["warnings"] = [["code": "sync-land-intake-left-open", "message": "1 open intake job(s) outside this pass: id-1"]]
         }
         let ending = SyncEnding(result)
-        guard case .nothingToLand(_, let warnings) = ending else { return XCTFail("\(ending)") }
+        guard case .nothingToLand(_, let warnings, _) = ending else { return XCTFail("\(ending)") }
         XCTAssertEqual(warnings.count, 2)
         XCTAssertEqual(ending.lastWords, "nothing landed, 2 warnings")
         XCTAssertEqual(SyncWatch.notice(ending).title, "Cratekit: sync finished, nothing landed")
@@ -295,7 +296,7 @@ final class SyncSaidTests: XCTestCase {
         var watch = SyncWatch()
         _ = watch.read(try Self.glance(), sync: .idle)
         let gate = try Self.ending("sync_land_gate")
-        guard case .atGate(_, let run, _, _) = gate else { return XCTFail("\(gate)") }
+        guard case .atGate(_, let run, _, _, _) = gate else { return XCTFail("\(gate)") }
         let steps = watch.read(try Self.glance(gates: [Self.landing(run)]),
                                sync: SyncSeen(running: false, ended: 1, ending: gate))
         XCTAssertEqual(steps.count, 1, "\(steps)")
@@ -306,7 +307,7 @@ final class SyncSaidTests: XCTestCase {
 
     func testTheLandingSeenBeforeOrAfterTheEndingIsSaidOnceByThePass() throws {
         let gate = try Self.ending("sync_land_gate")
-        guard case .atGate(_, let run, _, _) = gate else { return XCTFail("\(gate)") }
+        guard case .atGate(_, let run, _, _, _) = gate else { return XCTFail("\(gate)") }
         let ended = SyncSeen(running: false, ended: 1, ending: gate)
         // Read while the pass still ran: an approval notice, which the pass's replaces.
         var early = SyncWatch()
