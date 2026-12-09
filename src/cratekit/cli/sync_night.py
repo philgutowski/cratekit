@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from cratekit.cli import gates, registry, tail
+from cratekit.cli import gates, registry, sync_pair_step, tail
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.core import (
     config,
@@ -51,7 +51,7 @@ _ORIGIN = ("cli.sync_night",)
 
 #: This verb's name, and the words it runs the pass with.
 VERB = "sync.night"
-LAND_ARGV: tuple[str, ...] = ("sync", "land")
+LAND_ARGV: tuple[str, ...] = ("sync", "land", "--pairs")
 PASS_RUN_FLAG = "--pass-run"
 
 #: The declared state entry the last firing's record is kept in, and its schema.
@@ -202,6 +202,12 @@ class _Firing:
             "land_name": None,
             "downloaded": None,
             "download_refused": [],
+            # U1089. The pass's pair step: the pairs waiting at a pair gate,
+            # its run and gate, and its state; None when it planned no pairs.
+            "pairs_waiting": None,
+            "pair_run": None,
+            "pair_gate": None,
+            "pair_state": None,
             "leftovers": None,
             "leftovers_log": None,
             "reason": None,
@@ -577,10 +583,51 @@ def _pass_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
             for row in summary.get("download_refused") or ()
             if isinstance(row, dict)
         ],
+        **_pair_fields(summary),
         # The tracks the pass left behind and the log that names them (U1088).
         "leftovers": leftovers if isinstance(leftovers, int) else None,
         "leftovers_log": summary.get("leftovers_log") or None,
     }
+
+
+def _pair_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """The pass's pair step as the record keeps it (U1089), each None when it planned none."""
+    pairs = summary.get(sync_pair_step.SUMMARY_KEY)
+    if not isinstance(pairs, Mapping):
+        return {"pairs_waiting": None, "pair_run": None, "pair_gate": None, "pair_state": None}
+    waiting = pairs.get("waiting")
+    return {
+        "pairs_waiting": waiting if isinstance(waiting, int) else None,
+        "pair_run": pairs.get("run") or None,
+        "pair_gate": pairs.get("gate") or None,
+        "pair_state": pairs.get("state") or None,
+    }
+
+
+def _pairs_alone_unacknowledged(summary: Mapping[str, Any]) -> bool:
+    """Whether the pass stopped at the acknowledgment for its pairs alone, nothing staged (U1089)."""
+    pairs = summary.get(sync_pair_step.SUMMARY_KEY)
+    return (
+        summary.get("stopped_at") == tail.ACK_STOP
+        and isinstance(pairs, Mapping)
+        and sync_pair_step.needs_acknowledgment(pairs)
+        # The pass's own end, kept only when nothing landed before the pairs stopped it.
+        and bool(summary.get(sync_pair_step.ENDED_AT))
+    )
+
+
+def _pair_words(firing: _Firing) -> str:
+    """The line's clause for pairs waiting at a pair gate, empty when none waits (U1089)."""
+    run, gate = firing.fields.get("pair_run"), firing.fields.get("pair_gate")
+    if firing.fields.get("pair_state") == sync_pair_step.PAIRS_UNPLANNED:
+        return "; the playlist pairs were not planned, the pass's pair row says why"
+    if not run or not gate:
+        return ""
+    if firing.fields.get("pair_state") == sync_pair_step.PAIRS_ANSWERED:
+        return f"; the playlist pairs wait at {gate} under run {run}, answered in part"
+    waiting = firing.fields.get("pairs_waiting")
+    count = f"{waiting} playlist pair(s)" if isinstance(waiting, int) else "the playlist pairs"
+    return f"; {count} wait at {gate} under run {run}, nothing answered"
 
 
 def _pending_steps(envelope: Mapping[str, Any]) -> tuple[str, ...]:
@@ -804,6 +851,7 @@ def _ended(
         spend += f"; {len(refused)} track(s) refused by the download: " + ", ".join(
             f"{row['item_id']} ({row['reason']})" for row in refused
         )
+    spend += _pair_words(firing)
     head = firing.head
     if continued:
         head += f", continuing pass {continued}"
@@ -811,6 +859,11 @@ def _ended(
         dict(w) for w in envelope.get("warnings") or () if isinstance(w, dict) and w.get("code")
     ]
     outcome = envelope.get("outcome")
+    if outcome == str(Outcome.PENDING) and _pairs_alone_unacknowledged(summary):
+        # U1089. Nothing to land, the pairs wanting the acknowledgment the night
+        # never mints: said on the line, never a wait the next firing owes.
+        outcome = str(Outcome.NO_OP)
+        code = int(ExitCode.OK)
     if outcome == str(Outcome.PENDING):
         stopped = str(summary.get("stopped_at") or "")
         steps = _pending_steps(envelope)
@@ -855,9 +908,16 @@ def _ended(
             pending=pending, warnings=_with(warnings, trouble), child=summary,
         )
     if code == int(ExitCode.OK) and outcome in (str(Outcome.OK), str(Outcome.NO_OP)):
-        stopped = summary.get("stopped_at")
+        stopped = summary.get(sync_pair_step.ENDED_AT) or summary.get("stopped_at")
         line = f"{head}: nothing new to land (the pass ended at its {stopped} step); {spend}"
-        record = firing.record(NOTHING, line, gate=None)
+        pair_run = firing.fields.get("pair_run")
+        then = (
+            f"answer the pair run {pair_run}: the crate-sync skill's pair step, or Approve it "
+            f"in the menu bar app's approval window"
+            if pair_run
+            else None
+        )
+        record = firing.record(NOTHING, line, gate=None, next=then)
         trouble = _write_status(record)
         return _envelope(
             ctx, firing, record, outcome=Outcome.NO_OP, warnings=_with(warnings, trouble),

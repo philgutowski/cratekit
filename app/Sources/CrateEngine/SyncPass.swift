@@ -9,9 +9,10 @@ public let nightWaitingAtAcknowledgment = "waiting-at-acknowledgment"
 public let backupDueSeconds = 5 * 24 * 60 * 60
 
 /// The call a pass is (U967): the one verb a person would type, with the
-/// pass to continue when one is named.
+/// pass to continue when one is named. `--pairs` plans the paired playlists
+/// last and stops at their gates, answering neither (U1089).
 public enum SyncCall {
-    public static let verb = ["--progress", "json", "sync", "land"]
+    public static let verb = ["--progress", "json", "sync", "land", "--pairs"]
 
     public static func call(passRun: String?) -> VerbCall {
         // The timeout is not read: a pass runs as long as its downloads do.
@@ -91,18 +92,93 @@ public enum SyncAvailability: Equatable, Sendable {
     }
 }
 
+/// The pass's pair step (U1089), read off `data.summary.pairs`: how many
+/// paired playlists wait at the pair gates, under which run, and each twin
+/// whose missing tracks stay held. Nil on a pass that planned no pairs.
+public struct SyncPairs: Equatable, Sendable {
+    /// `sync_land.PAIRS_WAITING`: a pair gate waits, `run` at `gate`.
+    public static let waitingState = "waiting"
+    /// `sync_land.PAIRS_ANSWERED`: an earlier pair run waits answered in part.
+    public static let answeredState = "answered-in-part"
+    /// `sync_land.PAIRS_SAME`: every pair is already the same list.
+    public static let sameState = "same"
+    /// `sync_land.PAIRS_UNPLANNED`: the pairs were not planned, `message` says why.
+    public static let unplannedState = "not-planned"
+
+    public let state: String
+    /// The pairs with something to write, nil when not counted.
+    public let waiting: Int?
+    public let run: String?
+    public let gate: String?
+    /// Each twin holding tracks for your choice, as `name: count`.
+    public let held: [String]
+    public let message: String
+
+    public init(state: String, waiting: Int?, run: String?, gate: String?, held: [String] = [], message: String = "") {
+        self.state = state
+        self.waiting = waiting
+        self.run = run
+        self.gate = gate
+        self.held = held
+        self.message = message
+    }
+
+    /// The pair step a pass's summary carries, nil when it carries none.
+    public static func of(_ summary: JSONValue?) -> SyncPairs? {
+        guard let pairs = summary?["pairs"], let state = pairs["state"]?.stringValue else { return nil }
+        let held = (pairs["on_hold"]?.arrayValue ?? []).compactMap { entry -> String? in
+            guard let name = entry["pair"]?.stringValue else { return nil }
+            return "\(name): \(entry["count"].map(GateScreen.text) ?? "some")"
+        }
+        return SyncPairs(
+            state: state, waiting: pairs["waiting"]?.numberValue.map { Int($0) },
+            run: pairs["run"]?.stringValue, gate: pairs["gate"]?.stringValue,
+            held: held, message: pairs["message"]?.stringValue ?? "")
+    }
+
+    /// Whether a person's answer is waiting: a pair gate, or a run answered in part.
+    public var waitsForYou: Bool {
+        (state == Self.waitingState || state == Self.answeredState) && run != nil
+    }
+
+    /// The pairs waiting in a plain sentence, nil when none waits.
+    public var sentence: String? {
+        guard waitsForYou else { return nil }
+        guard let count = waiting else { return "Playlist pairs wait for your approval." }
+        return count == 1
+            ? "1 playlist pair waits for your approval."
+            : "\(count) playlist pairs wait for your approval."
+    }
+
+    /// The step a pair stop asks, nil when none waits.
+    public var step: String? {
+        waitsForYou ? "Open the playlist pairs approval to read what changes and approve it." : nil
+    }
+
+    /// The pair step's lines for Details.
+    public var lines: [MenuLine] {
+        var made: [MenuLine] = []
+        if !message.isEmpty { made.append(MenuLine(.item, "pairs: \(message)")) }
+        if let run, let gate { made.append(MenuLine(.item, "pair run \(run) waits on \(gate)")) }
+        made += held.map { MenuLine(.item, "held for your choice, not queued: \($0)") }
+        return made
+    }
+}
+
 /// Where a pass stopped, read off its envelope by `data.summary.stopped_at`
 /// and its exit code. Every case is a message the menu shows.
 public enum SyncEnding: Equatable, Sendable {
     /// Stopped at the landing's gate, the run waiting there; the rehearsal's
     /// verdict when the summary names one, and the steps that answer it.
-    case atGate(gate: String, run: String, rehearsal: String?, steps: [String])
+    /// `pairs` is the pass's pair step, when it planned one (U1089).
+    case atGate(gate: String, run: String, rehearsal: String?, steps: [String], pairs: SyncPairs? = nil)
     /// Stopped at the backup acknowledgment the landing reads, the pass to
     /// continue once it is minted, and the steps that say how.
     case atAcknowledgment(summary: String, steps: [String], passRun: String?)
     /// Ended with nothing to land, at the step named, with each failing or
-    /// warning check row and each warning the envelope carried (R-2380).
-    case nothingToLand(step: String?, warnings: [String] = [])
+    /// warning check row and each warning the envelope carried (R-2380),
+    /// and the pass's pair step, when it planned one (U1089).
+    case nothingToLand(step: String?, warnings: [String] = [], pairs: SyncPairs? = nil)
     /// Several earlier passes hold open jobs; each is named.
     case openPasses([String])
     /// Stopped for a person at another step, another step's gate among them,
@@ -145,6 +221,14 @@ public enum SyncEnding: Equatable, Sendable {
         }
     }
 
+    /// The pass's pair step, nil when it planned none (U1089).
+    public var pairs: SyncPairs? {
+        switch self {
+        case .atGate(_, _, _, _, let pairs), .nothingToLand(_, _, let pairs): return pairs
+        default: return nil
+        }
+    }
+
     /// The pass's summary: in `data`, or under a refusal's `detail.sync_land`.
     static func summary(_ envelope: Envelope) -> JSONValue? {
         envelope.cause?.detail["sync_land"]?["summary"] ?? envelope.data["summary"]
@@ -171,7 +255,7 @@ public enum SyncEnding: Equatable, Sendable {
                 return .atGate(
                     gate: landingGate, run: run,
                     rehearsal: summary?["rehearsal"]?["verdict"]?.stringValue,
-                    steps: pending.steps)
+                    steps: pending.steps, pairs: SyncPairs.of(summary))
             }
             if stoppedAt == acknowledgmentStop {
                 return .atAcknowledgment(summary: pending.summary, steps: pending.steps, passRun: passRun)
@@ -183,7 +267,7 @@ public enum SyncEnding: Equatable, Sendable {
                 stoppedAt: stoppedAt, summary: pending.summary, steps: pending.steps, passRun: passRun)
         }
         if envelope.outcome.succeeded && status == 0 && envelope.cause == nil {
-            return .nothingToLand(step: stoppedAt, warnings: warned(envelope))
+            return .nothingToLand(step: stoppedAt, warnings: warned(envelope), pairs: SyncPairs.of(summary))
         }
         if let cause = envelope.cause, !envelope.outcome.succeeded {
             var steps = cause.remediation.steps
@@ -238,23 +322,23 @@ public enum SyncEnding: Equatable, Sendable {
     /// points at the glance, which shows it.
     public var lines: [MenuLine] {
         switch self {
-        case .atGate(let gate, let run, let rehearsal, let steps):
+        case .atGate(let gate, let run, let rehearsal, let steps, let pairs):
             var made = [
                 MenuLine(.heading, "Sync stopped at the landing gate"),
                 MenuLine(.item, "run \(run) waits on \(gate)"),
             ]
             if let rehearsal { made.append(MenuLine(.item, "the rehearsal's verdict: \(rehearsal)")) }
-            return made + steps.map { MenuLine(.item, $0) }
+            return made + steps.map { MenuLine(.item, $0) } + (pairs?.lines ?? [])
         case .atAcknowledgment(let summary, let steps, _):
             return [
                 MenuLine(.heading, "Sync stopped at the backup acknowledgment"),
                 MenuLine(.item, summary),
             ] + steps.map { MenuLine(.item, $0) }
-        case .nothingToLand(let step, let warnings):
+        case .nothingToLand(let step, let warnings, let pairs):
             return [
                 MenuLine(.heading, "Sync found nothing to land"),
                 MenuLine(.item, "the pass ended at its \(step ?? "last") step"),
-            ] + warnings.map { MenuLine(.problem, $0) }
+            ] + warnings.map { MenuLine(.problem, $0) } + (pairs?.lines ?? [])
         case .openPasses(let runs):
             return [MenuLine(.heading, "Sync stopped: several earlier passes are open")]
                 + runs.map { MenuLine(.item, "pass \($0)") }
