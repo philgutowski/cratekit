@@ -443,6 +443,10 @@ class NativePlan:
     filing: tuple[Any, ...] | None = None
     #: The custom playlist twins written in the same commit (U149).
     twins: tuple[Any, ...] = ()
+    #: Each membership already held that the commit's closing up (U958) would
+    #: move, ``(playlist id, membership id, place now, place after)``, read from
+    #: SQL with the plan over every playlist there the landing adds to (R-2585).
+    gaps: tuple[tuple[str, str, int, int], ...] = ()
 
     def to_add(self) -> tuple[RowPlan, ...]:
         return tuple(row for row in self.rows if row.action == ADD)
@@ -600,6 +604,9 @@ def identity(plan: NativePlan) -> dict[str, Any]:
             },
         )
     analyze = {"analyze": plan.analyze_playlist_id} if plan.to_add() else {}
+    # THE GAPS ITS COMMIT CLOSES (R-2585), only when there are any.
+    if plan.gaps:
+        found["gaps"] = [list(one) for one in plan.gaps]
     filing = (
         {"filing": [one.identity() for one in plan.filing]} if plan.filing is not None else {}
     )
@@ -1332,13 +1339,22 @@ def _batch_playlist_row(db: Any, plan: NativePlan, anchor: Any) -> Any:
                 detail={"playlist": plan.batch_playlist_id, "name": plan.playlist},
             )
         return row
-    parent_id = str(anchor.ID)
+    found = batch_playlist_named(db, plan, str(anchor.ID))
+    return found if found is not None else db.create_playlist(plan.playlist, parent=anchor)
+
+
+def batch_playlist_named(db: Any, plan: NativePlan, parent_id: str) -> Any | None:
+    """The live INBOX playlist of the batch's name directly under ``parent_id``, or None.
+
+    THE ONE FIND, for the write and the plan's reading of the gaps its commit
+    closes (R-2585), so the two never name different playlists.
+    """
     for row in list(db.get_playlist(Name=plan.playlist)):
         if rb_writer.is_folder(row) or rb_writer.node_removed(row):
             continue
-        if str(getattr(row, "ParentID", "") or "") == parent_id:
+        if str(getattr(row, "ParentID", "") or "") == str(parent_id):
             return row
-    return db.create_playlist(plan.playlist, parent=anchor)
+    return None
 
 
 def _analyze_row(db: Any, plan: NativePlan, anchor: Any) -> Any:

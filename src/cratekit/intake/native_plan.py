@@ -38,7 +38,7 @@ from cratekit.intake.native import (
     RowPlan,
     Word,
 )
-from cratekit.write import metadata, metadata_cli, routing_pass, row_link, trees
+from cratekit.write import metadata, metadata_cli, numbers, routing_pass, row_link, trees
 
 if TYPE_CHECKING:
     from cratekit.favorites import colour as colour_mod
@@ -256,7 +256,70 @@ def plan_rows(
         twins=tuple(one for one in twins if one.account_id in written_for),
         analyze_playlist_id=str(found.ID) if found is not None else "",
     )
+    planned = replace(planned, gaps=gap_closing(db, planned))
     return replace(planned, digest=digest_of(native.identity(planned)))
+
+
+def added_to(db: Any, plan: NativePlan) -> tuple[str, ...]:
+    """Every playlist already there that ``plan``'s commit may add a membership to (R-2585).
+
+    Each found by the write's own find: the batch playlist, recorded or by
+    name under the root; Analyze when a row is added; All Favorites and every
+    month the hearts go to, under the folder or beside a source at the root;
+    the set's playlist, recorded or by name under its folder; each label year
+    playlist. An account playlist and a twin are always made, so they hold no
+    row yet. A WIDER NET COUNTS MORE, NEVER LESS: a playlist named here that
+    the write then leaves alone only asks a rehearsal it did not need.
+    """
+    found: list[Any] = []
+    if plan.batch_playlist_id:
+        found.append(plan.batch_playlist_id)
+    else:
+        named = native.batch_playlist_named(db, plan, plan.root_id)
+        found.append(named.ID if named is not None else "")
+    if plan.to_add() and plan.analyze_playlist_id:
+        found.append(plan.analyze_playlist_id)
+    found.extend(hearts_added_to(db, plan.favorites))
+    chosen = plan.set_playlist
+    if chosen is not None:
+        if chosen.playlist_id:
+            found.append(chosen.playlist_id)
+        elif chosen.folder_id:
+            row = set_playlist.named_playlist_found(db, chosen.name, chosen.folder_id)
+            found.append(row.ID if row is not None else "")
+    if plan.labels is not None:
+        found.extend(one.playlist_id for one in plan.labels.years)
+    return tuple(dict.fromkeys(str(one) for one in found if one))
+
+
+def hearts_added_to(db: Any, hearts: FavoritesPlan | None) -> tuple[str, ...]:
+    """All Favorites and every month already there that ``hearts`` are placed into (R-2585).
+
+    The month by the write's own find, under the folder or beside a source at
+    the root. Empty for no hearts, or a home the plan skipped. Shared with the
+    owned hearts alone, which place through the same home.
+    """
+    if hearts is None or hearts.skipped or not (hearts.items or hearts.owned):
+        return ()
+    from cratekit.favorites import placement  # noqa: PLC0415 - favorites is toggleable
+
+    found = [hearts.source_id]
+    for month in hearts.months:
+        row = placement.month_found(db, month, hearts.folder_id)
+        found.append(row.ID if row is not None else "")
+    return tuple(str(one) for one in found if one)
+
+
+def gap_closing(db: Any, plan: NativePlan) -> tuple[tuple[str, str, int, int], ...]:
+    """Each membership already held that ``plan``'s commit would renumber, read from SQL (R-2585).
+
+    The guarded commit closes up every playlist a membership joined, 1 to N,
+    its marked rows at 0 (U958). A row the landing appends goes past every
+    row there, so what moves of the rows already held is what the rule moves
+    of them alone (:func:`cratekit.write.numbers.held_moves`). Each is
+    ``(playlist id, membership id, place now, place after)``, sorted.
+    """
+    return numbers.held_moves(db, added_to(db, plan))
 
 
 def _vox_plan(

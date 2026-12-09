@@ -12,12 +12,13 @@ which re-exports every public name here.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
 
 from cratekit.core.rb_call_time import writer as _writer
 from cratekit.core.rb_changes import _columns_of, _table_of, pending_objects
+from cratekit.core.rb_tables import MEMBERSHIP_TABLE
 
 #: The attribute a marked handle carries, read by the guarded commit.
 ADDS_ONLY_MARK = "_cratekit_adds_only"
@@ -181,11 +182,55 @@ def assert_adds_only(
         statements=mark.statements,
     )
     if violations:
-        raise _writer()._unavailable(
-            "adds-only-violated",
-            "the plan was classified as adds only, so it was not rehearsed on a copy, "
-            "and this commit would change what the library already held; it was rolled "
-            "back and nothing was written, which is a defect in the classification, so "
-            "rehearse the write and report it:\n  - " + "\n  - ".join(violations),
-            detail={"violations": violations},
-        )
+        raise _refusal(violations)
+
+
+def gap_closing_violations(
+    planned: Mapping[str, tuple[str, int, int]], created: Iterable[str]
+) -> list[str]:
+    """Each membership the closing up moves that this run did not make (R-2585). PURE.
+
+    ``planned`` is :func:`cratekit.core.rb_writer.contiguous_positions`'s
+    answer, ``created`` the membership ids this run made. A row the run
+    appended may move, since it is the run's own; any other is a row of the
+    library renumbered, which an adds only write never does.
+    """
+    mine = {str(one) for one in created}
+    return [
+        f"closes the gaps of the playlist {playlist!r} by moving its membership {key!r}, "
+        f"which existed before this run, from place {before} to {after}"
+        for key, (playlist, before, after) in sorted(planned.items())
+        if str(key) not in mine
+    ]
+
+
+def assert_gap_closing_adds_only(
+    db: Any, mark: AddsOnly, planned: Mapping[str, tuple[str, int, int]]
+) -> None:
+    """Refuse and roll back a closing up, on a handle marked adds only, that moves a row there (R-2585).
+
+    Called by :func:`cratekit.core.rb_writer.close_gaps` before it writes, so
+    a playlist that held a gap the plan did not count (one made after the
+    plan, or a playlist the plan did not name) is never renumbered unrehearsed.
+    """
+    created = [
+        str(getattr(obj, "ID", ""))
+        for obj in mark.created.values()
+        if _table_of(obj) == MEMBERSHIP_TABLE
+    ]
+    violations = gap_closing_violations(planned, created)
+    if violations:
+        db.rollback()
+        raise _refusal(violations)
+
+
+def _refusal(violations: list[str]) -> Exception:
+    """The adds only refusal, naming every violation."""
+    return _writer()._unavailable(
+        "adds-only-violated",
+        "the plan was classified as adds only, so it was not rehearsed on a copy, "
+        "and this commit would change what the library already held; it was rolled "
+        "back and nothing was written, which is a defect in the classification, so "
+        "rehearse the write and report it:\n  - " + "\n  - ".join(violations),
+        detail={"violations": violations},
+    )

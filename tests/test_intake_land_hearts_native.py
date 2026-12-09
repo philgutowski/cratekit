@@ -20,6 +20,7 @@ from cratekit.intake import cli as intake_cli
 from cratekit.write import genre_favorites
 from tests import cutover_fixtures
 from tests import test_intake_land_account_playlists_native as accounts
+from tests import test_intake_land_native as land_native_suite
 from tests.cli_drive import drive
 from tests.test_intake_land_account_playlists_native import PASS, RUN, _inbox, _stage
 from tests.test_intake_land_account_playlists_native import pinned_day as pinned_day
@@ -399,3 +400,27 @@ def test_two_dated_mentions_of_one_heart_keep_the_earlier_jobs_in_queue_order(cf
     assert (row.ref, row.job_id, row.hearted.isoformat()) == ("tid-Twice", first.job_id, SEP)
     (found,) = account_playlists.hearted(cfg, PASS, [_stage(cfg, silence, "Twice")])
     assert (found.month, found.known) == ("2026-09", True)
+
+
+def test_a_gap_in_a_month_beside_a_root_source_is_counted_and_refused_unrehearsed(cfg, silence):
+    """R-2585: the month at the playlist root, found as the write finds it beside its source."""
+    _home(cfg, folder=False)
+    with accounts._opened(cfg) as handle:
+        month = handle.create_playlist("2026-11")
+        rb_writer.add_memberships(handle, month, [str(row.ID) for row in handle.get_content()][:2])
+        handle.session.commit()
+        month_id = str(month.ID)
+    land_native_suite._execute(
+        cfg, "UPDATE djmdSongPlaylist SET TrackNo = TrackNo * 2 WHERE PlaylistID = ?", month_id
+    )
+    _hearted(cfg, silence, {"Hearted": NOV})
+    refused, run_id = _answered(_land(), land_cli.NATIVE_GATE)
+    assert refused["cause"]["detail"]["shown"]["plan writes"] == {"adds": 1, "changes": 2}
+    code, acted = drive(["--run", run_id, *_land()])
+    assert code == int(ExitCode.REFUSED_BY_POLICY), acted
+    assert acted["cause"]["reason"] == "rehearsal-required"
+    numbers = _query(cfg, "SELECT TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ?", month_id)
+    assert sorted(number for (number,) in numbers) == [2, 4]
+    _landed()
+    numbers = _query(cfg, "SELECT TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ?", month_id)
+    assert sorted(number for (number,) in numbers) == [1, 2, 3]

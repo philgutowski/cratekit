@@ -1,0 +1,237 @@
+name = "r2585"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_gaps_not_counted"
+description = "classify: the gaps the plan read are not counted as changes"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_native.py"]
+old = '''    changed.extend(gap_changes(rows.gaps))'''
+new = '''    changed.extend(gap_changes(()))'''
+
+[[rows]]
+id = "P1_no_gap_reading"
+description = "plan_rows: the plan reads no gap"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_native.py"]
+old = '''    planned = replace(planned, gaps=gap_closing(db, planned))'''
+new = '''    planned = replace(planned, gaps=())'''
+
+[[rows]]
+id = "P2_batch_recorded_dropped"
+description = "added_to: the recorded batch playlist of a set landing is not read"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''    if plan.batch_playlist_id:
+        found.append(plan.batch_playlist_id)'''
+new = '''    if plan.batch_playlist_id:
+        pass'''
+
+[[rows]]
+id = "P3_batch_by_name_dropped"
+description = "added_to: the batch playlist found by name under the root is not read"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_native.py"]
+old = '''        found.append(named.ID if named is not None else "")
+    if plan.to_add()'''
+new = '''        found.append("")
+    if plan.to_add()'''
+
+[[rows]]
+id = "P4_analyze_dropped"
+description = "added_to: Analyze is not read when a row is added"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_native.py"]
+old = '''    if plan.to_add() and plan.analyze_playlist_id:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "P5_analyze_without_adds"
+description = "added_to: Analyze is read when no row is added, so a landing that adds nothing there asks a rehearsal"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''    if plan.to_add() and plan.analyze_playlist_id:'''
+new = '''    if plan.analyze_playlist_id:'''
+
+[[rows]]
+id = "P6_skipped_hearts_read"
+description = "added_to: a skipped hearts plan still reads All Favorites"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''    if hearts is None or hearts.skipped or not (hearts.items or hearts.owned):'''
+new = '''    if hearts is None or not (hearts.items or hearts.owned):'''
+
+[[rows]]
+id = "P7_source_dropped"
+description = "added_to: All Favorites is not read"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_hearts_native.py"]
+old = '''    found = [hearts.source_id]'''
+new = '''    found = []'''
+
+[[rows]]
+id = "P9_months_dropped"
+description = "added_to: a month the hearts go to is not read"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_hearts_native.py"]
+old = '''        found.append(row.ID if row is not None else "")
+    return tuple(str(one) for one in found if one)'''
+new = '''        found.append("")
+    return tuple(str(one) for one in found if one)'''
+
+[[rows]]
+id = "M1_month_at_root"
+description = "month_found: a month beside a source at the root is not found (round one's BLOCKING)"
+file = "src/cratekit/favorites/placement.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_hearts_native.py", "tests/test_favorites_placement.py"]
+old = '''        if _sits_under(row, parent_id, not parent_id):'''
+new = '''        if _sits_under(row, parent_id, False):'''
+
+[[rows]]
+id = "P10_set_dropped"
+description = "added_to: the recorded set playlist is not read"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_set_inspiration_playlist.py"]
+old = '''            found.append(chosen.playlist_id)'''
+new = '''            pass'''
+
+[[rows]]
+id = "P12_set_by_name_dropped"
+description = "added_to: a set playlist found by name, not recorded, is not read (round one's BLOCKING)"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_set_inspiration_playlist.py"]
+old = '''            row = set_playlist.named_playlist_found(db, chosen.name, chosen.folder_id)
+            found.append(row.ID if row is not None else "")'''
+new = '''            row = set_playlist.named_playlist_found(db, chosen.name, chosen.folder_id)
+            found.append("")'''
+
+[[rows]]
+id = "P11_labels_dropped"
+description = "added_to: the label year playlists are not read"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''        found.extend(one.playlist_id for one in plan.labels.years)'''
+new = '''        pass'''
+
+[[rows]]
+id = "N1_held_moves_none"
+description = "held_moves: nothing moves"
+file = "src/cratekit/write/numbers.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_repair_numbers.py"]
+old = '''    moved = rb_writer.contiguous_positions(rb_writer.membership_rows(db, wanted))
+    return tuple('''
+new = '''    moved = {}
+    return tuple('''
+
+[[rows]]
+id = "D1_gaps_not_digested"
+description = "identity: the gaps the commit closes are not digested"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_native.py"]
+old = '''    if plan.gaps:
+        found["gaps"]'''
+new = '''    if False:
+        found["gaps"]'''
+
+[[rows]]
+id = "W1_backstop_unwired"
+description = "close_gaps: the adds only mark is not read, so a closing up under it moves held rows"
+file = "src/cratekit/core/rb_positions.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_rb_writer_guard.py", "tests/test_rb_positions.py"]
+old = '''    if mark is not None:
+        rb_writer.assert_gap_closing_adds_only(db, mark, planned)'''
+new = '''    if False:
+        rb_writer.assert_gap_closing_adds_only(db, mark, planned)'''
+
+[[rows]]
+id = "W2_created_ignored"
+description = "assert_gap_closing_adds_only: the run's own memberships are read as held, so a real add under the mark is refused"
+file = "src/cratekit/core/rb_adds_only.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_native.py"]
+old = '''        if _table_of(obj) == MEMBERSHIP_TABLE
+    ]'''
+new = '''        if False
+    ]'''
+
+[[rows]]
+id = "W3_no_rollback"
+description = "assert_gap_closing_adds_only: the refusal does not roll back"
+file = "src/cratekit/core/rb_adds_only.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''    if violations:
+        db.rollback()
+        raise _refusal(violations)'''
+new = '''    if violations:
+        raise _refusal(violations)'''
+
+[[rows]]
+id = "W4_violation_all"
+description = "gap_closing_violations: every move is a violation, the run's own included"
+file = "src/cratekit/core/rb_adds_only.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''        if str(key) not in mine
+    ]'''
+new = '''    ]'''
+
+[[rows]]
+id = "W5_violation_none"
+description = "gap_closing_violations: no move is a violation"
+file = "src/cratekit/core/rb_adds_only.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_rb_writer_guard.py"]
+old = '''        if str(key) not in mine
+    ]'''
+new = '''        if str(key) not in mine and False
+    ]'''
+
+[[rows]]
+id = "S1_classify_pink"
+description = "sample, classify (U1092): Pink on a row already held is not a change"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_hearts_native.py"]
+old = '''                if str(item.target) in held
+            )'''
+new = '''                if False
+            )'''
+
+[[rows]]
+id = "S2_adds_only_mark"
+description = "sample, commit_guarded (U1092): the adds only mark is not checked"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_rb_writer_guard.py"]
+old = '''            if mark is not None:
+                assert_adds_only('''
+new = '''            if False:
+                assert_adds_only('''
+
+[[rows]]
+id = "S3_close_gaps_order"
+description = "sample, close_gaps (U958): playlists are not closed up at all"
+file = "src/cratekit/core/rb_positions.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_rb_positions.py"]
+old = '''    planned = contiguous_positions(rows)
+    if not planned:'''
+new = '''    planned = {}
+    if not planned:'''

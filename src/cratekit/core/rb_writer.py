@@ -49,6 +49,8 @@ from cratekit.core.rb_adds_only import ADDS_ONLY_VIOLATED as ADDS_ONLY_VIOLATED
 from cratekit.core.rb_adds_only import adds_only as adds_only
 from cratekit.core.rb_adds_only import adds_only_violations as adds_only_violations
 from cratekit.core.rb_adds_only import assert_adds_only, marked_adds_only
+from cratekit.core.rb_adds_only import assert_gap_closing_adds_only as assert_gap_closing_adds_only
+from cratekit.core.rb_adds_only import gap_closing_violations as gap_closing_violations
 from cratekit.core.rb_changes import Decision as Decision
 from cratekit.core.rb_changes import _registry_changes as _registry_changes
 from cratekit.core.rb_changes import _registry_created_instances as _registry_created_instances
@@ -1250,7 +1252,8 @@ def commit_guarded(
             raise
 
     # AFTER THE WHITELIST, BEFORE THE BINDING'S COMMIT (U958): every playlist a
-    # removal touched reads 1 to N, proven from SQL; a refusal rolls back.
+    # removal touched reads 1 to N, proven from SQL; a refusal rolls back. On a
+    # handle marked adds only it moves no row the run did not make (R-2585).
     close_gaps(db)
 
     reconciliation_logger = logging.getLogger("pyrekordbox.db6.database")
