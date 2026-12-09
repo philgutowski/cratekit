@@ -79,6 +79,9 @@ public struct GateScreen: Equatable, Sendable {
     /// The few plain lines the window opens on (U1064), nil for a gate with
     /// no mapping, which is shown by its facts.
     public let summary: GateSummary?
+    /// The root `--calls` (and `--calls-per-hour`) the screen says the
+    /// continued verb needs (U1089), empty when it names none.
+    public var callArguments: [String] = []
 
     /// The landing's own gate (`tail.LAND_GATE`), the one that carries a verdict.
     public static let landingGate = SyncEnding.landingGate
@@ -86,6 +89,11 @@ public struct GateScreen: Equatable, Sendable {
     public static let verdictFact = "rehearsal_verdict"
     /// The swipe apply gate (U991), whose screen leads with its counts (U1012).
     public static let swipeApplyGate = "swipe.apply.confirm"
+    /// The paired playlists' two gates (U1089), `pair_model.REKORDBOX_GATE` and `ACCOUNT_GATE`.
+    public static let pairRekordboxGate = "sync.pair.rekordbox"
+    public static let pairAccountGate = "sync.pair.account"
+    /// `pair_screen.CALLS_FACT`: the call ceiling the verb continued from this screen needs.
+    public static let callsFact = "calls to continue"
     /// Each count the swipe apply gate leads with, the phone's five (U1010, U1024),
     /// and the lists of the gate's facts it adds up. A Python test reads this
     /// declaration and holds each count to the phone's over a real plan.
@@ -145,7 +153,7 @@ public struct GateScreen: Equatable, Sendable {
             }
         }
         let counts = name == swipeApplyGate ? swipeCounts(shown, cut: gate["cut"]) : []
-        return GateScreen(
+        var screen = GateScreen(
             runId: runId, verb: verb, name: name,
             kind: gate["kind"]?.stringValue, prompt: gate["prompt"]?.stringValue,
             options: options, explicit: gate["explicit"]?.boolValue,
@@ -157,6 +165,19 @@ public struct GateScreen: Equatable, Sendable {
             // A screen that was not kept has nothing to summarise.
             summary: missing != nil ? nil : GateSummary.of(
                 name: name, shown: shown, cut: gate["cut"], verdict: verdict, counts: counts))
+        screen.callArguments = callArguments(shown[callsFact])
+        return screen
+    }
+
+    /// `--calls N`, and `--calls-per-hour M` when named, off the screen's
+    /// fact; empty when the fact is absent or holds no whole positive count.
+    static func callArguments(_ fact: JSONValue?) -> [String] {
+        guard let calls = fact?["calls"]?.numberValue, calls >= 1, calls == calls.rounded() else { return [] }
+        var made = ["--calls", String(Int(calls))]
+        if let hour = fact?["calls_per_hour"]?.numberValue, hour >= 1, hour == hour.rounded() {
+            made += ["--calls-per-hour", String(Int(hour))]
+        }
+        return made
     }
 
     /// Every fact the screen carries, as lines, for the window's Details
@@ -300,6 +321,8 @@ public struct GateScreen: Equatable, Sendable {
         switch name {
         case Self.landingGate: what = "this landing"
         case Self.swipeApplyGate: what = "these swipes"
+        case Self.pairRekordboxGate: what = "these rekordbox playlist changes"
+        case Self.pairAccountGate: what = "these account playlist changes"
         default: what = named.map { "the \($0.lowercasedFirst)" } ?? "this approval"
         }
         // A no answer writes nothing this approval plans, never the plan's sentence;

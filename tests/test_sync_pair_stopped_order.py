@@ -263,7 +263,9 @@ def test_a_stopped_write_its_continue_holds_is_finished_by_the_next_sync_and_lea
     plan = plan_only()
     assert [item for item in plan["items"] if item["pair"] == account_id] == []
     code, first = drive(VERB)
-    assert "finishes run" not in first["cause"]["detail"]["shown"][f"pair {account_id}"]
+    # U1089. Finished and recorded, the pair is quiet: no gate, and nothing finishes a run.
+    assert code == int(ExitCode.OK) and first["outcome"] == "no_op", first
+    assert pair_cli.FINISHING not in {one["code"] for one in first["warnings"]}
 
 
 def test_a_stopped_write_that_skipped_rekordbox_still_finishes_its_order(world, monkeypatch):

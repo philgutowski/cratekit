@@ -33,7 +33,9 @@ def _keys(table: str) -> set[str]:
 
 def test_every_step_of_sync_land_has_the_apps_word_and_no_other():
     assert len(sync_land.STEPS) == 12
-    assert _keys("steps") == set(sync_land.STEPS)
+    # U1089. The app's Sync gives --pairs, so its pass counts the pair step too.
+    assert sync_land.PAIRED_STEPS == (*sync_land.STEPS, sync_land.PAIR)
+    assert _keys("steps") == set(sync_land.PAIRED_STEPS)
 
 
 def test_rekordbox_running_is_the_reason_the_pass_refuses_with(monkeypatch):

@@ -36,7 +36,7 @@ from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
-from cratekit.cli import gates, registry, tail
+from cratekit.cli import gates, registry, sync_pair_step, tail
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.cli.tail import (
@@ -81,6 +81,9 @@ STEPS: tuple[str, ...] = (
     PREFLIGHT, SYNC, INTAKE, MISSING, DOWNLOAD, TAG, GUESS, ANALYZE, RESTAMP, NAME, REHEARSE,
     LAND,
 )
+#: U1089. With ``--pairs``, the paired playlists planned last, their gates left waiting.
+PAIR = sync_pair_step.PAIR
+PAIRED_STEPS: tuple[str, ...] = (*STEPS, PAIR)
 
 #: The warning a tail record the pass could not keep is named under (R-1499).
 UNRECORDED_WARNING = "sync-land-tail-unrecorded"
@@ -121,6 +124,16 @@ def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
             "the tail runs again over the staging folder"
         ),
     )
+    parser.add_argument(
+        sync_pair_step.FLAG,
+        action="store_true",
+        dest="pairs",
+        help=(
+            "once the pass reaches its end (nothing to land, or the landing gate), plan "
+            "crate sync pair for every marked pair under its own run and stop at its "
+            "gates, answering neither; data.summary.pairs says how many pairs wait"
+        ),
+    )
     parser.set_defaults(_handler=sync_land)
 
 
@@ -148,13 +161,13 @@ _Done = tail.Done
 _Pass = tail.Chain
 
 
-def _report(progress: Callable[[str], None] | None) -> tail.Chain:
-    """The pass's record: the shared chain's, keyed ``sync.land`` and counting all ten steps."""
+def _report(progress: Callable[[str], None] | None, *, pairs: bool = False) -> tail.Chain:
+    """The pass's record: the shared chain's, keyed ``sync.land`` and counting every step."""
     return tail.Chain(
         progress=progress,
         namespace="sync.land",
         title="sync land",
-        steps=STEPS,
+        steps=PAIRED_STEPS if pairs else STEPS,
         origin=_ORIGIN,
         again="continue the pass",
         summary={
@@ -570,8 +583,16 @@ def _way_on(hold: cli_jobs.Hold) -> str:
     elif _pair_job(job):
         # U1090. Any crate landing will do: the next sync pair finds each track
         # it landed by its file's ISRC, while the job stays open to say so.
+        # U1089. A fresh pass takes one still queued, as it takes the mirror's.
+        taken = (
+            "the next new pass takes it while it is still queued (crate sync land), or "
+            if job.state is jobs.JobState.QUEUED
+            else ""
+        )
         way = (
-            "queued by crate sync pair, drive it with: crate "
+            "queued by crate sync pair, "
+            + taken
+            + "drive it with: crate "
             + " ".join(tail.argv_for(job))
             + ", or land its tracks with any crate landing and leave the job open "
             "until the next crate sync pair, which adds each to its playlist"
@@ -646,13 +667,17 @@ def _take_mirror_downloads(report: _Pass, cfg: config.Config, run_id: str) -> li
     """Take every download ``crate organize`` queued for an account edit into the pass (U227).
 
     Each still queued ``mirror-downloads`` job of this library with no run is
-    given ``run_id``; one another pass took meanwhile is left. Answers the jobs taken.
+    given ``run_id``; one another pass took meanwhile is left. A download
+    ``sync pair`` queued for a paired playlist is taken the same way (U1089).
+    Answers the jobs taken.
     """
-    taken: list[str] = []
+    mirrored: list[str] = []
+    paired: list[str] = []
     with jobs.open_store() as store:
         for job in jobs.list_jobs(store, states=[jobs.JobState.QUEUED]):
+            pair = sync_pair_step.pair_download(job)
             if (
-                not _mirror_download(job)
+                not (_mirror_download(job) or pair)
                 or job.library_id != cfg.library.volume_id
                 or _run_of(job)
             ):
@@ -661,16 +686,24 @@ def _take_mirror_downloads(report: _Pass, cfg: config.Config, run_id: str) -> li
                 jobs.join_run(store, job.job_id, run_id)
             except CratekitError:
                 continue
-            taken.append(job.job_id)
-    if taken:
-        report.summary["mirror_downloads_taken"] = taken
+            (paired if pair else mirrored).append(job.job_id)
+    if mirrored:
+        report.summary["mirror_downloads_taken"] = mirrored
         report.check(
             SYNC,
             "info",
-            f"took {len(taken)} download(s) crate organize queued for an edit made on "
-            f"the account into this pass, run {run_id}: {', '.join(taken)}",
+            f"took {len(mirrored)} download(s) crate organize queued for an edit made on "
+            f"the account into this pass, run {run_id}: {', '.join(mirrored)}",
         )
-    return taken
+    if paired:
+        report.summary[sync_pair_step.TAKEN_KEY] = paired
+        report.check(
+            SYNC,
+            "info",
+            f"took {len(paired)} download(s) crate sync pair queued for a paired "
+            f"playlist into this pass, run {run_id}, so they land with it: {', '.join(paired)}",
+        )
+    return [*mirrored, *paired]
 
 
 def _pass_jobs(store: jobs.JobStore, run_id: str, cfg: config.Config) -> list[jobs.Job]:
@@ -907,6 +940,39 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         + (f"; {len(refused)} refused and skipped" if refused else ""),
     )
     return done
+
+
+def _pairs_acknowledged(ctx: Context, report: _Pass) -> Envelope:
+    """The PENDING envelope a pass with nothing to land ends on when its pairs need the acknowledgment (U1089)."""
+    report.summary[sync_pair_step.ENDED_AT] = report.summary.get("stopped_at")
+    report.summary["stopped_at"] = ACK_STOP
+    pending = PendingHumanAction(
+        kind="backup_ack",
+        id=f"sync-land-{report.summary['pass_run'] or ctx.run.run_id}",
+        summary=(
+            "the pass found nothing to land, and the paired playlists need the backup "
+            "acknowledgment before they are planned; it was not minted"
+        ),
+        verify_verb=ctx.entry.name,
+        steps=(
+            "mint the acknowledgment: crate session ack --as session, or Confirm the "
+            "backups are recent in the menu bar app",
+            "then run the pass again: crate sync land --pairs",
+        ),
+    )
+    return ctx.envelope(
+        data=report.data(),
+        outcome=Outcome.PENDING,
+        code=ExitCode.PENDING_HUMAN,
+        pending=pending,
+        warnings=report.warnings,
+    )
+
+
+def _at_landing_gate(stop: _Attend) -> bool:
+    """Whether ``stop`` is the landing's own gate, where a pass ends waiting (U1089)."""
+    detail = stop.cause.detail or {}
+    return stop.step == LAND and stop.cause.reason == GATE_STOP and detail.get("gate") == LAND_GATE
 
 
 def _attended(ctx: Context, report: _Pass, stop: _Attend) -> Envelope:
@@ -1241,7 +1307,8 @@ def _sync_land(ctx: Context) -> Envelope:
     from cratekit.sync import leftovers  # noqa: PLC0415 - one module's path
 
     cfg = _load()
-    report = _report(ctx.progress)
+    pairs = bool(getattr(ctx.args, "pairs", False))
+    report = _report(ctx.progress, pairs=pairs)
     report.summary["leftovers_log"] = str(leftovers.path_of(cfg))
     taken = _resolve(report, cfg, ctx.args.pass_run) if ctx.args.pass_run else None
     try:
@@ -1307,7 +1374,16 @@ def _sync_land(ctx: Context) -> Envelope:
             _keep(report, cfg, staging, name, before)
     except _Done as done:
         report.summary["stopped_at"] = done.step
+        if pairs and sync_pair_step.needs_acknowledgment(sync_pair_step.plan_pairs(report)):
+            # U1089. NOTHING LANDS, AND THE PAIRS NEED THE ACKNOWLEDGMENT: the
+            # pass stops there as a landing does, never minting it, so the
+            # app's Confirm continues it.
+            return _pairs_acknowledged(ctx, report)
     except _Attend as stop:
+        # U1089. THE PAIRS ARE PLANNED BESIDE THE LANDING'S GATE alone, the
+        # pass's end; a stop anywhere else is continued, then planned.
+        if pairs and _at_landing_gate(stop):
+            sync_pair_step.plan_pairs(report)
         return _attended(ctx, report, stop)
     except _Choose as choose:
         return _choose(ctx, report, choose)
@@ -1326,6 +1402,8 @@ __all__ = [
     "LAND_GATE",
     "LAND_OPTION",
     "NAME",
+    "PAIR",
+    "PAIRED_STEPS",
     "NAME_GATE",
     "NAME_OPTION",
     "NAME_VERB",

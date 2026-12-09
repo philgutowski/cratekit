@@ -4682,3 +4682,99 @@ regression and no cost was measured.
 on the rule as their own verb, classified, rehearsed on a copy by `intake land
 --rehearse` and marked adds only. The filing after a landing is on #1443
 (U1094).
+
+---
+
+## R-2588. An Approve of the rekordbox pair gate in the menu bar app writes the twin playlists with no rehearsal on a copy, which a landing approved there needs
+
+**Found:** at the build of U1089, #1427, 2026-12-09.
+
+**The mechanism.** The app records Phillip's Approve on `sync.pair.rekordbox`
+as `app`, bound to the digest it showed, under that gate's own rules: the
+backup acknowledgment under five days, rekordbox closed, and the plan's lists
+read again before anything is written (`pair_check.check`). A landing
+approved in the app is also refused unless a rehearsal on a disposable copy
+matched (U964); `sync pair` has no rehearsal mode, and the attended
+crate-sync step rehearses it by hand on a copy. The write adds and removes
+rows in the twin playlists only, never in the collection.
+
+**Measured cost.** None driven; a design choice, put to Phillip on the card
+as a question with this option recommended and taken.
+
+**Closes when:** Phillip confirms it, or asks for `sync pair --rehearse` and
+an app refusal without a matching one, a card of its own.
+
+---
+
+## R-2589. The app's Sync plans the paired playlists under the pass's one default call ceiling, so a large set of pairs may go unplanned on every Sync
+
+**Found:** at the review of the U1089 branch, #1427, 2026-12-09.
+
+**The mechanism.** `crate sync land --pairs` dispatches `sync pair` inside
+the pass's own command scope (a nested scope yields the outer one), and the
+menu bar app's Sync gives no `--calls`, so the pass and the pair plan share
+`[provider] calls_per_command` (500 by default). A pass that spends its
+ceiling on its own steps, or a plan of many pairs, parks the pair step: the
+pass ends as it would, with a `warn` row and `summary.pairs.state`
+`not-planned`, and nothing is planned for the pairs.
+
+**Measured cost.** Not driven. The cutover record (A88, 2026-11-07) counted
+773 calls for a quiet plan of 183 pairs, above the default ceiling; Phillip's
+configured ceiling and pair count today are unmeasured here. The night pass
+is held to its own line the same way. The report is honest (the row names the
+stop), so the cost is a pair sync that waits for an attended `crate sync
+pair`, never a false report or a write.
+
+**Closes when:** the pass gives the pair step a ceiling of its own sized to
+the pairs (as `pair_calls` already estimates), or the app passes one, and a
+pass over a few hundred pairs is shown to plan them.
+
+---
+
+## R-2590. A leftover answered for the other version that a pass's download refuses for good is listed and downloaded again at every pass
+
+**Found:** at the review of #1436, R-2577, 2026-12-09.
+
+**The mechanism.** `to_download` in `src/cratekit/sync/leftovers.py` joins
+every asked entry whose question a person answered for the other version to
+the next pass's `intake missing --run` list. When that pass's download
+refuses the track for good (lossy only, not found), the entry stays asked
+and answered, so the following pass joins it again, and `crate sync
+leftovers` still says a pass downloads it.
+
+**Measured cost.** Driven by the review through `intake missing --run`: pass
+one listed the track, its download declined it `lossy-refused`, and pass two
+listed it again. One futile download per pass and a land warning that counts
+it, with nothing lost; `sync land` itself was not driven.
+
+**Closes when:** a joined entry whose track a later pass's download refused
+for good (`acquire.cli.settled_for_good` over that pass's download jobs) is
+left out of the join and said so in `sync leftovers`, or turned into a
+refused entry. Ledger only: the cost is a repeated refusal, never a lost or
+wrong track.
+
+---
+
+## R-2591. A continued pass's listing is refused once a leftover question is answered between its two listings
+
+**Found:** at the review of #1436, R-2577, 2026-12-09.
+
+**The mechanism.** `intake missing --run` writes a run's list and refuses
+rather than replaces one that holds anything else (`_written_or_refuse` in
+`src/cratekit/intake/missing_cli.py`). Since R-2577 a run's list also holds
+the leftovers log's entries answered for the other version, read afresh at
+each listing, so answering such a question between a pass's first listing
+and `sync land --pass-run`'s relisting changes the list and the relist is
+refused `intake-list-unusable`. The class predates R-2577: answering one of
+the run's own questions between two listings refuses the same way.
+
+**Measured cost.** Driven by the review through `intake missing --run`
+twice over one run with a rejection between. The continued pass stops at
+its listing naming the changed list; moving the old list aside and running
+again lists both. Rare: the crate-sync skill answers the pass's questions
+before the marks, and a continuation follows a stop.
+
+**Closes when:** a relist takes the rows an earlier list of the same run
+already holds as fixed (for a joined row, its `playlist` provenance) and
+joins only what is new to a list of its own, or refuses naming the answer
+that changed it. Ledger only.

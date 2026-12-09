@@ -241,8 +241,9 @@ def test_the_night_module_reaches_no_launcher_no_decide_and_no_acknowledgment():
     for word in ("Popen", "os.system", "execv", "record_acknowledgment", "launchctl",
                  '"decide"', '"-d"', "--decision", "--actor"):
         assert word not in text, word
-    # THE ONE COMMAND IT RUNS is the pass, and its one optional argument.
-    assert sync_night.LAND_ARGV == ("sync", "land")
+    # THE ONE COMMAND IT RUNS is the pass with its pairs planned (U1089), and its one
+    # optional argument.
+    assert sync_night.LAND_ARGV == ("sync", "land", "--pairs")
 
 
 # 2. The pass, driven to its gate
@@ -354,7 +355,7 @@ def test_a_job_with_a_live_driver_refuses_before_any_call(plain, one_pass):
 def test_a_job_whose_driver_died_does_not_hold_the_night(plain, one_pass):
     _enqueue(plain, "tag.folder", {"folder": "x"}, "a")
     exited(drive(["sync", "night"]))
-    assert one_pass.calls == [["sync", "land"]]
+    assert one_pass.calls == [["sync", "land", "--pairs"]]
 
 
 def test_another_pass_holding_the_staging_lock_refuses_the_night_naming_it(
@@ -391,7 +392,7 @@ def test_a_staging_folder_holding_what_a_landing_takes_refuses_a_new_pass(plain,
 def test_a_staging_folder_with_nothing_a_landing_takes_lets_the_night_run(plain, one_pass):
     _staging(plain, ".DS_Store")
     exited(drive(["sync", "night"]))
-    assert one_pass.calls == [["sync", "land"]]
+    assert one_pass.calls == [["sync", "land", "--pairs"]]
 
 
 # 4. The night's budget around the pass
@@ -478,7 +479,7 @@ def test_a_pass_the_nights_budget_stopped_is_continued_by_the_next_firing(plain,
     _staging(plain, "101.wav")
     second = _standing(monkeypatch)
     exited(drive(["sync", "night"]))
-    assert second.calls == [["sync", "land", "--pass-run", "pass-1"]]
+    assert second.calls == [["sync", "land", "--pairs", "--pass-run", "pass-1"]]
 
 
 @pytest.mark.parametrize("reason", ["unavailable-transient", "intake-list-unusable"])
@@ -489,7 +490,7 @@ def test_a_pass_stopped_for_any_other_reason_is_not_continued(plain, monkeypatch
     assert record["outcome"] == sync_night.STOPPED and record["continue_pass"] is None
     second = _standing(monkeypatch)
     drive(["sync", "night"])
-    assert second.calls == [["sync", "land"]]
+    assert second.calls == [["sync", "land", "--pairs"]]
 
 
 def test_a_pass_with_nothing_new_says_so(plain, one_pass):
@@ -520,7 +521,7 @@ def test_a_record_that_cannot_be_read_continues_nothing(plain, monkeypatch):
     _status_text("{not json")
     stand_in = _standing(monkeypatch)
     drive(["sync", "night"])
-    assert stand_in.calls == [["sync", "land"]]
+    assert stand_in.calls == [["sync", "land", "--pairs"]]
 
 
 # 6. The line: --last and doctor
@@ -689,7 +690,7 @@ def test_a_refused_firing_keeps_the_pass_the_next_night_continues(plain, monkeyp
     monkeypatch.setattr(sync_night, "_clock", lambda: later)
     nxt = _standing(monkeypatch)
     exited(drive(["sync", "night"]))
-    assert nxt.calls == [["sync", "land", "--pass-run", "pass-1"]]
+    assert nxt.calls == [["sync", "land", "--pairs", "--pass-run", "pass-1"]]
 
 
 def _run_with_gate(run_id: str, *, open_: bool) -> None:
@@ -760,7 +761,7 @@ def test_an_emptied_staging_folder_alone_never_settles_a_wait(plain, one_pass, m
     assert sync_night.settle(sync_night.read_status(), plain)["outcome"] == sync_night.WAITING_GATE
     # AND THE NIGHT STILL RUNS over an empty folder.
     exited(drive(["sync", "night"]))
-    assert one_pass.calls == [["sync", "land"]]
+    assert one_pass.calls == [["sync", "land", "--pairs"]]
 
 
 def test_a_landing_that_cannot_be_read_settles_nothing(plain, monkeypatch):
@@ -1261,7 +1262,7 @@ def test_an_offline_firing_keeps_the_pass_the_next_night_continues(plain, net, m
     monkeypatch.setattr(sync_night, "_clock", lambda: later)
     nxt = _standing(monkeypatch)
     exited(drive(["sync", "night"]))
-    assert nxt.calls == [["sync", "land", "--pass-run", "pass-1"]]
+    assert nxt.calls == [["sync", "land", "--pairs", "--pass-run", "pass-1"]]
 
 
 def test_an_offline_lines_first_clause_ends_in_the_plain_words_the_menu_shows(
@@ -1400,3 +1401,89 @@ def test_an_unreadable_spend_at_a_daytime_hour_says_no_false_time(plain, one_pas
 
     assert "noon to noon window" in record["line"], record["line"]
     assert "tonight" not in record["line"], record["line"]
+
+
+# U1089. The night plans the pairs and answers neither of their gates.
+
+
+def test_a_night_pass_at_the_landing_gate_names_the_pairs_waiting_beside_it(
+    machine, monkeypatch, tail
+):
+    from tests.test_sync_land_pairs import PAIR_RUN, Pairs, _waiting
+
+    _ready(machine, monkeypatch, "101")
+    pairs = Pairs(_waiting())
+    pairs.bind(monkeypatch, tail)
+    envelope = exited(drive(["sync", "night"]), ExitCode.PENDING_HUMAN)
+    record = _status()
+    # THE LANDING'S GATE IS UNCHANGED.
+    assert record["outcome"] == sync_night.WAITING_GATE and record["gate_run"] == "land-run"
+    assert (record["pairs_waiting"], record["pair_run"], record["pair_gate"]) == (
+        2, PAIR_RUN, "sync.pair.rekordbox")
+    assert record["pair_state"] == "waiting"
+    assert f"2 playlist pair(s) wait at sync.pair.rekordbox under run {PAIR_RUN}" in record["line"]
+    assert pairs.calls == [["sync", "pair"]]
+    words = [" ".join(argv) for argv in tail.calls]
+    assert not any("run decide" in w or "session ack" in w or "--actor" in w for w in words)
+    assert envelope["data"]["summary"]["night"] == record
+
+
+def test_a_night_with_nothing_new_and_pairs_waiting_names_the_run_to_answer(plain, monkeypatch):
+    waiting = {"state": "waiting", "waiting": 1, "run": "run-p", "gate": "sync.pair.rekordbox"}
+    stand_in = _standing(
+        monkeypatch, _ok({"checks": [], "summary": {"stopped_at": "sync", "pairs": waiting}}, "no_op")
+    )
+    code, envelope = drive(["sync", "night"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert (record["pairs_waiting"], record["pair_run"]) == (1, "run-p")
+    assert "1 playlist pair(s) wait at sync.pair.rekordbox under run run-p" in record["line"]
+    assert "run-p" in record["next"]
+    assert stand_in.calls == [["sync", "land", "--pairs"]]
+
+
+def test_a_night_whose_pass_planned_no_pairs_keeps_the_fields_empty(plain, one_pass):
+    drive(["sync", "night"])
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert (record["pairs_waiting"], record["pair_run"], record["pair_gate"]) == (None, None, None)
+    assert record["next"] is None and "playlist pair" not in record["line"]
+
+
+def test_a_night_whose_pairs_alone_want_the_acknowledgment_is_nothing_new_and_says_so(
+    plain, monkeypatch
+):
+    """The night never mints it, so it is said on the line, never a wait the next firing owes."""
+    pairs = {"state": "not-planned", "waiting": None, "run": None, "gate": None,
+             "reason": "backup-acknowledgment-missing"}
+    answer = (
+        int(ExitCode.PENDING_HUMAN),
+        {"outcome": "pending", "warnings": [],
+         "data": {"checks": [], "summary": {"stopped_at": "backup-acknowledgment-missing",
+                                            "ended_at": "sync", "pairs": pairs}}},
+    )
+    _standing(monkeypatch, answer)
+    code, envelope = drive(["sync", "night"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert record["pair_state"] == "not-planned"
+    assert "the playlist pairs were not planned" in record["line"]
+
+
+def test_a_night_whose_download_landed_nothing_and_whose_pairs_want_the_ack_is_nothing_new(
+    machine, monkeypatch, tail
+):
+    """Round two: a pass that named its list and landed nothing records no landing wait."""
+    from tests.test_sync_land_pairs import Pairs
+
+    _ready(machine, monkeypatch, "101", "102", lossy=("101", "102"))
+    Pairs(_backup_missing([])).bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "night"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert "the pass ended at its download step" in record["line"]
+    assert "the playlist pairs were not planned" in record["line"]
+    assert "landing waits" not in record["line"]

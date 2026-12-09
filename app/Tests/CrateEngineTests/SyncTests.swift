@@ -86,8 +86,8 @@ final class SyncTests: XCTestCase {
         let ended = await task.value
 
         let args = try String(contentsOfFile: path("args.txt"), encoding: .utf8)
-        XCTAssertEqual(args, "--output\njson\n--progress\njson\nsync\nland\n")
-        guard case .atGate(let gate, let run, _, let steps) = ended else {
+        XCTAssertEqual(args, "--output\njson\n--progress\njson\nsync\nland\n--pairs\n")
+        guard case .atGate(let gate, let run, _, let steps, _) = ended else {
             return XCTFail("not the gate: \(ended)")
         }
         XCTAssertEqual(gate, "intake.land.native")
@@ -174,7 +174,7 @@ final class SyncTests: XCTestCase {
     // MARK: the endings
 
     func testEachEndingEnvelopeMapsToItsMessage() throws {
-        guard case .atGate("intake.land.native", "land-run", "none"?, _) = try ending("sync_land_gate") else {
+        guard case .atGate("intake.land.native", "land-run", "none"?, _, nil) = try ending("sync_land_gate") else {
             return XCTFail("the landing gate was not read")
         }
         let acknowledgment = try ending("sync_land_acknowledgment")
@@ -217,7 +217,7 @@ final class SyncTests: XCTestCase {
         XCTAssertTrue(recorded.lines.contains { $0.text == "the rehearsal's verdict: none" })
         let ended = SyncEnding(CrateRunner.read(
             try gateFixture { $0["rehearsal"] = ["verdict": "matched"] }, status: 12, stderr: ""))
-        guard case .atGate(_, _, "matched"?, _) = ended else { return XCTFail("\(ended)") }
+        guard case .atGate(_, _, "matched"?, _, _) = ended else { return XCTFail("\(ended)") }
         XCTAssertTrue(ended.lines.contains { $0.text == "the rehearsal's verdict: matched" })
     }
 
@@ -266,7 +266,7 @@ final class SyncTests: XCTestCase {
         let secondPass = try XCTUnwrap(sync.start(.available(passRun: nil)))
         _ = await secondPass.value
         let args = try String(contentsOfFile: path("args.txt"), encoding: .utf8)
-        XCTAssertTrue(args.hasSuffix("sync\nland\n--pass-run\n\(passRun)\n"), args)
+        XCTAssertTrue(args.hasSuffix("sync\nland\n--pairs\n--pass-run\n\(passRun)\n"), args)
     }
 
     func testAFailedStepWhoseStepsSayToContinueKeepsItsPass() throws {
@@ -298,10 +298,11 @@ final class SyncTests: XCTestCase {
     // MARK: the call and the glance
 
     func testPassRunIsPassedWhenTheNightRecordWaitsAtTheAcknowledgment() {
-        XCTAssertEqual(SyncCall.call(passRun: nil).arguments, ["--progress", "json", "sync", "land"])
+        // U1089. Every pass plans the paired playlists last and answers none of their gates.
+        XCTAssertEqual(SyncCall.call(passRun: nil).arguments, ["--progress", "json", "sync", "land", "--pairs"])
         XCTAssertEqual(
             CrateRunner.arguments(for: SyncCall.call(passRun: "pass-1")),
-            ["--output", "json", "--progress", "json", "sync", "land", "--pass-run", "pass-1"])
+            ["--output", "json", "--progress", "json", "sync", "land", "--pairs", "--pass-run", "pass-1"])
         let waiting = NightPass(
             outcome: "waiting-at-acknowledgment", line: "", gateRun: nil, passRun: "pass-1", staging: nil)
         XCTAssertEqual(SyncAvailability.passToContinue(.value(waiting)), "pass-1")

@@ -11,9 +11,11 @@ public enum GateCall {
     }
 
     /// The answer to `screen`'s gate: bound to the digest the screen showed,
-    /// then the run continued, its progress on standard error.
+    /// then the run continued, its progress on standard error, under the call
+    /// ceiling the screen names (U1089), since a continued verb keeps no root
+    /// option of the command that first planned it.
     public static func decide(_ screen: GateScreen, _ option: String) -> VerbCall {
-        var arguments = [
+        var arguments = screen.callArguments + [
             "--progress", "json", "run", "decide", screen.runId, screen.name, option, "--actor", actor,
         ]
         if let digest = screen.digest { arguments += ["--expect-digest", digest] }
@@ -28,6 +30,10 @@ public enum GateCall {
 /// app's digest no longer offered (U962), or a recorded answer the continued
 /// verb found stale. Each reloads the screen and answers nothing more.
 public let movedReasons: Set<String> = ["decision-digest-mismatch", "decision-stale"]
+
+/// The refusal a continued verb ends on at its next unanswered gate,
+/// `gates.DecisionRequired`'s reason.
+public let nextGateReason = "decision-required"
 
 /// An envelope as lines: how it ended, what it says to do, and its warnings.
 public func envelopeLines(_ envelope: Envelope, status: Int32) -> [MenuLine] {
@@ -273,6 +279,19 @@ public final class GateSession: @unchecked Sendable {
                 note: GateNote(
                     said: "The plan changed after it was shown, so nothing was approved. This is the plan"
                         + " as it is now; nothing more was sent.",
+                    engine: cause.message))
+        }
+        // THE RUN'S NEXT APPROVAL IS SHOWN NEXT (U1089): an answer whose
+        // continued verb stops at another gate of the same run, as the pairs'
+        // account gate follows their rekordbox gate, opens on that gate.
+        if let cause = envelope.cause, cause.reason == nextGateReason,
+            cause.detail["run_id"]?.stringValue == screen.runId,
+            let next = cause.detail["gate"]?.stringValue, next != screen.name
+        {
+            return await shown(
+                screen.runId,
+                note: GateNote(
+                    said: "Your answer was recorded. This run asks one more approval, shown here.",
                     engine: cause.message))
         }
         return .answered(envelopeLines(envelope, status: status), plain: GateResult.opening(envelope, status: status))
