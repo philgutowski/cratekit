@@ -429,7 +429,7 @@ inode bound (APFS only).
 ### Account playlist
 A playlist made on the streaming account (not hearts, a set or a label year). A
 landing of its pass gives it its own INBOX playlist named as on the account plus
-the landing date, mirroring it: every track the library holds, in account order.
+the landing's month and year, lower case (`Melodic and Deep dec 26`), mirroring it: every track the library holds, in account order.
 A track neither owned nor landed is LEFT and warned. Files still land in the one
 batch folder.
 

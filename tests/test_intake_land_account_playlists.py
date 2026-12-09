@@ -157,16 +157,16 @@ def test_two_swept_playlists_land_as_two_inbox_playlists_under_their_exact_names
     assert landed == ["One.flac", "Three.flac", "Two.flac"]
     # Only the playlists split, and the batch playlist, holding nothing, is not written.
     assert _held(envelope) == {
-        "Sunset Warmup 2026-10-03": ["One", "Two"],
-        "Deep Cuts 2026-10-03": ["Three", "Two"],
+        "Sunset Warmup oct 26": ["One", "Two"],
+        "Deep Cuts oct 26": ["Three", "Two"],
     }
     assert _written(envelope) == [
-        {"action": "playlist", "playlist": "Sunset Warmup 2026-10-03", "account": "pl-a", "count": 2},
-        {"action": "playlist", "playlist": "Deep Cuts 2026-10-03", "account": "pl-b", "count": 2},
+        {"action": "playlist", "playlist": "Sunset Warmup oct 26", "account": "pl-a", "count": 2},
+        {"action": "playlist", "playlist": "Deep Cuts oct 26", "account": "pl-b", "count": 2},
     ]
 
 
-def test_a_second_landing_of_one_playlist_the_next_week_takes_its_own_date(
+def test_a_second_landing_of_one_playlist_the_next_week_counts_within_its_month(
         cfg, silence, export, monkeypatch):
     swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))})
     _staged(cfg, silence, "One")
@@ -177,10 +177,10 @@ def test_a_second_landing_of_one_playlist_the_next_week_takes_its_own_date(
     _staged(cfg, silence, "Two")
     monkeypatch.setattr(batch_name, "today", lambda: date(2026, 10, 10))
     held = _held(_applied(first, "--pass", missing_cli.synced_name(run)))
-    assert held["Sunset Warmup 2026-10-03"] == ["One"]
-    # Its own landing's date tells the two passes apart, so no `` 2`` is needed.
-    assert held["Sunset Warmup 2026-10-10"] == ["Two"]
-    assert "Sunset Warmup 2026-10-03 2" not in held
+    assert held["Sunset Warmup oct 26"] == ["One"]
+    # U1091: the name carries the month only, so the same month's second landing
+    # takes `` 2`` as a second landing on one day did before.
+    assert held["Sunset Warmup oct 26 2"] == ["Two"]
 
 
 def test_a_name_an_unimported_intake_file_holds_is_not_given_again(cfg, silence, export):
@@ -193,17 +193,17 @@ def test_a_name_an_unimported_intake_file_holds_is_not_given_again(cfg, silence,
     swept(cfg, {"pl-a": ("Sunset Warmup", ("Two",))}, run_id=run)
     _staged(cfg, silence, "Two")
     envelope = _applied(export, "--pass", missing_cli.synced_name(run))
-    assert _held(envelope) == {"Sunset Warmup 2026-10-03 2": ["Two"]}
+    assert _held(envelope) == {"Sunset Warmup oct 26 2": ["Two"]}
 
 
 def test_a_name_at_the_playlist_root_is_not_given_since_an_import_lands_there(cfg, silence, export):
     body = export.read_text(encoding="utf-8").replace(
         INBOX_NODE,
-        '<NODE Name="Sunset Warmup 2026-10-03" Type="1" KeyType="0" Entries="0">\r\n'
+        '<NODE Name="Sunset Warmup oct 26" Type="1" KeyType="0" Entries="0">\r\n'
         f"      </NODE>\r\n      {INBOX_NODE}")
     export.write_text(body, encoding="utf-8")
     envelope = _swept_and_landed(cfg, silence, export, {"pl-a": ("Sunset Warmup", ("One",))}, "One")
-    assert _held(envelope) == {"Sunset Warmup 2026-10-03 2": ["One"]}
+    assert _held(envelope) == {"Sunset Warmup oct 26 2": ["One"]}
 
 
 def test_a_label_landing_keeps_the_name_u110_gives_it(cfg, silence, export, tmp_path):
@@ -224,9 +224,9 @@ def test_a_file_no_account_playlist_claimed_stays_in_the_batch_playlist(cfg, sil
     _staged(cfg, silence, "One", "Hearted")
     envelope = _applied(export, "--pass", PASS)
     batch = "2026-10-03 Tidal playlists and Favorites"
-    assert _held(envelope) == {batch: ["Hearted"], "Sunset Warmup 2026-10-03": ["One"]}
+    assert _held(envelope) == {batch: ["Hearted"], "Sunset Warmup oct 26": ["One"]}
     steps = " ".join(envelope["pending_human_action"]["steps"])
-    assert f"each of the {batch} and Sunset Warmup 2026-10-03 playlists" in steps
+    assert f"each of the {batch} and Sunset Warmup oct 26 playlists" in steps
 
 
 def test_a_job_queued_with_no_name_lands_in_the_batch_playlist_as_before(cfg, silence, export):
@@ -240,10 +240,10 @@ def test_an_account_playlist_whose_dated_name_is_the_batchs_takes_two(cfg, silen
     swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))})
     swept(cfg, {"favorites": (None, ("Hearted",))}, source_id=intake_cli.FAVORITES_SOURCE_ID)
     _staged(cfg, silence, "One", "Hearted")
-    envelope = _applied(export, "--pass", PASS, "--name", "Sunset Warmup 2026-10-03")
+    envelope = _applied(export, "--pass", PASS, "--name", "Sunset Warmup oct 26")
     assert _held(envelope) == {
-        "Sunset Warmup 2026-10-03": ["Hearted"],
-        "Sunset Warmup 2026-10-03 2": ["One"],
+        "Sunset Warmup oct 26": ["Hearted"],
+        "Sunset Warmup oct 26 2": ["One"],
     }
 
 
@@ -261,9 +261,9 @@ def test_an_owned_track_whose_row_the_export_does_not_hold_is_warned(cfg, silenc
     _stage(cfg, silence, "Held.flac").rename(owned / "Held.flac")
     envelope = _swept_and_landed(
         cfg, silence, export, {"pl-a": ("Sunset Warmup", ("One", "Held"))}, "One")
-    assert _held(envelope) == {"Sunset Warmup 2026-10-03": ["One"]}
+    assert _held(envelope) == {"Sunset Warmup oct 26": ["One"]}
     (warning,) = _left(envelope)
-    assert "Sunset Warmup 2026-10-03 2. Probe - Held" in warning["message"]
+    assert "Sunset Warmup oct 26 2. Probe - Held" in warning["message"]
     assert account_playlists.NO_ROW in warning["message"]
 
 
@@ -285,12 +285,12 @@ def test_a_playlist_of_three_owned_and_two_new_lands_all_five_in_account_order(
         "pl-b": ("Deep Cuts", ("New1", "Held1")),
     }, "New1", "New2")
     inbox = _held(envelope)
-    assert inbox["Sunset Warmup 2026-10-03"] == ["Held1", "New1", "Held2", "New2", "Held3"]
-    assert inbox["Deep Cuts 2026-10-03"] == ["New1", "Held1"]
+    assert inbox["Sunset Warmup oct 26"] == ["Held1", "New1", "Held2", "New2", "Held3"]
+    assert inbox["Deep Cuts oct 26"] == ["New1", "Held1"]
     # The owned tracks are the export's own entries, not spliced a second time.
     assert _intake(envelope).read_text(encoding="utf-8").count('Name="Held1"') == 1
     assert _written(envelope)[0] == {
-        "action": "playlist", "playlist": "Sunset Warmup 2026-10-03", "account": "pl-a", "count": 5,
+        "action": "playlist", "playlist": "Sunset Warmup oct 26", "account": "pl-a", "count": 5,
     }
     assert not _left(envelope)
 
@@ -299,9 +299,9 @@ def test_a_track_neither_owned_nor_brought_is_named_in_the_warnings(cfg, silence
     # The download for Gone never arrived.
     envelope = _swept_and_landed(
         cfg, silence, export, {"pl-a": ("Sunset Warmup", ("One", "Gone"))}, "One")
-    assert _held(envelope) == {"Sunset Warmup 2026-10-03": ["One"]}
+    assert _held(envelope) == {"Sunset Warmup oct 26": ["One"]}
     (warning,) = _left(envelope)
-    assert "Sunset Warmup 2026-10-03 2. Probe - Gone" in warning["message"]
+    assert "Sunset Warmup oct 26 2. Probe - Gone" in warning["message"]
     assert account_playlists.NOT_BROUGHT in warning["message"]
 
 
@@ -336,7 +336,7 @@ def test_a_row_that_only_resembles_a_file_does_not_claim_it(cfg, silence, export
     monkeypatch.setattr(sys.modules[__name__], "_track", versioned)
     envelope = _swept_and_landed(
         cfg, silence, export, {"pl-a": ("Sunset Warmup", ("One", "Two"))}, "One", "Two")
-    assert _held(envelope) == {BATCH: ["One"], "Sunset Warmup 2026-10-03": ["Two"]}
+    assert _held(envelope) == {BATCH: ["One"], "Sunset Warmup oct 26": ["Two"]}
 
 
 # The gate, the digest and the record
@@ -349,8 +349,8 @@ def test_the_gate_screen_names_each_playlist_before_anything_moves(cfg, silence,
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     shown = refused["cause"]["detail"]["shown"]
     assert shown["account playlists"] == [
-        "Sunset Warmup 2026-10-03 (1 file(s)), the account's Sunset Warmup",
-        "Deep Cuts 2026-10-03 (1 file(s)), the account's Deep Cuts",
+        "Sunset Warmup oct 26 (1 file(s)), the account's Sunset Warmup",
+        "Deep Cuts oct 26 (1 file(s)), the account's Deep Cuts",
     ]
     assert shown["batch playlist holds"] == "1 file(s) no account playlist claimed"
     staged = sorted(p.name for p in Path(cfg.paths.download_staging).glob("*.flac"))
@@ -365,7 +365,7 @@ def test_an_answer_given_for_one_split_is_stale_for_another(cfg, silence, export
     run_id = _decided(argv)["run_id"]
     # The same files, folder and batch, but the account playlist now lands
     # under another name, because INBOX came to hold its own.
-    _inbox_holds(export, "Sunset Warmup 2026-10-03")
+    _inbox_holds(export, "Sunset Warmup oct 26")
     code, envelope = _drive(["--run", run_id, *argv])
     assert envelope["cause"]["reason"] == "decision-stale", envelope
     assert (Path(cfg.paths.download_staging) / "One.flac").is_file()
@@ -379,7 +379,7 @@ def test_the_intake_record_names_each_playlist_and_its_batch_folder(cfg, silence
     # The account and the pass beside the name since U128, which a rerun of
     # the pass reads to find what it already mirrored.
     assert record.detail[ingest.INBOX_PLAYLISTS_KEY] == [
-        {"name": "Sunset Warmup 2026-10-03", "batch": BATCH, "account": "pl-a", "pass": PASS}
+        {"name": "Sunset Warmup oct 26", "batch": BATCH, "account": "pl-a", "pass": PASS}
     ]
     assert account_playlists.mirrored(cfg, PASS) == frozenset({"pl-a"})
     session.close_session(record, cfg, state=session.SessionState.ABANDONED)
@@ -398,7 +398,7 @@ def test_a_name_the_export_came_to_hold_after_the_gate_is_refused_and_moves_noth
     chosen = account_playlists.named
     before = lambda claimed, held, batch: chosen(claimed, (), batch=batch)
     monkeypatch.setattr(account_playlists, "named", before)
-    _inbox_holds(export, "Sunset Warmup 2026-10-03")
+    _inbox_holds(export, "Sunset Warmup oct 26")
     code, envelope = _drive(["-d", f"{GATE}=apply", *argv])
     assert code != int(ExitCode.PENDING_HUMAN), envelope
     assert envelope["cause"]["reason"] == "decision-stale"
@@ -422,25 +422,25 @@ def test_sync_all_records_the_name_the_account_listed_on_each_playlist_job(slim,
 def test_inbox_names_counts_past_every_name_inbox_holds_and_this_landing_took():
     assert batch_name.inbox_names(
         ["Sunset Warmup", "Deep Cuts", "Sunset Warmup", "B"],
-        ["Sunset Warmup 2026-10-03", "Sunset Warmup 2026-10-03 2"], batch="B 2026-10-03") == (
-        "Sunset Warmup 2026-10-03 3", "Deep Cuts 2026-10-03", "Sunset Warmup 2026-10-03 4",
-        "B 2026-10-03 2",
+        ["Sunset Warmup oct 26", "Sunset Warmup oct 26 2"], batch="B oct 26") == (
+        "Sunset Warmup oct 26 3", "Deep Cuts oct 26", "Sunset Warmup oct 26 4",
+        "B oct 26 2",
     )
     # A name is kept exactly and compared exactly.
     assert batch_name.inbox_names(
-        ["sunset warmup", "A/B: C?"], ["Sunset Warmup 2026-10-03"], batch="x"
-    ) == ("sunset warmup 2026-10-03", "A/B: C? 2026-10-03")
+        ["sunset warmup", "A/B: C?"], ["Sunset Warmup oct 26"], batch="x"
+    ) == ("sunset warmup oct 26", "A/B: C? oct 26")
 
 
 def test_inbox_names_puts_the_landing_date_at_the_end_of_the_accounts_name(monkeypatch):
     """U175: INBOX stays flat and the date goes after the name, never before it."""
     monkeypatch.setattr(batch_name, "today", lambda: date(2026, 10, 27))
-    assert batch_name.inbox_names(["Lisa_10_27_26"], (), batch="b") == ("Lisa_10_27_26 2026-10-27",)
+    assert batch_name.inbox_names(["Lisa_10_27_26"], (), batch="b") == ("Lisa_10_27_26 oct 26",)
     monkeypatch.setattr(batch_name, "today", lambda: DAY)
     # An undated name INBOX holds, one landed before U175, takes nothing from a
     # dated one, and is never renamed.
     undated = batch_name.inbox_names(["Sunset Warmup"], ["Sunset Warmup"], batch="b")
-    assert undated == ("Sunset Warmup 2026-10-03",)
+    assert undated == ("Sunset Warmup oct 26",)
 
 
 def test_an_export_rewritten_after_the_gate_moves_nothing(cfg, silence, export):
@@ -451,7 +451,7 @@ def test_an_export_rewritten_after_the_gate_moves_nothing(cfg, silence, export):
     argv = _land(held, "--pass", PASS)
     refused = _decided(argv)
     assert refused["cause"]["detail"]["shown"]["account playlists"] == [
-        "Sunset Warmup 2026-10-03 (2 file(s), 1 already in the library), the account's Sunset Warmup"
+        "Sunset Warmup oct 26 (2 file(s), 1 already in the library), the account's Sunset Warmup"
     ]
     _renumber_held1(held)
     code, envelope = _drive(["--run", refused["run_id"], *argv])
@@ -490,7 +490,7 @@ def test_an_export_entry_on_another_machine_is_no_owned_row(cfg, silence, export
     held.write_text(body, encoding="utf-8")
     envelope = _swept_and_landed(
         cfg, silence, held, {"pl-a": ("Sunset Warmup", ("Held1", "New1"))}, "New1")
-    assert _held(envelope)["Sunset Warmup 2026-10-03"] == ["New1"]
+    assert _held(envelope)["Sunset Warmup oct 26"] == ["New1"]
     (warning,) = _left(envelope)
     assert "Probe - Held1" in warning["message"]
 

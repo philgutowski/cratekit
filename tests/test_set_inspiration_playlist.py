@@ -53,8 +53,8 @@ DAY = date(2026, 10, 9)
 BATCH = "2026-10-09 Set"
 FOLDER = DECLARED.inspiration.display
 WORDS = ["--dj", "Probe DJ", "--set-name", "Live at Probe", "--set-date", "2026-05"]
-NAME = "10_09_26 Probe DJ Live at Probe 5-26"
-POSTED_NAME = "5_03_26 Probe DJ Live at Probe 5-26"
+NAME = "10_09_26 Probe DJ Live at Probe may 26"
+POSTED_NAME = "5_03_26 Probe DJ Live at Probe may 26"
 PAGE = {"title": "Probe DJ - Live at Probe 05.03.26", "uploader": "Probe DJ", "upload_date": "20260503"}
 APPROVE = inspiration_cli.APPROVE_GATE
 
@@ -280,10 +280,10 @@ def test_the_name_is_the_source_systems_form_to_the_character():
         (("A", "B", date(2025, 12, 1)), date(2026, 1, 3)),
     ]
     assert [set_playlist.playlist_name(set_playlist.SetWords(*w), on=on) for w, on in named] == [
-        "10_09_26 Public Service NYC Live at Vonking 5-26",
-        "5_28_26 oshe GOATCHELLA Radio Mix 4-26",
-        "6_16_26 Pepofit PEPOFIT LIB JUNKYARD 5-26",
-        "1_03_26 A B 12-25",
+        "10_09_26 Public Service NYC Live at Vonking may 26",
+        "5_28_26 oshe GOATCHELLA Radio Mix apr 26",
+        "6_16_26 Pepofit PEPOFIT LIB JUNKYARD may 26",
+        "1_03_26 A B dec 25",
     ]
 
 
@@ -349,7 +349,7 @@ def test_the_naming_day_is_the_posted_flag_then_the_page_then_the_landing_day():
     INBOX still ages by the landing day, so the batch name keeps its own shape.
     """
     words = set_playlist.SetWords("Public Service NYC", "Live at Signal", date(2026, 2, 1))
-    named = "3_25_26 Public Service NYC Live at Signal 2-26"
+    named = "3_25_26 Public Service NYC Live at Signal feb 26"
     for landing in (date(2026, 10, 10), date(2026, 10, 17), None):
         day = set_playlist.naming_day(page_upload_date="20260325", landing=landing)
         assert day == (date(2026, 3, 25), None)
@@ -364,7 +364,7 @@ def test_the_naming_day_is_the_posted_flag_then_the_page_then_the_landing_day():
     )
     assert (day, warn) == (date(2026, 4, 17), None)
     friday = set_playlist.SetWords("Probe", "Friday", date(2026, 4, 1))
-    assert set_playlist.playlist_name(friday, on=day) == "4_17_26 Probe Friday 4-26"
+    assert set_playlist.playlist_name(friday, on=day) == "4_17_26 Probe Friday apr 26"
     day, warn = set_playlist.naming_day(page_upload_date="", landing=date(2026, 10, 10))
     assert day == date(2026, 10, 10)
     assert warn["code"] == set_playlist.POSTED_FALLBACK and "10_10_26" in warn["message"]
@@ -491,7 +491,7 @@ def test_a_backfill_a_week_later_adds_to_a_playlist_pre_made_under_the_posted_na
     acted, shown = _backfilled(job_id)
     assert shown["set playlist"] == POSTED_NAME
     assert len(_playlists_named(cfg, POSTED_NAME)) == 1
-    assert _playlists_named(cfg, "10_16_26 Probe DJ Live at Probe 5-26") == []
+    assert _playlists_named(cfg, "10_16_26 Probe DJ Live at Probe may 26") == []
     assert acted["data"]["totals"]["added"] == 1
     assert _set_item(acted, POSTED_NAME)["playlist_created"] is False
 
@@ -505,7 +505,7 @@ def test_a_landing_creates_the_declared_folder_at_the_root_when_the_library_lack
     job_id = set_job(cfg, ("One",), page=PAGE)
     _stage(cfg, silence, "One")
     acted, shown = _ok(_land("--set", job_id))
-    named = "5_03_26 Probe DJ Live at Probe 05.03.26 5-26"
+    named = "5_03_26 Probe DJ Live at Probe 05.03.26 may 26"
     assert shown["under"] == f"{FOLDER}, created at the playlist root"
     ((folder_id,),) = _root_folders(cfg, FOLDER)
     ((_pid, parent, _a, _r),) = _under_folder(cfg, named)
@@ -903,7 +903,7 @@ def test_two_landings_of_one_set_on_two_days_make_one_playlist(native_library, s
     _stage(cfg, silence, "Two")
     second, shown = _ok(["intake", "land", "--name", "2026-10-10 Set", "--set", job_id, *WORDS])
     assert shown["playlist"].startswith("adds to the playlist")
-    assert _under_parent(cfg, "10_10_26 Probe DJ Live at Probe 5-26", folder_id) == []
+    assert _under_parent(cfg, "10_10_26 Probe DJ Live at Probe may 26", folder_id) == []
     assert len(_under_parent(cfg, NAME, folder_id)) == 1
     assert len(_under_parent(cfg, NAME, root_id)) == 1
     rows = _row_ids_by_name(cfg)
@@ -1101,8 +1101,8 @@ def test_export_set_backfill_lists_inspiration_playlists_from_the_disposable_dat
     cfg, _root_id, held = account_on_native
     folder_id = cutover_fixtures.add_folder(cfg, FOLDER)
     names = [
-        "10_09_26 Public Service NYC Live at Vonking 5-26",
-        "10_10_26 Public Service NYC Live at Signal 5-26",
+        "10_09_26 Public Service NYC Live at Vonking may 26",
+        "10_10_26 Public Service NYC Live at Signal may 26",
     ]
     for name in names:
         _make_playlist(cfg, name, under=folder_id)

@@ -47,7 +47,7 @@ from tests.test_session_log_unlisted import _refuse_listing
 GATE = refill_cli.APPROVE_GATE
 ACCOUNT = "Sunset Warmup"
 #: The INBOX playlist a landing on the pinned day makes for it, dated since U175.
-INBOX_NAME = "Sunset Warmup 2026-10-03"
+INBOX_NAME = "Sunset Warmup oct 26"
 LIVE_TITLED = "FROM djmdContent WHERE Title = ? AND rb_local_deleted = 0"
 
 
@@ -376,12 +376,12 @@ def test_bridge_names_reads_only_this_accounts_entries_of_this_pass_with_no_id()
         # Started later, though its identifier sorts first: the order is by start.
         record("02", closed, [entry(f"{INBOX_NAME} 2", "pl-a")], ident="20261003T000000-a-landing"),
         # A record that no longer stands, and one of another workflow, name nothing.
-        record("03", session.SessionState.ABANDONED, [entry("Abandoned 2026-10-03", "pl-a")]),
-        record("04", closed, [entry("Elsewhere 2026-10-03", "pl-a")], workflow=refill.WORKFLOW),
+        record("03", session.SessionState.ABANDONED, [entry("Abandoned oct 26", "pl-a")]),
+        record("04", closed, [entry("Elsewhere oct 26", "pl-a")], workflow=refill.WORKFLOW),
         record("01", session.SessionState.AWAITING_IMPORT, [
-            entry(INBOX_NAME, "pl-a"), entry("Deep Cuts 2026-10-03", "pl-b"),
-            entry("Other pass 2026-10-03", "pl-a", "another_synced"),
-            entry("Native 2026-10-03", "pl-a", id="77"),
+            entry(INBOX_NAME, "pl-a"), entry("Deep Cuts oct 26", "pl-b"),
+            entry("Other pass oct 26", "pl-a", "another_synced"),
+            entry("Native oct 26", "pl-a", id="77"),
         ]),
     ]
     found = refill.bridge_names(records, pass_name=PASS, account="pl-a")

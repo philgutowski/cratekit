@@ -314,12 +314,45 @@ def naming_day_for(
 
 
 def playlist_name(words: SetWords, *, on: date | None = None) -> str:
-    """The source system's form: ``3_25_26 Public Service NYC Live at Signal 2-26``.
+    """The source system's form: ``3_25_26 Public Service NYC Live at Signal feb 26``.
 
     ``on`` is the posted day from :func:`naming_day`; omitted, the landing day.
     """
+    return playlist_names(words, on=on)[0]
+
+
+def playlist_names(words: SetWords, *, on: date | None = None) -> tuple[str, str]:
+    """The name :func:`playlist_name` makes, then the one made before U1091 (``... 2-26``).
+
+    A reader that finds a set playlist by recomputing its name tries both, in
+    this order, so a playlist made in the old form is found and never renamed.
+    """
     day = on or today()
-    return batch_name.set_playlist_form(day, dj=words.dj, name=words.name, month=words.month)
+    form = {"dj": words.dj, "name": words.name, "month": words.month}
+    return (
+        batch_name.set_playlist_form(day, **form),
+        batch_name.old_set_playlist_form(day, **form),
+    )
+
+
+def name_found(
+    job: jobs.Job,
+    words: SetWords | None,
+    held: Callable[[str], bool],
+    *,
+    spell: Callable[[str], str] = str,
+) -> str | None:
+    """The name a set job's playlist is found by: its frozen name, else the first ``held`` holds.
+
+    The frozen name wins, held or not. Without one, each of :func:`playlist_names`
+    is spelled by ``spell`` and asked of ``held`` in order, so a playlist made
+    before U1091 is found under its old name. None when nothing answers, so the
+    caller makes the playlist under :func:`playlist_name`.
+    """
+    frozen = frozen_name(job)
+    if frozen or words is None:
+        return frozen or None
+    return next((one for one in map(spell, playlist_names(words)) if held(one)), None)
 
 
 # ---------------------------------------------------------------------------

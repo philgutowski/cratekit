@@ -31,6 +31,14 @@ from cratekit.modules.reports.export import LibraryView, Playlist
 _ISO_IN_NAME = re.compile(r"(20\d{2})-(\d{1,2})-(\d{1,2})")
 _MONTH_FIRST_IN_NAME = re.compile(r"(\d{1,2})[_-](\d{1,2})[_-](\d{2,4})")
 
+#: The month word a landing appends (U1091), ``Melodic and Deep dec 26``, or with
+#: the second landing's counter, ``Melodic and Deep dec 26 2``. Read last, and only
+#: at the end, as ``intake.batch_name.MONTH_WORDS`` writes it; a test holds the two equal.
+_MONTH_WORDS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_MONTH_WORD_AT_END = re.compile(
+    rf"(?:^|\s)({'|'.join(_MONTH_WORDS)}) (\d{{2}})(?: \d+)?$", re.IGNORECASE
+)
+
 #: The window a two digit year is read into, so ``_99_`` is 2099 rather than
 #: 1999. It bounds the year, not the age; a future date is caught in ``_grouping``.
 _CENTURY = 2000
@@ -107,6 +115,9 @@ def parse_intake_date(name: str) -> date | None:
 
     The first, because a renamed list carries its intake date at the front. An
     impossible day returns None, so the name is shown undated and gets fixed.
+    A name dated only by a month word at its end (U1091) is read as the first of
+    that month, the earliest day it can be, so nothing in intake looks younger
+    than it is.
     """
     iso = _ISO_IN_NAME.search(name)
     if iso is not None:
@@ -120,6 +131,10 @@ def parse_intake_date(name: str) -> date | None:
         found = _date_or_none(year, month, day)
         if found is not None:
             return found
+    worded = _MONTH_WORD_AT_END.search(name)
+    if worded is not None:
+        month = _MONTH_WORDS.index(worded.group(1).lower()) + 1
+        return date(_CENTURY + int(worded.group(2)), month, 1)
     return None
 
 

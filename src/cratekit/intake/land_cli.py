@@ -935,9 +935,10 @@ def _plan_set_archive(cfg, *, set_job, words, pass_name: str):
     from cratekit.export import set_cli
     from cratekit.modules.outbound import ledger
 
-    name = set_playlist.frozen_name(set_job)
-    if not name and words is not None:
-        name = set_cli.set_name(set_playlist.playlist_name(words))
+    name = set_playlist.name_found(
+        set_job, words, lambda one: ledger.set_playlist(cfg, one) is not None,
+        spell=set_cli.set_name,
+    )
     if not name or ledger.set_playlist(cfg, name) is None:
         return None
     try:
