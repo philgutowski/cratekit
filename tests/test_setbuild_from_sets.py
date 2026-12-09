@@ -124,7 +124,7 @@ def test_set79_follows_only_the_anchors_track_link_and_the_sets_block():
 def test_mixesdb_reads_the_tracklist_section_its_date_and_dj():
     (mix,) = mixesdb.read(*ANCHOR, getter(site()))
     assert (mix.source, mix.dj, mix.date) == (tracklists.MIXESDB, "Sable", "2025-09-20")
-    assert mix.url.endswith("2025-09-20_-_Sable_%40_Pier_Stage%2C_Open_Air")
+    assert mix.url.endswith("title=2025-09-20+-+Sable+%40+Pier+Stage%2C+Open+Air")
     # Times, labels and wiki links gone; a note line and the comments' list are not tracks.
     assert [t.display for t in mix.tracks] == [
         "Linden - First Light", "Quill - Paper Moon", "?", "Moss Arc - Tidewater",
@@ -459,7 +459,7 @@ def test_an_unowned_anchor_needs_no_key_and_a_ranking_flag_is_refused(world):
     assert document["cause"]["reason"] == "setbuild-from-sets-flag-unused"
 
 
-def test_the_verb_stays_read_only_without_from_sets():
+def test_the_entry_writes_the_account_behind_one_gate_and_is_not_destructive():
     entry = registry.entry("setbuild")
     assert entry.destructive is False
     assert [gate.name for gate in entry.gates] == [GATE]
@@ -486,3 +486,75 @@ def test_a_named_version_is_asked_for_as_named_never_as_the_extended_mix(world):
     assert code == int(ExitCode.OK), done
     assert "t-fennel-dub" in world.account.playlists["pl-1"]
     assert "t-fennel-ext" not in world.account.playlists["pl-1"]
+
+
+def test_a_track_on_one_playlist_never_joins_the_other_on_a_rerun(world):
+    """Review round one: Linden two away first, then one away in a later set."""
+    two_acts()
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "<li><span class=\"artist\">Rowan Vale",
+        "<li>Linden - First Light</li>\n  <li><span class=\"artist\">Rowan Vale",
+    )
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    close, related = world.account.playlists["pl-1"], world.account.playlists["pl-2"]
+    assert "t-linden" in related and "t-linden" not in close
+    assert not set(close) & set(related)
+
+
+def test_the_bpm_refusal_names_the_flag_a_person_types(world):
+    code, document = drive([*ARGV, "--bpm", "124", "--vox-threshold", "3"])
+    said = json.dumps(document["cause"])
+    assert "--bpm" in said and "--vox-threshold" in said
+    assert "tempo," not in said and "vox_threshold" not in said
+
+
+def test_a_mixesdb_hit_that_is_no_mix_is_passed_over_and_more_hits_are_read(world):
+    artist_page = "Rowan Vale (artist)"
+    first = json.loads(page("mixesdb_search.json"))
+    first["query"]["search"] = [{"title": artist_page}]
+    first["continue"] = {"sroffset": 50, "continue": "-||"}
+    world.pages[mixesdb.search_url(*ANCHOR)] = json.dumps(first)
+    world.pages[mixesdb.search_url(*ANCHOR, 50)] = page("mixesdb_search.json")
+    world.pages[mixesdb.page_url(artist_page)] = json.dumps(
+        {"parse": {"title": artist_page, "wikitext": "An artist.\n# a list that is no tracklist"}}
+    )
+    answers = read_all(world.pages)
+    (mix,) = [a for a in answers if a.source == tracklists.MIXESDB]
+    assert mix.failure == "" and [s.dj for s in mix.sets] == ["Sable"]
+
+
+def test_a_search_past_its_page_bound_is_named_not_cut_short():
+    def get(url: str) -> str:
+        return json.dumps({"query": {"search": [{"title": url}]}, "continue": {"sroffset": 50}})
+
+    with pytest.raises(tracklists.LayoutChanged, match="cannot all be read"):
+        mixesdb.searched(*ANCHOR, get)
+
+
+def test_two_pairings_folders_refuse_and_write_nothing(world):
+    world.account.create_folder(pairing_record.FOLDER)
+    world.account.create_folder(pairing_record.FOLDER)
+    code, document = drive(ARGV)
+    assert document["cause"]["reason"] == "setbuild-pairings-folder-ambiguous", document
+    assert world.account.created == []
+
+
+def test_a_damaged_pairing_record_refuses_rather_than_making_the_playlists_again(world):
+    path = config.state_path("setbuild_pairings", config.load())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not json", encoding="utf-8")
+    code, document = drive(ARGV)
+    assert document["cause"]["reason"] == "setbuild-pairings-unusable", document
+    assert world.account.created == []
+
+
+def test_a_rerun_onto_a_taken_playlist_warns_the_new_tracks_will_not_download(world, monkeypatch):
+    two_acts()
+    world.account.playlists["pl-1"].remove("t-moss-ext")
+    world.catalogue.searches[("Moss Arc", "Tidewater Extended Mix")] = [
+        Hit("t-moss-new", "Moss Arc", "Tidewater", version="Extended Mix")
+    ]
+    monkeypatch.setattr(sync_playlists, "taken_ids", lambda cfg: frozenset({"pl-1"}))
+    code, again = two_acts()
+    assert [w["code"] for w in again["warnings"]] == ["setbuild-pairings-taken"]

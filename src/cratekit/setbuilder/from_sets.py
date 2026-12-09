@@ -294,9 +294,13 @@ class Playlist:
 
 
 def decide(cfg: config.Config, account, anchor: Anchor, which: str, name: str,
-           wanted: Sequence[str]) -> Playlist:
-    """One playlist against its record: made new, or reused with only what is new added."""
-    ids = tuple(dict.fromkeys(one for one in wanted if one))
+           wanted: Sequence[str], *, elsewhere: frozenset[str] = frozenset()) -> Playlist:
+    """One playlist against its record: made new, or reused with only what is new added.
+
+    ``elsewhere`` is every track the other playlist holds by its record or this
+    plan, so a track is in one of the two, never both, run after run.
+    """
+    ids = tuple(dict.fromkeys(one for one in wanted if one and one not in elsewhere))
     kept = pairing_record.kept(cfg, anchor.key, which)
     if kept is None:
         return Playlist(which, name, CREATE, wanted=ids, add=ids)
@@ -366,7 +370,7 @@ def plan_account(
         picks.append(Pick(shown, pairings.RELATED, str(one.id), "release"))
     related_ids = [
         p.remote_id for p in picks
-        if p.playlist == pairings.RELATED and p.remote_id and p.remote_id not in close_ids
+        if p.playlist == pairings.RELATED and p.remote_id
     ]
     folder = kinds.decide(cfg, pairing_record.FOLDER, account.folders())
     if folder.why:
@@ -378,14 +382,24 @@ def plan_account(
             scope=Scope.RUN,
             origin=_ORIGIN,
         )
-    plan = Plan(
-        anchor, picks,
-        decide(cfg, account, anchor, pairings.CLOSE, anchor.name, close_ids),
-        decide(cfg, account, anchor, pairings.RELATED, anchor.name + RELATED_SUFFIX, related_ids),
-        folder, note,
+    # NEVER BOTH, ACROSS RUNS: what one playlist's record holds stays out of the
+    # other, so a track first heard two away and later one away stays related.
+    on_related = _recorded(cfg, anchor, pairings.RELATED)
+    close_plan = decide(cfg, account, anchor, pairings.CLOSE, anchor.name, close_ids,
+                        elsewhere=on_related)
+    related_plan = decide(
+        cfg, account, anchor, pairings.RELATED, anchor.name + RELATED_SUFFIX, related_ids,
+        elsewhere=_recorded(cfg, anchor, pairings.CLOSE) | frozenset(close_plan.wanted),
     )
+    plan = Plan(anchor, picks, close_plan, related_plan, folder, note)
     plan.warnings += _taken_warnings(cfg, plan)
     return plan
+
+
+def _recorded(cfg: config.Config, anchor: Anchor, which: str) -> frozenset[str]:
+    """Every track the anchor's ``which`` playlist was given or refused, by its record."""
+    kept = pairing_record.kept(cfg, anchor.key, which)
+    return frozenset() if kept is None else kept.added | kept.refused
 
 
 def _taken_warnings(cfg: config.Config, plan: Plan) -> list[dict[str, str]]:
@@ -473,6 +487,7 @@ def payload(
                 {"source": s, "identified_by": tracklists.IDENTIFIED_BY[s]} for s in n.sources
             ],
             "remote_id": by_display[n.display].remote_id if n.display in by_display else "",
+            "asked_as": by_display[n.display].version if n.display in by_display else "",
             "left_out": by_display[n.display].reason if n.display in by_display else "",
         }
         for n in neighbours

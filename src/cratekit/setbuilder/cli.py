@@ -417,21 +417,26 @@ def set_build(ctx) -> Envelope:
     return _emit(ctx, cfg, declared, track, index)
 
 
-#: The flags that shape a ranking, which ``--from-sets`` does not make.
-_RANKING_FLAGS = ("key", "tempo", "count", "role", "vox_threshold")
+#: The flags that shape a ranking, which ``--from-sets`` does not make, by the
+#: name each is parsed under and the flag a person types.
+_RANKING_FLAGS = {
+    "key": "--key", "tempo": "--bpm", "count": "--count", "role": "--role",
+    "vox_threshold": "--vox-threshold",
+}
 
 
 def _from_sets(ctx, cfg: config.Config, root: Path) -> Envelope:
     """``--from-sets``: the anchor resolved as setbuild resolves it, then the tracklists."""
     from cratekit.setbuilder import from_sets
 
-    unused = [name for name in _RANKING_FLAGS if getattr(ctx.args, name, None) is not None]
+    unused = [flag for name, flag in _RANKING_FLAGS.items()
+              if getattr(ctx.args, name, None) is not None]
     if unused:
         raise _refuse(
             "setbuild-from-sets-flag-unused",
             "--from-sets reads what was played around the anchor and ranks nothing by key, "
             "tempo or vocals, so " + ", ".join(unused) + " would be ignored",
-            "drop " + ", ".join("--" + name.replace("_", "-") for name in unused),
+            "drop " + ", ".join(unused),
             detail={"unused": unused},
         )
     if ctx.args.unowned is not None:
