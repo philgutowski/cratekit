@@ -134,6 +134,13 @@ def build(parser, entry) -> None:
         "vocal-forward, so two lead vocals are not stacked; one rekordbox scored is "
         "held to analysis.rekordbox_vocal_cut; the signal scores neutral without it",
     )
+    parser.add_argument(
+        "--from-sets", action="store_true",
+        help="read what DJs played around the anchor on set79 and MixesDB, mark each "
+        "neighbour owned or missing, and, behind a gate, make the anchor's close and "
+        "related playlists in the account's Pairings folder for the next sync; "
+        "--unowned then needs no --key",
+    )
     parser.set_defaults(_handler=set_build)
 
 
@@ -374,6 +381,8 @@ def set_build(ctx) -> Envelope:
             origin=_ORIGIN,
             detail={"root": str(root)},
         )
+    if getattr(ctx.args, "from_sets", False):
+        return _from_sets(ctx, cfg, root)
     # The declaration before the walk, so an unreadable copy refuses first (R-685).
     declared = active_taxonomy.load(cfg)
     if ctx.args.unowned is not None:
@@ -406,6 +415,52 @@ def set_build(ctx) -> Envelope:
             detail={"anchor": str(candidate), "indexed": len(index)},
         )
     return _emit(ctx, cfg, declared, track, index)
+
+
+#: The flags that shape a ranking, which ``--from-sets`` does not make.
+_RANKING_FLAGS = ("key", "tempo", "count", "role", "vox_threshold")
+
+
+def _from_sets(ctx, cfg: config.Config, root: Path) -> Envelope:
+    """``--from-sets``: the anchor resolved as setbuild resolves it, then the tracklists."""
+    from cratekit.setbuilder import from_sets
+
+    unused = [name for name in _RANKING_FLAGS if getattr(ctx.args, name, None) is not None]
+    if unused:
+        raise _refuse(
+            "setbuild-from-sets-flag-unused",
+            "--from-sets reads what was played around the anchor and ranks nothing by key, "
+            "tempo or vocals, so " + ", ".join(unused) + " would be ignored",
+            "drop " + ", ".join("--" + name.replace("_", "-") for name in unused),
+            detail={"unused": unused},
+        )
+    if ctx.args.unowned is not None:
+        anchor = from_sets.unowned(ctx.args.unowned)
+    elif ctx.args.named is not None:
+        index = _index(cfg, root) if names_something(ctx.args.named) else ()
+        track = named_anchor(ctx.args.named, index)
+        anchor = from_sets.Anchor(track.artist, track.title, owned=True)
+    else:
+        candidate = anchor_path(str(ctx.args.anchor or ""), root)
+        _refuse_if_excluded(candidate, cfg, root)
+        index = _index(cfg, root)
+        track = anchor_in_index(candidate, index)
+        if track is None:
+            raise _refuse(
+                "setbuild-anchor-not-indexed",
+                f"{candidate} is not in the library index{_INDEXED_WHEN}",
+                "check the path names an audio file under the library root",
+                "or name the track with --unowned 'Artist - Title'",
+                detail={"anchor": str(candidate), "indexed": len(index)},
+            )
+        anchor = from_sets.Anchor(track.artist, track.title, owned=True)
+    if not anchor.artist:
+        raise _refuse(
+            "setbuild-anchor-unknown",
+            f"{anchor.title} carries no artist, and a tracklist is searched by artist and title",
+            "name the track with --unowned 'Artist - Title'",
+        )
+    return from_sets.from_sets(ctx, cfg, anchor)
 
 
 def excluded_folders(cfg: config.Config) -> tuple[Path, Path]:

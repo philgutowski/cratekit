@@ -235,6 +235,11 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'setbuild-anchor-not-indexed',
     'setbuild-anchor-outside-library',
     'setbuild-anchor-unknown',
+    'setbuild-from-sets-flag-unused',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-no-sets',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-pairings-folder-ambiguous',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-pairings-unusable',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-sources-unread',  # 2026-12-09, U1087: setbuild --from-sets.
     'setbuild-supplied-needs-unowned',
     'setbuild-unowned-key-missing',
     'smoke-test-failed',

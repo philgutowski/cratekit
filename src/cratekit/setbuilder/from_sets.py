@@ -1,0 +1,553 @@
+"""``crate setbuild --from-sets``: what DJs played around the anchor, and two playlists (U1087).
+
+The anchor comes as setbuild takes it (a path, ``--named``, or ``--unowned``,
+which needs no key here, since the evidence is the tracklists). set79 and
+MixesDB are read (:mod:`.tracklists`), the anchor is found in every set and its
+neighbours merged and ranked (:mod:`.pairings`), and each neighbour is marked
+owned or missing through the acquisition match, never a filename search.
+
+THE REPORT IS COMPLETE; THE PLAYLISTS ARE THE CURATED PART. Behind one
+explicit gate, two private playlists in the account's ``Pairings`` folder:
+``<anchor title>``, the anchor first and then every track played one position
+from it, and ``<anchor title> related``, the tracks played two away and the
+other tracks on the anchor's own release. Owned and missing alike go in.
+
+THE VERSION RULE: the version a tracklist names, when it names one; else the
+Extended Mix when the catalogue has it; else the original. Each is matched by
+``export set``'s own row match (ISRC, a person's accepted answer, the search's
+one exact candidate), and a neighbour with no match is named and left out.
+
+QUEUED BY THE NEXT SYNC LIKE A HAND MADE PLAYLIST: the playlists are recorded in
+:mod:`.pairing_record`, never the outbound ledger's set map, whose playlists
+sync leaves out. ADD ONLY: a rerun reuses both, adds what is new, and never puts
+back a track a person took off. Nothing here touches a set's playlist or an
+INSPIRATION playlist.
+
+Layer: modules.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+from cratekit.acquire import match, match_cli
+from cratekit.cli.output import Envelope, digest_of
+from cratekit.core import config
+from cratekit.core.cause import Outcome, Scope, refuse
+from cratekit.core.exit_codes import Remedy
+from cratekit.setbuilder import mixesdb, pairing_record, pairings, set79, tracklists
+
+_ORIGIN = ("setbuilder", "from_sets")
+
+#: What a neighbour is against the library.
+OWNED = "owned"
+MISSING = "missing"
+UNSURE = "unsure"
+
+#: How each account playlist is decided.
+CREATE = "create"
+REUSE = "reuse"
+
+#: The version asked for first when a tracklist names none.
+EXTENDED = "Extended Mix"
+
+#: The two playlists' names, from the anchor's title.
+RELATED_SUFFIX = " related"
+
+#: How many tracks one add carries, so each chunk is recorded as it lands.
+CHUNK = 100
+
+
+@dataclass(frozen=True, slots=True)
+class Anchor:
+    """The track the pairings are read around."""
+
+    artist: str
+    title: str
+    owned: bool
+
+    @property
+    def key(self) -> str:
+        return pairings.track_key(self.artist, self.title)
+
+    @property
+    def name(self) -> str:
+        return pairings.split_version(self.title)[0]
+
+    @property
+    def display(self) -> str:
+        return f"{self.artist} - {self.title}"
+
+
+def unowned(label: str) -> Anchor:
+    """An ``--unowned`` label as an anchor: it must name an artist and a title."""
+    entry = tracklists.played(label)
+    if not entry.identified:
+        raise refuse(
+            "setbuild-anchor-unknown",
+            f"{label!r} does not name an artist and a title, and a tracklist is searched "
+            f"by both",
+            steps=("pass the anchor as --unowned 'Artist - Title'",),
+            origin=_ORIGIN,
+            detail={"label": label},
+        )
+    return Anchor(entry.artist, entry.title, owned=False)
+
+
+# ── reading the sources ─────────────────────────────────────────────────────
+
+
+def page_getter(cfg: config.Config) -> tracklists.Get:
+    """The paced, cached page getter every source reads through. A test replaces it."""
+    from cratekit.tagging import catalogues, searchers
+
+    cache = tracklists.PageCache(config.state_path("setbuild_page_cache", cfg))
+    return tracklists.cached_get(searchers.default_fetch(), catalogues.Pacer().wait, cache)
+
+
+def readers(anchor: Anchor) -> dict[str, tracklists.Reader]:
+    """The two sources, set79's told which search hit is the anchor."""
+    return {
+        tracklists.SET79: partial(
+            set79.read, matches=lambda entry: pairings.is_anchor(entry, anchor.artist, anchor.title)
+        ),
+        tracklists.MIXESDB: mixesdb.read,
+    }
+
+
+def _unread(answers: Sequence[tracklists.SourceRead]) -> str:
+    return "; ".join(f"{one.source} ({one.failure}: {one.why})" for one in answers if one.failure)
+
+
+def found_or_refuse(
+    anchor: Anchor, answers: Sequence[tracklists.SourceRead]
+) -> tuple[pairings.Found, ...]:
+    """The sets that played the anchor, or the refusal that says why there are none."""
+    found = pairings.found_in((one for a in answers for one in a.sets), anchor.artist, anchor.title)
+    if found:
+        return found
+    failed = [one for one in answers if one.failure]
+    if failed:
+        raise refuse(
+            "setbuild-sources-unread",
+            f"no set that played {anchor.display} was found in what could be read, and "
+            f"{_unread(answers)}, so its sets may be there and unread",
+            steps=("run again later; a page the site answers is kept for a week",),
+            remedy=Remedy.RETRY_LATER,
+            origin=_ORIGIN,
+            detail={"anchor": anchor.display, "sources": [one.said() for one in answers]},
+        )
+    raise refuse(
+        "setbuild-no-sets",
+        f"neither set79 nor MixesDB lists a set that played {anchor.display}, so there is "
+        f"nothing played around it to read",
+        steps=("check the artist and title are spelled as the tracklists spell them",),
+        origin=_ORIGIN,
+        detail={"anchor": anchor.display, "sources": [one.said() for one in answers]},
+    )
+
+
+# ── owned or missing ────────────────────────────────────────────────────────
+
+
+def wanted_for(artist: str, title: str, version: str, position: int) -> match.Wanted:
+    """One track as the match engine reads a list line, the version in its title."""
+    spelled = f"{title} ({version})" if version else title
+    return match.read_row({"artist": artist, "title": spelled}, origin=match.TEXT, position=position)
+
+
+def owned_states(
+    cfg: config.Config, neighbours: Sequence[pairings.Neighbour]
+) -> dict[str, str]:
+    """Each neighbour's state against the library, by its merge key."""
+    music = Path(cfg.library.root) / cfg.library.music_dir
+    if not music.is_dir():
+        raise refuse(
+            "library-root-absent",
+            f"the library's music folder {music} is not there, so no neighbour can be "
+            f"called owned or missing",
+            origin=_ORIGIN,
+            detail={"music": str(music)},
+        )
+    if not neighbours:
+        return {}
+    wanted = [
+        wanted_for(n.artist, n.title, n.version, position)
+        for position, n in enumerate(neighbours, start=1)
+    ]
+    index, suppresses, identify = match_cli.library_view(cfg)
+    result = match.resolve_all(wanted, index, suppresses=suppresses, suppression_id=identify)
+    words = {
+        match.MatchState.MATCHED: OWNED,
+        match.MatchState.NEEDS_REVIEW: UNSURE,
+    }
+    return {
+        n.key: words.get(found.state, MISSING)
+        for n, found in zip(neighbours, result.matches, strict=True)
+    }
+
+
+# ── the account plan ────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class Pick:
+    """One track the plan wants on a playlist, or why it is left out."""
+
+    display: str
+    playlist: str
+    remote_id: str = ""
+    #: How it was matched, ``export set``'s words, or ``release``.
+    how: str = ""
+    #: The version asked for when it was matched.
+    version: str = ""
+    reason: str = ""
+
+
+def matched(cfg: config.Config, account, asks: Sequence[tuple[str, str, str]]) -> list[Any]:
+    """Each ``(artist, title, version)`` as ``export set`` matches a row: one track or why not.
+
+    An empty version asks for the Extended Mix first and the original after.
+    """
+    from cratekit.export import set_match
+
+    first = [
+        wanted_for(artist, title, version or EXTENDED, n)
+        for n, (artist, title, version) in enumerate(asks, start=1)
+    ]
+    rows = list(set_match.match_rows(cfg, first, account))
+    again = [n for n, (ask, row) in enumerate(zip(asks, rows, strict=True)) if not ask[2]
+             and not row.matched]
+    if again:
+        second = [wanted_for(asks[n][0], asks[n][1], "", n + 1) for n in again]
+        for n, row in zip(again, set_match.match_rows(cfg, second, account), strict=True):
+            rows[n] = row
+    return rows
+
+
+def _row_versions(rows: Sequence[Any], asks: Sequence[tuple[str, str, str]]) -> list[str]:
+    """The version each matched row was asked under: the named one, Extended, or original."""
+    said = []
+    for row, (_, title, version) in zip(rows, asks, strict=True):
+        if version:
+            said.append(version)
+        elif row.matched and row.title != title:
+            said.append(EXTENDED)
+        else:
+            said.append("original")
+    return said
+
+
+def release_mates(cfg: config.Config, anchor: Anchor, anchor_id: str) -> tuple[list[Any], str]:
+    """The other tracks on the anchor's release, and why there are none when unread."""
+    from cratekit.label import catalogue
+
+    if not anchor_id:
+        return [], "the anchor itself has no match in the catalogue"
+    found = catalogue.resolve(cfg)
+    rows = found.search_tracks(anchor.artist, pairings.split_version(anchor.title)[0], 0)
+    albums = set()
+    for row in rows:
+        if str(getattr(row, "id", "")) == anchor_id:
+            album = getattr(row, "album", None)
+            held = album.get("id") if isinstance(album, Mapping) else getattr(album, "id", None)
+            if held:
+                albums.add(str(held))
+    if len(albums) != 1:
+        return [], "the search did not name the anchor's one release"
+    try:
+        tracks, _year, _short = found.release_tracks(albums.pop())
+    except catalogue.ReleaseUnresolvable as exc:
+        return [], f"the anchor's release could not be read ({exc})"
+    return [one for one in tracks if str(getattr(one, "id", "")) != anchor_id], ""
+
+
+@dataclass(frozen=True, slots=True)
+class Playlist:
+    """One pairing playlist decided against the record and the account."""
+
+    which: str
+    name: str
+    action: str
+    remote_id: str = ""
+    wanted: tuple[str, ...] = ()
+    add: tuple[str, ...] = ()
+    on_playlist: tuple[str, ...] = ()
+    taken_off: tuple[str, ...] = ()
+    refused: tuple[str, ...] = ()
+
+    def identity(self) -> dict[str, Any]:
+        return {
+            "which": self.which, "name": self.name, "action": self.action,
+            "remote_id": self.remote_id, "add": list(self.add),
+        }
+
+    def said(self) -> dict[str, Any]:
+        return {
+            **self.identity(), "wanted": len(self.wanted), "on_playlist": len(self.on_playlist),
+            "taken_off": len(self.taken_off), "refused": len(self.refused),
+        }
+
+
+def decide(cfg: config.Config, account, anchor: Anchor, which: str, name: str,
+           wanted: Sequence[str]) -> Playlist:
+    """One playlist against its record: made new, or reused with only what is new added."""
+    ids = tuple(dict.fromkeys(one for one in wanted if one))
+    kept = pairing_record.kept(cfg, anchor.key, which)
+    if kept is None:
+        return Playlist(which, name, CREATE, wanted=ids, add=ids)
+    held = set(account.playlist_tracks(kept.remote_id))
+    asked = kept.added | kept.refused
+    return Playlist(
+        which, kept.name or name, REUSE, kept.remote_id, ids,
+        add=tuple(one for one in ids if one not in asked and one not in held),
+        on_playlist=tuple(one for one in ids if one in held),
+        taken_off=tuple(one for one in ids if one in kept.added and one not in held),
+        refused=tuple(one for one in ids if one in kept.refused and one not in held),
+    )
+
+
+@dataclass
+class Plan:
+    """Everything the gate is asked over, and the report beside it."""
+
+    anchor: Anchor
+    picks: list[Pick]
+    close: Playlist
+    related: Playlist
+    folder: Any
+    release_note: str = ""
+    warnings: list[dict[str, str]] = field(default_factory=list)
+
+    @property
+    def writes(self) -> bool:
+        return bool(self.close.add or self.related.add)
+
+    def identity(self) -> dict[str, Any]:
+        from cratekit.modules.outbound import kinds
+
+        return {
+            "kind": "setbuild-from-sets", "anchor": self.anchor.key,
+            "folder": kinds.token(self.folder),
+            "close": self.close.identity(), "related": self.related.identity(),
+        }
+
+
+def plan_account(
+    cfg: config.Config, anchor: Anchor, neighbours: Sequence[pairings.Neighbour], account
+) -> Plan:
+    """Match the anchor and every neighbour, then decide both playlists and the folder."""
+    from cratekit.modules.outbound import kinds
+
+    close, related = pairings.split(neighbours)
+    asks = [(anchor.artist, *pairings.split_version(anchor.title))]
+    asks += [(n.artist, n.title, n.version) for n in (*close, *related)]
+    rows = matched(cfg, account, asks)
+    versions = _row_versions(rows, asks)
+    places = [pairings.CLOSE] * (1 + len(close)) + [pairings.RELATED] * len(related)
+    displays = [anchor.display] + [n.display for n in (*close, *related)]
+    picks = [
+        Pick(shown, place, row.remote_id, row.how, version if row.matched else "", row.reason)
+        for shown, place, row, version in zip(displays, places, rows, versions, strict=True)
+    ]
+    mates, note = release_mates(cfg, anchor, rows[0].remote_id)
+    close_ids = [p.remote_id for p in picks if p.playlist == pairings.CLOSE and p.remote_id]
+    for position, one in enumerate(mates, start=1):
+        try:
+            listed = match.read_row(one, origin=match.TIDAL, position=position)
+            shown = f"{listed.artist} - {listed.listed}"
+        except match.UnreadableList:
+            # Named by its identifier: the release lists it, whatever it is called.
+            shown = f"release track {one.id}"
+        picks.append(Pick(shown, pairings.RELATED, str(one.id), "release"))
+    related_ids = [
+        p.remote_id for p in picks
+        if p.playlist == pairings.RELATED and p.remote_id and p.remote_id not in close_ids
+    ]
+    folder = kinds.decide(cfg, pairing_record.FOLDER, account.folders())
+    if folder.why:
+        raise refuse(
+            "setbuild-pairings-folder-ambiguous",
+            f"{folder.why}, so the pairing playlists have no one folder to go in and nothing "
+            f"was written",
+            steps=(f"rename or merge the extra {pairing_record.FOLDER} folders on the account",),
+            scope=Scope.RUN,
+            origin=_ORIGIN,
+        )
+    plan = Plan(
+        anchor, picks,
+        decide(cfg, account, anchor, pairings.CLOSE, anchor.name, close_ids),
+        decide(cfg, account, anchor, pairings.RELATED, anchor.name + RELATED_SUFFIX, related_ids),
+        folder, note,
+    )
+    plan.warnings += _taken_warnings(cfg, plan)
+    return plan
+
+
+def _taken_warnings(cfg: config.Config, plan: Plan) -> list[dict[str, str]]:
+    """A reused playlist sync already holds as taken does not download what is added to it."""
+    from cratekit.sync import playlists as sync_playlists
+
+    taken = sync_playlists.taken_ids(cfg)
+    said = []
+    for one in (plan.close, plan.related):
+        if one.action == REUSE and one.add and one.remote_id in taken:
+            said.append({
+                "code": "setbuild-pairings-taken",
+                "message": (
+                    f"{one.name} was downloaded already and is held as taken, so the next "
+                    f"sync will not queue the {len(one.add)} track(s) this run adds to it"
+                ),
+            })
+    return said
+
+
+# ── applying ────────────────────────────────────────────────────────────────
+
+
+def apply(cfg: config.Config, account, plan: Plan) -> dict[str, Any]:
+    """Make each playlist not recorded, file it in the folder, and add what the plan names."""
+    from cratekit.modules.outbound import kinds
+
+    done: dict[str, Any] = {}
+    folder_id = ""
+    for one in (plan.close, plan.related):
+        if not one.add:
+            done[one.which] = {"remote_id": one.remote_id, "created": False, "added": 0}
+            continue
+        remote_id, made = pairing_record.reserve(
+            cfg, plan.anchor.key, one.which, one.name, lambda one=one: account.create_playlist(one.name)
+        )
+        if made:
+            folder_id = folder_id or kinds.reserve(cfg, account, plan.folder)
+            account.move_to_folder(remote_id, folder_id)
+        added: list[str] = []
+        refused: list[str] = []
+        for start in range(0, len(one.add), CHUNK):
+            chunk = one.add[start : start + CHUNK]
+            held = set(account.add_tracks(remote_id, chunk))
+            pairing_record.record_tracks(
+                cfg, plan.anchor.key, one.which,
+                added=[x for x in chunk if x in held], refused=[x for x in chunk if x not in held],
+            )
+            added += [x for x in chunk if x in held]
+            refused += [x for x in chunk if x not in held]
+        done[one.which] = {
+            "remote_id": remote_id, "created": made, "added": len(added), "refused": len(refused),
+        }
+    return done
+
+
+# ── the report ──────────────────────────────────────────────────────────────
+
+
+def _set_said(one: pairings.Found) -> dict[str, Any]:
+    played = one.played
+    return {
+        "source": played.source, "identified_by": tracklists.IDENTIFIED_BY[played.source],
+        "dj": played.dj, "title": played.title, "date": played.date, "url": played.url,
+        "position": one.position,
+        "near": [
+            {"offset": near.offset, "track": near.entry.display,
+             "identified": near.entry.identified}
+            for near in one.near
+        ],
+    }
+
+
+def payload(
+    anchor: Anchor, answers: Sequence[tracklists.SourceRead], found: Sequence[pairings.Found],
+    neighbours: Sequence[pairings.Neighbour], states: Mapping[str, str], plan: Plan,
+) -> dict[str, Any]:
+    """The ``plan/1`` payload: the ranking as items, the sets and sources in totals."""
+    by_display = {p.display: p for p in plan.picks}
+    items = [
+        {
+            "track": n.display, "version": n.version, "sets": n.sets, "nearest": n.nearest,
+            "playlist": n.playlist, "library": states.get(n.key, MISSING),
+            "sources": [
+                {"source": s, "identified_by": tracklists.IDENTIFIED_BY[s]} for s in n.sources
+            ],
+            "remote_id": by_display[n.display].remote_id if n.display in by_display else "",
+            "left_out": by_display[n.display].reason if n.display in by_display else "",
+        }
+        for n in neighbours
+    ]
+    return {
+        "digest": digest_of(plan.identity()),
+        "items": items,
+        "totals": {
+            "count": len(items),
+            "from_sets": True,
+            "anchor": {"track": anchor.display, "owned": anchor.owned},
+            "sources": [one.said() for one in answers],
+            "sets": [_set_said(one) for one in found],
+            "playlists": {
+                "folder": pairing_record.FOLDER,
+                pairings.CLOSE: plan.close.said(), pairings.RELATED: plan.related.said(),
+            },
+            "release": plan.release_note or "read",
+            "left_out": [
+                {"track": p.display, "reason": p.reason} for p in plan.picks if not p.remote_id
+            ],
+        },
+        "chunk": None,
+    }
+
+
+def shown(data: Mapping[str, Any]) -> dict[str, Any]:
+    """What the gate shows beside the plan, one fact per line."""
+    totals = data["totals"]
+    return {
+        "anchor": totals["anchor"]["track"],
+        "sets": [
+            f"{s['dj']}, {s['title']} ({s['date'] or 'undated'}, {s['source']}): "
+            + ", ".join(f"{n['offset']:+d} {n['track']}" for n in s["near"])
+            for s in totals["sets"]
+        ],
+        "ranking": [f"{i['track']} ({i['sets']} set(s), {i['library']})" for i in data["items"]],
+        "unread": [f"{s['source']}: {s['why']}" for s in totals["sources"] if s["failure"]],
+        "playlists": [
+            f"{p['name']}: {p['action']}, add {len(p['add'])}"
+            for p in (totals["playlists"][pairings.CLOSE], totals["playlists"][pairings.RELATED])
+        ],
+        "left out": [f"{x['track']}: {x['reason']}" for x in totals["left_out"]],
+    }
+
+
+def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None = None) -> Envelope:
+    """The whole run: read, rank, mark, plan, ask, and write what was approved."""
+    answers = tracklists.read_sources(
+        anchor.artist, anchor.title, get or page_getter(cfg), readers(anchor)
+    )
+    found = found_or_refuse(anchor, answers)
+    neighbours = pairings.ranked(found)
+    states = owned_states(cfg, neighbours)
+    from cratekit.modules.outbound import account as account_module
+
+    account = account_module.resolve(cfg)
+    plan = plan_account(cfg, anchor, neighbours, account)
+    data = payload(anchor, answers, found, neighbours, states, plan)
+    warnings = [
+        {"code": "setbuild-source-unread",
+         "message": f"{one.source} could not be read ({one.failure}: {one.why}), so its sets "
+                    f"are missing from this report"}
+        for one in answers if one.failure
+    ] + plan.warnings
+    option = ctx.gate.require(ctx.entry.gates[0], plan=data, context=shown(data))
+    if option != "apply" or not plan.writes:
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
+    data["totals"]["applied"] = apply(cfg, account, plan)
+    return ctx.envelope(data=data, outcome=Outcome.OK, warnings=warnings)
+
+
+__all__ = [
+    "CREATE", "EXTENDED", "MISSING", "OWNED", "RELATED_SUFFIX", "REUSE", "UNSURE", "Anchor",
+    "Pick", "Plan", "Playlist", "apply", "decide", "found_or_refuse", "from_sets", "matched",
+    "owned_states", "page_getter", "payload", "plan_account", "readers", "release_mates",
+    "shown", "unowned", "wanted_for",
+]

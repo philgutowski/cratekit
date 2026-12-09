@@ -64,6 +64,7 @@ PLAIN_NAMES: Mapping[str, str] = MappingProxyType(
         "run.retire.confirm": "Old gate retirement",
         "session.ack.backup": "Backup check",
         "session.release.confirm": "Lock release",
+        "setbuild.from_sets.confirm": "Pairing playlists",
         "swipe.apply.confirm": "Swipe apply",
         "swipe.unheart.confirm": "Account unheart",
         "swipe.unlist.confirm": "Account playlist removal",
