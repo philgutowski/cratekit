@@ -52,6 +52,9 @@ UNSURE = "unsure"
 CREATE = "create"
 REUSE = "reuse"
 
+#: A ranked track on neither playlist: unmatched, refused, or taken off by a person.
+NOWHERE = "neither"
+
 #: The version asked for first when a tracklist names none.
 EXTENDED = "Extended Mix"
 
@@ -279,6 +282,8 @@ class Playlist:
     on_playlist: tuple[str, ...] = ()
     taken_off: tuple[str, ...] = ()
     refused: tuple[str, ...] = ()
+    #: Every track the account's playlist holds now; empty before it is made.
+    held: frozenset[str] = frozenset()
 
     def identity(self) -> dict[str, Any]:
         return {
@@ -312,6 +317,7 @@ def decide(cfg: config.Config, account, anchor: Anchor, which: str, name: str,
         on_playlist=tuple(one for one in ids if one in held),
         taken_off=tuple(one for one in ids if one in kept.added and one not in held),
         refused=tuple(one for one in ids if one in kept.refused and one not in held),
+        held=frozenset(held),
     )
 
 
@@ -330,6 +336,17 @@ class Plan:
     @property
     def writes(self) -> bool:
         return bool(self.close.add or self.related.add)
+
+    def placed(self, remote_id: str) -> str:
+        """The playlist a track is on or is being added to, or ``""`` for neither.
+
+        READ OFF THE PLAN AND THE ACCOUNT, never the ranking: a track first heard
+        two away stays related when a later set plays it one away.
+        """
+        for one in (self.close, self.related):
+            if remote_id and (remote_id in one.held or remote_id in one.add):
+                return one.which
+        return ""
 
     def identity(self) -> dict[str, Any]:
         from cratekit.modules.outbound import kinds
@@ -397,9 +414,12 @@ def plan_account(
 
 
 def _recorded(cfg: config.Config, anchor: Anchor, which: str) -> frozenset[str]:
-    """Every track the anchor's ``which`` playlist was given or refused, by its record."""
+    """Every track the anchor's ``which`` playlist was given, by its record.
+
+    A refused track is not held there, so it may still be asked for on the other.
+    """
     kept = pairing_record.kept(cfg, anchor.key, which)
-    return frozenset() if kept is None else kept.added | kept.refused
+    return frozenset() if kept is None else kept.added
 
 
 def _taken_warnings(cfg: config.Config, plan: Plan) -> list[dict[str, str]]:
@@ -482,7 +502,9 @@ def payload(
     items = [
         {
             "track": n.display, "version": n.version, "sets": n.sets, "nearest": n.nearest,
-            "playlist": n.playlist, "library": states.get(n.key, MISSING),
+            "playlist": plan.placed(by_display[n.display].remote_id) or NOWHERE
+            if n.display in by_display else NOWHERE,
+            "library": states.get(n.key, MISSING),
             "sources": [
                 {"source": s, "identified_by": tracklists.IDENTIFIED_BY[s]} for s in n.sources
             ],
@@ -561,7 +583,7 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
 
 
 __all__ = [
-    "CREATE", "EXTENDED", "MISSING", "OWNED", "RELATED_SUFFIX", "REUSE", "UNSURE", "Anchor",
+    "CREATE", "EXTENDED", "MISSING", "NOWHERE", "OWNED", "RELATED_SUFFIX", "REUSE", "UNSURE", "Anchor",
     "Pick", "Plan", "Playlist", "apply", "decide", "found_or_refuse", "from_sets", "matched",
     "owned_states", "page_getter", "payload", "plan_account", "readers", "release_mates",
     "shown", "unowned", "wanted_for",

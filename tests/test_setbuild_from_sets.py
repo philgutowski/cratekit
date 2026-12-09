@@ -558,3 +558,71 @@ def test_a_rerun_onto_a_taken_playlist_warns_the_new_tracks_will_not_download(wo
     monkeypatch.setattr(sync_playlists, "taken_ids", lambda cfg: frozenset({"pl-1"}))
     code, again = two_acts()
     assert [w["code"] for w in again["warnings"]] == ["setbuild-pairings-taken"]
+
+
+def _rerun_with_linden_one_away(world) -> dict:
+    two_acts()
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "<li><span class=\"artist\">Rowan Vale",
+        "<li>Linden - First Light</li>\n  <li><span class=\"artist\">Rowan Vale",
+    )
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    return again
+
+
+def test_a_rerun_reports_each_track_on_the_playlist_that_holds_it(world):
+    """Review round two: the report reads the plan, never this run's ranking."""
+    again = _rerun_with_linden_one_away(world)
+    item = next(i for i in again["data"]["items"] if i["track"] == "Linden - First Light")
+    assert (item["nearest"], item["playlist"]) == (1, "related")
+
+
+def test_a_track_taken_off_by_hand_is_reported_on_neither_playlist(world):
+    two_acts()
+    world.account.playlists["pl-2"].remove("t-linden")
+    code, again = two_acts()
+    item = next(i for i in again["data"]["items"] if i["track"] == "Linden - First Light")
+    assert item["playlist"] == from_sets.NOWHERE
+
+
+def test_a_release_track_played_one_away_is_close_only(world):
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "Fennel</span> - <span class=\"title\">Copper Sky", "Rowan Vale</span> - <span class=\"title\">Day Garden"
+    )
+    world.catalogue.searches[("Rowan Vale", "Day Garden Extended Mix")] = []
+    world.catalogue.searches[("Rowan Vale", "Day Garden")] = [
+        Row("t-mate", "Rowan Vale", "Day Garden", "rel-1")
+    ]
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    assert "t-mate" in world.account.playlists["pl-1"]
+    assert "t-mate" not in world.account.playlists["pl-2"]
+
+
+def test_a_close_track_later_heard_only_two_away_stays_close_only(world):
+    two_acts()
+    for name, url in (("set79_set_a.html", "/set/kestrel-live-at-harbour-2025"),
+                      ("set79_set_b.html", "/set/heron-b2b-wren-2025")):
+        world.pages[set79.SITE + url] = page(name).replace(
+            "<li><span class=\"artist\">Fennel", "<li>Spacer - Gap</li>\n  <li><span class=\"artist\">Fennel"
+        )
+    world.catalogue.searches[("Spacer", "Gap Extended Mix")] = []
+    world.catalogue.searches[("Spacer", "Gap")] = []
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    assert "t-fennel-ext" in world.account.playlists["pl-1"]
+    assert "t-fennel-ext" not in world.account.playlists["pl-2"]
+
+
+def test_a_track_refused_on_related_may_still_be_asked_for_on_close(world):
+    world.account.unaddable.add("t-linden")
+    two_acts()
+    world.account.unaddable.clear()
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "<li><span class=\"artist\">Rowan Vale",
+        "<li>Linden - First Light</li>\n  <li><span class=\"artist\">Rowan Vale",
+    )
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    assert "t-linden" in world.account.playlists["pl-1"]
