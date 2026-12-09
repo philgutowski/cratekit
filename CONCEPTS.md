@@ -478,6 +478,17 @@ tree playlists, folders or smart playlists.
 
 *Avoid:* an export or an intake, which go one way.
 
+### Pairing playlist
+One of the two private account playlists `crate setbuild --from-sets` keeps for
+an anchor in the account's `Pairings` folder (U1087): the close one, named for
+the anchor's title, holding the anchor and every track played one position
+from it in a set, and the related one, holding the tracks played two away and
+the anchor's release. Recorded in setbuild's own record, never the outbound
+ledger's set map, so sync queues it like a playlist a person made. Add only.
+
+*Avoid:* a playlist pair, which `sync pair` keeps with rekordbox; a set
+playlist, which `export set` makes of one set and sync leaves out.
+
 ### On hold
 An account track a custom playlist twin was made without; `crate sync pair` names
 it and does not queue it until `crate sync release ACCOUNT_ID` (or `--all`).

@@ -1052,7 +1052,9 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "tag.folder": [music],
         "tag.retag": [music],  # U40. An empty folder opens no database (R-246).
         # U43. An absent anchor refuses; the OK path is in tests/test_setbuilder_cli.py.
-        "setbuild": [str(library / "Music" / "no-such-anchor.aiff")],
+        # U1087. ``--from-sets`` over the fixture pages, with nothing the catalogue
+        # matches: the gate is asked and nothing is written. Unpatched, an absent anchor.
+        "setbuild": _setbuild_from_sets_with_nothing_matched,
         # U44. OK: the path is queued unread; the refusal is in tests/test_master_cli.py.
         "master": [str(library / "Music" / "no-such-recording.wav")],
         # U988. Status reads the cache alone: OK; the cut is in tests/test_swipe_clips.py.
@@ -1154,6 +1156,24 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
 
 
 _HELD_PORTS: list = []
+
+
+def _setbuild_from_sets_with_nothing_matched(monkeypatch=None) -> list[str]:
+    """``setbuild --from-sets`` reaching its gate with nothing to add (U1087)."""
+    if monkeypatch is None:
+        return [str(config.load().library.root / "Music" / "no-such-anchor.aiff")]
+    from cratekit.label import catalogue
+    from cratekit.modules.outbound import account
+    from cratekit.setbuilder import from_sets
+    from tests.label_fakes import FakeCatalogue, catalogue_factory
+    from tests.test_setbuild_from_sets import LABEL, getter, site
+
+    pages = site()
+    monkeypatch.setattr(from_sets, "page_getter", lambda cfg: getter(pages))
+    monkeypatch.setattr(catalogue, "resolve", catalogue_factory(FakeCatalogue(searches={})))
+    monkeypatch.setattr(account, "resolve", outbound_fakes.account_factory(
+        outbound_fakes.StrictAccount()))
+    return ["--from-sets", "--unowned", LABEL]
 
 
 def _swipe_serve_stopped_at_once(monkeypatch=None) -> list[str]:
