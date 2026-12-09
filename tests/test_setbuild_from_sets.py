@@ -626,3 +626,44 @@ def test_a_track_refused_on_related_may_still_be_asked_for_on_close(world):
     code, again = two_acts()
     assert code == int(ExitCode.OK), again
     assert "t-linden" in world.account.playlists["pl-1"]
+
+
+def test_two_sets_two_away_outrank_one_set_one_away():
+    sets = [
+        played_set("a", one("A", "Twice Far"), one("X", "Filler"), ANCHORED),
+        played_set("b", ANCHORED, one("Y", "Filler Two"), one("A", "Twice Far")),
+        played_set("c", one("C", "Once Near"), ANCHORED),
+    ]
+    order = [n.display for n in pairings.ranked(pairings.found_in(sets, *ANCHOR))]
+    assert order.index("A - Twice Far") < order.index("C - Once Near")
+
+
+def test_an_unidentified_entry_with_the_anchors_title_is_never_the_anchor():
+    unknown = tracklists.played("? - Night Garden")
+    assert not unknown.identified
+    sets = [played_set("a", one("A", "Before"), unknown, one("B", "After"))]
+    assert pairings.found_in(sets, *ANCHOR) == ()
+
+
+def test_a_track_the_provider_refused_is_not_asked_for_again_on_a_rerun(world):
+    world.account.unaddable.add("t-linden")
+    two_acts()
+    held = [pid for pid, members in world.account.playlists.items() if "t-linden" in members]
+    assert held == []
+    world.account.unaddable.clear()
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    assert all("t-linden" not in members for members in world.account.playlists.values())
+    totals = again["data"]["totals"]["playlists"]
+    assert totals["close"]["refused"] + totals["related"]["refused"] == 1
+
+
+def test_a_music_folder_that_is_not_there_refuses_rather_than_calling_all_missing(world):
+    music = Path(world.cfg.library.root) / world.cfg.library.music_dir
+    for child in music.iterdir():
+        child.unlink()
+    music.rmdir()
+    code, out = drive(ARGV)
+    assert code != int(ExitCode.OK), out
+    assert out["cause"]["reason"] == "library-root-absent", out
+    assert world.account.created == []

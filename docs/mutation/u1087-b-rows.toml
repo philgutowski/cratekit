@@ -1,0 +1,40 @@
+name = "u1087-b"
+pass_kind = "light"
+
+[[rows]]
+id = "F3_refused_asked_again_b"
+description = "decide: a track the provider refused is asked for again on every rerun; the zero of u1087 measured again with the test added for it"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    asked = kept.added | kept.refused'''
+new = '''    asked = kept.added'''
+
+[[rows]]
+id = "F9_absent_music_all_missing_b"
+description = "owned_states: a music folder that is not there reads as every neighbour missing; the zero of u1087 measured again with the test added for it"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if not music.is_dir():'''
+new = '''    if False:'''
+
+[[rows]]
+id = "P3_rank_order_b"
+description = "ranked: the nearest position outranks the number of sets; the zero of u1087 measured again with the test added for it"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''        key=lambda n: (-n.sets, n.nearest, n.key),'''
+new = '''        key=lambda n: (n.nearest, -n.sets, n.key),'''
+
+[[rows]]
+id = "P6_unidentified_anchor_b"
+description = "is_anchor: an unidentified entry can be taken for the anchor; the zero of u1087 measured again with the test added for it"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if not entry.identified:
+        return False
+    if setbuilder'''
+new = '''    if setbuilder'''
