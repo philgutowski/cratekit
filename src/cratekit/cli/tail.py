@@ -47,6 +47,8 @@ STEPS: tuple[str, ...] = (TAG, GUESS, ANALYZE, RESTAMP, NAME, LAND)
 #: the ``intake land`` flag that asks for it.
 REHEARSE = "rehearse"
 REHEARSE_FLAG = "--rehearse"
+#: Beside :data:`REHEARSE_FLAG`, the rehearsal only when the rule requires one (U1090).
+IF_REQUIRED_FLAG = "--if-required"
 
 #: The tail, in its order: each step's verb and the words that queue it over a
 #: folder. ``name apply`` is the fourth step and is not queued, see :func:`name`.
@@ -745,6 +747,9 @@ REHEARSAL_FAILED = "failed"
 #: The summary's verdict when no rehearsal ran, the gate's own spelling (U964).
 VERDICT_NONE = "none"
 
+#: The summary's verdict when the rule required no rehearsal, the gate's own spelling (U1090).
+VERDICT_SKIPPED = "skipped"
+
 
 def lift_verdict(chain: Chain, cause: Cause) -> None:
     """The landing's gate screen's rehearsal verdict, onto ``summary.rehearsal`` (U964).
@@ -756,6 +761,9 @@ def lift_verdict(chain: Chain, cause: Cause) -> None:
     verdict = shown.get("rehearsal_verdict") if isinstance(shown, dict) else None
     if isinstance(verdict, dict):
         chain.summary["rehearsal"] = {key: verdict.get(key) for key in VERDICT_KEYS}
+        if verdict.get("reason"):
+            # WHY IT WAS SKIPPED (U1090), the rule's own sentence.
+            chain.summary["rehearsal"]["reason"] = verdict["reason"]
 
 
 def lift_plan_warnings(chain: Chain, cause: Cause) -> None:
@@ -783,9 +791,11 @@ def rehearse(chain: Chain, folder: Path, landing: Sequence[str] = ()) -> None:
     The same arguments the landing then takes, so the live gate names this
     rehearsal. A missing acknowledgment stops for a person; any other refusal
     ends the chain, since a failed rehearsal is no landing to ask. Ends by
-    :class:`Done` when there was nothing to rehearse.
+    :class:`Done` when there was nothing to rehearse. ONLY WHEN THE RULE
+    REQUIRES ONE (U1090): a plan that only adds is answered ``skipped``, its
+    reason recorded, and the chain goes on to the landing's gate.
     """
-    argv = ["intake", "land", str(folder), *landing, REHEARSE_FLAG]
+    argv = ["intake", "land", str(folder), *landing, REHEARSE_FLAG, IF_REQUIRED_FLAG]
     code, envelope = chain.call(REHEARSE, argv)
     if not succeeded(code, envelope):
         cause = cause_of(chain, REHEARSE, argv, code, envelope)
@@ -803,6 +813,16 @@ def rehearse(chain: Chain, folder: Path, landing: Sequence[str] = ()) -> None:
     if envelope.get("outcome") == str(Outcome.NO_OP):
         chain.check(REHEARSE, "info", "intake land --rehearse found nothing to land")
         raise Done(REHEARSE)
+    totals = data.get("totals") if isinstance(data, dict) else None
+    said = totals.get("rehearsal") if isinstance(totals, dict) else None
+    if isinstance(said, dict) and said.get("verdict") == VERDICT_SKIPPED:
+        reason = str(said.get("reason") or "adds only")
+        chain.summary["rehearsal"] = {
+            "verdict": VERDICT_SKIPPED, "rehearsal_run": None, "rehearsal_digest": None,
+            "plan_digest": digest or None, "reason": reason,
+        }
+        chain.check(REHEARSE, "info", f"the landing is not rehearsed: {reason}")
+        return
     # The verdict is the landing's, lifted from its gate (:func:`lift_verdict`).
     chain.summary["rehearsal"] = {
         "verdict": None, "rehearsal_run": envelope.get("run_id") or None,
@@ -825,7 +845,7 @@ def after_landing(stop: Attend) -> tuple[str, ...] | None:
     if stop.step == REHEARSE and stop.cause.reason != ACK_STOP:
         return (
             "then plan the landing: crate "
-            + shlex.join(word for word in stop.argv if word != REHEARSE_FLAG),
+            + shlex.join(word for word in stop.argv if word not in (REHEARSE_FLAG, IF_REQUIRED_FLAG)),
             "it stops at its own gate: answer it as the session with crate run "
             "decide, then apply it with --run, as its output names",
             *REKORDBOX_STEPS,
@@ -929,7 +949,9 @@ def attended(chain: Chain, stop: Attend, *, after: Sequence[str]) -> Attended:
             (
                 f"then rehearse the landing again: crate {command}",
                 "then plan the landing: crate "
-                + shlex.join(word for word in stop.argv if word != REHEARSE_FLAG),
+                + shlex.join(
+                    word for word in stop.argv if word not in (REHEARSE_FLAG, IF_REQUIRED_FLAG)
+                ),
             )
             if stop.step == REHEARSE
             else (f"then plan the landing again: crate {command}",)
@@ -960,6 +982,7 @@ __all__ = [
     "REHEARSAL_FAILED",
     "VERDICT_KEYS",
     "VERDICT_NONE",
+    "VERDICT_SKIPPED",
     "after_landing",
     "lift_verdict",
     "ALL_SCORED",
@@ -982,6 +1005,7 @@ __all__ = [
     "REKORDBOX_STEPS",
     "REHEARSE",
     "REHEARSE_FLAG",
+    "IF_REQUIRED_FLAG",
     "RESTAMP",
     "SCORED_BY_FLAG",
     "SESSION_ACTOR",

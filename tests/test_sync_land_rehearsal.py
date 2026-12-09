@@ -79,7 +79,7 @@ def test_a_pass_rehearses_then_stops_at_the_gate_reading_the_verdict(
     envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
     (landed,) = landing.landed
     # THE REHEARSAL IS THE LANDING'S OWN ARGUMENTS, run first.
-    assert landing.rehearsed == [[*landed, "--rehearse"]]
+    assert landing.rehearsed == [[*landed, "--rehearse", "--if-required"]]
     summary = _summary(envelope)
     assert summary["stopped_at"] == sync_land.LAND_GATE and summary["gate_run"] == "land-run"
     assert summary["rehearsal"] == {
@@ -151,3 +151,25 @@ def test_on_the_bridge_the_pass_lands_unrehearsed_and_says_why(machine, monkeypa
     assert _summary(envelope)["rehearsal"] == {
         "verdict": "none", "rehearsal_run": None, "rehearsal_digest": None, "plan_digest": None,
     }
+
+
+def test_an_adds_only_landing_skips_its_rehearsal_and_goes_to_the_gate(
+    machine, monkeypatch, native, landing
+):
+    """The rule required no rehearsal, so the pass records skipped and lands (U1090)."""
+    reason = "adds only, not rehearsed: 1 add(s), 0 change(s)"
+    landing.rehearsal = _ok(
+        {"digest": "d1", "items": [], "totals": {"rehearsal": {"verdict": "skipped", "reason": reason}}}
+    )
+    skipped = {**VERDICT, "verdict": "skipped", "rehearsal_run": None, "rehearsal_digest": None,
+               "reason": reason}
+    landing.live = _refused(_gate("land-run", shown={"rehearsal_verdict": skipped}), "blocked")
+    _ready(machine, monkeypatch, "101")
+    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    assert len(landing.rehearsed) == 1 and len(landing.landed) == 1
+    summary = _summary(envelope)
+    assert summary["stopped_at"] == sync_land.LAND_GATE
+    assert summary["rehearsal"]["verdict"] == "skipped"
+    assert summary["rehearsal"]["reason"] == reason
+    check = _check(envelope, sync_land.REHEARSE)
+    assert check["status"] == "info" and reason in check["detail"]

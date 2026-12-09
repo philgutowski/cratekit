@@ -145,7 +145,7 @@ def test_an_owned_heart_joins_in_the_same_commit_as_a_downloaded_one(cfg, silenc
     _owned(cfg, silence, "Owned")
     hearts.hearts_swept(cfg, {"Owned": SEP, "Fresh": NOV})
     _stage(cfg, silence, "Fresh")
-    acted, refused = _lands(verb=LAND)
+    acted, refused = _lands(verb=LAND, rehearse=True)
     placed = hearts._favorites(cfg, folder_id)
     assert sorted(placed[SOURCE]) == ["Fresh", "Owned"]
     assert (placed["2026-09"], placed["2026-11"]) == (["Owned"], ["Fresh"])
@@ -170,7 +170,7 @@ def test_an_owned_heart_all_favorites_holds_is_no_write_beside_a_landing(cfg, si
     _hold(cfg, source_id, row)
     hearts.hearts_swept(cfg, {"Owned": SEP, "Fresh": NOV})
     _stage(cfg, silence, "Fresh")
-    acted, refused = _lands(verb=LAND)
+    acted, refused = _lands(verb=LAND, rehearse=True)
     assert "owned hearts" not in refused["cause"]["detail"]["shown"]
     assert sorted(hearts._favorites(cfg, folder_id)[SOURCE]) == ["Fresh", "Owned"]
     assert "2026-09" not in hearts._favorites(cfg, folder_id)
@@ -236,7 +236,7 @@ def test_an_owned_heart_joins_beside_a_landed_file_that_is_no_heart(cfg, silence
     _owned(cfg, silence, "Owned")
     hearts.hearts_swept(cfg, {"Owned": NOV})
     _stage(cfg, silence, "Loose")
-    acted, _refused = _lands(verb=LAND)
+    acted, _refused = _lands(verb=LAND, rehearse=True)
     assert hearts._favorites(cfg, folder_id) == {SOURCE: ["Owned"], "2026-11": ["Owned"]}
     assert acted["data"]["totals"]["landed"] == 1
 
@@ -281,7 +281,7 @@ def test_a_present_coloured_owned_heart_beside_a_landed_file_is_held_and_named(c
     _colour_red(cfg, chosen)
     hearts.hearts_swept(cfg, {"Chosen": SEP, "Fresh": NOV})
     _stage(cfg, silence, "Fresh")
-    acted, _refused = _lands(verb=LAND)
+    acted, _refused = _lands(verb=LAND, rehearse=True)
     assert hearts._colour_of(cfg, "Chosen") == RED_ID and hearts._colour_of(cfg, "Fresh") == PINK_ID
     (held,) = [w for w in acted["warnings"] if w["code"] == land_cli.FAVORITES_COLOUR_HELD]
     assert held["message"].endswith("keep it: Chosen (Red)")

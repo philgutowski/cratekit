@@ -45,6 +45,10 @@ from typing import TYPE_CHECKING, Any, Iterable, Iterator, Mapping, Sequence
 from cratekit.core import config
 from cratekit.core.cause import Cause, CratekitError, Scope, name_the_database, refuse
 from cratekit.core.exit_codes import Remedy
+from cratekit.core.rb_adds_only import ADDS_ONLY_VIOLATED as ADDS_ONLY_VIOLATED
+from cratekit.core.rb_adds_only import adds_only as adds_only
+from cratekit.core.rb_adds_only import adds_only_violations as adds_only_violations
+from cratekit.core.rb_adds_only import assert_adds_only, marked_adds_only
 from cratekit.core.rb_changes import Decision as Decision
 from cratekit.core.rb_changes import _registry_changes as _registry_changes
 from cratekit.core.rb_changes import _registry_created_instances as _registry_created_instances
@@ -1231,6 +1235,15 @@ def commit_guarded(
             )
             assert_created_rows_are_gridless(db)
             assert_foreign_untouched(db)
+            # A HANDLE MARKED ADDS ONLY (U1090) changes nothing that was there:
+            # its plan went to its gate unrehearsed, so this is the backstop. The
+            # mark kept what every flush carried, the gridless check's included.
+            mark = marked_adds_only(db)
+            if mark is not None:
+                assert_adds_only(
+                    db, mark, removals=removals, deletions=deletions, untags=untags,
+                    unlinks=unlinks,
+                )
         except RekordboxUnavailable:
             db.rollback()
             raise

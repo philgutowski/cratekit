@@ -429,6 +429,35 @@ def _favourites_without_pink(request):
         yield
 
 
+#: The marker a test carries to read the real record of a verb's proven apply (U1090).
+REHEARSAL_UNPROVEN = "rehearsal_unproven"
+
+
+@pytest.fixture(autouse=True)
+def _rehearsal_proven(request):
+    """Read every verb on the rehearsal rule as proven by today's code (U1090).
+
+    The steady state a library is in after its first rehearsed landing, so a
+    test of a landing that only adds goes straight to its gate as a sitting's
+    would; a test marked ``rehearsal_unproven`` reads the real record.
+    """
+    rule = _module_if_present("cratekit.core.rehearsal_rule")
+    if rule is None or request.node.get_closest_marker(REHEARSAL_UNPROVEN) is not None:
+        yield
+        return
+    def proven(verb: str) -> dict[str, str]:
+        from cratekit.intake import land_cli
+
+        return {
+            "verb": verb, "run_id": "proven-by-the-suite", "rehearsal_run": "proven-by-the-suite",
+            "fingerprint": rule.fingerprint(land_cli.WRITE_SOURCES),
+        }
+
+    with _own_patch() as monkeypatch:
+        monkeypatch.setattr(rule, "last_proven", proven)
+        yield
+
+
 #: The marker a test carries to keep the host's real process table (U232).
 REAL_PROCESS_TABLE = "real_process_table"
 
@@ -499,6 +528,11 @@ def pytest_configure(config):
         "markers",
         f"{REAL_PROCESS_TABLE}: keep the host's real process table, which every "
         "other test reads as a machine with no rekordbox (U232)",
+    )
+    config.addinivalue_line(
+        "markers",
+        f"{REHEARSAL_UNPROVEN}: read the real record of a verb's live apply after an "
+        "equal rehearsal, which every other test reads as proven by today's code (U1090)",
     )
 
 

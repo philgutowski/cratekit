@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Callable, TypeVar
 
 from cratekit.cli.output import Envelope, approving_actor, digest_of
-from cratekit.core import analysis_store, config, jobs, rb_writer, session
+from cratekit.core import analysis_store, config, jobs, rb_writer, rehearsal_rule, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
 from cratekit.intake import (
     account_playlists,
@@ -89,8 +89,15 @@ VERDICT_PATHS = "differs-in-paths"
 VERDICT_WRITES = "differs-in-writes"
 VERDICT_NONE = "none"
 
-#: The verdicts an answer recorded as the app may apply over (U964).
-APP_MAY_APPLY: frozenset[str] = frozenset({VERDICT_EQUAL, VERDICT_PATHS})
+#: The verdict of a plan no kept rehearsal covers and none was required for (U1090).
+VERDICT_SKIPPED = rehearsal_rule.VERDICT_SKIPPED
+
+#: The verdicts an answer recorded as the app may apply over (U964), and
+#: ``skipped`` (U1090), which the rehearsal rule alone gives.
+APP_MAY_APPLY: frozenset[str] = frozenset({VERDICT_EQUAL, VERDICT_PATHS, VERDICT_SKIPPED})
+
+#: The verdicts any answer may apply over when the rule requires a rehearsal (U1090).
+REHEARSED: frozenset[str] = frozenset({VERDICT_EQUAL, VERDICT_PATHS})
 
 
 def no_rehearsal(plan_digest: str) -> dict[str, Any]:
@@ -99,6 +106,42 @@ def no_rehearsal(plan_digest: str) -> dict[str, Any]:
         "verdict": VERDICT_NONE, "rehearsal_run": None, "rehearsal_digest": None,
         "plan_digest": plan_digest, "at": None, "lines": [], "fields": [], "more_lines": 0,
     }
+
+
+def skipped_rehearsal(plan_digest: str, requirement: rehearsal_rule.Requirement) -> dict[str, Any]:
+    """The verdict of a plan that went straight to its gate, its reason beside it (U1090)."""
+    return {
+        **no_rehearsal(plan_digest), "verdict": VERDICT_SKIPPED, "reason": requirement.sentence(),
+    }
+
+
+#: The refusal an answer, by any actor, meets when the rehearsal rule requires
+#: a rehearsal and none equals the plan or differs from it in a path alone (U1090).
+REHEARSAL_REQUIRED = "rehearsal-required"
+
+
+def refuse_unrehearsed(
+    gate: str, verdict: dict[str, Any], requirement: rehearsal_rule.Requirement, *, actor: str
+) -> CratekitError:
+    """The refusal of an apply the rule requires a rehearsal for, naming every reason."""
+    if verdict["verdict"] == VERDICT_NONE:
+        found = "no rehearsal of this plan was kept"
+    else:
+        found = (
+            f"the rehearsal under run {verdict.get('rehearsal_run')} differs from this plan "
+            f"in what is written, in {', '.join(verdict.get('fields') or ()) or 'its digest alone'}"
+        )
+    return refuse(
+        REHEARSAL_REQUIRED,
+        f"{requirement.sentence()}; {found}, so nothing was moved or written; rehearse "
+        f"the landing with --rehearse, then plan and answer it again",
+        remedy=Remedy.ANSWER_DECISION,
+        origin=_ORIGIN,
+        detail={
+            "gate": gate, "actor": actor, "rehearsal_verdict": verdict,
+            "rehearsal_requirement": requirement.facts(),
+        },
+    )
 
 
 #: The refusal an answer recorded as the menu bar app meets when the landing's
@@ -1125,3 +1168,48 @@ def _place_owned(
     )
     warnings = [_note(FAVORITES_PLACED, said), *_colour_notes(placed)]
     return ctx.envelope(data={**payload, "totals": totals}, warnings=warnings)
+
+
+# The rehearsal rule's classification (U1090)
+
+
+def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
+    """A native landing's plan split into adds and changes, from its own rows (U1090).
+
+    Adds: a row added over a file placed where none was, with its memberships,
+    tags and lookup words; a row already held joining a playlist; an owned
+    heart joining All Favorites and its month. Changes: the Pink colour put on
+    a row that existed before the run (a heart on a row already held, an owned
+    heart with no colour), and a month playlist made in a Favorites folder
+    that already holds months, which renumbers their order. A file whose target
+    is occupied is neither: the move asks again at the move and refuses it
+    alone, never replacing what is there. Any other write the landing makes is
+    to a row or playlist it made, and the guarded writer's adds only mark
+    refuses one that is not.
+    """
+    adds = 0
+    changed: list[str] = []
+    held: dict[str, str | None] = {}
+    for row in rows.rows:
+        if row.action == native.PRESENT:
+            held[str(row.target)] = row.content_id
+            adds += 1
+        elif row.action == native.ADD and not (row.target.exists() or row.target.is_symlink()):
+            adds += 1
+    hearts = rows.favorites
+    if hearts is not None and not hearts.skipped and (hearts.items or hearts.owned):
+        adds += len(hearts.owned)
+        if hearts.pink:
+            changed.extend(
+                f"the row {held[str(item.target)]} already held takes the Pink colour"
+                for item in hearts.items
+                if str(item.target) in held
+            )
+            changed.extend(f"the owned row {one} takes the Pink colour" for one in hearts.colour)
+        if hearts.present:
+            changed.extend(
+                f"the month playlist {month!r} is made among the months already there, "
+                f"which renumbers their order"
+                for month in hearts.creates
+            )
+    return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))

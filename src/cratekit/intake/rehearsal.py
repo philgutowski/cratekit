@@ -317,6 +317,7 @@ def record(
     digest: str,
     plan: list[str],
     facts: Mapping[str, Any],
+    fingerprint: str | None = None,
 ) -> Path:
     """Keep what a live run of the same verb over the same input compares against."""
     root = local_root()
@@ -331,6 +332,9 @@ def record(
         "plan": plan,
         "facts": dict(facts),
     }
+    if fingerprint is not None:
+        # THE WRITE CODE REHEARSED (U1090), so a live apply after it proves only that code.
+        body["fingerprint"] = fingerprint
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(body, sort_keys=True, indent=1, default=str))
     os.replace(temporary, path)

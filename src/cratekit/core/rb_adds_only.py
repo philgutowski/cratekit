@@ -1,0 +1,195 @@
+"""The guarded writer's adds only mark, the backstop of the rehearsal rule (U1090).
+
+A plan classified as adds only goes to its gate without a rehearsal on a copy
+(:mod:`cratekit.core.rehearsal_rule`). So a wrong classification can never
+reach the library unrehearsed, the write runs on a handle marked by
+:func:`adds_only`, and :func:`cratekit.core.rb_writer.commit_guarded` refuses
+the commit and rolls it back when any pending statement would update, delete
+or soft delete a row this run did not create, or the commit admits a removal,
+a hard delete, an untagging or an unlinking. Part of :mod:`cratekit.core.rb_writer`,
+which re-exports every public name here.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from cratekit.core.rb_call_time import writer as _writer
+from cratekit.core.rb_changes import _columns_of, _table_of, pending_objects
+
+#: The attribute a marked handle carries, read by the guarded commit.
+ADDS_ONLY_MARK = "_cratekit_adds_only"
+
+#: The refusal's reason, its own, so a reader tells it from the whitelist's.
+ADDS_ONLY_VIOLATED = "adds-only-violated"
+
+
+class AddsOnly:
+    """The mark: what this run made, and every change a flush or a statement carried away.
+
+    A flush empties the session of what the guarded commit would read, so each
+    flush's modifications and deletes are kept here as it starts, and every
+    statement run through the session that is not a select is kept too.
+    """
+
+    __slots__ = ("created", "flushed", "statements")
+
+    def __init__(self) -> None:
+        #: Each object made pending since the mark, held so its identity stays its own.
+        self.created: dict[int, Any] = {}
+        #: Each modification or delete a flush since the mark carried, as pending_objects names one.
+        self.flushed: list[tuple[Any, str, frozenset[str]]] = []
+        #: Each statement run through the session since the mark that may write.
+        self.statements: list[str] = []
+
+    def note(self, _session: Any, instance: Any) -> None:
+        self.created[id(instance)] = instance
+
+    def before_flush(self, session: Any, _context: Any, _instances: Any) -> None:
+        for obj in list(getattr(session, "dirty", ())):
+            columns = frozenset(_columns_of(obj))
+            if columns:
+                self.flushed.append((obj, "modify", columns))
+        for obj in list(getattr(session, "deleted", ())):
+            self.flushed.append((obj, "delete", frozenset()))
+
+    def executed(self, state: Any) -> None:
+        if getattr(state, "is_select", False):
+            return
+        statement = getattr(state, "statement", None)
+        said = " ".join(str(statement).split())
+        if getattr(state, "is_update", False) or getattr(state, "is_delete", False):
+            self.statements.append(said)
+        elif said.split(" ", 1)[0].upper() in _WRITING_WORDS:
+            self.statements.append(said)
+
+
+#: The first words of a statement run directly through the session that writes
+#: or may replace a row, which an adds only write never runs.
+_WRITING_WORDS = frozenset({"UPDATE", "DELETE", "REPLACE", "INSERT", "UPSERT", "DROP", "ALTER"})
+
+#: The session events the mark listens on, and the mark's handler for each.
+_EVENTS = (("transient_to_pending", "note"), ("before_flush", "before_flush"),
+           ("do_orm_execute", "executed"))
+
+
+@contextmanager
+def adds_only(db: Any, marked: bool = True) -> Iterator[AddsOnly | None]:
+    """Mark ``db`` adds only for the body, so every guarded commit on it enforces it.
+
+    With ``marked`` false the handle is left as it is, so a caller states the
+    plan's classification rather than choosing whether to call. Every object a
+    run makes pending is noted, so a field set on a row this run created after
+    a flush is still the run's own.
+    """
+    if not marked:
+        yield None
+        return
+    mark = AddsOnly()
+    session = getattr(db, "session", None)
+    listening = False
+    if session is not None:
+        from sqlalchemy import event
+
+        for name, handler in _EVENTS:
+            event.listen(session, name, getattr(mark, handler))
+        listening = True
+    setattr(db, ADDS_ONLY_MARK, mark)
+    try:
+        yield mark
+    finally:
+        if listening:
+            from sqlalchemy import event
+
+            for name, handler in _EVENTS:
+                event.remove(session, name, getattr(mark, handler))
+        try:
+            delattr(db, ADDS_ONLY_MARK)
+        except AttributeError:
+            pass
+
+
+def marked_adds_only(db: Any) -> AddsOnly | None:
+    """The handle's adds only mark, or None for a handle written as before."""
+    mark = getattr(db, ADDS_ONLY_MARK, None)
+    return mark if isinstance(mark, AddsOnly) else None
+
+
+def adds_only_violations(
+    objects: Iterable[tuple[Any, str, frozenset[str]]],
+    created: Iterable[int],
+    *,
+    admitted: Iterable[tuple[str, Iterable[str]]] = (),
+    statements: Iterable[str] = (),
+) -> list[str]:
+    """Every way a pending commit is not adds only. Empty means it only adds.
+
+    ``objects`` is :func:`pending_objects`'s answer, ``created`` the identities
+    of the objects this run made, ``admitted`` each admission the commit asks
+    (removals, deletions, untags, unlinks) by its verb. A creation is an add; a
+    modification of a row this run created is an add; a modification of any
+    other row's columns outside the binding's own bookkeeping, a soft delete
+    marker anywhere, a move, a delete of a row the run did not create and any
+    admission asked are not. PURE, so every branch is tested with literals.
+    """
+    writer = _writer()
+    mine = frozenset(created)
+    violations: list[str] = []
+    for verb, tables in admitted:
+        asked = sorted(set(tables))
+        if asked:
+            violations.append(f"asks to {verb} rows in {asked}, which an adds only write never does")
+    for said in statements:
+        violations.append(f"runs a statement that writes directly, which an adds only write never does: {said[:200]}")
+    seen: set[tuple[int, str, frozenset[str]]] = set()
+    for obj, op, columns in objects:
+        if (id(obj), op, columns) in seen:
+            continue
+        seen.add((id(obj), op, columns))
+        if op == "create" or id(obj) in mine:
+            continue
+        table = _table_of(obj) or type(obj).__name__
+        if op == "delete":
+            violations.append(f"deletes a row of {table!r} that existed before this run")
+            continue
+        if writer.SOFT_DELETE_COLUMN in columns:
+            violations.append(
+                f"sets the soft delete marker of a row of {table!r} that existed before this run"
+            )
+        rewritten = sorted(set(columns) - writer.BOOKKEEPING_COLUMNS)
+        if rewritten:
+            violations.append(
+                f"rewrites {rewritten} on a row of {table!r} that existed before this run"
+            )
+    return violations
+
+
+def assert_adds_only(
+    db: Any,
+    mark: AddsOnly,
+    *,
+    removals: Iterable[str] = (),
+    deletions: Iterable[str] = (),
+    untags: Iterable[str] = (),
+    unlinks: Iterable[str] = (),
+) -> None:
+    """Refuse a commit on a handle marked adds only that would change what existed (U1090)."""
+    violations = adds_only_violations(
+        [*mark.flushed, *pending_objects(getattr(db, "session", None), db)],
+        mark.created,
+        admitted=(
+            ("remove", removals), ("delete", deletions), ("untag", untags), ("unlink", unlinks),
+        ),
+        statements=mark.statements,
+    )
+    if violations:
+        raise _writer()._unavailable(
+            ADDS_ONLY_VIOLATED,
+            "the plan was classified as adds only, so it was not rehearsed on a copy, "
+            "and this commit would change what the library already held; it was rolled "
+            "back and nothing was written, which is a defect in the classification, so "
+            "rehearse the write and report it:\n  - " + "\n  - ".join(violations),
+            detail={"violations": violations},
+        )

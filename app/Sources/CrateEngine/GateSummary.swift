@@ -83,7 +83,8 @@ public struct GateSummary: Equatable, Sendable {
     }
 
     static let notApplied = "The app does not apply this landing: it applies one only over a rehearsal"
-        + " that is equal or differs only in paths. Abort it, or land it again after a new rehearsal."
+        + " that is equal or differs only in paths, or one that only adds and needs none."
+        + " Abort it, or land it again after a new rehearsal."
 
     // MARK: the swipe apply
 

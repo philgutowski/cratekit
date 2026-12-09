@@ -39,10 +39,12 @@ from cratekit.core.config_schema import (
     LIBRARY_ROOT_TOKEN,
     MAX_EXPORT_STALE_DAYS,
     MAX_OPEN_GATE_STALE_DAYS,
+    MAX_REHEARSAL_THRESHOLD,
     PAIR_ORDER_EVERY_PAIR_KEY,
     PAIR_SKIP_FOLDERS_KEY,
     PREFIX_VOLUME_IDENTITY_KEY,
     RECOGNITION_HOST_DOMAIN,
+    REHEARSAL_THRESHOLD_KEY,
     AcquisitionConfig,
     OutboundConfig,
     backup_remote_disagreement,
@@ -269,6 +271,7 @@ def validate(data: Mapping) -> list[str]:
     problems += _validate_keep_folders(data)
     problems += _validate_pair_order_every_pair(data)
     problems += _validate_open_gate_staleness(data)
+    problems += _validate_rehearsal_threshold(data)
     problems += _validate_recognition(data)
     problems += _validate_provider(data)
     problems += _validate_labels(data)
@@ -583,6 +586,25 @@ def _validate_open_gate_staleness(data: Mapping) -> list[str]:
         maximum=MAX_OPEN_GATE_STALE_DAYS,
     )
     return [] if problem is None else [problem]
+
+
+def _validate_rehearsal_threshold(data: Mapping) -> list[str]:
+    """The most items a plan that only adds may hold and skip its rehearsal (U1090)."""
+    value = _dig(data, REHEARSAL_THRESHOLD_KEY)
+    if value is None:
+        return []
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or value < 0
+        or value > MAX_REHEARSAL_THRESHOLD
+    ):
+        return [
+            f"{REHEARSAL_THRESHOLD_KEY} must be a whole number from 0 to "
+            f"{MAX_REHEARSAL_THRESHOLD}, found {value!r}. A plan holding more items than "
+            f"this is rehearsed on a copy even when it only adds; 0 rehearses every plan."
+        ]
+    return []
 
 
 def recognition_host_problem(value: object) -> str | None:

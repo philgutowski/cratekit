@@ -292,9 +292,22 @@ def _landed_ok(verb: list[str] | None = None) -> dict:
     return _lands(verb=verb)[0]
 
 
-def _lands(*extra: str, verb: list[str] | None = None) -> tuple[dict, dict]:
-    """Both acts of the landing with ``extra``, or of ``verb``, which must succeed."""
-    code, acted, refused = _two_acts(_land(*extra) if verb is None else verb)
+def _rehearse(verb: list[str]) -> dict:
+    """``verb`` rehearsed on a copy, as a plan the rule requires one for is first (U1090)."""
+    code, rehearsed = drive([*verb, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    return rehearsed
+
+
+def _lands(*extra: str, verb: list[str] | None = None, rehearse: bool = False) -> tuple[dict, dict]:
+    """Both acts of the landing with ``extra``, or of ``verb``, which must succeed.
+
+    ``rehearse`` rehearses it first, for a plan that changes what is there (U1090).
+    """
+    verb = _land(*extra) if verb is None else verb
+    if rehearse:
+        _rehearse(verb)
+    code, acted, refused = _two_acts(verb)
     assert code == int(ExitCode.OK), acted
     return acted, refused
 

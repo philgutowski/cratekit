@@ -25,6 +25,7 @@ PINS_DIRECTORY = REPO_ROOT / "tests" / "ratchets" / "reserved_causes"
 PINNED_NON_RESERVED_CAUSES = frozenset({
     'account-mirror-ambiguous',  # 2026-10-15, U147: the account mirror joined.
     'adapter-broken',
+    'adds-only-violated',  # 2026-12-09, U1090: an adds only commit would change what was there.
     'adopt-entries-failed',
     'adopt-item-absent',
     'adoption-file-unidentifiable',
@@ -195,6 +196,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'recovery-target-refused',
     'refused-by-policy',
     'rehearsal-verdict-refused',  # 2026-12-01, U964: the app's answer over a rehearsal that differs.
+    'rehearsal-required',  # 2026-12-09, U1090: an apply the rule requires a rehearsal for.
     # U134, 2026-10-12: the refill's refusal of a recorded playlist moved out of INBOX.
     'refill-playlist-outside-inbox',
     'removal-sequence-unreadable',

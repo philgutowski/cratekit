@@ -771,6 +771,10 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "unavailable-permanent": ExitCode.REFUSED_BY_POLICY,
         "refused-by-policy": ExitCode.REFUSED_BY_POLICY,
         "whitelist-violation": ExitCode.REFUSED_BY_POLICY,
+        # U1090: a commit on a handle marked adds only would change what was there.
+        "adds-only-violated": ExitCode.REFUSED_BY_POLICY,
+        # U1090: an apply whose plan requires a rehearsal and has no matching one.
+        "rehearsal-required": ExitCode.REFUSED_BY_POLICY,
         # U8, R17's runtime surface. A destructive session found an analysis
         # file moved; the whitelist governs rows and cannot see that write.
         "anlz-modified": ExitCode.REFUSED_BY_POLICY,
