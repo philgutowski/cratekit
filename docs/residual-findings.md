@@ -4597,3 +4597,79 @@ by a set job with no frozen name.
 **Closes when:** no frozen name and no open set job holds the old form, then
 the two functions and the second element of `playlist_names` are removed
 (METHOD's Retired code goes). Ledger only.
+
+---
+
+## R-2585. An adds only landing into a gapped playlist renumbers rows already there, unrehearsed and counted as no change
+
+**Found:** at the review of #1429, U1092, 2026-12-09.
+
+**The mechanism.** `commit_guarded` runs the adds only check
+(`rb_adds_only.assert_adds_only`) before `close_gaps`, which renumbers the
+`TrackNo` of every membership in a playlist the commit touched so it reads 1
+to N (U958). When a landing adds to a playlist that already holds a gap (an
+INBOX playlist or Analyze, after a removal made before U958 or a hand removal
+in rekordbox), the gap closing rewrites positions of rows that existed before
+the run. `land_native.classify` cannot see the gap, so the gate reads
+`adds only, not rehearsed` and 0 changes, and the backstop, which ran first,
+does not refuse it.
+
+**Measured cost.** Driven by the round one review on a disposable copy: a gap
+made with SQL in Analyze, then an adds only landing applied with no rehearsal;
+both existing memberships' `TrackNo` moved (1 to 0 on the marked row, 2 to 1
+on the live one). Order is kept, and `gap_violations` proves the result from
+SQL, so no row or order was lost; the cost is a gate that says no change while
+existing positions are rewritten unrehearsed. The real producers (45 of 737
+live playlists were gapped on 2026-11-24) cannot be driven in a container.
+
+**Closes when:** the classifier counts the planned gap closing in each
+playlist the landing adds to as changes (read from SQL with the plan, so the
+rule requires a rehearsal), or the gap closing is declared order preserving
+and exempt in the rule, CLAUDE.md and the gate's words. It earns an issue as a
+write to existing rows the product reports as none (METHOD's board bar, b).
+
+---
+
+## R-2586. label sync --go lands with no rehearse step, so a native landing the rule requires a rehearsal for stops at its apply
+
+**Found:** at the round two review of #1429, U1092, 2026-12-09.
+
+**The mechanism.** `crate label sync --go` (`cli/label_sync.py`) takes a
+label's purchases to `intake land` and prints the decide and apply that answer
+its gate, with no rehearse step. Under the rehearsal rule (U1092) an apply of
+a native landing the rule requires a rehearsal for (a change, a large plan, an
+unproven landing, or write code changed since its last equal rehearsal, which
+the whole package fingerprint makes true after most merges) is refused
+`rehearsal-required` until the landing is rehearsed.
+
+**Measured cost.** Read, not driven natively, since no native label sync
+fixture exists. Nothing is written: the refusal names its remedy, rehearse
+with `--rehearse` and answer again, so the cost is a step the printed commands
+do not name.
+
+**Closes when:** `label sync --go` runs `tail.rehearse` before the landing as
+`sync land` and `sync bandcamp` do, or prints the rehearse step. Ledger only:
+the refusal blocks nothing a named step does not clear.
+
+---
+
+## R-2587. The filing after a landing and the owned hearts alone are written outside the rehearsal rule and its adds only mark
+
+**Found:** at the review of #1429, U1092, 2026-12-09.
+
+**The mechanism.** U1092 puts the native landing's own commit on the
+rehearsal rule and marks its handle adds only. Two writes answered by the same
+gate are not on it: the filing after the commit (`filing.file_landed`, adopt's
+`file_plan` on its own handle, scoped to the rows the landing made) and the
+pass's owned hearts placed with nothing downloaded (`land_native._place_owned`),
+which `--rehearse` refuses as not built. Both run as they did before U1092,
+unrehearsed and unmarked.
+
+**Measured cost.** None measured: neither was rehearsed on the base either,
+the filing touches only rows the landing made, and the owned hearts' Pink on
+an existing row was never rehearsed. Read, not driven, by the round one
+review.
+
+**Closes when:** both writes classify their plans and carry the adds only
+mark, with the rest of the verbs on the follow on card. Ledger only: not a
+regression and no cost was measured.
