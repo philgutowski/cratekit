@@ -871,12 +871,16 @@ def test_the_role_flag_reaches_the_engine(configured, place):
 # ── the registry, and the profile that switches this verb off ────────────────
 
 
-def test_the_entry_has_lost_its_planned_marker_and_declares_no_write():
+def test_the_entry_has_lost_its_planned_marker_and_writes_only_the_account():
+    """U1087: ``--from-sets`` writes the account behind one explicit gate, never a file."""
     entry = next(e for e in registry.entries() if e.name == "setbuild")
     assert entry.landed, "the module shipped, so the countdown marker must be gone"
     assert entry.module == "cratekit.setbuilder.cli"
-    assert entry.writes == frozenset(), "a write surface would make the verb destructive"
-    assert (entry.destructive, entry.long_running, entry.gates) == (False, False, ())
+    assert entry.writes == frozenset({"remote"}), "a file write would make the verb destructive"
+    assert (entry.destructive, entry.long_running) == (False, False)
+    assert [(gate.name, gate.explicit) for gate in entry.gates] == [
+        ("setbuild.from_sets.confirm", True)
+    ]
 
 
 def test_the_verb_appears_in_help_under_the_full_profile(configured, capsys):
