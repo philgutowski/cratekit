@@ -39,6 +39,7 @@ from cratekit.intake import (
     landing,
     native,
     rehearsal,
+    rehearsal_rule,
     set_playlist,
     shelve,
 )
@@ -222,6 +223,12 @@ _ARGUMENTS: tuple[tuple[str, dict[str, Any], str], ...] = (
      "export is converted in staging first, as every landing does), and the "
      "live landing then says whether its plan equals this rehearsal's "
      "(database native intake trees only)"),
+    ("--if-required", {"action": "store_true"},
+     "with --rehearse, rehearse only when the rehearsal rule requires it: the "
+     "plan holds a change to what the library already holds, holds more items "
+     "than gates.rehearsal_threshold, or the landing's write is unproven or "
+     "changed since its last equal rehearsal; otherwise nothing is copied and "
+     "the answer says skipped, adds only, and why"),
     ("--land-only", {"action": "store_true"},
      "land the files and write their rows without filing them into the "
      "library tree afterwards; by default a database native landing shows "
@@ -573,6 +580,12 @@ def intake_land(ctx) -> Envelope:
         ctx.args.label, manifest=manifest, medium=medium, cfg=cfg, from_tags=label_from_tags
     )
     rehearse = bool(getattr(ctx.args, "rehearse", False))
+    if getattr(ctx.args, "if_required", False) and not rehearse:
+        raise _unrunnable(
+            "--if-required says when --rehearse rehearses, and --rehearse was not "
+            "given; add --rehearse or drop --if-required, nothing was planned",
+            {"folder": str(folder)},
+        )
     if rehearse and not medium.native:
         raise _unrunnable(
             "--rehearse rehearses a landing into the database on a copy of it, and "
@@ -830,17 +843,23 @@ def _land_native(
 
     def write(db, rows: native.NativePlan) -> landing.LandedNative:
         # THE APP APPLIES ONLY OVER A REHEARSAL THAT MATCHES (U964), read off
-        # the recorded decision, so a decide recorded by any route meets it.
+        # the recorded decision, so a decide recorded by any route meets it;
+        # and ANY ANSWER ONLY OVER ONE THE RULE REQUIRES (U1092).
+        needed = requirement(cfg, rows)
+        actor = approving_actor(ctx, spec)
         if ctx.gate.answered_by_app(spec.name):
-            assert_app_may_apply(
-                planned, spec.name, actor=approving_actor(ctx, spec), **compared(rows)
-            )
+            assert_app_may_apply(planned, spec.name, actor=actor, requirement=needed, **compared(rows))
+        verdict = assert_rehearsed(planned, spec.name, actor=actor, requirement=needed, **compared(rows))
         applied.append(rows)
-        # ONE LANDING PER BATCH NAME, HELD ACROSS THE WHOLE APPLY (R-432).
-        with landing.batch_lock(planned.batch):
+        # ONE LANDING PER BATCH NAME, HELD ACROSS THE WHOLE APPLY (R-432); THE
+        # HANDLE MARKED ADDS ONLY when the plan is (U1092), the writer's backstop.
+        with landing.batch_lock(planned.batch), rb_writer.adds_only(
+            db, needed.classified.adds_only
+        ):
             if ctx.args.name is None:
                 _still_free(cfg, planned.batch)
             landed_native = landing.apply_native(planned, cfg=cfg, db=db, rows=rows, declared=declared)
+        prove(ctx.run.run_id, verdict, needed)
         # Archive after the batch is in the library; a failure is a warning,
         # never a failure of a landing that already wrote (U129).
         archive_notes.extend(land_native._apply_landing_archive(cfg, archive_planned))
@@ -855,13 +874,21 @@ def _land_native(
         shown["files after landing"] = filing.fact(rows.filing, why=unfiled, tree=declared.tree.id)
         if archive_planned is not None:
             shown["account archive"] = archive_planned.shown
+        # WHAT THE PLAN ADDS AND CHANGES, AND WHETHER IT IS REHEARSED (U1092).
+        needed = requirement(cfg, rows)
+        shown["plan writes"] = needed.classified.counts()
+        shown["rehearsal requirement"] = needed.sentence()
         # THE REHEARSAL THIS PLAN IS COMPARED AGAINST (U162).
-        shown.update(rehearsal_facts(planned, **compared(rows)))
+        shown.update(rehearsal_facts(planned, requirement=needed, **compared(rows)))
         return shown_converted(shown, converted)
 
     plan = planner(cfg, planned)
 
     if rehearse:
+        if getattr(ctx.args, "if_required", False):
+            skipped = _skipped_rehearsal(cfg, planned, plan, payload_of)
+            if skipped is not None:
+                return ctx.envelope(data=skipped)
         return _rehearse_native(
             ctx, cfg, planned, planner=planner, payload_of=payload_of,
             archived=archive_planned, declared=declared,
@@ -935,9 +962,10 @@ def _plan_set_archive(cfg, *, set_job, words, pass_name: str):
     from cratekit.export import set_cli
     from cratekit.modules.outbound import ledger
 
-    name = set_playlist.frozen_name(set_job)
-    if not name and words is not None:
-        name = set_cli.set_name(set_playlist.playlist_name(words))
+    name = set_playlist.name_found(
+        set_job, words, lambda one: ledger.set_playlist(cfg, one) is not None,
+        spell=set_cli.set_name,
+    )
     if not name or ledger.set_playlist(cfg, name) is None:
         return None
     try:
@@ -952,6 +980,84 @@ REHEARSAL_VERB = "intake land"
 
 #: The warning a set landing's rehearsal carries: its account archive was not rehearsed.
 REHEARSAL_ARCHIVE_SKIPPED = "intake-rehearsal-archive-skipped"
+
+#: The packages whose code performs a native landing's write, relative to the
+#: package (U1092), every source file under each: a change to any of them since
+#: the landing's last equal rehearsal requires a rehearsal again. WHOLE
+#: PACKAGES, never a hand list of modules, which misses one the write calls (the
+#: review's trace found nine): the CLI, the plan, the move and the rows in
+#: intake, the writer and its parts in core, and the favourites, twins, tags and
+#: trees the commit writes through. A wider net rehearses more, never less.
+WRITE_SOURCES: tuple[str, ...] = (
+    "core", "intake", "favorites", "sync", "write", "adopt", "acquire",
+)
+
+
+def requirement(cfg: config.Config, rows: native.NativePlan) -> rehearsal_rule.Requirement:
+    """Whether this native landing's plan must be rehearsed before its apply (U1092)."""
+    return rehearsal_rule.rehearsal_required(
+        land_native.classify(rows), REHEARSAL_VERB, cfg=cfg, sources=WRITE_SOURCES
+    )
+
+
+def assert_rehearsed(
+    planned: landing.Plan, gate: str, *, actor: str,
+    requirement: rehearsal_rule.Requirement, digest: str, plan: list[str],
+) -> dict[str, Any]:
+    """Refuse, for every actor, an apply the rule requires a rehearsal for and none matches (U1092).
+
+    A plan the rule requires none for applies over any verdict, as one with no
+    rehearsal kept does; the app's own refusal (:func:`assert_app_may_apply`)
+    still holds it to a match. Answers the verdict it read.
+    """
+    verdict = rehearsal_verdict(planned, digest=digest, plan=plan, requirement=requirement)
+    if not requirement.required:
+        return verdict
+    if verdict["verdict"] in land_native.REHEARSED:
+        return verdict
+    raise land_native.refuse_unrehearsed(gate, _cut(verdict), requirement, actor=actor)
+
+
+def prove(run_id: str, verdict: dict[str, Any], requirement: rehearsal_rule.Requirement) -> None:
+    """Record a live apply that followed an equal or path only rehearsal of today's code (U1092).
+
+    Only a rehearsal whose recorded fingerprint is the code's now proves it, so
+    a rehearsal of older code never stands for newer.
+    """
+    if verdict["verdict"] not in land_native.REHEARSED:
+        return
+    if verdict.get("fingerprint") != requirement.fingerprint:
+        return
+    rehearsal_rule.record_proven(
+        REHEARSAL_VERB, run_id=run_id, rehearsal_run=str(verdict.get("rehearsal_run") or ""),
+        fingerprint=requirement.fingerprint,
+    )
+
+
+def _skipped_rehearsal(
+    cfg: config.Config, planned: landing.Plan, plan: Callable[[Any], native.NativePlan],
+    payload_of: Callable[[native.NativePlan], dict],
+) -> dict[str, Any] | None:
+    """The answer of ``--rehearse --if-required`` when no rehearsal is required, else None (U1092).
+
+    Planned on the live database read with write intent refused while
+    rekordbox runs, as a rehearsal's copy is; nothing is copied or written.
+    """
+    db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
+    try:
+        rows = plan(db)
+        needed = requirement(cfg, rows)
+        if needed.required:
+            return None
+        payload = payload_of(rows)
+    finally:
+        rb_writer.close_db(db)
+    skipped = {**land_native.skipped_rehearsal(payload["digest"], needed), **needed.facts()}
+    return {**payload, "totals": {**payload["totals"], "rehearsal": skipped}}
+
+
+#: The field a rehearsal of other write code differs in (U1092), its fingerprint.
+WRITE_CODE_FIELD = "write code"
 
 #: At most this many differing lines on a live gate screen; the rest are counted.
 REHEARSAL_LINES_SHOWN = 40
@@ -1060,6 +1166,7 @@ def _rehearse_native(ctx, cfg: config.Config, planned: landing.Plan, **how: Any)
     recorded = rehearsal.record(
         ctx.run.run_id, verb=REHEARSAL_VERB, key=rehearsal_key(planned),
         digest=payload["digest"], plan=lines, facts=facts,
+        fingerprint=rehearsal_rule.fingerprint(WRITE_SOURCES),
     )
     facts["record"] = str(recorded)
     data = {**payload, "totals": {**payload["totals"], "rehearsal": facts}}
@@ -1119,7 +1226,10 @@ def _rehearse_in(
         with rehearsal.redirected(area):
             session.assert_backup_acknowledged(area.cfg)
             rows_before = _active_rows(db)
-            with landing.batch_lock(planned.batch):
+            # THE COPY'S HANDLE MARKED AS THE LIVE ONE WILL BE (U1092), so a
+            # plan classified adds only that changes what was there fails here.
+            adds_only = land_native.classify(scratch_rows).adds_only
+            with landing.batch_lock(planned.batch), rb_writer.adds_only(db, adds_only):
                 landed = landing.apply_native(
                     staged, cfg=area.cfg, db=db, rows=scratch_rows, declared=declared
                 )
@@ -1231,16 +1341,23 @@ def _paths_only(differ: list[str]) -> bool:
     return bool(differ)
 
 
-def rehearsal_verdict(planned: landing.Plan, *, digest: str, plan: list[str]) -> dict[str, Any]:
+def rehearsal_verdict(
+    planned: landing.Plan, *, digest: str, plan: list[str],
+    requirement: rehearsal_rule.Requirement | None = None,
+) -> dict[str, Any]:
     """This plan's verdict on its newest rehearsal of the same folder and batch (U964).
 
     ``equal`` when the digests are, ``differs-in-paths`` when every differing
     line is a path (:data:`REHEARSAL_PATH_FIELDS`), ``differs-in-writes`` for
     any other difference, a differing digest with no differing line included,
-    and ``none`` when no rehearsal was kept. ``lines`` is every differing line.
+    and ``none`` when no rehearsal was kept, or ``skipped`` when none was kept
+    and ``requirement`` requires none (U1092). ``lines`` is every differing
+    line, and ``fingerprint`` the rehearsal's record of the write code.
     """
     found = rehearsal.latest(verb=REHEARSAL_VERB, key=rehearsal_key(planned))
     if found is None:
+        if requirement is not None and not requirement.required:
+            return land_native.skipped_rehearsal(digest, requirement)
         return land_native.no_rehearsal(digest)
     equal = found.get("digest") == digest
     differ = [] if equal else rehearsal.differing(found["plan"], plan)
@@ -1250,10 +1367,23 @@ def rehearsal_verdict(planned: landing.Plan, *, digest: str, plan: list[str]) ->
         verdict = land_native.VERDICT_PATHS
     else:
         verdict = land_native.VERDICT_WRITES
+    if (
+        requirement is not None and requirement.required
+        and found.get("fingerprint") != requirement.fingerprint
+    ):
+        # A REHEARSAL OF OTHER WRITE CODE IS NO REHEARSAL OF THIS (U1092): what
+        # is written may differ, so the screen, the app and the apply all read
+        # it so, and an upgrade between the rehearsal and the apply rehearses again.
+        verdict = land_native.VERDICT_WRITES
+        differ = [
+            *differ,
+            f"- {WRITE_CODE_FIELD} = {json.dumps(found.get('fingerprint'))}",
+            f"+ {WRITE_CODE_FIELD} = {json.dumps(requirement.fingerprint)}",
+        ]
     return {
         "verdict": verdict, "rehearsal_run": found.get("run_id"),
         "rehearsal_digest": found.get("digest"), "plan_digest": digest, "at": found.get("at"),
-        "lines": differ, "fields": _fields_of(differ),
+        "lines": differ, "fields": _fields_of(differ), "fingerprint": found.get("fingerprint"),
     }
 
 
@@ -1277,18 +1407,21 @@ def _cut(verdict: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def rehearsal_facts(planned: landing.Plan, *, digest: str, plan: list[str]) -> dict[str, Any]:
+def rehearsal_facts(
+    planned: landing.Plan, *, digest: str, plan: list[str],
+    requirement: rehearsal_rule.Requirement | None = None,
+) -> dict[str, Any]:
     """The gate screen's verdict on the rehearsal a live plan is compared against, and its lines.
 
     ``rehearsal_verdict`` always (U964), its lines cut to the screen's; with a
     rehearsal kept, the sentence naming it and, when the digests differ, the
     lines that differ, so the session sees what moved.
     """
-    verdict = rehearsal_verdict(planned, digest=digest, plan=plan)
+    verdict = rehearsal_verdict(planned, digest=digest, plan=plan, requirement=requirement)
     facts: dict[str, Any] = {
         "rehearsal_verdict": _cut(verdict)
     }
-    if verdict["verdict"] == land_native.VERDICT_NONE:
+    if verdict["verdict"] in (land_native.VERDICT_NONE, land_native.VERDICT_SKIPPED):
         return facts
     equal = verdict["verdict"] == land_native.VERDICT_EQUAL
     facts["rehearsal"] = (
@@ -1302,10 +1435,14 @@ def rehearsal_facts(planned: landing.Plan, *, digest: str, plan: list[str]) -> d
 
 
 def assert_app_may_apply(
-    planned: landing.Plan, gate: str, *, actor: str, digest: str, plan: list[str]
+    planned: landing.Plan, gate: str, *, actor: str, digest: str, plan: list[str],
+    requirement: rehearsal_rule.Requirement | None = None,
 ) -> None:
-    """Refuse an answer recorded as the app unless the verdict is equal or differs in paths (U964)."""
-    verdict = rehearsal_verdict(planned, digest=digest, plan=plan)
+    """Refuse an answer recorded as the app unless the verdict is equal or differs in paths (U964).
+
+    Or ``skipped``, the plan only adding with nothing else requiring a rehearsal (U1092).
+    """
+    verdict = rehearsal_verdict(planned, digest=digest, plan=plan, requirement=requirement)
     if verdict["verdict"] in land_native.APP_MAY_APPLY:
         return
     if verdict["verdict"] == land_native.VERDICT_NONE:

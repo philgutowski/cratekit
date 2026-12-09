@@ -567,9 +567,28 @@ def _way_on(hold: cli_jobs.Hold) -> str:
             "queued by crate organize for a track added on the account; the next new "
             "pass takes it: crate sync land"
         )
+    elif _pair_job(job):
+        # U1090. Any crate landing will do: the next sync pair finds each track
+        # it landed by its file's ISRC, while the job stays open to say so.
+        way = (
+            "queued by crate sync pair, drive it with: crate "
+            + " ".join(tail.argv_for(job))
+            + ", or land its tracks with any crate landing and leave the job open "
+            "until the next crate sync pair, which adds each to its playlist"
+        )
     else:
         way = "queued by hand, drive it with: crate " + " ".join(tail.argv_for(job))
     return f"{job.job_id} ({', '.join(facts)}), {way}"
+
+
+def _pair_job(job: jobs.Job) -> bool:
+    """Whether ``job`` is an intake job ``sync pair`` queued for a lacking track (U1090)."""
+    from cratekit.sync import pair_model  # noqa: PLC0415 - one module's keys
+
+    return (
+        job.handler_key == pair_model.INTAKE_HANDLER
+        and (job.payload or {}).get("source_id") == pair_model.PAIR_SOURCE
+    )
 
 
 def _sync(report: _Pass, cfg: config.Config) -> str | None:

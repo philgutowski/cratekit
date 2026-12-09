@@ -42,10 +42,10 @@ recognised = workers.recognised
 ACCOUNT_GATE = intake_cli.ACCOUNT_GATE
 BUILD = "export.set.confirm"
 ARCHIVE = "export.archive.confirm"
-NAME = "5_03_26 Probe Friday Night Mix 5-26"
+NAME = "5_03_26 Probe Friday Night Mix may 26"
 BACKFILL = [
-    "10_09_26 Public Service NYC Live at Vonking 5-26",
-    "10_10_26 Public Service NYC Live at Signal 5-26",
+    "10_09_26 Public Service NYC Live at Vonking may 26",
+    "10_10_26 Public Service NYC Live at Signal may 26",
 ]
 
 # Matches ``three_tracks`` in the worker suite.
@@ -325,9 +325,12 @@ def test_job_for_inspiration_name_matches_a_set_from_another_day(account, monkey
     # upload_date; today is patched to Oct 10 so a today() fallback would miss.
     monkeypatch.setattr(set_playlist, "today", lambda: date(2026, 10, 10))
     job = _succeeded_set_job(cfg, None, tracks=ONE_TRACK)
-    found = set_cli._job_for_inspiration_name(cfg, "5_03_26 Probe Friday Night Mix 5-26")
+    found = set_cli._job_for_inspiration_name(cfg, "5_03_26 Probe Friday Night Mix may 26")
     assert found is not None
     assert found.job_id == job.job_id
+    # U1091: an INSPIRATION playlist made before the month word is found by its old name.
+    made_before = set_cli._job_for_inspiration_name(cfg, "5_03_26 Probe Friday Night Mix 5-26")
+    assert made_before is not None and made_before.job_id == job.job_id
 
 
 def _failing_once(monkeypatch, name: str, raised) -> None:
@@ -436,7 +439,7 @@ def test_export_archive_backfill_names_playlists_already_archived_when_one_fails
     """A CredentialError mid archive backfill is a sign-in refuse, naming what archived."""
     cfg, _fake, held = account
     # Ledger names are sorted: Other comes before Probe under the same day prefix.
-    names = ["10_10_26 Other Friday Night Mix 5-26", NAME]
+    names = ["10_10_26 Other Friday Night Mix may 26", NAME]
     for name in names:
         _built(cfg, name, f"{name}.txt")
     xml = _proof(cfg)
@@ -469,12 +472,12 @@ def test_job_for_inspiration_name_uses_the_local_day_at_half_past_eleven(account
             job = _succeeded_set_job(
                 cfg, None, created="2026-10-10T03:30:00+00:00", tracks=ONE_TRACK
             )
-            found = set_cli._job_for_inspiration_name(cfg, "10_09_26 Probe Friday Night Mix 5-26")
+            found = set_cli._job_for_inspiration_name(cfg, "10_09_26 Probe Friday Night Mix may 26")
             assert found is not None
             assert found.job_id == job.job_id
             # A UTC .date() would have looked for 10_10_26 and missed.
             assert set_cli._job_for_inspiration_name(
-                cfg, "10_10_26 Probe Friday Night Mix 5-26"
+                cfg, "10_10_26 Probe Friday Night Mix may 26"
             ) is None
     finally:
         time.tzset()

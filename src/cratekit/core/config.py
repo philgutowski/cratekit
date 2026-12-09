@@ -98,6 +98,7 @@ from cratekit.core.config_schema import (
     AnalysisConfig,
     BackupConfig,
     Config,
+    GatesConfig,
     LabelsConfig,
     LibraryConfig,
     ModulesConfig,
@@ -452,6 +453,7 @@ def from_dict(data: Mapping, *, path: Path | None = None) -> Config:
         provider=_build(ProviderConfig, data.get("provider") or {}),
         labels=_build(LabelsConfig, data.get("labels") or {}),
         swipe=_build(SwipeConfig, data.get("swipe") or {}),
+        gates=_build(GatesConfig, data.get("gates") or {}),
     )
 
 

@@ -107,8 +107,26 @@ hunt what a green suite cannot see, as METHOD lists.
   date, or when Phillip asks for one**, decided by Phillip on 2026-10-10,
   relaxing the one day rule of 2026-09-29; `docs/METHOD-local.md` says how a
   sitting reads the ages.
+- **A database write is rehearsed on a copy only when it can touch what the
+  library already holds, or is large or new**, decided by Phillip on
+  2026-12-09, replacing the 2026-09-29 rule that rehearsed every write (U1092):
+  "I can handle a missed track or a missing name or something simple. I just
+  don't want to compromise my entire library." A verb on the rehearsal rule
+  classifies its own plan into adds and changes, and its gate refuses an
+  apply without a matching rehearsal when the plan holds a change (removing,
+  moving, renaming, replacing, trashing or rewriting anything that existed),
+  more items than `gates.rehearsal_threshold` (300), or the verb has no live
+  apply after an equal rehearsal, or its write code changed since. A plan that
+  only adds goes straight to its gate, read `skipped`, and the guarded writer
+  refuses and rolls back any commit of it that would change what was there.
+  `intake land`, and so `sync land`, `sync night` and the app's Sync, are on
+  the rule; every other verb rehearses every write, and `crate swipe apply`
+  always. Never relaxed: `rekordbox` and `rekordboxAgent` confirmed gone
+  before any write, the guarded writer and its integrity check after commit,
+  both backups under five days old before a live write, the beat grid suites
+  and the keep folders.
 - **A database write gate is approved by the session only when a rehearsal
-  matches**, decided 2026-09-29: the same verb driven on a disposable copy
+  matches**, where one is required, decided 2026-09-29: the same verb driven on a disposable copy
   with library state redirected, then the live plan brought to its gate and
   approved, and reported, if its digest equals the rehearsed one. **If it
   differs, the session still approves**, decided by Phillip on 2026-10-09

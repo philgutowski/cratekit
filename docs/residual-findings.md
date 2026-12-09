@@ -4500,3 +4500,176 @@ replaces them, or an unmark.
 
 **Closes when:** the two writes are one, or a failed take drops the entries it
 just wrote. Ledger only.
+
+---
+
+## R-2579. A pair joins a queued track to the one row landed since its job, unaware of an older copy whose ISRC is in its file alone
+
+**Found:** at the review of #1428, U1090, 2026-12-09.
+
+**The mechanism.** `pair_plan._owned`'s last step (U1090) reads only the rows standing intake landings made since the job holding the track was queued. A library row from before the job that carries the same ISRC in its file alone, with an empty ISRC column and in no INBOX playlist, is read by no step, so one landed row answers alone and joins the twin rather than reading `ambiguous`.
+
+**Measured cost.** Driven with a fixture at review: row 7 predating the job and row 8 landed since, both with the ISRC in the file only, gave `['1', '8']` and no ambiguous warning. No producer was driven: the job's own route runs `intake missing`, which likely calls such a track owned, so a second copy needs a landing run by hand. The cost is a duplicate nobody named, not a lost track.
+
+**Closes when:** the step, or the library's ISRC index, reads file ISRCs of rows outside the landing window for a code it finds once, or a test shows `intake missing` always calls the older copy owned. Ledger only.
+
+---
+
+## R-2580. The pair's read of rows landed since a job has no end while the job's track never lands
+
+**Found:** at the review of #1428, U1090, 2026-12-09.
+
+**The mechanism.** `_Reader.landed_since` reads the file of every live row standing landings made since the earliest pair job holding a lacking track was queued. A succeeded job whose track no store sells stays in `pair_jobs`, so each later `sync pair` reads the files of every row landed since that job, a set that only grows, since the native landing leaves the ISRC column empty.
+
+**Measured cost.** Driven at review: six landings after one held job meant six file reads in one plan. Each file is read once per plan. The time on the real library, a few hundred files after months, is unmeasured.
+
+**Closes when:** the native landing writes the ISRC it read into the row's column (and a backfill), so `by_isrc` answers and no file is read, or the window ends at a bound such as the job's own final state. Ledger only.
+
+---
+
+## R-2581. A pair job cancelled after its track landed by another route lets sync pair queue the track again
+
+**Found:** at the review of #1428, U1090, 2026-12-09.
+
+**The mechanism.** The new step (U1090) is asked only for a track some pair job still holds, a job that has not failed or been cancelled. A track landed by a route other than its job's, whose job is then cancelled before the next `sync pair`, is held by no job, read by no step if its landing named no INBOX playlist, and queued again. `sync land`'s left open check recommends cancelling stale jobs.
+
+**Measured cost.** Driven at review: cancelling the job after such a landing gave `queued ['t40']`, the same on `main` before U1090. Whether the new job downloads the track again, or `intake missing` calls it owned, is unmeasured. The left open line now says to leave the job open until the next `sync pair`.
+
+**Closes when:** the step also reads tracks a cancelled pair job held, or a cancel names the tracks a landing since already brought in. Ledger only.
+
+---
+
+## R-2582. The intake aging report bands a name dated by month word alone from the month's first day
+
+**Found:** at the review of #1430, U1091, 2026-12-09.
+
+**The mechanism.** An INBOX account playlist named `Melodic and Deep nov 26`
+says only its month, so `report intake-aging` dates it 2026-11-01 and says
+"at most 38 days old, its name giving the month only". One landed on the 30th
+is banded stale up to a month early. Before U1091 the name carried the day.
+A front date on or after that first day wins and is claimed exact, as a set's
+posted day should, so an account playlist named `12_05_26 lisa` landed on the
+9th reads 4 days old, not 0. A lower case `mar 22` at the end of a name typed
+by hand is now read as a date too; no such name was driven.
+
+**Measured cost.** A playlist can show as stale or expired before it is, said
+as a bound and never as its age. Nothing is moved or removed by this report;
+`inbox rotate` ages by the landing record.
+
+**Closes when:** the report reads the landing record's day for a playlist a
+landing named, as rotation does, or Phillip accepts the bound. Ledger only.
+
+---
+
+## R-2583. A label's new releases playlist still ends in its ISO day, 2026 new 2026-10-03
+
+**Found:** at the review of #1430, U1091, 2026-12-09.
+
+**The mechanism.** `label/dated.py` names a label's dated playlist
+`<Label> <year> new <YYYY-MM-DD>`, a date appended to a playlist name, which
+Phillip's words for U1091 cover. The brief named only the INBOX and set names,
+and `label dated` ages these playlists by the day in the name
+(`labels.new_playlist_age_days`), which a month word cannot give.
+
+**Measured cost.** None from the change: the label playlists keep the form
+they had. Taken conservatively, unchanged, since a month word would cost the
+age check its day.
+
+**Closes when:** Phillip says whether label playlists take the month word too,
+which needs the age read from somewhere other than the name. Ledger only.
+
+---
+
+## R-2584. The set name form before U1091, ending 2-26, is still tried by every reader
+
+**Found:** at the build of #1430, U1091, 2026-12-09.
+
+**The mechanism.** `batch_name.old_set_month_word` and `old_set_playlist_form`
+write nothing; `set_playlist.playlist_names` returns the old form after the new
+one, so `set_common._names_for_job`, `set_playlist.name_found` and through them
+`export set`, `export set --rename`, a set landing's INBOX playlist and its
+account archive still find a set playlist named before U1091.
+
+**Measured cost.** None to a person: two extra candidate names per lookup. The
+code is kept only while a playlist made in the old form can still be looked up
+by a set job with no frozen name.
+
+**Closes when:** no frozen name and no open set job holds the old form, then
+the two functions and the second element of `playlist_names` are removed
+(METHOD's Retired code goes). Ledger only.
+
+---
+
+## R-2585. An adds only landing into a gapped playlist renumbers rows already there, unrehearsed and counted as no change
+
+**Found:** at the review of #1429, U1092, 2026-12-09.
+
+**The mechanism.** `commit_guarded` runs the adds only check
+(`rb_adds_only.assert_adds_only`) before `close_gaps`, which renumbers the
+`TrackNo` of every membership in a playlist the commit touched so it reads 1
+to N (U958). When a landing adds to a playlist that already holds a gap (an
+INBOX playlist or Analyze, after a removal made before U958 or a hand removal
+in rekordbox), the gap closing rewrites positions of rows that existed before
+the run. `land_native.classify` cannot see the gap, so the gate reads
+`adds only, not rehearsed` and 0 changes, and the backstop, which ran first,
+does not refuse it.
+
+**Measured cost.** Driven by the round one review on a disposable copy: a gap
+made with SQL in Analyze, then an adds only landing applied with no rehearsal;
+both existing memberships' `TrackNo` moved (1 to 0 on the marked row, 2 to 1
+on the live one). Order is kept, and `gap_violations` proves the result from
+SQL, so no row or order was lost; the cost is a gate that says no change while
+existing positions are rewritten unrehearsed. The real producers (45 of 737
+live playlists were gapped on 2026-11-24) cannot be driven in a container.
+
+**Closes when:** the classifier counts the planned gap closing in each
+playlist the landing adds to as changes (read from SQL with the plan, so the
+rule requires a rehearsal), or the gap closing is declared order preserving
+and exempt in the rule, CLAUDE.md and the gate's words. It earns an issue as a
+write to existing rows the product reports as none (METHOD's board bar, b).
+
+---
+
+## R-2586. label sync --go lands with no rehearse step, so a native landing the rule requires a rehearsal for stops at its apply
+
+**Found:** at the round two review of #1429, U1092, 2026-12-09.
+
+**The mechanism.** `crate label sync --go` (`cli/label_sync.py`) takes a
+label's purchases to `intake land` and prints the decide and apply that answer
+its gate, with no rehearse step. Under the rehearsal rule (U1092) an apply of
+a native landing the rule requires a rehearsal for (a change, a large plan, an
+unproven landing, or write code changed since its last equal rehearsal, which
+the whole package fingerprint makes true after most merges) is refused
+`rehearsal-required` until the landing is rehearsed.
+
+**Measured cost.** Read, not driven natively, since no native label sync
+fixture exists. Nothing is written: the refusal names its remedy, rehearse
+with `--rehearse` and answer again, so the cost is a step the printed commands
+do not name.
+
+**Closes when:** `label sync --go` runs `tail.rehearse` before the landing as
+`sync land` and `sync bandcamp` do, or prints the rehearse step. Ledger only:
+the refusal blocks nothing a named step does not clear.
+
+---
+
+## R-2587. The filing after a landing and the owned hearts alone are written outside the rehearsal rule and its adds only mark
+
+**Found:** at the review of #1429, U1092, 2026-12-09.
+
+**The mechanism.** U1092 puts the native landing's own commit on the
+rehearsal rule and marks its handle adds only. Two writes answered by the same
+gate are not on it: the filing after the commit (`filing.file_landed`, adopt's
+`file_plan` on its own handle, scoped to the rows the landing made) and the
+pass's owned hearts placed with nothing downloaded (`land_native._place_owned`),
+which `--rehearse` refuses as not built. Both run as they did before U1092,
+unrehearsed and unmarked.
+
+**Measured cost.** None measured: neither was rehearsed on the base either,
+the filing touches only rows the landing made, and the owned hearts' Pink on
+an existing row was never rehearsed. Read, not driven, by the round one
+review.
+
+**Closes when:** both writes classify their plans and carry the adds only
+mark, with the rest of the verbs on the follow on card. Ledger only: not a
+regression and no cost was measured.

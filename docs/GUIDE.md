@@ -546,7 +546,8 @@ RUN`, the window saying `Reading the plan...` meanwhile. The landing's gate,
 (U1064): for a landing, how many tracks are added and into which playlist and
 folder, each track by title and artist with the vocal or dyn tag it gets, and
 the rehearsal's verdict in one sentence (equal, differs only in paths,
-differs in what is written, or no rehearsal); for a swipe apply, one sentence
+differs in what is written, no rehearsal, or only adds so none was required);
+for a swipe apply, one sentence
 per kind of change with a count above zero, then each track with its removal,
 favourite, genre, vocals answer, or energy band and folder move in words.
 Everything else the gate carries, the prompt, the digest, whether the gate is
@@ -736,12 +737,16 @@ guess`, `analyze run`, `analyze restamp`, `name apply`. No step runs the
 vocal model (U974): a new track's vocal level and its `vox` My Tag come from
 rekordbox after the visit, through `analyze adopt`, so a pass needs no
 `vocals` extra and asks nothing about one. It then rehearses the landing on a disposable copy of its own, with
-the landing's own arguments, plans `intake land` and stops at
+the landing's own arguments, when the rehearsal rule requires one (U1092, `intake
+land --rehearse --if-required`, below), plans `intake land` and stops at
 `intake.land.native`, printing the two commands that answer and apply it and
 the rekordbox visit after. The gate's verdict on that rehearsal is
 `data.summary.rehearsal`: `verdict` (`equal`, `differs-in-paths`,
-`differs-in-writes` or `none`) with `rehearsal_run`, `rehearsal_digest` and
-`plan_digest`, so nothing more is run or read by hand to compare them.
+`differs-in-writes`, `none`, or `skipped` when the plan only adds and no
+rehearsal was required, with the rule's `reason`) with `rehearsal_run`,
+`rehearsal_digest` and `plan_digest`, so nothing more is run or read by hand
+to compare them. A skipped rehearsal copies nothing, and its
+`sync.land.rehearse` check says why.
 Each step is a line on standard error as it starts; `crate --output json
 --progress json sync land` writes them, and each job a step drives, as JSON
 events an app follows the pass by (see the root options above).
@@ -1468,7 +1473,10 @@ The batch name, unless `--name` gives one:
 
 A second batch of the same name the same day gets ` 2`, then ` 3`. A pass
 that swept your own account playlists also gives each its own INBOX
-playlist, named as on the account with the landing's date at the end.
+playlist, named as on the account with the landing's month and year at the
+end, lower case: `Melodic and Deep dec 26`. A second landing of it in the same
+month gets `Melodic and Deep dec 26 2`. A playlist named before this form came
+in, `Melodic and Deep 2026-12-09`, keeps its name.
 
 **On the xml bridge** the landing needs `--export`, takes `intake.land.confirm`,
 and writes an importable file beside the library: `PASS_inboxed.xml` with
@@ -1513,10 +1521,33 @@ analyze adopt` after the visit. Neither is a warning.
   every differing line is a path the scratch area stands for (the staging
   folder, the batch folder or its stored folder path), the other side
   differing at the same place; `differs-in-writes` for any other difference;
-  `none` when no rehearsal was kept. A failed rehearsal keeps its folder and
-  names it. `crate sync land` rehearses for you.
-- An answer recorded as `app` (the menu bar app) applies only over `equal` or
-  `differs-in-paths`; over any other verdict, and on the pass's owned hearts
+  `none` when no rehearsal was kept, `skipped` when none was kept and the
+  rehearsal rule requires none. A failed rehearsal keeps its folder and
+  names it. `crate sync land` rehearses for you, when the rule requires it.
+- **The rehearsal rule** (U1092, decided by Phillip on 2026-12-09): the gate
+  shows `plan writes`, the plan's adds (a new row over a file placed where
+  none was, a row already held joining a playlist, a new playlist or
+  membership) and changes (Pink put on a row that existed, a month playlist
+  made among the months already there), and `rehearsal requirement`, why a
+  rehearsal is required or `adds only, not rehearsed`. One is required when
+  the plan holds a change, holds more items than `gates.rehearsal_threshold`
+  (300), the landing has no live apply after an equal rehearsal, or its write
+  code changed since; then an apply by any actor without an `equal` or
+  `differs-in-paths` rehearsal of today's write code is refused
+  `rehearsal-required` before anything moves. A rehearsal kept by other write
+  code reads `differs-in-writes`, its `write code` line naming both
+  fingerprints, so a pull of the code between the rehearsal and the apply
+  rehearses again. An apply after an equal rehearsal records the landing as proven
+  under the rehearsals folder, so the next landing that only adds goes
+  straight to its gate. A plan that only adds is written on a handle marked
+  adds only: a commit of it that would update, delete or soft delete a row
+  the landing did not make, or run a writing statement directly, is refused
+  `adds-only-violated` and rolled back. `--rehearse --if-required` rehearses
+  only when the rule requires it, and otherwise copies nothing and answers
+  `totals.rehearsal.verdict` `skipped` with the reason and the counts. The
+  pass's owned hearts alone are not on the rule and land as before.
+- An answer recorded as `app` (the menu bar app) applies only over `equal`,
+  `differs-in-paths` or `skipped`; over any other verdict, and on the pass's owned hearts
   alone, which no rehearsal covers, it is refused
   `rehearsal-verdict-refused` before anything moves, and a person at a
   terminal decides.
@@ -1528,7 +1559,11 @@ analyze adopt` after the visit. Neither is a warning.
   / <Label> / <Label> <year>`. `--label NAME` files every file under one label;
   `--label-from-tags` files each by its own label tag. Either uses the file's
   date tag for the year; a file without one is named and filed nowhere.
-- `--set JOB` also writes the set's permanent playlist under INSPIRATION.
+- `--set JOB` also writes the set's permanent playlist under INSPIRATION,
+  named in the source system's form, the posted day, the DJ, the set's name and
+  the set's month: `3_25_26 Public Service NYC Live at Signal feb 26`. A set
+  named before this form came in, ending `2-26`, keeps its name and is still
+  found by it.
   `crate intake inspiration --job JOB` does the same for a set landed without
   it.
 - A row landed by an older version that will not load to a deck is mended by
@@ -1879,7 +1914,8 @@ crate sync bandcamp [--seller NAME] [--batch NAME]
 and writes the label's name into the label tag of every file from an account
 a registered label names. `sync bandcamp` does the whole run: plans the
 purchases (an expired session stops here with the login step), fetches, runs
-the tail through `name apply`, rehearses the landing, and plans it, with
+the tail through `name apply`, rehearses the landing when the rehearsal rule
+requires it (U1092), and plans it, with
 `--label-from-tags` when any staged file carries a label tag, stopping at its
 gate. Rerun with the same `--batch` to
 continue; nothing fetched is fetched again. It needs a native intake tree.
@@ -1916,7 +1952,10 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   either side land on both, and a track the library lacks is queued once,
   however many pairs list it: a pair listing a track another pair's job
   holds names it awaiting. A track a landing brought in through any account playlist is the library's
-  and is added, never queued again. When one side added and the other removed between syncs, the later change
+  and is added, never queued again. A track a pair's own job queued joins
+  the pair at the next `sync pair` once any crate landing since brings it
+  in, found by its file's ISRC, so a job driven by hand with `intake land
+  --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
   wins; with either time unknown the track stays and is named.
 - A twin's missing tracks are held, not downloaded, until `sync release`
   names that twin.
@@ -4116,6 +4155,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `reports.intake_stale_days` | 30 |
 | `reports.intake_expired_days` | 90 |
 | `reports.open_gate_stale_days` | 7 |
+| `gates.rehearsal_threshold` | 300 (a plan holding more items is rehearsed on a copy even when it only adds; 0 rehearses every plan) |
 | `outbound.export_stale_days` | 7 (past this age an export's plan says it is old; never a refusal) |
 | `outbound.pair_skip_folders` | `["ARCHIVE"]` |
 | `outbound.pair_order_every_pair` | false (only GIG READY pairs keep Tidal's order) |

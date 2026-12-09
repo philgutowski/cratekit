@@ -93,6 +93,7 @@ def _assert_app_refused(cfg: config.Config, verb: list[str], verdict: str) -> di
 # The verdict on the gate screen
 
 
+@pytest.mark.rehearsal_unproven
 def test_no_rehearsal_reads_none_and_the_prose_stays_away(cfg):
     shown = land._shown(land._land())
     verdict = shown["rehearsal_verdict"]
@@ -216,6 +217,7 @@ def test_an_app_answer_over_a_write_difference_is_refused_and_writes_nothing(cfg
     assert "files" in refused["cause"]["message"]
 
 
+@pytest.mark.rehearsal_unproven
 def test_an_app_answer_with_no_rehearsal_is_refused(cfg):
     refused = _assert_app_refused(cfg, land._land(), "none")
     assert "no rehearsal of" in refused["cause"]["message"]
@@ -229,6 +231,7 @@ def test_an_app_answer_over_a_rehearsal_older_than_the_plan_is_refused(cfg):
     _assert_app_refused(cfg, land._land(), "differs-in-writes")
 
 
+@pytest.mark.rehearsal_unproven
 def test_the_refusal_is_read_off_the_recorded_decision(cfg):
     """An answer the app recorded and continued in the same command is refused there too."""
     staged, database = _bytes(land._staging(cfg)), _database(cfg)
@@ -249,6 +252,19 @@ def test_a_session_answer_over_a_write_difference_applies_as_today(cfg, silence)
     code, acted = _applied(land._land(), session.SESSION_ACTOR)
     assert code == int(ExitCode.OK), acted
     assert sorted(row[1].rsplit(" - ", 1)[-1] for row in land._landed_rows(cfg)) == ["One", "Two"]
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_session_answer_over_a_write_difference_the_rule_requires_is_refused(cfg, silence):
+    """Unproven, the plan must match a rehearsal; one that moved since does not (U1092)."""
+    _rehearsed()
+    land._stage(cfg, silence, "Two.flac")
+    staged, database = _bytes(land._staging(cfg)), _database(cfg)
+    code, acted = _applied(land._land(), session.SESSION_ACTOR)
+    assert code == int(ExitCode.REFUSED_BY_POLICY), acted
+    assert acted["cause"]["reason"] == land_native.REHEARSAL_REQUIRED
+    assert acted["cause"]["detail"]["rehearsal_verdict"]["verdict"] == "differs-in-writes"
+    _assert_nothing_written(cfg, staged, database)
 
 
 def test_an_app_answer_on_owned_hearts_alone_is_refused_and_places_nothing(native_library, silence):

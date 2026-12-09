@@ -367,3 +367,26 @@ def test_no_report_verb_ever_opens_the_rekordbox_database(configured, exported, 
     ):
         code, _document = envelope_of([*argv, str(exported())])
         assert code == int(ExitCode.OK), argv
+
+
+def test_a_name_dated_by_its_month_word_alone_is_said_to_be_at_most_its_age(configured, library):
+    """U1091: ``Melodic and Deep nov 26`` landed any day of November; the report never claims the day."""
+    path = library / "collection.xml"
+    path.write_bytes(
+        _document(
+            collection=_collection([(1, "08A - 124 - A", "B", "file://localhost/a.flac")]),
+            root_children=[
+                _folder(INTAKE.display, 2, 1),
+                *_playlist("Melodic and Deep nov 26", [1], 2),
+                *_playlist("Phil 9-30-26 dec 26 2", [1], 2),
+                _close(1),
+            ],
+            root_count=1,
+        )
+    )
+    _code, document = envelope_of(["report", "intake-aging", str(path), "--as-of", "2026-12-09"])
+    details = {check["title"]: check["detail"] for check in document["data"]["checks"]}
+    assert details == {
+        "Melodic and Deep nov 26": "1 tracks, at most 38 days old, its name giving the month only",
+        "Phil 9-30-26 dec 26 2": "1 tracks, at most 8 days old, its name giving the month only",
+    }

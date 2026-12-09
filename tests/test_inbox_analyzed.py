@@ -391,10 +391,10 @@ def test_the_playlist_is_inbox_slash_analyze_and_no_account_playlist_takes_its_n
     from cratekit.intake import batch_name
     assert batch_name.ANALYZE == native.ANALYZE
     named = batch_name.inbox_names(["Analyze", "Sunset"], ("Analyze",), batch="2026-10-28 x")
-    assert named == ("Analyze 2026-10-03", "Sunset 2026-10-03")
+    assert named == ("Analyze oct 26", "Sunset oct 26")
     assert batch_name.ANALYZE not in named
-    again = batch_name.inbox_names(["Analyze"], ("Analyze 2026-10-03",), batch="b")
-    assert again == ("Analyze 2026-10-03 2",)
+    again = batch_name.inbox_names(["Analyze"], ("Analyze oct 26",), batch="b")
+    assert again == ("Analyze oct 26 2",)
 
 
 def test_inbox_refill_never_takes_analyze_for_an_account_playlist_of_that_name(

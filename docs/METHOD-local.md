@@ -47,6 +47,15 @@ terminal and itself refuses unless both ages are under five days. Until the
 installed copy carries U184, use the gate; until it carries U138, run it
 under `script -q /dev/null`. Answer as `session` either way.
 
+**A rehearsal is read off the gate, not assumed** (U1092, decided by Phillip
+on 2026-12-09): a landing's gate says in `rehearsal requirement` whether its
+plan needs one, and a `skipped` verdict (a plan that only adds, its verb
+proven by an equal rehearsal of today's code) is answered as `session` with no
+copy, recorded in the sitting record as skipped with its reason. A
+`rehearsal-required` refusal names why: rehearse with the verb's own
+`--rehearse`, then answer the gate again. A verb not yet on the rule is
+rehearsed every time, as CLAUDE.md says.
+
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
 `crate swipe serve` runs `crate swipe apply --unattended` after each batch a
 phone sends, and the menu bar app runs the same run through `crate swipe serve

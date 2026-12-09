@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -61,6 +62,9 @@ class _Reader:
     #: R-1385. Each track a pair of this plan acquires, with the pair's key and
     #: name, so a later pair listing it awaits it.
     asked: dict[str, tuple[str, str]] = field(default_factory=dict)
+    #: U1090. Each landed row's ISRC, the database's or else its file's, empty
+    #: for a row no longer live, read once per plan.
+    landed_row_codes: dict[str, str] = field(default_factory=dict)
 
     @cached_property
     def remote(self):
@@ -251,6 +255,107 @@ class _Reader:
                 found.setdefault(str(item), []).append((source, name))
         return {remote_id: tuple(held) for remote_id, held in found.items()}
 
+    @cached_property
+    def queued_at(self) -> dict[str, datetime | None]:
+        """When the earliest pair job holding each track was queued, None when unreadable (U1090)."""
+        found: dict[str, datetime | None] = {}
+        for job in self.pair_jobs:
+            created = moment(job.created)
+            for item in (job.payload or {}).get(intake_cli.TRACKS) or {}:
+                remote_id = str(item)
+                if remote_id not in found:
+                    found[remote_id] = created
+                    continue
+                held = found[remote_id]
+                if held is not None and (created is None or created < held):
+                    found[remote_id] = created
+        return found
+
+    @cached_property
+    def landed_made(self) -> tuple[tuple[datetime | None, str], ...]:
+        """Every row a standing intake landing recorded making, with when it began (U1090).
+
+        Read only when a track a pair's job queued is still lacking, so a plan
+        with none scans the log no further than its INBOX playlists' read.
+        """
+        records, _unread = session.scan_log(self.cfg)
+        return landed_rows(records)
+
+    def landed_since(self, since: datetime | None) -> dict[str, tuple[str, ...]]:
+        """ISRC to content ids, from the rows landed at or after ``since`` (U1090).
+
+        Bounded by the landings, never the whole library: a row's code is its
+        database column or else its file's, each read once per plan. ``since``
+        None, or a landing whose start does not read, reads every landing,
+        since only a matching ISRC names a row.
+        """
+        named = list(
+            dict.fromkeys(
+                content_id
+                for began, content_id in self.landed_made
+                if since is None or began is None or began >= since
+            )
+        )
+        unread = [content_id for content_id in named if content_id not in self.landed_row_codes]
+        if unread:
+            live = playlist_pair.content(self.db, unread)
+            for content_id in unread:
+                row = live.get(content_id)
+                if row is None:
+                    self.landed_row_codes[content_id] = ""
+                    continue
+                self.landed_row_codes[content_id] = (
+                    match.isrc_token(row.isrc) or file_identity(self.cfg, row.path)[0]
+                )
+        found: dict[str, list[str]] = {}
+        for content_id in named:
+            code = self.landed_row_codes.get(content_id, "")
+            if code:
+                found.setdefault(code, []).append(content_id)
+        return {code: tuple(ids) for code, ids in found.items()}
+
+
+#: The states a landing record stands in: what it wrote is still the library's.
+STANDING = frozenset(
+    {
+        session.SessionState.AWAITING_IMPORT,
+        session.SessionState.COMMITTED_UNVERIFIED,
+        session.SessionState.CLOSED,
+    }
+)
+
+
+def moment(text: Any) -> datetime | None:
+    """An ISO instant as an aware moment, a naive one read as UTC, None when it does not read."""
+    try:
+        found = datetime.fromisoformat(str(text or ""))
+    except ValueError:
+        return None
+    return found if found.tzinfo is not None else found.replace(tzinfo=timezone.utc)
+
+
+def landed_rows(records: Iterable[Any]) -> tuple[tuple[datetime | None, str], ...]:
+    """Each row a standing intake landing recorded making, with when it began (U1090).
+
+    Every native landing records its rows, run with ``--pass`` or not, so a
+    track is found whatever route landed it.
+    """
+    from cratekit.intake import native
+
+    found: list[tuple[datetime | None, str]] = []
+    for record in records:
+        if record.workflow != ingest.INTAKE_WORKFLOW or record.state not in STANDING:
+            continue
+        landed = record.detail.get(native.LANDED_ROWS_KEY)
+        if not isinstance(landed, Mapping):
+            continue
+        began = moment(record.started)
+        for entry in landed.get("rows") or ():
+            content_id = str(entry.get("content_id") or "") if isinstance(entry, Mapping) else ""
+            if content_id:
+                found.append((began, content_id))
+    return tuple(found)
+
 
 
 def pair_jobs(cfg: config.Config, store) -> tuple[jobs.Job, ...]:
@@ -334,15 +439,10 @@ def landed_inbox_playlists(
     since an unreadable record cannot say whether its landing stands, so none
     is read as no landing.
     """
-    standing = {
-        session.SessionState.AWAITING_IMPORT,
-        session.SessionState.COMMITTED_UNVERIFIED,
-        session.SessionState.CLOSED,
-    }
     records, unreadable = session.scan_log(cfg)
     found: dict[str, set[str]] = {}
     for record in records:
-        if record.workflow != ingest.INTAKE_WORKFLOW or record.state not in standing:
+        if record.workflow != ingest.INTAKE_WORKFLOW or record.state not in STANDING:
             continue
         for entry in record.detail.get(ingest.INBOX_PLAYLISTS_KEY) or ():
             if not isinstance(entry, dict) or not entry.get("id"):
