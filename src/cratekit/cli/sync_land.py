@@ -847,7 +847,11 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
     refused = [dict(row) for row in read.refused]
     report.summary["download_job"] = job.job_id
     report.summary["download_refused"] = refused
-    _left_behind_count(report, len(refused))
+    # ONLY WHAT THE MARK SETTLES IS LEFT BEHIND (U1088): a failure no retry
+    # clears but the policy did not make (a broken adapter) still holds.
+    with jobs.open_store() as store:
+        left = sum(1 for item in jobs.items(store, job.job_id) if acquire_cli.settled_for_good(item))
+    _left_behind_count(report, left)
     if refused:
         reasons = sorted({str(row["reason"]) for row in refused})
         report.warnings.append(

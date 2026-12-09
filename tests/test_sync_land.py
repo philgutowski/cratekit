@@ -18,6 +18,7 @@ import pytest
 
 from cratekit import acquire
 from cratekit.acquire import cli as acquire_cli
+from cratekit.acquire.adapter import AdapterBroken
 from cratekit.cli import gates, registry, sync_land
 from cratekit.cli import tail as tail_chain
 from cratekit.core import config, jobs, rb_writer
@@ -369,6 +370,19 @@ def test_a_pass_that_leaves_nothing_behind_carries_zero_and_no_warning(machine, 
     envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
     assert _summary(envelope)["leftovers"] == 0
     assert _summary(envelope)["leftovers_log"]
+    assert sync_land.LEFTOVERS_WARNING not in {w["code"] for w in envelope["warnings"]}
+
+
+def test_a_failure_the_mark_would_not_settle_is_not_counted_left_behind(machine, monkeypatch, tail):
+    """Round one's finding (U1088): a broken adapter fails its item for good, but the
+    policy did not refuse it, so the mark holds the playlist and the count says none."""
+    cfg, script = machine
+    _account(monkeypatch, script, "101", "102")
+    script.landings["102"] = Landing(offer_raises=AdapterBroken("the tool crashed on this track"))
+    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    summary = _summary(envelope)
+    assert [row["item_id"] for row in summary["download_refused"]] == ["102"]
+    assert summary["leftovers"] == 0
     assert sync_land.LEFTOVERS_WARNING not in {w["code"] for w in envelope["warnings"]}
 
 

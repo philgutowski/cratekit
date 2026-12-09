@@ -8,6 +8,7 @@ settled by hand, each the way the download settles it.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
@@ -18,14 +19,15 @@ from cratekit.core import config, jobs, review
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import beside, missing_cli
-from cratekit.sync import leftovers, mark_cli
-from tests._sync_builders import exited
+from cratekit.sync import leftovers, leftovers_cli, mark_cli
+from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
 from tests.test_sync_all import _playlist, _tracks
 from tests.test_sync_mark import (
     _answered,
     _bare,
     _by_id,
+    _decided,
     _land,
     _mark,
     _shown,
@@ -41,6 +43,7 @@ LOSSY = ("lossy-refused", "the only stream on offer is lossy and the policy is l
 GONE = ("unavailable-permanent", "the provider answered not found for this track")
 WAIT = ("unavailable-transient", "the provider was rate limited; try again later")
 SIGNIN = ("auth-failed", "the provider answered 401, so the sign in needs renewing")
+BROKEN = ("adapter-broken", "the download tool crashed on this track")
 
 
 def _cause(reason: str, message: str):
@@ -111,8 +114,8 @@ def test_a_track_refused_lossy_only_is_settled_marked_and_logged(slim, monkeypat
 
 
 @pytest.mark.parametrize(("how", "settles"), [
-    (GONE, True), (WAIT, False), (SIGNIN, False),
-], ids=["unavailable-permanent", "rate-limited", "401"])
+    (GONE, True), (WAIT, False), (SIGNIN, False), (BROKEN, False),
+], ids=["unavailable-permanent", "rate-limited", "401", "adapter-broken"])
 def test_only_a_refusal_for_good_settles_its_track(slim, monkeypatch, how, settles):
     name = _one(monkeypatch, "101", "102")
     _downloaded(slim, name, **{"101": None, "102": how})
@@ -164,6 +167,49 @@ def test_a_later_mark_drops_an_entry_whose_track_the_library_now_holds(slim, mon
     (music / "Artist 102 - Title 102.flac").write_bytes(b"")
     exited(_answered(_land(slim, name, "101", "201")))
     assert _log(slim) == {}
+
+
+def test_a_download_failed_for_good_settles_as_a_decline_does(slim, monkeypatch):
+    """A FAILED item whose cause no retry clears is refused for good too."""
+    name = _one(monkeypatch, "101", "102")
+    job = _downloaded(slim, name, **{"101": None, "102": None})
+    with jobs.open_store() as store:
+        jobs.fail_item(store, job.job_id, "102", _cause(*GONE))
+        (item,) = [one for one in jobs.items(store, job.job_id) if one.item_id == "102"]
+    assert item.state is jobs.ItemState.FAILED
+    done = exited(_answered(_land(slim, name, "101")))
+    assert _by_id(done)["pl-a"][mark_cli.REFUSED] == 1
+
+
+def test_a_cancelled_download_s_refusal_settles_nothing(slim, monkeypatch):
+    name = _one(monkeypatch, "101", "102")
+    job = _downloaded(slim, name, **{"101": None, "102": LOSSY})
+    with jobs.open_store() as store:
+        jobs.cancel(store, job.job_id)
+    done = exited(_answered(_land(slim, name, "101")))
+    assert _by_id(done)["pl-a"]["reason"] == mark_cli.ROWS_OUTSTANDING
+
+
+def test_an_answer_is_stale_once_what_is_settled_without_its_track_changes(slim, monkeypatch):
+    """The leftovers are part of the question: another refusal is another plan."""
+    name = _one(monkeypatch, "101", "102")
+    _downloaded(slim, name, **{"101": None, "102": LOSSY})
+    xml = _land(slim, name, "101")
+    run_id = _decided(_mark(xml))
+    _downloaded(slim, name, **{"102": GONE})
+    failed(drive(["--run", run_id, "sync", "mark", "--xml", str(xml)]))
+    assert _took(slim, _bare(monkeypatch)) == []
+
+
+def test_another_library_s_download_settles_nothing_here(slim, monkeypatch):
+    name = _one(monkeypatch, "101", "102")
+    elsewhere = dataclasses.replace(
+        slim, library=dataclasses.replace(slim.library, volume_id="another-volume")
+    )
+    _downloaded(slim, name, **{"101": None})
+    _downloaded(elsewhere, name, **{"102": LOSSY})
+    done = exited(_answered(_land(slim, name, "101")))
+    assert _by_id(done)["pl-a"]["reason"] == mark_cli.ROWS_OUTSTANDING
 
 
 def test_another_pass_s_refusal_settles_nothing_here(slim, monkeypatch):
@@ -242,6 +288,21 @@ def test_a_question_answered_for_the_other_version_holds_the_playlist(slim, monk
     assert _log(slim) == {}
 
 
+def test_a_question_answered_for_the_other_version_after_the_mark_says_so(slim, monkeypatch):
+    """The playlist is taken, so nothing queues the other version: the listing says it
+    rather than still calling it a question (round one's finding)."""
+    _name, xml = _asking(slim, monkeypatch)
+    exited(_answered(xml))
+    question = _question()
+    exited(drive([
+        "review", "resolve", question.item_id, "--verdict", "rejected", "--actor", "a-person",
+    ]))
+    summary = _listed()["data"]["summary"]
+    assert summary["count"] == 1
+    (row,) = summary["playlists"][0]["tracks"]
+    assert row["why"].endswith(leftovers_cli.OTHER_SAID)
+
+
 # 3. The log, its verb and its refusals
 
 
@@ -288,12 +349,25 @@ def test_unmarking_a_playlist_drops_its_leftovers(slim, monkeypatch):
     assert _log(slim) == {}
 
 
+_ENTRY = {
+    "pass_name": "p_synced", "playlist_id": "pl-a", "playlist": "Warmup", "track_id": "102",
+    "artist": "A", "title": "T", "version": "", "kind": "refused", "reason": "lossy-refused",
+    "why": "refused", "item_id": "", "at": "2026-12-09T00:00:00+00:00", "track": {},
+}
+
+
 @pytest.mark.parametrize(("document", "problem"), [
     ([], "not a log"),
     ({"version": 2, "tracks": []}, "version"),
     ({"version": 1, "library_id": "another", "tracks": []}, "written for library"),
     ({"version": 1, "tracks": [{"kind": "asked"}]}, "field that is not text"),
-], ids=["not-a-mapping", "version", "library", "entry"])
+    ({"version": 1, "tracks": [{**_ENTRY, "track_id": ""}]}, "names no pass"),
+    ({"version": 1, "tracks": [{**_ENTRY, "kind": "lost"}]}, "of kind"),
+    ({"version": 1, "tracks": [{**_ENTRY, "kind": "asked"}]}, "names no review item"),
+    ({"version": 1, "tracks": [{**_ENTRY, "track": "102"}]}, "carries no track"),
+    ({"version": 1, "tracks": [_ENTRY, _ENTRY]}, "a second time"),
+], ids=["not-a-mapping", "version", "library", "entry", "no-track-id", "kind", "asked-unaddressed",
+        "track", "twice"])
 def test_a_log_it_cannot_recognize_is_refused_by_what_is_wrong(slim, document, problem):
     path = leftovers.path_of(slim)
     path.parent.mkdir(parents=True, exist_ok=True)

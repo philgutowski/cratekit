@@ -1,9 +1,12 @@
 """``sync.leftovers``: the tracks marked sync playlists were settled without, by playlist (U1088).
 
 A READ. It opens no database, asks no gate and writes nothing: it reads the
-leftovers log (:mod:`cratekit.sync.leftovers`), and the review queue only to
-leave out a question a person has since answered keep, which the next mark
-drops from the log. A log that cannot be read refuses, never read as empty.
+leftovers log (:mod:`cratekit.sync.leftovers`), and the review queue for the
+answer each question has had since. One answered keep is not listed, and leaves
+the log at the next mark that finds that version in the library; one answered
+for the other version stays listed and says so, since no pass downloads a track
+of a playlist that stays marked. A log that cannot be read refuses, never read
+as empty.
 
 Layer: modules. The builder's parameters are unannotated so this file does not
 import the CLI registry (KTD23).
@@ -11,6 +14,7 @@ import the CLI registry (KTD23).
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 from cratekit.cli.output import Envelope
@@ -26,17 +30,24 @@ def build_leftovers(parser, entry) -> None:
     parser.set_defaults(_handler=sync_leftovers)
 
 
-def _kept(cfg: config.Config, entries: list[leftovers.Leftover]) -> set[str]:
-    """The review items among ``entries`` a person has since answered keep."""
+#: What the listing adds to a question answered for the other version since.
+OTHER_SAID = (
+    "answered since for the other version, which no pass downloads while the "
+    "playlist stays marked"
+)
+
+
+def _answers(cfg: config.Config, entries: list[leftovers.Leftover]) -> dict[str, review.Verdict]:
+    """The person's answer each question among ``entries`` has had since, by item."""
     asked = [one.item_id for one in entries if one.kind == leftovers.ASKED]
     if not asked or not review.queue_path(cfg).exists():
-        return set()
+        return {}
     with review.open_store(cfg) as store:
         found = [review.find(store, item_id) for item_id in asked]
     return {
-        item.item_id
+        item.item_id: item.verdict
         for item in found
-        if item is not None and item.verdict is review.Verdict.ACCEPTED
+        if item is not None and item.verdict in review.PERSON_VERDICTS
     }
 
 
@@ -56,8 +67,15 @@ def sync_leftovers(ctx) -> Envelope:
     cfg = sync_cli._load()
     log = leftovers.LeftoversLog(cfg)
     entries = list(log.read().values())
-    kept = _kept(cfg, entries)
-    listed = [one for one in entries if not (one.item_id and one.item_id in kept)]
+    answers = _answers(cfg, entries)
+    kept = {item for item, verdict in answers.items() if verdict is review.Verdict.ACCEPTED}
+    listed = [
+        one
+        if answers.get(one.item_id) is not review.Verdict.REJECTED
+        else dataclasses.replace(one, why=f"{one.why}; {OTHER_SAID}")
+        for one in entries
+        if not (one.item_id and one.item_id in kept)
+    ]
     playlists = leftovers.grouped(listed)
     totals = {kind: sum(1 for one in listed if one.kind == kind) for kind in leftovers.KINDS}
     checks = [_check(playlist) for playlist in playlists]
@@ -70,7 +88,8 @@ def sync_leftovers(ctx) -> Envelope:
                 f"{len(listed)} track(s) in {len(playlists)} playlist(s), "
                 + ", ".join(f"{kind} {count}" for kind, count in totals.items())
                 + (
-                    f"; {len(kept)} more answered keep since, which the next mark drops"
+                    f"; {len(kept)} more answered keep since, each leaving the log at the "
+                    f"next mark that finds that version in the library"
                     if kept
                     else ""
                 )

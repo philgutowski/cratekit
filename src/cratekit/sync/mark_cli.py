@@ -398,12 +398,7 @@ def _refusals(store, cfg: config.Config, name: str) -> dict[str, Any]:
         for item in jobs.items(store, job.job_id):
             if item.item_id in said:
                 continue
-            refused = (
-                item.state in (jobs.ItemState.FAILED, jobs.ItemState.SKIPPED)
-                and item.cause is not None
-                and acquire_cli.refused_for_good(item.cause)
-            )
-            said[item.item_id] = item.cause if refused else None
+            said[item.item_id] = item.cause if acquire_cli.settled_for_good(item) else None
     return {track: cause for track, cause in said.items() if cause is not None}
 
 
@@ -490,6 +485,8 @@ def _settle(
                     found.state is match.MatchState.NEEDS_REVIEW
                     and held is not None
                     and held.verdict is None
+                    # THE LOG KEYS A TRACK BY ITS ID, so a row with none holds.
+                    and wanted.ref
                 ):
                     entry.settled[ASKED] += 1
                     asks = _ASKED_WHY.get(found.why, f"a review question asks about it ({found.why})")

@@ -786,8 +786,10 @@ events an app follows the pass by (see the root options above).
   or a stream the provider refuses the account) is named and skipped, except a
   hi res track whose CD quality stream is refused after its hi res one, which
   ends the pass. Anything a wait would mend ends the pass.
-- The pass's summary carries `leftovers`, how many of its tracks were
-  refused for good or wait on an open review question, and `leftovers_log`,
+- The pass's summary carries `leftovers`, how many of its tracks the mark will
+  settle without them: those its download refused under the policy for good
+  (lossy only, not found, not streamable) and those an open review question
+  waits on, and `leftovers_log`,
   the log that names each once the pass's playlists are marked (`crate sync
   leftovers`, under Mark the account); above zero a `sync-land-leftovers`
   warning says it, and the menu bar app's notice after a Sync names the count.
@@ -1539,7 +1541,7 @@ crate sync strip                                # take the old prefix off, once
 ```
 
 `sync mark` records each account playlist of the pass whose every track is now
-in the library as **taken** in Cratekit's own record, behind
+settled as **taken** in Cratekit's own record, behind
 `sync.mark.confirm`. No title changes on the account: the `DOWNLOADED ` prefix
 is retired. A taken playlist is never offered by `sync all` again. A track
 counts as settled when it landed, the library owns it, a tombstone suppresses
@@ -1556,9 +1558,12 @@ Every track a mark settles as refused or asked rather than found goes in the
 leftovers log, one entry per playlist and track: the pass, the playlist, the
 track, the reason in a word and a sentence, and a question's review item.
 `crate sync leftovers` lists it by playlist with counts (`--output json` for
-the record); it opens no database and asks no gate. An entry leaves when a
-later mark finds its track in the library, when its question is answered
-keep, or when `sync unmark` lets its playlist go. A log that cannot be read
+the record); it opens no database and asks no gate. A question answered keep
+since is not listed, and one answered for the other version is listed saying
+so, since no pass downloads a track of a playlist that stays marked. An entry
+leaves when a later mark that takes a playlist finds its track in the library
+(a question answered keep included), or when `sync unmark` lets its playlist
+go. A log that cannot be read
 refuses the mark, never read as empty. A partial failure names what was taken,
 and a rerun does the rest. `sync unmark` lets go what the pass took, and puts
 back any title a pass's mark wrote before the prefix was retired, only where
