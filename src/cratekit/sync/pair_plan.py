@@ -1079,6 +1079,19 @@ def _owned(
         for remote_id in rest:
             if landed.get(codes[remote_id]):
                 found[remote_id] = landed[codes[remote_id]]
+    # U1090. A TRACK A PAIR'S JOB QUEUED IS THE ROW A LANDING MADE SINCE, by
+    # its file's ISRC, whatever route landed it: a landing with no account
+    # playlist recorded names no INBOX playlist, and the job's reports say
+    # missing. Only the rows landed since the job was queued are read.
+    rest = {
+        remote_id
+        for remote_id in lacking
+        if remote_id not in found and codes.get(remote_id) and remote_id in reader.queued_at
+    }
+    for remote_id in sorted(rest):
+        landed = reader.landed_since(reader.queued_at[remote_id])
+        if landed.get(codes[remote_id]):
+            found[remote_id] = landed[codes[remote_id]]
     return found
 
 
