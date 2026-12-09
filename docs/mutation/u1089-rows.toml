@@ -1,0 +1,235 @@
+name = "u1089"
+pass_kind = "full"
+
+[[rows]]
+id = "S1_answered_run_replanned"
+description = "plan_pairs: a pair run answered in part is planned again by --run, so a pass replays a person's answer"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_night.py", "tests/test_app_pair_fixtures.py"]
+old = '''    if found is not None and found.answered:'''
+new = '''    if found is not None and False:'''
+
+[[rows]]
+id = "S2_waiting_run_stacked"
+description = "plan_pairs: a waiting unanswered pair run is not reused, so every pass stacks a second waiting run"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_night.py", "tests/test_app_pair_fixtures.py"]
+old = '''    argv = [*(["--run", found.run_id] if found is not None else []), *PAIR_ARGV]'''
+new = '''    argv = [*PAIR_ARGV]'''
+
+[[rows]]
+id = "S3_unreadable_runs_unsaid"
+description = "_said: run records that could not be read are not named, so a missed waiting pair run reads as none"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_night.py", "tests/test_app_pair_fixtures.py"]
+old = '''    if unreadable:
+        # ABSENCE IS NOT READ AS ABSENCE'''
+new = '''    if False:
+        # ABSENCE IS NOT READ AS ABSENCE'''
+
+[[rows]]
+id = "S4_pair_download_any_source"
+description = "pair_download: any intake playlist job is read as one sync pair queued, so a pass takes a job queued by hand"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_night.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land.py"]
+old = '''    return job.handler_key == INTAKE_HANDLER and (job.payload or {}).get("source_id") == PAIR_SOURCE'''
+new = '''    return job.handler_key == INTAKE_HANDLER'''
+
+[[rows]]
+id = "R1_old_plan_read_back"
+description = "plan_pairs: a reused run's held plan is kept, so --run reads the old plan back (round one's second finding)"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_night.py", "tests/test_app_pair_fixtures.py"]
+old = '''        held_plan.release(found.run_id)'''
+new = '''        pass'''
+
+[[rows]]
+id = "P1_marking_not_a_write"
+description = "per_pair: a pair not yet marked, with nothing to add, writes nothing, so its first sync is never asked and never marks it"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''                    or not one.target.marked
+'''
+new = ''''''
+
+[[rows]]
+id = "P2_finishing_not_a_write"
+description = "per_pair: a pair finishing a stopped write is not a write, so the stopped order is never finished"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_resume_one.py"]
+old = '''                    or one.finishing
+'''
+new = ''''''
+
+[[rows]]
+id = "P3_unsettled_not_a_write"
+description = "per_pair: a record that would move is not a write, so a quiet sync skips the snapshot (round one's first finding)"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''                    or one.target.key in unsettled
+'''
+new = ''''''
+
+[[rows]]
+id = "P4_acquire_not_a_write"
+description = "_WRITES: a queued track is not a write, so a pair whose only change is a track the library lacks queues nothing"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''_WRITES = frozenset({"add", "remove", "order", "create", "acquire"})'''
+new = '''_WRITES = frozenset({"add", "remove", "order", "create"})'''
+
+[[rows]]
+id = "P5_remove_not_a_write"
+description = "_WRITES: a removal is not a write, so a track taken off one side never leaves the other"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''_WRITES = frozenset({"add", "remove", "order", "create", "acquire"})'''
+new = '''_WRITES = frozenset({"add", "order", "create", "acquire"})'''
+
+[[rows]]
+id = "P6_unpaired_not_waiting"
+description = "waiting: an unpaired pair alone is not counted, so a pair that lost a side is never unpaired"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''    return sum(1 for row in rows if row["writes"]) + len(planned.unpaired)'''
+new = '''    return sum(1 for row in rows if row["writes"])'''
+
+[[rows]]
+id = "U1_account_base_unread"
+description = "_settled: the recorded account side is not compared, so a track added on both sides leaves the base without it"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''    if kept.account is None or tuple(kept.account) != held:'''
+new = '''    if kept.account is None:'''
+
+[[rows]]
+id = "U2_rekordbox_base_unread"
+description = "_settled: the recorded rekordbox side is not compared"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''    if kept.rekordbox is None or rows != tuple(tuple(row) for row in one.rekordbox_before):'''
+new = '''    if kept.rekordbox is None:'''
+
+[[rows]]
+id = "U3_links_unread"
+description = "_settled: a link the plan made is not compared, so a quiet sync never records it"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''    if any(links.get(remote_id) != content_id for remote_id, content_id in one.links.items()):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "U4_dates_unread"
+description = "_settled: the account's added dates are not compared"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''    return dict(kept.account_added or {}) == dated'''
+new = '''    return True'''
+
+[[rows]]
+id = "C1_ceiling_below_configured"
+description = "sync_pair: calls to continue names the raw expected spend, which as --calls lowers the ceiling below the configured one"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''        needed = pair_calls.named(writing, settings.calls_per_command)'''
+new = '''        needed = writing'''
+
+[[rows]]
+id = "C2_gate_over_nothing"
+description = "sync_pair: the no gate return is never taken, so a plan with nothing to write asks both gates again"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''        if not held and not pair_screen.waiting(planned, moving):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "W1_stale_offers_kept"
+description = "sync_pair: a run planned again with nothing to write keeps its offers, so it waits on a plan that no longer stands"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_root_order.py", "tests/test_sync_twins.py", "tests/test_app_pair_fixtures.py", "tests/test_cli_contract.py"]
+old = '''                ctx.run.offers.pop(gate, None)
+'''
+new = ''''''
+
+[[rows]]
+id = "L1_pairs_at_any_stop"
+description = "sync land: the pairs are planned at every stop for a person, the acknowledgment's included"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_land.py", "tests/test_sync_land_mirror_downloads.py", "tests/test_app_sync_words.py", "tests/test_progress_json.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_night.py"]
+old = '''    return stop.step == LAND and stop.cause.reason == GATE_STOP and detail.get("gate") == LAND_GATE'''
+new = '''    return True'''
+
+[[rows]]
+id = "L2_no_pairs_at_nothing_new"
+description = "sync land: a pass with nothing to land plans no pairs"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_land.py", "tests/test_sync_land_mirror_downloads.py", "tests/test_app_sync_words.py", "tests/test_progress_json.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_night.py"]
+old = '''        if pairs and sync_pair_step.needs_acknowledgment(sync_pair_step.plan_pairs(report)):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "L3_pair_downloads_left"
+description = "_take_mirror_downloads: a download sync pair queued is not taken, so it holds its playlist out of every pass"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_land.py", "tests/test_sync_land_mirror_downloads.py", "tests/test_app_sync_words.py", "tests/test_progress_json.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_night.py"]
+old = '''                not (_mirror_download(job) or pair)'''
+new = '''                not _mirror_download(job)'''
+
+[[rows]]
+id = "A1_ack_stop_dropped"
+description = "needs_acknowledgment: never true, so a pass with nothing to land ends no op and the app is never asked to confirm the backups"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_night.py", "tests/test_app_pair_fixtures.py"]
+old = '''    return record.get("state") == PAIRS_UNPLANNED and record.get("reason") == _ACK'''
+new = '''    return False'''
+
+[[rows]]
+id = "A2_night_waits_on_ack"
+description = "_pairs_alone_unacknowledged: never true, so a night whose pairs want the acknowledgment records a landing wait"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py", "tests/test_app_fixtures.py"]
+old = '''    pairs = summary.get(sync_pair_step.SUMMARY_KEY)
+    return ('''
+new = '''    pairs = summary.get(sync_pair_step.SUMMARY_KEY)
+    return False and ('''
+
+[[rows]]
+id = "N1_night_plans_no_pairs"
+description = "sync night: the pass is run without --pairs"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py", "tests/test_app_fixtures.py"]
+old = '''LAND_ARGV: tuple[str, ...] = ("sync", "land", "--pairs")'''
+new = '''LAND_ARGV: tuple[str, ...] = ("sync", "land")'''
+
+[[rows]]
+id = "N2_night_line_unsaid"
+description = "sync night: the line names no pairs waiting"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py", "tests/test_app_fixtures.py"]
+old = '''    return f"; {count} wait at {gate} under run {run}, nothing answered"'''
+new = '''    return ""'''
