@@ -14,7 +14,18 @@ ONLY A FINISHED PLAYLIST IS MARKED, AND THE JOB'S OWN REPORTS SAY WHAT FINISHED
 MEANS. Every track the pass did not find (offered or missing) is resolved
 against the library NOW by ``acquire match``'s view. A playlist is planned only
 when its job SUCCEEDED and every such track is LANDED (named in the file),
-OWNED, or SUPPRESSED; one outstanding track leaves it alone, named.
+OWNED, SUPPRESSED, REFUSED for good by the pass's own download, or ASKED in an
+open review question (U1088); one outstanding track leaves it alone, named.
+
+A SYNC FINISHES ON ITS OWN (U1088). A refusal is read off the pass's own
+download jobs, the newest speaking for each track, and counts only when the
+policy made it permanent (:func:`cratekit.acquire.cli.refused_for_good`): a
+sign in, a rate limit or anything waiting mends still holds. A question is
+read back from the review queue and never offered: open, it settles as asked;
+answered keep, the track is owned; answered for the other version, it is
+missing again and holds, so the next pass lists it. Each track settled as
+refused or asked is written to :mod:`cratekit.sync.leftovers` as its playlist
+is taken, and an entry whose track a later mark finds leaves.
 
 NOT THE MANIFEST, which drops offered tracks and tracks with no provider id,
 so a playlist holding either would be marked over a track not in the library.
@@ -48,14 +59,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from cratekit.acquire import cli as acquire_cli
 from cratekit.acquire import match, match_cli
 from cratekit.cli.output import Envelope, digest_of, timestamp
-from cratekit.core import config, jobs, locations
+from cratekit.core import config, jobs, locations, review
 from cratekit.core.cause import CratekitError, Outcome, Scope, refuse
+from cratekit.intake import beside, ingest, land_cli, landing, missing_cli, native
 from cratekit.intake import cli as intake_cli
-from cratekit.intake import ingest, land_cli, landing, missing_cli, native
 from cratekit.sync import cli as sync_cli
-from cratekit.sync import mark_record, marks, playlists, sources
+from cratekit.sync import leftovers, mark_record, marks, playlists, sources
 from cratekit.write import rbxml
 
 _ORIGIN = ("sync.mark",)
@@ -89,10 +101,23 @@ NO_PASS_SAID = (
     "there is nothing to record from it"
 )
 
-#: The three ways a track the pass did not find is no longer owed.
+#: The ways a track the pass did not find is no longer owed: the three the
+#: library answers, and the two it is settled without (U1088).
 LANDED = "landed"
 OWNED = "owned"
 SUPPRESSED = "suppressed"
+REFUSED = leftovers.REFUSED
+ASKED = leftovers.ASKED
+SETTLED_KINDS = (LANDED, OWNED, SUPPRESSED, REFUSED, ASKED)
+
+#: The gate screen's line naming what a mark settles without the track.
+LEFT_SAID = "settled without the track"
+
+#: Each question's shape, as the leftovers log says it in one sentence.
+_ASKED_WHY = {
+    match.Why.VERSION_DIFFERS: "the library holds another version of it",
+    match.Why.TITLE_APPROXIMATE: "the library holds a track whose title is close but not the same",
+}
 
 #: The report states saying the pass did not find the track; the others were never owed.
 _NOT_FOUND = frozenset({"missing", "offered"})
@@ -140,10 +165,10 @@ class _Playlist:
     name: str
     job: jobs.Job
     wanted: tuple[match.Wanted, ...] = ()
-    settled: dict[str, int] = field(
-        default_factory=lambda: {LANDED: 0, OWNED: 0, SUPPRESSED: 0}
-    )
+    settled: dict[str, int] = field(default_factory=lambda: dict.fromkeys(SETTLED_KINDS, 0))
     outstanding: list[dict[str, str]] = field(default_factory=list)
+    #: The tracks settled as refused or asked, which the leftovers log keeps (U1088).
+    left: list[leftovers.Leftover] = field(default_factory=list)
     reason: str | None = None
     why: str = ""
 
@@ -355,51 +380,183 @@ def _decided(store, sweep: playlists.Sweep, found: list[jobs.Job]) -> list[_Play
     return decided
 
 
-def _settle(decided: list[_Playlist], named: frozenset[str], cfg: config.Config) -> None:
-    """Resolve every track the pass did not find, against the library as it is now.
+def _refusals(store, cfg: config.Config, name: str) -> dict[str, Any]:
+    """Each track the pass's own downloads refused for good, by its id: its cause.
+
+    THE NEWEST DOWNLOAD SPEAKS FOR A TRACK (``list_jobs`` is newest first), so
+    a later one that took it, or failed it in a way waiting mends, outranks an
+    older refusal. A cancelled download said nothing about its tracks.
+    """
+    said: dict[str, Any] = {}
+    for job in jobs.list_jobs(store):
+        if (
+            beside.pass_of(job) != name
+            or job.library_id != cfg.library.volume_id
+            or job.state is jobs.JobState.CANCELLED
+        ):
+            continue
+        for item in jobs.items(store, job.job_id):
+            if item.item_id in said:
+                continue
+            refused = (
+                item.state in (jobs.ItemState.FAILED, jobs.ItemState.SKIPPED)
+                and item.cause is not None
+                and acquire_cli.refused_for_good(item.cause)
+            )
+            said[item.item_id] = item.cause if refused else None
+    return {track: cause for track, cause in said.items() if cause is not None}
+
+
+def _sentence(text: str) -> str:
+    return text.strip().rstrip(".")
+
+
+def _leftover(
+    entry: _Playlist, wanted: match.Wanted, name: str, *, kind: str, reason: str, why: str,
+    item_id: str = "",
+) -> leftovers.Leftover:
+    return leftovers.Leftover(
+        pass_name=name,
+        playlist_id=entry.identity,
+        playlist=entry.name,
+        track_id=wanted.ref,
+        artist=wanted.artist,
+        title=wanted.title,
+        version=wanted.version or "",
+        kind=kind,
+        reason=reason,
+        why=why,
+        item_id=item_id,
+        at=timestamp(),
+        track=intake_cli.frozen(wanted),
+    )
+
+
+def _read_back(cfg: config.Config):
+    """The review queue to read questions back from, or None when none was ever kept."""
+    if not review.queue_path(cfg).exists():
+        return None
+    return review.open_store(cfg)
+
+
+def _settle(
+    decided: list[_Playlist],
+    named: frozenset[str],
+    cfg: config.Config,
+    *,
+    name: str = "",
+    refusals: dict[str, Any] | None = None,
+    logged: tuple[leftovers.Leftover, ...] = (),
+) -> frozenset[str]:
+    """Resolve every track the pass did not find, against the library as it is now,
+    and return the track ids of every leftovers entry the library now settles.
 
     THE LIBRARY IS WALKED ONLY WHEN SOMETHING ASKS, since the walk is every
-    file on the music volume.
+    file on the music volume: a playlist to settle, or an entry of the log.
 
     THE VIEW IS ``acquire match``'s OWN, tombstones included. A close but not
-    exact track is OUTSTANDING, a person's to judge. The review store is NOT
-    consulted, which errs on the side of not marking.
+    exact track is asked about only when the review queue holds its question
+    open (U1088); with none it is OUTSTANDING, a person's to judge, as is a
+    missing track no download of the pass refused for good.
     """
     asking = [entry for entry in decided if entry.planned and entry.wanted]
-    if not asking:
-        return
+    if not asking and not logged:
+        return frozenset()
+    refused = refusals or {}
     index, suppresses, identify = match_cli.library_view(cfg)
-    for entry in asking:
-        for wanted in entry.wanted:
-            found = match.resolve_one(
-                wanted, index, suppresses=suppresses, suppression_id=identify
-            )
-            if found.state is match.MatchState.MATCHED:
-                held = {_comparable(path) for path in found.paths}
-                entry.settled[LANDED if held & named else OWNED] += 1
-            elif found.state is match.MatchState.SUPPRESSED:
-                entry.settled[SUPPRESSED] += 1
-            else:
-                entry.outstanding.append(
-                    {
-                        "id": wanted.ref,
-                        "track": _spelled(wanted),
-                        "why": f"{found.state}, {found.why}",
-                    }
+    items = _read_back(cfg)
+    gone: set[str] = set()
+
+    def resolved(wanted: match.Wanted) -> tuple[match.TrackMatch, review.Item | None]:
+        found = match.resolve_one(wanted, index, suppresses=suppresses, suppression_id=identify)
+        if found.state is not match.MatchState.NEEDS_REVIEW or items is None:
+            return found, None
+        return match_cli.read_answer(
+            items, found, suppresses=suppresses, suppression_id=identify
+        )
+
+    try:
+        for entry in asking:
+            for wanted in entry.wanted:
+                found, held = resolved(wanted)
+                if found.state is match.MatchState.MATCHED:
+                    held_paths = {_comparable(path) for path in found.paths}
+                    entry.settled[LANDED if held_paths & named else OWNED] += 1
+                    gone.add(wanted.ref)
+                elif found.state is match.MatchState.SUPPRESSED:
+                    entry.settled[SUPPRESSED] += 1
+                    gone.add(wanted.ref)
+                elif (
+                    found.state is match.MatchState.NEEDS_REVIEW
+                    and held is not None
+                    and held.verdict is None
+                ):
+                    entry.settled[ASKED] += 1
+                    asks = _ASKED_WHY.get(found.why, f"a review question asks about it ({found.why})")
+                    entry.left.append(
+                        _leftover(
+                            entry, wanted, name, kind=ASKED, reason=str(found.why),
+                            why=f"{asks}, and review item {held.item_id} asks whether that "
+                            f"one will do",
+                            item_id=held.item_id,
+                        )
+                    )
+                elif wanted.ref and wanted.ref in refused:
+                    cause = refused[wanted.ref]
+                    entry.settled[REFUSED] += 1
+                    entry.left.append(
+                        _leftover(
+                            entry, wanted, name, kind=REFUSED, reason=cause.reason,
+                            why=f"the pass's download refused it for good: "
+                            f"{_sentence(cause.message)}",
+                        )
+                    )
+                else:
+                    entry.outstanding.append(
+                        {
+                            "id": wanted.ref,
+                            "track": _spelled(wanted),
+                            "why": f"{found.state}, {found.why}",
+                        }
+                    )
+            if entry.outstanding:
+                entry.reason = ROWS_OUTSTANDING
+                entry.why = (
+                    f"{len(entry.outstanding)} track(s) the pass did not find are still not "
+                    f"in the library: "
+                    + "; ".join(f"{row['track']} ({row['why']})" for row in entry.outstanding)
                 )
-        if entry.outstanding:
-            entry.reason = ROWS_OUTSTANDING
-            entry.why = (
-                f"{len(entry.outstanding)} track(s) the pass did not find are still not "
-                f"in the library: "
-                + "; ".join(f"{row['track']} ({row['why']})" for row in entry.outstanding)
-            )
+        for one in logged:
+            # AN ENTRY LEAVES once the library settles its track: landed, owned,
+            # answered keep, or deleted on purpose since.
+            found, _held = resolved(intake_cli.thawed(one.track))
+            if found.state in (match.MatchState.MATCHED, match.MatchState.SUPPRESSED):
+                gone.add(one.track_id)
+    finally:
+        if items is not None:
+            items.close()
+    return frozenset(gone)
 
 
 def _item(entry: _Playlist) -> dict[str, Any]:
     base: dict[str, Any] = {"id": entry.identity, "name": entry.name, "job_id": entry.job.job_id}
     if entry.planned:
-        return {**base, "action": MARK, **entry.settled}
+        return {
+            **base,
+            "action": MARK,
+            **entry.settled,
+            "leftovers": [
+                {
+                    "id": one.track_id,
+                    "track": one.said,
+                    "kind": one.kind,
+                    "reason": one.reason,
+                    "why": one.why,
+                    "item_id": one.item_id,
+                }
+                for one in entry.left
+            ],
+        }
     return {
         **base,
         "action": SKIP,
@@ -441,6 +598,17 @@ def _payload(
         # A NARROWED PLAN IS ANOTHER QUESTION (U174); left out when nothing is
         # named, so the whole pass's digest is unchanged.
         identity["only"] = sorted(named)
+    left = sorted(
+        (item["id"], one["id"], one["kind"], one["reason"])
+        for item in items
+        if item["action"] == MARK
+        for one in item["leftovers"]
+    )
+    if left:
+        # WHAT IS SETTLED WITHOUT ITS TRACK IS PART OF THE ANSWER (U1088), so a
+        # refusal or question that changes makes another plan; left out when
+        # none, so a plan of whole playlists keeps its digest.
+        identity["leftovers"] = left
     return {
         "digest": digest_of(identity),
         "items": items,
@@ -479,6 +647,14 @@ def _shown(
             if item["action"] == SKIP
         ],
     }
+    left = [
+        f"{item['name']}: {one['track']} ({one['kind']}, {one['reason']})"
+        for item in payload["items"]
+        if item["action"] == MARK
+        for one in item["leftovers"]
+    ]
+    if left:
+        shown[LEFT_SAID] = left
     if named:
         shown[ONLY_SAID] = list(named)
     if not payload["items"]:
@@ -560,6 +736,8 @@ class PassPlan:
     native: marks.NativeLanding | None = None
     #: The playlists ``--playlist`` narrowed to, or empty for the whole pass (U174).
     named: tuple[str, ...] = ()
+    #: The track ids whose leftovers entries the library now settles (U1088).
+    gone: frozenset[str] = frozenset()
 
     @property
     def proof(self) -> Path | marks.NativeLanding:
@@ -632,16 +810,20 @@ def plan_pass(
             named=named,
         )
 
+    # THE LEFTOVERS LOG BEFORE THE ACCOUNT IS LISTED (U1088): one that cannot
+    # be read refuses, since the mark could not name what it leaves behind.
+    logged = tuple(leftovers.LeftoversLog(cfg).read().values())
     if listing is None:
         catalogue_found, sweep = listed(cfg)
     else:
         catalogue_found, sweep = listing()
     with jobs.open_store() as store:
         decided = _decided(store, sweep, found)
+        refusals = _refusals(store, cfg, name)
     if named:
         # BEFORE THE LIBRARY IS WALKED, so naming one playlist settles that one.
         decided = [entry for entry in decided if entry.identity in named]
-    _settle(decided, located, cfg)
+    gone = _settle(decided, located, cfg, name=name, refusals=refusals, logged=logged)
     _refuse_unfinished(named, decided, name)
 
     # THE RECORD BEFORE THE GATE (R-838), so an unusable one refuses now. A
@@ -672,6 +854,7 @@ def plan_pass(
         catalogue_found=catalogue_found,
         native=native,
         named=named,
+        gone=gone,
     )
 
 
@@ -747,10 +930,18 @@ def apply_pass(cfg: config.Config, planned: PassPlan) -> tuple[dict[str, Any], l
     # THE RECORD IS LOCKABLE BEFORE THE FIRST MARK, so one that cannot be
     # written refuses while nothing is taken yet.
     record.ready()
+    # SO IS THE LEFTOVERS LOG (U1088), read again here since the plan.
+    log = leftovers.LeftoversLog(cfg)
+    log.read()
+    left = {entry.identity: tuple(entry.left) for entry in planned.decided if entry.planned}
     landed: list[str] = []
     sweep = planned.sweep
 
     def take(identity: str, name: str) -> None:
+        # THE PLAYLIST'S LEFTOVERS FIRST, so a playlist is never taken over
+        # tracks the log does not name; a failure after leaves an entry a
+        # rerun's mark of the playlist writes again.
+        log.settle({identity: left.get(identity, ())})
         record.take(
             [
                 mark_record.Taken(
@@ -764,6 +955,8 @@ def apply_pass(cfg: config.Config, planned: PassPlan) -> tuple[dict[str, Any], l
         )
 
     try:
+        if planned.gone:
+            log.settle({}, found=planned.gone)
         playlists.mark_swept(
             sweep,
             planned.catalogue_found,
