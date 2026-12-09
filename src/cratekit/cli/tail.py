@@ -835,26 +835,6 @@ def rehearse(chain: Chain, folder: Path, landing: Sequence[str] = ()) -> None:
     )
 
 
-def unrehearsed(cfg: config.Config, folder: Path) -> str | None:
-    """Why a pass's landing over ``folder`` is not rehearsed, or None when it is.
-
-    Not on the xml bridge, where a landing writes no database. A folder that
-    holds no file a landing takes is rehearsed (U1093): the landing then
-    places the pass's owned hearts alone, which ``--rehearse`` rehearses on a
-    copy of their own, or finds nothing. A medium that cannot be read is
-    rehearsed, so the rehearsal names it.
-    """
-    from cratekit.intake import ingest  # noqa: PLC0415 - the landing's own reading
-
-    try:
-        native = ingest.intake_medium(cfg).native
-    except CratekitError:
-        return None
-    if not native:
-        return "the intake tree is on the xml bridge, where a landing writes no database"
-    return None
-
-
 def after_landing(stop: Attend) -> tuple[str, ...] | None:
     """What follows a stop at the rehearsal or the landing, or None at another step.
 

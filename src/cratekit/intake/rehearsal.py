@@ -210,6 +210,31 @@ def redirected(area: Area) -> Iterator[config.Config]:
         config.reset_cache()
 
 
+def assert_copy_sound(database: Path, *, origin: tuple[str, ...], after: str) -> None:
+    """Refuse a rehearsal's database copy that fails SQLite's integrity check ``after`` its write.
+
+    The check copies to the temporary volume, so its room is measured first and
+    no room is never named a failed check (R-1677).
+    """
+    from cratekit.core import session  # noqa: PLC0415 - the session spine, read at the check
+
+    session.assert_room_for_check(database)
+    try:
+        sound = rb_writer.integrity_ok(database, raise_copy_failure=True)
+    except rb_writer.IntegrityCheckCopyFailed as failed:
+        no_room = session.check_had_no_room(failed, origin=origin)
+        if no_room is not None:
+            raise no_room from failed
+        sound = False
+    if not sound:
+        raise refuse(
+            "snapshot-integrity-failed",
+            f"the database copy {database} fails SQLite's integrity check after {after}",
+            origin=origin,
+            detail={"database": str(database)},
+        )
+
+
 def remove(area: Area) -> None:
     """Take the area away, both halves."""
     for path in area.paths:

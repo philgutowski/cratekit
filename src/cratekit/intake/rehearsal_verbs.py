@@ -210,7 +210,7 @@ def rehearse(
                     done = write(area.cfg, db)
             finally:
                 rb_writer.close_db(db)
-        _assert_sound(area)
+        rehearsal.assert_copy_sound(area.database, origin=_ORIGIN, after="the rehearsal's write")
     except CratekitError as exc:
         rehearsal.assert_untouched(before, kept=area.paths)
         inner = exc.cause
@@ -244,23 +244,3 @@ def rehearse(
         facts=facts_kept, fingerprint=needed.fingerprint,
     )
     return {**facts_kept, "verdict": "rehearsed", "plan_digest": digest, "record": str(recorded)}
-
-
-def _assert_sound(area: rehearsal.Area) -> None:
-    """Refuse a copy that fails SQLite's integrity check after the rehearsal's write."""
-    session.assert_room_for_check(area.database)
-    try:
-        sound = rb_writer.integrity_ok(area.database, raise_copy_failure=True)
-    except rb_writer.IntegrityCheckCopyFailed as failed:
-        no_room = session.check_had_no_room(failed, origin=_ORIGIN)
-        if no_room is not None:
-            raise no_room from failed
-        sound = False
-    if not sound:
-        raise refuse(
-            "snapshot-integrity-failed",
-            f"the database copy {area.database} fails SQLite's integrity check after "
-            f"the rehearsal's write",
-            origin=_ORIGIN,
-            detail={"database": str(area.database)},
-        )

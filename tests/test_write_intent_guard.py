@@ -46,6 +46,11 @@ DECLARED_UNFOLLOWED = {
         "cratekit.intake.shelve:apply",
     ): "run by land_native.ask_then_write, reached through land_cli's lazy module attribute, "
     "which opens with require_closed=True",
+    (
+        "cratekit.sync.twins_cli:_rehearsed_write.write",
+        "cratekit.sync.twins:write",
+    ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
+    "with require_closed=True (U1093); the live write opens through twins_cli.written",
 }
 
 #: The opens R-2132 found, which the trace must reach and find asking to write.

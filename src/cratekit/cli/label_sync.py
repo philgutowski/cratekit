@@ -133,20 +133,27 @@ def _commands(folder: Path, landing: Sequence[str], step: str) -> list[str]:
     return [shlex.join(words[one]) for one in steps[steps.index(step):]]
 
 
+def _unrehearsed(cfg, folder: Path) -> str | None:
+    """Why the go's landing over ``folder`` is not rehearsed, or None: the one reading the passes share."""
+    from cratekit.cli import sync_land  # noqa: PLC0415 - the pass's own reading, read when needed
+
+    return sync_land.unrehearsed(cfg, folder)
+
+
 def _rehearsable(folder: Path) -> bool:
     """Whether the landing over ``folder`` is rehearsed, as the go itself decides (U1093).
 
     So the printed tail names the rehearsal only where ``intake land --rehearse``
-    runs, never on the xml bridge, where it refuses. A configuration that
-    cannot be read names it, as the go would try it.
+    runs, never on the xml bridge, where it refuses. With no configuration
+    read, no go runs, so the step is not named.
     """
     from cratekit.core import config  # noqa: PLC0415 - read only when the tail is printed
 
     try:
         cfg = config.load()
     except (CratekitError, config.ConfigError):
-        return True
-    return tail.unrehearsed(cfg, folder) is None
+        return False
+    return _unrehearsed(cfg, folder) is None
 
 
 def _data(envelope: Envelope, chain: tail.Chain) -> dict[str, Any]:
@@ -196,7 +203,7 @@ def _label_sync(ctx: Context) -> Envelope:
             raise tail.Stop(tail.LAND, changed, continues=False)
         # THE LANDING REHEARSED ON A COPY WHEN THE RULE REQUIRES IT (U1093),
         # so its apply is never refused for want of one (R-2586); never on the bridge.
-        unrehearsed = tail.unrehearsed(cfg, folder)
+        unrehearsed = _unrehearsed(cfg, folder)
         if unrehearsed is None:
             tail.rehearse(chain, folder, landing)
         else:
