@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, Iterable, TypeVar
 
 from cratekit.cli.output import Envelope, approving_actor, digest_of
 from cratekit.core import analysis_store, config, jobs, rb_writer, session
@@ -1174,6 +1174,20 @@ def _place_owned(
 # The rehearsal rule's classification (U1092)
 
 
+def gap_changes(gaps: Iterable[tuple[str, str, int, int]]) -> list[str]:
+    """Each held membership a commit's closing up moves, as a change in words (R-2585).
+
+    ``gaps`` as :func:`cratekit.intake.native_plan.gap_closing` reads them,
+    ``(playlist id, membership id, place now, place after)``. Shared by every
+    classification of a write that adds to a playlist already there.
+    """
+    return [
+        f"the membership {key} already held in the playlist {playlist} moves from place "
+        f"{before} to {after}, as the commit closes that playlist's gaps"
+        for playlist, key, before, after in gaps
+    ]
+
+
 def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
     """A native landing's plan split into adds and changes, from its own rows (U1092).
 
@@ -1215,9 +1229,5 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
                 f"which renumbers their order"
                 for month in hearts.creates
             )
-    changed.extend(
-        f"the membership {key} already held in the playlist {playlist} moves from place "
-        f"{before} to {after}, as the commit closes that playlist's gaps"
-        for playlist, key, before, after in rows.gaps
-    )
+    changed.extend(gap_changes(rows.gaps))
     return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))

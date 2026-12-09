@@ -7,10 +7,8 @@ description = "classify: the gaps the plan read are not counted as changes"
 file = "src/cratekit/intake/land_native.py"
 surface = "user"
 tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_native.py"]
-old = '''        for playlist, key, before, after in rows.gaps
-    )'''
-new = '''        for playlist, key, before, after in rows.gaps[:0]
-    )'''
+old = '''    changed.extend(gap_changes(rows.gaps))'''
+new = '''    changed.extend(gap_changes(()))'''
 
 [[rows]]
 id = "P1_no_gap_reading"
@@ -67,8 +65,8 @@ description = "added_to: a skipped hearts plan still reads All Favorites"
 file = "src/cratekit/intake/native_plan.py"
 surface = "user"
 tests = ["tests/test_rehearsal_rule.py"]
-old = '''    if hearts is not None and not hearts.skipped and (hearts.items or hearts.owned):'''
-new = '''    if hearts is not None and (hearts.items or hearts.owned):'''
+old = '''    if hearts is None or hearts.skipped or not (hearts.items or hearts.owned):'''
+new = '''    if hearts is None or not (hearts.items or hearts.owned):'''
 
 [[rows]]
 id = "P7_source_dropped"
@@ -76,8 +74,8 @@ description = "added_to: All Favorites is not read"
 file = "src/cratekit/intake/native_plan.py"
 surface = "user"
 tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_hearts_native.py"]
-old = '''        found.append(hearts.source_id)'''
-new = '''        pass'''
+old = '''    found = [hearts.source_id]'''
+new = '''    found = []'''
 
 [[rows]]
 id = "P9_months_dropped"
@@ -85,10 +83,10 @@ description = "added_to: a month the hearts go to is not read"
 file = "src/cratekit/intake/native_plan.py"
 surface = "user"
 tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_hearts_native.py"]
-old = '''            found.append(row.ID if row is not None else "")
-    chosen'''
-new = '''            found.append("")
-    chosen'''
+old = '''        found.append(row.ID if row is not None else "")
+    return tuple(str(one) for one in found if one)'''
+new = '''        found.append("")
+    return tuple(str(one) for one in found if one)'''
 
 [[rows]]
 id = "M1_month_at_root"

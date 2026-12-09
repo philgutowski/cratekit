@@ -279,14 +279,7 @@ def added_to(db: Any, plan: NativePlan) -> tuple[str, ...]:
         found.append(named.ID if named is not None else "")
     if plan.to_add() and plan.analyze_playlist_id:
         found.append(plan.analyze_playlist_id)
-    hearts = plan.favorites
-    if hearts is not None and not hearts.skipped and (hearts.items or hearts.owned):
-        from cratekit.favorites import placement  # noqa: PLC0415 - favorites is toggleable
-
-        found.append(hearts.source_id)
-        for month in hearts.months:
-            row = placement.month_found(db, month, hearts.folder_id)
-            found.append(row.ID if row is not None else "")
+    found.extend(hearts_added_to(db, plan.favorites))
     chosen = plan.set_playlist
     if chosen is not None:
         if chosen.playlist_id:
@@ -297,6 +290,24 @@ def added_to(db: Any, plan: NativePlan) -> tuple[str, ...]:
     if plan.labels is not None:
         found.extend(one.playlist_id for one in plan.labels.years)
     return tuple(dict.fromkeys(str(one) for one in found if one))
+
+
+def hearts_added_to(db: Any, hearts: FavoritesPlan | None) -> tuple[str, ...]:
+    """All Favorites and every month already there that ``hearts`` are placed into (R-2585).
+
+    The month by the write's own find, under the folder or beside a source at
+    the root. Empty for no hearts, or a home the plan skipped. Shared with the
+    owned hearts alone, which place through the same home.
+    """
+    if hearts is None or hearts.skipped or not (hearts.items or hearts.owned):
+        return ()
+    from cratekit.favorites import placement  # noqa: PLC0415 - favorites is toggleable
+
+    found = [hearts.source_id]
+    for month in hearts.months:
+        row = placement.month_found(db, month, hearts.folder_id)
+        found.append(row.ID if row is not None else "")
+    return tuple(str(one) for one in found if one)
 
 
 def gap_closing(db: Any, plan: NativePlan) -> tuple[tuple[str, str, int, int], ...]:
