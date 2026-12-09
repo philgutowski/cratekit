@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.acquire import cli as acquire_cli
+from cratekit.cli import jobs as cli_jobs
 from cratekit.core import config, jobs, review
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
@@ -22,7 +23,7 @@ from cratekit.intake import beside, missing_cli
 from cratekit.sync import leftovers, leftovers_cli, mark_cli
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
-from tests.test_sync_all import _playlist, _tracks
+from tests.test_sync_all import _playlist, _playlist_jobs, _tracks, bind_playlists
 from tests.test_sync_mark import (
     _answered,
     _bare,
@@ -289,8 +290,8 @@ def test_a_question_answered_for_the_other_version_holds_the_playlist(slim, monk
 
 
 def test_a_question_answered_for_the_other_version_after_the_mark_says_so(slim, monkeypatch):
-    """The playlist is taken, so nothing queues the other version: the listing says it
-    rather than still calling it a question (round one's finding)."""
+    """The listing says the next pass downloads it rather than still calling it a
+    question (round one's finding, R-2577)."""
     _name, xml = _asking(slim, monkeypatch)
     exited(_answered(xml))
     question = _question()
@@ -378,3 +379,140 @@ def test_a_log_it_cannot_recognize_is_refused_by_what_is_wrong(slim, document, p
         leftovers.LeftoversLog(slim).read()
     assert caught.value.cause.reason == leftovers.UNUSABLE
     assert problem in caught.value.cause.message
+
+
+# 4. A question answered for the other version after the mark is downloaded (R-2577)
+
+
+def _rejected() -> review.Item:
+    """``102``'s question answered for the other version, by a person."""
+    question = _question()
+    exited(drive([
+        "review", "resolve", question.item_id, "--verdict", "rejected", "--actor", "a-person",
+    ]))
+    return question
+
+
+def _next_pass(monkeypatch) -> tuple[str, str]:
+    """A later ``sync all`` that sweeps ``pl-b`` Peak (``201``) beside the marked ``pl-a``,
+    every job it queued finished: (run, pass)."""
+    bind_playlists(
+        monkeypatch,
+        (_playlist("pl-a", "Warmup"), _tracks("101", "102")),
+        (_playlist("pl-b", "Peak"), _tracks("201")),
+    )
+    run_id = exited(drive(["sync", "all"]))["run_id"]
+    for job in _playlist_jobs():
+        if job.state is not jobs.JobState.SUCCEEDED:
+            exited(drive(cli_jobs.argv_for(job)))
+    return run_id, missing_cli.synced_name(run_id)
+
+
+def _run_listed(run_id: str) -> dict:
+    """The pass's own ``intake missing --run``, as ``sync land`` drives it: its summary."""
+    return exited(drive(["intake", "missing", "--run", run_id]))["data"]["summary"]
+
+
+def _ids(summary: dict) -> list[str]:
+    """The ids the pass's download list holds, none when it wrote no list."""
+    if summary["list"] is None:
+        return []
+    return [one["id"] for one in json.loads(Path(summary["list"]).read_text())["tracks"]]
+
+
+def test_a_question_answered_for_the_other_version_after_the_mark_is_downloaded_by_the_next_pass(
+    slim, monkeypatch
+):
+    """The brief's scenario: marked over the open question, answered rejected, listed by
+    the next pass with its own, landed, and the next mark drops the entry."""
+    _name, xml = _asking(slim, monkeypatch)
+    exited(_answered(xml))
+    question = _rejected()
+    run_id, name = _next_pass(monkeypatch)
+    summary = _run_listed(run_id)
+    # ``201`` is this pass's own question, its title close to the remix's.
+    assert _ids(summary) == ["102"], "the track left behind is not in the pass's list"
+    assert (summary["leftovers"], summary["leftovers_listed"]) == (1, 1)
+    assert summary["offered"] == 1, "a track left behind counted as this pass's question"
+    manifest = json.loads(Path(summary["manifest"]).read_text())
+    said = manifest["rows"]["102"]
+    assert (said["source"], said["source_ref"]) == ("playlist", "pl-a")
+    assert _question().verdict is review.Verdict.REJECTED, "the listing re-asked the question"
+    assert question.item_id == _question().item_id
+    # The pass lands both; the next mark takes Peak and lets the entry go.
+    exited(_answered(_land(slim, name, "201", "102")))
+    assert _log(slim) == {}
+    assert _listed()["data"]["summary"]["count"] == 0
+
+
+@pytest.mark.parametrize("answer", ["accepted", None], ids=["answered-keep", "still-open"])
+def test_a_question_answered_keep_or_still_open_is_never_listed_for_download(
+    slim, monkeypatch, answer
+):
+    _name, xml = _asking(slim, monkeypatch)
+    exited(_answered(xml))
+    question = _question()
+    if answer is not None:
+        exited(drive([
+            "review", "resolve", question.item_id, "--verdict", answer,
+            "--option", question.options[0].option_id, "--actor", "a-person",
+        ]))
+    run_id, _pass = _next_pass(monkeypatch)
+    summary = _run_listed(run_id)
+    assert _ids(summary) == []
+    assert (summary["leftovers"], summary["leftovers_listed"]) == (0, 0)
+    assert len(_log(slim)) == 1, "the listing wrote the log"
+
+
+def test_a_track_left_behind_the_library_holds_by_now_is_not_listed(slim, monkeypatch):
+    """Asked of the library again, as the pass's own rows are, so nothing is downloaded twice."""
+    _name, xml = _asking(slim, monkeypatch)
+    exited(_answered(xml))
+    _rejected()
+    music = Path(slim.library.root) / slim.library.music_dir
+    (music / "Artist 102 - Title 102.flac").write_bytes(b"")
+    run_id, _pass = _next_pass(monkeypatch)
+    summary = _run_listed(run_id)
+    assert _ids(summary) == []
+    assert (summary["leftovers"], summary["leftovers_listed"]) == (1, 0)
+    detail = {row["key"]: row["detail"] for row in _envelope_checks(run_id)}
+    assert "0 still missing" in detail["intake.missing.leftovers"]
+
+
+def _envelope_checks(run_id: str) -> list[dict]:
+    return exited(drive(["intake", "missing", "--run", run_id]))["data"]["checks"]
+
+
+def test_a_track_two_marked_playlists_left_behind_is_listed_once_naming_both(slim, monkeypatch):
+    music = Path(slim.library.root) / slim.library.music_dir
+    (music / "Artist 102 - Title 102 (Someone Remix).flac").write_bytes(b"")
+    _fake, name = _swept_pass(
+        monkeypatch,
+        (_playlist("pl-a", "Warmup"), _tracks("101", "102")),
+        (_playlist("pl-c", "Closing"), _tracks("102", "301")),
+    )
+    _bare(monkeypatch)
+    exited(_answered(_land(slim, name, "101", "301")))
+    assert {key for key in _log(slim)} == {("pl-a", "102"), ("pl-c", "102")}
+    _rejected()
+    run_id, _pass = _next_pass(monkeypatch)
+    summary = _run_listed(run_id)
+    assert _ids(summary) == ["102"]
+    assert (summary["leftovers"], summary["leftovers_listed"]) == (2, 2)
+    manifest = json.loads(Path(summary["manifest"]).read_text())
+    said = manifest["rows"]["102"]
+    assert said["source_refs"] == ["pl-a", "pl-c"]
+
+
+def test_an_unreadable_log_refuses_the_pass_listing_and_writes_nothing(slim, monkeypatch):
+    _name, xml = _asking(slim, monkeypatch)
+    exited(_answered(xml))
+    _rejected()
+    run_id, name = _next_pass(monkeypatch)
+    path = leftovers.path_of(slim)
+    path.write_text("{not json", encoding="utf-8")
+    refused = exited(drive(["intake", "missing", "--run", run_id]), ExitCode.PRECONDITION)
+    assert refused["cause"]["reason"] == "intake-list-unusable"
+    assert "leftovers log" in refused["cause"]["message"]
+    lists = Path(slim.paths.download_staging) / missing_cli.LISTS_DIR
+    assert not (lists / f"{name}.list.json").exists()

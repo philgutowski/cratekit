@@ -99,7 +99,9 @@ permanent), or asked about in a review question still open. It no longer holds
 its playlist from being marked, and it is an entry in the leftovers log,
 `sync_leftovers.json`, which `crate sync leftovers` lists. A refusal waiting
 mends, or a track missing with no refusal and no question, is no leftover: it
-still holds the playlist.
+still holds the playlist. A question a person answers for the other version
+after the mark is listed by the `intake missing --run` of the next pass that
+queues new music, and downloaded with that pass (R-2577).
 
 *Avoid:* calling an outstanding track a leftover, or reading the log as every
 track the library lacks.

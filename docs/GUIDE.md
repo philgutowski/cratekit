@@ -1265,6 +1265,12 @@ crate intake missing --list PATH      # a text list, searched on the provider
   writes a new list.
 - A missing track already sitting in download staging (same ISRC) is counted
   `staged` and not listed.
+- With `--run`, a track a marked playlist was settled without, whose review
+  question a person answered for the other version since (`crate sync
+  leftovers`), is listed with the pass's own missing tracks once the library,
+  asked again, still lacks it, counted as `leftovers` and `leftovers_listed`. A
+  question answered keep or still open is never listed, and a leftovers log
+  that cannot be read refuses the listing.
 
 For bootlegs, white labels and promos the provider lacks:
 
@@ -1641,10 +1647,13 @@ track, the reason in a word and a sentence, and a question's review item.
 `crate sync leftovers` lists it by playlist with counts (`--output json` for
 the record); it opens no database and asks no gate. A question answered keep
 since is not listed, and one answered for the other version is listed saying
-so: a marked playlist is never swept again, so no pass downloads it. An entry
+so, and is downloaded by the next pass that queues new music (a pass with nothing
+new stops before its listing): its `intake missing --run` listing joins
+every such entry to the pass's own missing tracks, asked of the library again,
+so the pass's download and landing bring it in (R-2577). An entry
 leaves when a later mark that takes a playlist finds its track in the library
-(a question answered keep included), or when `sync unmark` lets its playlist
-go. A log that cannot be read
+(a question answered keep included, or the other version landed), or when
+`sync unmark` lets its playlist go. A log that cannot be read
 refuses the mark, never read as empty. A partial failure names what was taken,
 and a rerun does the rest. `sync unmark` lets go what the pass took, and puts
 back any title a pass's mark wrote before the prefix was retired, only where

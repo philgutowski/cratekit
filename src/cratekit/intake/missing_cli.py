@@ -30,6 +30,14 @@ installation scoped. One open job refuses the run, a failed or cancelled one is
 refused unless ``--skip-failed`` leaves it out on a failing check, and a track
 two playlists share is one row whose manifest keeps both.
 
+A RUN ALSO LISTS WHAT A MARKED PLAYLIST LEFT BEHIND, ANSWERED SINCE (R-2577):
+a track the leftovers log holds as asked, whose question a person answered for
+the other version after its playlist was marked, is joined to the run's rows,
+asked of the library again and listed like them, since a marked playlist is
+never swept again and no other pass would list it. Its provenance is the
+playlist it was left behind by. A question answered keep or still open is not
+joined, and a log that cannot be read refuses the listing, never read as empty.
+
 ``--list PATH`` resolves a text list against the library first, names a row
 still missing by ISRC or by the one exact candidate a search holds, and offers
 the rest for review through :mod:`cratekit.intake.candidates`; nothing is ever
@@ -75,6 +83,10 @@ SYNCED_SUFFIX = "_synced"
 
 #: What the provenance sidecar says a listed row came from, by the job's key.
 PROVENANCE_SOURCE: Mapping[str, str] = {"intake.playlist": "playlist", "intake.set": "set"}
+
+#: The verb a sync pass asks a playlist's questions under, so a track a marked
+#: playlist left behind is asked again, and said to come from, as its playlist's.
+PLAYLIST_KEY = "intake.playlist"
 
 #: What the sidecar says a row named from a list somebody already had came from.
 LIST_SOURCE = "list"
@@ -331,6 +343,22 @@ def _source_ref(job: jobs.Job) -> str | None:
     return str((job.payload or {}).get(intake_cli.SOURCE) or "") or None
 
 
+@dataclass(frozen=True)
+class _From:
+    """Where a listed row came from: the verb that asked its question, and its source.
+
+    A job's, or for a track a marked playlist left behind (R-2577) its
+    playlist's, since no job of this run asked it.
+    """
+
+    handler_key: str
+    source_ref: str | None
+
+
+def _from_job(job: jobs.Job) -> _From:
+    return _From(job.handler_key, _source_ref(job))
+
+
 def provider_ref(wanted: match.Wanted) -> str:
     """The row's identifier if it is the PROVIDER'S, the rule ``listdoc`` writes by.
 
@@ -491,14 +519,14 @@ def _run_jobs_or_refuse(
 
 
 def _provenance(
-    rows: tuple[listdoc.Row, ...], origins: list[jobs.Job]
+    rows: tuple[listdoc.Row, ...], origins: list[_From]
 ) -> dict[str, listdoc.Provenance]:
     """Each listed id's provenance: the first job it came from, and every one.
 
     FIRST SOURCE WINS, as the list document's own row does, and the rest are
     kept, so a track two playlists share still says both.
     """
-    first: dict[str, jobs.Job] = {}
+    first: dict[str, _From] = {}
     every: dict[str, list[str]] = {}
     for row, job in zip(rows, origins, strict=True):
         ref = str(row.ref or "").strip()
@@ -506,12 +534,12 @@ def _provenance(
             continue
         first.setdefault(ref, job)
         refs = every.setdefault(ref, [])
-        said = _source_ref(job)
+        said = job.source_ref
         if said is not None and said not in refs:
             refs.append(said)
     return {
         ref: listdoc.Provenance(source=PROVENANCE_SOURCE[job.handler_key],
-                                source_ref=_source_ref(job), source_refs=tuple(every[ref]))
+                                source_ref=job.source_ref, source_refs=tuple(every[ref]))
         for ref, job in first.items()
     }
 
@@ -536,7 +564,7 @@ def _answered(offered: list[dict[str, Any]]) -> list[bool]:
 
 
 def _asked_again(
-    wanted: list[match.Wanted], origins: list[jobs.Job], subject: Mapping[str, Any]
+    wanted: list[match.Wanted], origins: list[_From], subject: Mapping[str, Any]
 ) -> list[match.TrackMatch]:
     """What each row resolves to now, asked the way the worker asked it.
 
@@ -681,6 +709,10 @@ class _Tally:
     since: dict[str, int] = field(default_factory=lambda: dict.fromkeys(_SINCE.values(), 0))
     now_answered: dict = field(default_factory=lambda: dict.fromkeys(_ANSWERED.values(), 0))
     by_isrc: int = 0
+    #: The leftovers log's entries joined to a run (R-2577), and how many the
+    #: library, asked again, still lacks.
+    leftovers: int = 0
+    leftovers_listed: int = 0
     handed: list[tuple[listdoc.Row, match.Wanted, _Unnamed]] = field(default_factory=list)
     unwritable: list[tuple[listdoc.Row, _Unnamed]] = field(default_factory=list)
     staged: _Staged | None = None
@@ -690,22 +722,26 @@ class _Tally:
 
 def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, name: str,
             subject: dict[str, Any], checks: list[dict[str, Any]], after: str = "",
-            left_out: tuple[jobs.Job, ...] = ()) -> Envelope:
+            left_out: tuple[jobs.Job, ...] = (),
+            joined: tuple[tuple[_From, Mapping[str, Any]], ...] = ()) -> Envelope:
     """Write one list from every missing report of ``found``, in order, and report it.
 
     ``subject`` names what was listed, a job or a run, on every refusal and at
     the head of the summary. ``checks`` are the caller's own rows, reported
-    after the shared ones. ``left_out`` are the jobs a run skipped.
+    after the shared ones. ``left_out`` are the jobs a run skipped. ``joined``
+    are a run's tracks a marked playlist left behind, each answered for the
+    other version since (R-2577): asked again after the jobs' own rows, and
+    counted apart from them.
     """
     counts = {word: 0 for word in _WORDS}
     # IN REPORT ORDER, missing and offered together, so a list's bytes do not
     # depend on which rows were answered first.
-    rows_in: list[tuple[jobs.Job, dict[str, Any]]] = []
+    rows_in: list[tuple[_From, Mapping[str, Any]]] = []
     for job, reports in found:
         for report in reports:
             counts[report["state"]] += 1
             if report["state"] in ("missing", "offered"):
-                rows_in.append((job, report))
+                rows_in.append((_from_job(job), report))
     offered = [report for _job, report in rows_in if report["state"] == "offered"]
     answered = iter(_answered(offered))
     # AN OFFERED ROW NOBODY ANSWERED IS NOT ASKED AGAIN, which would offer it again.
@@ -714,9 +750,13 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
         for job, report in rows_in
         if report["state"] == "missing" or next(answered)
     ]
+    # THE LOG'S ROWS AFTER THE JOBS' OWN, so a track both name is listed with
+    # its job's provenance first, as two playlists sharing one are.
+    first_joined = len(asking)
+    asking.extend(joined)
     missing = [intake_cli.thawed(report["track"]) for _job, report in asking]
     origins = [job for job, _report in asking]
-    tally = _Tally(counts)
+    tally = _Tally(counts, leftovers=len(joined))
     since, now_answered = tally.since, tally.now_answered
     if missing:
         # THE FOLDER BEFORE THE LIBRARY WALK AND THE PROVIDER, so a bad --out
@@ -725,7 +765,10 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
         now = _asked_again(missing, origins, subject)
         kept: list[int] = []
         for n, (one, (_job, report)) in enumerate(zip(now, asking, strict=True)):
-            if report["state"] == "offered":
+            if n >= first_joined:
+                # ITS OWN COUNT, so the job counts still add up to the jobs' reports.
+                tally.leftovers_listed += int(one.state is match.MatchState.MISSING)
+            elif report["state"] == "offered":
                 # COUNTED AS WHAT THE ANSWER MADE IT, so the offered count is
                 # what is still a question, which the check promises.
                 now_answered[_ANSWERED[one.state]] += 1
@@ -852,6 +895,11 @@ def _listed_report(ctx, tally: _Tally, missing, subject, checks, after, left_out
         ),
         _staged_check(staged, staged_rows),
         _isrc_check(tally.by_isrc),
+        *([_check("leftovers", "info",
+            f"{tally.leftovers} track(s) marked playlists were settled without were "
+            f"answered for the other version since (crate sync leftovers), asked again "
+            f"now: {tally.leftovers_listed} still missing and joined to this pass, the "
+            f"rest in the library or deleted on purpose since")] if tally.leftovers else []),
         _check(
             "unlisted",
             "fail" if unlisted else "ok",
@@ -871,6 +919,8 @@ def _listed_report(ctx, tally: _Tally, missing, subject, checks, after, left_out
         **since,
         **now_answered,
         "by_isrc": tally.by_isrc,
+        "leftovers": tally.leftovers,
+        "leftovers_listed": tally.leftovers_listed,
         "staged": len(staged_rows),
         "staging": _text(staged.folder if staged is not None else None),
         "staged_tracks": [
@@ -1166,6 +1216,7 @@ def _missing_for_run(ctx, run_id: str) -> Envelope:
             store, run_id, skip_failed=bool(ctx.args.skip_failed)
         )
         found = [(job, _reports_or_refuse(store, job)) for job in kept]
+    joined = _left_behind(run_id)
     name = synced_name(run_id)
     checks = [
         _check("jobs", "info", f"{len(kept)} finished intake job(s) of run {run_id} listed as "
@@ -1190,6 +1241,36 @@ def _missing_for_run(ctx, run_id: str) -> Envelope:
             f"intake tree is database native"
         ),
         left_out=tuple(skipped),
+        joined=joined,
+    )
+
+
+def _left_behind(run_id: str) -> tuple[tuple[_From, Mapping[str, Any]], ...]:
+    """The tracks marked playlists were settled without whose question a person
+    answered for the other version since, as rows to join to a run (R-2577).
+
+    AN UNREAD LOG REFUSES, never read as empty, or the list would read as the
+    pass's whole download while leaving out what a person asked for.
+    """
+    from cratekit.sync import leftovers  # noqa: PLC0415 - the sync layer's log
+
+    try:
+        entries = leftovers.to_download(intake_cli._load())
+    except CratekitError as exc:
+        if exc.cause.reason != leftovers.UNUSABLE:
+            raise
+        raise _unusable(
+            f"the leftovers log could not be read ({exc.cause.message}), so a track a "
+            f"marked playlist left behind and a person answered for the other version "
+            f"since could not be joined to this list; nothing was written",
+            "repair or restore the leftovers log, or move it aside, then list the pass again",
+            inner=exc.cause, run_id=run_id,
+        ) from exc
+    return tuple(
+        # ITS QUESTION IS READ BACK BY THE TRACK, as the worker's is, never by
+        # the item the log names, so a row carries the frozen track alone.
+        (_From(PLAYLIST_KEY, one.playlist_id), {"track": one.track})
+        for one in entries
     )
 
 
