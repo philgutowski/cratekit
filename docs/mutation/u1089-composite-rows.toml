@@ -1,0 +1,27 @@
+name = "u1089-composite"
+pass_kind = "light"
+
+[[rows]]
+id = "U1_account_base_unread"
+description = "_settled: the recorded account side is not compared, so a track added on both sides leaves the base without it"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_unread.py", "tests/test_app_pair_fixtures.py"]
+old = '''    if kept.account is None or tuple(x for x in kept.account if x not in unread) != held:'''
+new = '''    if kept.account is None:'''
+
+[[rows]]
+id = "U1C_both_bases_unread"
+description = "_settled: composite of U1 and U2, neither recorded side compared, so a track added on both sides leaves the base without it and a later removal on one side is read back as an add"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+pairs_with = "U1_account_base_unread"
+tests = ["tests/test_sync_pair.py", "tests/test_sync_pair_waiting.py", "tests/test_sync_twins_hold.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_tie.py", "tests/test_sync_pair_unread.py", "tests/test_app_pair_fixtures.py"]
+old = '''    if kept.account is None or tuple(x for x in kept.account if x not in unread) != held:
+        return False
+    rows = tuple((member.content_id, member.row_id) for member in kept.rekordbox or ())
+    if kept.rekordbox is None or rows != tuple(tuple(row) for row in one.rekordbox_before):'''
+new = '''    if kept.account is None:
+        return False
+    rows = tuple((member.content_id, member.row_id) for member in kept.rekordbox or ())
+    if kept.rekordbox is None:'''
