@@ -1267,7 +1267,9 @@ def _left_behind(run_id: str) -> tuple[tuple[_From, Mapping[str, Any]], ...]:
             inner=exc.cause, run_id=run_id,
         ) from exc
     return tuple(
-        (_From(PLAYLIST_KEY, one.playlist_id), {"track": one.track, "review_item": one.item_id})
+        # ITS QUESTION IS READ BACK BY THE TRACK, as the worker's is, never by
+        # the item the log names, so a row carries the frozen track alone.
+        (_From(PLAYLIST_KEY, one.playlist_id), {"track": one.track})
         for one in entries
     )
 

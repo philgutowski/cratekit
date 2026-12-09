@@ -1566,7 +1566,8 @@ track, the reason in a word and a sentence, and a question's review item.
 `crate sync leftovers` lists it by playlist with counts (`--output json` for
 the record); it opens no database and asks no gate. A question answered keep
 since is not listed, and one answered for the other version is listed saying
-so, and is downloaded by the next pass: its `intake missing --run` listing joins
+so, and is downloaded by the next pass that queues new music (a pass with nothing
+new stops before its listing): its `intake missing --run` listing joins
 every such entry to the pass's own missing tracks, asked of the library again,
 so the pass's download and landing bring it in (R-2577). An entry
 leaves when a later mark that takes a playlist finds its track in the library

@@ -215,7 +215,7 @@ title, version words, length) against the library's version, and that file's
 own tags. Choose the library's version, `crate review resolve ITEM_ID
 --verdict accepted --option OPTION_ID --actor session`, unless the wanted one is plainly a
 different mix the playlist asked for (another remixer, an extended against a
-radio edit, a dub); then `--verdict rejected --actor session`, and the next pass downloads it.
+radio edit, a dub); then `--verdict rejected --actor session`, and the next pass that queues new music downloads it, even after its playlist is marked.
 Write each answer and its reason into the closing report. Ask Phillip nothing
 about them. A question left open does not hold its playlist: the mark settles
 it as asked and names it in the leftovers log, as it does a track the download

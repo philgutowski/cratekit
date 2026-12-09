@@ -5,8 +5,8 @@ leftovers log (:mod:`cratekit.sync.leftovers`), and the review queue for the
 answer each question has had since. One answered keep is not listed, and leaves
 the log at the next mark that takes a playlist and finds that version in the
 library; one answered for the other version stays listed and says so, until the
-next pass's listing, which joins it to that pass's own (R-2577), downloads and
-lands it and a mark finds it. A log that cannot be read refuses, never read as
+listing of the next pass that queues new music, which joins it to that pass's
+own (R-2577), downloads and lands it and a mark finds it. A log that cannot be read refuses, never read as
 empty.
 
 Layer: modules. The builder's parameters are unannotated so this file does not
@@ -33,9 +33,9 @@ def build_leftovers(parser, entry) -> None:
 
 #: What the listing adds to a question answered for the other version since.
 OTHER_SAID = (
-    "was answered for the other version, which the next sync pass lists for "
-    "download with its own missing tracks, and the entry leaves once a mark finds "
-    "it in the library"
+    "was answered for the other version, which the next sync pass that queues new "
+    "music lists for download with its own missing tracks while the library lacks "
+    "it, and the entry leaves once a mark finds it in the library"
 )
 
 
