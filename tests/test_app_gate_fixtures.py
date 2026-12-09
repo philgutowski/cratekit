@@ -19,9 +19,8 @@ from typing import Any, Callable
 import pytest
 
 from cratekit.cli import output
-from cratekit.core import rehearsal_rule
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import drift
+from cratekit.intake import drift, rehearsal_rule
 from tests import test_intake_land_dyn_native as dyn_suite
 from tests import test_intake_land_native as land
 from tests import test_intake_land_vox_native as vox_suite

@@ -167,26 +167,22 @@ def adds_only_violations(
 
 
 def assert_adds_only(
-    db: Any,
-    mark: AddsOnly,
-    *,
-    removals: Iterable[str] = (),
-    deletions: Iterable[str] = (),
-    untags: Iterable[str] = (),
-    unlinks: Iterable[str] = (),
+    db: Any, mark: AddsOnly, asked: Iterable[tuple[str, Iterable[str]]] = ()
 ) -> None:
-    """Refuse a commit on a handle marked adds only that would change what existed (U1090)."""
+    """Refuse a commit on a handle marked adds only that would change what existed (U1090).
+
+    ``asked`` is each admission the commit asks, by its verb, as
+    :func:`adds_only_violations` reads it.
+    """
     violations = adds_only_violations(
         [*mark.flushed, *pending_objects(getattr(db, "session", None), db)],
         mark.created,
-        admitted=(
-            ("remove", removals), ("delete", deletions), ("untag", untags), ("unlink", unlinks),
-        ),
+        admitted=asked,
         statements=mark.statements,
     )
     if violations:
         raise _writer()._unavailable(
-            ADDS_ONLY_VIOLATED,
+            "adds-only-violated",
             "the plan was classified as adds only, so it was not rehearsed on a copy, "
             "and this commit would change what the library already held; it was rolled "
             "back and nothing was written, which is a defect in the classification, so "

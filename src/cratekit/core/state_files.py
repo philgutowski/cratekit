@@ -1201,8 +1201,9 @@ STATE_FILES: tuple[StateFile, ...] = (
     _installation(
         "rehearsals", "rehearsals",
         "The local half of rehearsal scratch plus one record per finished rehearsal, its plan "
-        "digest and lines, which the live run compares against (U162). Installation-scoped beside "
-        "the run records.",
+        "digest and lines, which the live run compares against (U162), and under proven/ one "
+        "record per verb of its last live apply after an equal rehearsal, which the rehearsal "
+        "rule reads (U1090). Installation-scoped beside the run records.",
         medium=Medium.DIRECTORY,
     ),
     _installation(

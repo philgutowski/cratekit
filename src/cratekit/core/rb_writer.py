@@ -1241,8 +1241,9 @@ def commit_guarded(
             mark = marked_adds_only(db)
             if mark is not None:
                 assert_adds_only(
-                    db, mark, removals=removals, deletions=deletions, untags=untags,
-                    unlinks=unlinks,
+                    db, mark,
+                    (("remove", removals), ("delete", deletions), ("untag", untags),
+                     ("unlink", unlinks)),
                 )
         except RekordboxUnavailable:
             db.rollback()

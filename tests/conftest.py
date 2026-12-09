@@ -441,7 +441,7 @@ def _rehearsal_proven(request):
     test of a landing that only adds goes straight to its gate as a sitting's
     would; a test marked ``rehearsal_unproven`` reads the real record.
     """
-    rule = _module_if_present("cratekit.core.rehearsal_rule")
+    rule = _module_if_present("cratekit.intake.rehearsal_rule")
     if rule is None or request.node.get_closest_marker(REHEARSAL_UNPROVEN) is not None:
         yield
         return

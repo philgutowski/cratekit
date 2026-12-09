@@ -100,22 +100,26 @@ CHANGED_SHOWN = 20
 
 
 def fingerprint(sources: Sequence[str]) -> str:
-    """The sha256 of every named source file of the package, in the order named.
+    """The sha256 of every named source of the package, in the order named.
 
-    ``sources`` are paths relative to the ``cratekit`` package, read as files
-    so naming a toggleable module imports nothing. A file that cannot be read
-    is hashed as its name and the word absent, so a missing one changes the
-    fingerprint rather than passing.
+    ``sources`` are paths relative to the ``cratekit`` package, a folder
+    standing for every ``.py`` file under it, in sorted order, each read as a
+    file so naming a toggleable module imports nothing. A source that cannot
+    be read is hashed as its name and the word absent, so a missing one
+    changes the fingerprint rather than passing.
     """
     root = Path(cratekit.__file__).resolve().parent
     digest = hashlib.sha256()
     for name in sources:
-        digest.update(name.encode() + b"\0")
-        try:
-            digest.update((root / name).read_bytes())
-        except OSError:
-            digest.update(b"absent")
-        digest.update(b"\0")
+        found = root / name
+        files = sorted(found.rglob("*.py")) if found.is_dir() else [found]
+        for one in files:
+            digest.update(one.relative_to(root).as_posix().encode() + b"\0")
+            try:
+                digest.update(one.read_bytes())
+            except OSError:
+                digest.update(b"absent")
+            digest.update(b"\0")
     return digest.hexdigest()
 
 

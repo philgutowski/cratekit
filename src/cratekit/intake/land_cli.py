@@ -26,7 +26,7 @@ from typing import Any, Callable
 
 from cratekit.cli.output import Envelope, approving_actor
 from cratekit.core import cause as cause_module
-from cratekit.core import config, rb_writer, rehearsal_rule, session
+from cratekit.core import config, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import (
@@ -39,6 +39,7 @@ from cratekit.intake import (
     landing,
     native,
     rehearsal,
+    rehearsal_rule,
     set_playlist,
     shelve,
 )
@@ -979,29 +980,14 @@ REHEARSAL_VERB = "intake land"
 #: The warning a set landing's rehearsal carries: its account archive was not rehearsed.
 REHEARSAL_ARCHIVE_SKIPPED = "intake-rehearsal-archive-skipped"
 
-#: The source files whose code performs a native landing's write, relative to
-#: the package (U1090): a change to any of them since the landing's last equal
-#: rehearsal requires a rehearsal again. The CLI, the plan, the move, the rows,
-#: every playlist the commit writes into, the filing after it, and the writer.
-WRITE_SOURCES: tuple[str, ...] = (
-    "intake/land_cli.py",
-    "intake/land_native.py",
-    "intake/landing.py",
-    "intake/native.py",
-    "intake/native_plan.py",
-    "intake/label_filing.py",
-    "intake/set_playlist.py",
-    "intake/filing.py",
-    "favorites/placement.py",
-    "favorites/colour.py",
-    "sync/twins.py",
-    "core/rb_writer.py",
-    "core/rb_changes.py",
-    "core/rb_adds_only.py",
-    "core/rb_nodes.py",
-    "core/rb_tables.py",
-    "core/rehearsal_rule.py",
-)
+#: The packages whose code performs a native landing's write, relative to the
+#: package (U1090), every source file under each: a change to any of them since
+#: the landing's last equal rehearsal requires a rehearsal again. WHOLE
+#: PACKAGES, never a hand list of modules, which misses one the write calls (the
+#: review's trace found nine): the CLI, the plan, the move and the rows in
+#: intake, the writer and its parts in core, and the favourites, twins, tags and
+#: trees the commit writes through. A wider net rehearses more, never less.
+WRITE_SOURCES: tuple[str, ...] = ("core", "intake", "favorites", "sync", "write", "adopt")
 
 
 def requirement(cfg: config.Config, rows: native.NativePlan) -> rehearsal_rule.Requirement:
@@ -1022,8 +1008,14 @@ def assert_rehearsed(
     still holds it to a match. Answers the verdict it read.
     """
     verdict = rehearsal_verdict(planned, digest=digest, plan=plan, requirement=requirement)
-    if not requirement.required or verdict["verdict"] in land_native.REHEARSED:
+    if not requirement.required:
         return verdict
+    if verdict["verdict"] in land_native.REHEARSED:
+        # A REHEARSAL OF OTHER WRITE CODE IS NO REHEARSAL OF THIS (U1090), so an
+        # upgrade between the rehearsal and the apply rehearses again.
+        if verdict.get("fingerprint") == requirement.fingerprint:
+            return verdict
+        verdict = {**verdict, "other_code": True}
     raise land_native.refuse_unrehearsed(gate, _cut(verdict), requirement, actor=actor)
 
 

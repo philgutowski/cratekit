@@ -18,10 +18,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from cratekit.core import config, rb_writer, rehearsal_rule
+from cratekit.core import config, rb_writer
 from cratekit.core.config_validate import validate
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import land_cli, land_native, landing, native, rehearsal
+from cratekit.intake import land_cli, land_native, landing, native, rehearsal, rehearsal_rule
 from tests import test_intake_land_native as land
 from tests.cli_drive import drive
 from tests.test_intake_land_native import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -137,13 +137,35 @@ def test_write_code_changed_since_its_last_equal_rehearsal_requires_one(monkeypa
     assert needed.reasons[0].startswith(f"the code that writes for {VERB} has changed")
 
 
-def test_the_fingerprint_moves_with_any_write_source_and_names_a_missing_one():
-    sources = land_cli.WRITE_SOURCES
-    assert rehearsal_rule.fingerprint(sources) == rehearsal_rule.fingerprint(sources)
-    assert rehearsal_rule.fingerprint(sources) != rehearsal_rule.fingerprint(sources[:-1])
-    assert rehearsal_rule.fingerprint(("no/such.py",)) != rehearsal_rule.fingerprint(("other.py",))
+def test_the_fingerprint_reads_every_file_under_a_named_folder(tmp_path, monkeypatch):
+    root = tmp_path / "pkg"
+    (root / "core" / "deep").mkdir(parents=True)
+    (root / "__init__.py").write_text("")
+    (root / "core" / "rb_positions.py").write_text("order = 'by position'\n")
+    (root / "core" / "deep" / "more.py").write_text("x = 1\n")
+    monkeypatch.setattr(rehearsal_rule, "cratekit", SimpleNamespace(__file__=str(root / "__init__.py")))
+    before = rehearsal_rule.fingerprint(("core",))
+    assert before == rehearsal_rule.fingerprint(("core",))
+    (root / "core" / "rb_positions.py").write_text("order = 'by membership id'\n")
+    moved = rehearsal_rule.fingerprint(("core",))
+    assert moved != before
+    (root / "core" / "deep" / "more.py").write_text("x = 2\n")
+    assert rehearsal_rule.fingerprint(("core",)) != moved
+    assert rehearsal_rule.fingerprint(("absent",)) != rehearsal_rule.fingerprint(("other",))
+
+
+def test_every_module_a_landing_s_write_runs_is_under_a_fingerprinted_folder():
+    """The review's trace of a landing's apply, each module it ran held to the list (U1090)."""
     root = Path(rehearsal_rule.__file__).resolve().parents[1]
-    assert all((root / one).is_file() for one in sources), sources
+    traced = (
+        "core/rb_positions.py", "core/rb_removal.py", "core/rb_dates.py", "core/rb_probes.py",
+        "core/rb_copies.py", "core/rb_call_time.py", "core/rb_writer.py", "core/rb_adds_only.py",
+        "write/vox_tag.py", "write/trees.py", "intake/ingest.py", "core/convergence.py",
+        "intake/native.py", "intake/land_cli.py", "favorites/placement.py", "sync/twins.py",
+    )
+    for one in traced:
+        assert (root / one).is_file(), one
+        assert one.split("/", 1)[0] in land_cli.WRITE_SOURCES, one
 
 
 @pytest.mark.rehearsal_unproven
@@ -446,3 +468,35 @@ def test_a_direct_update_of_a_row_there_under_the_mark_is_refused_and_rolled_bac
     assert refused.value.cause.reason == rb_writer.ADDS_ONLY_VIOLATED
     assert "runs a statement that writes directly" in refused.value.cause.message
     assert land._query(cfg, "SELECT Name FROM djmdPlaylist WHERE ID = ?", root_id) == before
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_rehearsal_of_other_write_code_does_not_stand_for_this_code(cfg):
+    """An upgrade between the rehearsal and the apply rehearses again (U1090)."""
+    land._rehearse(land._land())
+    (record,) = rehearsal.local_root().glob("*.json")
+    body = json.loads(record.read_text())
+    body["fingerprint"] = "older write code"
+    record.write_text(json.dumps(body))
+    code, refused = _applied(land._land())
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == REQUIRED
+    assert "was of other write code" in refused["cause"]["message"]
+    assert land._landed_rows(cfg) == [] and rehearsal_rule.last_proven(VERB) is None
+
+
+def test_the_rehearsal_s_copy_is_marked_adds_only_too(cfg, native_library, monkeypatch):
+    """A plan read as adds only that changes what is there fails on the copy first (U1090)."""
+    _cfg_, root_id = native_library
+    real = landing.apply_native
+
+    def renaming(planned, *, cfg, db, rows, declared):
+        db.get_playlist(ID=root_id).Name = "INBOX renamed"
+        return real(planned, cfg=cfg, db=db, rows=rows, declared=declared)
+
+    monkeypatch.setattr(landing, "apply_native", renaming)
+    database = _database(cfg)
+    code, refused = drive([*land._land(), "--rehearse"])
+    assert code != int(ExitCode.OK), refused
+    assert rb_writer.ADDS_ONLY_VIOLATED in json.dumps(refused["cause"])
+    assert _database(cfg) == database

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Callable, TypeVar
 
 from cratekit.cli.output import Envelope, approving_actor, digest_of
-from cratekit.core import analysis_store, config, jobs, rb_writer, rehearsal_rule, session
+from cratekit.core import analysis_store, config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome, Remedy, refuse
 from cratekit.intake import (
     account_playlists,
@@ -25,6 +25,7 @@ from cratekit.intake import (
     label_filing,
     landing,
     native,
+    rehearsal_rule,
     set_playlist,
     shelve,
 )
@@ -126,6 +127,11 @@ def refuse_unrehearsed(
     """The refusal of an apply the rule requires a rehearsal for, naming every reason."""
     if verdict["verdict"] == VERDICT_NONE:
         found = "no rehearsal of this plan was kept"
+    elif verdict.get("other_code"):
+        found = (
+            f"the rehearsal under run {verdict.get('rehearsal_run')} matches this plan but "
+            f"was of other write code than this copy's"
+        )
     else:
         found = (
             f"the rehearsal under run {verdict.get('rehearsal_run')} differs from this plan "
