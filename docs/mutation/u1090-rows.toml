@@ -1,0 +1,222 @@
+name = "u1090"
+pass_kind = "light"
+
+# The pair's last step for a track its own job queued (U1090).
+
+[[rows]]
+id = "M1_owned_step_off"
+description = "_owned: skip the landed since step, so a track landed with no INBOX playlist stays awaiting"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''    for remote_id in sorted(rest):
+        landed = reader.landed_since(reader.queued_at[remote_id])'''
+new = '''    for remote_id in sorted(()):
+        landed = reader.landed_since(reader.queued_at[remote_id])'''
+
+[[rows]]
+id = "M2_owned_any_lacking_track"
+description = "_owned: ask the step for a lacking track no pair job holds, which has no queue moment"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''        if remote_id not in found and codes.get(remote_id) and remote_id in reader.queued_at'''
+new = '''        if remote_id not in found and codes.get(remote_id)'''
+
+[[rows]]
+id = "M3_queued_at_latest"
+description = "queued_at: keep the latest job's moment, not the earliest"
+file = "src/cratekit/sync/pair_read.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_landed_job.py"]
+old = '''                if held is not None and (created is None or created < held):'''
+new = '''                if held is not None and (created is None or created > held):'''
+
+[[rows]]
+id = "M4_queued_at_unread_kept"
+description = "queued_at: an unreadable job moment no longer widens the read to every landing"
+file = "src/cratekit/sync/pair_read.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_landed_job.py"]
+old = '''                if held is not None and (created is None or created < held):'''
+new = '''                if held is not None and created is not None and created < held:'''
+
+[[rows]]
+id = "M5_since_filter_off"
+description = "landed_since: read every landing, not only those since the job was queued"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''                if since is None or began is None or began >= since'''
+new = '''                if True'''
+
+[[rows]]
+id = "M6_unread_start_dropped"
+description = "landed_since: a landing whose start does not read is left out"
+file = "src/cratekit/sync/pair_read.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_landed_job.py"]
+old = '''                if since is None or began is None or began >= since'''
+new = '''                if since is None or (began is not None and began >= since)'''
+
+[[rows]]
+id = "M7_file_isrc_not_read"
+description = "landed_since: read only the ISRC column, never the file, the column the native landing leaves empty"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''                    match.isrc_token(code) or file_identity(self.cfg, path)[0]'''
+new = '''                    match.isrc_token(code)'''
+
+[[rows]]
+id = "M8_removed_row_read"
+description = "landed_since: a row no longer live is read by its id as if it stood"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''                if held is None:
+                    self.landed_row_codes[content_id] = ""
+                    continue
+                code, path = held'''
+new = '''                code, path = held or ("", "")'''
+
+[[rows]]
+id = "M9_live_rows_soft_delete"
+description = "live_rows: a row rekordbox removed reads as live"
+file = "src/cratekit/write/playlist_pair.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''                f"WHERE ID IN ({names}) "
+                f"AND COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"'''
+new = '''                f"WHERE ID IN ({names})"'''
+
+[[rows]]
+id = "M10_cache_off"
+description = "landed_since: read every row again on every ask, not once per plan"
+file = "src/cratekit/sync/pair_read.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_landed_job.py"]
+old = '''        unread = [content_id for content_id in named if content_id not in self.landed_row_codes]'''
+new = '''        unread = list(named)'''
+
+[[rows]]
+id = "M11_dedupe_off"
+description = "landed_since: a row two landings name counts twice, so one row reads as ambiguous"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py"]
+old = '''        named = list(
+            dict.fromkeys(
+                content_id'''
+new = '''        named = list(
+            (
+                content_id'''
+
+[[rows]]
+id = "M12_standing_off"
+description = "landed_rows: a landing that did not stand names its rows"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''    found: list[tuple[datetime | None, str]] = []
+    for record in records:
+        if record.workflow != ingest.INTAKE_WORKFLOW or record.state not in STANDING:'''
+new = '''    found: list[tuple[datetime | None, str]] = []
+    for record in records:
+        if record.workflow != ingest.INTAKE_WORKFLOW:'''
+
+[[rows]]
+id = "M13_workflow_off"
+description = "landed_rows: a record of another workflow names rows"
+file = "src/cratekit/sync/pair_read.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_landed_job.py"]
+old = '''    found: list[tuple[datetime | None, str]] = []
+    for record in records:
+        if record.workflow != ingest.INTAKE_WORKFLOW or record.state not in STANDING:'''
+new = '''    found: list[tuple[datetime | None, str]] = []
+    for record in records:
+        if record.state not in STANDING:'''
+
+[[rows]]
+id = "M14_mapping_guard_off"
+description = "landed_rows: a record whose rows field is not a mapping is read as one"
+file = "src/cratekit/sync/pair_read.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_landed_job.py"]
+old = '''        if not isinstance(landed, Mapping):
+            continue
+        began = moment(record.started)'''
+new = '''        if not landed:
+            continue
+        began = moment(record.started)'''
+
+[[rows]]
+id = "M15_entry_guard_off"
+description = "landed_rows: an entry that is not a mapping is read as one"
+file = "src/cratekit/sync/pair_read.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_landed_job.py"]
+old = '''            content_id = str(entry.get("content_id") or "") if isinstance(entry, Mapping) else ""'''
+new = '''            content_id = str(entry.get("content_id") or "")'''
+
+[[rows]]
+id = "M16_naive_moment"
+description = "moment: a naive instant is kept naive, so comparing it with an aware one fails"
+file = "src/cratekit/sync/pair_read.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_landed_job.py"]
+old = '''    return found if found.tzinfo is not None else found.replace(tzinfo=timezone.utc)'''
+new = '''    return found'''
+
+[[rows]]
+id = "M17_left_open_pair_off"
+description = "_way_on: a pair job's left open line says queued by hand again"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_land.py", "tests/test_sync_land_mirror_downloads.py"]
+old = '''    elif _pair_job(job):'''
+new = '''    elif False:'''
+
+[[rows]]
+id = "M18_left_open_source_off"
+description = "_pair_job: every intake.playlist job reads as the pair's, one queued by hand included"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_land.py", "tests/test_sync_land_mirror_downloads.py"]
+old = '''        job.handler_key == pair_model.INTAKE_HANDLER
+        and (job.payload or {}).get("source_id") == pair_model.PAIR_SOURCE'''
+new = '''        job.handler_key == pair_model.INTAKE_HANDLER'''
+
+# A fixed sample of the unit's existing guards beside the new step.
+
+[[rows]]
+id = "S1_ambiguous_off"
+description = "plan: two rows carrying the code no longer read as ambiguous, the first is added"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''            elif len(answer) > 1:'''
+new = '''            elif len(answer) > 2:'''
+
+[[rows]]
+id = "S2_queued_before_off"
+description = "plan: a track an earlier sync queued is no longer awaiting"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''        if remote_id in queued_before:
+            awaiting.append(names[key])'''
+new = '''        if False:
+            awaiting.append(names[key])'''
+
+[[rows]]
+id = "S3_landed_anywhere_off"
+description = "_owned: skip the step that finds a track another account playlist's landing brought in"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''        landed = reader.landed_anywhere
+        for remote_id in rest:'''
+new = '''        landed = {}
+        for remote_id in rest:'''
