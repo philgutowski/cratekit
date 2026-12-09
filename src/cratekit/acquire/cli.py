@@ -514,6 +514,17 @@ def refused_for_good(cause: Cause) -> bool:
     return cause.code is ExitCode.REFUSED_BY_POLICY and not cause.retryable
 
 
+def settled_for_good(item: jobs.Item) -> bool:
+    """Whether a download item ended refused for good, declined or failed, by
+    :func:`refused_for_good`: the one rule ``sync mark`` settles a track by and
+    ``sync land`` counts a track left behind by (U1088)."""
+    return (
+        item.state in (jobs.ItemState.FAILED, jobs.ItemState.SKIPPED)
+        and item.cause is not None
+        and refused_for_good(item.cause)
+    )
+
+
 #: The warning ``acquire download`` names a declined track under (U169).
 DECLINED_WARNING = "acquire-refused"
 
@@ -853,6 +864,7 @@ __all__ = [
     "UNDECIDED_EXTS", "acquire_audit", "acquire_download", "build", "build_audit",
     "checked_landing", "classify", "download_argv", "drive_queued", "findings", "frozen_tracks",
     "DECLINED_WARNING", "DownloadRead", "declined_warnings", "handle", "refused_for_good",
+    "settled_for_good",
     "marked_name", "queue_list", "read_download", "request_for", "staging_dir", "sweep_staging",
     "track_name",
 ]

@@ -1173,4 +1173,17 @@ LATER_VERBS: tuple[Entry, ...] = (
         writes=frozenset(),
         doctor_checks=("library.mounted", "rekordbox.closed"),
     ),
+    # ── The tracks a marked sync playlist left behind (U1088) ──────────────
+    Entry(
+        name="sync.leftovers",
+        summary=(
+            "list the tracks each marked sync playlist was settled without, refused for "
+            "good by the download or waiting on a review question, and why"
+        ),
+        module="cratekit.sync.leftovers_cli", builder="build_leftovers",
+        handler_key="sync.leftovers",
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: A read: the leftovers log and the review queue, never the database.
+        writes=frozenset(),
+    ),
 )

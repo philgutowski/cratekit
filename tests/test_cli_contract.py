@@ -1048,6 +1048,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
                 library / "landed" / "no-such-pass_synced_inboxed.xml")),
         ],
         "sync.unmark": ["--pass", "no-such-pass_synced"],  # R-838. No mark record, so NO_OP.
+        "sync.leftovers": [],  # U1088. An empty log, read: ok and nothing listed.
         "tag.folder": [music],
         "tag.retag": [music],  # U40. An empty folder opens no database (R-246).
         # U43. An absent anchor refuses; the OK path is in tests/test_setbuilder_cli.py.

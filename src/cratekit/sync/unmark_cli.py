@@ -20,6 +20,10 @@ The plan is shown first, and the apply rechecks each title against a fresh
 listing. IDEMPOTENT BY THE RECORD: each landed rename is stamped as it lands,
 so a second run plans nothing without listing the account.
 
+A PLAYLIST LET GO LEAVES THE LEFTOVERS LOG (U1088): its entries go once it is
+put back or released, and a log that cannot be read refuses before the first
+write, as the record does.
+
 Layer: modules. The builder's parameters are unannotated so this file does not
 import the CLI registry (KTD23).
 """
@@ -33,7 +37,7 @@ from cratekit.cli.output import Envelope, digest_of
 from cratekit.core.cause import CratekitError, Outcome, Scope, refuse
 from cratekit.intake import land_cli
 from cratekit.sync import cli as sync_cli
-from cratekit.sync import mark_cli, mark_record, marks, playlists
+from cratekit.sync import leftovers, mark_cli, mark_record, marks, playlists
 
 _ORIGIN = ("sync.unmark",)
 
@@ -432,6 +436,9 @@ def sync_unmark(ctx) -> Envelope:
     # THE RECORD IS LOCKABLE BEFORE THE FIRST WRITE, so a stamp that cannot
     # land refuses while nothing has changed.
     record.ready()
+    # SO IS THE LEFTOVERS LOG (U1088): a playlist let go keeps no entry there.
+    log = leftovers.LeftoversLog(cfg)
+    log.read()
     titles_put = {identity: by_id[identity].to for identity in planned}
     landed: list[str] = []
     changed: list[str] = []
@@ -463,6 +470,8 @@ def sync_unmark(ctx) -> Envelope:
                 if identity in took and taken[identity].held:
                     record.release(name, identity)
                     released.append(identity)
+        if landed or released:
+            log.drop_playlists([*landed, *released])
     except Exception as exc:
         raise _failed_part_way(exc, landed, titles_put, planned, released) from exc
 

@@ -247,6 +247,8 @@
         "written": 0
       },
       "land_name": "id-fixture-2_synced",
+      "leftovers": 0,
+      "leftovers_log": "/fixture/library/.cratekit/local/sync_leftovers.json",
       "list": "/fixture/staging/lists/id-fixture-2_synced.list.json",
       "pass_run": "id-fixture-1",
       "rehearsal": {
