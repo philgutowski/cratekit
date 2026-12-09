@@ -227,7 +227,7 @@ def assert_gap_closing_adds_only(
 def _refusal(violations: list[str]) -> Exception:
     """The adds only refusal, naming every violation."""
     return _writer()._unavailable(
-        ADDS_ONLY_VIOLATED,
+        "adds-only-violated",
         "the plan was classified as adds only, so it was not rehearsed on a copy, "
         "and this commit would change what the library already held; it was rolled "
         "back and nothing was written, which is a defect in the classification, so "

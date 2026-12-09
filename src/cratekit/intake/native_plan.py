@@ -38,7 +38,7 @@ from cratekit.intake.native import (
     RowPlan,
     Word,
 )
-from cratekit.write import metadata, metadata_cli, routing_pass, row_link, trees
+from cratekit.write import metadata, metadata_cli, numbers, routing_pass, row_link, trees
 
 if TYPE_CHECKING:
     from cratekit.favorites import colour as colour_mod
@@ -307,17 +307,11 @@ def gap_closing(db: Any, plan: NativePlan) -> tuple[tuple[str, str, int, int], .
 
     The guarded commit closes up every playlist a membership joined, 1 to N,
     its marked rows at 0 (U958). A row the landing appends goes past every
-    row there, so what moves of the rows already held is what
-    :func:`rb_writer.contiguous_positions` moves of them alone. Each is
+    row there, so what moves of the rows already held is what the rule moves
+    of them alone (:func:`cratekit.write.numbers.held_moves`). Each is
     ``(playlist id, membership id, place now, place after)``, sorted.
     """
-    wanted = added_to(db, plan)
-    if not wanted:
-        return ()
-    moved = rb_writer.contiguous_positions(rb_writer.membership_rows(db, wanted))
-    return tuple(
-        sorted((playlist, key, before, after) for key, (playlist, before, after) in moved.items())
-    )
+    return numbers.held_moves(db, added_to(db, plan))
 
 
 def _vox_plan(
