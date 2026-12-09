@@ -658,6 +658,8 @@ def test_an_add_under_the_mark_into_a_gapped_playlist_is_refused_and_rolled_back
             assert rb_writer.add_memberships(db, db.get_playlist(ID=playlist), [other]) == [other]
             with pytest.raises(rb_writer.RekordboxUnavailable) as raised:
                 rb_writer.commit_guarded(db)
+        # ROLLED BACK, so a later commit on the same handle carries none of it.
+        rb_writer.commit_guarded(db)
     finally:
         rb_writer.close_db(db)
     assert raised.value.cause.reason == rb_writer.ADDS_ONLY_VIOLATED
