@@ -290,3 +290,30 @@ def test_the_rehearsal_s_copy_is_marked_adds_only_as_the_live_handles_are(
     assert failed["cause"]["reason"] == "adds-only-violated", failed
     assert "rehearsal area is kept" in failed["cause"]["message"]
     assert "3" not in _live(cfg, SOURCE)
+
+
+def test_a_rehearsal_with_no_acknowledgment_refuses_before_anything_is_copied(
+        home, tree, cfg, db):
+    from cratekit.core import session
+
+    folder_id, _source_id = home
+    verb = _adds_only_row(tree, db, folder_id)
+    session.ack_path(cfg).unlink()
+    code, refused = drive([*verb, "--rehearse"])
+    assert code == int(ExitCode.ACK_REQUIRED), refused
+    assert "rehearsal area" not in refused["cause"]["message"]
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_live_write_whose_genre_half_skipped_proves_nothing(home, cfg, db, monkeypatch):
+    from cratekit.intake import rehearsal_rule
+
+    _closed(db)
+    verb = [*VERB, "1", "--date", NOV]
+    code, rehearsed = drive([*verb, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    skipped = genre_favorites.AdditiveOutcome(skipped="rekordbox came back", cause="rekordbox-open")
+    monkeypatch.setattr(genre_favorites, "refresh_additive", lambda *a, **k: skipped)
+    code, acted = _answered(_asked(verb), verb)
+    assert code == int(ExitCode.OK) and add_cli.GENRE_SKIPPED in _codes(acted), acted
+    assert rehearsal_rule.last_proven(add_cli.VERB.name) is None

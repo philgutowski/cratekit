@@ -66,7 +66,8 @@ def build(parser, entry) -> None:
         help=(
             "rehearse the plan instead of asking to apply it: write the placement and "
             "the genre half on a copy of the database in a scratch area of this run's "
-            "own, check the copy, record the plan's digest and remove the area; "
+            "own, check the copy, record the plan's digest (with the gaps its commits "
+            "would close, when it has any) and remove the area; "
             "nothing in the library is written"
         ),
     )
@@ -313,7 +314,10 @@ def favorites_add(ctx) -> Envelope:
             analysis_roots=analysis_store.watch_roots(cfg),
             adds_only=marked,
         )
-        rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
+        # PROVEN ONLY BY A WRITE THAT READ BACK WHOLE, its genre half included.
+        add.assert_read_back(done)
+        if done.genre is None or not done.genre.skipped:
+            rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
         outcome.append(done)
         return done
 
