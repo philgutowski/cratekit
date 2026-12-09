@@ -234,6 +234,35 @@ def rows_by_isrc(db: Any, fold) -> dict[str, tuple[str, ...]]:
     return {token: tuple(ids) for token, ids in found.items()}
 
 
+#: How many ids one read names, under SQLite's oldest bound on parameters.
+_IDS_PER_READ = 500
+
+
+def live_rows(db: Any, content_ids: Iterable[str]) -> dict[str, tuple[str, str]]:
+    """Each named content row still live, with its ISRC column and its recorded path (U1090).
+
+    A row removed, or never there, is left out, so nothing adds a row the
+    library no longer holds.
+    """
+    from sqlalchemy import text
+
+    wanted = sorted({str(one) for one in content_ids if one})
+    found: dict[str, tuple[str, str]] = {}
+    for start in range(0, len(wanted), _IDS_PER_READ):
+        chunk = wanted[start : start + _IDS_PER_READ]
+        names = ", ".join(f":id{index}" for index in range(len(chunk)))
+        for one in db.session.execute(
+            text(
+                f"SELECT ID, {rb_writer.ISRC_COLUMN}, FolderPath FROM {rb_writer.CONTENT_TABLE} "
+                f"WHERE ID IN ({names}) "
+                f"AND COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"
+            ),
+            {f"id{index}": value for index, value in enumerate(chunk)},
+        ).fetchall():
+            found[_text(one[0])] = (_text(one[1]), _text(one[2]))
+    return found
+
+
 # ---------------------------------------------------------------------------
 # The write
 # ---------------------------------------------------------------------------
