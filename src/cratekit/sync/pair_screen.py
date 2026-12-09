@@ -694,6 +694,62 @@ def payload(planned: Plan) -> dict[str, Any]:
 
 
 
+#: U1089. The screen's facts a pass and the menu bar app read: each pair's
+#: changes with both playlists named, the pairs left for the next sync, and
+#: the call ceiling the writing command needs.
+PAIRS_FACT = "pairs to sync"
+WAITING_FACT = "pairs waiting"
+LEFT_OUT_FACT = "left out"
+CALLS_FACT = "calls to continue"
+
+#: The item actions that write a side or queue a track.
+_WRITES = frozenset({"add", "remove", "order", "create", "acquire"})
+
+
+def per_pair(planned: Plan) -> list[dict[str, Any]]:
+    """Each pair's changes counted, both playlists named (U1089).
+
+    ``writes`` is whether approving it changes anything: a side's track
+    written, a playlist made, an order sent, a track queued, or the pair's
+    first sync, its marking or a stopped write it finishes, each of which
+    moves the pair's record. A pair whose ``writes`` is false is already the
+    same list on both sides.
+    """
+    rows: list[dict[str, Any]] = []
+    for one in planned.pairs:
+        items = _items(one)
+
+        def count(side: str, action: str, items: list[dict[str, Any]] = items) -> int:
+            return sum(1 for item in items if item["side"] == side and item["action"] == action)
+
+        changes = any(
+            item["action"] in _WRITES and item["side"] in ("rekordbox", "account", "library")
+            for item in items
+        )
+        rows.append(
+            {
+                "pair": one.target.key,
+                "account": one.name,
+                "rekordbox": one.home.name if one.home is not None else one.rekordbox_name,
+                "rekordbox_adds": count("rekordbox", "add"),
+                "rekordbox_removes": count("rekordbox", "remove"),
+                "account_adds": count("account", "add"),
+                "account_removes": count("account", "remove"),
+                "acquire": count("library", "acquire"),
+                "on_hold": len(one.on_hold),
+                "writes": bool(
+                    changes or one.first or not one.target.marked or one.finishing
+                ),
+            }
+        )
+    return rows
+
+
+def waiting(planned: Plan) -> int:
+    """How many pairs this plan writes or unpairs: none means no gate is asked (U1089)."""
+    return sum(1 for row in per_pair(planned) if row["writes"]) + len(planned.unpaired)
+
+
 def facts(planned: Plan) -> dict[str, Any]:
     """The facts beside the items on the gate screen, one line per pair."""
     from cratekit.modules.outbound.pairs import REKORDBOX_SIDE
@@ -827,6 +883,13 @@ def facts(planned: Plan) -> dict[str, Any]:
         )
     if planned.listed_back:
         shown["not made in rekordbox"] = f"{len(planned.listed_back)} account playlist(s)"
+    # U1089. What a pass and the app's approval window read, by name.
+    shown[PAIRS_FACT] = per_pair(planned)
+    shown[WAITING_FACT] = waiting(planned)
+    if planned.left_out:
+        shown[LEFT_OUT_FACT] = [
+            f"{account_id}: {why}" for account_id, why in planned.left_out.items()
+        ]
     return shown
 
 

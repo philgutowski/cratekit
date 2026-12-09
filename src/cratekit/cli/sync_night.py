@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from cratekit.cli import gates, registry, tail
+from cratekit.cli import gates, registry, sync_pair_step, tail
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.core import (
     config,
@@ -51,7 +51,7 @@ _ORIGIN = ("cli.sync_night",)
 
 #: This verb's name, and the words it runs the pass with.
 VERB = "sync.night"
-LAND_ARGV: tuple[str, ...] = ("sync", "land")
+LAND_ARGV: tuple[str, ...] = ("sync", "land", "--pairs")
 PASS_RUN_FLAG = "--pass-run"
 
 #: The declared state entry the last firing's record is kept in, and its schema.
@@ -202,6 +202,12 @@ class _Firing:
             "land_name": None,
             "downloaded": None,
             "download_refused": [],
+            # U1089. The pass's pair step: the pairs waiting at a pair gate,
+            # its run and gate, and its state; None when it planned no pairs.
+            "pairs_waiting": None,
+            "pair_run": None,
+            "pair_gate": None,
+            "pair_state": None,
             "reason": None,
             "continue_pass": None,
             "next": None,
@@ -574,7 +580,32 @@ def _pass_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
             for row in summary.get("download_refused") or ()
             if isinstance(row, dict)
         ],
+        **_pair_fields(summary),
     }
+
+
+def _pair_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """The pass's pair step as the record keeps it (U1089), each None when it planned none."""
+    pairs = summary.get(sync_pair_step.SUMMARY_KEY)
+    if not isinstance(pairs, Mapping):
+        return {"pairs_waiting": None, "pair_run": None, "pair_gate": None, "pair_state": None}
+    waiting = pairs.get("waiting")
+    return {
+        "pairs_waiting": waiting if isinstance(waiting, int) else None,
+        "pair_run": pairs.get("run") or None,
+        "pair_gate": pairs.get("gate") or None,
+        "pair_state": pairs.get("state") or None,
+    }
+
+
+def _pair_words(firing: _Firing) -> str:
+    """The line's clause for pairs waiting at a pair gate, empty when none waits (U1089)."""
+    run, gate = firing.fields.get("pair_run"), firing.fields.get("pair_gate")
+    if not run or not gate:
+        return ""
+    waiting = firing.fields.get("pairs_waiting")
+    count = f"{waiting} playlist pair(s)" if isinstance(waiting, int) else "the playlist pairs"
+    return f"; {count} wait at {gate} under run {run}, nothing answered"
 
 
 def _pending_steps(envelope: Mapping[str, Any]) -> tuple[str, ...]:
@@ -794,6 +825,7 @@ def _ended(
         spend += f"; {len(refused)} track(s) refused by the download: " + ", ".join(
             f"{row['item_id']} ({row['reason']})" for row in refused
         )
+    spend += _pair_words(firing)
     head = firing.head
     if continued:
         head += f", continuing pass {continued}"
@@ -847,7 +879,14 @@ def _ended(
     if code == int(ExitCode.OK) and outcome in (str(Outcome.OK), str(Outcome.NO_OP)):
         stopped = summary.get("stopped_at")
         line = f"{head}: nothing new to land (the pass ended at its {stopped} step); {spend}"
-        record = firing.record(NOTHING, line, gate=None)
+        pair_run = firing.fields.get("pair_run")
+        then = (
+            f"answer the pair run {pair_run}: the crate-sync skill's pair step, or Approve it "
+            f"in the menu bar app's approval window"
+            if pair_run
+            else None
+        )
+        record = firing.record(NOTHING, line, gate=None, next=then)
         trouble = _write_status(record)
         return _envelope(
             ctx, firing, record, outcome=Outcome.NO_OP, warnings=_with(warnings, trouble),

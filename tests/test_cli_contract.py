@@ -1134,7 +1134,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "analyze.check": [],  # U167. The check reads a copy of the fixture's database.
         "analyze.adopt": _intake_cut_over,  # U327. Cut over, as the bridge refuses: NO_OP.
         "organize": [],  # U112. Its database area reads the acknowledgment first.
-        "sync.pair": [],  # U130. No pair marked: an empty plan, both gates ask, NO_OP.
+        "sync.pair": [],  # U130. No pair marked: an empty plan asks no gate (U1089), NO_OP.
         "sync.twins": _an_account_with_no_year_folder,  # U149. NO_OP (UNREACHABLE_GATES).
         "sync.release": _a_twin_holding_one_track,  # U221. Approving empties the hold.
         # U242. No playlist: empty plans, gate asked, nothing written. tests/test_u242_taken.py.
@@ -1645,6 +1645,14 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "asked only by a full build of a FOLLOWED label over playlists_cli.FULL_BUILD_CALLS; "
             "the sample's label is followed by nobody, so it asks label.playlists.confirm (U191). "
             "Driven in tests/test_label_playlists_releases.py."
+        ),
+        "sync.pair.rekordbox": (
+            "asked only over a plan that writes; no pair marked plans nothing to write and asks "
+            "no gate (U1089), so NO_OP. Driven in tests/test_sync_pair.py."
+        ),
+        "sync.pair.account": (
+            "asked only over a plan that writes, after sync.pair.rekordbox; no pair marked asks "
+            "neither (U1089). Driven in tests/test_sync_pair.py."
         ),
         "sync.twins.approve": (
             "asked only over a year folder playlist with no twin, and approving writes, refused "
@@ -2324,6 +2332,8 @@ EXPECTED_UNREACHABLE_GATES = frozenset({
     "label.playlists.crawl", "sync.twins.approve", "rebuild.accept", "sync.removed.confirm",
     "sync.removed.retire", "swipe.apply.confirm", "swipe.unlist.confirm",
     "swipe.unheart.confirm", "metadata.mytags-vocals.confirm",
+    # U1089. A plan with nothing to write asks neither pair gate.
+    "sync.pair.rekordbox", "sync.pair.account",
 })
 
 

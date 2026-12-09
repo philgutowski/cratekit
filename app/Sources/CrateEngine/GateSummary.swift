@@ -25,6 +25,10 @@ public struct GateSummary: Equatable, Sendable {
             return landing(shown, cut: cut, verdict: verdict ?? .unrecognised("not shown"))
         case GateScreen.swipeApplyGate:
             return swipe(shown, cut: cut, counts: counts)
+        case GateScreen.pairRekordboxGate:
+            return pairs(shown, cut: cut, rekordbox: true)
+        case GateScreen.pairAccountGate:
+            return pairs(shown, cut: cut, rekordbox: false)
         default:
             return nil
         }
@@ -208,6 +212,76 @@ public struct GateSummary: Equatable, Sendable {
         guard let change = item["change"]?.stringValue, change.hasPrefix("energy ") else { return false }
         let words = change.dropFirst(7).components(separatedBy: ",")[0].components(separatedBy: " to ")
         return words.count == 2 && words[0] == words[1]
+    }
+
+    // MARK: the paired playlists (U1089)
+
+    /// `pair_screen.PAIRS_FACT`: each pair's changes, both playlists named.
+    static let pairsFact = "pairs to sync"
+    /// `pair_screen.LEFT_OUT_FACT`: the pairs this sync leaves for the next.
+    static let leftOutFact = "left out"
+
+    /// What one pair gate writes, from its `pairs to sync` fact and its
+    /// items: each twin and account playlist with the tracks it adds, takes
+    /// off and queues. A fact the screen does not hold is said as not shown,
+    /// never as nothing.
+    static func pairs(_ shown: [String: JSONValue], cut: JSONValue?, rekordbox: Bool) -> GateSummary {
+        guard let rows = shown[pairsFact]?.arrayValue else {
+            return GateSummary(
+                headline: ["What these playlist pairs change is not shown here; Details says how to see the whole plan."],
+                tracks: [], verdict: nil, blocked: nil)
+        }
+        let changing = rows.filter { $0["writes"]?.boolValue != false }
+        func sum(_ key: String) -> Int {
+            changing.reduce(0) { $0 + Int($1[key]?.numberValue ?? 0) }
+        }
+        let place = rekordbox ? "rekordbox" : "the account"
+        let (added, removed) = rekordbox ? (sum("rekordbox_adds"), sum("rekordbox_removes"))
+            : (sum("account_adds"), sum("account_removes"))
+        var parts: [String] = []
+        if added > 0 { parts.append("\(tracks(added)) added") }
+        if removed > 0 { parts.append("\(tracks(removed)) taken off") }
+        let queued = rekordbox ? sum("acquire") : 0
+        if queued > 0 { parts.append("\(tracks(queued)) the library lacks queued for download") }
+        let pairsSaid = changing.count == 1 ? "1 playlist pair" : "\(changing.count) playlist pairs"
+        var headline: [String]
+        if parts.isEmpty {
+            headline = ["No track changes in \(place); approving records \(pairsSaid) as synced on this side."]
+        } else {
+            headline = ["\(pairsSaid) change in \(place): " + parts.joined(separator: ", ") + "."]
+        }
+        let held = sum("on_hold")
+        if rekordbox, held > 0 {
+            headline.append("\(tracks(held)) the library lacks \(held == 1 ? "stays" : "stay") held for your choice and \(held == 1 ? "is" : "are") not queued.")
+        }
+        if let left = shown[leftOutFact]?.arrayValue, !left.isEmpty {
+            headline.append("\(left.count == 1 ? "1 pair is" : "\(left.count) pairs are") left for the next sync; Details says why.")
+        }
+        // Each pair's tracks on this side, under the playlist they change.
+        let items = shown["items"]?.arrayValue ?? []
+        let sides: [(side: String, action: String, said: String)] = rekordbox
+            ? [("rekordbox", "add", "added"), ("rekordbox", "remove", "taken off"), ("library", "acquire", "queued for download")]
+            : [("account", "add", "added"), ("account", "remove", "taken off")]
+        var lines: [String] = []
+        for row in changing {
+            let key = row["pair"]?.stringValue ?? ""
+            let account = row["account"]?.stringValue ?? "an account playlist"
+            let twin = row["rekordbox"]?.stringValue ?? "its rekordbox playlist"
+            let named = rekordbox ? "\(twin), paired with \(account)" : "\(account), paired with \(twin)"
+            let mine = items.filter { $0["pair"]?.stringValue == key }
+            var said: [String] = []
+            for (side, action, words) in sides {
+                for item in mine where item["side"]?.stringValue == side && item["action"]?.stringValue == action {
+                    said.append("\(trackName(artist: item["artist"]?.stringValue, title: item["title"]?.stringValue)) \(words)")
+                }
+            }
+            if rekordbox, let count = row["on_hold"]?.numberValue, count > 0 {
+                said.append("\(tracks(Int(count))) held for your choice")
+            }
+            lines.append(said.isEmpty ? "\(named): no track changes on this side" : "\(named): " + said.joined(separator: "; "))
+        }
+        lines += leftOut(cut, list: "items", noun: ("change", "changes"))
+        return GateSummary(headline: headline, tracks: lines, verdict: nil, blocked: nil)
     }
 
     // MARK: shared
