@@ -164,14 +164,20 @@ def test_the_aging_report_dates_a_month_word_name_from_the_first_of_that_month()
     # Only the lower case Cratekit writes: a name typed ``Lisa Mar 22`` stays undated.
     assert aging.parse_intake_date("Melodic and Deep DEC 26") is None
     assert aging.parse_intake_date("Lisa Mar 22") is None
-    # The month word dates the name ahead of a date inside the account's own name.
+    # The month word dates the name ahead of a date the account's own name carries,
+    # inside it or at its front.
     assert aging.intake_dating("Phil 9-30-26 dec 26") == (first, True)
     assert aging.intake_dating("Phil 10_8_26 dec 26 2") == (first, True)
     assert aging.parse_intake_date("jan 05") == date(2005, 1, 1)
-    # The old forms read as before, and a date in front still wins.
+    # The old forms read as before; a front date on or after the month word's month
+    # (a set's posted day) wins, an earlier one does not.
     assert aging.parse_intake_date("Melodic and Deep 2026-12-09") == date(2026, 12, 9)
     assert aging.intake_dating("Lisa_10_27_26 oct 26") == (date(2026, 10, 1), True)
     assert aging.intake_dating("Phil 9-30-26") == (date(2026, 9, 30), False)
+    assert aging.intake_dating("3_9_26_phil dec 26") == (first, True)
+    assert aging.intake_dating("02_19_26 lisa dec 26 2") == (first, True)
+    assert aging.intake_dating("12_05_26 lisa dec 26") == (date(2026, 12, 5), False)
+    assert aging.intake_dating("3_9_26_phil") == (date(2026, 3, 9), False)
     assert aging.parse_intake_date("3_25_26 Public Service NYC Live at Signal feb 26") == date(
         2026, 3, 25
     )

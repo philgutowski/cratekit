@@ -8,8 +8,10 @@ issue: no
 says only its month, so `report intake-aging` dates it 2026-11-01 and says
 "at most 38 days old, its name giving the month only". One landed on the 30th
 is banded stale up to a month early. Before U1091 the name carried the day.
-A lower case `mar 22` at the end of a name typed by hand is now read as a date
-too; no such name was driven.
+A front date on or after that first day wins and is claimed exact, as a set's
+posted day should, so an account playlist named `12_05_26 lisa` landed on the
+9th reads 4 days old, not 0. A lower case `mar 22` at the end of a name typed
+by hand is now read as a date too; no such name was driven.
 
 **Measured cost.** A playlist can show as stale or expired before it is, said
 as a bound and never as its age. Nothing is moved or removed by this report;

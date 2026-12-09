@@ -119,13 +119,33 @@ old = '''                        set_job, words, lambda one: native.live_inbox_n
 new = '''                        set_job, words, lambda one: False'''
 
 [[rows]]
-id = "M14_aging_word_before_front"
-description = "intake_dating: read the month word before the front date, so a set name ages from its set month"
+id = "M14_aging_front_always_wins"
+description = "intake_dating: a front date always outranks the month word, so 3_9_26_phil dec 26 landed today ages 275 days"
 file = "src/cratekit/modules/reports/aging.py"
 surface = "user"
 tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
-old = '''    if front is not None and (found := _month_first(front)) is not None:'''
-new = '''    if False:'''
+old = '''        if opens is not None and opens >= month:'''
+new = '''        if opens is not None:'''
+
+[[rows]]
+id = "M18_aging_front_never_wins"
+description = "intake_dating: a front date never outranks the month word, so a set name ages from its set month"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''        if opens is not None and opens >= month:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M19_aging_front_without_word"
+description = "intake_dating: no front date without a month word, so 3_9_26_phil reads from the first date anywhere"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''    if opens is not None:
+        return opens, False'''
+new = '''    if False:
+        return opens, False'''
 
 [[rows]]
 id = "M15_aging_word_dropped"
@@ -134,9 +154,9 @@ file = "src/cratekit/modules/reports/aging.py"
 surface = "user"
 tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
 old = '''    if worded is not None:
-        month = _MONTH_WORDS.index(worded.group(1)) + 1'''
+        month = date('''
 new = '''    if False:
-        month = _MONTH_WORDS.index(worded.group(1)) + 1'''
+        month = date('''
 
 [[rows]]
 id = "M16_aging_month_only_flag"
