@@ -309,3 +309,27 @@ def test_a_pass_whose_download_landed_nothing_stops_at_the_acknowledgment_keepin
     assert summary["stopped_at"] == "backup-acknowledgment-missing"
     assert summary[sync_pair_step.ENDED_AT] and summary["land_name"]
     assert ("intake", "land") not in tail.verbs()
+
+
+def test_the_left_open_line_says_a_fresh_pass_takes_a_queued_pair_download():
+    import types  # noqa: PLC0415 - this test's stand in hold
+
+    def said(state: jobs.JobState) -> str:
+        job = jobs.Job(
+            job_id="job-pair",
+            handler_key=sync_pair_step.INTAKE_HANDLER,
+            payload={"source_id": sync_pair_step.PAIR_SOURCE},
+            config_fingerprint="",
+            config_toml="",
+            library_id="vol",
+            state=state,
+            created="2026-12-01T00:00:00+00:00",
+            updated="2026-12-01T00:00:00+00:00",
+        )
+        hold = types.SimpleNamespace(job=job, same_tracks=(), tracks=1, age=lambda: "1 day old")
+        return sync_land._way_on(hold)
+
+    queued = said(jobs.JobState.QUEUED)
+    assert "the next new pass takes it while it is still queued (crate sync land)" in queued
+    assert "with any crate landing and leave the job open" in queued
+    assert "the next new pass" not in said(jobs.JobState.RUNNING)

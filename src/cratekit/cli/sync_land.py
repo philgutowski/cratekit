@@ -583,8 +583,16 @@ def _way_on(hold: cli_jobs.Hold) -> str:
     elif _pair_job(job):
         # U1090. Any crate landing will do: the next sync pair finds each track
         # it landed by its file's ISRC, while the job stays open to say so.
+        # U1089. A fresh pass takes one still queued, as it takes the mirror's.
+        taken = (
+            "the next new pass takes it while it is still queued (crate sync land), or "
+            if job.state is jobs.JobState.QUEUED
+            else ""
+        )
         way = (
-            "queued by crate sync pair, drive it with: crate "
+            "queued by crate sync pair, "
+            + taken
+            + "drive it with: crate "
             + " ".join(tail.argv_for(job))
             + ", or land its tracks with any crate landing and leave the job open "
             "until the next crate sync pair, which adds each to its playlist"
