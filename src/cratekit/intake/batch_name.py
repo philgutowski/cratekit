@@ -2,6 +2,8 @@
 
 A batch is a folder under the music folder and a playlist under INBOX, both
 named ``<date> <source>``, ``2026-10-03 Tidal playlists``, read at a glance.
+A date Cratekit appends to a playlist name rather than puts in front is the
+month and year, lower case, :func:`month_word` (U1091).
 The run identifier still names the intake file, where the mark verbs find
 their pass. The source is read from what was queued, never typed; the first
 row that says anything decides:
@@ -238,18 +240,33 @@ def free(cfg: config.Config, base: str) -> str:
 ANALYZE = "Analyze"
 
 
+#: The month words a trailing date is written in (U1091), fixed rather than the
+#: locale's, so a name reads the same on every machine and every reader finds it.
+MONTH_WORDS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+
+def month_word(day: date) -> str:
+    """The date Cratekit appends to a playlist name, ``apr 26`` for any day of April 2026 (U1091).
+
+    The month's three letters in lower case, a space, the year's last two
+    digits zero padded (``jan 05``). Never ``strftime("%b")``, which follows the locale.
+    """
+    return f"{MONTH_WORDS[day.month - 1]} {day.year % 100:02d}"
+
+
 def dated(account_name: str, day: date) -> str:
-    """An account playlist's INBOX name, ``Lisa_10_27_26 2026-10-27`` (U175)."""
-    return f"{account_name} {day.isoformat()}"
+    """An account playlist's INBOX name, ``Lisa_10_27_26 oct 26`` (U175, U1091)."""
+    return f"{account_name} {month_word(day)}"
 
 
 def inbox_names(wanted: Iterable[str], held: Iterable[str], *, batch: str) -> tuple[str, ...]:
     """The INBOX playlist each account playlist lands as, in order (U113, U175).
 
-    The account's name exactly (not a path), then :func:`today`'s date. A name
-    ``held`` under INBOX, the batch's, or one taken earlier in this landing gets
-    `` 2`` and on, compared exactly as the database writer finds a playlist.
-    Every name ends in a date, so none is the reserved :data:`ANALYZE`.
+    The account's name exactly (not a path), then :func:`today`'s month word.
+    A name ``held`` under INBOX, the batch's, or one taken earlier in this
+    landing gets `` 2`` and on, compared exactly as the database writer finds a
+    playlist, so a second landing in one month is ``<name> dec 26 2``. Every
+    name ends in a month word, so none is the reserved :data:`ANALYZE`.
     """
     on = today()
     taken = {*held, batch}
@@ -301,14 +318,23 @@ def set_day_word(day: date) -> str:
     return f"{day.month}_{day.day:02d}_{day.year % 100:02d}"
 
 
-def set_month_word(month: date) -> str:
-    """The set's month half of the form: ``5-26`` for May 2026."""
+def old_set_month_word(month: date) -> str:
+    """The set's month as names made before U1091 end: ``5-26`` for May 2026.
+
+    Written by nothing; a reader tries it after :func:`month_word` so a set
+    playlist made in that form is still found.
+    """
     return f"{month.month}-{month.year % 100:02d}"
 
 
 def set_playlist_form(day: date, *, dj: str, name: str, month: date) -> str:
-    """The set playlist name, ``3_25_26 Public Service NYC Live at Signal 2-26``.
+    """The set playlist name, ``3_25_26 Public Service NYC Live at Signal feb 26`` (U1091).
 
     The day is an argument, never today, so a backfill cannot invent a twin (R-949).
     """
-    return f"{set_day_word(day)} {dj} {name} {set_month_word(month)}"
+    return f"{set_day_word(day)} {dj} {name} {month_word(month)}"
+
+
+def old_set_playlist_form(day: date, *, dj: str, name: str, month: date) -> str:
+    """The set playlist name as made before U1091, ``3_25_26 ... Signal 2-26``, for readers only."""
+    return f"{set_day_word(day)} {dj} {name} {old_set_month_word(month)}"

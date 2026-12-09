@@ -1508,7 +1508,10 @@ The batch name, unless `--name` gives one:
 
 A second batch of the same name the same day gets ` 2`, then ` 3`. A pass
 that swept your own account playlists also gives each its own INBOX
-playlist, named as on the account with the landing's date at the end.
+playlist, named as on the account with the landing's month and year at the
+end, lower case: `Melodic and Deep dec 26`. A second landing of it in the same
+month gets `Melodic and Deep dec 26 2`. A playlist named before this form came
+in, `Melodic and Deep 2026-12-09`, keeps its name.
 
 **On the xml bridge** the landing needs `--export`, takes `intake.land.confirm`,
 and writes an importable file beside the library: `PASS_inboxed.xml` with
@@ -1568,7 +1571,11 @@ analyze adopt` after the visit. Neither is a warning.
   / <Label> / <Label> <year>`. `--label NAME` files every file under one label;
   `--label-from-tags` files each by its own label tag. Either uses the file's
   date tag for the year; a file without one is named and filed nowhere.
-- `--set JOB` also writes the set's permanent playlist under INSPIRATION.
+- `--set JOB` also writes the set's permanent playlist under INSPIRATION,
+  named in the source system's form, the posted day, the DJ, the set's name and
+  the set's month: `3_25_26 Public Service NYC Live at Signal feb 26`. A set
+  named before this form came in, ending `2-26`, keeps its name and is still
+  found by it.
   `crate intake inspiration --job JOB` does the same for a set landed without
   it.
 - A row landed by an older version that will not load to a deck is mended by
@@ -1953,7 +1960,10 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   either side land on both, and a track the library lacks is queued once,
   however many pairs list it: a pair listing a track another pair's job
   holds names it awaiting. A track a landing brought in through any account playlist is the library's
-  and is added, never queued again. When one side added and the other removed between syncs, the later change
+  and is added, never queued again. A track a pair's own job queued joins
+  the pair at the next `sync pair` once any crate landing since brings it
+  in, found by its file's ISRC, so a job driven by hand with `intake land
+  --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
   wins; with either time unknown the track stays and is named.
 - **A sync keeps the pairs (U1089).** Every pass runs `sync pair` after the
   rekordbox visit, so a track you add on Tidal to a playlist already

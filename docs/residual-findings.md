@@ -4500,3 +4500,100 @@ replaces them, or an unmark.
 
 **Closes when:** the two writes are one, or a failed take drops the entries it
 just wrote. Ledger only.
+
+---
+
+## R-2579. A pair joins a queued track to the one row landed since its job, unaware of an older copy whose ISRC is in its file alone
+
+**Found:** at the review of #1428, U1090, 2026-12-09.
+
+**The mechanism.** `pair_plan._owned`'s last step (U1090) reads only the rows standing intake landings made since the job holding the track was queued. A library row from before the job that carries the same ISRC in its file alone, with an empty ISRC column and in no INBOX playlist, is read by no step, so one landed row answers alone and joins the twin rather than reading `ambiguous`.
+
+**Measured cost.** Driven with a fixture at review: row 7 predating the job and row 8 landed since, both with the ISRC in the file only, gave `['1', '8']` and no ambiguous warning. No producer was driven: the job's own route runs `intake missing`, which likely calls such a track owned, so a second copy needs a landing run by hand. The cost is a duplicate nobody named, not a lost track.
+
+**Closes when:** the step, or the library's ISRC index, reads file ISRCs of rows outside the landing window for a code it finds once, or a test shows `intake missing` always calls the older copy owned. Ledger only.
+
+---
+
+## R-2580. The pair's read of rows landed since a job has no end while the job's track never lands
+
+**Found:** at the review of #1428, U1090, 2026-12-09.
+
+**The mechanism.** `_Reader.landed_since` reads the file of every live row standing landings made since the earliest pair job holding a lacking track was queued. A succeeded job whose track no store sells stays in `pair_jobs`, so each later `sync pair` reads the files of every row landed since that job, a set that only grows, since the native landing leaves the ISRC column empty.
+
+**Measured cost.** Driven at review: six landings after one held job meant six file reads in one plan. Each file is read once per plan. The time on the real library, a few hundred files after months, is unmeasured.
+
+**Closes when:** the native landing writes the ISRC it read into the row's column (and a backfill), so `by_isrc` answers and no file is read, or the window ends at a bound such as the job's own final state. Ledger only.
+
+---
+
+## R-2581. A pair job cancelled after its track landed by another route lets sync pair queue the track again
+
+**Found:** at the review of #1428, U1090, 2026-12-09.
+
+**The mechanism.** The new step (U1090) is asked only for a track some pair job still holds, a job that has not failed or been cancelled. A track landed by a route other than its job's, whose job is then cancelled before the next `sync pair`, is held by no job, read by no step if its landing named no INBOX playlist, and queued again. `sync land`'s left open check recommends cancelling stale jobs.
+
+**Measured cost.** Driven at review: cancelling the job after such a landing gave `queued ['t40']`, the same on `main` before U1090. Whether the new job downloads the track again, or `intake missing` calls it owned, is unmeasured. The left open line now says to leave the job open until the next `sync pair`.
+
+**Closes when:** the step also reads tracks a cancelled pair job held, or a cancel names the tracks a landing since already brought in. Ledger only.
+
+---
+
+## R-2582. The intake aging report bands a name dated by month word alone from the month's first day
+
+**Found:** at the review of #1430, U1091, 2026-12-09.
+
+**The mechanism.** An INBOX account playlist named `Melodic and Deep nov 26`
+says only its month, so `report intake-aging` dates it 2026-11-01 and says
+"at most 38 days old, its name giving the month only". One landed on the 30th
+is banded stale up to a month early. Before U1091 the name carried the day.
+A front date on or after that first day wins and is claimed exact, as a set's
+posted day should, so an account playlist named `12_05_26 lisa` landed on the
+9th reads 4 days old, not 0. A lower case `mar 22` at the end of a name typed
+by hand is now read as a date too; no such name was driven.
+
+**Measured cost.** A playlist can show as stale or expired before it is, said
+as a bound and never as its age. Nothing is moved or removed by this report;
+`inbox rotate` ages by the landing record.
+
+**Closes when:** the report reads the landing record's day for a playlist a
+landing named, as rotation does, or Phillip accepts the bound. Ledger only.
+
+---
+
+## R-2583. A label's new releases playlist still ends in its ISO day, 2026 new 2026-10-03
+
+**Found:** at the review of #1430, U1091, 2026-12-09.
+
+**The mechanism.** `label/dated.py` names a label's dated playlist
+`<Label> <year> new <YYYY-MM-DD>`, a date appended to a playlist name, which
+Phillip's words for U1091 cover. The brief named only the INBOX and set names,
+and `label dated` ages these playlists by the day in the name
+(`labels.new_playlist_age_days`), which a month word cannot give.
+
+**Measured cost.** None from the change: the label playlists keep the form
+they had. Taken conservatively, unchanged, since a month word would cost the
+age check its day.
+
+**Closes when:** Phillip says whether label playlists take the month word too,
+which needs the age read from somewhere other than the name. Ledger only.
+
+---
+
+## R-2584. The set name form before U1091, ending 2-26, is still tried by every reader
+
+**Found:** at the build of #1430, U1091, 2026-12-09.
+
+**The mechanism.** `batch_name.old_set_month_word` and `old_set_playlist_form`
+write nothing; `set_playlist.playlist_names` returns the old form after the new
+one, so `set_common._names_for_job`, `set_playlist.name_found` and through them
+`export set`, `export set --rename`, a set landing's INBOX playlist and its
+account archive still find a set playlist named before U1091.
+
+**Measured cost.** None to a person: two extra candidate names per lookup. The
+code is kept only while a playlist made in the old form can still be looked up
+by a set job with no frozen name.
+
+**Closes when:** no frozen name and no open set job holds the old form, then
+the two functions and the second element of `playlist_names` are removed
+(METHOD's Retired code goes). Ledger only.
