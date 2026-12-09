@@ -127,7 +127,26 @@ def _commands(folder: Path, landing: Sequence[str], step: str) -> list[str]:
         "crate", "intake", "land", str(folder), *landing, tail.REHEARSE_FLAG, tail.IF_REQUIRED_FLAG,
     ]
     words[tail.LAND] = ["crate", "intake", "land", str(folder), *landing]
-    return [shlex.join(words[one]) for one in STEPS[STEPS.index(step):]]
+    steps = STEPS if _rehearsable(folder) else tail.STEPS
+    if step not in steps:
+        step = tail.LAND
+    return [shlex.join(words[one]) for one in steps[steps.index(step):]]
+
+
+def _rehearsable(folder: Path) -> bool:
+    """Whether the landing over ``folder`` is rehearsed, as the go itself decides (U1093).
+
+    So the printed tail names the rehearsal only where ``intake land --rehearse``
+    runs, never on the xml bridge, where it refuses. A configuration that
+    cannot be read names it, as the go would try it.
+    """
+    from cratekit.core import config  # noqa: PLC0415 - read only when the tail is printed
+
+    try:
+        cfg = config.load()
+    except (CratekitError, config.ConfigError):
+        return True
+    return tail.unrehearsed(cfg, folder) is None
 
 
 def _data(envelope: Envelope, chain: tail.Chain) -> dict[str, Any]:

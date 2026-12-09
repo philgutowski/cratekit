@@ -775,9 +775,6 @@ def test_a_tail_step_stopped_at_a_gate_names_its_answer_and_the_rest_of_the_tail
     assert "crate run decide restamp-run analyze.restamp.confirm" in pending["steps"][0]
     assert pending["steps"][2:] == [
         f"then: crate name apply --root {folder}",
-        # The landing's rehearsal when the rule requires one (U1093).
-        f"then: crate intake land {folder} --manifest {manifest} --pass {default_name(run_id)} "
-        f"--rehearse --if-required",
         f"then: crate intake land {folder} --manifest {manifest} --pass {default_name(run_id)}",
     ]
     assert not tail.named and ("intake", "land") not in tail.verbs()
@@ -837,9 +834,7 @@ def test_a_failing_analyze_run_stops_the_go_and_plans_no_landing(
         f"crate analyze run {folder}; then crate analyze restamp {folder}; then crate name "
         f"apply --root {folder}; then crate intake land {folder} --manifest "
         f"{envelope['cause']['detail']['label_sync']['summary']['go']['manifest']} --pass "
-        f"{default_name(run_id)} --rehearse --if-required; then crate intake land {folder} "
-        f"--manifest {envelope['cause']['detail']['label_sync']['summary']['go']['manifest']} "
-        f"--pass {default_name(run_id)}"
+        f"{default_name(run_id)}"
     )
     assert sorted(fetched(script)) == ["t-a1-1", "t-a1-2", "t-b1-1"], "the download was lost"
 
@@ -2229,3 +2224,25 @@ def test_on_the_bridge_the_go_plans_its_landing_unrehearsed_and_says_why(
     _run, envelope = approved_with(ExitCode.PENDING_HUMAN)
     assert not any(tail_chain.REHEARSE_FLAG in argv for argv in tail.calls)
     assert "xml bridge" in chain_check(envelope, tail_chain.REHEARSE)["detail"]
+
+
+def test_the_printed_tail_names_the_rehearsal_only_where_the_go_runs_it(
+    installed, monkeypatch, tmp_path
+):
+    from cratekit.cli import label_sync
+
+    landing = ["--pass", "P"]
+    monkeypatch.setattr(tail_chain, "unrehearsed", lambda _cfg, _folder: None)
+    native_words = label_sync._commands(tmp_path, landing, tail_chain.NAME)
+    assert native_words[1:] == [
+        f"crate intake land {tmp_path} --pass P --rehearse --if-required",
+        f"crate intake land {tmp_path} --pass P",
+    ]
+    monkeypatch.setattr(tail_chain, "unrehearsed", lambda _cfg, _folder: "the xml bridge")
+    assert label_sync._commands(tmp_path, landing, tail_chain.NAME)[1:] == [
+        f"crate intake land {tmp_path} --pass P"
+    ]
+    # A stop at the rehearsal on the bridge names the landing.
+    assert label_sync._commands(tmp_path, landing, tail_chain.REHEARSE) == [
+        f"crate intake land {tmp_path} --pass P"
+    ]
