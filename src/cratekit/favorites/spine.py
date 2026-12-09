@@ -16,7 +16,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-from cratekit.cli.output import Envelope, declared_gate, digest_of
+from cratekit.cli.output import Envelope, approving_actor, declared_gate, digest_of
 from cratekit.core import analysis_store, config, convergence, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome, refuse
 from cratekit.write import trees
@@ -60,9 +60,12 @@ def handles(engine: Any, plan: Callable[..., Any] | None = None) -> tuple[Callab
         with handle(cfg) as db:
             return plan(cfg, db, source) if plan else engine.plan(cfg, db, source=source)
 
-    def written(cfg: config.Config, approved: Any, *, source: str) -> Any:
-        """Apply the plan through a handle of this function's own, opened to write."""
-        with handle(cfg, write=True) as db:
+    def written(cfg: config.Config, approved: Any, *, source: str, adds_only: bool = False) -> Any:
+        """Apply the plan through a handle of this function's own, opened to write.
+
+        MARKED ADDS ONLY when the caller's plan is (U1094), the guarded writer's backstop.
+        """
+        with handle(cfg, write=True) as db, rb_writer.adds_only(db, adds_only):
             roots = analysis_store.watch_roots(cfg)
             return engine.apply(cfg, db, approved, source=source, analysis_roots=roots)
 
@@ -87,11 +90,16 @@ def run(
     told: Callable[[Any], list[dict[str, str]]] = lambda plan: [],
     payload: Callable[[Any], dict[str, Any]] | None = None,
     gate_first: bool = False,
+    shown: Callable[[Any], dict[str, Any]] | None = None,
+    admit: Callable[[Any, str], None] | None = None,
 ) -> Envelope:
     """Plan, ask, write and read back, through ``engine``'s payload, facts and read back.
 
     ``idle`` notes a plan with nothing to write, which opens no gate unless
     ``gate_first`` asks the gate first; ``done`` gives a write's totals and note.
+    ``shown`` stands in for ``engine.facts`` on the gate screen, and ``admit``,
+    given the plan and who answered the gate, refuses an approved apply before
+    anything is written (the rehearsal rule, U1094).
     """
     spec = declared_gate(ctx.entry, gate)
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
@@ -102,10 +110,12 @@ def run(
     if not (gate_first or plan.writes):
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=[idle(plan)])
     warnings = told(plan)
-    if ctx.gate.require(spec, plan=data, context=engine.facts(plan)) != "approve":
+    if ctx.gate.require(spec, plan=data, context=(shown or engine.facts)(plan)) != "approve":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     if not plan.writes:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=[*warnings, idle(plan)])
+    if admit is not None:
+        admit(plan, approving_actor(ctx, spec))
 
     result = written(plan)
     engine.assert_read_back(result)

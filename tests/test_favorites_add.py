@@ -92,7 +92,20 @@ def _memberships(cfg) -> set[tuple[str, str, int]]:
     }
 
 
-def _two_acts(verb: list[str]) -> tuple[int, dict, dict]:
+def _rehearsed(verb: list[str]) -> dict:
+    """The plan rehearsed on a copy when the rehearsal rule requires it, as a sitting does (U1094).
+
+    Pink on a row that existed and a month made beside All Favorites are
+    changes, so most plans here are rehearsed before they are answered.
+    """
+    code, envelope = drive([*verb, "--rehearse", "--if-required"])
+    assert code == int(ExitCode.OK), envelope
+    return envelope
+
+
+def _two_acts(verb: list[str], *, rehearse: bool = True) -> tuple[int, dict, dict]:
+    if rehearse:
+        _rehearsed(verb)
     code, refused = drive(verb)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
@@ -104,8 +117,8 @@ def _two_acts(verb: list[str]) -> tuple[int, dict, dict]:
     return code, acted, refused
 
 
-def _approved(verb: list[str]) -> tuple[dict, dict]:
-    code, acted, refused = _two_acts(verb)
+def _approved(verb: list[str], *, rehearse: bool = True) -> tuple[dict, dict]:
+    code, acted, refused = _two_acts(verb, rehearse=rehearse)
     assert code == int(ExitCode.OK), acted
     return acted, refused["cause"]["detail"]["shown"]
 
@@ -251,17 +264,19 @@ def test_a_genre_favourite_added_by_hand_between_the_acts_moves_the_plan(home, c
 
 def test_a_genre_read_back_that_disagrees_refuses_the_answer(home, cfg, db, monkeypatch):
     _closed(db)
+    _rehearsed([*VERB, "1", "--date", NOV])
     monkeypatch.setattr(genre_favorites, "_read_back", lambda *a, **k: ("Deep House: 1 short",))
-    code, acted, _refused = _two_acts([*VERB, "1", "--date", NOV])
+    code, acted, _refused = _two_acts([*VERB, "1", "--date", NOV], rehearse=False)
     assert acted["cause"]["reason"] == "session-committed-unverified", acted
     assert "Deep House: 1 short" in acted["cause"]["message"]
 
 
 def test_a_genre_half_that_skips_after_the_placement_says_so(home, cfg, db, monkeypatch):
     _closed(db)
+    _rehearsed([*VERB, "1", "--date", NOV])
     skipped = genre_favorites.AdditiveOutcome(skipped="rekordbox came back", cause="rekordbox-open")
     monkeypatch.setattr(genre_favorites, "refresh_additive", lambda *a, **k: skipped)
-    acted, _shown = _approved([*VERB, "1", "--date", NOV])
+    acted, _shown = _approved([*VERB, "1", "--date", NOV], rehearse=False)
     assert _codes(acted) == [add_cli.ADDED, add_cli.GENRE_SKIPPED]
     assert "rekordbox came back" in acted["warnings"][1]["message"]
     assert "1" in _live(cfg, SOURCE) and _live(cfg, FAVORITES.display) == {"2"}
