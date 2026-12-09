@@ -267,7 +267,7 @@ public struct GateSummary: Equatable, Sendable {
         for row in changing {
             let key = row["pair"]?.stringValue ?? ""
             let account = row["account"]?.stringValue ?? "an account playlist"
-            let twin = row["rekordbox"]?.stringValue ?? "its rekordbox playlist"
+            let twin = row["twin"]?.stringValue ?? "its rekordbox playlist"
             let named = rekordbox ? "\(twin), paired with \(account)" : "\(account), paired with \(twin)"
             let mine = items.filter { $0["pair"]?.stringValue == key }
             var said: [String] = []

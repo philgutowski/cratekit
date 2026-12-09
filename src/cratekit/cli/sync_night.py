@@ -598,11 +598,26 @@ def _pair_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _pairs_alone_unacknowledged(summary: Mapping[str, Any]) -> bool:
+    """Whether the pass stopped at the acknowledgment for its pairs alone, nothing staged (U1089)."""
+    pairs = summary.get(sync_pair_step.SUMMARY_KEY)
+    return (
+        summary.get("stopped_at") == tail.ACK_STOP
+        and isinstance(pairs, Mapping)
+        and sync_pair_step.needs_acknowledgment(pairs)
+        and not summary.get("land_name")
+    )
+
+
 def _pair_words(firing: _Firing) -> str:
     """The line's clause for pairs waiting at a pair gate, empty when none waits (U1089)."""
     run, gate = firing.fields.get("pair_run"), firing.fields.get("pair_gate")
+    if firing.fields.get("pair_state") == sync_pair_step.PAIRS_UNPLANNED:
+        return "; the playlist pairs were not planned, the pass's pair row says why"
     if not run or not gate:
         return ""
+    if firing.fields.get("pair_state") == sync_pair_step.PAIRS_ANSWERED:
+        return f"; the playlist pairs wait at {gate} under run {run}, answered in part"
     waiting = firing.fields.get("pairs_waiting")
     count = f"{waiting} playlist pair(s)" if isinstance(waiting, int) else "the playlist pairs"
     return f"; {count} wait at {gate} under run {run}, nothing answered"
@@ -833,6 +848,11 @@ def _ended(
         dict(w) for w in envelope.get("warnings") or () if isinstance(w, dict) and w.get("code")
     ]
     outcome = envelope.get("outcome")
+    if outcome == str(Outcome.PENDING) and _pairs_alone_unacknowledged(summary):
+        # U1089. Nothing to land, the pairs wanting the acknowledgment the night
+        # never mints: said on the line, never a wait the next firing owes.
+        outcome = str(Outcome.NO_OP)
+        code = int(ExitCode.OK)
     if outcome == str(Outcome.PENDING):
         stopped = str(summary.get("stopped_at") or "")
         steps = _pending_steps(envelope)

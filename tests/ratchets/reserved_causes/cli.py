@@ -239,6 +239,8 @@ KEBAB_LITERALS = {
         'sync-bandcamp-no-genre',
         'sync-bandcamp-tags-unread',
     ],
+    # 2026-12-09, U1089: the pass's pair step, its states and the pair downloads' source.
+    'cli/sync_pair_step.py': ['answered-in-part', 'not-planned', 'playlist-pair'],
     # 2026-11-01, U190: the tail and the landing, lifted out of the sync pass
     # driver so ``label sync --go`` runs the same chain.
     # 2026-11-21, U293: the night pass joined.

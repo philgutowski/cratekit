@@ -51,7 +51,7 @@ def test_a_track_added_on_the_account_and_owned_goes_into_the_twin_and_the_accou
     row = _row(envelope)
     assert (row["rekordbox_adds"], row["rekordbox_removes"]) == (1, 0)
     assert (row["account_adds"], row["account_removes"], row["acquire"]) == (0, 0, 0)
-    assert row["account"] == NAME and row["rekordbox"] == "My Sunset" and row["writes"] is True
+    assert row["account"] == NAME and row["twin"] == "My Sunset" and row["writes"] is True
     assert _shown(envelope)[pair_screen.WAITING_FACT] == 1
     # Approved, the twin holds it and the account holds what it held.
     assert sync(VERB)[0] == int(ExitCode.OK)
@@ -135,3 +135,64 @@ def test_the_gate_names_the_ceiling_the_writing_command_needs_beside_the_configu
     settings = provider_gate.GateSettings.from_config(config_module.load())
     assert calls["calls"] >= settings.calls_per_command
     assert calls["calls_per_hour"] == provider_gate.hour_to_name(calls["calls"], settings)
+
+
+# Round one (U1089): a quiet sync still waits when the record would move, and a
+# waiting run is planned afresh.
+
+
+def _chain():
+    from cratekit.cli import sync_land, tail
+
+    return tail.Chain(
+        progress=None, namespace="sync.land", title="sync land", steps=sync_land.PAIRED_STEPS,
+        origin=("test",), again="again",
+    )
+
+
+def test_a_change_made_on_both_sides_still_moves_the_record_so_a_later_removal_holds(world):
+    """Added on both sides alike, nothing is written, but the base must take the track."""
+    w = paired(world, ("1", "2"), ("1", "2"))
+    w.account.playlists[ACCOUNT].append("t5")
+    w.rekordbox_add("5")
+    _code, envelope = _at_the_gate()
+    assert _row(envelope)["writes"] is True and _row(envelope)["rekordbox_adds"] == 0
+    assert sync(VERB)[0] == int(ExitCode.OK)
+    # Now quiet: the record holds both sides, so no gate.
+    code, quiet = drive(VERB)
+    assert code == int(ExitCode.OK) and quiet["outcome"] == "no_op", quiet
+    # A removal in rekordbox reaches the account, never put back.
+    w.rekordbox_remove("5")
+    assert sync(VERB)[0] == int(ExitCode.OK)
+    assert w.held() == ["1", "2"] and w.on_account() == ["t1", "t2"]
+
+
+def test_a_waiting_pair_run_is_planned_afresh_by_the_next_pass(world):
+    w = paired(world, ("1",), ("1",))
+    w.account.playlists[ACCOUNT].append("t4")
+    first = sync_pair_step.plan_pairs(_chain())
+    assert first["state"] == sync_pair_step.PAIRS_WAITING
+    w.account.playlists[ACCOUNT].append("t5")
+    again = sync_pair_step.plan_pairs(_chain())
+    assert again["run"] == first["run"], "a second waiting run was stacked"
+    shown = gates.waiting(gates.load(first["run"])).screen.shown
+    (row,) = shown[pair_screen.PAIRS_FACT]
+    assert row["rekordbox_adds"] == 2, "the old plan was read back"
+
+
+def test_a_waiting_pair_run_whose_pairs_were_synced_meanwhile_waits_no_more(world):
+    w = paired(world, ("1",), ("1",))
+    w.account.playlists[ACCOUNT].append("t4")
+    first = sync_pair_step.plan_pairs(_chain())
+    assert sync(VERB)[0] == int(ExitCode.OK)
+    again = sync_pair_step.plan_pairs(_chain())
+    assert again["state"] == sync_pair_step.PAIRS_SAME
+    assert gates.waiting(gates.load(first["run"])) is None
+
+
+def test_the_steps_own_spellings_are_the_pair_verbs():
+    from cratekit.sync import pair_model
+
+    assert sync_pair_step.GATES == (pair_model.REKORDBOX_GATE, pair_model.ACCOUNT_GATE)
+    assert sync_pair_step.INTAKE_HANDLER == pair_model.INTAKE_HANDLER
+    assert sync_pair_step.PAIR_SOURCE == pair_model.PAIR_SOURCE

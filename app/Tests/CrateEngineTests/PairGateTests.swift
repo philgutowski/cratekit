@@ -84,7 +84,7 @@ final class PairGateTests: XCTestCase {
 
     func testAHoldIsSaidAndNeverCountedAsQueued() throws {
         let shown: [String: JSONValue] = try JSONDecoder().decode(JSONValue.self, from: Data("""
-            {"pairs to sync": [{"pair": "a", "account": "Warmup", "rekordbox": "Warmup twin",
+            {"pairs to sync": [{"pair": "a", "account": "Warmup", "twin": "Warmup twin",
               "rekordbox_adds": 0, "rekordbox_removes": 0, "account_adds": 0, "account_removes": 0,
               "acquire": 0, "on_hold": 3, "writes": true}],
              "left out": ["b: its account read lags"], "items": []}

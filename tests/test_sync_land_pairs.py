@@ -41,13 +41,13 @@ PAIR_RUN = "run-pairs"
 #: What a plan of two pairs shows at its first gate, one holding two tracks.
 SHOWN = {
     "pairs to sync": [
-        {"pair": "acc-a", "account": "Warmup", "rekordbox": "Warmup twin", "rekordbox_adds": 1,
+        {"pair": "acc-a", "account": "Warmup", "twin": "Warmup twin", "rekordbox_adds": 1,
          "rekordbox_removes": 0, "account_adds": 0, "account_removes": 0, "acquire": 1,
          "on_hold": 0, "writes": True},
-        {"pair": "acc-b", "account": "Peak", "rekordbox": "Peak twin", "rekordbox_adds": 0,
+        {"pair": "acc-b", "account": "Peak", "twin": "Peak twin", "rekordbox_adds": 0,
          "rekordbox_removes": 0, "account_adds": 1, "account_removes": 0, "acquire": 0,
          "on_hold": 2, "writes": True},
-        {"pair": "acc-c", "account": "Same", "rekordbox": "Same twin", "rekordbox_adds": 0,
+        {"pair": "acc-c", "account": "Same", "twin": "Same twin", "rekordbox_adds": 0,
          "rekordbox_removes": 0, "account_adds": 0, "account_removes": 0, "acquire": 0,
          "on_hold": 0, "writes": False},
     ],
@@ -83,7 +83,7 @@ def _waiting(run_id: str = PAIR_RUN) -> tuple[int, dict[str, Any]]:
 def _same() -> tuple[int, dict[str, Any]]:
     code, envelope = _ok({"digest": "d", "items": [], "totals": {}}, "no_op")
     envelope["warnings"] = [
-        {"code": pair_cli.SAME, "message": "every pair is already the same list on both sides"}
+        {"code": pair_cli.NOTHING, "message": "every pair is already the same list on both sides"}
     ]
     return code, envelope
 
@@ -185,16 +185,25 @@ def test_a_pair_step_refused_for_another_reason_is_a_warning_row_not_the_pass(
     assert _pair_row(envelope)["status"] == "warn"
 
 
-def test_the_acknowledgment_missing_is_an_info_row(tmp_path, monkeypatch, tail):
-    _nothing_new(tmp_path, monkeypatch)
+def test_nothing_to_land_and_pairs_wanting_the_acknowledgment_stop_there_minting_none(
+    tmp_path, monkeypatch, tail
+):
+    """The app's Confirm continues such a pass, as it does a landing's (U1089)."""
+    cfg = _nothing_new(tmp_path, monkeypatch)
     stand_in = Pairs(_backup_missing([]))
     stand_in.bind(monkeypatch, tail)
-    code, envelope = drive(["sync", "land", "--pairs"])
-    assert code == int(ExitCode.OK), envelope
-    found = _summary(envelope)["pairs"]
+    envelope = exited(drive(["sync", "land", "--pairs"]), ExitCode.PENDING_HUMAN)
+    summary = _summary(envelope)
+    assert summary["stopped_at"] == "backup-acknowledgment-missing"
+    found = summary["pairs"]
     assert (found["state"], found["reason"]) == (
         sync_pair_step.PAIRS_UNPLANNED, "backup-acknowledgment-missing")
+    pending = envelope["pending_human_action"]
+    assert pending["kind"] == "backup_ack"
+    assert pending["steps"][-1] == "then run the pass again: crate sync land --pairs"
     assert _pair_row(envelope)["status"] == "info"
+    assert not (cfg.library.root / "ack").exists()
+    assert not _decided(tail)
 
 
 # A pair run already waiting

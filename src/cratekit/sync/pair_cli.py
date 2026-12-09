@@ -200,9 +200,6 @@ def build(parser, entry) -> None:
 #: steps that could not be read.
 RESUMED = "sync-pair-resumed"
 
-#: U1089. Every pair read is already the same list, so no gate was asked.
-SAME = "sync-pair-same"
-
 STEPS_UNREAD = "sync-pair-steps-unread"
 
 
@@ -454,7 +451,10 @@ def sync_pair(ctx) -> Envelope:
         elif not not_held:
             steps = held_plan.Steps(run_id, planned.digest)
         data = payload(planned)
-        shown = facts(planned)
+        # U1089. The pairs whose record an applied sync would move, which
+        # makes them write even with no track to change.
+        moving = pair_screen.unsettled(planned, store_of_pairs)
+        shown = facts(planned, moving)
         expected_check, expected_write = _expected(planned, steps)
         line = _ceiling(cfg)
         writing = (expected_check if not not_held else plan_calls) + expected_write
@@ -511,8 +511,16 @@ def sync_pair(ctx) -> Envelope:
         # U1089. NOTHING TO WRITE ASKS NO GATE: no pair, or every pair already
         # the same list. Only a plan this command made, so a continue reads
         # the answers already given as before.
-        if not held and not pair_screen.waiting(planned):
+        if not held and not pair_screen.waiting(planned, moving):
             _release(run_id)
+            # A RUN THAT SHOWED THE GATES, planned again with nothing to write,
+            # waits no more: what it offered is withdrawn, so no window or
+            # glance shows a plan that no longer stands.
+            for gate in GATES:
+                ctx.run.offers.pop(gate, None)
+                ctx.run.screens.pop(gate, None)
+            if ctx.run.open_gate in GATES:
+                ctx.run.open_gate = None
             if not planned.pairs and not planned.unpaired and not (
                 planned.listed or planned.listed_back
             ):
@@ -529,7 +537,7 @@ def sync_pair(ctx) -> Envelope:
             elif planned.pairs:
                 warnings.append(
                     {
-                        "code": SAME,
+                        "code": NOTHING,
                         "message": (
                             f"every pair is already the same list on both sides "
                             f"({len(planned.pairs)} pair(s) read), so no gate was asked "
@@ -767,7 +775,7 @@ def sync_pair(ctx) -> Envelope:
 
 
 __all__ = [
-    "ACCOUNT_GATE", "RESUMED", "SAME", "STEPS_UNREAD", "STEPS_UNWRITTEN", "STEP_ACCOUNT", "STEP_DONE",
+    "ACCOUNT_GATE", "RESUMED", "STEPS_UNREAD", "STEPS_UNWRITTEN", "STEP_ACCOUNT", "STEP_DONE",
     "STEP_MADE", "STEP_MAKING", "STEP_ORDERING", "STEP_ORDER_REFUSED", "STEP_MOVING", "STEP_MOVED",
     "SETTLE_SECONDS", "AGREE_AFTER", "ORDER_FOLDER", "PENDING", "SETTLING", "ORDER_REFUSALS",
     "STEP_QUEUED", "STEP_REKORDBOX", "PairSteps", "steps_unwritten", "BROUGHT_REASONS", "GATES",

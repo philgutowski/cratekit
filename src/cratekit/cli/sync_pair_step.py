@@ -9,9 +9,11 @@ the pass ends is unchanged; ``summary["pairs"]`` says what came of it, and a
 pair step that could not plan is a row of its own, never the pass's failure.
 
 A pair run already waiting at a pair gate with no answer is planned again in
-place, by ``--run``, so a pass never stacks a second waiting run and its
-screen is the lists as they stand. One answered in part is left as it is and
-named, since its other answer is a person's to give.
+place: its held plan is let go first, so ``--run`` plans the lists as they
+stand rather than reading the old plan back, and a pass never stacks a
+second waiting run. Planned again with nothing to write, it ends and waits no
+more. One answered in part is left as it is and named, since its other answer
+is a person's to give.
 
 A fresh pass also takes the downloads ``sync pair`` queued, an ``intake
 playlist`` job from :data:`cratekit.sync.pair_model.PAIR_SOURCE` under no run,
@@ -28,16 +30,6 @@ from typing import Any
 from cratekit.cli import gates, tail
 from cratekit.core import jobs
 from cratekit.core.exit_codes import ExitCode
-from cratekit.sync.pair_model import (
-    ACCOUNT_GATE,
-    INTAKE_HANDLER,
-    LEFT_OUT,
-    ON_HOLD,
-    ON_HOLD_ACTION,
-    PAIR_SOURCE,
-    REKORDBOX_GATE,
-)
-from cratekit.sync.pair_screen import CALLS_FACT, LEFT_OUT_FACT, PAIRS_FACT, WAITING_FACT
 
 #: The pass's step, after the landing's, in ``sync_land.PAIRED_STEPS``.
 PAIR = "pair"
@@ -58,13 +50,15 @@ PAIRS_UNPLANNED = "not-planned"
 #: The verb the step runs, as a run's record names it.
 PAIR_VERB = "sync.pair"
 PAIR_ARGV = ("sync", "pair")
-GATES = (REKORDBOX_GATE, ACCOUNT_GATE)
-#: The warnings of a plan with nothing to write, whose message the step keeps.
-_SAID = ("sync-pair-same", "sync-pair-nothing")
-_LEFT_OUT = LEFT_OUT
-_ON_HOLD = ON_HOLD
+#: ``pair_model.REKORDBOX_GATE`` and ``ACCOUNT_GATE``, spelled here so a
+#: status read that imports this module loads no part of the pair verb;
+#: ``tests/test_sync_land_pairs.py`` holds the two spellings equal.
+GATES = ("sync.pair.rekordbox", "sync.pair.account")
+#: ``pair_model.INTAKE_HANDLER`` and ``PAIR_SOURCE``, held the same way.
+INTAKE_HANDLER = "intake.playlist"
+PAIR_SOURCE = "playlist-pair"
 #: The backup acknowledgment's refusal, which the night never mints.
-_ACK = "backup-acknowledgment-missing"
+_ACK = tail.ACK_STOP
 
 
 @dataclasses.dataclass(frozen=True)
@@ -77,29 +71,36 @@ class OpenRun:
 
 
 def open_pair_run() -> tuple[OpenRun | None, list[str]]:
-    """The newest pair run waiting at a pair gate, and every run record that could not be read."""
-    try:
-        records = sorted(gates.run_dir().glob("*.json"))
-    except OSError:
-        records = []
-    found: list[tuple[Any, str, str, bool]] = []
+    """The newest pair run waiting at a pair gate, and every run record that could not be read.
+
+    A run folder that cannot be listed is named as unread too, under its own
+    name, since none found there is no evidence that none waits.
+    """
     unreadable: list[str] = []
-    for path in records:
-        try:
-            state = gates.load(path.stem)
-        except Exception:  # noqa: BLE001 - an unread record is said, never skipped
-            unreadable.append(path.stem)
-            continue
-        if state.verb != PAIR_VERB:
-            continue
-        waits = gates.waiting(state)
-        if waits is None or waits.gate not in GATES:
-            continue
-        found.append((gates.idle_since(state, path), state.run_id, waits.gate, bool(state.decisions)))
+    try:
+        paths = sorted(gates.run_dir().glob("*.json"))
+    except OSError as exc:
+        return None, [f"the run folder ({type(exc).__name__})"]
+    found: list[tuple[Any, str, str, bool]] = []
+    for path, state in ((path, _state_of(path, unreadable)) for path in paths):
+        waits = gates.waiting(state) if state is not None and state.verb == PAIR_VERB else None
+        if waits is not None and waits.gate in GATES:
+            found.append(
+                (gates.idle_since(state, path), state.run_id, waits.gate, bool(state.decisions))
+            )
     if not found:
         return None, unreadable
     _when, run_id, gate, answered = max(found)
     return OpenRun(run_id, gate, answered), unreadable
+
+
+def _state_of(path: Any, unreadable: list[str]) -> Any:
+    """``path``'s run record, or None with its name kept as unread."""
+    try:
+        return gates.load(path.stem)
+    except Exception:  # noqa: BLE001 - an unread record is said, never skipped
+        unreadable.append(path.stem)
+        return None
 
 
 def pair_download(job: jobs.Job) -> bool:
@@ -123,6 +124,12 @@ def plan_pairs(chain: tail.Chain) -> dict[str, Any]:
             ),
         )
         return _said(chain, record, "info", unreadable)
+    if found is not None:
+        from cratekit.sync import held_plan  # noqa: PLC0415 - the pair verb's own, loaded late
+
+        # PLANNED AFRESH, never read back (U209 holds a plan by run): with no
+        # answer recorded, nothing it held binds anything.
+        held_plan.release(found.run_id)
     argv = [*(["--run", found.run_id] if found is not None else []), *PAIR_ARGV]
     command = "crate " + shlex.join(argv)
     chain.say(PAIR, command, command=command)
@@ -135,16 +142,22 @@ def plan_pairs(chain: tail.Chain) -> dict[str, Any]:
 
 def read(code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
     """What ``sync pair`` answered, as the pass's ``summary["pairs"]``."""
+    from cratekit.sync import pair_cli, pair_screen  # noqa: PLC0415 - loaded late, as above
+
     raw = envelope.get("cause")
     cause = raw if isinstance(raw, dict) else None
     if cause is None:
         if code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
             warned = [w for w in envelope.get("warnings") or () if isinstance(w, dict)]
-            said = [str(w.get("message")) for w in warned if w.get("code") in _SAID]
+            said = [
+                str(w.get("message"))
+                for w in warned
+                if w.get("code") == pair_cli.NOTHING
+            ]
             # The pairs left for the next sync, and the holds by name, are said in
             # the verb's own warnings; the holds are counted off its items.
-            left = [str(w.get("message")) for w in warned if w.get("code") == _LEFT_OUT]
-            holds = [str(w.get("message")) for w in warned if w.get("code") == _ON_HOLD]
+            left = [str(w.get("message")) for w in warned if w.get("code") == pair_cli.LEFT_OUT]
+            holds = [str(w.get("message")) for w in warned if w.get("code") == pair_cli.ON_HOLD]
             return _record(
                 PAIRS_SAME,
                 0,
@@ -160,20 +173,22 @@ def read(code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
         )
     detail = cause.get("detail") if isinstance(cause.get("detail"), dict) else {}
     gate = detail.get("gate")
-    if cause.get("reason") == "decision-required" and gate in GATES:
+    if cause.get("reason") == tail.GATE_STOP and gate in GATES:
         shown = detail.get("shown") if isinstance(detail.get("shown"), dict) else {}
-        rows = [row for row in shown.get(PAIRS_FACT) or () if isinstance(row, dict)]
-        counted = shown.get(WAITING_FACT)
+        rows = [
+            row for row in shown.get(pair_screen.PAIRS_FACT) or () if isinstance(row, dict)
+        ]
+        counted = shown.get(pair_screen.WAITING_FACT)
         waiting = counted if isinstance(counted, int) else sum(1 for row in rows if row.get("writes"))
         run_id = str(detail.get("run_id") or "") or None
         held = [
-            {"pair": str(row.get("rekordbox") or row.get("account") or row.get("pair")),
+            {"pair": str(row.get("twin") or row.get("account") or row.get("pair")),
              "count": row["on_hold"]}
             for row in rows
             if isinstance(row.get("on_hold"), int) and row["on_hold"] > 0
         ]
-        left = shown.get(LEFT_OUT_FACT)
-        calls = shown.get(CALLS_FACT)
+        left = shown.get(pair_screen.LEFT_OUT_FACT)
+        calls = shown.get(pair_screen.CALLS_FACT)
         return _record(
             PAIRS_WAITING,
             waiting,
@@ -197,8 +212,15 @@ def read(code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
     )
 
 
+def needs_acknowledgment(record: Mapping[str, Any]) -> bool:
+    """Whether the pairs were not planned for want of the backup acknowledgment alone."""
+    return record.get("state") == PAIRS_UNPLANNED and record.get("reason") == _ACK
+
+
 def _holds_of(data: Any) -> list[dict[str, Any]]:
     """Each pair holding tracks for the author's choice and its count, off a plan's items."""
+    from cratekit.sync.pair_model import ON_HOLD_ACTION  # noqa: PLC0415 - loaded late
+
     items = data.get("items") if isinstance(data, dict) else None
     counted: dict[str, int] = {}
     for item in items if isinstance(items, list) else ():
@@ -247,6 +269,6 @@ def _said(chain: tail.Chain, record: dict[str, Any], status: str, unreadable: li
 
 __all__ = [
     "FLAG", "GATES", "PAIR", "PAIRS_ANSWERED", "PAIRS_SAME", "PAIRS_UNPLANNED", "PAIRS_WAITING",
-    "PAIR_ARGV", "PAIR_VERB", "SUMMARY_KEY", "TAKEN_KEY", "OpenRun", "open_pair_run",
-    "pair_download", "plan_pairs", "read",
+    "PAIR_ARGV", "PAIR_VERB", "SUMMARY_KEY", "TAKEN_KEY", "OpenRun", "needs_acknowledgment",
+    "open_pair_run", "pair_download", "plan_pairs", "read",
 ]

@@ -79,9 +79,9 @@
               "acquire": 1,
               "on_hold": 0,
               "pair": "acc-sunset",
-              "rekordbox": "My Sunset",
               "rekordbox_adds": 1,
               "rekordbox_removes": 0,
+              "twin": "My Sunset",
               "writes": true
             }
           ],

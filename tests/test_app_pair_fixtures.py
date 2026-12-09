@@ -33,6 +33,10 @@ from tests.test_sync_pair import world as world  # noqa: PLC0414
 
 #: What a rekordbox playlist's identifier, which the database mints, is put as.
 PLAYLIST_FIXTURE = "rekordbox-playlist-fixture"
+#: Every fixture this file writes, which the fixture folder's census reads.
+PAIR_FIXTURES = (
+    "run_show_pair_rekordbox", "run_show_pair_account", "decide_pair_next_gate", "sync_land_pairs",
+)
 #: What the pair run is put as in every fixture, so a screen and the answer on it name one run.
 PAIR_RUN_FIXTURE = "run-fixture-pair"
 

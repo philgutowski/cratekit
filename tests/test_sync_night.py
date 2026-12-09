@@ -1445,3 +1445,24 @@ def test_a_night_whose_pass_planned_no_pairs_keeps_the_fields_empty(plain, one_p
     assert record["outcome"] == sync_night.NOTHING
     assert (record["pairs_waiting"], record["pair_run"], record["pair_gate"]) == (None, None, None)
     assert record["next"] is None and "playlist pair" not in record["line"]
+
+
+def test_a_night_whose_pairs_alone_want_the_acknowledgment_is_nothing_new_and_says_so(
+    plain, monkeypatch
+):
+    """The night never mints it, so it is said on the line, never a wait the next firing owes."""
+    pairs = {"state": "not-planned", "waiting": None, "run": None, "gate": None,
+             "reason": "backup-acknowledgment-missing"}
+    answer = (
+        int(ExitCode.PENDING_HUMAN),
+        {"outcome": "pending", "warnings": [],
+         "data": {"checks": [], "summary": {"stopped_at": "backup-acknowledgment-missing",
+                                            "pairs": pairs}}},
+    )
+    _standing(monkeypatch, answer)
+    code, envelope = drive(["sync", "night"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert record["pair_state"] == "not-planned"
+    assert "the playlist pairs were not planned" in record["line"]

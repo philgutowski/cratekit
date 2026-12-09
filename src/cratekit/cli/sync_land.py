@@ -880,6 +880,32 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
     return done
 
 
+def _pairs_acknowledged(ctx: Context, report: _Pass) -> Envelope:
+    """The PENDING envelope a pass with nothing to land ends on when its pairs need the acknowledgment (U1089)."""
+    report.summary["stopped_at"] = ACK_STOP
+    pending = PendingHumanAction(
+        kind="backup_ack",
+        id=f"sync-land-{report.summary['pass_run'] or ctx.run.run_id}",
+        summary=(
+            "the pass found nothing to land, and the paired playlists need the backup "
+            "acknowledgment before they are planned; it was not minted"
+        ),
+        verify_verb=ctx.entry.name,
+        steps=(
+            "mint the acknowledgment: crate session ack --as session, or Confirm the "
+            "backups are recent in the menu bar app",
+            "then run the pass again: crate sync land --pairs",
+        ),
+    )
+    return ctx.envelope(
+        data=report.data(),
+        outcome=Outcome.PENDING,
+        code=ExitCode.PENDING_HUMAN,
+        pending=pending,
+        warnings=report.warnings,
+    )
+
+
 def _at_landing_gate(stop: _Attend) -> bool:
     """Whether ``stop`` is the landing's own gate, where a pass ends waiting (U1089)."""
     detail = stop.cause.detail or {}
@@ -1279,8 +1305,11 @@ def _sync_land(ctx: Context) -> Envelope:
             _keep(report, cfg, staging, name, before)
     except _Done as done:
         report.summary["stopped_at"] = done.step
-        if pairs:
-            sync_pair_step.plan_pairs(report)
+        if pairs and sync_pair_step.needs_acknowledgment(sync_pair_step.plan_pairs(report)):
+            # U1089. NOTHING LANDS, AND THE PAIRS NEED THE ACKNOWLEDGMENT: the
+            # pass stops there as a landing does, never minting it, so the
+            # app's Confirm continues it.
+            return _pairs_acknowledged(ctx, report)
     except _Attend as stop:
         # U1089. THE PAIRS ARE PLANNED BESIDE THE LANDING'S GATE alone, the
         # pass's end; a stop anywhere else is continued, then planned.
