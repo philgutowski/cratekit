@@ -457,8 +457,8 @@ It needs the backup acknowledgment, which the session mints with `crate
 session ack --as session` as CLAUDE.md's backup acknowledgment rule says, and
 it stops at its own gate,
 `inbox.analyzed.approve`. That gate is a database write, so it is answered by
-CLAUDE.md's rehearsal rule, which this verb is not yet on (U1092), so it is
-rehearsed every time: the same verb driven on a disposable copy with
+CLAUDE.md's rehearsal rule, and since every item it writes removes a
+membership, it is rehearsed every time: the same verb driven on a disposable copy with
 library state redirected, as `docs/solutions/workflow-issues/a-disposable-database-copy-does-not-make-library-state-disposable.md`
 sets out, its digest compared with the live plan's, then the live gate
 answered as the session:

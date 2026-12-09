@@ -755,10 +755,11 @@ events an app follows the pass by (see the root options above).
   files the tail did not run on. A rehearsal that fails ends it too, with
   `data.summary.rehearsal.verdict` `failed` and the cause beside it, so no
   gate opens over it; one that needs the backup acknowledgment stops there.
-- No rehearsal runs when the staging folder holds nothing a landing takes
-  (the pass's owned hearts alone) or the intake tree is on the xml bridge; the
-  `sync.land.rehearse` check says which, and `data.summary.rehearsal.verdict`
-  reads `none`.
+- No rehearsal runs when the intake tree is on the xml bridge; the
+  `sync.land.rehearse` check says so, and `data.summary.rehearsal.verdict`
+  reads `none`. A staging folder that holds nothing a landing takes is
+  rehearsed too (U1093): the rehearsal places the pass's owned hearts alone
+  on a copy, or finds nothing.
 - The tail's `analyze restamp` is passed `--scored-by` with the pass's
   `analyze run` job, so it does not measure energy again on a file that run
   just scored: the run measures energy the way the restamp does, over the
@@ -1539,10 +1540,14 @@ analyze adopt` after the visit. Neither is a warning.
   `adds-only-violated` and rolled back. `--rehearse --if-required` rehearses
   only when the rule requires it, and otherwise copies nothing and answers
   `totals.rehearsal.verdict` `skipped` with the reason and the counts. The
-  pass's owned hearts alone are not on the rule and land as before.
+  pass's owned hearts alone, with nothing to land, are on the rule as their
+  own verb (U1093): a membership in All Favorites or its month is an add, a
+  colour put on a row that existed and a month made beside All Favorites are
+  changes, `--rehearse` places them on a copy and records the digest, and
+  their gate reads `equal`, `none`, `skipped` or `differs-in-writes` as the
+  landing's does.
 - An answer recorded as `app` (the menu bar app) applies only over `equal`,
-  `differs-in-paths` or `skipped`; over any other verdict, and on the pass's owned hearts
-  alone, which no rehearsal covers, it is refused
+  `differs-in-paths` or `skipped`; over any other verdict it is refused
   `rehearsal-verdict-refused` before anything moves, and a person at a
   terminal decides.
 - When the genre tree is native too, the same answer files the new rows into
@@ -1847,8 +1852,10 @@ the file its `listing` line names lists it afresh.
 `label sync --go` shows one summary of every answer since the last go at the
 explicit gate `label.sync.confirm`. Answer it with `crate run decide RUN
 label.sync.confirm apply`, then `crate --run RUN label sync --go` downloads,
-paced, and runs the same tail as `sync land`, then plans `intake land
---manifest ... --pass ...` and stops at its gate. A go stopped part way, at
+paced, and runs the same tail as `sync land`, rehearses the landing with
+`intake land --rehearse --if-required` when the rehearsal rule requires it
+(U1093), then plans `intake land --manifest ... --pass ...` and stops at its
+gate. A go stopped part way, at
 the provider call ceiling or a park, is taken on by `crate --run RUN label
 sync --go` again under the same run, with no new decision: it finishes the
 download if it is unfinished, whatever finished it (`job resume` included),
@@ -1939,6 +1946,16 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   Its **twin** is the permanent copy in `Custom Playlists <year>`. A landing
   writes the twin itself; `sync twins` makes one for every downloaded (taken)
   playlist already in a year folder on the account.
+- `sync twins` is on the rehearsal rule (U1093): every item it writes is an
+  add (a year folder, a twin, each of its tracks), so its gate reads
+  `skipped` and it applies with no copy, unless the plan holds more items
+  than `gates.rehearsal_threshold` or the backfill is unproven or its write
+  code changed since its last equal rehearsal; then an apply is refused
+  `rehearsal-required` until `crate sync twins --rehearse` writes the plan on
+  a copy and records it (`--if-required` rehearses only then). Its gate shows
+  `plan writes`, `rehearsal requirement` and `rehearsal_verdict`, and the
+  write is marked adds only, so a commit that would change a row already
+  there is refused `adds-only-violated` and rolled back.
 - `sync pair` keeps each pair one list both ways: additions and removals on
   either side land on both, and a track the library lacks is queued once,
   however many pairs list it: a pair listing a track another pair's job
