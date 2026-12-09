@@ -588,6 +588,18 @@ with both ages as the Library section words them, or why not and what to do,
 the engine's message and remedy under Details, and when one is on record
 continues the stopped pass with its `--pass-run`, as Sync would, when the
 glance allows a pass. Retiring every old gate at once stays in the terminal; the menu's Dismiss answers one.
+The paired playlists' gates, `sync.pair.rekordbox` and then
+`sync.pair.account`, open on a few plain lines too (U1089): how many pairs
+change on that side, the tracks added, taken off and, on the rekordbox side,
+queued for download, the tracks held for your choice and the pairs left for
+the next sync, then each twin and Tidal playlist with its tracks by title and
+artist. Approve there is recorded as `app` bound to the digest shown, under
+the gate's own rules (the backup acknowledgment, rekordbox closed, the plan
+read again before anything is written), with the `--calls` the screen's
+`calls to continue` names put before `run decide`, so the continued sync does
+not stop at the default ceiling. When the continued run stops at its next
+gate, the window says the answer was recorded and opens on that gate, so the
+pair sync is finished there; Skip on either side writes nothing on it.
 The swipe apply gate's sentences count the phone's five (U1012): remove,
 favourite, genres, vocals and energy, each the length of the lists the gate
 showed, and under Details as lines. A list the run cut short is counted with
@@ -612,8 +624,10 @@ run` posts none.
 
 The app also notifies, once each, what is new between two readings (U1082):
 a pass it started ends (`Cratekit: sync finished, nothing new`, `Cratekit:
-the sync is waiting for your approval`, `Cratekit: the sync stopped` with the
-plain cause), an approval that was not in the last reading appears, such as
+the sync is waiting for your approval`, `Cratekit: sync finished, playlist
+pairs wait for your approval` naming how many pairs wait, `Cratekit: the sync
+stopped` with the plain cause; a landing's notice names the pairs waiting
+beside it, and the pairs' approval the pass brought is not notified twice), an approval that was not in the last reading appears, such as
 a landing the night pass left (`Cratekit: Landing approval is waiting`), and
 the night pass newly reads stopped or refused (`Cratekit: the night pass
 stopped`). Each is removed once it no longer holds: the next pass starting,
@@ -745,6 +759,23 @@ the rekordbox visit after. The gate's verdict on that rehearsal is
 Each step is a line on standard error as it starts; `crate --output json
 --progress json sync land` writes them, and each job a step drives, as JSON
 events an app follows the pass by (see the root options above).
+
+`--pairs` (U1089), which the night pass and the menu bar app's Sync give,
+adds a last step, `pair`, once the pass has reached its end (nothing to land,
+or the landing gate): it plans `sync pair` for every marked pair under its own
+run and stops at `sync.pair.rekordbox`, answering nothing, so the pairs wait
+beside the landing. `data.summary.pairs` says what came of it: `state`
+(`waiting`, `answered-in-part`, `same` or `not-planned`), `waiting` (the pairs
+with something to write), `run`, `gate`, `on_hold` (each twin holding tracks
+for your choice and its count) and `left_out` (each pair left for the next
+sync). It never changes how the pass ends. Without `--pairs` the pass plans no
+pairs, and the `crate-sync` skill runs `sync pair` after the visit.
+
+A fresh pass takes every download `sync pair` queued (an `intake playlist`
+job from source `playlist-pair` under no run) into itself, as it takes
+`crate organize`'s mirror downloads, so a track added on the account to a
+paired playlist the library lacks lands with the next pass; the summary names
+them under `pair_downloads_taken`.
 
 - A tail step that fails ends the pass there; no landing is planned over
   files the tail did not run on. A rehearsal that fails ends it too, with
@@ -1030,6 +1061,13 @@ unattended run needs, each a refusal before any provider call:
   the line is not sent and the pass stops as `provider-night-budget`; the
   next firing continues it with `--pass-run`, as it does a pass the hour or a
   cooldown stopped.
+- It plans the paired playlists after the pass, as `sync land --pairs`
+  does (U1089), and stops at their gates answering neither: the line, the
+  record (`pairs_waiting`, `pair_run`, `pair_gate`) and `--last` name the
+  pairs waiting and the run to answer. A pair run already waiting with no
+  answer is planned again in place, so the next firing never stacks a
+  second; one answered in part is left as it is and named. The landing's
+  gate is unchanged, and a sync with nothing to write asks no pair gate.
 - After the pass, its record written first, it cuts the phone's clips for
   live rows that have none, at most `swipe.night_clips` (500) a firing, by
   `swipe clips`'s own code, so new music reaches Sift with no hand run and a
@@ -1881,8 +1919,21 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   holds names it awaiting. A track a landing brought in through any account playlist is the library's
   and is added, never queued again. When one side added and the other removed between syncs, the later change
   wins; with either time unknown the track stays and is named.
+- **A sync keeps the pairs (U1089).** Every pass runs `sync pair` after the
+  rekordbox visit, so a track you add on Tidal to a playlist already
+  downloaded reaches its twin with no second verb: added at once when the
+  library holds it, otherwise queued once and downloaded and landed by the
+  next pass, which takes the downloads `sync pair` queued as it takes the
+  account mirror's. A change you make to a twin in rekordbox reaches Tidal in
+  the same step. A night pass and the menu bar app's Sync plan it too
+  (`crate sync land --pairs`) and stop at its gates answering neither; the
+  app's approval window shows each twin and Tidal playlist with the tracks it
+  adds, takes off and queues, and finishes it on your Approve. A sync with
+  nothing to write, no marked pair or every pair already the same list, asks
+  no gate.
 - A twin's missing tracks are held, not downloaded, until `sync release`
-  names that twin.
+  names that twin; a sync never releases them, and its report names each
+  twin with a hold and its count.
 - While a session log record cannot be read (torn, or written by a later
   build), or the log cannot be listed, any landing it holds may have
   brought a track in, so a missing track that carries an ISRC is held and
@@ -1905,6 +1956,10 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   changed before the write refuses as stale. A write stopped by the call
   ceiling names the `crate --calls N --run RUN sync pair` that finishes it, with
   `--calls-per-hour` beside it when N is above the hour's budget.
+- The gate's screen names, under `calls to continue`, the `--calls` (and
+  `--calls-per-hour`) the writing command needs, read against the configured
+  ceiling: put it before `run decide ... --continue`, since a continued run
+  keeps no root option. The app's approval window passes it for you.
 - After a removal on Tidal it cannot read back, it names the playlist: look
   at it in the Tidal app before running anything again.
 - Tidal's order is kept in rekordbox's order only for pairs under GIG READY;
