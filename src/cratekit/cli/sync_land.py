@@ -19,7 +19,9 @@ refusal is recorded and skipped; one that waiting mends ends the pass. A
 rehearsal that fails ends the pass. It stops at ``intake land``'s gate, whose
 screen carries the rehearsal's verdict, PENDING with the commands that answer it,
 and never mints an acknowledgment, starts a backup, opens rekordbox or writes
-a beat grid. Downloads ``crate organize`` queued under no run are joined to a
+a beat grid. Its summary counts the tracks it leaves behind, refused for good
+or still a question, beside the leftovers log the mark names them in (U1088).
+Downloads ``crate organize`` queued under no run are joined to a
 new pass (U227). Either the land run or the ``sync all`` run continues a pass
 (U183). The outbound hearts write is not this verb's: ``sync all`` runs with
 no export.
@@ -162,8 +164,34 @@ def _report(progress: Callable[[str], None] | None) -> tail.Chain:
             "stopped_at": None,
             "download_refused": [],
             "replaced": [],
+            "leftovers": 0,
+            "leftovers_log": None,
         },
     )
+
+
+#: The warning a pass that leaves tracks behind is named under (U1088).
+LEFTOVERS_WARNING = "sync-land-leftovers"
+
+
+def _left_behind_count(report: _Pass, more: int) -> None:
+    """Add ``more`` tracks the pass leaves behind, refused for good or asked
+    about, and say the total in one warning, none while it is zero (U1088)."""
+    report.summary["leftovers"] = int(report.summary.get("leftovers") or 0) + more
+    report.warnings[:] = [w for w in report.warnings if w.get("code") != LEFTOVERS_WARNING]
+    count = report.summary["leftovers"]
+    if count:
+        report.warnings.append(
+            {
+                "code": LEFTOVERS_WARNING,
+                "message": (
+                    f"{count} track(s) of this pass were left behind, refused for good by "
+                    f"the download or waiting on a review question; they do not hold their "
+                    f"playlists, and once the pass is marked crate sync leftovers names "
+                    f"each and why ({report.summary.get('leftovers_log')})"
+                ),
+            }
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -708,6 +736,8 @@ def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> 
     # The listing's failing rows ride through, so an unnameable track is said.
     _lift_failed_checks(report, envelope)
     summary = tail.summary_of(envelope)
+    # WHAT IS STILL A QUESTION IS LEFT BEHIND (U1088), the listing's own count.
+    _left_behind_count(report, int(summary.get("offered") or 0))
     listed = summary.get("list")
     land_name = str(summary.get("land_name") or "")
     staged = int(summary.get("staged") or 0)
@@ -817,6 +847,7 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
     refused = [dict(row) for row in read.refused]
     report.summary["download_job"] = job.job_id
     report.summary["download_refused"] = refused
+    _left_behind_count(report, len(refused))
     if refused:
         reasons = sorted({str(row["reason"]) for row in refused})
         report.warnings.append(
@@ -1181,8 +1212,11 @@ def sync_land(ctx: Context) -> Envelope:
 
 
 def _sync_land(ctx: Context) -> Envelope:
+    from cratekit.sync import leftovers  # noqa: PLC0415 - one module's path
+
     cfg = _load()
     report = _report(ctx.progress)
+    report.summary["leftovers_log"] = str(leftovers.path_of(cfg))
     taken = _resolve(report, cfg, ctx.args.pass_run) if ctx.args.pass_run else None
     try:
         preflight(report, cfg)
@@ -1275,6 +1309,7 @@ __all__ = [
     "STEPS",
     "TAG",
     "TAIL",
+    "LEFTOVERS_WARNING",
     "UNRECORDED_WARNING",
     "build",
     "preflight",

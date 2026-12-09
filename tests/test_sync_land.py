@@ -26,7 +26,7 @@ from cratekit.core.exit_codes import ExitCode, Remedy
 from tests._sync_builders import exited, failed
 from tests.acquire_fakes import FAKE_ADAPTER, FAKE_DECLARATION, FakeAdapter, Landing, Script
 from tests.cli_drive import drive
-from tests.intake.test_workers import owned
+from tests.intake.test_workers import Track, owned
 from tests.label_fakes import FakeCatalogue
 from tests.test_config import valid_data
 from tests.test_sync_all import (
@@ -351,11 +351,39 @@ def test_one_lossy_refusal_among_eight_downloads_lands_seven_and_reports_one(
     assert "download_quality" not in summary
     (warning,) = [w for w in envelope["warnings"] if w["code"] == "sync-land-download-refused"]
     assert "107" in warning["message"] and "lossy-refused" in warning["message"]
+    # U1088: the refusal is a track left behind, counted beside the log that names it.
+    assert summary["leftovers"] == 1
+    assert summary["leftovers_log"] == str(config.state_path("sync_leftovers", cfg))
+    (left,) = [w for w in envelope["warnings"] if w["code"] == sync_land.LEFTOVERS_WARNING]
+    assert left["message"].startswith("1 track(s) of this pass were left behind")
     staged = sorted(p.name for p in _staged(cfg).iterdir() if p.is_file())
     assert staged == sorted(f"{track_id}.wav" for track_id in ids[:7])
     # The refusal did not end the pass: the tail ran and the landing was planned.
     assert ("intake", "land") in tail.verbs()
     assert summary["stopped_at"] == sync_land.LAND_GATE
+
+
+def test_a_pass_that_leaves_nothing_behind_carries_zero_and_no_warning(machine, monkeypatch, tail):
+    """U1088: every track downloaded, so nothing is left behind and nothing is said."""
+    _ready(machine, monkeypatch, "101", "102")
+    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    assert _summary(envelope)["leftovers"] == 0
+    assert _summary(envelope)["leftovers_log"]
+    assert sync_land.LEFTOVERS_WARNING not in {w["code"] for w in envelope["warnings"]}
+
+
+def test_an_open_question_and_a_refusal_are_both_left_behind(machine, monkeypatch, tail):
+    """U1088: a track offered for review is counted with one the download refused."""
+    cfg, script = machine
+    (Path(cfg.library.root) / "Music" / "Nova Reef - Tide (Someone Remix).flac").write_bytes(b"")
+    for track_id in ("101", "102"):
+        script.landings[track_id] = Landing(kind="lossy" if track_id == "102" else "lossless")
+    bind_playlists(
+        monkeypatch,
+        (_playlist("pl-a", "Warmup"), [*_tracks("101", "102"), Track("103", "Nova Reef", "Tide")]),
+    )
+    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    assert _summary(envelope)["leftovers"] == 2
 
 
 def test_a_stale_queued_analyze_job_is_replaced_not_resumed(machine, monkeypatch, tail):

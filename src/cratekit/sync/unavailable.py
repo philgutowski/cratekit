@@ -33,6 +33,7 @@ from typing import Any
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, answered_not_found, failure_links, refuse
+from cratekit.sync import record_file
 
 RECORD_VERSION = 1
 
@@ -165,16 +166,8 @@ class UnavailableRecord:
 
     def read(self) -> dict[str, Sighting]:
         """Every entry by playlist id, or the refusal; an absent record holds none."""
-        try:
-            raw = json.loads(self.path.read_bytes())
-        except FileNotFoundError:
-            return {}
-        except OSError as exc:
-            raise self._unusable("it could not be opened") from exc
-        except ValueError as exc:
-            # Not UTF-8 is a ``ValueError`` too, and as unreadable.
-            raise self._unusable("it is not JSON") from exc
-        return self._recognize(raw)
+        raw = record_file.read_json(self.path, self._unusable)
+        return {} if raw is None else self._recognize(raw)
 
     def _recognize(self, raw: Any) -> dict[str, Sighting]:
         if not isinstance(raw, Mapping):
