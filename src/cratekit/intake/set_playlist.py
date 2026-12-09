@@ -4,8 +4,8 @@ INBOX is a queue the rotation clears, so every set intake also ends with a
 playlist under the taxonomy's ``[inspiration]`` folder holding every identified
 track the library owns, in the order the set played.
 
-THE NAME IS THE SOURCE SYSTEM'S FORM, ``{M_DD_YY posted} {DJ} {set name} {M-YY
-of the set}``, from the page the job froze (``intake_cli.PAGE``) or the flags,
+THE NAME IS THE SOURCE SYSTEM'S FORM, ``{M_DD_YY posted} {DJ} {set name} {mon YY
+of the set}`` (``feb 26``, U1091; one made as ``2-26`` before is still found), from the page the job froze (``intake_cli.PAGE``) or the flags,
 which win. The first word is the posted day (U136). A word neither names is
 refused before the gate, since a playlist named from a guess stays for good.
 

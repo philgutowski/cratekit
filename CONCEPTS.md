@@ -1227,7 +1227,7 @@ Excluded from sync as `set-playlist`. Once downloaded, filed under
 
 ### Inspiration playlist
 An identified set's permanent rekordbox playlist under the taxonomy's
-`[inspiration]` folder, named `{M_DD_YY posted} {DJ} {set name} {M-YY of the set}`,
+`[inspiration]` folder, named `{M_DD_YY posted} {DJ} {set name} {mon YY of the set}` (`feb 26`, U1091),
 the day the set went up read from its page (`--posted` overrides it, and the
 landing day stands in when the page names none), holding every owned
 identified track in set order. Written by a landing given

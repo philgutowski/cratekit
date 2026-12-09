@@ -273,3 +273,18 @@ def test_a_recorded_inbox_playlist_removed_after_the_plan_is_refused_at_the_writ
     assert refused.value.cause.reason == "decision-stale"
     assert removed_id in refused.value.cause.message
     assert _members(cfg, removed_id) == []
+
+
+def test_a_hand_made_inbox_playlist_in_the_name_form_before_u1091_is_found_not_made_again(
+    native_library, silence
+):
+    """U1091: a set INBOX playlist named ``... 5-26`` before the month word is joined, not twinned."""
+    cfg, root_id = native_library
+    old = NAME.replace(" may 26", " 5-26")
+    handmade_id = _make_playlist(cfg, old, under=root_id)
+    job_id = _set(cfg, silence, ("One",), "One")
+    shown = _shown(_land("--set", job_id, *WORDS))
+    assert shown["inbox"] == "found live by name, not recorded"
+    assert shown["inbox playlist"] == old
+    assert _members(cfg, handmade_id) == [_row_ids_by_name(cfg)["One"]]
+    assert NAME not in _inbox_under(cfg, root_id)

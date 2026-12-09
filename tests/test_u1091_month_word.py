@@ -160,11 +160,18 @@ def test_the_aging_report_dates_a_month_word_name_from_the_first_of_that_month()
     first = date(2026, 12, 1)
     assert aging.parse_intake_date("Melodic and Deep dec 26") == first
     assert aging.parse_intake_date("Melodic and Deep dec 26 2") == first
-    assert aging.parse_intake_date("Melodic and Deep DEC 26") == first
+    assert aging.intake_dating("Melodic and Deep dec 26") == (first, True)
+    # Only the lower case Cratekit writes: a name typed ``Lisa Mar 22`` stays undated.
+    assert aging.parse_intake_date("Melodic and Deep DEC 26") is None
+    assert aging.parse_intake_date("Lisa Mar 22") is None
+    # The month word dates the name ahead of a date inside the account's own name.
+    assert aging.intake_dating("Phil 9-30-26 dec 26") == (first, True)
+    assert aging.intake_dating("Phil 10_8_26 dec 26 2") == (first, True)
     assert aging.parse_intake_date("jan 05") == date(2005, 1, 1)
     # The old forms read as before, and a date in front still wins.
     assert aging.parse_intake_date("Melodic and Deep 2026-12-09") == date(2026, 12, 9)
-    assert aging.parse_intake_date("Lisa_10_27_26 oct 26") == date(2026, 10, 27)
+    assert aging.intake_dating("Lisa_10_27_26 oct 26") == (date(2026, 10, 1), True)
+    assert aging.intake_dating("Phil 9-30-26") == (date(2026, 9, 30), False)
     assert aging.parse_intake_date("3_25_26 Public Service NYC Live at Signal feb 26") == date(
         2026, 3, 25
     )
@@ -219,3 +226,25 @@ def test_inbox_rotation_recognises_and_ages_a_new_form_name_as_it_did_the_old(
         rotate.BY_RECORDED_NAME, rotate.AGED_FROM_RECORD,
     )
     assert (batch.age_days, batch.action) == (40, rotate.MOVE)
+
+
+def test_a_set_landings_archive_finds_a_ledger_name_made_before_u1091(monkeypatch):
+    """The archive plan of a set job with no frozen name asks the ledger under both forms."""
+    from cratekit.export import set_cli
+    from cratekit.intake import land_cli
+    from cratekit.modules.outbound import ledger
+
+    monkeypatch.setattr(set_playlist, "today", lambda: POSTED)
+    new, old = set_playlist.playlist_names(WORDS)
+    recorded: set[str] = {old}
+    monkeypatch.setattr(ledger, "set_playlist", lambda _cfg, name: object() if name in recorded else None)
+    planned: list[str] = []
+    monkeypatch.setattr(
+        set_cli, "plan_archive_named", lambda _cfg, name, *, pass_name: planned.append(name) or name
+    )
+    assert land_cli._plan_set_archive(None, set_job=_job(), words=WORDS, pass_name="p") == old
+    recorded.add(new)
+    assert land_cli._plan_set_archive(None, set_job=_job(), words=WORDS, pass_name="p") == new
+    recorded.clear()
+    assert land_cli._plan_set_archive(None, set_job=_job(), words=WORDS, pass_name="p") is None
+    assert planned == [old, new]

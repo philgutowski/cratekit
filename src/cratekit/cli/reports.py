@@ -396,6 +396,8 @@ def report_intake_aging(ctx) -> Envelope:
                 + (
                     "no date in the name"
                     if grouping.age_days is None
+                    else f"at most {grouping.age_days} days old, its name giving the month only"
+                    if grouping.month_only
                     else f"{grouping.age_days} days old"
                 )
             ),
