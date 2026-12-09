@@ -17,7 +17,7 @@ import json
 import os
 import re
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
@@ -169,14 +169,14 @@ def test_each_backup_fixture_is_what_the_verb_emits(name, cfg, rclone, places, m
 
 
 def _pin_the_clock(patch: pytest.MonkeyPatch, moment: datetime) -> None:
-    """Every clock the backup verb and its facts read, read as ``moment``."""
+    """The two clocks the backup's dates come from, the verb's and its facts', read as ``moment``."""
 
     class Pinned(datetime):
         @classmethod
         def now(cls, tz=None):  # type: ignore[override]
             return moment if tz is None else moment.astimezone(tz)
 
-    for module in ("cratekit.modules.tools.backup", "cratekit.core.backup_facts", "cratekit.cli.jobs"):
+    for module in ("cratekit.modules.tools.backup", "cratekit.core.backup_facts"):
         patch.setattr(f"{module}.datetime", Pinned)
 
 
@@ -184,10 +184,11 @@ def _pin_the_clock(patch: pytest.MonkeyPatch, moment: datetime) -> None:
 def test_backup_done_reads_the_same_on_any_day(day, cfg, rclone, places, monkeypatch, tmp_path):
     """Two days a week apart give the committed text (U1086): the next full
     check's date, in its own field and in the warning's sentence, is held."""
-    _pin_the_clock(monkeypatch, datetime.fromisoformat(f"{day}T12:00:00+00:00"))
+    moment = datetime.fromisoformat(f"{day}T12:00:00+00:00")
+    _pin_the_clock(monkeypatch, moment)
     document = backup_done(cfg, monkeypatch)
     due = {row["portion"]: row.get("full_check_due") for row in document["data"]["ages"]}
-    assert due["files"] == f"{day[:8]}{int(day[8:]) + 7:02d}", due  # the pin reached the verb
+    assert due["files"] == (moment + timedelta(days=7)).date().isoformat(), due  # the pin reached the verb
     assert any(due["files"] in w["message"] for w in document["warnings"]), document["warnings"]
     check("backup_done", text_of(backup_fixed(document, places)), FIXTURES)
 
