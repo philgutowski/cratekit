@@ -1560,7 +1560,7 @@ track, the reason in a word and a sentence, and a question's review item.
 `crate sync leftovers` lists it by playlist with counts (`--output json` for
 the record); it opens no database and asks no gate. A question answered keep
 since is not listed, and one answered for the other version is listed saying
-so, since no pass downloads a track of a playlist that stays marked. An entry
+so: a marked playlist is never swept again, so no pass downloads it. An entry
 leaves when a later mark that takes a playlist finds its track in the library
 (a question answered keep included), or when `sync unmark` lets its playlist
 go. A log that cannot be read

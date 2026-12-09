@@ -3,9 +3,9 @@
 A READ. It opens no database, asks no gate and writes nothing: it reads the
 leftovers log (:mod:`cratekit.sync.leftovers`), and the review queue for the
 answer each question has had since. One answered keep is not listed, and leaves
-the log at the next mark that finds that version in the library; one answered
-for the other version stays listed and says so, since no pass downloads a track
-of a playlist that stays marked. A log that cannot be read refuses, never read
+the log at the next mark that takes a playlist and finds that version in the
+library; one answered for the other version stays listed and says so, since a
+marked playlist is never swept again, so no pass downloads it. A log that cannot be read refuses, never read
 as empty.
 
 Layer: modules. The builder's parameters are unannotated so this file does not
@@ -32,8 +32,8 @@ def build_leftovers(parser, entry) -> None:
 
 #: What the listing adds to a question answered for the other version since.
 OTHER_SAID = (
-    "answered since for the other version, which no pass downloads while the "
-    "playlist stays marked"
+    "was answered for the other version, which no pass downloads, since a marked "
+    "playlist is never swept again"
 )
 
 
@@ -72,7 +72,7 @@ def sync_leftovers(ctx) -> Envelope:
     listed = [
         one
         if answers.get(one.item_id) is not review.Verdict.REJECTED
-        else dataclasses.replace(one, why=f"{one.why}; {OTHER_SAID}")
+        else dataclasses.replace(one, why=f"review item {one.item_id} {OTHER_SAID}")
         for one in entries
         if not (one.item_id and one.item_id in kept)
     ]
@@ -89,7 +89,7 @@ def sync_leftovers(ctx) -> Envelope:
                 + ", ".join(f"{kind} {count}" for kind, count in totals.items())
                 + (
                     f"; {len(kept)} more answered keep since, each leaving the log at the "
-                    f"next mark that finds that version in the library"
+                    f"next mark that takes a playlist and finds that version in the library"
                     if kept
                     else ""
                 )
