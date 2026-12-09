@@ -152,14 +152,20 @@ report.
 The landing writes the database, so its gate is answered by CLAUDE.md's
 rehearsal rule. `crate sync land` rehearsed the landing on a disposable copy
 of its own, with the landing's own arguments, before it planned the live
-landing (U964), so nothing more is run to rehearse it. The gate's verdict on
+landing (U964), when the rule requires a rehearsal (U1090: a change to what
+the library holds, more than `gates.rehearsal_threshold` items, or a landing
+unproven or changed since its last equal rehearsal), so nothing more is run
+to rehearse it. The gate's verdict on
 that rehearsal is `data.summary.rehearsal.verdict`, beside
 `data.summary.rehearsal.rehearsal_digest` and
 `data.summary.rehearsal.plan_digest` (a night's pass keeps it as
 `data.summary.night.rehearsal_verdict`). `GATE_RUN` is
 `data.summary.gate_run` from step 2. Branch on the verdict:
 
-- **`equal`.** Answer and apply in one command:
+- **`equal`, or `skipped`.** `skipped` is a plan that only adds, with
+  nothing else requiring a rehearsal, its reason in
+  `data.summary.rehearsal.reason`; record it as skipped in the report. Answer
+  and apply in one command:
 
       crate run decide GATE_RUN intake.land.native apply --actor session --continue
 
