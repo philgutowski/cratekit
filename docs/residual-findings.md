@@ -4719,3 +4719,53 @@ pair`, never a false report or a write.
 **Closes when:** the pass gives the pair step a ceiling of its own sized to
 the pairs (as `pair_calls` already estimates), or the app passes one, and a
 pass over a few hundred pairs is shown to plan them.
+
+---
+
+## R-2590. A leftover answered for the other version that a pass's download refuses for good is listed and downloaded again at every pass
+
+**Found:** at the review of #1436, R-2577, 2026-12-09.
+
+**The mechanism.** `to_download` in `src/cratekit/sync/leftovers.py` joins
+every asked entry whose question a person answered for the other version to
+the next pass's `intake missing --run` list. When that pass's download
+refuses the track for good (lossy only, not found), the entry stays asked
+and answered, so the following pass joins it again, and `crate sync
+leftovers` still says a pass downloads it.
+
+**Measured cost.** Driven by the review through `intake missing --run`: pass
+one listed the track, its download declined it `lossy-refused`, and pass two
+listed it again. One futile download per pass and a land warning that counts
+it, with nothing lost; `sync land` itself was not driven.
+
+**Closes when:** a joined entry whose track a later pass's download refused
+for good (`acquire.cli.settled_for_good` over that pass's download jobs) is
+left out of the join and said so in `sync leftovers`, or turned into a
+refused entry. Ledger only: the cost is a repeated refusal, never a lost or
+wrong track.
+
+---
+
+## R-2591. A continued pass's listing is refused once a leftover question is answered between its two listings
+
+**Found:** at the review of #1436, R-2577, 2026-12-09.
+
+**The mechanism.** `intake missing --run` writes a run's list and refuses
+rather than replaces one that holds anything else (`_written_or_refuse` in
+`src/cratekit/intake/missing_cli.py`). Since R-2577 a run's list also holds
+the leftovers log's entries answered for the other version, read afresh at
+each listing, so answering such a question between a pass's first listing
+and `sync land --pass-run`'s relisting changes the list and the relist is
+refused `intake-list-unusable`. The class predates R-2577: answering one of
+the run's own questions between two listings refuses the same way.
+
+**Measured cost.** Driven by the review through `intake missing --run`
+twice over one run with a rejection between. The continued pass stops at
+its listing naming the changed list; moving the old list aside and running
+again lists both. Rare: the crate-sync skill answers the pass's questions
+before the marks, and a continuation follows a stop.
+
+**Closes when:** a relist takes the rows an earlier list of the same run
+already holds as fixed (for a joined row, its `playlist` provenance) and
+joins only what is new to a list of its own, or refuses naming the answer
+that changed it. Ledger only.
