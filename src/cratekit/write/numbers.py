@@ -246,6 +246,22 @@ def scope(
     }
 
 
+def held_moves(db: Any, playlist_ids: Iterable[str]) -> tuple[tuple[str, str, int, int], ...]:
+    """What closing up ``playlist_ids`` now would move, read from SQL (R-2585).
+
+    ``(playlist id, membership id, place now, place after)`` for each row the
+    rule moves, sorted; what a landing that adds to these playlists counts as
+    changes, since its commit closes them up (U958).
+    """
+    wanted = sorted({str(one) for one in playlist_ids})
+    if not wanted:
+        return ()
+    moved = rb_writer.contiguous_positions(rb_writer.membership_rows(db, wanted))
+    return tuple(
+        sorted((playlist, key, before, after) for key, (playlist, before, after) in moved.items())
+    )
+
+
 def plan(db: Any, declared: taxonomy.Taxonomy, *, named: Sequence[str] = ()) -> NumbersPlan:
     """The playlists in scope whose live rows are not 1 to N, planned on this handle."""
     paths = scope(db, declared, named)

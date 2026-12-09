@@ -1574,7 +1574,10 @@ analyze adopt` after the visit. Neither is a warning.
   shows `plan writes`, the plan's adds (a new row over a file placed where
   none was, a row already held joining a playlist, a new playlist or
   membership) and changes (Pink put on a row that existed, a month playlist
-  made among the months already there), and `rehearsal requirement`, why a
+  made among the months already there, and each row already held in a
+  playlist the landing adds to that the commit moves as it closes that
+  playlist's gaps, read from the database with the plan), and
+  `rehearsal requirement`, why a
   rehearsal is required or `adds only, not rehearsed`. One is required when
   the plan holds a change, holds more items than `gates.rehearsal_threshold`
   (300), the landing has no live apply after an equal rehearsal, or its write
@@ -1587,7 +1590,8 @@ analyze adopt` after the visit. Neither is a warning.
   under the rehearsals folder, so the next landing that only adds goes
   straight to its gate. A plan that only adds is written on a handle marked
   adds only: a commit of it that would update, delete or soft delete a row
-  the landing did not make, or run a writing statement directly, is refused
+  the landing did not make, renumber one as it closes a playlist's gaps, or
+  run a writing statement directly, is refused
   `adds-only-violated` and rolled back. `--rehearse --if-required` rehearses
   only when the rule requires it, and otherwise copies nothing and answers
   `totals.rehearsal.verdict` `skipped` with the reason and the counts. The

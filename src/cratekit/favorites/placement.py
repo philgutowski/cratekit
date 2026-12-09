@@ -483,6 +483,18 @@ def _seat_new(db: Any, made: Any, folder_id: str, source_id: str) -> tuple[str, 
     return seat(db, [*others[:at], made, *others[at:]], when=datetime.now())
 
 
+def month_found(db: Any, name: str, parent_id: str) -> Any | None:
+    """The live month playlist ``name`` directly under ``parent_id``, at the root when empty, or None.
+
+    THE ONE FIND, for :func:`month_row` and a landing's reading of the gaps
+    its commit closes (R-2585), so the two never name different playlists.
+    """
+    for row in _live_plain(list(db.get_playlist(Name=name))):
+        if _sits_under(row, parent_id, not parent_id):
+            return row
+    return None
+
+
 def month_row(db: Any, name: str, parent: Any, *, source_id: str) -> tuple[Any, bool]:
     """The month's playlist under the folder, found live by name, else made in its slot.
 
@@ -491,9 +503,9 @@ def month_row(db: Any, name: str, parent: Any, *, source_id: str) -> tuple[Any, 
     at the end at the playlist root, which is every playlist's.
     """
     parent_id = "" if parent is None else str(parent.ID)
-    for row in _live_plain(list(db.get_playlist(Name=name))):
-        if _sits_under(row, parent_id, parent is None):
-            return row, False
+    found = month_found(db, name, parent_id)
+    if found is not None:
+        return found, False
     made = db.create_playlist(name, parent=parent)
     if parent is not None:
         _seat_new(db, made, parent_id, source_id)

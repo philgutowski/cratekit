@@ -197,8 +197,8 @@ def _row(action: str, target: Path, content_id: str | None = None):
     return SimpleNamespace(action=action, target=target, content_id=content_id)
 
 
-def _plan(*rows, favorites=None):
-    return SimpleNamespace(rows=rows, favorites=favorites)
+def _plan(*rows, favorites=None, gaps=()):
+    return SimpleNamespace(rows=rows, favorites=favorites, gaps=gaps)
 
 
 def _hearts(items=(), *, pink="9", colour=(), owned=(), present=(), creates=()):
@@ -524,3 +524,264 @@ def test_an_app_answer_over_an_adds_only_landing_lands_with_no_rehearsal(cfg):
     code, acted = drive(["--run", refused["run_id"], *land._land()])
     assert code == int(ExitCode.OK), acted
     assert len(land._landed_rows(cfg)) == 1
+
+
+# A gapped playlist the landing adds to (R-2585)
+
+NEXT = ["intake", "land", "--name", "2026-12-09 next"]
+
+
+def _analyze(cfg: config.Config) -> list[tuple]:
+    """(membership id, TrackNo, live) of every row in Analyze, by TrackNo."""
+    return land._query(
+        cfg, f'SELECT s.ID, s.TrackNo, s.{rb_writer.SOFT_DELETE_COLUMN} FROM djmdSongPlaylist s '
+        'JOIN djmdPlaylist p ON p.ID = s.PlaylistID WHERE p.Name = ? ORDER BY s.TrackNo, s.ID',
+        native.ANALYZE,
+    )
+
+
+def _one_landed_then_two_staged(cfg, silence, *, gap: bool) -> list[tuple]:
+    """One landed into Analyze, its place made 3 with SQL when ``gap``, Two staged."""
+    code, acted = _applied(land._land())
+    assert code == int(ExitCode.OK), acted
+    if gap:
+        land._execute(
+            cfg, "UPDATE djmdSongPlaylist SET TrackNo = 3 WHERE PlaylistID = "
+            "(SELECT ID FROM djmdPlaylist WHERE Name = ?)", native.ANALYZE,
+        )
+    land._stage(cfg, silence, "Two.flac")
+    return _analyze(cfg)
+
+
+def test_the_closing_up_of_a_gap_in_analyze_is_counted_and_refused_unrehearsed(cfg, silence):
+    """A gap made in Analyze with SQL, then a landing that only adds: required, refused, rehearsed."""
+    before = _one_landed_then_two_staged(cfg, silence, gap=True)
+    (held, place, _live), = before
+    assert place == 3
+    shown = _shown(NEXT)
+    assert shown["plan writes"] == {"adds": 1, "changes": 1}
+    assert "1 change(s) to what the library already holds" in shown["rehearsal requirement"]
+    assert shown["rehearsal_verdict"]["verdict"] == "none"
+    code, refused = _applied(NEXT)
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == REQUIRED
+    changed = refused["cause"]["detail"]["rehearsal_requirement"]["changed"]
+    assert len(changed) == 1
+    assert f"the membership {held} already held in the playlist" in changed[0]
+    assert "moves from place 3 to 1, as the commit closes that playlist's gaps" in changed[0]
+    assert _analyze(cfg) == before
+
+    land._rehearse(NEXT)
+    code, acted = _applied(NEXT)
+    assert code == int(ExitCode.OK), acted
+    after = _analyze(cfg)
+    assert [row[1] for row in after] == [1, 2] and after[0][0] == held
+
+
+def test_a_landing_into_analyze_with_no_gap_is_still_skipped(cfg, silence):
+    before = _one_landed_then_two_staged(cfg, silence, gap=False)
+    assert [row[1] for row in before] == [1]
+    shown = _shown(NEXT)
+    assert shown["plan writes"] == {"adds": 1, "changes": 0}
+    assert shown["rehearsal_verdict"]["verdict"] == "skipped"
+    code, acted = _applied(NEXT)
+    assert code == int(ExitCode.OK), acted
+    assert [row[1] for row in _analyze(cfg)] == [1, 2]
+
+
+def test_a_gap_the_plan_did_not_count_is_refused_by_the_writer_and_rolled_back(
+    cfg, silence, monkeypatch
+):
+    """The backstop: a closing up that moves a held row under the mark never commits (R-2585)."""
+    from cratekit.intake import native_plan
+
+    before = _one_landed_then_two_staged(cfg, silence, gap=True)
+    monkeypatch.setattr(native_plan, "gap_closing", lambda _db, _plan: ())
+    assert _shown(NEXT)["rehearsal_verdict"]["verdict"] == "skipped"
+    code, refused = _applied(NEXT)
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    message = json.dumps(refused["cause"])
+    assert rb_writer.ADDS_ONLY_VIOLATED in message
+    assert "which existed before this run, from place 3 to 1" in message
+    assert _analyze(cfg) == before
+    assert land._query(cfg, "SELECT COUNT(*) FROM djmdContent WHERE Title LIKE '%Two%'") == [(0,)]
+
+
+def _gapped_playlist(cfg, root_id: str, *, marked: bool = False) -> str:
+    """A playlist under the root holding one row at place 2, or a marked one at 2 and a live at 1."""
+    db = rb_writer.open_db(Path(cfg.library.db_path), require_closed=True, cfg=cfg)
+    try:
+        made = db.create_playlist("R-2585 gapped", parent=db.get_playlist(ID=root_id))
+        content = [str(row.ID) for row in db.get_content()][:2]
+        rb_writer.add_memberships(db, made, content)
+        rb_writer.commit_guarded(db)
+        playlist = str(made.ID)
+    finally:
+        rb_writer.close_db(db)
+    if marked:
+        land._execute(
+            cfg, f"UPDATE djmdSongPlaylist SET {rb_writer.SOFT_DELETE_COLUMN} = 1 WHERE PlaylistID = ? "
+            "AND TrackNo = 2", playlist,
+        )
+    else:
+        land._execute(
+            cfg, "UPDATE djmdSongPlaylist SET TrackNo = TrackNo + 1 WHERE PlaylistID = ?", playlist
+        )
+        land._execute(
+            cfg, "DELETE FROM djmdSongPlaylist WHERE PlaylistID = ? AND TrackNo = 3", playlist
+        )
+    return playlist
+
+
+def _members_of(cfg, playlist: str) -> list[tuple]:
+    return land._query(
+        cfg, f"SELECT ID, TrackNo, {rb_writer.SOFT_DELETE_COLUMN} FROM djmdSongPlaylist WHERE PlaylistID = ? "
+        "ORDER BY ID", playlist,
+    )
+
+
+@pytest.mark.parametrize("marked", [False, True], ids=["live-gap", "marked-row-placed"])
+def test_an_add_under_the_mark_into_a_gapped_playlist_is_refused_and_rolled_back(
+    native_library, marked
+):
+    cfg, root_id = native_library
+    playlist = _gapped_playlist(cfg, root_id, marked=marked)
+    before = _members_of(cfg, playlist)
+    db = rb_writer.open_db(Path(cfg.library.db_path), require_closed=True, cfg=cfg)
+    try:
+        held = {
+            str(row.ContentID) for row in db.get_playlist_songs(PlaylistID=playlist)
+            if not rb_writer.membership_removed(row)
+        }
+        other = next(str(row.ID) for row in db.get_content() if str(row.ID) not in held)
+        with rb_writer.adds_only(db):
+            assert rb_writer.add_memberships(db, db.get_playlist(ID=playlist), [other]) == [other]
+            with pytest.raises(rb_writer.RekordboxUnavailable) as raised:
+                rb_writer.commit_guarded(db)
+        # ROLLED BACK, so a later commit on the same handle carries none of it.
+        rb_writer.commit_guarded(db)
+    finally:
+        rb_writer.close_db(db)
+    assert raised.value.cause.reason == rb_writer.ADDS_ONLY_VIOLATED
+    assert "which existed before this run" in raised.value.cause.message
+    assert _members_of(cfg, playlist) == before
+
+
+def test_an_add_under_the_mark_into_a_playlist_with_no_gap_commits(native_library):
+    cfg, root_id = native_library
+    db = rb_writer.open_db(Path(cfg.library.db_path), require_closed=True, cfg=cfg)
+    try:
+        made = db.create_playlist("R-2585 whole", parent=db.get_playlist(ID=root_id))
+        content = [str(row.ID) for row in db.get_content()][:2]
+        rb_writer.add_memberships(db, made, content[:1])
+        rb_writer.commit_guarded(db)
+        with rb_writer.adds_only(db):
+            rb_writer.add_memberships(db, made, content[1:])
+            rb_writer.commit_guarded(db)
+        playlist = str(made.ID)
+    finally:
+        rb_writer.close_db(db)
+    assert sorted(row[1] for row in _members_of(cfg, playlist)) == [1, 2]
+
+
+def test_the_gap_closing_violations_name_only_rows_the_run_did_not_make():
+    planned = {"m1": ("p1", 3, 1), "m2": ("p1", 4, 2), "m3": ("p2", 2, 0)}
+    assert rb_writer.gap_closing_violations(planned, ["m2"]) == [
+        "closes the gaps of the playlist 'p1' by moving its membership 'm1', which existed "
+        "before this run, from place 3 to 1",
+        "closes the gaps of the playlist 'p2' by moving its membership 'm3', which existed "
+        "before this run, from place 2 to 0",
+    ]
+    assert rb_writer.gap_closing_violations(planned, ["m1", "m2", "m3"]) == []
+    assert rb_writer.gap_closing_violations({}, []) == []
+
+
+def test_each_gap_the_plan_read_is_a_change_in_words(tmp_path):
+    gaps = (("p1", "m1", 3, 1), ("p1", "m2", 5, 2))
+    found = land_native.classify(_plan(_row(native.ADD, tmp_path / "new.flac"), gaps=gaps))
+    assert (found.adds, found.changes) == (1, 2)
+    assert found.changed == (
+        "the membership m1 already held in the playlist p1 moves from place 3 to 1, "
+        "as the commit closes that playlist's gaps",
+        "the membership m2 already held in the playlist p1 moves from place 5 to 2, "
+        "as the commit closes that playlist's gaps",
+    )
+
+
+def _found(*rows):
+    return [
+        SimpleNamespace(ID=one[0], ParentID=one[1], Attribute=0, removed=False, Name=one[2])
+        for one in rows
+    ]
+
+
+def test_the_plan_reads_every_playlist_there_it_adds_to_by_the_write_s_own_finds(monkeypatch):
+    """Batch by name under the root, Analyze when a row is added, hearts, set, label years."""
+    from cratekit.intake import native_plan
+
+    monkeypatch.setattr(rb_writer, "is_folder", lambda row: row.Attribute == 1)
+    monkeypatch.setattr(rb_writer, "node_removed", lambda row: row.removed)
+    named = {
+        "batch": _found(("b1", "root", "batch"), ("b2", "elsewhere", "batch")),
+        "2026-12": _found(("mo1", "fav", "2026-12"), ("mo9", "", "2026-12")),
+        "2026-11": _found(("mo0", "elsewhere", "2026-11"), ("mo8", "0", "2026-11")),
+        "the set": _found(("s1", "insp", "the set"), ("s2", "elsewhere", "the set")),
+    }
+    db = SimpleNamespace(get_playlist=lambda Name: named.get(Name, []))
+    hearts = SimpleNamespace(
+        skipped="", items=(1,), owned=(), source_id="af", folder_id="fav",
+        months=("2026-11", "2026-12"),
+    )
+    chosen = SimpleNamespace(playlist_id="", name="the set", folder_id="insp")
+    years = (SimpleNamespace(playlist_id="y1"), SimpleNamespace(playlist_id=""))
+    plan = SimpleNamespace(
+        batch_playlist_id="", root_id="root", playlist="batch", analyze_playlist_id="an",
+        to_add=lambda: (1,), favorites=hearts, set_playlist=chosen,
+        labels=SimpleNamespace(years=years),
+    )
+    assert native_plan.added_to(db, plan) == ("b1", "an", "af", "mo1", "s1", "y1")
+
+    def but(**changed):
+        return SimpleNamespace(**{**vars(plan), **changed})
+
+    at_root = but(favorites=SimpleNamespace(**{**vars(hearts), "folder_id": ""}))
+    assert native_plan.added_to(db, at_root) == ("b1", "an", "af", "mo8", "mo9", "s1", "y1")
+    recorded = but(
+        batch_playlist_id="rec", to_add=lambda: (), favorites=None,
+        set_playlist=SimpleNamespace(playlist_id="set1", name="the set", folder_id="insp"),
+        labels=None,
+    )
+    assert native_plan.added_to(db, recorded) == ("rec", "set1")
+    skipped = but(favorites=SimpleNamespace(**{**vars(hearts), "skipped": "no home"}))
+    assert "af" not in native_plan.added_to(db, skipped)
+    unfoldered = but(set_playlist=SimpleNamespace(playlist_id="", name="the set", folder_id=""))
+    assert "s1" not in native_plan.added_to(db, unfoldered)
+
+
+def test_a_landing_whose_closing_up_moves_only_its_own_row_lands_unrehearsed(cfg, silence):
+    """Analyze after a removal holds a marked row at 0: the append past it moves, and is the run's."""
+    _one_landed_then_two_staged(cfg, silence, gap=False)
+    land._execute(
+        cfg, f"UPDATE djmdSongPlaylist SET {rb_writer.SOFT_DELETE_COLUMN} = 1, TrackNo = 0 "
+        "WHERE PlaylistID = (SELECT ID FROM djmdPlaylist WHERE Name = ?)", native.ANALYZE,
+    )
+    shown = _shown(NEXT)
+    assert shown["plan writes"] == {"adds": 1, "changes": 0}
+    assert shown["rehearsal_verdict"]["verdict"] == "skipped"
+    code, acted = _applied(NEXT)
+    assert code == int(ExitCode.OK), acted
+    assert sorted((row[1], row[2]) for row in _analyze(cfg)) == [(0, 1), (1, 0)]
+
+
+def test_a_gap_made_after_the_rehearsal_makes_it_stale(cfg, silence):
+    """The gaps are digested: a rehearsal kept before one appeared does not stand for the plan."""
+    _one_landed_then_two_staged(cfg, silence, gap=False)
+    land._rehearse(NEXT)
+    land._execute(
+        cfg, "UPDATE djmdSongPlaylist SET TrackNo = 3 WHERE PlaylistID = "
+        "(SELECT ID FROM djmdPlaylist WHERE Name = ?)", native.ANALYZE,
+    )
+    code, refused = _applied(NEXT)
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == REQUIRED
+    assert refused["cause"]["detail"]["rehearsal_verdict"]["verdict"] != "equal"

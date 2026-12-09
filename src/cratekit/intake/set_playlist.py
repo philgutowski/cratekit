@@ -1110,14 +1110,25 @@ def place_playlist(
     return folder, folder_created, playlist, playlist_created
 
 
-def _named_playlist_row(db: Any, name: str, folder: Any) -> tuple[Any, bool]:
-    """The live playlist of ``name`` under ``folder``, or one made there."""
-    parent_id = str(folder.ID)
+def named_playlist_found(db: Any, name: str, folder_id: str) -> Any | None:
+    """The live playlist of ``name`` directly under ``folder_id``, or None.
+
+    THE ONE FIND, for the write and a landing's reading of the gaps its
+    commit closes (R-2585), so the two never name different playlists.
+    """
     for row in list(db.get_playlist(Name=name)):
         if rb_writer.is_folder(row) or rb_writer.node_removed(row):
             continue
-        if str(getattr(row, "ParentID", "") or "") == parent_id:
-            return row, False
+        if str(getattr(row, "ParentID", "") or "") == str(folder_id):
+            return row
+    return None
+
+
+def _named_playlist_row(db: Any, name: str, folder: Any) -> tuple[Any, bool]:
+    """The live playlist of ``name`` under ``folder``, or one made there."""
+    found = named_playlist_found(db, name, str(folder.ID))
+    if found is not None:
+        return found, False
     return db.create_playlist(name, parent=folder), True
 
 
