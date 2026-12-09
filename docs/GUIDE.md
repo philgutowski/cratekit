@@ -768,8 +768,11 @@ beside the landing. `data.summary.pairs` says what came of it: `state`
 (`waiting`, `answered-in-part`, `same` or `not-planned`), `waiting` (the pairs
 with something to write), `run`, `gate`, `on_hold` (each twin holding tracks
 for your choice and its count) and `left_out` (each pair left for the next
-sync). It never changes how the pass ends. Without `--pairs` the pass plans no
-pairs, and the `crate-sync` skill runs `sync pair` after the visit.
+sync). It never changes how the pass ends, but one: a pass with nothing to
+land whose pairs need the backup acknowledgment stops there, minting none, as
+a landing does, so the menu bar app's Confirm continues it. Without `--pairs`
+the pass plans no pairs, and the `crate-sync` skill runs `sync pair` after the
+visit.
 
 A fresh pass takes every download `sync pair` queued (an `intake playlist`
 job from source `playlist-pair` under no run) into itself, as it takes
@@ -1063,11 +1066,15 @@ unattended run needs, each a refusal before any provider call:
   cooldown stopped.
 - It plans the paired playlists after the pass, as `sync land --pairs`
   does (U1089), and stops at their gates answering neither: the line, the
-  record (`pairs_waiting`, `pair_run`, `pair_gate`) and `--last` name the
-  pairs waiting and the run to answer. A pair run already waiting with no
-  answer is planned again in place, so the next firing never stacks a
-  second; one answered in part is left as it is and named. The landing's
-  gate is unchanged, and a sync with nothing to write asks no pair gate.
+  record (`pairs_waiting`, `pair_run`, `pair_gate`, `pair_state`) and
+  `--last` name the pairs waiting and the run to answer. A pair run already
+  waiting with no answer is planned afresh under the same run, its old plan
+  let go, so the next firing never stacks a second and its screen is the
+  lists as they stand; planned with nothing to write, it waits no more. One
+  answered in part is left as it is and named. The landing's gate is
+  unchanged, and a sync with nothing to write asks no pair gate. Without the
+  backup acknowledgment, which the night never mints, the pairs are not
+  planned, and the line says so.
 - After the pass, its record written first, it cuts the phone's clips for
   live rows that have none, at most `swipe.night_clips` (500) a firing, by
   `swipe clips`'s own code, so new music reaches Sift with no hand run and a
@@ -1929,8 +1936,10 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   (`crate sync land --pairs`) and stop at its gates answering neither; the
   app's approval window shows each twin and Tidal playlist with the tracks it
   adds, takes off and queues, and finishes it on your Approve. A sync with
-  nothing to write, no marked pair or every pair already the same list, asks
-  no gate.
+  nothing to write asks no gate: no marked pair, or every pair already the
+  same list as its last sync recorded. A pair whose two sides changed alike
+  since (a track added on both) still asks, since its record must take the
+  change or a later removal would read as an addition.
 - A twin's missing tracks are held, not downloaded, until `sync release`
   names that twin; a sync never releases them, and its report names each
   twin with a hold and its count.

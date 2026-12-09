@@ -216,7 +216,8 @@ is no second verb to remember: this step is part of every pass.
 
 With no argument it plans every marked pair (and pairs the plain playlists
 discovery finds). A sync with nothing to write, no marked pair or every pair
-already the same list, ends `no_op` and asks no gate; say so in the report.
+already the same list as its last sync recorded, ends `no_op` and asks no
+gate; say so in the report.
 Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
 `cause.detail.shown` carries `pairs to sync` (each twin and account
 playlist with its adds, removes, queues and holds), `left out` (a pair the
@@ -253,8 +254,10 @@ and the report says those landed with it.
 A night's pass and the menu bar app's Sync plan this step too (`crate sync
 land --pairs`) and stop at its gates answering neither: `data.summary.pairs`
 (a night's record keeps `pairs_waiting`, `pair_run` and `pair_gate`) names
-the run that waits. Answer that run here rather than planning a second, by
-the same rules, unless Phillip finished it in the app's approval window.
+the run that waits. Plan this step afresh as above, then answer `skip` on
+each gate of that older run (`crate run decide RUN GATE skip --actor
+session`), which writes nothing, so no stale approval is left waiting; skip
+this when Phillip already finished it in the app's approval window.
 
 ## 5. The account's tail: every finished pass marked, then filed
 
