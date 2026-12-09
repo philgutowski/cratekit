@@ -4,9 +4,10 @@ A READ. It opens no database, asks no gate and writes nothing: it reads the
 leftovers log (:mod:`cratekit.sync.leftovers`), and the review queue for the
 answer each question has had since. One answered keep is not listed, and leaves
 the log at the next mark that takes a playlist and finds that version in the
-library; one answered for the other version stays listed and says so, since a
-marked playlist is never swept again, so no pass downloads it. A log that cannot be read refuses, never read
-as empty.
+library; one answered for the other version stays listed and says so, until the
+next pass's listing, which joins it to that pass's own (R-2577), downloads and
+lands it and a mark finds it. A log that cannot be read refuses, never read as
+empty.
 
 Layer: modules. The builder's parameters are unannotated so this file does not
 import the CLI registry (KTD23).
@@ -18,7 +19,7 @@ import dataclasses
 from typing import Any
 
 from cratekit.cli.output import Envelope
-from cratekit.core import config, review
+from cratekit.core import review
 from cratekit.core.cause import Outcome
 from cratekit.sync import cli as sync_cli
 from cratekit.sync import leftovers
@@ -32,23 +33,10 @@ def build_leftovers(parser, entry) -> None:
 
 #: What the listing adds to a question answered for the other version since.
 OTHER_SAID = (
-    "was answered for the other version, which no pass downloads, since a marked "
-    "playlist is never swept again"
+    "was answered for the other version, which the next sync pass lists for "
+    "download with its own missing tracks, and the entry leaves once a mark finds "
+    "it in the library"
 )
-
-
-def _answers(cfg: config.Config, entries: list[leftovers.Leftover]) -> dict[str, review.Verdict]:
-    """The person's answer each question among ``entries`` has had since, by item."""
-    asked = [one.item_id for one in entries if one.kind == leftovers.ASKED]
-    if not asked or not review.queue_path(cfg).exists():
-        return {}
-    with review.open_store(cfg) as store:
-        found = [review.find(store, item_id) for item_id in asked]
-    return {
-        item.item_id: item.verdict
-        for item in found
-        if item is not None and item.verdict in review.PERSON_VERDICTS
-    }
 
 
 def _check(playlist: dict[str, Any]) -> dict[str, Any]:
@@ -67,7 +55,7 @@ def sync_leftovers(ctx) -> Envelope:
     cfg = sync_cli._load()
     log = leftovers.LeftoversLog(cfg)
     entries = list(log.read().values())
-    answers = _answers(cfg, entries)
+    answers = leftovers.answers(cfg, entries)
     kept = {item for item, verdict in answers.items() if verdict is review.Verdict.ACCEPTED}
     listed = [
         one
