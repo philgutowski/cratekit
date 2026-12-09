@@ -179,7 +179,8 @@ final class SyncModel: ObservableObject {
     /// Post or clear what a good reading makes news (U1082); `opened` are
     /// the runs the app itself brought to a gate and opened.
     func read(_ glance: Glance, opened: Set<String>) {
-        let seen = SyncSeen(running: phase.isRunning, ended: ended, ending: ending)
+        let seen = SyncSeen(
+            running: phase.isRunning, ended: ended, ending: ending, leftovers: controller.leftovers)
         for step in watch.read(glance, sync: seen, opened: opened) {
             switch step {
             case .notify(let notice): notices.post(identifier: notice.identifier, title: notice.title, body: notice.body)

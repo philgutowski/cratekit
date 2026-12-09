@@ -969,6 +969,21 @@ STATE_FILES: tuple[StateFile, ...] = (
         fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
+        "sync_leftovers", "sync_leftovers.json", SnapshotRole.NEVER_RESTORED,
+        "U1088: each track a marked sync playlist was settled without, refused for good by the "
+        "download or waiting on a review question, and why, so nothing left behind goes unsaid. "
+        "NEVER_RESTORED, as the mark record it follows: a restore does not unmark a playlist.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Tracks of the first person's account playlists, left behind by their marks.",
+    ),
+    _library(
+        "sync_leftovers_lock", "sync_leftovers.lock", SnapshotRole.NEVER_RESTORED,
+        "Serializes the leftovers log so a mark and an unmark at once never drop each other's "
+        "entries. NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
+    ),
+    _library(
         "sync_unavailable_record", "sync_unavailable.json", SnapshotRole.NEVER_RESTORED,
         "U320: synced playlists ``sync removed`` found gone with ids answering not found, and "
         "which are retired, so a deleted one stops holding back removals. NEVER_RESTORED: it "
@@ -1029,6 +1044,29 @@ STATE_FILES: tuple[StateFile, ...] = (
         "tag scan. NEVER_RESTORED: files do not roll back and entries re-derive from them.",
         fork=ForkAnswer.LEFT_BEHIND,
         fork_why="A cache keyed on this drive's paths and mtimes, re-derived.",
+    ),
+    # U1087's entries, beside the index cache.
+    _library(
+        "setbuild_pairings", "setbuild_pairings.json", SnapshotRole.SURVIVES_ROLLBACK,
+        "U1087: the pairing playlists setbuild --from-sets made on THIS library's account, by "
+        "anchor, with every track added and refused. SURVIVES rollback: the account does not "
+        "roll back, and a forgotten id makes the next run make the playlist twice.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Remote ids on the first person's account; kept, a run edits theirs.",
+    ),
+    _library(
+        "setbuild_pairings_lock", "setbuild_pairings.lock", SnapshotRole.NEVER_RESTORED,
+        "Serializes the pairing record so two runs never both make one anchor's playlist. "
+        "NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
+    ),
+    _library(
+        "setbuild_page_cache", "setbuild_pages.json", SnapshotRole.NEVER_RESTORED,
+        "U1087: tracklist pages set79 and MixesDB answered in the last week, by address, so a "
+        "second run on one anchor asks the sites nothing. NEVER_RESTORED: re-fetched.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A cache of public pages, re-fetched.",
     ),
     _library(
         "taxonomy_active", "taxonomy.toml", SnapshotRole.COUPLED,

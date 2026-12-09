@@ -820,6 +820,13 @@ them under `pair_downloads_taken`.
   or a stream the provider refuses the account) is named and skipped, except a
   hi res track whose CD quality stream is refused after its hi res one, which
   ends the pass. Anything a wait would mend ends the pass.
+- The pass's summary carries `leftovers`, how many of its tracks the mark will
+  settle without them: those its download refused under the policy for good
+  (lossy only, not found, not streamable) and those an open review question
+  waits on, and `leftovers_log`,
+  the log that names each once the pass's playlists are marked (`crate sync
+  leftovers`, under Mark the account); above zero a `sync-land-leftovers`
+  warning says it, and the menu bar app's notice after a Sync names the count.
 - A missing track already staged by an earlier unlanded download is not
   downloaded again, and not landed with this pass either: every download
   stages into the one folder and a landing takes the whole of it, so the pass
@@ -1089,7 +1096,8 @@ unattended run needs, each a refusal before any provider call:
 - Whatever the ending it leaves one line: `crate doctor` shows it as
   `sync.night`, and `crate sync night --last` prints the line and, a row
   each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
-  staging folder, what to do next and any track the download refused, and
+  staging folder, what to do next, any track the download refused and how
+  many tracks the pass left behind (`leftovers`), and
   runs nothing; where `pmset` answers, the record also says, as
   `on_battery`, whether the Mac drew from its battery when the firing
   started, and `--last`'s power at the start row says it for the latest
@@ -1573,16 +1581,36 @@ crate sync mark --pass PASS                     # database native
 crate sync mark --xml /path/to/PASS_inboxed.xml # xml bridge
 crate sync mark --pass PASS --playlist ID       # only these playlists
 crate sync unmark --pass PASS
+crate sync leftovers                            # the tracks marked playlists left behind
 crate sync taken                                # record what is already taken
 crate sync strip                                # take the old prefix off, once
 ```
 
 `sync mark` records each account playlist of the pass whose every track is now
-in the library as **taken** in Cratekit's own record, behind
+settled as **taken** in Cratekit's own record, behind
 `sync.mark.confirm`. No title changes on the account: the `DOWNLOADED ` prefix
-is retired. A taken playlist is never offered by `sync all` again. A playlist
-with a track still missing is left and the track named; one renamed since the
-plan is skipped; none is taken twice. A partial failure names what was taken,
+is retired. A taken playlist is never offered by `sync all` again. A track
+counts as settled when it landed, the library owns it, a tombstone suppresses
+it, the pass's download refused it for good (lossy only, not streamable, not
+found, any refusal the policy made permanent), or a review question about it
+is still open; a question answered keep counts as owned, and one answered for
+the other version holds the playlist until a later pass downloads it. The plan
+counts each playlist's tracks by those five kinds. A refusal that may pass
+later (a sign in, a rate limit, a failure that waiting mends) holds the
+playlist, and so does a track missing with no refusal and no question, which
+is named; one renamed since the plan is skipped; none is taken twice.
+
+Every track a mark settles as refused or asked rather than found goes in the
+leftovers log, one entry per playlist and track: the pass, the playlist, the
+track, the reason in a word and a sentence, and a question's review item.
+`crate sync leftovers` lists it by playlist with counts (`--output json` for
+the record); it opens no database and asks no gate. A question answered keep
+since is not listed, and one answered for the other version is listed saying
+so: a marked playlist is never swept again, so no pass downloads it. An entry
+leaves when a later mark that takes a playlist finds its track in the library
+(a question answered keep included), or when `sync unmark` lets its playlist
+go. A log that cannot be read
+refuses the mark, never read as empty. A partial failure names what was taken,
 and a rerun does the rest. `sync unmark` lets go what the pass took, and puts
 back any title a pass's mark wrote before the prefix was retired, only where
 the title is still exactly what the mark wrote. Unmarking does not make the
@@ -3494,6 +3522,7 @@ crate metadata mytags-vocals [--apply]
 crate setbuild /path/under/the/library/anchor.aiff --count 8 --role after
 crate setbuild --named "Artist Title"
 crate setbuild --unowned "Some Track" --key 8A --bpm 124
+crate setbuild --from-sets --unowned "Artist - Title"
 crate master /path/to/REC001.wav /path/to/REC002.wav --lufs -16 --output-dir /path/to/out
 ```
 
@@ -3501,7 +3530,41 @@ crate master /path/to/REC001.wav /path/to/REC002.wav --lufs -16 --output-dir /pa
 offline. It reads the library itself and never Cratekit's own state folder or
 the download staging folder, so a rehearsal's working copy or a download not
 yet filed is never an anchor or a pick; an anchor given inside either, where
-it sits under the library, is refused saying which. `master` joins a split recording's parts in the order given (named
+it sits under the library, is refused saying which.
+
+`setbuild --from-sets` answers a different question: what DJs actually played
+around the anchor. It takes the anchor the same three ways (a path,
+`--named`, or `--unowned "Artist - Title"`, which needs no `--key` here) and
+reads two tracklist sources, set79, whose tracklists are identified by machine,
+and MixesDB, whose tracklists people edit; 1001tracklists is never read. For
+every set that played the anchor it reports the DJ, the set's title and date,
+the source and address, the anchor's position, and the tracks up to two
+positions either side, an entry listed as `ID`, `?` or unknown shown as
+unidentified and never matched. The neighbours are then merged by artist and
+title, ranked by how many sets played them near the anchor and then by the
+nearest position, and each is marked owned, missing or unsure through the
+same match `match run` uses. A source that cannot be reached, or whose page
+no longer has the shape Cratekit reads, is named in the report while the other
+source's sets still show; with no set found at all the verb refuses, saying
+whether both sources were read. Pages are kept for a week, so a second run
+on the same anchor asks the sites nothing. `--key`, `--bpm`, `--count`,
+`--role` and `--vox-threshold` shape a ranking `--from-sets` does not make, so
+each is refused beside it.
+
+Behind the explicit `setbuild.from_sets.confirm` gate it then makes two private
+playlists in a `Pairings` folder on the streaming account: `<anchor title>`,
+the anchor first and then every track played one position from it, and
+`<anchor title> related`, the tracks played two positions away and the other
+tracks on the anchor's own release. A track is in one of the two, never both,
+owned and missing alike. Each neighbour takes the version its tracklist names;
+with none named, the Extended Mix when the catalogue has one, else the
+original; one the catalogue does not match is named on the gate and left out.
+The next `crate sync all` queues both like any playlist you made by hand, and
+sync's own match keeps an owned track from downloading twice. A second run on
+the same anchor reuses both playlists and adds only what is new, never putting
+back a track you took off; if a playlist was already downloaded and marked
+taken, the gate warns that the new tracks will not download. It never touches
+a set's playlist or an INSPIRATION playlist. `master` joins a split recording's parts in the order given (named
 for the first part plus `_set`), levels it to `--lufs` (-14 by default) and
 writes `<name>_mastered.flac` beside it or in `--output-dir`. It never touches
 the source and refuses to replace a master without `--overwrite`.
@@ -3890,6 +3953,7 @@ digits.
 | `export.set.confirm` | apply | `export set` |
 | `export.set.rename` | apply | `export set --rename` |
 | `export.archive.confirm` | apply | `export archive` |
+| `setbuild.from_sets.confirm` | apply | `setbuild --from-sets` |
 | `delete.review.confirm` | trash | `delete review` |
 | `repair.rows.confirm` | apply | `repair rows` |
 | `repair.link.confirm` | apply | `repair link` |

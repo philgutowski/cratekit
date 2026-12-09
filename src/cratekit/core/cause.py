@@ -889,6 +889,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # U320. The record of synced playlists answered not found is unreadable
         # or locked; empty would forget every retirement and first sighting.
         "sync-unavailable-record-unusable": ExitCode.PRECONDITION,
+        # U1088. The leftovers log of tracks marked playlists were settled
+        # without is unreadable or locked; empty would mark over tracks unnamed.
+        "sync-leftovers-unusable": ExitCode.PRECONDITION,
         # ── U20's refusals ──
         # A tree cannot flip with a run open, an intake XML pending, no Fresh
         # Export, or no snapshot.
@@ -995,6 +998,15 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # anchor, which would be ignored. Two acts, two slugs.
         "setbuild-unowned-key-missing": ExitCode.PRECONDITION,
         "setbuild-supplied-needs-unowned": ExitCode.PRECONDITION,
+        # U1087, ``--from-sets``. A ranking flag it would ignore; no set found in
+        # sources that were read; no set found while a source could not be read,
+        # a wait rather than an answer; the pairing record unreadable or
+        # unlockable; two Pairings folders on the account.
+        "setbuild-from-sets-flag-unused": ExitCode.PRECONDITION,
+        "setbuild-no-sets": ExitCode.PRECONDITION,
+        "setbuild-sources-unread": ExitCode.UPSTREAM_UNAVAILABLE,
+        "setbuild-pairings-unusable": ExitCode.PRECONDITION,
+        "setbuild-pairings-folder-ambiguous": ExitCode.PRECONDITION,
         # ── U44's refusals ──
         # The mastering refusals ``cli/exit_codes.py`` has reserved since U35.
         # ``restore-transfer-failed`` sits among them there and is declared

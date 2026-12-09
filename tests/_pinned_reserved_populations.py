@@ -235,6 +235,11 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'setbuild-anchor-not-indexed',
     'setbuild-anchor-outside-library',
     'setbuild-anchor-unknown',
+    'setbuild-from-sets-flag-unused',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-no-sets',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-pairings-folder-ambiguous',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-pairings-unusable',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-sources-unread',  # 2026-12-09, U1087: setbuild --from-sets.
     'setbuild-supplied-needs-unowned',
     'setbuild-unowned-key-missing',
     'smoke-test-failed',
@@ -260,6 +265,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'swipe-serve-unavailable',  # 2026-12-01, U993: the loopback port was taken.
     'swipe-store-unusable',  # 2026-12-01, U985: the swipe answers store.
     'sync-artifacts-unusable',
+    'sync-leftovers-unusable',  # 2026-12-09, U1088: the leftovers log of marked playlists.
     'sync-mark-record-unusable',
     'sync-marks-blocked',
     'sync-pair-account-lagging',  # 2026-11-06, U226: a pair held while its account window lags.

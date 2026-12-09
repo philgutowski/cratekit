@@ -92,6 +92,18 @@ it in an `acquire-refused` warning. Raised by a worker as `jobs.Declined`.
 
 *Avoid:* calling it a failure, or reading `settled` as all landed.
 
+### Leftover
+A track a marked sync playlist was settled without (U1088): refused for good by
+the pass's own download (a declined track, or any refusal the policy made
+permanent), or asked about in a review question still open. It no longer holds
+its playlist from being marked, and it is an entry in the leftovers log,
+`sync_leftovers.json`, which `crate sync leftovers` lists. A refusal waiting
+mends, or a track missing with no refusal and no question, is no leftover: it
+still holds the playlist.
+
+*Avoid:* calling an outstanding track a leftover, or reading the log as every
+track the library lacks.
+
 ### Searcher
 The injected component that asks the record catalogues for a track's genre,
 `tagging/searchers.py`, which reads Discogs in `tagging/discogs.py` and the
@@ -465,6 +477,17 @@ once through `intake.playlist`. Not allowed for hearts, label, set or Cratekit
 tree playlists, folders or smart playlists.
 
 *Avoid:* an export or an intake, which go one way.
+
+### Pairing playlist
+One of the two private account playlists `crate setbuild --from-sets` keeps for
+an anchor in the account's `Pairings` folder (U1087): the close one, named for
+the anchor's title, holding the anchor and every track played one position
+from it in a set, and the related one, holding the tracks played two away and
+the anchor's release. Recorded in setbuild's own record, never the outbound
+ledger's set map, so sync queues it like a playlist a person made. Add only.
+
+*Avoid:* a playlist pair, which `sync pair` keeps with rekordbox; a set
+playlist, which `export set` makes of one set and sync leaves out.
 
 ### On hold
 An account track a custom playlist twin was made without; `crate sync pair` names

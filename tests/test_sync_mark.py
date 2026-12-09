@@ -514,17 +514,19 @@ def test_an_intake_file_of_no_pass_is_a_gated_plan_of_nothing(slim, monkeypatch)
     assert _took(slim, account) == []
 
 
-def test_a_track_the_pass_offered_for_review_holds_its_playlist_back(slim, monkeypatch):
-    """A track no manifest row stood for (``102`` held in another version): why reports are read."""
+def test_a_track_the_pass_offered_for_review_settles_as_asked_while_it_is_open(slim, monkeypatch):
+    """A track no manifest row stood for (``102`` held in another version): why reports are read.
+    Its question is open, so it no longer holds the playlist (U1088): it is counted asked."""
     music = Path(slim.library.root) / slim.library.music_dir
     (music / "Artist 102 - Title 102 (Someone Remix).flac").write_bytes(b"")
     _fake, name, account, xml = _landed(slim, monkeypatch, "101", "201")
     manifest = Path(slim.paths.download_staging) / missing_cli.LISTS_DIR / f"{name}.manifest.json"
     assert '"102"' not in manifest.read_text(encoding="utf-8"), "the offered track was listed"
     done = exited(_answered(xml))
-    assert _took(slim, account) == ["pl-b"]
-    assert _skip(done, "pl-a") == ("skip", "rows-outstanding")
-    assert [row["id"] for row in _by_id(done)["pl-a"]["outstanding"]] == ["102"]
+    assert _took(slim, account) == ["pl-a", "pl-b"]
+    item = _by_id(done)["pl-a"]
+    assert (item["action"], item["landed"], item["asked"]) == ("marked", 1, 1)
+    assert [row["id"] for row in item["leftovers"]] == ["102"]
 
 
 def test_the_pass_is_decided_without_its_manifest(slim, monkeypatch):

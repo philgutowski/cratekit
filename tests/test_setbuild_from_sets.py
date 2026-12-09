@@ -1,0 +1,669 @@
+"""U1087: ``crate setbuild --from-sets`` reads what DJs played around an anchor.
+
+The two sources are read from hand written fixture pages (``tests/fixtures/
+setbuild_sets``, whose README says they are not recorded), the catalogue and
+the account are faked, and the verb runs through the real dispatcher. A live
+run is attended.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from cratekit.cli import registry
+from cratekit.core import config, tags
+from cratekit.core.exit_codes import ExitCode
+from cratekit.label import catalogue
+from cratekit.label.catalogue import AccountPlaylist
+from cratekit.modules.outbound import ledger
+from cratekit.setbuilder import (
+    from_sets,
+    mixesdb,
+    pairing_record,
+    pairings,
+    set79,
+    tracklists,
+)
+from cratekit.setbuilder.tracklists import Played, PlayedSet
+from cratekit.sync import playlists as sync_playlists
+from cratekit.tagging.catalogues import Fetched
+from tests import outbound_fakes
+from tests._containers import synth_container
+from tests.cli_drive import drive, drive_human
+from tests.label_fakes import FakeCatalogue, catalogue_factory
+from tests.test_intake_missing_search import Hit
+from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
+from tests.test_outbound_workers import _asked
+from tests.test_outbound_workers import bind as bind_account
+from tests.test_setbuilder_cli import configured as configured  # noqa: PLC0414 - fixture
+from tests.test_setbuilder_cli import library as library  # noqa: PLC0414 - fixture
+from tests.test_setbuilder_cli import place as place  # noqa: PLC0414 - fixture
+from tests.test_setbuilder_cli import silence as silence  # noqa: PLC0414 - fixture
+
+FIXTURES = Path(__file__).parent / "fixtures" / "setbuild_sets"
+GATE = "setbuild.from_sets.confirm"
+ANCHOR = ("Rowan Vale", "Night Garden")
+LABEL = "Rowan Vale - Night Garden"
+
+
+def page(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def site() -> dict[str, str]:
+    """Every fixture page by the address its reader asks for."""
+    return {
+        set79.search_url(*ANCHOR): page("set79_search.html"),
+        set79.SITE + "/track/rowan-vale-night-garden": page("set79_track.html"),
+        set79.SITE + "/set/kestrel-live-at-harbour-2025": page("set79_set_a.html"),
+        set79.SITE + "/set/heron-b2b-wren-2025": page("set79_set_b.html"),
+        mixesdb.search_url(*ANCHOR): page("mixesdb_search.json"),
+        mixesdb.page_url("2025-09-20 - Sable @ Pier Stage, Open Air"): page("mixesdb_page.json"),
+    }
+
+
+def getter(pages: dict[str, str], asked: list[str] | None = None):
+    def get(url: str) -> str:
+        if asked is not None:
+            asked.append(url)
+        if url not in pages:
+            raise tracklists.Unreachable(f"{url} did not answer (HTTP 503)")
+        return pages[url]
+
+    return get
+
+
+def is_anchor(entry: Played) -> bool:
+    return pairings.is_anchor(entry, *ANCHOR)
+
+
+def read_all(pages: dict[str, str]) -> tuple[tracklists.SourceRead, ...]:
+    anchor = from_sets.Anchor(*ANCHOR, owned=False)
+    return tracklists.read_sources(*ANCHOR, getter(pages), from_sets.readers(anchor))
+
+
+def one(artist: str, title: str) -> Played:
+    return Played(artist, title)
+
+
+def played_set(url: str, *tracks: Played, source: str = tracklists.SET79) -> PlayedSet:
+    return PlayedSet(source, "DJ", url, "", url, tuple(tracks))
+
+
+ANCHORED = one(*ANCHOR)
+
+
+# ── the readers, over the fixture pages ─────────────────────────────────────
+
+
+def test_set79_reads_the_search_the_track_page_and_each_set_in_order():
+    sets = set79.read(*ANCHOR, getter(site()), matches=is_anchor)
+    assert [s.url.rsplit("/", 1)[1] for s in sets] == [
+        "kestrel-live-at-harbour-2025", "heron-b2b-wren-2025"
+    ]
+    first = sets[0]
+    assert (first.dj, first.title, first.date) == ("Kestrel", "Kestrel - Live at Harbour",
+                                                   "2025-06-14")
+    assert [t.display for t in first.tracks] == [
+        "Linden - First Light", "Moss Arc - Tidewater (Extended Mix)", "Rowan Vale - Night Garden",
+        "Fennel - Copper Sky", "ID - ID", "Ash Field - Late Bloom",
+    ]
+    assert [t.identified for t in first.tracks] == [True, True, True, True, False, True]
+
+
+def test_set79_follows_only_the_anchors_track_link_and_the_sets_block():
+    asked: list[str] = []
+    set79.read(*ANCHOR, getter(site(), asked), matches=is_anchor)
+    assert not any("morning-garden" in url or "unrelated" in url for url in asked), asked
+
+
+def test_mixesdb_reads_the_tracklist_section_its_date_and_dj():
+    (mix,) = mixesdb.read(*ANCHOR, getter(site()))
+    assert (mix.source, mix.dj, mix.date) == (tracklists.MIXESDB, "Sable", "2025-09-20")
+    assert mix.url.endswith("title=2025-09-20+-+Sable+%40+Pier+Stage%2C+Open+Air")
+    # Times, labels and wiki links gone; a note line and the comments' list are not tracks.
+    assert [t.display for t in mix.tracks] == [
+        "Linden - First Light", "Quill - Paper Moon", "?", "Moss Arc - Tidewater",
+        "Rowan Vale - Night Garden",
+    ]
+    assert mix.tracks[2].identified is False
+
+
+@pytest.mark.parametrize("line", ["ID - ID", "?", "Unknown - Unknown", "Someone - ?",
+                                  "id - Something", "No separator here"])
+def test_an_unknown_entry_is_unidentified(line):
+    assert tracklists.played(line).identified is False
+
+
+# ── the engine ──────────────────────────────────────────────────────────────
+
+
+def test_the_fixture_run_names_every_set_its_position_and_its_neighbours():
+    answers = read_all(site())
+    assert [a.failure for a in answers] == ["", ""]
+    found = pairings.found_in((s for a in answers for s in a.sets), *ANCHOR)
+    assert [(f.played.dj, f.position) for f in found] == [
+        ("Kestrel", 3), ("Heron b2b Wren", 1), ("Sable", 5)
+    ]
+    near = {f.played.dj: [(n.offset, n.entry.display) for n in f.near] for f in found}
+    assert near["Kestrel"] == [
+        (-2, "Linden - First Light"), (-1, "Moss Arc - Tidewater (Extended Mix)"),
+        (1, "Fennel - Copper Sky"), (2, "ID - ID"),
+    ]
+    # First and last: only the neighbours that exist.
+    assert near["Heron b2b Wren"] == [(1, "Fennel - Copper Sky"), (2, "Quill - Paper Moon")]
+    assert near["Sable"] == [(-2, "?"), (-1, "Moss Arc - Tidewater")]
+
+
+def test_the_ranking_merges_across_sets_and_leaves_the_unidentified_out():
+    answers = read_all(site())
+    found = pairings.found_in((s for a in answers for s in a.sets), *ANCHOR)
+    ranked = pairings.ranked(found)
+    assert [(n.display, n.sets, n.nearest, n.version) for n in ranked] == [
+        ("Fennel - Copper Sky", 2, 1, ""),
+        ("Moss Arc - Tidewater", 2, 1, "Extended Mix"),
+        ("Linden - First Light", 1, 2, ""),
+        ("Quill - Paper Moon", 1, 2, ""),
+    ]
+    assert ranked[1].sources == (tracklists.SET79, tracklists.MIXESDB)
+
+
+def test_three_sets_rank_above_one_and_a_tie_goes_to_the_nearer():
+    sets = [
+        played_set("a", one("A", "Thrice"), ANCHORED, one("B", "Once Far")),
+        played_set("b", one("A", "Thrice"), one("X", "Filler"), ANCHORED),
+        played_set("c", ANCHORED, one("C", "Once Near"), one("A", "Thrice")),
+    ]
+    ranked = pairings.ranked(pairings.found_in(sets, *ANCHOR))
+    order = [n.display for n in ranked]
+    assert order[0] == "A - Thrice"
+    assert order.index("C - Once Near") < order.index("X - Filler")
+    assert order.index("B - Once Far") < order.index("X - Filler")
+
+
+def test_one_away_anywhere_is_close_only():
+    sets = [
+        played_set("a", one("A", "Both"), ANCHORED),
+        played_set("b", ANCHORED, one("X", "Gap"), one("A", "Both")),
+    ]
+    close, related = pairings.split(pairings.ranked(pairings.found_in(sets, *ANCHOR)))
+    assert [n.display for n in close] == ["A - Both", "X - Gap"]
+    assert related == ()
+
+
+def test_a_set_that_never_names_the_anchor_is_not_one_of_its_sets():
+    assert pairings.found_in([played_set("a", one("A", "B"), one("C", "D"))], *ANCHOR) == ()
+
+
+# ── failures are named, never zero sets ─────────────────────────────────────
+
+
+def test_a_source_that_cannot_be_reached_is_named_and_the_other_still_shows():
+    pages = {url: text for url, text in site().items() if "set79" not in url}
+    answers = read_all(pages)
+    by = {a.source: a for a in answers}
+    assert by[tracklists.SET79].failure == tracklists.UNREACHABLE
+    assert "HTTP 503" in by[tracklists.SET79].why
+    assert len(by[tracklists.MIXESDB].sets) == 1
+
+
+@pytest.mark.parametrize("name, broken", [
+    ("set79_track.html", "<html><body><p>a new design</p></body></html>"),
+    ("set79_set_a.html", "<html><body><h1>Kestrel</h1></body></html>"),
+    ("mixesdb_page.json", json.dumps({"parse": {"title": "x", "wikitext": "no headings"}})),
+    ("mixesdb_search.json", "<html>not json</html>"),
+])
+def test_a_page_whose_layout_no_longer_parses_is_named_never_read_as_no_sets(name, broken):
+    pages = site()
+    for url, text in list(pages.items()):
+        if text == page(name):
+            pages[url] = broken
+    answers = read_all(pages)
+    failed = [a for a in answers if a.failure]
+    assert [a.failure for a in failed] == [tracklists.LAYOUT]
+    assert failed[0].sets == ()
+
+
+def test_a_cached_page_is_not_fetched_again_and_an_old_one_is(tmp_path):
+    clock = [1000.0]
+    fetched: list[str] = []
+    waits: list[int] = []
+
+    def fetch(url):
+        fetched.append(url)
+        return Fetched(text=f"page {url}", status=200)
+
+    cache = tracklists.PageCache(tmp_path / "cache.json", now=lambda: clock[0])
+    get = tracklists.cached_get(fetch, lambda: waits.append(1), cache)
+    assert get("u") == "page u"
+    assert get("u") == "page u"
+    assert fetched == ["u"] and waits == [1]
+    again = tracklists.cached_get(fetch, lambda: waits.append(1),
+                                  tracklists.PageCache(tmp_path / "cache.json", now=lambda: clock[0]))
+    assert again("u") == "page u" and fetched == ["u"], "a second run read from the cache"
+    clock[0] += tracklists.CACHE_DAYS * 86400 + 1
+    assert again("u") == "page u" and fetched == ["u", "u"]
+
+
+def test_an_unanswered_fetch_is_unreachable_and_not_cached(tmp_path):
+    cache = tracklists.PageCache(tmp_path / "cache.json")
+    get = tracklists.cached_get(lambda url: Fetched(note="HTTP 403"), lambda: None, cache)
+    with pytest.raises(tracklists.Unreachable, match="HTTP 403"):
+        get("u")
+    assert cache.get("u") is None
+
+
+# ── the verb, through the dispatcher ────────────────────────────────────────
+
+SEARCHES = {
+    ("Rowan Vale", "Night Garden Extended Mix"): [],
+    ("Rowan Vale", "Night Garden"): [Hit("t-anchor", "Rowan Vale", "Night Garden")],
+    ("Fennel", "Copper Sky Extended Mix"): [
+        Hit("t-fennel-ext", "Fennel", "Copper Sky", version="Extended Mix")
+    ],
+    ("Fennel", "Copper Sky"): [Hit("t-fennel", "Fennel", "Copper Sky")],
+    ("Moss Arc", "Tidewater Extended Mix"): [
+        Hit("t-moss-ext", "Moss Arc", "Tidewater", version="Extended Mix")
+    ],
+    ("Linden", "First Light Extended Mix"): [],
+    ("Linden", "First Light"): [Hit("t-linden", "Linden", "First Light")],
+    ("Quill", "Paper Moon Extended Mix"): [],
+    ("Quill", "Paper Moon"): [],
+}
+
+
+class Row:
+    """A catalogue row carrying its album, as the provider's track does."""
+
+    def __init__(self, track_id: str, artist: str, name: str, album: str) -> None:
+        self.id = track_id
+        self.name = name
+        self.artist = {"name": artist}
+        self.isrc = ""
+        self.album = {"id": album, "name": "Garden EP"}
+
+
+@pytest.fixture
+def world(installed, monkeypatch):
+    """The fixture sites, a catalogue that can search and list a release, and an account."""
+    searches = dict(SEARCHES)
+    searches[("Rowan Vale", "Night Garden")] = [
+        Row("t-anchor", "Rowan Vale", "Night Garden", "rel-1")
+    ]
+    fake = FakeCatalogue(searches=searches)
+    fake.releases = {"rel-1": (
+        [Row("t-anchor", "Rowan Vale", "Night Garden", "rel-1"),
+         Row("t-mate", "Rowan Vale", "Day Garden", "rel-1")], "2025",
+    )}
+    monkeypatch.setattr(catalogue, "resolve", catalogue_factory(fake))
+    held = outbound_fakes.FakeAccount()
+    bind_account(monkeypatch, held)
+    pages = site()
+    monkeypatch.setattr(from_sets, "page_getter", lambda cfg: getter(pages))
+    return SimpleNamespace(cfg=installed, catalogue=fake, account=held, pages=pages)
+
+
+def own(cfg, artist: str, title: str, tmp_path: Path, key: str | None = None) -> Path:
+    """One tagged file in the library, so the match calls the track owned."""
+    folder = Path(cfg.library.root) / cfg.library.music_dir
+    path = folder / f"{artist} - {title}.flac"
+    path.write_bytes(synth_container(tmp_path, ".flac").read_bytes())
+    assert tags.write_tags(path, {"title": title, "artist": artist, "initialkey": key})
+    return path
+
+
+ARGV = ["setbuild", "--from-sets", "--unowned", LABEL]
+
+
+def two_acts(option: str = "apply") -> tuple[int, dict]:
+    refused = _asked(ARGV)
+    assert refused["cause"]["detail"]["gate"] == GATE
+    run_id = refused["run_id"]
+    code, decided = drive(["run", "decide", run_id, GATE, option, "--actor", "a-person"])
+    assert code == int(ExitCode.OK), decided
+    return drive(["--run", run_id, *ARGV])
+
+
+def test_the_gate_shows_the_sets_the_ranking_and_both_playlists(world, tmp_path):
+    own(world.cfg, "Fennel", "Copper Sky", tmp_path)
+    refused = _asked(ARGV)
+    plan = refused["cause"]["detail"]
+    assert plan["gate"] == GATE
+    assert world.account.created == [], "nothing is written before the gate"
+    shown = json.dumps(refused)
+    for said in ("Kestrel", "Heron b2b Wren", "Sable", "Fennel - Copper Sky (2 set(s), owned)",
+                 "Quill - Paper Moon (1 set(s), missing)"):
+        assert said in shown, said
+
+
+def test_apply_makes_both_playlists_in_the_pairings_folder(world):
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    account = world.account
+    assert account.created == ["Night Garden", "Night Garden related"]
+    close_id, related_id = "pl-1", "pl-2"
+    # The anchor first, then the close neighbours, the Extended Mix where it exists.
+    assert account.playlists[close_id] == ["t-anchor", "t-fennel-ext", "t-moss-ext"]
+    # Two away, the original where no Extended Mix exists, and the release's other track.
+    assert account.playlists[related_id] == ["t-linden", "t-mate"]
+    (folder,) = account.folder_names
+    assert account.folder_names[folder] == pairing_record.FOLDER
+    assert account.placed == {close_id: folder, related_id: folder}
+    assert account.private == {close_id, related_id}
+    left = done["data"]["totals"]["left_out"]
+    assert [x["track"] for x in left] == ["Quill - Paper Moon"], "named on the gate and left out"
+
+
+def test_the_terminal_report_lists_every_set_then_the_ranking(world):
+    refused = _asked(ARGV)
+    run_id = refused["run_id"]
+    drive(["run", "decide", run_id, GATE, "apply", "--actor", "a-person"])
+    code, said = drive_human(["--run", run_id, *ARGV])
+    assert code == int(ExitCode.OK), said
+    sets_at, ranked_at = said.index("Played around"), said.index("Ranked:")
+    assert sets_at < said.index("Kestrel, Kestrel - Live at Harbour") < ranked_at
+    assert "+2  ID - ID (unidentified)" in said
+    assert "Fennel - Copper Sky: 2 set(s), nearest 1, missing, close" in said[ranked_at:]
+    assert "left out of the playlists: Quill - Paper Moon" in said
+
+
+def test_plain_setbuild_prints_no_pairing_report(configured, place):
+    anchor = place("Alder", "Anchor Work", "08A", 124, energy=6)
+    code, said = drive_human(["setbuild", str(anchor)])
+    assert code == int(ExitCode.OK), said
+    assert "Played around" not in said and "Ranked:" not in said
+
+
+def test_sync_queues_a_pairings_playlist_and_excludes_none(world, monkeypatch):
+    two_acts()
+    cfg = config.load()
+    made = pairing_record.playlist_ids(cfg)
+    assert len(made) == 2
+    assert not made & ledger.set_playlist_ids(cfg), "never recorded as a set playlist"
+    handed: dict = {}
+
+    class Stop(Exception):
+        pass
+
+    def plan(store, cfg_, found, *, handler_key, **kept):
+        handed.update(kept)
+        raise Stop
+
+    from cratekit.sync import cli as sync_cli
+
+    monkeypatch.setattr(sync_playlists, "plan", plan)
+    with pytest.raises(Stop):
+        sync_cli._plan_playlists(SimpleNamespace(handler_key="intake.playlist"), None)
+    assert set(handed) == {"label_built", "set_built", "paired", "mirrored"}
+    for playlist_id in made:
+        listed = AccountPlaylist(playlist_id=playlist_id, name="Night Garden", tracks=3)
+        assert sync_playlists.exclusion(
+            listed, recorded=set(), in_flight=set(), **handed
+        ) is None
+
+
+def test_a_rerun_reuses_both_and_never_puts_back_a_track_taken_off(world):
+    two_acts()
+    account = world.account
+    account.playlists["pl-1"].remove("t-fennel-ext")
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    assert account.created == ["Night Garden", "Night Garden related"]
+    assert "t-fennel-ext" not in account.playlists["pl-1"]
+    totals = again["data"]["totals"]["playlists"]
+    assert totals["close"]["action"] == from_sets.REUSE and totals["close"]["add"] == []
+    assert totals["close"]["taken_off"] == 1
+
+
+def test_an_aborted_gate_writes_nothing_on_the_account(world):
+    code, done = two_acts("abort")
+    assert code == int(ExitCode.OK), done
+    assert world.account.created == [] and world.account.chunks == []
+    assert not config.state_path("setbuild_pairings", config.load()).exists()
+
+
+def test_no_set_found_refuses_saying_both_sources_were_read(world):
+    # The search answers, and lists only another track.
+    world.pages[set79.search_url(*ANCHOR)] = page("set79_search.html").replace(
+        '<a href="/track/rowan-vale-night-garden">Rowan Vale - Night Garden</a>', ""
+    )
+    world.pages[mixesdb.search_url(*ANCHOR)] = json.dumps({"query": {"search": []}})
+    code, document = drive(ARGV)
+    assert document["cause"]["reason"] == "setbuild-no-sets", document
+    assert world.account.created == []
+
+
+def test_every_source_unread_refuses_naming_each(world):
+    world.pages.clear()
+    code, document = drive(ARGV)
+    assert document["cause"]["reason"] == "setbuild-sources-unread", document
+    assert "set79" in document["cause"]["message"] and "mixesdb" in document["cause"]["message"]
+
+
+def test_one_source_unreachable_is_a_warning_beside_the_others_sets(world):
+    for url in [u for u in world.pages if "set79" in u]:
+        del world.pages[url]
+    refused = _asked(ARGV)
+    assert "Sable" in json.dumps(refused)
+    code, done = two_acts()
+    assert [w["code"] for w in done["warnings"]] == ["setbuild-source-unread"]
+
+
+def test_an_unowned_anchor_needs_no_key_and_a_ranking_flag_is_refused(world):
+    code, document = drive([*ARGV, "--key", "8A"])
+    assert code == int(ExitCode.PRECONDITION), document
+    assert document["cause"]["reason"] == "setbuild-from-sets-flag-unused"
+
+
+def test_the_entry_writes_the_account_behind_one_gate_and_is_not_destructive():
+    entry = registry.entry("setbuild")
+    assert entry.destructive is False
+    assert [gate.name for gate in entry.gates] == [GATE]
+
+
+def test_an_owned_anchor_named_or_by_path_reads_the_same_sets(world, tmp_path):
+    path = own(world.cfg, *ANCHOR, tmp_path, key="8A")
+    for anchor in (["--named", LABEL], [str(path)]):
+        refused = _asked(["setbuild", "--from-sets", *anchor])
+        totals = refused["cause"]["detail"]
+        assert totals["gate"] == GATE
+        said = json.dumps(refused)
+        assert "Kestrel" in said and "Sable" in said, anchor
+
+
+def test_a_named_version_is_asked_for_as_named_never_as_the_extended_mix(world):
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "Copper Sky</span>", "Copper Sky (Dub)</span>"
+    )
+    world.catalogue.searches[("Fennel", "Copper Sky Dub")] = [
+        Hit("t-fennel-dub", "Fennel", "Copper Sky", version="Dub")
+    ]
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    assert "t-fennel-dub" in world.account.playlists["pl-1"]
+    assert "t-fennel-ext" not in world.account.playlists["pl-1"]
+
+
+def test_a_track_on_one_playlist_never_joins_the_other_on_a_rerun(world):
+    """Review round one: Linden two away first, then one away in a later set."""
+    two_acts()
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "<li><span class=\"artist\">Rowan Vale",
+        "<li>Linden - First Light</li>\n  <li><span class=\"artist\">Rowan Vale",
+    )
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    close, related = world.account.playlists["pl-1"], world.account.playlists["pl-2"]
+    assert "t-linden" in related and "t-linden" not in close
+    assert not set(close) & set(related)
+
+
+def test_the_bpm_refusal_names_the_flag_a_person_types(world):
+    code, document = drive([*ARGV, "--bpm", "124", "--vox-threshold", "3"])
+    said = json.dumps(document["cause"])
+    assert "--bpm" in said and "--vox-threshold" in said
+    assert "tempo," not in said and "vox_threshold" not in said
+
+
+def test_a_mixesdb_hit_that_is_no_mix_is_passed_over_and_more_hits_are_read(world):
+    artist_page = "Rowan Vale (artist)"
+    first = json.loads(page("mixesdb_search.json"))
+    first["query"]["search"] = [{"title": artist_page}]
+    first["continue"] = {"sroffset": 50, "continue": "-||"}
+    world.pages[mixesdb.search_url(*ANCHOR)] = json.dumps(first)
+    world.pages[mixesdb.search_url(*ANCHOR, 50)] = page("mixesdb_search.json")
+    world.pages[mixesdb.page_url(artist_page)] = json.dumps(
+        {"parse": {"title": artist_page, "wikitext": "An artist.\n# a list that is no tracklist"}}
+    )
+    answers = read_all(world.pages)
+    (mix,) = [a for a in answers if a.source == tracklists.MIXESDB]
+    assert mix.failure == "" and [s.dj for s in mix.sets] == ["Sable"]
+
+
+def test_a_search_past_its_page_bound_is_named_not_cut_short():
+    def get(url: str) -> str:
+        return json.dumps({"query": {"search": [{"title": url}]}, "continue": {"sroffset": 50}})
+
+    with pytest.raises(tracklists.LayoutChanged, match="cannot all be read"):
+        mixesdb.searched(*ANCHOR, get)
+
+
+def test_two_pairings_folders_refuse_and_write_nothing(world):
+    world.account.create_folder(pairing_record.FOLDER)
+    world.account.create_folder(pairing_record.FOLDER)
+    code, document = drive(ARGV)
+    assert document["cause"]["reason"] == "setbuild-pairings-folder-ambiguous", document
+    assert world.account.created == []
+
+
+def test_a_damaged_pairing_record_refuses_rather_than_making_the_playlists_again(world):
+    path = config.state_path("setbuild_pairings", config.load())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not json", encoding="utf-8")
+    code, document = drive(ARGV)
+    assert document["cause"]["reason"] == "setbuild-pairings-unusable", document
+    assert world.account.created == []
+
+
+def test_a_rerun_onto_a_taken_playlist_warns_the_new_tracks_will_not_download(world, monkeypatch):
+    two_acts()
+    world.account.playlists["pl-1"].remove("t-moss-ext")
+    world.catalogue.searches[("Moss Arc", "Tidewater Extended Mix")] = [
+        Hit("t-moss-new", "Moss Arc", "Tidewater", version="Extended Mix")
+    ]
+    monkeypatch.setattr(sync_playlists, "taken_ids", lambda cfg: frozenset({"pl-1"}))
+    code, again = two_acts()
+    assert [w["code"] for w in again["warnings"]] == ["setbuild-pairings-taken"]
+
+
+def _rerun_with_linden_one_away(world) -> dict:
+    two_acts()
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "<li><span class=\"artist\">Rowan Vale",
+        "<li>Linden - First Light</li>\n  <li><span class=\"artist\">Rowan Vale",
+    )
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    return again
+
+
+def test_a_rerun_reports_each_track_on_the_playlist_that_holds_it(world):
+    """Review round two: the report reads the plan, never this run's ranking."""
+    again = _rerun_with_linden_one_away(world)
+    item = next(i for i in again["data"]["items"] if i["track"] == "Linden - First Light")
+    assert (item["nearest"], item["playlist"]) == (1, "related")
+
+
+def test_a_track_taken_off_by_hand_is_reported_on_neither_playlist(world):
+    two_acts()
+    world.account.playlists["pl-2"].remove("t-linden")
+    code, again = two_acts()
+    item = next(i for i in again["data"]["items"] if i["track"] == "Linden - First Light")
+    assert item["playlist"] == from_sets.NOWHERE
+
+
+def test_a_release_track_played_one_away_is_close_only(world):
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "Fennel</span> - <span class=\"title\">Copper Sky", "Rowan Vale</span> - <span class=\"title\">Day Garden"
+    )
+    world.catalogue.searches[("Rowan Vale", "Day Garden Extended Mix")] = []
+    world.catalogue.searches[("Rowan Vale", "Day Garden")] = [
+        Row("t-mate", "Rowan Vale", "Day Garden", "rel-1")
+    ]
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    assert "t-mate" in world.account.playlists["pl-1"]
+    assert "t-mate" not in world.account.playlists["pl-2"]
+
+
+def test_a_close_track_later_heard_only_two_away_stays_close_only(world):
+    two_acts()
+    for name, url in (("set79_set_a.html", "/set/kestrel-live-at-harbour-2025"),
+                      ("set79_set_b.html", "/set/heron-b2b-wren-2025")):
+        world.pages[set79.SITE + url] = page(name).replace(
+            "<li><span class=\"artist\">Fennel", "<li>Spacer - Gap</li>\n  <li><span class=\"artist\">Fennel"
+        )
+    world.catalogue.searches[("Spacer", "Gap Extended Mix")] = []
+    world.catalogue.searches[("Spacer", "Gap")] = []
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    assert "t-fennel-ext" in world.account.playlists["pl-1"]
+    assert "t-fennel-ext" not in world.account.playlists["pl-2"]
+
+
+def test_a_track_refused_on_related_may_still_be_asked_for_on_close(world):
+    world.account.unaddable.add("t-linden")
+    two_acts()
+    world.account.unaddable.clear()
+    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
+        "<li><span class=\"artist\">Rowan Vale",
+        "<li>Linden - First Light</li>\n  <li><span class=\"artist\">Rowan Vale",
+    )
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    assert "t-linden" in world.account.playlists["pl-1"]
+
+
+def test_two_sets_two_away_outrank_one_set_one_away():
+    sets = [
+        played_set("a", one("A", "Twice Far"), one("X", "Filler"), ANCHORED),
+        played_set("b", ANCHORED, one("Y", "Filler Two"), one("A", "Twice Far")),
+        played_set("c", one("C", "Once Near"), ANCHORED),
+    ]
+    order = [n.display for n in pairings.ranked(pairings.found_in(sets, *ANCHOR))]
+    assert order.index("A - Twice Far") < order.index("C - Once Near")
+
+
+def test_an_unidentified_entry_with_the_anchors_title_is_never_the_anchor():
+    unknown = tracklists.played("? - Night Garden")
+    assert not unknown.identified
+    sets = [played_set("a", one("A", "Before"), unknown, one("B", "After"))]
+    assert pairings.found_in(sets, *ANCHOR) == ()
+
+
+def test_a_track_the_provider_refused_is_not_asked_for_again_on_a_rerun(world):
+    world.account.unaddable.add("t-linden")
+    two_acts()
+    held = [pid for pid, members in world.account.playlists.items() if "t-linden" in members]
+    assert held == []
+    world.account.unaddable.clear()
+    code, again = two_acts()
+    assert code == int(ExitCode.OK), again
+    assert all("t-linden" not in members for members in world.account.playlists.values())
+    totals = again["data"]["totals"]["playlists"]
+    assert totals["close"]["refused"] + totals["related"]["refused"] == 1
+
+
+def test_a_music_folder_that_is_not_there_refuses_rather_than_calling_all_missing(world):
+    music = Path(world.cfg.library.root) / world.cfg.library.music_dir
+    for child in music.iterdir():
+        child.unlink()
+    music.rmdir()
+    code, out = drive(ARGV)
+    assert code != int(ExitCode.OK), out
+    assert out["cause"]["reason"] == "library-root-absent", out
+    assert world.account.created == []

@@ -226,6 +226,7 @@ KEBAB_LITERALS = {
         'refused-by-policy',  # 2026-11-11, R-1499: a pass beside another download.
         'sync-land-download-refused',
         'sync-land-intake-left-open',
+        'sync-land-leftovers',  # 2026-12-09, U1088: the tracks a pass left behind.
         'sync-land-tail-unrecorded',  # 2026-11-11, R-1499: a tail record not kept.
         # 2026-12-03, U974: the vocal gate's three left with the gate.
     ],
