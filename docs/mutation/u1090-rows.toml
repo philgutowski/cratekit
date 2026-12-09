@@ -1,0 +1,256 @@
+name = "u1090"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_change_requires"
+description = "rehearsal_required: a plan holding a change no longer requires a rehearsal"
+file = "src/cratekit/intake/rehearsal_rule.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_verdict.py", "tests/test_intake_land_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_owned_hearts_native.py"]
+old = '''    if classified.changes:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "R2_threshold_boundary"
+description = "rehearsal_required: a plan of exactly the threshold requires a rehearsal (>= for >)"
+file = "src/cratekit/intake/rehearsal_rule.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''    if classified.items > most:'''
+new = '''    if classified.items >= most:'''
+
+[[rows]]
+id = "R3_unproven_requires"
+description = "rehearsal_required: a verb with no proven apply is read as proven"
+file = "src/cratekit/intake/rehearsal_rule.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_verdict.py", "tests/test_intake_land_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_owned_hearts_native.py"]
+old = '''    if proven is None:
+        reasons.append('''
+new = '''    if False:
+        reasons.append('''
+
+[[rows]]
+id = "R4_fingerprint_changed"
+description = "rehearsal_required: write code changed since the proof no longer requires a rehearsal"
+file = "src/cratekit/intake/rehearsal_rule.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_verdict.py", "tests/test_intake_land_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_owned_hearts_native.py"]
+old = '''    elif proven.get("fingerprint") != now:'''
+new = '''    elif False:'''
+
+[[rows]]
+id = "R5_fingerprint_folder"
+description = "fingerprint: a named folder hashes only its name, not the files under it"
+file = "src/cratekit/intake/rehearsal_rule.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''        files = sorted(found.rglob("*.py")) if found.is_dir() else [found]'''
+new = '''        files = [found]'''
+
+[[rows]]
+id = "R6_threshold_setting"
+description = "threshold: the setting is ignored for a ceiling no plan reaches"
+file = "src/cratekit/intake/rehearsal_rule.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''    return int(cfg.gates.rehearsal_threshold)'''
+new = '''    return 10**9'''
+
+[[rows]]
+id = "R7_proven_verb"
+description = "last_proven: a record of another verb proves this one"
+file = "src/cratekit/intake/rehearsal_rule.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''body.get("verb") != verb or'''
+new = '''False or'''
+
+[[rows]]
+id = "C1_pink_held"
+description = "classify: Pink on a row already held is not counted a change"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''                if str(item.target) in held
+'''
+new = '''                if False
+'''
+
+[[rows]]
+id = "C2_pink_owned"
+description = "classify: Pink on an owned heart is not counted a change"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_verdict.py", "tests/test_intake_land_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_owned_hearts_native.py"]
+old = '''            changed.extend(f"the owned row {one} takes the Pink colour" for one in hearts.colour)'''
+new = '''            pass'''
+
+[[rows]]
+id = "C3_month_among"
+description = "classify: a month made among existing months is not counted a change"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_verdict.py", "tests/test_intake_land_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_owned_hearts_native.py"]
+old = '''        if hearts.present:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "C4_present_add"
+description = "classify: a row already held joining a playlist is not counted"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''            held[str(row.target)] = row.content_id
+            adds += 1
+'''
+new = '''            held[str(row.target)] = row.content_id
+'''
+
+[[rows]]
+id = "G1_gate_refusal"
+description = "assert_rehearsed: an apply the rule requires a rehearsal for is never refused"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_verdict.py", "tests/test_intake_land_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_owned_hearts_native.py"]
+old = '''    raise land_native.refuse_unrehearsed(gate, _cut(verdict), requirement, actor=actor)'''
+new = '''    return verdict'''
+
+[[rows]]
+id = "G2_other_code"
+description = "assert_rehearsed: a matching rehearsal of other write code stands for today's"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''        if verdict.get("fingerprint") == requirement.fingerprint:
+            return verdict'''
+new = '''        if True:
+            return verdict'''
+
+[[rows]]
+id = "G3_live_mark"
+description = "write(): the live apply's handle is never marked adds only"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''        with landing.batch_lock(planned.batch), rb_writer.adds_only(
+            db, needed.classified.adds_only
+        ):'''
+new = '''        with landing.batch_lock(planned.batch), rb_writer.adds_only(
+            db, False
+        ):'''
+
+[[rows]]
+id = "G4_copy_mark"
+description = "_rehearse_in: the rehearsal copy's handle is never marked adds only"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''            with landing.batch_lock(planned.batch), rb_writer.adds_only(db, adds_only):'''
+new = '''            with landing.batch_lock(planned.batch), rb_writer.adds_only(db, False):'''
+
+[[rows]]
+id = "G5_prove_verdict"
+description = "prove: a live apply over no rehearsal records the verb as proven"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''    if verdict["verdict"] not in land_native.REHEARSED:
+        return
+    if verdict.get("fingerprint")'''
+new = '''    if False:
+        return
+    if verdict.get("fingerprint")'''
+
+[[rows]]
+id = "G6_skipped_when_required"
+description = "rehearsal_verdict: skipped is given even when a rehearsal is required"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_verdict.py", "tests/test_intake_land_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_owned_hearts_native.py"]
+old = '''        if requirement is not None and not requirement.required:'''
+new = '''        if requirement is not None:'''
+
+[[rows]]
+id = "G7_if_required_skip"
+description = "_skipped_rehearsal: a plan that requires a rehearsal is answered skipped too"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''        if needed.required:
+            return None'''
+new = '''        if False:
+            return None'''
+
+[[rows]]
+id = "G8_app_skipped"
+description = "APP_MAY_APPLY: the app may not apply over skipped"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_verdict.py", "tests/test_app_gate_fixtures.py", "tests/test_rehearsal_rule.py"]
+old = '''frozenset({VERDICT_EQUAL, VERDICT_PATHS, VERDICT_SKIPPED})'''
+new = '''frozenset({VERDICT_EQUAL, VERDICT_PATHS})'''
+
+[[rows]]
+id = "W1_rewrite_existing"
+description = "adds_only_violations: a rewritten column of a row that existed passes"
+file = "src/cratekit/core/rb_adds_only.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''        rewritten = sorted(set(columns) - writer.BOOKKEEPING_COLUMNS)'''
+new = '''        rewritten = []'''
+
+[[rows]]
+id = "W2_delete_existing"
+description = "adds_only_violations: a delete of a row that existed passes"
+file = "src/cratekit/core/rb_adds_only.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''        if op == "delete":
+            violations.append('''
+new = '''        if False:
+            violations.append('''
+
+[[rows]]
+id = "W3_statements"
+description = "adds_only_violations: a direct writing statement passes"
+file = "src/cratekit/core/rb_adds_only.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''    for said in statements:
+'''
+new = '''    for said in ():
+'''
+
+[[rows]]
+id = "W4_flushed"
+description = "AddsOnly.before_flush: what a flush carried is not kept"
+file = "src/cratekit/core/rb_adds_only.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''                self.flushed.append((obj, "modify", columns))'''
+new = '''                pass'''
+
+[[rows]]
+id = "W5_commit_check"
+description = "commit_guarded: a handle marked adds only is not checked"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py"]
+old = '''            if mark is not None:
+                assert_adds_only('''
+new = '''            if False:
+                assert_adds_only('''
+
+[[rows]]
+id = "T1_if_required_flag"
+description = "tail.rehearse: the pass rehearses every landing, never asking --if-required"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_rehearsal.py", "tests/test_sync_land_rehearsal_native.py", "tests/test_sync_bandcamp.py", "tests/test_sync_bandcamp_native.py"]
+old = '''    argv = ["intake", "land", str(folder), *landing, REHEARSE_FLAG, IF_REQUIRED_FLAG]'''
+new = '''    argv = ["intake", "land", str(folder), *landing, REHEARSE_FLAG]'''
