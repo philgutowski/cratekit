@@ -424,7 +424,8 @@ def close_gaps(db: Any) -> dict[str, tuple[str, int, int]]:
     (a row added or marked here) is stamped again by the binding's commit with
     its own count, as every row the binding writes is. REFUSED, ROLLED BACK: a
     recorded playlist :func:`unplaceable` names, or a write the plan does not
-    explain. Returns what moved.
+    explain; on a handle marked adds only, a move of a row the run did not make
+    (R-2585). Returns what moved.
     """
     rb_writer = _writer()
     info = getattr(getattr(db, "session", None), "info", None)
@@ -449,6 +450,11 @@ def close_gaps(db: Any) -> dict[str, tuple[str, int, int]]:
     planned = contiguous_positions(rows)
     if not planned:
         return {}
+    # A HANDLE MARKED ADDS ONLY (U1092) RENUMBERS NO ROW IT DID NOT MAKE
+    # (R-2585): its plan went to its gate unrehearsed, counting no gap here.
+    mark = rb_writer.marked_adds_only(db)
+    if mark is not None:
+        rb_writer.assert_gap_closing_adds_only(db, mark, planned)
     marked = {key for key, _playlist, _number, live in rows if live is False}
     live_moves = {key: move for key, move in planned.items() if key not in marked}
     before = gap_reading(db, recorded)

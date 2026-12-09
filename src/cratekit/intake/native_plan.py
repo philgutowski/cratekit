@@ -256,7 +256,68 @@ def plan_rows(
         twins=tuple(one for one in twins if one.account_id in written_for),
         analyze_playlist_id=str(found.ID) if found is not None else "",
     )
+    planned = replace(planned, gaps=gap_closing(db, planned))
     return replace(planned, digest=digest_of(native.identity(planned)))
+
+
+def added_to(db: Any, plan: NativePlan) -> tuple[str, ...]:
+    """Every playlist already there that ``plan``'s commit may add a membership to (R-2585).
+
+    The batch playlist, recorded or found by name under the root as the write
+    finds it; Analyze when a row is added; All Favorites and every month already
+    present that a heart goes to; the set's playlist; each label year playlist.
+    An account playlist and a twin are always made, so they hold no row yet. A
+    WIDER NET COUNTS MORE, NEVER LESS: a playlist named here that the write then
+    leaves alone only asks a rehearsal it did not need.
+    """
+    found: list[str] = []
+    if plan.batch_playlist_id:
+        found.append(plan.batch_playlist_id)
+    else:
+        found.extend(_live_children(db, plan.root_id, plan.playlist))
+    if plan.to_add() and plan.analyze_playlist_id:
+        found.append(plan.analyze_playlist_id)
+    hearts = plan.favorites
+    if hearts is not None and not hearts.skipped and (hearts.items or hearts.owned):
+        if hearts.source_id:
+            found.append(hearts.source_id)
+        for month in hearts.months:
+            if month in hearts.present and hearts.folder_id:
+                found.extend(_live_children(db, hearts.folder_id, month))
+    if plan.set_playlist is not None and plan.set_playlist.playlist_id:
+        found.append(plan.set_playlist.playlist_id)
+    if plan.labels is not None:
+        found.extend(one.playlist_id for one in plan.labels.years if one.playlist_id)
+    return tuple(dict.fromkeys(str(one) for one in found if one))
+
+
+def _live_children(db: Any, parent_id: str, name: str) -> list[str]:
+    """The live plain playlists named ``name`` directly under ``parent_id``."""
+    return [
+        str(row.ID)
+        for row in list(db.get_playlist(Name=name))
+        if str(getattr(row, "ParentID", "") or "") == str(parent_id)
+        and not rb_writer.is_folder(row)
+        and not rb_writer.node_removed(row)
+    ]
+
+
+def gap_closing(db: Any, plan: NativePlan) -> tuple[tuple[str, str, int, int], ...]:
+    """Each membership already held that ``plan``'s commit would renumber, read from SQL (R-2585).
+
+    The guarded commit closes up every playlist a membership joined, 1 to N,
+    its marked rows at 0 (U958). A row the landing appends goes past every
+    row there, so what moves of the rows already held is what
+    :func:`rb_writer.contiguous_positions` moves of them alone. Each is
+    ``(playlist id, membership id, place now, place after)``, sorted.
+    """
+    wanted = added_to(db, plan)
+    if not wanted:
+        return ()
+    moved = rb_writer.contiguous_positions(rb_writer.membership_rows(db, wanted))
+    return tuple(
+        sorted((playlist, key, before, after) for key, (playlist, before, after) in moved.items())
+    )
 
 
 def _vox_plan(

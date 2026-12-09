@@ -1181,8 +1181,10 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
     tags and lookup words; a row already held joining a playlist; an owned
     heart joining All Favorites and its month. Changes: the Pink colour put on
     a row that existed before the run (a heart on a row already held, an owned
-    heart with no colour), and a month playlist made in a Favorites folder
-    that already holds months, which renumbers their order. A file whose target
+    heart with no colour), a month playlist made in a Favorites folder
+    that already holds months, which renumbers their order, and each row already
+    held in a playlist the landing adds to that the commit's closing up of its
+    gaps would move (R-2585, ``rows.gaps``). A file whose target
     is occupied is neither: the move asks again at the move and refuses it
     alone, never replacing what is there. Any other write the landing makes is
     to a row or playlist it made, and the guarded writer's adds only mark
@@ -1213,4 +1215,9 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
                 f"which renumbers their order"
                 for month in hearts.creates
             )
+    changed.extend(
+        f"the membership {key} already held in the playlist {playlist} moves from place "
+        f"{before} to {after}, as the commit closes that playlist's gaps"
+        for playlist, key, before, after in rows.gaps
+    )
     return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))

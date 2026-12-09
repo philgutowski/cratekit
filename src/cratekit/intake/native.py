@@ -443,6 +443,10 @@ class NativePlan:
     filing: tuple[Any, ...] | None = None
     #: The custom playlist twins written in the same commit (U149).
     twins: tuple[Any, ...] = ()
+    #: Each membership already held that the commit's closing up (U958) would
+    #: move, ``(playlist id, membership id, place now, place after)``, read from
+    #: SQL with the plan over every playlist there the landing adds to (R-2585).
+    gaps: tuple[tuple[str, str, int, int], ...] = ()
 
     def to_add(self) -> tuple[RowPlan, ...]:
         return tuple(row for row in self.rows if row.action == ADD)
@@ -600,6 +604,9 @@ def identity(plan: NativePlan) -> dict[str, Any]:
             },
         )
     analyze = {"analyze": plan.analyze_playlist_id} if plan.to_add() else {}
+    # THE GAPS ITS COMMIT CLOSES (R-2585), only when there are any.
+    if plan.gaps:
+        found["gaps"] = [list(one) for one in plan.gaps]
     filing = (
         {"filing": [one.identity() for one in plan.filing]} if plan.filing is not None else {}
     )
