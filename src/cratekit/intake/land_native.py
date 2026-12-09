@@ -857,9 +857,9 @@ def native_planner(
                 if recorded is not None:
                     batch_playlist_id, inbox_name = recorded
                 else:
-                    inbox_name = set_playlist.frozen_name(set_job) or set_playlist.playlist_name(
-                        words
-                    )
+                    inbox_name = set_playlist.name_found(
+                        set_job, words, lambda one: native.live_inbox_named(db, one, root_id)
+                    ) or set_playlist.playlist_name(words)
                     inbox_found_by_name = native.live_inbox_named(db, inbox_name, root_id)
                 leftovers = native.leftover_set_inbox(
                     cfg, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id

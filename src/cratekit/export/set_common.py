@@ -161,6 +161,7 @@ def _names_for_job(job) -> tuple[str, ...]:
 
     Its frozen name, then the source system's form on the posted day, then on
     the queued day (U136); never today, which a later backfill would miss (R-949).
+    Every day's form as made now, then every day's as made before U1091.
     """
     from cratekit.intake import set_playlist
 
@@ -175,7 +176,7 @@ def _names_for_job(job) -> tuple[str, ...]:
     except ValueError:
         landing = None
     posted, _warn = set_playlist.naming_day_for(job, landing=landing)
-    found.append(set_name(set_playlist.playlist_name(words, on=posted)))
-    if landing is not None and landing != posted:
-        found.append(set_name(set_playlist.playlist_name(words, on=landing)))
+    days = (posted,) if landing is None or landing == posted else (posted, landing)
+    for form in zip(*(set_playlist.playlist_names(words, on=day) for day in days)):
+        found.extend(map(set_name, form))
     return tuple(dict.fromkeys(name for name in found if name))

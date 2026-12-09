@@ -471,7 +471,7 @@ def test_the_landings_own_playlists_keep_nothing(land, monkeypatch):
         )
     }
     # The INBOX playlist, INBOX / Analyze and the custom playlist twin (U149).
-    assert held == {"Sunset Warmup 2026-10-03", native.ANALYZE, SUNSET}, held
+    assert held == {"Sunset Warmup oct 26", native.ANALYZE, SUNSET}, held
     ((folder,),) = _query(
         cfg,
         "SELECT f.Name FROM djmdPlaylist p JOIN djmdPlaylist f ON f.ID = p.ParentID "

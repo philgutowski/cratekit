@@ -1,0 +1,177 @@
+name = "u1091"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_month_index"
+description = "month_word: index the month words by the month itself, so every name takes the next month and December raises"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_intake_land_account_playlists.py", "tests/test_inbox_analyzed.py"]
+old = '''    return f"{MONTH_WORDS[day.month - 1]} {day.year % 100:02d}"'''
+new = '''    return f"{MONTH_WORDS[day.month % 12]} {day.year % 100:02d}"'''
+
+[[rows]]
+id = "M2_year_padding"
+description = "month_word: drop the zero padding, so 2005 reads jan 5"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_intake_land_account_playlists.py", "tests/test_inbox_analyzed.py"]
+old = '''    return f"{MONTH_WORDS[day.month - 1]} {day.year % 100:02d}"'''
+new = '''    return f"{MONTH_WORDS[day.month - 1]} {day.year % 100}"'''
+
+[[rows]]
+id = "M3_locale_month"
+description = "month_word: take the month from the locale with strftime, lower cased"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_intake_land_account_playlists.py", "tests/test_inbox_analyzed.py"]
+old = '''    return f"{MONTH_WORDS[day.month - 1]} {day.year % 100:02d}"'''
+new = '''    return f"{day.strftime('%b').lower()} {day.year % 100:02d}"'''
+
+[[rows]]
+id = "M4_upper_case"
+description = "month_word: capitalise the month, Dec 26"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_intake_land_account_playlists.py", "tests/test_inbox_analyzed.py"]
+old = '''    return f"{MONTH_WORDS[day.month - 1]} {day.year % 100:02d}"'''
+new = '''    return f"{MONTH_WORDS[day.month - 1].title()} {day.year % 100:02d}"'''
+
+[[rows]]
+id = "M5_inbox_name_iso"
+description = "dated: an account playlist's INBOX name ends in the ISO day again"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_intake_land_account_playlists.py", "tests/test_inbox_analyzed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_intake_land_twins.py"]
+old = '''    return f"{account_name} {month_word(day)}"'''
+new = '''    return f"{account_name} {day.isoformat()}"'''
+
+[[rows]]
+id = "M6_set_form_old"
+description = "set_playlist_form: a set playlist ends in the old M-YY month again"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_set_inspiration_playlist.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py", "tests/test_u135_set_inbox_join.py"]
+old = '''    return f"{set_day_word(day)} {dj} {name} {month_word(month)}"'''
+new = '''    return f"{set_day_word(day)} {dj} {name} {old_set_month_word(month)}"'''
+
+[[rows]]
+id = "M7_old_form_dropped"
+description = "playlist_names: the old form candidate is the new form, so no reader finds a playlist made before U1091"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_set_inspiration_playlist.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py", "tests/test_u135_set_inbox_join.py"]
+old = '''        batch_name.old_set_playlist_form(day, **form),'''
+new = '''        batch_name.set_playlist_form(day, **form),'''
+
+[[rows]]
+id = "M8_frozen_not_first"
+description = "name_found: a frozen name wins only when words are absent, so a set queued before U1091 is looked up afresh"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_set_inspiration_playlist.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py", "tests/test_u135_set_inbox_join.py"]
+old = '''    if frozen or words is None:'''
+new = '''    if words is None:'''
+
+[[rows]]
+id = "M9_held_ignored"
+description = "name_found: take the first candidate without asking held, so an old form playlist is never found"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_set_inspiration_playlist.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py", "tests/test_u135_set_inbox_join.py"]
+old = '''    return next((one for one in map(spell, playlist_names(words)) if held(one)), None)'''
+new = '''    return next((one for one in map(spell, playlist_names(words)) if True), None)'''
+
+[[rows]]
+id = "M10_spell_ignored"
+description = "name_found: ask held of the names unspelled, so a slash in a set name misses the ledger"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_set_inspiration_playlist.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py", "tests/test_u135_set_inbox_join.py"]
+old = '''    return next((one for one in map(spell, playlist_names(words)) if held(one)), None)'''
+new = '''    return next((one for one in playlist_names(words) if held(one)), None)'''
+
+[[rows]]
+id = "M11_lookup_new_only"
+description = "_names_for_job: try only the new form, so export set misses a set playlist made before U1091"
+file = "src/cratekit/export/set_common.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_set_inspiration_playlist.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py", "tests/test_u135_set_inbox_join.py"]
+old = '''    for form in zip(*(set_playlist.playlist_names(words, on=day) for day in days)):'''
+new = '''    for form in list(zip(*(set_playlist.playlist_names(words, on=day) for day in days)))[:1]:'''
+
+[[rows]]
+id = "M12_archive_held_never"
+description = "_plan_set_archive: the ledger is never asked of an unfrozen set's names, so its account archive is never planned"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_set_inspiration_playlist.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py", "tests/test_u135_set_inbox_join.py"]
+old = '''        set_job, words, lambda one: ledger.set_playlist(cfg, one) is not None,'''
+new = '''        set_job, words, lambda one: False,'''
+
+[[rows]]
+id = "M13_inbox_held_never"
+description = "set landing: a live INBOX playlist of an unfrozen set's name is never found, so a second is made beside it"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/test_set_inspiration_playlist.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py", "tests/test_u135_set_inbox_join.py"]
+old = '''                        set_job, words, lambda one: native.live_inbox_named(db, one, root_id)'''
+new = '''                        set_job, words, lambda one: False'''
+
+[[rows]]
+id = "M14_aging_front_always_wins"
+description = "intake_dating: a front date always outranks the month word, so 3_9_26_phil dec 26 landed today ages 275 days"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''        if opens is not None and opens >= month:'''
+new = '''        if opens is not None:'''
+
+[[rows]]
+id = "M18_aging_front_never_wins"
+description = "intake_dating: a front date never outranks the month word, so a set name ages from its set month"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''        if opens is not None and opens >= month:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M19_aging_front_without_word"
+description = "intake_dating: no front date without a month word, so 3_9_26_phil reads from the first date anywhere"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''    if opens is not None:
+        return opens, False'''
+new = '''    if False:
+        return opens, False'''
+
+[[rows]]
+id = "M15_aging_word_dropped"
+description = "intake_dating: no month word reading, so a new form INBOX name is undated or aged from the account's own date"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''    if worded is not None:
+        month = date('''
+new = '''    if False:
+        month = date('''
+
+[[rows]]
+id = "M16_aging_month_only_flag"
+description = "_grouping: drop the month only flag, so the report claims an exact age it cannot know"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''        month_only=intake_date is not None and month_only,'''
+new = '''        month_only=False,'''
+
+[[rows]]
+id = "M17_aging_case"
+description = "_MONTH_WORD_AT_END: match without case, so a name typed Lisa Mar 22 is dated"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/test_u1091_month_word.py", "tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''_MONTH_WORD_AT_END = re.compile(rf"(?:^|\s)({'|'.join(_MONTH_WORDS)}) (\d{{2}})(?: \d+)?$")'''
+new = '''_MONTH_WORD_AT_END = re.compile(rf"(?:^|\s)({'|'.join(_MONTH_WORDS)}) (\d{{2}})(?: \d+)?$", re.I)'''

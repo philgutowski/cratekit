@@ -209,16 +209,16 @@ def test_two_swept_playlists_land_as_two_playlist_rows_under_their_exact_names(
     folder = land._music(cfg, BATCH)
     assert sorted(p.name for p in folder.iterdir()) == ["One.flac", "Three.flac", "Two.flac"]
     assert _inbox(cfg, root_id) == {
-        "Sunset Warmup 2026-10-03": ["One", "Two"], "Deep Cuts 2026-10-03": ["Three", "Two"]
+        "Sunset Warmup oct 26": ["One", "Two"], "Deep Cuts oct 26": ["Three", "Two"]
     }
     assert [(item["playlist"], item["account"], item["count"]) for item in _written(acted)] == [
-        ("Sunset Warmup 2026-10-03", "pl-a", 2), ("Deep Cuts 2026-10-03", "pl-b", 2)
+        ("Sunset Warmup oct 26", "pl-a", 2), ("Deep Cuts oct 26", "pl-b", 2)
     ]
     assert acted["data"]["totals"]["memberships"] == 4
     assert len(land._query(cfg, "SELECT ID FROM djmdContent WHERE Title = 'Two'")) == 1
 
 
-def test_a_second_landing_of_one_playlist_the_next_week_takes_its_own_date(
+def test_a_second_landing_of_one_playlist_the_next_week_counts_within_its_month(
         native_library, silence, monkeypatch):
     cfg, root_id = native_library
     swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))})
@@ -230,10 +230,18 @@ def test_a_second_landing_of_one_playlist_the_next_week_takes_its_own_date(
     monkeypatch.setattr(batch_name, "today", lambda: date(2026, 10, 10))
     code, acted, _ = land._two_acts(_land(missing_cli.synced_name(run)))
     assert code == int(ExitCode.OK), acted
-    # Its own landing's date tells the two passes apart, so no `` 2`` is needed (U175).
+    # U1091: the month alone does not tell the two passes apart, so the second takes `` 2``.
     assert _inbox(cfg, root_id) == {
-        "Sunset Warmup 2026-10-03": ["One"], "Sunset Warmup 2026-10-10": ["Two"]
+        "Sunset Warmup oct 26": ["One"], "Sunset Warmup oct 26 2": ["Two"]
     }
+    # A landing in the next month needs no counter.
+    run = "2026-11-02T101500Z-ab12"
+    swept(cfg, {"pl-a": ("Sunset Warmup", ("Three",))}, run_id=run)
+    _stage(cfg, silence, "Three")
+    monkeypatch.setattr(batch_name, "today", lambda: date(2026, 11, 2))
+    code, acted, _ = land._two_acts(_land(missing_cli.synced_name(run)))
+    assert code == int(ExitCode.OK), acted
+    assert _inbox(cfg, root_id)["Sunset Warmup nov 26"] == ["Three"]
 
 
 def test_a_file_no_account_playlist_claimed_stays_in_the_batch_playlist(native_library, silence):
@@ -243,7 +251,7 @@ def test_a_file_no_account_playlist_claimed_stays_in_the_batch_playlist(native_l
     _staged(cfg, silence, "One", "Hearted")
     acted = _landed(cfg)
     batch = "2026-10-03 Tidal playlists and Favorites"
-    assert _inbox(cfg, root_id) == {batch: ["Hearted"], "Sunset Warmup 2026-10-03": ["One"]}
+    assert _inbox(cfg, root_id) == {batch: ["Hearted"], "Sunset Warmup oct 26": ["One"]}
     (warning,) = [w for w in acted["warnings"] if w["code"] == "rows-await-analysis"]
     # U166: the warning names the one playlist the visit selects, holding every row, not the two.
     assert f"the {land.DECLARED.intake.display} / {native.ANALYZE} playlist" in warning["message"]
@@ -265,7 +273,7 @@ def test_a_name_inbox_came_to_hold_after_the_plan_is_refused_and_nothing_is_writ
     swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))})
     _stage(cfg, silence, "One")
     # That name sits under INBOX, so only the engine's check stops a second playlist of it.
-    _made(cfg, root_id, "Sunset Warmup 2026-10-03")
+    _made(cfg, root_id, "Sunset Warmup oct 26")
     chosen = account_playlists.named
     monkeypatch.setattr(
         account_playlists, "named", lambda claimed, held, batch: chosen(claimed, (), batch=batch))
@@ -276,7 +284,7 @@ def test_a_name_inbox_came_to_hold_after_the_plan_is_refused_and_nothing_is_writ
     # Refused before the first move, so the landing can simply be run again.
     assert (Path(cfg.paths.download_staging) / "One.flac").is_file()
     assert land._query(cfg, "SELECT ID FROM djmdContent WHERE Title = 'One'") == []
-    assert list(_inbox(cfg, root_id)) == ["Sunset Warmup 2026-10-03"]
+    assert list(_inbox(cfg, root_id)) == ["Sunset Warmup oct 26"]
 
 
 # The record, and the rotation ageing what the landing wrote
@@ -289,13 +297,13 @@ def test_the_record_names_each_account_playlist_by_identifier(native_library, si
     landings = [r for r in session.records(cfg) if native.INBOX_PLAYLISTS_KEY in r.detail]
     (record,) = landings
     assert record.detail[native.INBOX_PLAYLISTS_KEY] == [
-        {"id": written["id"], "name": "Sunset Warmup 2026-10-03", "account": "pl-a", "pass": PASS}
+        {"id": written["id"], "name": "Sunset Warmup oct 26", "account": "pl-a", "pass": PASS}
     ]
     # Every row went into the account playlist, so no batch playlist was written.
     assert native.BATCH_PLAYLIST_KEY not in record.detail
     landed = rotate.landings(cfg).by_id[written["id"]]
     (planned,) = _plans(cfg, landed + timedelta(days=cfg.reports.intake_stale_days + 1))
-    (batch,) = [b for b in planned.moves if b.name == "Sunset Warmup 2026-10-03"]
+    (batch,) = [b for b in planned.moves if b.name == "Sunset Warmup oct 26"]
     assert batch.recognised_by == rotate.BY_RECORD
     assert batch.aged_from == rotate.AGED_FROM_RECORD
     assert batch.landed == landed
@@ -310,7 +318,7 @@ def test_a_pass_batch_and_its_dated_playlists_move_together_and_expire_together(
     _staged(cfg, silence, "One", "Two", "Loose")
     written = _written(_landed(cfg))[0]
     landed = rotate.landings(cfg).by_id[written["id"]]
-    pass_playlists = {BATCH, "Sunset Warmup 2026-10-03", "Deep Cuts 2026-10-03"}
+    pass_playlists = {BATCH, "Sunset Warmup oct 26", "Deep Cuts oct 26"}
     stale, expired = cfg.reports.intake_stale_days, cfg.reports.intake_expired_days
     # Every day from the landing to past expiry, the three are planned alike.
     days = [landed + timedelta(days=age) for age in range(0, expired + 2)]
@@ -331,12 +339,12 @@ def test_a_pass_batch_and_its_dated_playlists_move_together_and_expire_together(
 
 def test_the_gate_screen_names_each_playlist_as_the_bridge_does(native_library, silence):
     cfg, root_id = native_library
-    _made(cfg, root_id, "Sunset Warmup 2026-10-03")
+    _made(cfg, root_id, "Sunset Warmup oct 26")
     swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))})
     _staged(cfg, silence, "One", "Loose")
     shown = land_native._shown(_land())
     assert shown["account playlists"] == [
-        "Sunset Warmup 2026-10-03 2 (1 file(s)), the account's Sunset Warmup"
+        "Sunset Warmup oct 26 2 (1 file(s)), the account's Sunset Warmup"
     ]
     assert shown["batch playlist holds"] == "1 file(s) no account playlist claimed"
 
@@ -348,7 +356,7 @@ def test_an_undated_playlist_from_before_u175_is_left_as_it_is(native_library, s
     swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))})
     _stage(cfg, silence, "One")
     _landed(cfg)
-    assert _inbox(cfg, root_id) == {"Sunset Warmup": [], "Sunset Warmup 2026-10-03": ["One"]}
+    assert _inbox(cfg, root_id) == {"Sunset Warmup": [], "Sunset Warmup oct 26": ["One"]}
     assert land._query(cfg, "SELECT Name FROM djmdPlaylist WHERE ID = ?", before_id) == [
         ("Sunset Warmup",)
     ]
@@ -356,7 +364,7 @@ def test_an_undated_playlist_from_before_u175_is_left_as_it_is(native_library, s
 
 def test_a_playlist_the_rotation_removed_never_takes_a_new_landings_tracks(native_library, silence):
     cfg, root_id = native_library
-    gone_id = _made(cfg, root_id, "Sunset Warmup 2026-10-03")
+    gone_id = _made(cfg, root_id, "Sunset Warmup oct 26")
     # Soft removed, the way the rotation removes an expired batch.
     land._execute(cfg, f"UPDATE djmdPlaylist SET {rb_writer.SOFT_DELETE_COLUMN} = 1 WHERE ID = ?",
              gone_id)
@@ -364,7 +372,7 @@ def test_a_playlist_the_rotation_removed_never_takes_a_new_landings_tracks(nativ
     _stage(cfg, silence, "One")
     _landed(cfg)
     # A removed node holds no name, so the new live row takes it and the removed gains nothing.
-    assert _inbox(cfg, root_id) == {"Sunset Warmup 2026-10-03": ["One"]}
+    assert _inbox(cfg, root_id) == {"Sunset Warmup oct 26": ["One"]}
     assert land._members(cfg, gone_id) == []
 
 
@@ -389,8 +397,8 @@ def test_a_playlist_of_three_owned_and_two_new_lands_all_five_in_account_order(
     _staged(cfg, silence, "New1", "New2")
     acted = _landed(cfg)
     inbox = _inbox(cfg, root_id)
-    assert inbox["Sunset Warmup 2026-10-03"] == ["Held1", "New1", "Held2", "New2", "Held3"]
-    assert inbox["Deep Cuts 2026-10-03"] == ["New1", "Held1"]
+    assert inbox["Sunset Warmup oct 26"] == ["Held1", "New1", "Held2", "New2", "Held3"]
+    assert inbox["Deep Cuts oct 26"] == ["New1", "Held1"]
     # The owned rows are the library's own, never a second row for one file.
     assert len(land._query(cfg, "SELECT ID FROM djmdContent WHERE Title = 'Held1'")) == 1
     (written,) = [item for item in acted["data"]["items"] if item.get("account") == "pl-a"]
@@ -407,9 +415,9 @@ def test_an_owned_track_whose_row_cannot_be_found_by_path_is_warned(native_libra
     swept(cfg, {"pl-a": ("Sunset Warmup", ("Held1", "New1"))})
     _stage(cfg, silence, "New1")
     acted = _landed(cfg)
-    assert _inbox(cfg, root_id) == {"Sunset Warmup 2026-10-03": ["New1"]}
+    assert _inbox(cfg, root_id) == {"Sunset Warmup oct 26": ["New1"]}
     (warning,) = _left(acted)
-    assert "Sunset Warmup 2026-10-03 1. Probe - Held1" in warning["message"]
+    assert "Sunset Warmup oct 26 1. Probe - Held1" in warning["message"]
     assert account_playlists.NO_ROW in warning["message"]
 
 
@@ -430,8 +438,8 @@ def test_a_rerun_of_the_same_pass_adds_nothing_twice(native_library, silence, mo
     _stage(cfg, silence, "Late")
     later = _landed(cfg)
     inbox = _inbox(cfg, root_id)
-    assert inbox["Sunset Warmup 2026-10-03"] == ["Held1", "New1"]
-    assert inbox["Sunset Warmup 2026-10-03 2"] == ["Late"]
+    assert inbox["Sunset Warmup oct 26"] == ["Held1", "New1"]
+    assert inbox["Sunset Warmup oct 26 2"] == ["Late"]
     assert not _left(later)
 
 
@@ -444,14 +452,14 @@ def test_a_rerun_is_read_from_the_record_of_this_pass_alone(native_library, sile
     code, acted, refused = land._two_acts(_land())
     assert code == int(ExitCode.OK), acted
     assert refused["cause"]["detail"]["shown"]["account playlists"] == [
-        "Sunset Warmup 2026-10-03 (2 file(s), 1 already in the library), the account's Sunset Warmup"
+        "Sunset Warmup oct 26 (2 file(s), 1 already in the library), the account's Sunset Warmup"
     ]
     run = "2026-10-03T201500Z-ab78"
     swept(cfg, {"pl-a": ("Sunset Warmup", ("Held1", "New2"))}, run_id=run)
     _stage(cfg, silence, "New2")
     code, acted, _ = land._two_acts(_land(missing_cli.synced_name(run)))
     assert code == int(ExitCode.OK), acted
-    assert _inbox(cfg, root_id)["Sunset Warmup 2026-10-03 2"] == ["Held1", "New2"]
+    assert _inbox(cfg, root_id)["Sunset Warmup oct 26 2"] == ["Held1", "New2"]
 
 
 def test_another_owned_row_is_another_plan():
