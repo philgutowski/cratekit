@@ -1,0 +1,261 @@
+name = "u1088"
+pass_kind = "full"
+
+[[rows]]
+id = "L1_any_failure_settles"
+description = "settled_for_good: any failed or declined item with a cause settles, the policy's permanence unread"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''        and refused_for_good(item.cause)
+    )'''
+new = '''        and True
+    )'''
+
+[[rows]]
+id = "L2_failed_items_ignored"
+description = "settled_for_good: only a declined item settles, a FAILED one for good is passed over"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''        item.state in (jobs.ItemState.FAILED, jobs.ItemState.SKIPPED)
+        and item.cause is not None'''
+new = '''        item.state is jobs.ItemState.SKIPPED
+        and item.cause is not None'''
+
+[[rows]]
+id = "L3_older_download_speaks"
+description = "_refusals: every download speaks for a track, so an older refusal outranks a newer one that holds"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''            if item.item_id in said:
+                continue'''
+new = '''            if False:
+                continue'''
+
+[[rows]]
+id = "L4_any_pass_download"
+description = "_refusals: any pass's download settles this pass's tracks"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''            beside.pass_of(job) != name
+'''
+new = '''            beside.pass_of(job) is None
+'''
+
+[[rows]]
+id = "L5_other_library"
+description = "_refusals: another library's download settles this library's tracks"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''            or job.library_id != cfg.library.volume_id
+'''
+new = '''            or False
+'''
+
+[[rows]]
+id = "L6_cancelled_counts"
+description = "_refusals: a cancelled download's refusals settle tracks"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''            or job.state is jobs.JobState.CANCELLED
+'''
+new = '''            or False
+'''
+
+[[rows]]
+id = "L7_refusal_without_its_id"
+description = "_settle: a missing track settles as refused without its own id refused"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''                elif wanted.ref and wanted.ref in refused:'''
+new = '''                elif wanted.ref:'''
+
+[[rows]]
+id = "L8_questions_never_read"
+description = "_settle: a needs review track's question is never read back, so nothing settles as asked"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''        if found.state is not match.MatchState.NEEDS_REVIEW or items is None:
+            return found, None'''
+new = '''        if True:
+            return found, None'''
+
+[[rows]]
+id = "L9_answered_question_asked"
+description = "_settle: a question with any verdict still settles as asked"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''                    and held.verdict is None
+'''
+new = '''                    and True
+'''
+
+[[rows]]
+id = "L10_asked_without_id"
+description = "_settle: an asked track with no provider id is logged, an entry the reader refuses"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "maintainer"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''                    and wanted.ref
+                ):'''
+new = '''                    and True
+                ):'''
+
+[[rows]]
+id = "L11_log_entries_never_resolved"
+description = "_settle: the log's entries are never asked of the library, so a landed track stays"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''            if found.state in (match.MatchState.MATCHED, match.MatchState.SUPPRESSED):
+                gone.add(one.track_id)'''
+new = '''            if False:
+                gone.add(one.track_id)'''
+
+[[rows]]
+id = "L12_plan_reads_no_log"
+description = "plan_pass: the log is not read, so an unreadable one plans and nothing is pruned"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''    logged = tuple(leftovers.LeftoversLog(cfg).read().values())'''
+new = '''    logged = ()'''
+
+[[rows]]
+id = "L13_take_writes_no_entry"
+description = "apply_pass: a playlist is taken without its leftovers written"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''        log.settle({identity: left.get(identity, ())})'''
+new = '''        pass'''
+
+[[rows]]
+id = "L14_no_prune"
+description = "apply_pass: entries the library now settles are never dropped"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''        if planned.gone:
+            log.settle({}, found=planned.gone)'''
+new = '''        if False:
+            log.settle({}, found=planned.gone)'''
+
+[[rows]]
+id = "L15_digest_without_leftovers"
+description = "_payload: what is settled without its track is left out of the digest"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''    if left:
+        # WHAT IS SETTLED WITHOUT ITS TRACK IS PART OF THE ANSWER'''
+new = '''    if False:
+        # WHAT IS SETTLED WITHOUT ITS TRACK IS PART OF THE ANSWER'''
+
+[[rows]]
+id = "L16_found_kept"
+description = "LeftoversLog.settle: an entry whose track the library holds is kept"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''                and one.track_id not in gone
+'''
+new = '''                and True
+'''
+
+[[rows]]
+id = "L17_marked_not_replaced"
+description = "LeftoversLog.settle: a marked playlist's earlier entries are kept beside its new ones"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py", "tests/test_sync_unmark.py"]
+old = '''                if one.playlist_id not in marked
+'''
+new = '''                if True
+'''
+
+[[rows]]
+id = "L18_unmark_keeps"
+description = "LeftoversLog.drop_playlists: an unmarked playlist's entries stay"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''                key: one for key, one in entries.items() if one.playlist_id not in dropped'''
+new = '''                key: one for key, one in entries.items() if True'''
+
+[[rows]]
+id = "L19_kind_unchecked"
+description = "LeftoversLog._recognize: an entry of an unknown kind is read"
+file = "src/cratekit/sync/leftovers.py"
+surface = "maintainer"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''            if fields["kind"] not in KINDS:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "L20_library_unchecked"
+description = "LeftoversLog._recognize: another library's log is read as this one's"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''        if raw.get("library_id") != self.cfg.library.volume_id:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "L21_unmark_drops_nothing"
+description = "sync_unmark: a playlist let go keeps its leftovers"
+file = "src/cratekit/sync/unmark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''        if landed or released:
+            log.drop_playlists'''
+new = '''        if False:
+            log.drop_playlists'''
+
+[[rows]]
+id = "L22_answered_keep_listed"
+description = "sync_leftovers: a question answered keep since is still listed"
+file = "src/cratekit/sync/leftovers_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_sync_mark.py"]
+old = '''        if not (one.item_id and one.item_id in kept)
+'''
+new = '''        if True
+'''
+
+[[rows]]
+id = "L23_land_counts_no_question"
+description = "_missing: the open questions are not counted left behind"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py"]
+old = '''    _left_behind_count(report, int(summary.get("offered") or 0))'''
+new = '''    _left_behind_count(report, 0)'''
+
+[[rows]]
+id = "L24_land_warns_at_zero"
+description = "_left_behind_count: the warning is given at zero too"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land.py"]
+old = '''    if count:
+        report.warnings.append('''
+new = '''    if True:
+        report.warnings.append('''
+
+[[rows]]
+id = "L25_night_drops_count"
+description = "_pass_fields: the night record never carries the count"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py"]
+old = '''        "leftovers": leftovers if isinstance(leftovers, int) else None,'''
+new = '''        "leftovers": None,'''

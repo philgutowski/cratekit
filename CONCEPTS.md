@@ -92,6 +92,18 @@ it in an `acquire-refused` warning. Raised by a worker as `jobs.Declined`.
 
 *Avoid:* calling it a failure, or reading `settled` as all landed.
 
+### Leftover
+A track a marked sync playlist was settled without (U1088): refused for good by
+the pass's own download (a declined track, or any refusal the policy made
+permanent), or asked about in a review question still open. It no longer holds
+its playlist from being marked, and it is an entry in the leftovers log,
+`sync_leftovers.json`, which `crate sync leftovers` lists. A refusal waiting
+mends, or a track missing with no refusal and no question, is no leftover: it
+still holds the playlist.
+
+*Avoid:* calling an outstanding track a leftover, or reading the log as every
+track the library lacks.
+
 ### Searcher
 The injected component that asks the record catalogues for a track's genre,
 `tagging/searchers.py`, which reads Discogs in `tagging/discogs.py` and the

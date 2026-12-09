@@ -268,6 +268,29 @@ final class SyncSaidTests: XCTestCase {
         XCTAssertEqual(refused.body, "The sync stopped because rekordbox is open. Quit rekordbox, then sync again.")
     }
 
+    func testAPassThatLeftTracksBehindNamesTheCountInItsNotice() throws {
+        // U1088: the count is read off the summary, and said only above zero.
+        let result = try Self.read("sync_land_gate") { object in
+            var data = object["data"] as! [String: Any]
+            var summary = data["summary"] as! [String: Any]
+            summary["leftovers"] = 3
+            data["summary"] = summary
+            object["data"] = data
+        }
+        XCTAssertEqual(SyncEnding.leftovers(result), 3)
+        XCTAssertEqual(SyncEnding.leftovers(try Self.read("sync_land_gate")), 0)
+        let gate = SyncEnding(result)
+        var watch = SyncWatch()
+        _ = watch.read(try Self.glance(), sync: .idle)
+        let steps = watch.read(try Self.glance(), sync: SyncSeen(running: false, ended: 1, ending: gate, leftovers: 3))
+        guard case .notify(let notice)? = steps.first else { return XCTFail("\(steps)") }
+        XCTAssertTrue(notice.body.hasSuffix("3 tracks were left behind, refused for good or waiting on a question."), notice.body)
+        Self.assertPlain(notice.body)
+        XCTAssertEqual(SyncWatch.leftSaid(1), "1 track was left behind, refused for good or waiting on a question.")
+        XCTAssertNil(SyncWatch.leftSaid(0))
+        XCTAssertEqual(SyncWatch.notice(gate, leftovers: 0), SyncWatch.notice(gate))
+    }
+
     func testThePassesOwnLandingIsNotNotifiedTwiceAndItsAnswerClearsIt() throws {
         var watch = SyncWatch()
         _ = watch.read(try Self.glance(), sync: .idle)

@@ -969,6 +969,21 @@ STATE_FILES: tuple[StateFile, ...] = (
         fork_why="A lock names a process on this machine; the fork starts unlocked.",
     ),
     _library(
+        "sync_leftovers", "sync_leftovers.json", SnapshotRole.NEVER_RESTORED,
+        "U1088: each track a marked sync playlist was settled without, refused for good by the "
+        "download or waiting on a review question, and why, so nothing left behind goes unsaid. "
+        "NEVER_RESTORED, as the mark record it follows: a restore does not unmark a playlist.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Tracks of the first person's account playlists, left behind by their marks.",
+    ),
+    _library(
+        "sync_leftovers_lock", "sync_leftovers.lock", SnapshotRole.NEVER_RESTORED,
+        "Serializes the leftovers log so a mark and an unmark at once never drop each other's "
+        "entries. NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
+    ),
+    _library(
         "sync_unavailable_record", "sync_unavailable.json", SnapshotRole.NEVER_RESTORED,
         "U320: synced playlists ``sync removed`` found gone with ids answering not found, and "
         "which are retired, so a deleted one stops holding back removals. NEVER_RESTORED: it "
