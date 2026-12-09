@@ -540,13 +540,13 @@ def _way_on(hold: cli_jobs.Hold) -> str:
             "pass takes it: crate sync land"
         )
     elif _pair_job(job):
-        # U1090. Any landing route will do: the next sync pair finds each track
-        # it lands by its file's ISRC.
+        # U1090. Any crate landing will do: the next sync pair finds each track
+        # it landed by its file's ISRC, while the job stays open to say so.
         way = (
             "queued by crate sync pair, drive it with: crate "
             + " ".join(tail.argv_for(job))
-            + ", or land its tracks by any route, and the next crate sync pair "
-            "adds each to its playlist"
+            + ", or land its tracks with any crate landing and leave the job open "
+            "until the next crate sync pair, which adds each to its playlist"
         )
     else:
         way = "queued by hand, drive it with: crate " + " ".join(tail.argv_for(job))

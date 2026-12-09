@@ -272,11 +272,11 @@ class _Reader:
         return found
 
     @cached_property
-    def landed_rows(self) -> tuple[tuple[datetime | None, str], ...]:
+    def landed_made(self) -> tuple[tuple[datetime | None, str], ...]:
         """Every row a standing intake landing recorded making, with when it began (U1090).
 
         Read only when a track a pair's job queued is still lacking, so a plan
-        with none scans the log no further.
+        with none scans the log no further than its INBOX playlists' read.
         """
         records, _unread = session.scan_log(self.cfg)
         return landed_rows(records)
@@ -292,21 +292,20 @@ class _Reader:
         named = list(
             dict.fromkeys(
                 content_id
-                for began, content_id in self.landed_rows
+                for began, content_id in self.landed_made
                 if since is None or began is None or began >= since
             )
         )
         unread = [content_id for content_id in named if content_id not in self.landed_row_codes]
         if unread:
-            live = playlist_pair.live_rows(self.db, unread)
+            live = playlist_pair.content(self.db, unread)
             for content_id in unread:
-                held = live.get(content_id)
-                if held is None:
+                row = live.get(content_id)
+                if row is None:
                     self.landed_row_codes[content_id] = ""
                     continue
-                code, path = held
                 self.landed_row_codes[content_id] = (
-                    match.isrc_token(code) or file_identity(self.cfg, path)[0]
+                    match.isrc_token(row.isrc) or file_identity(self.cfg, row.path)[0]
                 )
         found: dict[str, list[str]] = {}
         for content_id in named:

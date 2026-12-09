@@ -24,6 +24,15 @@ old = '''        if remote_id not in found and codes.get(remote_id) and remote_i
 new = '''        if remote_id not in found and codes.get(remote_id)'''
 
 [[rows]]
+id = "M19_found_overwritten"
+description = "_owned: the step overwrites an earlier answer, so an ambiguous track joins on one landed row"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
+old = '''        if remote_id not in found and codes.get(remote_id) and remote_id in reader.queued_at'''
+new = '''        if codes.get(remote_id) and remote_id in reader.queued_at'''
+
+[[rows]]
 id = "M3_queued_at_latest"
 description = "queued_at: keep the latest job's moment, not the earliest"
 file = "src/cratekit/sync/pair_read.py"
@@ -65,30 +74,17 @@ description = "landed_since: read only the ISRC column, never the file, the colu
 file = "src/cratekit/sync/pair_read.py"
 surface = "user"
 tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
-old = '''                    match.isrc_token(code) or file_identity(self.cfg, path)[0]'''
-new = '''                    match.isrc_token(code)'''
+old = '''                    match.isrc_token(row.isrc) or file_identity(self.cfg, row.path)[0]'''
+new = '''                    match.isrc_token(row.isrc)'''
 
 [[rows]]
-id = "M8_removed_row_read"
-description = "landed_since: a row no longer live is read by its id as if it stood"
-file = "src/cratekit/sync/pair_read.py"
-surface = "user"
-tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
-old = '''                if held is None:
-                    self.landed_row_codes[content_id] = ""
-                    continue
-                code, path = held'''
-new = '''                code, path = held or ("", "")'''
-
-[[rows]]
-id = "M9_live_rows_soft_delete"
-description = "live_rows: a row rekordbox removed reads as live"
+id = "M9_content_soft_delete"
+description = "content: a row rekordbox removed reads as live, the read the step reuses"
 file = "src/cratekit/write/playlist_pair.py"
 surface = "user"
 tests = ["tests/test_sync_pair_landed_job.py", "tests/test_sync_pair.py"]
-old = '''                f"WHERE ID IN ({names}) "
-                f"AND COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"'''
-new = '''                f"WHERE ID IN ({names})"'''
+old = '''        f"WHERE c.ID IN :ids AND COALESCE(c.{rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"'''
+new = '''        f"WHERE c.ID IN :ids"'''
 
 [[rows]]
 id = "M10_cache_off"
@@ -220,3 +216,8 @@ old = '''        landed = reader.landed_anywhere
         for remote_id in rest:'''
 new = '''        landed = {}
         for remote_id in rest:'''
+
+[[dropped]]
+id = "M8_removed_row_read"
+description = "landed_since: drop the guard for a row the live read left out"
+reason = "the guard only keeps an absent row from raising; M9 measures what leaves the row out"

@@ -11,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import types
+from datetime import datetime, timezone
 
 import pytest
 
@@ -114,6 +115,20 @@ def test_two_landed_rows_carrying_the_code_stay_ambiguous(world, cfg, tmp_path):
     assert envelope["data"]["totals"]["queued_jobs"] == []
 
 
+def test_two_rows_carrying_the_code_in_their_column_stay_ambiguous_beside_a_landed_one(
+    world, cfg, tmp_path
+):
+    """The step answers only what the earlier steps left lacking, never an ambiguous track."""
+    w = _queued(world)
+    for content_id in ("6", "7"):
+        _sql(cfg.library.db_path, "UPDATE djmdContent SET ISRC = ? WHERE ID = ?", CODE, content_id)
+    _brought_in(cfg, tmp_path)
+    _landed(cfg, ("8",))
+    envelope = exited(sync([*VERB, ACCOUNT]))
+    assert w.held() == ["1"]
+    assert pair_cli.AMBIGUOUS in _codes(envelope)
+
+
 def test_a_track_never_landed_stays_awaiting_and_is_not_queued_again(world, cfg, tmp_path):
     w = _queued(world)
     # A landing since holds another row, none carrying t40's code.
@@ -182,18 +197,21 @@ def test_each_landed_row_is_read_once_per_plan(cfg, monkeypatch):
 
     def live(_db, ids):
         asked.append(tuple(sorted(ids)))
-        return {"8": ("", "eight.flac"), "9": ("USAAA2600009", "nine.flac")}
+        return {
+            "8": types.SimpleNamespace(isrc="", path="eight.flac"),
+            "9": types.SimpleNamespace(isrc="USAAA2600009", path="nine.flac"),
+        }
 
     def identity(_cfg, recorded):
         files.append(recorded)
         return (CODE, "") if recorded == "eight.flac" else ("", "")
 
-    monkeypatch.setattr(pair_read.playlist_pair, "live_rows", live)
+    monkeypatch.setattr(pair_read.playlist_pair, "content", live)
     monkeypatch.setattr(pair_read, "file_identity", identity)
-    since = pair_read.moment("2026-12-01T00:00:00+00:00")
-    later = pair_read.moment("2026-12-02T00:00:00+00:00")
+    since = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    later = datetime(2026, 12, 2, tzinfo=timezone.utc)
     reader = types.SimpleNamespace(
-        landed_rows=((later, "8"), (later, "9"), (later, "6"), (None, "8")),
+        landed_made=((later, "8"), (later, "9"), (later, "6"), (None, "8")),
         landed_row_codes={},
         db=None,
         cfg=cfg,
@@ -207,16 +225,16 @@ def test_each_landed_row_is_read_once_per_plan(cfg, monkeypatch):
 
 def test_a_row_landed_before_since_is_left_out_and_an_unread_start_kept():
     reader = types.SimpleNamespace(
-        landed_rows=(
-            (pair_read.moment("2026-11-30T00:00:00+00:00"), "7"),
+        landed_made=(
+            (datetime(2026, 11, 30, tzinfo=timezone.utc), "7"),
             (None, "8"),
-            (pair_read.moment("2026-12-01T00:00:00+00:00"), "9"),
+            (datetime(2026, 12, 1, tzinfo=timezone.utc), "9"),
         ),
         landed_row_codes={"7": "C7", "8": "C8", "9": "C9"},
         db=None,
         cfg=None,
     )
-    since = pair_read.moment("2026-12-01T00:00:00+00:00")
+    since = datetime(2026, 12, 1, tzinfo=timezone.utc)
     assert pair_read._Reader.landed_since(reader, since) == {"C8": ("8",), "C9": ("9",)}
     assert set(pair_read._Reader.landed_since(reader, None)) == {"C7", "C8", "C9"}
 
@@ -227,21 +245,27 @@ def test_landed_rows_reads_only_standing_intake_records():
             workflow=workflow, state=state, started=LONG_AGO, detail={native.LANDED_ROWS_KEY: landed}
         )
 
-    rows = {"rows": [{"content_id": "8"}, {"content_id": ""}, "torn", {}]}
+    def one(content_id):
+        return {"rows": [{"content_id": content_id}]}
+
+    intake = ingest.INTAKE_WORKFLOW
     records = (
-        record(ingest.INTAKE_WORKFLOW, session.SessionState.CLOSED, rows),
-        record(ingest.INTAKE_WORKFLOW, session.SessionState.COMMITTED_UNVERIFIED, {"rows": [{"content_id": "9"}]}),
-        record(ingest.INTAKE_WORKFLOW, session.SessionState.ABANDONED, {"rows": [{"content_id": "5"}]}),
-        record("other", session.SessionState.CLOSED, {"rows": [{"content_id": "4"}]}),
-        record(ingest.INTAKE_WORKFLOW, session.SessionState.CLOSED, ["not", "a", "mapping"]),
+        record(intake, session.SessionState.CLOSED, {"rows": [{"content_id": "8"}, {"content_id": ""}, "torn", {}]}),
+        record(intake, session.SessionState.COMMITTED_UNVERIFIED, one("9")),
+        record(intake, session.SessionState.AWAITING_IMPORT, one("10")),
+        record(intake, session.SessionState.ABANDONED, one("5")),
+        record(intake, session.SessionState.OPEN, one("3")),
+        record("other", session.SessionState.CLOSED, one("4")),
+        record(intake, session.SessionState.CLOSED, ["not", "a", "mapping"]),
     )
     found = pair_read.landed_rows(records)
-    assert [content_id for _began, content_id in found] == ["8", "9"]
-    assert found[0][0] == pair_read.moment(LONG_AGO)
+    assert [content_id for _began, content_id in found] == ["8", "9", "10"]
+    assert found[0][0] == datetime(2020, 1, 1, tzinfo=timezone.utc)
 
 
 def test_a_naive_moment_reads_as_utc_and_nonsense_as_none():
-    assert pair_read.moment("2026-12-03T00:00:00") == pair_read.moment("2026-12-03T00:00:00+00:00")
+    assert pair_read.moment("2026-12-03T00:00:00") == datetime(2026, 12, 3, tzinfo=timezone.utc)
+    assert pair_read.moment("2026-12-03T01:00:00+01:00") == datetime(2026, 12, 3, tzinfo=timezone.utc)
     assert pair_read.moment("") is None
     assert pair_read.moment(None) is None
 
@@ -261,9 +285,9 @@ def test_queued_at_is_the_earliest_job_holding_the_track():
         )
     )
     held = pair_read._Reader.queued_at.func(reader)
-    assert held["a"] == pair_read.moment("2026-12-01T00:00:00+00:00")
+    assert held["a"] == datetime(2026, 12, 1, tzinfo=timezone.utc)
     assert held["b"] is None
-    assert held["c"] == pair_read.moment("2026-12-03T00:00:00+00:00")
+    assert held["c"] == datetime(2026, 12, 3, tzinfo=timezone.utc)
 
 
 def test_the_left_open_line_for_a_pair_job_says_any_landing_route_will_do():
@@ -281,7 +305,7 @@ def test_the_left_open_line_for_a_pair_job_says_any_landing_route_will_do():
     hold = types.SimpleNamespace(job=job, same_tracks=(), tracks=2, age=lambda: "1 day old")
     said = sync_land._way_on(hold)
     assert "queued by crate sync pair" in said
-    assert "by any route" in said
+    assert "with any crate landing and leave the job open" in said
     assert "queued by hand" not in said
     by_hand = types.SimpleNamespace(
         job=dataclasses.replace(job, payload={"source": ACCOUNT}),
