@@ -1,0 +1,248 @@
+name = "u1087"
+pass_kind = "full"
+
+[[rows]]
+id = "F1_abort_writes"
+description = "from_sets: an aborted gate still writes the planned playlists"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if option != "apply" or not plan.writes:'''
+new = '''    if not plan.writes:'''
+
+[[rows]]
+id = "F2_taken_off_put_back"
+description = "decide: a track a person took off is added again on a rerun"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''        add=tuple(one for one in ids if one not in asked and one not in held),'''
+new = '''        add=tuple(one for one in ids if one not in held),'''
+
+[[rows]]
+id = "F3_refused_asked_again"
+description = "decide: a track the provider refused is asked for again on every rerun"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    asked = kept.added | kept.refused'''
+new = '''    asked = kept.added'''
+
+[[rows]]
+id = "F4_never_filed"
+description = "apply: a playlist just made is never put in the Pairings folder"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''        if made:
+            folder_id'''
+new = '''        if False:
+            folder_id'''
+
+[[rows]]
+id = "F5_added_unrecorded"
+description = "apply: the tracks an add put on a playlist are not recorded, so a removal is undone next run"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''                added=[x for x in chunk if x in held], refused'''
+new = '''                added=[], refused'''
+
+[[rows]]
+id = "F6_both_across_runs"
+description = "decide: a track the other playlist's record holds is added to this one too"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    ids = tuple(dict.fromkeys(one for one in wanted if one and one not in elsewhere))'''
+new = '''    ids = tuple(dict.fromkeys(one for one in wanted if one))'''
+
+[[rows]]
+id = "F7_no_extended_first"
+description = "matched: a neighbour with no named version is never asked for as the Extended Mix"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''        wanted_for(artist, title, version or EXTENDED, n)'''
+new = '''        wanted_for(artist, title, version, n)'''
+
+[[rows]]
+id = "F8_no_original_fallback"
+description = "matched: a neighbour with no Extended Mix is never asked for as the original"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if again:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "F9_absent_music_all_missing"
+description = "owned_states: a music folder that is not there reads as every neighbour missing"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if not music.is_dir():'''
+new = '''    if False:'''
+
+[[rows]]
+id = "F10_unread_read_as_none"
+description = "found_or_refuse: no set found beside an unread source is said as no sets at all"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if failed:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "F11_two_folders_pass"
+description = "plan_account: two Pairings folders on the account no longer refuse"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if folder.why:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "F12_owned_as_missing"
+description = "owned_states: a track the match owns is reported missing"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''        match.MatchState.MATCHED: OWNED,'''
+new = '''        match.MatchState.MATCHED: MISSING,'''
+
+[[rows]]
+id = "F13_taken_unsaid"
+description = "_taken_warnings: a reused playlist sync holds as taken is not warned about"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''        if one.action == REUSE and one.add and one.remote_id in taken:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "P1_edge_wraps"
+description = "found_in: a neighbour before the first track wraps to the set's end"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''            if 0 <= at + offset < len(tracks)'''
+new = '''            if at + offset < len(tracks)'''
+
+[[rows]]
+id = "P2_unidentified_ranked"
+description = "ranked: an unidentified entry is merged and ranked like a track"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''            if not entry.identified:
+                continue
+'''
+new = '''            pass
+'''
+
+[[rows]]
+id = "P3_rank_order"
+description = "ranked: the nearest position outranks the number of sets"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''        key=lambda n: (-n.sets, n.nearest, n.key),'''
+new = '''        key=lambda n: (n.nearest, -n.sets, n.key),'''
+
+[[rows]]
+id = "P4_split_two_away_close"
+description = "Neighbour.playlist: a track only ever two away goes in the close playlist"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''        return CLOSE if self.nearest == 1 else RELATED'''
+new = '''        return CLOSE if self.nearest <= 2 else RELATED'''
+
+[[rows]]
+id = "P5_counted_per_place"
+description = "ranked: one set playing a track twice near the anchor counts it as two sets"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''            if key not in counted:'''
+new = '''            if True:'''
+
+[[rows]]
+id = "P6_unidentified_anchor"
+description = "is_anchor: an unidentified entry can be taken for the anchor"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if not entry.identified:
+        return False
+    if setbuilder'''
+new = '''    if setbuilder'''
+
+[[rows]]
+id = "T1_half_unknown"
+description = "played: an entry unknown on one side only is identified"
+file = "src/cratekit/setbuilder/tracklists.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if _folded(artist) in UNKNOWN_WORDS or _folded(title) in UNKNOWN_WORDS:'''
+new = '''    if _folded(artist) in UNKNOWN_WORDS and _folded(title) in UNKNOWN_WORDS:'''
+
+[[rows]]
+id = "M1_no_mix_as_none"
+description = "mixesdb.read: hits none of which is a mix page read as no sets"
+file = "src/cratekit/setbuilder/mixesdb.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''    if pages and not found:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "T2_layout_as_none"
+description = "read_sources: a page whose layout changed is read as a source with no sets"
+file = "src/cratekit/setbuilder/tracklists.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''            answers.append(SourceRead(source, failure=LAYOUT, why=str(exc)))'''
+new = '''            answers.append(SourceRead(source))'''
+
+[[rows]]
+id = "R1_made_twice"
+description = "pairing_record.reserve: a recorded playlist is made again"
+file = "src/cratekit/setbuilder/pairing_record.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''        if entry is not None:
+            return entry["remote_id"], False
+'''
+new = '''        if False:
+            return entry["remote_id"], False
+'''
+
+[[rows]]
+id = "C1_flags_ignored"
+description = "setbuild cli: a ranking flag beside --from-sets is silently ignored"
+file = "src/cratekit/setbuilder/cli.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py", "tests/test_cli_contract.py"]
+old = '''    if unused:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "F14_placed_from_ranking"
+description = "Plan.placed: a track already on a playlist is reported on neither"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_cli_contract.py"]
+old = '''            if remote_id and (remote_id in one.held or remote_id in one.add):'''
+new = '''            if remote_id and remote_id in one.add:'''

@@ -207,6 +207,22 @@ MODULE_VERBS: tuple[Entry, ...] = (
         emits=frozenset({"plan"}), output_schema="plan/1",
         # Landed (U43). Its index cache is library state, not ``writes``, as
         # for ``analyze.calibrate`` (R-188), so the verb is not destructive.
+        #: The account only, and only with ``--from-sets`` (U1087): two private
+        #: pairing playlists are made and filled, add only, as ``export.set``'s.
+        writes=frozenset({"remote"}),
+        # The library and, for ``--from-sets`` alone, the account's credential.
+        doctor_checks=("library.mounted", "credential.provider"),
+        gates=(
+            GateSpec(
+                name="setbuild.from_sets.confirm", options=("apply", "abort"),
+                prompt=(
+                    "Make or add to this anchor's two pairing playlists in the Pairings "
+                    "folder on the streaming account?"
+                ),
+                # Explicit, as every account write is (R34).
+                explicit=True, digest_source="plan",
+            ),
+        ),
     ),
     Entry(
         name="master",

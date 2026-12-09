@@ -252,6 +252,11 @@ KEBAB_LITERALS = {
         'setbuild-anchor-not-indexed',
         'setbuild-anchor-outside-library',
         'setbuild-anchor-unknown',
+        'setbuild-from-sets-flag-unused',  # 2026-12-09, U1087
+        'setbuild-no-sets',  # 2026-12-09, U1087
+        'setbuild-pairings-folder-ambiguous',  # 2026-12-09, U1087
+        'setbuild-pairings-unusable',  # 2026-12-09, U1087
+        'setbuild-sources-unread',  # 2026-12-09, U1087
         'setbuild-supplied-needs-unowned',
         'setbuild-unowned-key-missing',
         'smoke-test-failed',
