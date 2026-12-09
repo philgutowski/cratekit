@@ -202,6 +202,8 @@ class _Firing:
             "land_name": None,
             "downloaded": None,
             "download_refused": [],
+            "leftovers": None,
+            "leftovers_log": None,
             "reason": None,
             "continue_pass": None,
             "next": None,
@@ -558,6 +560,7 @@ def _cause_of(code: int, envelope: Mapping[str, Any]) -> Cause:
 
 def _pass_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
     downloaded = summary.get("downloaded")
+    leftovers = summary.get("leftovers")
     # The landing's rehearsal verdict beside its gate (U964), ``failed`` included.
     rehearsed = summary.get("rehearsal")
     return {
@@ -574,6 +577,9 @@ def _pass_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
             for row in summary.get("download_refused") or ()
             if isinstance(row, dict)
         ],
+        # The tracks the pass left behind and the log that names them (U1088).
+        "leftovers": leftovers if isinstance(leftovers, int) else None,
+        "leftovers_log": summary.get("leftovers_log") or None,
     }
 
 
@@ -628,6 +634,10 @@ def _show_last(ctx: Context) -> Envelope:
         )
         rows.append({"key": "sync.night.download_refused", "title": "download refused",
                      "status": "info", "detail": refused, "remedy": None})
+    if record and record.get("leftovers"):
+        rows.append({"key": "sync.night.leftovers", "title": "left behind", "status": "info",
+                     "detail": f"{record['leftovers']} track(s), named by crate sync leftovers "
+                     f"once the pass is marked ({record.get('leftovers_log')})", "remedy": None})
     return ctx.envelope(
         data={"checks": rows, "summary": {"night": record}},
         outcome=Outcome.NO_OP,

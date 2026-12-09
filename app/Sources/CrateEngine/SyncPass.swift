@@ -150,6 +150,15 @@ public enum SyncEnding: Equatable, Sendable {
         envelope.cause?.detail["sync_land"]?["summary"] ?? envelope.data["summary"]
     }
 
+    /// How many tracks the pass left behind, `summary.leftovers` (U1088);
+    /// zero when it printed no envelope or no count.
+    public static func leftovers(_ result: VerbResult) -> Int {
+        guard case .envelope(let envelope, _, _) = result,
+              let count = summary(envelope)?["leftovers"]?.numberValue, count > 0
+        else { return 0 }
+        return Int(count)
+    }
+
     private static func reading(
         _ envelope: Envelope, status: Int32, stderr: String, last: String
     ) -> SyncEnding {
@@ -285,6 +294,7 @@ public final class SyncController: @unchecked Sendable {
     private let changed: @Sendable (SyncPhase) -> Void
     private var current = SyncPhase.idle
     private var started = 0
+    private var left = 0
 
     public init(run: @escaping Run, changed: @escaping @Sendable (SyncPhase) -> Void = { _ in }) {
         self.run = run
@@ -308,6 +318,13 @@ public final class SyncController: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return current
+    }
+
+    /// How many tracks the last pass to end left behind (U1088).
+    public var leftovers: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return left
     }
 
     /// How many passes this controller has started.
@@ -361,6 +378,7 @@ public final class SyncController: @unchecked Sendable {
         if case .running(let read) = current { progress = read } else { progress = SyncProgress() }
         let ending = SyncEnding(result, progress: progress)
         current = .ended(ending)
+        left = SyncEnding.leftovers(result)
         lock.unlock()
         changed(.ended(ending))
         return ending
