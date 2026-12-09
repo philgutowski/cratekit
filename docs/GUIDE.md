@@ -1598,8 +1598,9 @@ analyze adopt` after the visit. Neither is a warning.
   `totals.rehearsal.verdict` `skipped` with the reason and the counts. The
   pass's owned hearts alone, with nothing to land, are on the rule as their
   own verb (U1093): a membership in All Favorites or its month is an add, a
-  colour put on a row that existed and a month made beside All Favorites are
-  changes, `--rehearse` places them on a copy and records the digest, and
+  colour put on a row that existed, a month made beside All Favorites, and
+  each row already held whose place the commit's closing up of a gap moves
+  (R-2585) are changes, `--rehearse` places them on a copy and records the digest, and
   their gate reads `equal`, `none`, `skipped` or `differs-in-writes` as the
   landing's does.
 - An answer recorded as `app` (the menu bar app) applies only over `equal`,

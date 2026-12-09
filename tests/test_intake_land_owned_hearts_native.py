@@ -121,10 +121,11 @@ def test_an_owned_track_hearted_today_joins_all_favorites_and_its_month_with_not
     _mark_removed(cfg, source_id, row)
     assert _live(cfg, source_id) == []
     hearts.hearts_swept(cfg, {"Owned": NOV})
-    # Pink already and its month held: one membership, an add, so no rehearsal (U1093).
-    acted, again = _lands(verb=LAND)
-    assert again["cause"]["detail"]["shown"]["plan writes"] == {"adds": 1, "changes": 0}
-    assert again["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "skipped"
+    # One membership, an add; the removed row's place the commit closes up is a
+    # change (R-2585), so the rule rehearses it first (U1093).
+    acted, again = _lands(verb=LAND, rehearse=True)
+    assert again["cause"]["detail"]["shown"]["plan writes"] == {"adds": 1, "changes": 1}
+    assert again["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "equal"
     assert _live(cfg, source_id) == [row]
     assert hearts._favorites(cfg, folder_id)["2026-11"] == ["Owned"]
     assert acted["data"]["totals"]["hearts placed"] == 1, "the month already held it"
@@ -389,12 +390,15 @@ def test_if_required_rehearses_owned_hearts_alone_only_when_the_rule_requires(cf
     code, acted = _decided_as(asked, "session")
     assert code == int(ExitCode.OK), acted
     assert hearts._colour_of(cfg, "Owned") == PINK_ID
-    # Placed by hand from the month and hearted again: one membership, skipped.
+    # Taken out of All Favorites by hand and hearted again: the removed row's
+    # place the commit closes up is a change (R-2585), so it is rehearsed.
     _mark_removed(cfg, _source_id, row)
     hearts.hearts_swept(cfg, {"Owned": NOV})
-    code, skipped = drive([*LAND, "--rehearse", "--if-required"])
-    assert code == int(ExitCode.OK), skipped
-    assert skipped["data"]["totals"]["rehearsal"]["verdict"] == "skipped"
+    code, again = drive([*LAND, "--rehearse", "--if-required"])
+    assert code == int(ExitCode.OK), again
+    said = again["data"]["totals"]["rehearsal"]
+    assert (said["verdict"], said["adds"], said["changes"]) == ("rehearsed", 1, 1)
+    assert "as the commit closes that playlist's gaps" in said["changed"][0]
 
 
 def test_owned_hearts_classified_adds_only_whose_commit_rewrites_a_row_are_refused(
@@ -419,3 +423,41 @@ def test_owned_hearts_classified_adds_only_whose_commit_rewrites_a_row_are_refus
     assert refused["cause"]["reason"] == "adds-only-violated"
     assert hearts._favorites(cfg, folder_id) == {SOURCE: [], "2026-11": []}
     assert _query(cfg, "SELECT Commnt FROM djmdContent WHERE ID = ?", other) != [("rewritten",)]
+
+
+def test_owned_hearts_into_a_gapped_all_favorites_count_each_row_it_moves_and_rehearse(
+    cfg, silence
+):
+    folder_id, source_id = hearts._home(cfg)
+    _month(cfg, folder_id)
+    first, second = _owned(cfg, silence, "First"), _owned(cfg, silence, "Second")
+    _hold(cfg, source_id, first)
+    _hold(cfg, source_id, second)
+    # A gap: the rows already there at places 1 and 5.
+    _execute(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 5 WHERE PlaylistID = ? AND ContentID = ?",
+             source_id, second)
+    row = _owned(cfg, silence, "Owned")
+    _pink(cfg, row)
+    hearts.hearts_swept(cfg, {"Owned": NOV})
+    asked = _asked_owned()
+    shown = asked["cause"]["detail"]["shown"]
+    assert shown["plan writes"] == {"adds": 2, "changes": 1}
+    assert shown["rehearsal_verdict"]["verdict"] == "none"
+    code, refused = _decided_as(asked, "session")
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == "rehearsal-required"
+    assert "moves from place 5 to 2" in str(refused["cause"]["detail"])
+
+
+def test_a_favourite_colour_moved_by_person_is_a_change():
+    from types import SimpleNamespace
+
+    from cratekit.intake import land_native
+
+    shown = SimpleNamespace(
+        to_colour=(), moves=(("7", "3", "Blue"),), creates=(), adds=0,
+        home=SimpleNamespace(present={}),
+    )
+    classified = land_native.classify_owned(SimpleNamespace(placements=shown))
+    assert (classified.adds, classified.changes) == (0, 1)
+    assert classified.changed == ("the owned row 7 takes the colour Blue",)

@@ -1109,7 +1109,10 @@ OWNED_VERB = rehearsal_verbs.Verb(
 
 
 def _owned_plan(ctx, cfg: config.Config, *, declared, owned, empty: dict):
-    """The owned hearts planned on a read handle: ``(source, plan)``, or the envelope that ends the run.
+    """The owned hearts planned on a read handle: ``(source, plan, gaps)``, or the envelope that ends the run.
+
+    ``gaps`` are the memberships already held that the commit's closing up
+    would move (R-2585, :func:`owned_gaps`), read on the same handle.
 
     A library with no All Favorites, or two, is not a refusal: the pass ends
     NO_OP and says why; a pass whose hearts are all placed opens nothing to
@@ -1123,6 +1126,7 @@ def _owned_plan(ctx, cfg: config.Config, *, declared, owned, empty: dict):
     )
     try:
         first = backfill.plan_owned(cfg, db, source=source, rows=owned)
+        gaps = owned_gaps(db, first)
     except CratekitError as exc:
         if exc.cause.reason != placement.SOURCE_MISSING:
             raise
@@ -1142,12 +1146,34 @@ def _owned_plan(ctx, cfg: config.Config, *, declared, owned, empty: dict):
         rb_writer.close_db(db)
     if not first.writes:
         return ctx.envelope(data=empty, outcome=Outcome.NO_OP)
-    return source, first
+    return source, first, gaps
 
 
-def owned_requirement(cfg: config.Config, planned) -> rehearsal_rule.Requirement:
+def owned_gaps(db: Any, planned) -> tuple[tuple[str, str, int, int], ...]:
+    """Each membership already held that placing the owned hearts would move (R-2585).
+
+    The placement adds to All Favorites and to each month already there, and
+    the guarded commit closes up every playlist a membership joined, so a row
+    already held past a gap moves; read from SQL by the landing's own rule.
+    """
+    from cratekit.write import numbers  # noqa: PLC0415 - the landing's own rule, read at the plan
+
+    shown = getattr(planned, "placements", None)
+    if shown is None:
+        return ()
+    home = shown.home
+    wanted = [home.source_id] if any(one.into_source for one in shown.placements) else []
+    wanted.extend(
+        home.present[one.month]
+        for one in shown.placements
+        if one.into_month and one.month in home.present
+    )
+    return numbers.held_moves(db, wanted)
+
+
+def owned_requirement(cfg: config.Config, planned, gaps=()) -> rehearsal_rule.Requirement:
     """Whether the owned hearts' plan must be rehearsed before its apply (U1093)."""
-    return rehearsal_verbs.requirement(OWNED_VERB, classify_owned(planned), cfg)
+    return rehearsal_verbs.requirement(OWNED_VERB, classify_owned(planned, gaps), cfg)
 
 
 def _place_owned(
@@ -1168,10 +1194,17 @@ def _place_owned(
     first = _owned_plan(ctx, cfg, declared=declared, owned=owned, empty=empty)
     if not isinstance(first, tuple):
         return first
-    source, _planned = first
+    source = first[0]
+    # EACH PLAN WITH THE GAPS ITS COMMIT WOULD CLOSE, read on the handle it was planned on.
+    gapped: dict[int, tuple] = {}
+
+    def planned_on(db) -> backfill.BackfillPlan:
+        planned = backfill.plan_owned(cfg, db, source=source, rows=owned)
+        gapped[id(planned)] = owned_gaps(db, planned)
+        return planned
 
     def judged(planned: backfill.BackfillPlan) -> tuple[rehearsal_rule.Requirement, dict]:
-        needed = owned_requirement(cfg, planned)
+        needed = owned_requirement(cfg, planned, gapped.get(id(planned), ()))
         digest = backfill.payload(planned, cfg)["digest"]
         return needed, rehearsal_verbs.verdict(OWNED_VERB, digest, needed)
 
@@ -1201,7 +1234,7 @@ def _place_owned(
         return done
 
     payload, done = ask_then_write(
-        ctx, cfg, spec, plan=lambda db: backfill.plan_owned(cfg, db, source=source, rows=owned),
+        ctx, cfg, spec, plan=planned_on,
         payload=lambda planned: backfill.payload(planned, cfg), shown=shown,
         write=written,
     )
@@ -1233,9 +1266,9 @@ def rehearse_owned(
     first = _owned_plan(ctx, cfg, declared=declared, owned=owned, empty=empty)
     if not isinstance(first, tuple):
         return first
-    source, planned = first
+    source, planned, gaps = first
     payload = backfill.payload(planned, cfg)
-    needed = owned_requirement(cfg, planned)
+    needed = owned_requirement(cfg, planned, gaps)
     if if_required and not needed.required:
         said = rehearsal_verbs.skipped(payload["digest"], needed)
         return ctx.envelope(data={**payload, "totals": {**payload["totals"], "rehearsal": said}})
@@ -1317,13 +1350,15 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
     return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))
 
 
-def classify_owned(planned) -> rehearsal_rule.Classified:
+def classify_owned(planned, gaps: Iterable[tuple[str, str, int, int]] = ()) -> rehearsal_rule.Classified:
     """The owned hearts' plan split into adds and changes, as the landing reads its hearts (U1093).
 
     Adds: each membership in All Favorites or its month. Changes: a colour put
     on a row that existed before the run (Pink on an owned row with none, and a
     favourite colour moved by whose favourite it is), and a month playlist made
-    among the months already there, which renumbers their order.
+    among the months already there, which renumbers their order, and each
+    membership already held that the commit's closing up of a gap moves
+    (R-2585, ``gaps`` as :func:`owned_gaps` reads them).
     """
     shown = planned.placements
     changed = [f"the owned row {one} takes the Pink colour" for one in shown.to_colour]
@@ -1337,4 +1372,5 @@ def classify_owned(planned) -> rehearsal_rule.Classified:
             f"which renumbers their order"
             for month in shown.creates
         )
+    changed.extend(gap_changes(gaps))
     return rehearsal_rule.Classified(adds=shown.adds, changes=len(changed), changed=tuple(changed))
