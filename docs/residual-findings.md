@@ -4628,6 +4628,11 @@ rule requires a rehearsal), or the gap closing is declared order preserving
 and exempt in the rule, CLAUDE.md and the gate's words. It earns an issue as a
 write to existing rows the product reports as none (METHOD's board bar, b).
 
+**Closed 2026-12-09, R-2585 (issue #1441).** The plan reads each playlist
+there the landing adds to and counts every held row the closing up would move
+as a change, so the rule requires a rehearsal; under an adds only mark the
+writer refuses a closing up that moves a row the run did not make.
+
 ---
 
 ## R-2586. label sync --go lands with no rehearse step, so a native landing the rule requires a rehearsal for stops at its apply
