@@ -2171,8 +2171,8 @@ longer holds.
 ```bash
 crate sync favorites --export /path/to/collection-export.xml
 crate favorites backfill
-crate favorites add ROW_ID [--date YYYY-MM-DD]
-crate favorites add --rows FILE [--date YYYY-MM-DD]
+crate favorites add ROW_ID [--date YYYY-MM-DD] [--rehearse] [--if-required]
+crate favorites add --rows FILE [--date YYYY-MM-DD] [--rehearse] [--if-required]
 crate favorites refresh
 crate favorites split
 crate favorites order
@@ -2183,10 +2183,29 @@ crate favorites order
 | `sync favorites` | Hearts the library's favourites on the account. Add only; writes nothing locally. |
 | `intake playlist favorites` | Queues hearts the library does not own for acquisition. |
 | `favorites backfill` | Puts every owned heart into All Favorites and its month playlist, coloured Pink when uncoloured. Adds only. |
-| `favorites add` | Makes the row named by id, or the rows listed one per line in `--rows FILE`, favourites as a landed heart is: All Favorites, the month of `--date` (today in UTC when absent), Pink when uncoloured, and the genre folder's Favorites. Adds only. A row already in all of them, coloured, plans nothing and opens no gate; an id naming no live track refuses before the gate, and so does a routing tree not cut over, or not converged when the genre half would run. The genre half also adds what other favourites are owed, counted on the gate. |
+| `favorites add` | Makes the row named by id, or the rows listed one per line in `--rows FILE`, favourites as a landed heart is: All Favorites, the month of `--date` (today in UTC when absent), Pink when uncoloured, and the genre folder's Favorites. Removes nothing. A row already in all of them, coloured, plans nothing and opens no gate; an id naming no live track refuses before the gate, and so does a routing tree not cut over, or not converged when the genre half would run. The genre half also adds what other favourites are owed, counted on the gate. On the rehearsal rule (U1094), below the table. |
 | `favorites refresh` | Makes each genre folder's Favorites playlist mirror All Favorites. |
 | `favorites split` | Splits quarter playlists into month playlists and retires the emptied quarters. |
 | `favorites order` | Orders the folder: All Favorites, months newest first, `Undated`, then the rest as they were. Positions only. |
+
+`favorites add` is on the rehearsal rule (U1094). Each membership in All
+Favorites, its month or a genre Favorites, and a genre Favorites playlist
+made, is an add; Pink put on a row that existed, a favourite colour moved by
+whose favourite it is, a month made beside All Favorites and the months there,
+each held membership a commit moves as it closes a playlist's gaps, and a
+genre half that cannot be planned before the placement fills an empty All
+Favorites, are changes. So adding rows that already carry a favourite colour
+into a month already made goes straight to the gate, read `skipped`, while a
+plan that colours a row Pink or makes a month is refused `rehearsal-required`
+until `crate favorites add` with the same rows, date and `--rehearse` writes
+both halves on a copy and records the plan's digest, with the gaps its commits
+would close (`--if-required` rehearses only when the rule requires it). The
+gate shows `plan writes`, `rehearsal requirement` and `rehearsal_verdict`; the
+placement and the genre half are each written on a handle marked adds only
+when the plan is, so a commit that would change a row already there is refused
+`adds-only-violated` and rolled back (the genre half's refusal is said as
+`favorites-add-genre-skipped`, the placement standing). An apply over an equal
+rehearsal, read back whole, records the verb proven.
 
 A landing that places a heart colours it Pink in the same write. A favourite
 says whose it is by its colour (U1066): Pink is a general favourite (from the

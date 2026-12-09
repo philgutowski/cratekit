@@ -120,11 +120,15 @@ hunt what a green suite cannot see, as METHOD lists.
   only adds goes straight to its gate, read `skipped`, and the guarded writer
   refuses and rolls back any commit of it that would change what was there.
   `intake land`, and so `sync land`, `sync night`, `label sync --go` and the
-  app's Sync, are on the rule, with the pass's owned hearts alone and `sync
-  twins` (U1093); `tag campaign`, `analyze adopt` and `inbox analyzed`
-  rewrite or remove what is there in every item, so they rehearse every
-  write; every other verb rehearses every write until #1443 (U1094)
-  classifies it, and `crate swipe apply` always. Never relaxed: `rekordbox`
+  app's Sync, are on the rule, with the pass's owned hearts alone, `sync
+  twins` (U1093) and `favorites add` (U1094); `tag campaign`, `analyze
+  adopt` and `inbox analyzed` rewrite or remove what is there in every item,
+  and `restore`, `route resort`, `adopt move`, `organize` and `tree cutover`
+  replace, remove or move what is there with no plan that can be read as adds
+  only with certainty, so they rehearse every write; `sync pair` rehearses
+  every write until #1447 (U1095) classifies it, and the filing after a
+  landing and `adopt apply` until #1448 (U1096); every other verb rehearses
+  every write, and `crate swipe apply` always. Never relaxed: `rekordbox`
   and `rekordboxAgent` confirmed gone before any write, the guarded writer and its integrity check after commit,
   both backups under five days old before a live write, the beat grid suites
   and the keep folders.
