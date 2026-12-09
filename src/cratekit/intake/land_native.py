@@ -127,11 +127,6 @@ def refuse_unrehearsed(
     """The refusal of an apply the rule requires a rehearsal for, naming every reason."""
     if verdict["verdict"] == VERDICT_NONE:
         found = "no rehearsal of this plan was kept"
-    elif verdict.get("other_code"):
-        found = (
-            f"the rehearsal under run {verdict.get('rehearsal_run')} matches this plan but "
-            f"was of other write code than this copy's"
-        )
     else:
         found = (
             f"the rehearsal under run {verdict.get('rehearsal_run')} differs from this plan "

@@ -423,6 +423,18 @@ def test_the_same_batch_again_takes_the_staged_files_on_and_fetches_nothing_twic
     assert landed[-3:] == ["--name", "2026-11-01 Bandcamp PULS", "--label-from-tags"]
 
 
+def test_a_skipped_rehearsal_is_said_skipped_never_rehearsed(signed_in, account, puls, chain):
+    """A plan that only adds skips its rehearsal, and the pass says so (U1092)."""
+    reason = "adds only, not rehearsed: 1 add(s), 0 change(s)"
+    chain.landing.rehearsal = _ok(
+        {"digest": "d1", "items": [], "totals": {"rehearsal": {"verdict": "skipped", "reason": reason}}}
+    )
+    envelope = exited(run("--seller", "PULS", "--batch", BATCH), ExitCode.PENDING_HUMAN)
+    assert _summary(envelope)["rehearsal"]["verdict"] == "skipped"
+    said = envelope["pending_human_action"]["summary"]
+    assert "its rehearsal skipped as adds only" in said and "named and rehearsed" not in said
+
+
 def test_a_failed_rehearsal_plans_no_live_landing(signed_in, account, puls, chain):
     chain.landing.rehearsal = _rehearsal_refused(
         "decision-stale", "the rehearsal's plan differs from the live plan",

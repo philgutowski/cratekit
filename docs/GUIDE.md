@@ -1516,8 +1516,11 @@ analyze adopt` after the visit. Neither is a warning.
   the plan holds a change, holds more items than `gates.rehearsal_threshold`
   (300), the landing has no live apply after an equal rehearsal, or its write
   code changed since; then an apply by any actor without an `equal` or
-  `differs-in-paths` rehearsal is refused `rehearsal-required` before anything
-  moves. An apply after an equal rehearsal records the landing as proven
+  `differs-in-paths` rehearsal of today's write code is refused
+  `rehearsal-required` before anything moves. A rehearsal kept by other write
+  code reads `differs-in-writes`, its `write code` line naming both
+  fingerprints, so a pull of the code between the rehearsal and the apply
+  rehearses again. An apply after an equal rehearsal records the landing as proven
   under the rehearsals folder, so the next landing that only adds goes
   straight to its gate. A plan that only adds is written on a handle marked
   adds only: a commit of it that would update, delete or soft delete a row
@@ -1867,7 +1870,8 @@ crate sync bandcamp [--seller NAME] [--batch NAME]
 and writes the label's name into the label tag of every file from an account
 a registered label names. `sync bandcamp` does the whole run: plans the
 purchases (an expired session stops here with the login step), fetches, runs
-the tail through `name apply`, rehearses the landing, and plans it, with
+the tail through `name apply`, rehearses the landing when the rehearsal rule
+requires it (U1092), and plans it, with
 `--label-from-tags` when any staged file carries a label tag, stopping at its
 gate. Rerun with the same `--batch` to
 continue; nothing fetched is fetched again. It needs a native intake tree.

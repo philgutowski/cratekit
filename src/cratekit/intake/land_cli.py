@@ -987,7 +987,9 @@ REHEARSAL_ARCHIVE_SKIPPED = "intake-rehearsal-archive-skipped"
 #: review's trace found nine): the CLI, the plan, the move and the rows in
 #: intake, the writer and its parts in core, and the favourites, twins, tags and
 #: trees the commit writes through. A wider net rehearses more, never less.
-WRITE_SOURCES: tuple[str, ...] = ("core", "intake", "favorites", "sync", "write", "adopt")
+WRITE_SOURCES: tuple[str, ...] = (
+    "core", "intake", "favorites", "sync", "write", "adopt", "acquire",
+)
 
 
 def requirement(cfg: config.Config, rows: native.NativePlan) -> rehearsal_rule.Requirement:
@@ -1011,11 +1013,7 @@ def assert_rehearsed(
     if not requirement.required:
         return verdict
     if verdict["verdict"] in land_native.REHEARSED:
-        # A REHEARSAL OF OTHER WRITE CODE IS NO REHEARSAL OF THIS (U1092), so an
-        # upgrade between the rehearsal and the apply rehearses again.
-        if verdict.get("fingerprint") == requirement.fingerprint:
-            return verdict
-        verdict = {**verdict, "other_code": True}
+        return verdict
     raise land_native.refuse_unrehearsed(gate, _cut(verdict), requirement, actor=actor)
 
 
@@ -1056,6 +1054,9 @@ def _skipped_rehearsal(
     skipped = {**land_native.skipped_rehearsal(payload["digest"], needed), **needed.facts()}
     return {**payload, "totals": {**payload["totals"], "rehearsal": skipped}}
 
+
+#: The field a rehearsal of other write code differs in (U1092), its fingerprint.
+WRITE_CODE_FIELD = "write code"
 
 #: At most this many differing lines on a live gate screen; the rest are counted.
 REHEARSAL_LINES_SHOWN = 40
@@ -1365,6 +1366,19 @@ def rehearsal_verdict(
         verdict = land_native.VERDICT_PATHS
     else:
         verdict = land_native.VERDICT_WRITES
+    if (
+        requirement is not None and requirement.required
+        and found.get("fingerprint") != requirement.fingerprint
+    ):
+        # A REHEARSAL OF OTHER WRITE CODE IS NO REHEARSAL OF THIS (U1092): what
+        # is written may differ, so the screen, the app and the apply all read
+        # it so, and an upgrade between the rehearsal and the apply rehearses again.
+        verdict = land_native.VERDICT_WRITES
+        differ = [
+            *differ,
+            f"- {WRITE_CODE_FIELD} = {json.dumps(found.get('fingerprint'))}",
+            f"+ {WRITE_CODE_FIELD} = {json.dumps(requirement.fingerprint)}",
+        ]
     return {
         "verdict": verdict, "rehearsal_run": found.get("run_id"),
         "rehearsal_digest": found.get("digest"), "plan_digest": digest, "at": found.get("at"),

@@ -478,10 +478,17 @@ def test_a_rehearsal_of_other_write_code_does_not_stand_for_this_code(cfg):
     body = json.loads(record.read_text())
     body["fingerprint"] = "older write code"
     record.write_text(json.dumps(body))
+    shown = _shown(land._land())
+    verdict = shown["rehearsal_verdict"]
+    assert verdict["verdict"] == "differs-in-writes", verdict
+    assert verdict["lines"][-2:] == [
+        '- write code = "older write code"',
+        f'+ write code = "{rehearsal_rule.fingerprint(land_cli.WRITE_SOURCES)}"',
+    ]
     code, refused = _applied(land._land())
     assert code == int(ExitCode.REFUSED_BY_POLICY), refused
     assert refused["cause"]["reason"] == REQUIRED
-    assert "was of other write code" in refused["cause"]["message"]
+    assert "in write code" in refused["cause"]["message"]
     assert land._landed_rows(cfg) == [] and rehearsal_rule.last_proven(VERB) is None
 
 

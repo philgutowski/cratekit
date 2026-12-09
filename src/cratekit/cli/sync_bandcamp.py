@@ -428,7 +428,14 @@ def _attended(ctx: Context, report: tail.Chain, stop: tail.Attend, again: str) -
     said = tail.attended(report, stop, after=after)
     summary = "the batch " + said.summary
     if stop.step == LAND:
-        summary = "the batch is fetched, tagged, analysed, named and rehearsed; " + summary
+        # REHEARSED ONLY WHEN IT WAS (U1092): a plan that only adds skips it.
+        rehearsed = (report.summary.get("rehearsal") or {}).get("verdict")
+        done = (
+            "named, its rehearsal skipped as adds only"
+            if rehearsed == tail.VERDICT_SKIPPED
+            else "named and rehearsed"
+        )
+        summary = f"the batch is fetched, tagged, analysed, {done}; " + summary
     pending = PendingHumanAction(
         kind=said.kind,
         id=f"sync-bandcamp-{ctx.run.run_id}",

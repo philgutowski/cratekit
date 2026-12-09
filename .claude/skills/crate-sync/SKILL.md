@@ -86,7 +86,8 @@ and branch on `data.summary.night.outcome`:
 One verb runs the whole pass: `sync all`, the intake jobs it queued, the
 missing list, the download, then the tail of `tag folder`, `tag guess`,
 `analyze run`, `analyze restamp` and `name apply` over the staging folder, the
-landing rehearsed on a disposable copy of its own (U964), and the live landing
+landing rehearsed on a disposable copy of its own (U964) when the rehearsal
+rule requires it (U1092), and the live landing
 planned and stopped at its gate. `analyze run` measures no key and
 writes no head (U343), so every title lands bare and the visit's `crate
 analyze adopt` gives each a head built from rekordbox's key and tempo, naming
@@ -147,7 +148,7 @@ when in its refusal, and with no Discogs token that `crate login
 discogs-token` lets the next pass carry on; carry those words into the
 report.
 
-## 3. The landing, rehearsed, then answered as the session
+## 3. The landing, rehearsed where the rule requires, then answered as the session
 
 The landing writes the database, so its gate is answered by CLAUDE.md's
 rehearsal rule. `crate sync land` rehearsed the landing on a disposable copy
@@ -173,7 +174,9 @@ that rehearsal is `data.summary.rehearsal.verdict`, beside
   scratch area stands for, a field of the landing's named path set. Approve
   as above and record the fields in the report.
 - **`differs-in-writes`, `none` or `failed`.** A difference in what is
-  written (a row, a playlist, a file that is in one plan and not the other),
+  written (a row, a playlist, a file that is in one plan and not the other, or
+  a `write code` line, a rehearsal kept by other code than the installed copy,
+  which an apply meets as `rehearsal-required`: rehearse again with the pass),
   no rehearsal covering the plan (the pass's owned hearts alone, or an intake
   tree on the xml bridge, as the `sync.land.rehearse` check says), or a
   rehearsal that failed (its cause in `data.summary.rehearsal.cause`) stops
