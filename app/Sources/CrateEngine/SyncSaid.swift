@@ -8,7 +8,7 @@ public enum SyncWords {
     public static let explainer = "Sync downloads what is new in the account, tags and prepares it,"
         + " and adds nothing to rekordbox until you approve the landing."
 
-    /// A plain word for each of `sync land`'s steps, `sync_land.STEPS`,
+    /// A plain word for each of `sync land`'s steps, `sync_land.PAIRED_STEPS`,
     /// which tests/test_app_sync_words.py holds to the engine's names.
     public static let steps: [String: String] = [
         "preflight": "checking the Mac",
@@ -23,6 +23,7 @@ public enum SyncWords {
         "name": "naming the files",
         "rehearse": "rehearsing on a copy",
         "land": "preparing the landing",
+        "pair": "reading the playlist pairs",
     ]
 
     /// `step 3 of 12, downloading`, or `step 3 of 12` for a step the app
@@ -148,15 +149,22 @@ extension SyncEnding {
     /// The ending in a plain sentence and its one step.
     public var said: SyncSaid {
         switch self {
-        case .atGate:
+        case .atGate(_, _, _, _, let pairs):
+            let more = pairs?.sentence.map { " " + $0 } ?? ""
             return SyncSaid(
-                sentence: "The sync is ready to land and waits for your approval.",
+                sentence: "The sync is ready to land and waits for your approval." + more,
                 step: "Open the Landing approval to read the plan and approve it.")
         case .atAcknowledgment:
             return SyncSaid(
                 sentence: "The sync stopped to check the backups.",
                 step: "Choose Confirm the backups are recent, and the sync continues.")
-        case .nothingToLand(_, let warnings):
+        case .nothingToLand(_, let warnings, let pairs):
+            // THE PAIRS WAITING ARE SAID FIRST (U1089): their approval is the one thing to do.
+            if let waiting = pairs?.sentence {
+                let reported = warnings.isEmpty
+                    ? "" : " The pass reported \(MenuSummary.count(warnings.count, "warning")); Details has each."
+                return SyncSaid(sentence: "Nothing new landed. " + waiting + reported, step: pairs?.step)
+            }
             guard !warnings.isEmpty else { return SyncSaid(sentence: "The sync found nothing new.", step: nil) }
             return SyncSaid(
                 sentence: "Nothing landed, and the pass reported \(MenuSummary.count(warnings.count, "warning")).",
@@ -197,7 +205,8 @@ extension SyncEnding {
     /// How the pass ended, for `Last sync: ...`.
     public var lastWords: String {
         switch self {
-        case .nothingToLand(_, let warnings):
+        case .nothingToLand(_, let warnings, let pairs):
+            if pairs?.waitsForYou == true { return "nothing new, playlist pairs waiting" }
             return warnings.isEmpty ? "nothing new" : "nothing landed, \(MenuSummary.count(warnings.count, "warning"))"
         case .atGate, .atAcknowledgment, .waiting:
             return "waiting for your approval"
@@ -301,9 +310,15 @@ public struct SyncWatch: Equatable, Sendable {
         }
         if let seen = ended, !sync.running, sync.ended > seen, let ending = sync.ending {
             passNotice = true
-            if case .atGate(_, let run, _, _) = ending { passGate = run } else { passGate = nil }
+            // A pass that stopped nowhere else waits on its pairs' run (U1089).
+            let pairsRun = ending.pairs?.waitsForYou == true ? ending.pairs?.run : nil
+            if case .atGate(_, let run, _, _, _) = ending { passGate = run } else { passGate = pairsRun }
             if let run = passGate {
-                passOwns = { $0.runId == run }
+                // The pairs' approval the pass brought is said by its notice too.
+                passOwns = { $0.runId == run || $0.runId == pairsRun }
+                if let pairsRun, pairsRun != run, notified.remove(pairsRun) != nil {
+                    steps.append(.clear(SyncNotice.approvalIdentifier(pairsRun)))
+                }
                 // An approval notice already up for the landing gives way to the pass's.
                 if notified.remove(run) != nil { steps.append(.clear(SyncNotice.approvalIdentifier(run))) }
             } else if case .waiting = ending {
@@ -368,10 +383,18 @@ public struct SyncWatch: Equatable, Sendable {
         let title: String
         var body: String
         switch ending {
-        case .nothingToLand(_, let warnings):
+        case .nothingToLand(_, let warnings, let pairs) where pairs?.waitsForYou == true:
+            // U1089. The notice names the pairs waiting at a gate.
+            title = "Cratekit: sync finished, playlist pairs wait for your approval"
+            body = [pairs?.sentence, warnings.isEmpty ? nil : "Nothing new landed; Details has the warnings."]
+                .compactMap { $0 }.joined(separator: " ")
+        case .nothingToLand(_, let warnings, _):
             title = warnings.isEmpty ? "Cratekit: sync finished, nothing new" : "Cratekit: sync finished, nothing landed"
             body = warnings.isEmpty ? "There was nothing new in the account." : said.sentence
-        case .atGate, .atAcknowledgment, .waiting:
+        case .atGate(_, _, _, _, let pairs):
+            title = "Cratekit: the sync is waiting for your approval"
+            body = [said.step ?? said.sentence, pairs?.sentence].compactMap { $0 }.joined(separator: " ")
+        case .atAcknowledgment, .waiting:
             title = "Cratekit: the sync is waiting for your approval"
             body = said.step ?? said.sentence
         case .refused, .failed, .openPasses:

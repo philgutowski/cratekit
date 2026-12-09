@@ -1,6 +1,6 @@
 ---
 name: crate-sync
-description: One command from the streaming account's new music to filed and analysed in rekordbox. Runs the whole sync pass in an attended session, preflight, crate sync land, the rehearsed landing, the rekordbox visit and its check, then the account's marks and filing and the tracks taken off a downloaded playlist, and ends on one report, deciding by the standing rules in CLAUDE.md and asking Phillip only what no rule answers, batched at the end. Use when Phillip says /crate-sync, sync, run a pass, or bring in the new music.
+description: One command from the streaming account's new music to filed and analysed in rekordbox. Runs the whole sync pass in an attended session, preflight, crate sync land, the rehearsed landing, the rekordbox visit and its check, the paired playlists kept the same list, then the account's marks and filing and the tracks taken off a downloaded playlist, and ends on one report, deciding by the standing rules in CLAUDE.md and asking Phillip only what no rule answers, batched at the end. Use when Phillip says /crate-sync, sync, run a pass, or bring in the new music.
 ---
 
 # One command sync
@@ -116,8 +116,9 @@ status:
 - **Several earlier passes hold open intake jobs.** It names each under
   `data.summary.open_passes`. Continue each with `crate sync land --pass-run`
   and the run it names, oldest first; this is a rule, not a question.
-- **It ended with nothing to land.** Nothing new on the account. Skip to step 5,
-  since an earlier pass may still owe its marks.
+- **It ended with nothing to land.** Nothing new on the account. Skip to step 4b,
+  since a pair may still have tracks to carry and an earlier pass may still
+  owe its marks.
 - **It refused beside another download.** The staging folder holds what is
   not this pass's own, and a landing would take it (R-1499):
   `cause.detail.waiting` names each download, `cause.detail.unnamed` the
@@ -212,6 +213,61 @@ ends waiting or suspect stops the pass there, and the report says what it
 named. A title that differs from rekordbox's never makes the check suspect;
 the adopt corrects it.
 
+## 4b. The paired playlists, kept the same list (U1089)
+
+After the visit's clear and before the account's marks, the sync keeps every
+paired custom playlist and its rekordbox twin the same list, so a track
+Phillip added on the account to a playlist already downloaded reaches its
+twin, and a change he made to a twin in rekordbox reaches the account. There
+is no second verb to remember: this step is part of every pass.
+
+    crate --output json sync pair
+
+With no argument it plans every marked pair (and pairs the plain playlists
+discovery finds). A sync with nothing to write, no marked pair or every pair
+already the same list as its last sync recorded, ends `no_op` and asks no
+gate; say so in the report.
+Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
+`cause.detail.shown` carries `pairs to sync` (each twin and account
+playlist with its adds, removes, queues and holds), `left out` (a pair the
+account read stale, its paged read lagging a write, is named there and left
+for the next sync, never merged over) and `calls to continue`.
+
+- **`sync.pair.rekordbox` by the rehearsal rule.** Drive the same verb on a
+  disposable copy with library state redirected, as the attended-orchestrator
+  skill's workers build one, to its gate, read its digest, and answer `skip`
+  on both gates there. Then compare it with the live gate's digest: equal, or
+  differing only in a path, approve; a difference in what is written, or a
+  rehearsal that failed, stops this step, reported, answering nothing.
+- **`sync.pair.account` as the session**, once its plan is read.
+- **The call ceiling is passed explicitly**, since a continued run keeps no
+  root option: put `calls to continue`'s `--calls` (and its
+  `--calls-per-hour` when it names one) before each answer, here a screen
+  naming 600:
+
+      crate --calls 600 run decide RUN sync.pair.rekordbox apply --actor session --continue
+      crate --calls 600 run decide RUN sync.pair.account apply --actor session --continue
+
+- **Holds stay held.** A twin's missing tracks held for Phillip's choice
+  (U221) are never queued here, and this step never runs `crate sync
+  release`. Name each twin with a hold and its count in the report.
+
+A track the account lists that the library lacks is queued once, an `intake
+playlist` job under no run. **The next pass takes it** to its landing, as it
+takes the account mirror's downloads (U227), since this step runs after this
+pass's download; the report says so, naming `data.summary.totals.queued_jobs`.
+A pass whose own download step comes after the queue (one started once the
+pairs were applied) names what it took in `data.summary.pair_downloads_taken`,
+and the report says those landed with it.
+
+A night's pass and the menu bar app's Sync plan this step too (`crate sync
+land --pairs`) and stop at its gates answering neither: `data.summary.pairs`
+(a night's record keeps `pairs_waiting`, `pair_run` and `pair_gate`) names
+the run that waits. Plan this step afresh as above, then answer `skip` on
+the gate that older run waits at (`pair_gate`: `crate run decide RUN GATE
+skip --actor session`), which writes nothing and leaves it waiting no more;
+skip this when Phillip already finished it in the app's approval window.
+
 ## 5. The account's tail: the pass's questions answered, every finished pass marked, then filed
 
 **First answer every review question the pass raised**, so a playlist does not
@@ -224,7 +280,7 @@ title, version words, length) against the library's version, and that file's
 own tags. Choose the library's version, `crate review resolve ITEM_ID
 --verdict accepted --option OPTION_ID --actor session`, unless the wanted one is plainly a
 different mix the playlist asked for (another remixer, an extended against a
-radio edit, a dub); then `--verdict rejected --actor session`, and the next pass downloads it.
+radio edit, a dub); then `--verdict rejected --actor session`, and the next pass that queues new music downloads it, even after its playlist is marked.
 Write each answer and its reason into the closing report. Ask Phillip nothing
 about them. A question left open does not hold its playlist: the mark settles
 it as asked and names it in the leftovers log, as it does a track the download
@@ -359,10 +415,14 @@ One message, in this order, and nothing before it except a stop:
    (`adopt-vox-to-file`), the rows tagged `vox` it kept under the cut, and the
    rows with no vocal reading and their state, and the rows cleared from
    INBOX / Analyze.
-3. **The account.** The playlists marked, by pass, and where each was filed,
+3. **The pairs.** From step 4b: the pairs synced and what each side gained
+   and lost, each twin with a hold and its count, each pair left for the
+   next sync and why, and each track queued for download, saying it waits for
+   the next pass, or that this pass took it (`pair_downloads_taken`).
+4. **The account.** The playlists marked, by pass, and where each was filed,
    and every track `sync removed` offered, kept or left, with those it took
    out of the collection and their files, waiting for `delete review`.
-4. **What was refused or left.** Every download refused (`lossy-refused`
+5. **What was refused or left.** Every download refused (`lossy-refused`
    above all), the genre guess (`data.summary.guess`: how many files carried a
    genre before and after it, and the ties it wrote, from the `tag-guess-split`
    warning), every track still with no genre (it waits in INBOX for a hand tag),
@@ -370,7 +430,7 @@ One message, in this order, and nothing before it except a stop:
    every track `crate sync leftovers` names as left behind and why, every
    playlist left unmarked with its reason, and every
    difference the rehearsal showed.
-5. **What the pass proved.** Every record under `docs/restart/` that
+6. **What the pass proved.** Every record under `docs/restart/` that
    reached `main` since the last sitting in `docs/cutover.md` and carries
    a `Read at the next pass:` line (`git log --since=DATE --name-only
    --format= origin/main -- docs/restart/`, then grep each): one line per
@@ -378,7 +438,7 @@ One message, in this order, and nothing before it except a stop:
    not met is a card by the `file-card` skill, carrying what the pass
    showed. A line this pass could not show (no landing, no visit) waits for
    the next pass and is named as waiting.
-6. **The questions no rule answers**, each as a multiple choice with a
+7. **The questions no rule answers**, each as a multiple choice with a
    recommendation first, batched here: a vocal cut that reads wrong, each genre
    word the `tag-guess-off-taxonomy` warning names, offered two ways as Phillip
    asked on 2026-11-01 (save it as an alias of one of his genres and retag its
@@ -391,7 +451,7 @@ One message, in this order, and nothing before it except a stop:
    the live one, so its rehearsal stops at the gate and reads the plan's
    `copy-to-file` items rather than applying them on the copy); or `crate taxonomy folder WORD` for a folder of its
    own, then `crate route resort`.
-7. **State.** The installed copy against the latest release (`crate doctor`'s
+8. **State.** The installed copy against the latest release (`crate doctor`'s
    `install.release`), whether the checkout that ran it is clean and current,
    and the attended cards now ready on the board.
 

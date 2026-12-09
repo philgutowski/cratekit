@@ -694,7 +694,111 @@ def payload(planned: Plan) -> dict[str, Any]:
 
 
 
-def facts(planned: Plan) -> dict[str, Any]:
+#: U1089. The screen's facts a pass and the menu bar app read: each pair's
+#: changes with both playlists named, the pairs left for the next sync, and
+#: the call ceiling the writing command needs.
+PAIRS_FACT = "pairs to sync"
+WAITING_FACT = "pairs waiting"
+LEFT_OUT_FACT = "left out"
+CALLS_FACT = "calls to continue"
+
+#: The item actions that write a side or queue a track, and the item sides
+#: that only list (a merge's call, a playlist left out of discovery, a pair
+#: unpaired, which :func:`waiting` counts apart).
+_WRITES = frozenset({"add", "remove", "order", "create", "acquire"})
+_LISTED_ONLY = frozenset({"merge", "discovery", "account-discovery", "pairs"})
+
+
+def unsettled(planned: Plan, store: Any) -> frozenset[str]:
+    """The pairs whose record a sync applied now would move, by key (U1089).
+
+    An approved sync records both sides as the next merge's base, the links
+    it made and the account's added dates, even with nothing to write; the
+    base is what tells a later removal from an addition. A pair is settled
+    only when that record already holds exactly what this plan would write;
+    a pair with no record, or one that cannot be read, is unsettled.
+    """
+    keys: set[str] = set()
+    for one in planned.pairs:
+        try:
+            kept = store.get(one.target.account_id)
+        except Exception:  # noqa: BLE001 - an unread record is never read as settled
+            kept = None
+        if kept is None or not _settled(one, kept):
+            keys.add(one.target.key)
+    return frozenset(keys)
+
+
+def _settled(one: PairPlan, kept: Any) -> bool:
+    """Whether ``kept`` already holds what applying ``one`` would record (``pair_write._record``)."""
+    links = dict(kept.links or {})
+    if any(links.get(remote_id) != content_id for remote_id, content_id in one.links.items()):
+        return False
+    if one.withheld:
+        # A short listing records the links alone.
+        return True
+    held = tuple(pair_merge.distinct(one.account_now))
+    # The record keeps the listed order, unread tracks among it (R-1264), which
+    # the plan's own list leaves out and no merge reads, so they are set aside.
+    unread = {named.remote_id for named in one.unread}
+    if kept.account is None or tuple(x for x in kept.account if x not in unread) != held:
+        return False
+    rows = tuple((member.content_id, member.row_id) for member in kept.rekordbox or ())
+    if kept.rekordbox is None or rows != tuple(tuple(row) for row in one.rekordbox_before):
+        return False
+    dated = {one_id: one.account_dates[one_id] for one_id in held if one_id in one.account_dates}
+    return dict(kept.account_added or {}) == dated
+
+
+def per_pair(planned: Plan, unsettled: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+    """Each pair's changes counted, both playlists named (U1089).
+
+    ``writes`` is whether approving it changes anything: a side's track
+    written, a playlist made, an order sent, a track queued, the pair's first
+    sync, its marking or a stopped write it finishes, or a record that would
+    move (``unsettled``, :func:`unsettled`'s keys). A pair whose ``writes``
+    is false is already the same list on both sides, as last recorded.
+    """
+    rows: list[dict[str, Any]] = []
+    for one in planned.pairs:
+        items = _items(one)
+
+        def count(side: str, action: str, items: list[dict[str, Any]] = items) -> int:
+            return sum(1 for item in items if item["side"] == side and item["action"] == action)
+
+        changes = any(
+            item["action"] in _WRITES and item["side"] not in _LISTED_ONLY for item in items
+        )
+        rows.append(
+            {
+                "pair": one.target.key,
+                "account": one.name,
+                "twin": one.home.name if one.home is not None else one.rekordbox_name,
+                "rekordbox_adds": count("rekordbox", "add"),
+                "rekordbox_removes": count("rekordbox", "remove"),
+                "account_adds": count("account", "add"),
+                "account_removes": count("account", "remove"),
+                "acquire": count("library", "acquire"),
+                "on_hold": len(one.on_hold),
+                "writes": bool(
+                    changes
+                    or one.first
+                    or not one.target.marked
+                    or one.finishing
+                    or one.target.key in unsettled
+                ),
+            }
+        )
+    return rows
+
+
+def waiting(planned: Plan, unsettled: frozenset[str] = frozenset()) -> int:
+    """How many pairs this plan writes or unpairs: none means no gate is asked (U1089)."""
+    rows = per_pair(planned, unsettled)
+    return sum(1 for row in rows if row["writes"]) + len(planned.unpaired)
+
+
+def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, Any]:
     """The facts beside the items on the gate screen, one line per pair."""
     from cratekit.modules.outbound.pairs import REKORDBOX_SIDE
     shown: dict[str, Any] = {"pairs": len(planned.pairs)}
@@ -827,6 +931,13 @@ def facts(planned: Plan) -> dict[str, Any]:
         )
     if planned.listed_back:
         shown["not made in rekordbox"] = f"{len(planned.listed_back)} account playlist(s)"
+    # U1089. What a pass and the app's approval window read, by name.
+    shown[PAIRS_FACT] = per_pair(planned, unsettled)
+    shown[WAITING_FACT] = waiting(planned, unsettled)
+    if planned.left_out:
+        shown[LEFT_OUT_FACT] = [
+            f"{account_id}: {why}" for account_id, why in planned.left_out.items()
+        ]
     return shown
 
 

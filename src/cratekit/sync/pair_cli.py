@@ -67,7 +67,7 @@ from cratekit.cli.output import Envelope
 from cratekit.core import config, jobs, session
 from cratekit.core.cause import CratekitError, Outcome
 from cratekit.sync import cli as sync_cli
-from cratekit.sync import pair_calls
+from cratekit.sync import pair_calls, pair_screen
 from cratekit.sync.pair_check import (
     GATES,
     HELD_KIND,
@@ -152,6 +152,7 @@ from cratekit.sync.pair_read import (
     pair_jobs,
 )
 from cratekit.sync.pair_screen import (
+    CALLS_FACT,
     Plan,
     Unpaired,
     _warnings,
@@ -450,7 +451,10 @@ def sync_pair(ctx) -> Envelope:
         elif not not_held:
             steps = held_plan.Steps(run_id, planned.digest)
         data = payload(planned)
-        shown = facts(planned)
+        # U1089. The pairs whose record an applied sync would move, which
+        # makes them write even with no track to change.
+        moving = pair_screen.unsettled(planned, store_of_pairs)
+        shown = facts(planned, moving)
         expected_check, expected_write = _expected(planned, steps)
         line = _ceiling(cfg)
         writing = (expected_check if not not_held else plan_calls) + expected_write
@@ -464,6 +468,17 @@ def sync_pair(ctx) -> Envelope:
             )
             + f" and {expected_write} to write; one command may make {line}"
         )
+        # U1089. THE CEILING A CONTINUE NEEDS, named against the configured
+        # one, since a run continued by run decide keeps no root option and
+        # runs outside any raised or night scope this command planned in.
+        from cratekit.core import provider_gate as _gate  # noqa: PLC0415 - as _ceiling does
+
+        settings = _gate.GateSettings.from_config(cfg)
+        needed = pair_calls.named(writing, settings.calls_per_command)
+        shown[CALLS_FACT] = {
+            "calls": needed,
+            "calls_per_hour": _gate.hour_to_name(needed, settings),
+        }
         if writing > line:
             higher = pair_calls.named(writing, line)
             # THE HOUR TOO (U278), when the ceiling named is above it.
@@ -492,12 +507,61 @@ def sync_pair(ctx) -> Envelope:
             # SAID ON THE SCREEN AS WELL, since a gate's refusal carries no warning.
             shown["planned again"] = note["message"]
         warnings = [*notes, *steps_notes, *_warnings(planned)]
+        calls = {"plan": plan_calls, "check": 0, "write": 0}
+        # U1089. NOTHING TO WRITE ASKS NO GATE: no pair, or every pair already
+        # the same list. Only a plan this command made, so a continue reads
+        # the answers already given as before.
+        if not held and not pair_screen.waiting(planned, moving):
+            _release(run_id)
+            # A RUN THAT SHOWED THE GATES, planned again with nothing to write,
+            # waits no more: what it offered is withdrawn, so no window or
+            # glance shows a plan that no longer stands.
+            for gate in GATES:
+                ctx.run.offers.pop(gate, None)
+                ctx.run.screens.pop(gate, None)
+            if ctx.run.open_gate in GATES:
+                ctx.run.open_gate = None
+            if not planned.pairs and not planned.unpaired and not (
+                planned.listed or planned.listed_back
+            ):
+                warnings.append(
+                    {
+                        "code": NOTHING,
+                        "message": (
+                            "no playlist is paired yet and none of your own was found "
+                            "in rekordbox to pair; pair one with crate sync pair "
+                            "ACCOUNT_PLAYLIST --rekordbox PLAYLIST_ID"
+                        ),
+                    }
+                )
+            elif planned.pairs:
+                warnings.append(
+                    {
+                        "code": NOTHING,
+                        "message": (
+                            f"every pair is already the same list on both sides "
+                            f"({len(planned.pairs)} pair(s) read), so no gate was asked "
+                            f"and nothing was written"
+                        ),
+                    }
+                )
+            # The write's totals, each nothing, so a reader finds them as after a write.
+            nothing = {
+                "rekordbox_added": 0, "rekordbox_removed": 0, "account_added": 0,
+                "account_removed": 0, "queued_jobs": [], "marked": 0, "unpaired": 0,
+                "created_playlists": [], "created_in_rekordbox": [], "finished_before": 0,
+                "read_backs": [], "pending": [],
+            }
+            return ctx.envelope(
+                data=_with_calls({**data, "totals": {**data["totals"], **nothing}}, calls),
+                outcome=Outcome.NO_OP,
+                warnings=warnings,
+            )
         gates = {spec.name: spec for spec in ctx.entry.gates}
         on_rekordbox = (
             ctx.gate.require(gates[REKORDBOX_GATE], plan=data, context=shown) == APPLY
         )
         on_account = ctx.gate.require(gates[ACCOUNT_GATE], plan=data, context=shown) == APPLY
-        calls = {"plan": plan_calls, "check": 0, "write": 0}
         if not planned.pairs and not planned.unpaired:
             _release(run_id)
             if planned.listed or planned.listed_back:

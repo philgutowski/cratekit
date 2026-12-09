@@ -10,6 +10,9 @@ entry: it still holds its playlist (:mod:`cratekit.sync.mark_cli`).
 
 AN ENTRY LEAVES when its track lands or is found in the library by a later
 mark, when its question is answered keep, or when its playlist is unmarked.
+One whose question is answered for the other version since is handed to the
+next pass's listing by :func:`to_download` (R-2577), so the pass downloads and
+lands it and the mark after finds it.
 ``sync mark`` (and so ``organize --only marks``) writes it after its gate,
 and ``sync unmark`` drops a playlist's entries.
 
@@ -29,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from cratekit.core import config
+from cratekit.core import config, review
 from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.sync import record_file
 
@@ -129,6 +132,41 @@ def grouped(entries: Iterable[Leftover]) -> list[dict[str, Any]]:
         }
         for playlist_id, held in by.items()
     ]
+
+
+def answers(cfg: config.Config, entries: Iterable[Leftover]) -> dict[str, review.Verdict]:
+    """The person's answer each question among ``entries`` has had since, by item.
+
+    A question nobody answered, or one only the product settled, is absent. No
+    review queue kept yet answers none; one that cannot be read refuses.
+    """
+    asked = [one.item_id for one in entries if one.kind == ASKED]
+    if not asked or not review.queue_path(cfg).exists():
+        return {}
+    with review.open_store(cfg) as store:
+        found = [review.find(store, item_id) for item_id in asked]
+    return {
+        item.item_id: item.verdict
+        for item in found
+        if item is not None and item.verdict in review.PERSON_VERDICTS
+    }
+
+
+def to_download(cfg: config.Config) -> tuple[Leftover, ...]:
+    """Every entry whose question a person answered for the other version since,
+    in the log's order: the tracks a pass's listing joins to its own (R-2577).
+
+    A refusal is never here (another source is not this pass's), nor a question
+    answered keep or still open. A log that cannot be read refuses.
+    """
+    entries = LeftoversLog(cfg).read()
+    said = answers(cfg, entries.values())
+    return tuple(
+        entries[key]
+        for key in sorted(entries)
+        if entries[key].kind == ASKED
+        and said.get(entries[key].item_id) is review.Verdict.REJECTED
+    )
 
 
 class LeftoversLog:
@@ -266,5 +304,5 @@ class LeftoversLog:
 
 __all__ = [
     "ASKED", "KINDS", "LOCK_KEY", "Leftover", "LeftoversLog", "RECORD_KEY", "RECORD_VERSION",
-    "REFUSED", "UNUSABLE", "grouped", "path_of",
+    "REFUSED", "UNUSABLE", "answers", "grouped", "path_of", "to_download",
 ]

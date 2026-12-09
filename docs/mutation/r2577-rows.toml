@@ -1,0 +1,139 @@
+name = "r2577"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_any_answer_downloads"
+description = "to_download: any person's answer, keep included, joins the pass's list"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''        and said.get(entries[key].item_id) is review.Verdict.REJECTED'''
+new = '''        and said.get(entries[key].item_id) is not None'''
+
+[[rows]]
+id = "M2_open_question_downloads"
+description = "to_download: a question still open joins the pass's list too"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''        and said.get(entries[key].item_id) is review.Verdict.REJECTED'''
+new = '''        and said.get(entries[key].item_id) is not review.Verdict.ACCEPTED'''
+
+[[rows]]
+id = "M3_join_dropped"
+description = "_missing_for_run: the leftovers are never joined, the defect R-2577 names"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''    joined = _left_behind(run_id)'''
+new = '''    joined = ()'''
+
+[[rows]]
+id = "M4_unread_log_as_empty"
+description = "_left_behind: an unreadable log reads as no leftovers and the pass lists without them"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''        if exc.cause.reason != leftovers.UNUSABLE:
+            raise'''
+new = '''        if exc.cause.reason == leftovers.UNUSABLE:
+            return ()'''
+
+[[rows]]
+id = "M5_first_leftover_counted_as_pass_row"
+description = "_listed: the first joined row is counted as one of the run's own"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''            if n >= first_joined:'''
+new = '''            if n > first_joined:'''
+
+[[rows]]
+id = "M6_listed_count_unasked"
+description = "_listed: every joined row counts as listed, whatever the library holds now"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''                tally.leftovers_listed += int(one.state is match.MatchState.MISSING)'''
+new = '''                tally.leftovers_listed += 1'''
+
+[[rows]]
+id = "M7_joined_count_lost"
+description = "_listed: the joined rows are not counted, so the check and summary say none"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''    tally = _Tally(counts, leftovers=len(joined))'''
+new = '''    tally = _Tally(counts)'''
+
+[[rows]]
+id = "M8_check_always"
+description = "_listed_report: the leftovers check is shown on every listing, none joined included"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''the rest in the library or deleted on purpose since")] if tally.leftovers else []),'''
+new = '''the rest in the library or deleted on purpose since")] if True else []),'''
+
+[[rows]]
+id = "M9_provenance_playlist_lost"
+description = "_left_behind: a joined row names no playlist in the manifest"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''        (_From(PLAYLIST_KEY, one.playlist_id), {"track": one.track})'''
+new = '''        (_From(PLAYLIST_KEY, None), {"track": one.track})'''
+
+[[rows]]
+id = "M10_wrong_verb"
+description = "PLAYLIST_KEY: a joined row is said to come from a set"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''PLAYLIST_KEY = "intake.playlist"'''
+new = '''PLAYLIST_KEY = "intake.set"'''
+
+[[rows]]
+id = "M11_source_refs_repeat"
+description = "_provenance: a source naming the same id twice is kept twice (an existing guard, sampled)"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''        if said is not None and said not in refs:'''
+new = '''        if said is not None:'''
+
+[[rows]]
+id = "M12_first_source_overwritten"
+description = "_provenance: the last source wins the row, not the first (an existing guard, sampled)"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''        first.setdefault(ref, job)'''
+new = '''        first[ref] = job'''
+
+[[rows]]
+id = "M13_listing_answers_unread"
+description = "sync_leftovers: the answers are never read, so a rejection is not said (the shared reader moved)"
+file = "src/cratekit/sync/leftovers_cli.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''    answers = leftovers.answers(cfg, entries)'''
+new = '''    answers = {}'''
+
+[[rows]]
+id = "M14_machine_verdict_answers"
+description = "answers: a verdict only the product wrote reads as a person's"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''        if item is not None and item.verdict in review.PERSON_VERDICTS'''
+new = '''        if item is not None and item.verdict is not None'''
+
+[[rows]]
+id = "M15_prune_ignores_found"
+description = "settle: an entry whose track the library now holds stays (an existing U1088 guard, sampled for the brief's last step)"
+file = "src/cratekit/sync/leftovers.py"
+surface = "user"
+tests = ["tests/test_sync_leftovers.py", "tests/test_intake_missing.py", "tests/test_sync_mark.py", "tests/test_sync_land.py"]
+old = '''                and one.track_id not in gone'''
+new = '''                and True'''
